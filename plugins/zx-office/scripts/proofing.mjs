@@ -142,7 +142,21 @@ export function WordReviewActions({editor,disabled,dropdown,setDropdown,onAiPres
     change("onAiPreset(t('appSynonymsPrompt', { text: synonymText }))","showSynonyms(editor,synonymText,from,to,menu.x,menu.y)")
     return 'import {showSynonyms} from '+entry+'\n'+code
   }
+  if(file.endsWith('/ai/protocol.ts')){
+    change('export const HTML_RULES = [','export const HTML_RULES = [\n  blockRule,')
+    change('export function parseHtmlFragment(raw: string, numIds: NumIds): PmNode[] {',`export function parseHtmlFragment(raw: string, numIds: NumIds, single=false): PmNode[] {
+  const nodes=zxReadBlocks(raw,numIds)
+  return single?nodes:splitItems(nodes)
+}
+function zxReadBlocks(raw: string, numIds: NumIds): PmNode[] {`)
+    change('  // plain text response (no tags): one paragraph per blank-line-separated chunk','  // Each explicit line in generated plain text starts a paragraph.')
+    change('      .split(/\\n{2,}/)','      .split(/(?:\\r?\\n)+/)')
+    change('  const pushFormula = (el: Element) => {','  unwrapBlocks(parsed.body)\n  const pushFormula = (el: Element) => {')
+    return 'import {blockRule,splitItems,unwrapBlocks} from '+entry.replace('word-proof.tsx','word-structure.ts')+'\n'+code
+  }
   if(file.endsWith('/ai/tools.ts')){
+    change('nodes = parseHtmlFragment(html, numIds)\n      } catch (e) {\n        return fail(t(\'aiSumInsertContent\')',
+      'nodes = parseHtmlFragment(html, numIds,!!editor.storage.aiScopeGuard.writing?.paragraph)\n      } catch (e) {\n        return fail(t(\'aiSumInsertContent\')')
     // Check native parsed text, not raw tool HTML. Keep all existing marks on
     // plain-language edits and refuse changes before the first transaction.
     change('      replaceInlineRange(editor, range.from, range.to, nodes, track)',`      const only=editor.storage.aiScopeGuard.only
@@ -185,11 +199,17 @@ export function WordReviewActions({editor,disabled,dropdown,setDropdown,onAiPres
         if(!range)throw Error('选区不可用')
         only.whole=from<=range.from+Number(frozen.doc.child(startIndex).isTextblock)&&
           to>=range.to-Number(frozen.doc.child(endIndex).isTextblock)
-        // replace_selection writes exactly the frozen span and also sets the
-        // aiChanged flag on its paragraph. Keep the native block guard for that flag.
+        // A complete, unprotected paragraph can become several paragraphs.
+        // Retain the inline path for partial selections and run-level checks.
         only.start=startIndex
         only.end=endIndex
         only.inline=only.selection.$from.sameParent(only.selection.$to)&&only.selection.$from.parent.inlineContent
+        const parent=only.selection.$from.parent
+        if(only.inline&&only.whole&&only.edit&&!only.polish&&!only.mixed&&
+          !editor.storage.aiScopeGuard.writing?.slot&&only.selection.$from.depth===1&&
+          parent.type.name==='docParagraph'&&!parent.attrs.blockRevision&&!parent.attrs.pPrChange&&
+          !parent.attrs.paraMarkDel&&!parent.attrs.paraMarkIns&&
+          parent.content.content.every(n=>n.isText&&n.marks.every(m=>FORMAT_MARKS.has(m.type.name))))only.inline=false
         if(only.edit&&!only.inline&&!only.whole){
           only.answer=true
           only.reason='跨段修改请选中完整段落，或在一个段落内选择文字。'
@@ -200,6 +220,7 @@ export function WordReviewActions({editor,disabled,dropdown,setDropdown,onAiPres
     change('()=>executeTool(', '()=>zxExecute(getEditor(),call,getPageSetup,()=>executeTool(')
     change('        getNotes?.(),\n      )),','        getNotes?.(),\n      ))),')
     return code+`
+import {FORMAT_MARKS} from '../editor/caret-marks'
 import {redactTextBetween} from './redact-view'
 import {setAiScope} from 'zx:guard'
 import {runScopedTool} from 'zx:scope'

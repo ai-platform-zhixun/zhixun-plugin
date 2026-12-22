@@ -60,10 +60,33 @@ export function withTurnReview(file, code, replace) {
     // final paragraph mark is permanent, even after Accept All.
     after('    let offset = to\n    for (const node of pmNodes) {',
       '      if (track.zxTurn) zxTrackBreak(tr, offset, node, track, date)')
-    after('      tr.insert(to, tracked)', '      zxTrackBlocks(tr, to, tracked, track, date)')
+    after('      tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))',
+      '      zxTrackReplacement(tr,from,to,tracked,track,date)')
     after('      tr.replaceWith(from, to, tracked)', `      zxTrackBlocks(tr, from, tracked, track, date,
         editor.state.doc.resolve(to).nodeBefore?.attrs.paraMarkIns)`)
     code += `
+// One paragraph mark survives a replacement. Share it between the final
+// deleted text and the first inserted text. Only internal breaks change.
+function zxTrackReplacement(tr: Editor['state']['tr'], from:number, to:number,
+  blocks:ProseMirrorNode[], track:AiTrack, date:string) {
+  const original=tr.before.slice(from,to).content.content
+  if(!track.zxTurn||blocks[0]?.type.name!=='docParagraph'||original.some(n=>
+    n.type.name!=='docParagraph'||n.attrs.paraMarkIns||n.attrs.paraMarkDel||
+    n.attrs.blockRevision||n.attrs.pPrChange||!n.content.size||
+    n.content.content.some(r=>!r.isText||r.marks.some(m=>m.type.name==='del'||m.type.name==='ins')))){
+    zxTrackBlocks(tr,to,blocks,track,date)
+    return
+  }
+  const paraMarkDel=JSON.stringify({author:track.author,date})
+  let pos=from
+  for(const node of original.slice(0,-1)){
+    tr.setNodeMarkup(pos,undefined,{...node.attrs,paraMarkDel})
+    pos+=node.nodeSize
+  }
+  tr.join(to)
+  zxTrackBlocks(tr,to+blocks[0].nodeSize-2,blocks.slice(1),track,date)
+}
+
 function zxTrackBlocks(tr: Editor['state']['tr'], offset: number, blocks: ProseMirrorNode[],
   track: AiTrack, date: string, tail?: string | null) {
   if (!track.zxTurn) return
@@ -250,20 +273,34 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
     after('          const delMark = delType.create({', '            zxTurn,')
     code = code.replaceAll('m.type === insType && m.attrs.author === author',
       'm.type === insType && m.attrs.author === author && (m.attrs.zxTurn ?? null) === zxTurn')
-    after('export interface RevisionRange {', '  zxTurn?: string\n  zxInsertedParagraph?: boolean')
+    after('export interface RevisionRange {', '  zxTurn?: string\n  zxInsertedParagraph?: boolean\n  zxDeletedParagraph?: boolean')
     // Keep the Word paragraph mark and its complete insertion one decision
     // after reopening, even when the local conversation has been cleared.
     change('  return out.sort((a, b) => a.from - b.from)', `  const inserted = new Map(out.filter(r => r.kind === 'ins' && r.author === '智询' && !r.overlapped)
       .map(r => [r.from, r] as const))
+  const deleted = new Map(out.filter(r => r.kind === 'del' && r.author === '智询' && !r.overlapped)
+    .map(r => [r.from, r] as const))
   return out.filter(r => {
-    if (r.kind !== 'paraMarkIns' || r.author !== '智询' || !r.date) return true
+    if (r.author !== '智询' || !r.date) return true
+    if (r.kind === 'paraMarkDel') {
+      const text = deleted.get(r.from + 1)
+      if (!text || text.to !== r.to - 1 || text.date !== r.date) return true
+      text.zxDeletedParagraph = true
+      return false
+    }
+    if (r.kind !== 'paraMarkIns') return true
     const text = inserted.get(r.to + 1)
     const next = text && doc.nodeAt(r.to)
     if (!text || !next || text.to !== r.to + next.nodeSize - 1 || text.date !== r.date) return true
     text.zxInsertedParagraph = true
     return false
   }).sort((a, b) => a.from - b.from)`)
-    after("    const removeText = mode === 'accept' ? textKind !== 'ins' : textKind !== 'del'", `    if (r.zxInsertedParagraph) {
+    after("    const removeText = mode === 'accept' ? textKind !== 'ins' : textKind !== 'del'", `    if (r.zxDeletedParagraph && !removeText) {
+      const start = tr.doc.resolve(from)
+      if (from === start.start() && to === start.end())
+        tr.setNodeMarkup(start.before(), undefined, {...start.parent.attrs, paraMarkDel:null})
+    }
+    if (r.zxInsertedParagraph) {
       const start = tr.doc.resolve(from)
       const left = tr.doc.resolve(start.before()).nodeBefore
       if (left && from === start.start() && to === start.end())
