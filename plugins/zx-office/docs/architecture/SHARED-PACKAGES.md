@@ -175,3 +175,19 @@ try {
     $env:ZX_OFFICE_MATERIAL_TEST = $prior
 }
 ```
+
+## 本机附件和工作副本的权限区别
+
+0.30.7 只允许 Web 从已授权工作副本打开目标文件。Word 试点另外接受本次通过浏览器选取的材料。编辑器取得模型权限后，仍不得发送桌面路径读取附件。浏览器提供的文件名、路径或桌面侧栏票据都不能成为 Linux 读取文件的依据。
+
+| 操作 | Windows | 单人 Web |
+| --- | --- | --- |
+| Word 试点 TXT 或 DOCX | 原生选择器，侧栏预览 | 浏览器选择，按行或段落核对正文，重开需重新选择 |
+| Excel 附件与多表合并 | 桌面选择文件，由引擎打开源工作簿，会用到源文件会话和公式重算 | 禁用直接传路径、桌面票据、选择或打开合并源。没有授权的原件传输途径，多表合并不能计为一致 |
+| PPT 材料 | 预加载桥提供本机选择和读取接口 | 桌面路径接口不可用。此次未验证其他来源的附件操作 |
+
+桌面入口来源为引擎的 apps/docs/src/preload/index.ts、apps/sheets/src/shared/ipc-channels.ts 和 apps/slides/src/preload/index.ts。表格使用 apps/sheets/src/renderer/merge-workbooks.ts 及插件 scripts/sheets-sources.mjs。Web 授权入口为 src/web/wire.ts。测试使用实际编解码器和路由，模拟两端连接，不打开本机文件。
+
+```powershell
+node --test tests/web-attachment-boundary.test.mjs
+```
