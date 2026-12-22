@@ -9,9 +9,17 @@
 | 宿主 | Web release-0.0.1 c9d271c，子模块 9c4c950，官方 3c8592f，25,980 项校验通过。575 项测试、类型和构建通过 | 030-web-test.log、030-web-verify-dsh.log、030-web-build.log，未修改 Web 仓库或企业身份服务 |
 | 桌面 | 0.2.2-rc.5。离线安装、卸载重装、路由释放、会话隔离通过。首页收藏、筛选、搜索、脏文件保护、恢复当前编辑通过 | 030-lifecycle.log 验证原正式包。030-home.log、030-packaged.log 验证候选 |
 | Windows 原生编辑 | Word 修改、保存、重开；Excel 插行、公式位移、重开；PPT 备注、另存、重开与原件保护 | 030-single.log、030-sheets.log、030-slides.log。合成样本，不含企业模型 |
-| Web 访问与编辑 | Chrome 159.0.8154.108 通过 HTTPS、WSS 在实际 DSH 页面装载插件包，连接 WSL Ubuntu 解包后的引擎。暗色 1024、亮色 1366 宽度首页核对。三种文件均验证新建、导入、修改、取消放弃修改、保存、下载、原件字节相同、最近记录重开 | web-live.log、030-web-home-dark.png、030-web-home-light.png。受控测试身份和插件分发。Excel 用测试驱动设置单元格，保存和下载通过真实页面按钮。错误请求预期 401、403、400、400 |
+| Web 访问与编辑 | Chrome 159.0.8154.108 通过 HTTPS、WSS 在实际 DSH 页面装载插件包，连接 WSL Ubuntu 解包后的引擎。暗色 1024、亮色 1366 宽度首页核对。三种文件均验证新建、导入、修改、取消放弃修改、保存、下载、原件字节相同、最近记录重开 | 030-web-fixed.log、030-web-home-dark.png、030-web-home-light.png。受控测试身份和插件分发。Excel 用测试驱动设置单元格，保存和下载通过真实页面按钮。错误请求预期 401、403、400、400 |
 | 文件内容 | 下载后解压核对 Word 正文、Excel 公式、PPT 备注。停止再启动 Linux 服务，三条记录保留，Excel 公式回访通过 | 仅覆盖已保存内容。没有断电或未保存内容恢复保证 |
 | 一致性 | 71 个 Word、210 个 Excel、18 个 PPT 渲染器文件、4 个预加载脚本在两端归档逐组比较文件路径与字节摘要 | release/zx-office-0.30.0-comparison.json。桌面和 Linux 的原生程序、启动器、主站适配及系统对话框存在预期差异 |
+
+## 归档核对
+
+npm.cmd run pack:all 在 Windows 构建机完成，日志 030-pack-all-final.log。整机验收定位到最近文件状态更新的时序问题后，保留同一代编辑器输入，重新执行 pack:desktop、pack:web 和 verify-packages。修复后 SHA-256 前 16 位为桌面 11b54f507a07cb63、Web 6c390dd37b335989、Linux 3e4b4468d06775c7。重新读取整包摘要和对照报告一致，Web 浏览器复测直接解包上述产物，Windows 最终客户端及 Host 与本地验收输入逐字节相同，最终 Excel 回归见 030-final-sheets.log。
+
+独立 Windows 初次候选安装包 16980baa273e3bbb 的 Word 回访用例发现，保存进入文件后立刻新建并重开旧文件，编辑区有时仍显示空白页。确认磁盘 DOCX 已保存。原宿主用上一次通知的路径判断文件已经打开，早于编辑器下一次状态通知。通过延后空白状态并重放原路径稳定复现，见 030-race-control2.log。修复后 Word 通过 catalog-open 向编辑器核对实时文件路径，编辑器确认同一文件时保留未保存修改，其他文件继续按原流程打开。回归见 030-race-after.log。测试另行读取保存的 DOCX XML，不通过延时或放宽断言规避回访故障。
+
+整机打包第一次因本机未跟踪基线核对脚本的类型推断失败，给 dependency 增加类型标注后宿主检查与离线打包通过。此并行脚本未纳入迁移提交。正式预装仍固定 0.21.8。
 
 ## 待验收和已知差异
 

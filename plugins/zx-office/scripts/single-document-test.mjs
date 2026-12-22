@@ -1,13 +1,13 @@
-import {wordSample} from './dev-paths.mjs'
+import {wordSample,requireKw} from './dev-paths.mjs'
 import {nativePicker} from './native-picker.mjs'
 import {fileAction} from './office-actions.mjs'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, unlink, writeFile } from 'node:fs/promises'
+import { readFile, copyFile, mkdir, unlink, writeFile } from 'node:fs/promises'
 
-export async function verifySingleDocument({page,frame,editor,profile,out}) {
+export async function verifySingleDocument({page,frame,editor,profile,out,file}) {
   const host=page.locator('.zx-office')
   const action=fileAction(page)
   const one=async()=>{
@@ -59,6 +59,12 @@ export async function verifySingleDocument({page,frame,editor,profile,out}) {
   finally {db.close()}
   await action('保存')
   await host.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+  if(file){
+    const archive=await requireKw('jszip').loadAsync(await readFile(file))
+    const xml=await archive.file('word/document.xml').async('string')
+    assert.match(xml.replace(/<[^>]+>/g,''),/KEEP-30/,'DOCX 缺少已保存内容')
+    console.log('PASS saved DOCX body')
+  }
   await action('新建')
   await editor.getByText(/KEEP-/).waitFor({state:'detached'})
   await one()

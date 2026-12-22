@@ -962,7 +962,7 @@ try {
     await verifyOffline({page,frame,editor,file})
   } else if (process.argv.includes('--single')) {
     const {verifySingleDocument}=await import('./single-document-test.mjs')
-    await verifySingleDocument({page,frame,editor,profile:engine,out:resolve(import.meta.dirname,'../.evidence')})
+    await verifySingleDocument({page,frame,editor,file,profile:engine,out:resolve(import.meta.dirname,'../.evidence')})
     assert.equal(await digest(),expected)
   } else if (process.argv.includes('--context-menu')) {
     const {verifyContextMenu}=await import('./context-menu-test.mjs')

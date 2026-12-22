@@ -307,6 +307,24 @@ try {
   await page.getByRole('dialog',{name:'保存当前修改？'}).getByRole('button',{name:'取消'}).click()
   await page.locator('.zx-resume[data-kind=docs]').click()
   assert.match(await editor.innerText(),/handwritten/)
+  // Exercise the interval before the next host status tick. Keep the
+  // previous path in the host until it revalidates the recent file.
+  await click('保存')
+  await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+  await page.evaluate(()=>{
+    window.addEventListener('message',function postponeBlank(event){
+      if(event.data?.type==='zx-office' && event.data.state && !event.data.state.path){event.stopImmediatePropagation();window.delayedPath=true}
+    },true)
+  })
+  await click('新建')
+  await editor.getByText(/handwritten/).waitFor({state:'detached'})
+  await page.waitForFunction(()=>window.delayedPath===true)
+  await editor.evaluate((element,path)=>element.ownerDocument.defaultView.parent.postMessage({type:'zx-office',state:{ready:true,dirty:false,name:'contract.docx',path}},'*'),file)
+  await click('文档首页')
+  assert.match(await recent.innerText(),/正在编辑/)
+  await recent.click()
+  await editor.getByText(/handwritten/).first().waitFor({timeout:5000})
+  console.log('PASS reopen saved DOCX before next editor status')
   console.log('PASS: favorite, filter, search, open recent, dirty guard, resume')
   }
 } finally {

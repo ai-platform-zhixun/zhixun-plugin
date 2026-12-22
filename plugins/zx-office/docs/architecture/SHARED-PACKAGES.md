@@ -16,7 +16,7 @@
 
 ## 工程和职责
 
-- 员工使用层共用 src/home.tsx、src/sheets.tsx 的 FilePanel、src/client.tsx 的 OfficeView、主题、模板浏览和编辑器。Web 入口 src/web/client.tsx 只负责主面板装配、文件选择、网络授权、保存和下载适配。桌面继续走 DSH 本地 Host。保留一个插件标识和一个版本号，两个同名包按宿主分发，不能混装。
+- 员工使用层共用 src/home.tsx、src/sheets.tsx 的 FilePanel、src/client.tsx 的 OfficeView、主题、模板浏览和编辑器。Web 入口 src/web/client.tsx 只负责主面板装配、文件选择、网络授权、保存和下载适配。桌面继续走 DSH 本地 Host。桌面 Word 最近文件始终交给编辑器按当前打开文件判定，宿主最近一次状态仅用于展示。保留一个插件标识和一个版本号，两个同名包按宿主分发，不能混装。
 - 专业业务层由 scripts/engine.mjs 构建同一 GenOffice-KW 渲染器。Windows 使用原生文件和 PE 辅助程序。Linux 用 scripts/build-linux.mjs 配对 x64 ELF、Xvfb 和 Electron 的 web-only 模式。仅服务进程访问内部端口及引擎令牌。浏览器无需安装 Electron。
 - 智能执行层保留桌面原有能力。Web 试验没有接入正式模型、技能、附件和历史会话服务。MCP 关闭。不能把模拟身份当成企业模型授权。
 - 企业治理层由主站校验主体和工作台权限，src/web/launch.mjs 发放 30 秒单次授权。src/web/access.ts 校验来源、签名、有效期和重放。src/web/service.ts 只监听回环，使用 HttpOnly、Secure、SameSite=Strict 会话。src/web/wire.ts 限制通道及文件标识。每个实例仅绑定一名测试用户，最多一个活动编辑连接。没有多租户、配额、杀毒、审计、跨进程锁、正式网关撤权或企业备份保证。

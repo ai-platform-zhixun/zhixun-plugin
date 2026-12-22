@@ -363,7 +363,9 @@ export function apply(ctx: Context) {
           file=picked
         }
         const editor=views[file?.kind??target]
-        const same=file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
+        // Word status can still describe the previous document after New.
+        // catalog-open checks the live path before discarding or replacing anything.
+        const same=editor.kind!=='docs'&&file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
         let deferred=false
         if(action!=='resume'&&!same){
           opening=true
