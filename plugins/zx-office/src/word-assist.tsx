@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
+import {useBrowserMaterials} from './browser-materials.tsx'
+import {browserTarget} from './web/word-materials.ts'
 import {useAttachmentPreview} from './attachment-button.tsx'
 import {previewContent} from './attachment-preview.ts'
 import type {Editor} from '@tiptap/core'
@@ -17,6 +19,10 @@ type Source={sent?:boolean;name:string;digest:string;file?:File;zxTicket?:string
 const lengthOf=(m:Material)=>m.pieces.reduce((n,p)=>n+p.text.length+1,-1)
 
 export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,only,manual,minutes,workspace,session,tracking,commit}:Props){
+  const browser=location.protocol==='https:'&&!!document.querySelector('meta[name="zx-parent"]')
+  const identity=browser?document.querySelector<HTMLMetaElement>('meta[name="zx-word-target"]')?.content:undefined
+  enabled=enabled&&(!browser||!!identity)
+  const targetName=identity?browserTarget(identity):filePath
   const [items,setItems]=useState<Source[]>([])
   const used=useRef(false)
   const reading=useRef(false)
@@ -35,10 +41,12 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   const request=(op:string,data={})=>window.desktop.zxHistory({op,draft,workspace,file:filePath||null,...data})
   const readTicket=async(id:string)=>Uint8Array.from(atob(await request('sources-read',{id})),c=>c.charCodeAt(0)).buffer
   async function sourceFile(source:Source){
-    return source.file??new File([await readTicket(source.zxTicket!)],source.name)
+    if(source.file)return source.file
+    if(browser||!source.zxTicket||!source.name)throw Error('请重新添加材料。')
+    return new File([await readTicket(source.zxTicket)],source.name)
   }
   async function read(source:Source){
-    const m=await readMaterial(await sourceFile(source),filePath)
+    const m=await readMaterial(await sourceFile(source),targetName)
     if(m.digest!==source.digest)throw Error('附件已变化，请重新添加。')
     return m
   }
@@ -54,7 +62,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     return result
   }
   async function bind(next:Source[]){
-    if(filePath)await request('sources-bind',{ids:next.flatMap(m=>m.sent&&m.zxTicket?[m.zxTicket]:[])})
+    if(!browser&&filePath)await request('sources-bind',{ids:next.flatMap(m=>m.sent&&m.zxTicket?[m.zxTicket]:[])})
   }
   useEffect(()=>{
     if(!enabled)return
@@ -64,7 +72,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     reading.current=true
     if(!firstSave){setItems([]);used.current=false}
     const restore=async()=>{
-      if(!filePath||!workspace)return
+      if(browser||!filePath||!workspace)return
       if(firstSave)return bind(items)
       const saved:Source[]=await request('sources-list')
       if(alive){setItems(saved.map(m=>({...m,sent:true})));if(saved.length)used.current=true}
@@ -127,10 +135,12 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       turn:plan?minutesTurn(plan,materials.map(m=>m.digest.slice(0,12))):undefined}
   }
 
-  const {previewButton,dismiss}=useAttachmentPreview((card,image)=>
+  const native=useAttachmentPreview((card,image)=>
     previewContent(card,items,async source=>(await sourceFile(source)).arrayBuffer(),image,readTicket,window.desktop.readAttachment),
     only?()=>tell('仅读选区时不读取附件。'):undefined)
-  useEffect(()=>()=>dismiss(),[filePath,draft,workspace,session,only])
+  const local=useBrowserMaterials({active:browser&&enabled,items,read,add,blocked:only,tell})
+  const {previewButton,dismiss}=browser?local:native
+  useEffect(()=>()=>dismiss(),[filePath,draft,workspace,session,only,enabled])
   const keyOf=(m:Source)=>'word:'+m.digest
   function remove(path:string){
     dismiss(path)
@@ -148,7 +158,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     return true
   }
   async function add(files:(File|Source)[]){
-    if(!files.length)return
+    if(!enabled||!files.length)return
     if(only||busy||reading.current){tell(only?'仅读选区时不使用附件。':'请等当前任务完成后再添加。');return}
     expandPanel?.()
     reading.current=true
@@ -157,7 +167,9 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     try{
       checkFiles(files.map(f=>f instanceof File?{name:f.name,sizeBytes:f.size}:f))
       const next=await addSources(items,files,async file=>{
-        const m=file instanceof File?await readMaterial(file,filePath):await read(file)
+        if(file instanceof File&&targetName&&file.name.normalize().toLowerCase()===targetName.normalize().toLowerCase())
+          throw new MaterialError('请勿将当前文档作为依据。')
+        const m=file instanceof File?await readMaterial(file,targetName):await read(file)
         const source=file instanceof File?{name:file.name,digest:m.digest,sizeBytes:file.size,file}:file
         return {...source,chars:lengthOf(m)}
       },async source=>lengthOf(await read(source)))
@@ -203,5 +215,6 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       <span className="ai-plus-item-text" style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>停止使用 {label(m)}</span>
     </button>)}
   </div>
-  return {view,cards,previewButton,accepted,fileActions,enabled,add,remove,prepare,used,reading}
+  return {view:browser?<>{view}{local.view}</>:view,cards,previewButton,accepted,fileActions,enabled,add,remove,prepare,used,reading,
+    browser,pickLocal:local.pick}
 }

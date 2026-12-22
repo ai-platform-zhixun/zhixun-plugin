@@ -104,6 +104,10 @@ export async function verifyNativeRegistry({page,app,modelHost}){
     await page.waitForSelector('.zx-status fieldset:enabled')
     const frame=await (await page.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
     await verifySkillPolicy(frame,kind,join(import.meta.dirname,'../.evidence/office-dual-runtime'),'desktop')
+    if(kind==='docs'&&process.env.ZX_OFFICE_MATERIAL_TEST==='1'){
+      const {verifyDesktopMaterials}=await import('../tests/web-materials-visit.mjs')
+      await verifyDesktopMaterials(page,frame)
+    }
     if(kind==='slides')await verifyRemoval(frame,'desktop',modelHost.remove)
     await goHome(page)
   }

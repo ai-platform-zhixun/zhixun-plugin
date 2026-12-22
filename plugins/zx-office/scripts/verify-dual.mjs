@@ -15,6 +15,8 @@ const record=join(archives,'zx-office-'+version+'-comparison.json')
 const baseline=await readFile(record,'utf8')
 const env={...process.env,ZX_OFFICE_TEST_ARCHIVES:archives,npm_config_offline:'true'}
 delete env.MIMO_API_KEY
+delete env.ZX_OFFICE_MATERIAL_TEST
+if(!live&&process.argv.includes('--office'))env.ZX_OFFICE_MATERIAL_TEST='1'
 delete env.ZX_KIND
 delete env.ZX_KERNEL_DIR
 function run(...args){

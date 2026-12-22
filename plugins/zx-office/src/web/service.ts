@@ -14,6 +14,7 @@ import type {OfficeConfig,SkillRegistry} from '../office-skills.ts'
 import {startAssistant,type AssistantHost} from './assistant.ts'
 import {skillRequest} from '../office-route.ts'
 import {connect} from './wire.ts'
+import {materialAllowed,materialIdentity} from './word-materials.ts'
 import {workingFile,documentBytes,recoverPublication} from './working-file.ts'
 
 function setting(key:string) {
@@ -91,6 +92,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
   const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
   const controller=new AbortController()
   const assistant=context?await startAssistant(context,root):undefined
+  const evidence=materialAllowed(!!assistant,process.env.ZX_WORD_EVIDENCE)
   const engine=await startLinuxOffice(join(root,'profile'),parent,assistant?.bridge??{port:0},controller.signal,
     {engineRoot:join(__dirname,'engine')}).catch(error=>{assistant?.close();throw error})
   const internal=new URL(engine.url)
@@ -149,7 +151,8 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       const remaining=expires-Date.now()
       expiry=setTimeout(invalidate,remaining)
       res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+Math.ceil(remaining/1000))
-      res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant')
+      res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant, X-ZX-Word-Evidence')
+      res.setHeader('X-ZX-Word-Evidence',evidence?'enabled':'disabled')
       res.setHeader('X-ZX-Assistant',assistant?'enabled':'disabled')
       return json(await recent())
     }
@@ -240,10 +243,19 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
     res.setHeader('Content-Type',mime)
     res.setHeader('Content-Security-Policy',"frame-ancestors "+parent+"; default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' "+editor.replace('https:','wss:')+" blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'")
     if(mime.includes('text/html')){
-      if(!target(pathname,q.get('id'))||q.get('zxHost')!==parent)return fail(400)
+      const id=target(pathname,q.get('id'))
+      if(!id||q.get('zxHost')!==parent)return fail(400)
+      let tags='<meta name="zx-parent" content="'+parent+'">'
+      if(q.has('zxEvidence')){
+        if(!evidence||pathname!=='/docs/'||q.getAll('zxEvidence').length!==1||q.get('zxSessions')!=='1')return fail(403)
+        const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
+        if(meta.key!==id||meta.kind!=='docs')return fail(403)
+        const name=materialIdentity(meta.kind,evidence,q.get('zxEvidence'),meta.name)
+        tags+='<meta name="zx-word-target" content="'+name+'">'
+      }
       const html=await response.text()
-      if(!valid(req))return fail(401)
-      return res.end(html.replace(/<head>/i,'<head><meta name="zx-parent" content="'+parent+'">'))
+      if(!authorized())return fail(401)
+      return res.end(html.replace(/<head>/i,()=>'<head>'+tags))
     }
     const bytes=Buffer.from(await response.arrayBuffer())
     if(!valid(req))return fail(401)

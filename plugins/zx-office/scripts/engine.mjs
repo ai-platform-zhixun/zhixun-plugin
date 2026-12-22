@@ -163,6 +163,20 @@ const adapter = {
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       source=withOfficeSkills(file,withWordSessions(withMindMap(source,replace),replace),replace)
       source=withProofing(file,source,replace)
+      const pick='    const result=await window.desktop.pickAttachments()'
+      source=replace(source,pick,`    if(zxAssist.browser){
+      if(zxAssist.enabled)zxAssist.pickLocal()
+      else zxScopeMessage('当前环境未启用写作附件。')
+      return
+    }
+`+pick)
+      const paste='  const onPasteFiles = async (files: File[]) => {'
+      source=replace(source,paste,paste+`
+    if(zxAssist.browser){
+      if(zxAssist.enabled)await zxAssist.add(files)
+      else zxScopeMessage('当前环境未启用写作附件。')
+      return
+    }`)
       const busy = 'const [busy, setBusy] = useState(false)'
       return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }

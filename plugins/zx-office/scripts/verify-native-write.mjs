@@ -31,6 +31,15 @@ export async function nativeTestHost(temp,electron,mode){
     const mod=await buildRegistry(desktopPath)
     registry=await mod.testRegistry()
     services.skills=registry.skills
+    if(process.env.ZX_OFFICE_MATERIAL_TEST==='1'){
+      const {materialProbe}=await import('../tests/material-probe.mjs')
+      services.llm={resolveCallConfig:async()=>({}),async *stream(input){
+        const text=materialProbe(input)
+        assert.ok(text,'桌面材料专项仅允许合成任务')
+        yield {type:'text-delta',index:0,text}
+        yield {type:'finish',reason:{kind:'stop'}}
+      }}
+    }
     services.agentDefaultModel={currentSelection:()=>({provider:'offline',model:'alpha'})}
     close=registry.close
   }else{

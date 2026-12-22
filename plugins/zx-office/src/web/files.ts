@@ -12,6 +12,7 @@ export function browserStyles(css:string){
 export class BrowserFiles {
   private origin=''
   enabled=false
+  private evidence=false
   private pending?:Promise<Recent[]>
 
   list(){
@@ -36,6 +37,7 @@ export class BrowserFiles {
     this.origin=editor
     const response=await this.call('/exchange',token)
     this.enabled=response.headers.get('X-ZX-Assistant')==='enabled'
+    this.evidence=this.enabled&&response.headers.get('X-ZX-Word-Evidence')==='enabled'
     return response.json()
   }
 
@@ -66,6 +68,7 @@ export class BrowserFiles {
     const url=new URL('/'+row.kind+'/',this.origin)
     url.searchParams.set('id',row.key)
     if(this.enabled)url.searchParams.set('zxSessions','1')
+    if(this.evidence&&row.kind==='docs')url.searchParams.set('zxEvidence','1')
     url.searchParams.set('zxHost',location.origin)
     return url
   }

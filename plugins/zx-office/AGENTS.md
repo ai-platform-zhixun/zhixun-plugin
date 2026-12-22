@@ -4,6 +4,8 @@
 
 - 桌面 Word 启动失败和只读重试在本目录执行 `node scripts/native-test.mjs --fallback`。三类浏览器编辑器断线和重开纳入 `npm.cmd run verify:dual -- --office` 与 `npm.cmd run verify:web -- --standalone`。构建新版本时先完成 pack:all，再执行依赖运行时的全量测试。
 
+- Word 材料写作试点在两端均使用 ZX_WORD_EVIDENCE=1，默认关闭。Web 须有授权的宿主模型。npm.cmd run verify:dual -- --office 对照 Windows 原生选择和浏览器本地材料，使用合成文件及离线模拟模型。外部模型专项保持试点关闭，不提供个人材料。
+
 - Excel 首屏与选区助手验收在本目录运行 `node scripts/home-test.mjs --tasks`、`node scripts/native-test.mjs --sheets --starters` 和 `node scripts/native-test.mjs --sheets --composer`。在隔离环境为 --starters 追加 --live 验证周计划，另加 --starter-chart 验证选区制图。仅用合成数据。客户端用 `node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --starters --live --single`。用 Microsoft Excel 只读核对另存的表头、公式和图表系列，关闭不保存。见[评测记录](docs/verification/EXCEL-EVALUATION.md)。
 
 - Word 校对和翻译复用开始页 AI 组与已有建议侧栏。修改校对、选区或修订时运行 `node scripts/native-test.mjs --proof`，再以隔离候选包运行 `node scripts/desktop-test.mjs --integrated --live --word-review`。用 Word 打开输出副本，核对智询署名、手写不被连带追踪、接受与拒绝的正文及选区外文字。启动条件同现有集成验收。模板与共享工具的接入检查见[专业模板开发指南](docs/word/WORD-TEMPLATE-DEVELOPMENT.md)。

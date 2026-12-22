@@ -106,6 +106,8 @@ try{
   const env={ZX_OFFICE_PARENT:host,ZX_OFFICE_EDITOR:editor,ZX_OFFICE_PORT:String(port),ZX_OFFICE_KEY:secret,
     ZX_OFFICE_TLS_KEY:linux(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:linux(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
   if(online)env.MIMO_API_KEY=credential
+  // Only the offline first visit may enable the local material pilot.
+  env.ZX_WORD_EVIDENCE=online?'0':'1'
   child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
     export PATH="$HOME/.local/bin:$PATH"
     export ZX_OFFICE_LINUX_ELECTRON="$HOME/.local/zhixun-electron/44.7.0/electron"
@@ -117,6 +119,7 @@ try{
     generation=0
     while true; do
       probe="$6"
+      if [[ "$generation" != 0 ]]; then export ZX_WORD_EVIDENCE=0; fi
       if [[ "$probe" == "write" && "$generation" != 1 ]]; then probe=offline; fi
       generation=$((generation+1))
       if [[ "$probe" == "offline" ]]; then export -n MIMO_API_KEY; else export MIMO_API_KEY; fi
@@ -332,6 +335,10 @@ try{
     console.log('reopened',ext)
     if(live)await (await import('./verify-web-live.mjs')).liveSample(restored,kind)
     else await verifyAssistant(restored,kind,hosted)
+    if(!online){
+      const {verifyMaterials}=await import('../tests/web-materials-visit.mjs')
+      await verifyMaterials({frame:restored,shell,kind,enabled:hosted&&kind==='docs',logs})
+    }
     await shell.getByText('返回首页',{exact:true}).click()
     await shell.waitForSelector('.zx-open:enabled')
     }catch(e){console.error('FAIL',kind,e.message.slice(0,170));process.exitCode=1;await shell.getByText('返回首页',{exact:true}).click({timeout:2000});await shell.waitForSelector('.zx-open:enabled')}
@@ -361,6 +368,10 @@ try{
       if(kind==='docs')await reopened.getByText('WebAcceptance',{exact:false}).first().waitFor()
       if(kind==='sheets')await reopened.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
       if(kind==='slides')await reopened.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='WebAcceptance')
+      if(!online&&kind==='docs'){
+        const {verifyMaterials}=await import('../tests/web-materials-visit.mjs')
+        await verifyMaterials({frame:reopened,shell:after,kind,enabled:false,logs})
+      }
       console.log('PASS Linux restart',kind)
       if(!online)await verifyReadOnly({page,shell:after,frame:reopened,kind,editor,logs})
       await after.getByText('返回首页',{exact:true}).click()

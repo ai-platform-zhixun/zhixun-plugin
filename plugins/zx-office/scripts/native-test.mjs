@@ -18,6 +18,7 @@ try {
   const liveWrite=process.argv.includes('--live-write')
   const hostSkills=process.argv.includes('--host-skills')
   const packagedHost=liveWrite||hostSkills
+  if(packagedHost)process.env.ZX_WORD_EVIDENCE=hostSkills&&process.env.ZX_OFFICE_MATERIAL_TEST==='1'?'1':'0'
   if(packagedHost){
     assert.equal(process.argv.length,3,'单独执行打包宿主专项')
     const {nativeTestHost}=await import('./verify-native-write.mjs')
@@ -126,7 +127,7 @@ try {
     await page.evaluate(({url,source})=>{window.zxTestUrl=url+'&zxSessions=1';window.zxSource=source},{url,source:wordFixture.source})
     await page.evaluate(mockWordHost)
   }
-  if(process.argv.includes('--attachment-preview')){
+  if(process.argv.includes('--attachment-preview')||hostSkills&&process.env.ZX_OFFICE_MATERIAL_TEST==='1'){
     const {installPreviewFixture}=await import('./sheets-sources-test.mjs')
     await page.evaluate(installPreviewFixture)
   }

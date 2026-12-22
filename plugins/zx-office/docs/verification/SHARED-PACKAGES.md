@@ -1,5 +1,32 @@
 # zx-office 双端对照记录
 
+## 0.30.7 Word 材料写作与浏览器正文预览
+
+2026-12-23，开发候选，未发布。[试点开关、权限与验收命令](../architecture/SHARED-PACKAGES.md#word-试点材料与附件正文预览)。本机 Windows、Node 24.22.2、DSH 桌面 0.2.2-rc.5。DSH Web 0.3.0-rc.2，主站 c9d271c，Chrome 159，WSL Ubuntu x64。证据在本地 .evidence/office-dual-runtime。
+
+两端使用相同合成 TXT 第二行与 DOCX 第一段，目标文稿含独立标记。宿主模拟模型检查当轮输入包含两个获准片段、未含已移除内容和目标标记、没有写入工具。首次故意返回一条错误引用，Word 请求纠正，第二次仍返回错误引用，核对两条正确引文和省略提示。仅供开发验收，不向外部服务提交材料。
+
+| 验收 | 观察到的结果 | 证据 |
+| --- | --- | --- |
+| 构建与测试 | 单次 pack:all 构建同版本双包及 Linux 引擎。Windows 389 项通过，另外两项在 Ubuntu 专项 52 项中通过。迁移检查 4 项通过。浏览器预览和试点校验模块分别用 React 18、19 类型做严格检查 | 037-build-final.log、037-unit-final.log、037-linux.log、037-migration.log、037-tsc.log、037-tsc18.log |
+| Windows 原生选择 | 原生对话框依次添加 TXT、DOCX，侧栏测试接收器核对名称和 DOCX 原始字节摘要。只读问答后目标正文、两份原件不变。模拟转换服务不衡量 OfficeKit 实际排版 | 037-dual.log |
+| Web 本机材料 | 选择、粘贴、拖放、重复文件和容量限制均通过。浅色 1366 宽核对 TXT 行号，深色 1024 宽核对 DOCX 段号。严格选区禁止预览。撤销后旧附件不可读 | 037-dual.log、material-txt.png、material-docx.png |
+| 试点授权与重开 | 重开 Word 仅恢复已核验答复，旧卡不能读取本机文件。表格、演示和关闭试点后重启的 Word 均拒绝手改参数。独立服务拒绝试点，到期断开三种连接 | 037-dual.log、037-standalone.log |
+| 文件与模型回归 | 三种文件外部改动后另存与原件保留通过。Microsoft Office 16.0 只读打开手动和工具写入结果。另用合成输入实测 MiMo，双端各三次工具写入均有回执且核对保存的 XML。真实模型未测试材料问答 | 037-dual.log、037-live-final.log |
+| 同源核对 | 面板摘要相同，编辑器和预加载文件共 303 份相同，内置技能 5 项相同，双端宿主错包均被拒绝 | 037-dual.log、037-live-final.log |
+
+早期专项在断开连接后曾出现一次 /disk 返回 403，原因未确定。补充顺序记录后，三次专项和最终双端回归均在重新建立连接后查询成功。保留 037-materials-e.log 和后续重测记录，未放宽授权规则。
+
+下列摘要标识本机候选包。构建工作区含并行开发的 Word 代码，未纳入本次提交。Windows 整机沿用 0.30.3，正式预装 0.21.8 未变。
+
+- zx-office-0.30.7.tgz SHA-256 823ab7fab5691336160a3031e2845e651aabbe8282b04a9f726f7985bda984de
+- zx-office-0.30.7-web.tgz SHA-256 8d90252cf25be8af42dcba82e72d25158b599d708b1df1404521a5b966eed94a
+- zx-office-engine-0.30.7-linux-x64.tar.gz SHA-256 bf450e76e4030ad5e84595dcd6e86f85685efaac4aad49f7a6ad2e2fd81f2489
+- 插件构建输入 SHA-256 0b840061d0c297d73ae196c63f55236b5f367a74954ec55263725f9ac1226003
+- 双端面板 SHA-256 599e849f07aad879895676713383f9b77080adb5650cd550b2b7cccaca79f74e
+
+范围限制包括浏览器无法持久取得用户电脑上的文件权限。重开后按需重新选择。这里只验收 Word 简单 DOCX 和 UTF-8 TXT 可提取的正文。桌面版侧栏的版式预览、Excel 和 PPT 的材料能力、正式宿主历史和成果卡、Chrome 86 实机及企业 Linux 部署尚未证明一致。
+
 ## 0.30.6 断开后的只读预览与重连
 
 2026-12-23，开发候选，未发布。[用户入口与限制](../architecture/SHARED-PACKAGES.md#编辑器异常时只读核对)。采用 Windows 桌面 DSH 0.2.2-rc.5、DSH Web 0.3.0-rc.2、Chrome 159 连接 WSL Ubuntu x64。所有文件均为验收样本，日志与截图在本机 .evidence/office-dual-runtime。
