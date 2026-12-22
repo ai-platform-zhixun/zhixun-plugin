@@ -1,5 +1,25 @@
 # zx-office 双端对照记录
 
+## 0.30.5 宿主技能与文件回归
+
+2026-12-23，未发布的开发候选。[需求和设计](../architecture/SHARED-PACKAGES.md#dsh-技能权限与共用实现)。Windows 桌面 DSH 0.2.2-rc.5 和 DSH Web 0.3.0-rc.2（c9d271c，Chrome 159.0.8154.108，React 18.3.1，WSL Ubuntu x64）各自使用本机宿主源码的 SkillRegistry 和五条合成注册项。Web 主站使用隔离身份。证据在本机 .evidence/office-dual-runtime。
+
+| 验收 | 观察到的结果 | 证据 |
+| --- | --- | --- |
+| 实际面板 | 同轮两端 Word 各 5、Excel 各 5、PPT 各 7 条可见技能。按顺序核对名称、说明、模板绑定、停用与可用状态，三组摘要分别相同。手选、停用、恢复、自动发现及运行中撤销通过 | 035-dual-final.log、skills-web-docs.png、skills-desktop-docs.json |
+| 单人权限 | /skills 无凭据 401，错误文件或编辑器 403。主站撤权关闭三条连接。独立服务没有宿主技能，仅保留内置项，连续两轮到期后关闭三条连接并拒绝旧授权 | 035-dual-final.log、035-expiry-b.log、035-expiry-c.log |
+| 编辑与下载 | Linux 重启回访、三种格式外部改稿另存及重载通过。另用 MiMo 分别在两个宿主写入三种合成文件，核对回执和文件 XML。Microsoft Office 16.0 以只读方式核对 Web 下载的手动和工具写入文件共六份，摘要未变。模型测试未挂载个人或测试技能库 | 035-live-dual.log、035-dual-final.log |
+| 构建与回归 | npm.cmd run pack:all 一次生成双包及 Linux 引擎，共用 303 个编辑器和预加载文件、同一面板及五项内置技能。Windows 379 项通过，两个条件用例在 Ubuntu 专项 40 项中通过。迁移检查 4 项通过 | 035-build.log、035-unit-final.log、035-linux.log、035-migration.log |
+
+独立服务首次到期检查时，Linux 已拒绝请求，Windows 签发端还返回成功。测试分开核对 Linux 拒绝和签发端自身截止时刻，主动撤销仍立即检查。未更改产品过期规则。
+
+生产主站的 skill/available、skill/list 与 resource/list 还需要用真实员工权限验收。工作台只消费宿主提供的注册表。Web 尚未验证桌面全局历史和成果卡入口、系统打印和独占锁、未保存时崩溃恢复、Chrome 86 实机、企业网关及正式 Linux 部署。整机验收仍为 0.30.3，正式预装仍为 0.21.8。构建时工作区含并行的 Word 编辑改动，该部分不随本次提交备份。以下摘要只标识本机候选。
+
+- zx-office-0.30.5.tgz SHA-256 434136dd563539990cef43272baa9ca9f0f002309ea6daeff3b20d06d68145cb
+- zx-office-0.30.5-web.tgz SHA-256 082c22db8c93f3b6d3059e3c51137a0e1b449b03c2a7198b13632815a0282a68
+- zx-office-engine-0.30.5-linux-x64.tar.gz SHA-256 de9cf13e5edf3d59467ff4c61d27c0d459b5e5b1b892f9c3559ddb36fa261c19
+- 双端面板 SHA-256 0482e298eec29289d8762a6ec137b72f6e8766d3270255e96ad6a9698f843912
+
 ## 0.30.4 外部改稿保护
 
 2026-12-23，未发布的开发候选。[需求和设计](../architecture/SHARED-PACKAGES.md#linux-文件冲突保护)。本轮覆盖员工打开后另一进程修改 Linux 工作副本的情形。Chrome 159.0.8154.108、React 18.3.1、DSH Web c9d271c 连接 WSL Ubuntu x64。主站使用隔离身份，三个编辑器均打开合成文件。记录保存在本机 .evidence/office-dual-runtime。

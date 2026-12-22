@@ -64,3 +64,35 @@ export async function routeOffice(host:ModelHost,config:OfficeConfig,registry:Sk
   }
   return result
 }
+
+// Both hosts resolve the policy and registry on the server. Never accept them
+// from a renderer, including for the older model-assisted routing operation.
+export async function skillRequest(host:ModelHost|undefined,config:OfficeConfig,registry:SkillRegistry|undefined,
+  input:{op:unknown;kind:unknown;name?:unknown;query?:unknown;hidden?:unknown;select?:unknown},lifetime:AbortSignal){
+  const signal=AbortSignal.any([lifetime,AbortSignal.timeout(input.op==='officeRoute'?12000:8000)])
+  signal.throwIfAborted()
+  const request={kind:input.kind,query:input.query,hidden:input.hidden,select:input.select}
+  const current=registry&&{
+    list:()=>registry.list({signal}),
+    get:(name:string)=>registry.get(name,{signal})
+  }
+  async function resolve(){
+    if(input.op==='officeSkills')return officeSkills(config,current,input.kind,input.name)
+    if(input.op==='officeDiscover')return discoverOffice(config,current,request,signal)
+    if(input.op==='officeRoute'&&host)return routeOffice(host,config,current,request,signal).catch(()=>[])
+    throw Error('技能操作不可用。')
+  }
+  // Older registries do not consume AbortSignal. Stop waiting on disconnect
+  // and check again after lookup, even when a provider returned cached data.
+  let release:()=>void
+  const aborted=new Promise<never>((_,reject)=>{
+    const stop=()=>reject(Error('技能请求已终止。'))
+    release=()=>signal.removeEventListener('abort',stop)
+    signal.addEventListener('abort',stop,{once:true})
+  })
+  try{
+    const value=await Promise.race([resolve(),aborted])
+    signal.throwIfAborted()
+    return value
+  }finally{release!()}
+}

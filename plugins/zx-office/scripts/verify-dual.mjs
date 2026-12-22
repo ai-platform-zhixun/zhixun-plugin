@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process'
-import {readFile} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
 import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {version} from './version.mjs'
@@ -21,8 +22,20 @@ function run(...args){
 }
 run('scripts/verify-packages.mjs','--check')
 run('scripts/portable-test.mjs','--packaged')
-if(live)run('scripts/native-test.mjs','--live-write')
+const logs=join(cwd,'.evidence/office-dual-runtime')
+if(!live){
+  await mkdir(logs,{recursive:true})
+  env.ZX_OFFICE_SKILL_PAIR=randomUUID()
+}
+run('scripts/native-test.mjs',live?'--live-write':'--host-skills')
 run('scripts/verify-web.mjs','--compare-home',...(live?['--live-write']:[]),...(process.argv.includes('--office')?['--office']:[]))
+if(!live)for(const kind of ['docs','sheets','slides']){
+  const catalog=async host=>JSON.parse(await readFile(join(logs,'skills-'+host+'-'+kind+'.json'),'utf8'))
+  const desktop=await catalog('desktop')
+  assert.equal(desktop.pair,env.ZX_OFFICE_SKILL_PAIR)
+  assert.deepEqual(await catalog('web'),desktop,'技能名称、顺序、说明、绑定或状态不同 '+kind)
+  console.log('PASS identical paired skill catalog and bindings',kind,desktop.count)
+}
 run('scripts/verify-packages.mjs','--check')
 assert.equal(await readFile(record,'utf8'),baseline,'验收期间双包已被替换')
 console.log('PASS zx-office',version,'双包与单用户 Web 文件回归')

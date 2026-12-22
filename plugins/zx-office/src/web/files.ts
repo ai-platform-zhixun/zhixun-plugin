@@ -56,8 +56,10 @@ export class BrowserFiles {
     return (await response.json()).value
   }
 
-  async skills(kind:Kind,args:object){
-    return this.call('/skills',JSON.stringify({...args,kind}))
+  async skills(file:Recent|undefined,args:object){
+    if(!file)throw Error('请先打开文件。')
+    const query=new URLSearchParams({kind:file.kind,id:file.key})
+    return this.call('/skills?'+query,JSON.stringify({...args,kind:file.kind}))
   }
 
   url(row:Recent){

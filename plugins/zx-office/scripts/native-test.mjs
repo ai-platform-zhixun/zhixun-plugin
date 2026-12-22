@@ -16,10 +16,12 @@ const origin = 'dsh-app://app'
 let app,wordFixture,modelHost
 try {
   const liveWrite=process.argv.includes('--live-write')
-  if(liveWrite){
-    assert.equal(process.argv.length,3,'单独执行真实写入专项')
-    const {nativeLiveHost}=await import('./verify-native-write.mjs')
-    modelHost=await nativeLiveHost(temp,require('electron'))
+  const hostSkills=process.argv.includes('--host-skills')
+  const packagedHost=liveWrite||hostSkills
+  if(packagedHost){
+    assert.equal(process.argv.length,3,'单独执行打包宿主专项')
+    const {nativeTestHost}=await import('./verify-native-write.mjs')
+    modelHost=await nativeTestHost(temp,require('electron'),hostSkills?'skills':'write')
   }
   const liveEditor=process.argv.includes('--sheets')||process.argv.includes('--slides')&&process.argv.includes('--ppt-actions')
   if(liveEditor&&process.argv.includes('--live')){
@@ -31,7 +33,7 @@ try {
   await mkdir(out,{recursive:true})
   const demo=process.argv.includes('--turn') && process.argv.includes('--show')
   const file=demo ? join(out,'合同修订演示-'+Date.now()+'.docx') : join(temp,'contract.docx')
-  if(!liveWrite)await copyFile(wordSample,file)
+  if(!packagedHost)await copyFile(wordSample,file)
   const markupPages=process.argv.includes('--markup-pages') ? await import('./markup-pages-test.mjs') : null
   if(markupPages) {
     assert.ok(!demo && !process.argv.includes('--live'))
@@ -39,7 +41,7 @@ try {
   }
   await mkdir(join(temp,'engine'))
   if(process.argv.includes('--turn'))await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
-  await writeFile(join(temp,'engine/recent.json'),JSON.stringify(liveWrite?[]:[file]))
+  await writeFile(join(temp,'engine/recent.json'),JSON.stringify(packagedHost?[]:[file]))
   if(!liveWrite&&!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   if(process.argv.includes('--sessions')){
     const {tsImport}=requireDesktop('tsx/esm/api')
@@ -50,7 +52,7 @@ try {
     service=new OfficeService(profile,undefined,undefined,require('electron'))
     wordFixture=await mountWordFixture(file,profile)
   }
-  const url=liveWrite?undefined:await service.start(origin)
+  const url=packagedHost?undefined:await service.start(origin)
   const entry=join(temp,'parent.cjs')
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../src/assets/brand.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
   const launch=()=>_electron.launch({executablePath:require('electron'),
@@ -65,7 +67,7 @@ try {
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
   const { build }=require('esbuild')
-  const plugin=liveWrite||process.argv.includes('--skills')?
+  const plugin=packagedHost||process.argv.includes('--skills')?
     `import * as react from 'react'
      import * as jsx from 'react/jsx-runtime'
      window.__ModuleLoader__={load({factory}){window.__officePlugin=factory(name=>name==='react'?react:jsx)}}
@@ -94,7 +96,7 @@ try {
     apply(ctx)
     if(window.zxPreviewHost)ctx.get=window.zxPreviewHost
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text','.png':'dataurl'},write:false})
-  if(liveWrite)await modelHost.install(page)
+  if(packagedHost)await modelHost.install(page)
   else await installOfficeLookup(page,service.profile,url)
   if(process.argv.includes('--fallback')){
     const {previewParts}=await import('../src/read-only.ts')
@@ -132,7 +134,10 @@ try {
   const click=fileAction(page)
   const checkModels=process.argv.includes('--models')
   if(!checkModels&&(slides||sheets))await createFile(page,slides?'slides':'sheets')
-  if(liveWrite){
+  if(hostSkills){
+    const {verifyNativeRegistry}=await import('./verify-host-skills.mjs')
+    await verifyNativeRegistry({page,app,modelHost})
+  }else if(liveWrite){
     const {verifyNativeWrites}=await import('./verify-native-write.mjs')
     await verifyNativeWrites({page,app,out,click,modelHost})
   }else if(checkModels){

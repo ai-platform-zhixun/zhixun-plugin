@@ -1,5 +1,5 @@
-import {officeSkills,type OfficeConfig,type SkillRegistry} from './office-skills.ts'
-import {discoverOffice,routeOffice} from './office-route.ts'
+import type {OfficeConfig,SkillRegistry} from './office-skills.ts'
+import {skillRequest} from './office-route.ts'
 import { WordSessions, type WordHost } from './word-sessions.ts'
 import { conversationHistory } from './conversation-history.ts'
 import { delivery, type DeliveryHost } from './word-delivery.ts'
@@ -168,12 +168,8 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
               }
               if(op==='renderAttachment')return reply({value:await renderAttachment(ctx.get('officeKit'),input,signal)})
               if(op==='readOnly')return reply({value:await previewParts(profile,input.file,(await import('yauzl')).default)})
-              if(op==='officeSkills')return reply({value:await officeSkills(config,ctx.get('skills'),input.kind,input.name)})
-              if(op==='officeDiscover')return reply({value:await discoverOffice(config,ctx.get('skills'),input,signal)})
-              if(op==='officeRoute'){
-                const deadline=AbortSignal.any([signal,AbortSignal.timeout(12000)])
-                const value=await routeOffice(ctx,config,ctx.get('skills'),input,deadline).catch(()=>[])
-                return reply({value})
+              if(['officeSkills','officeDiscover','officeRoute'].includes(op)){
+                return reply({value:await skillRequest(ctx,config,ctx.get('skills'),input,signal)})
               }
               if(op==='documentWorkspace'){
                 await mkdir(documents,{recursive:true})

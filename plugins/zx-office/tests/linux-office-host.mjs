@@ -1,4 +1,5 @@
 // Isolated DSH boundary for the actual installed Web plugin. This file is never packaged.
+import {existsSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {sessionHost} from './session-host.mjs'
 import {setTimeout as sleep} from 'node:timers/promises'
@@ -39,9 +40,15 @@ services.llm={
 }
 const live=process.argv[4]==='live'||process.argv[4]==='write'
 const dispose=live?await (await import('./live-office.mjs')).useLiveModel(services,process.argv[4]):undefined
+const registryModule=new URL('./registry.mjs',pathToFileURL(process.argv[3]))
+const registry=!live&&existsSync(registryModule)?await (await import(registryModule.href)).testRegistry():undefined
+if(registry){
+  services.skills=registry.skills
+  process.once('SIGUSR2',async()=>{await registry.remove();console.log('registry removed')})
+}
 process.env.ZX_OFFICE_LINUX_BUNDLE=process.cwd()
 const {apply}=await import(pathToFileURL(process.argv[2]))
 let stop
-await apply({get:key=>services[key],on:(name,fn)=>{hooks[name]=fn},effect:fn=>{stop=fn()}})
+await apply({get:key=>services[key],on:(name,fn)=>{hooks[name]=fn},effect:fn=>{stop=fn()}},registry?.config)
 if(!stop)throw Error('未注册宿主生命周期')
-process.once('SIGTERM',async()=>{await stop();await dispose?.();console.log('PASS Linux host disposal')})
+process.once('SIGTERM',async()=>{await stop();await registry?.close();await dispose?.();console.log('PASS Linux host disposal')})

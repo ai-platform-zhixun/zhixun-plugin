@@ -146,7 +146,7 @@ export class OfficeView {
         if(data.name!==undefined&&(typeof data.name!=='string'||hidden.includes(data.name)))throw Error('技能已停用')
         const route=typeof data.query==='string'
         const args=route?{op:Array.isArray(data.select)?'officeDiscover':'officeRoute',query:data.query,select:data.select,hidden}:{op:'officeSkills',name:data.name}
-        const response=this.browser?await this.browser.skills(this.kind,args):await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
+        const response=this.browser?await this.browser.skills(this.file,args):await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({origin:location.origin,kind:this.kind,...args}),signal:AbortSignal.timeout(route?13000:8000)})
         const {value,error}=await response.json()
         if(!response.ok||!value)throw Error(error||'技能库暂不可用')

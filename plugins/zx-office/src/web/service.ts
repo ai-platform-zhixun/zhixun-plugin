@@ -9,9 +9,9 @@ import {WebSocketServer,WebSocket} from 'ws'
 import {unzipSync} from 'fflate'
 import {startLinuxOffice} from '../linux-runtime.ts'
 import {formats,grants,target,type Kind} from './access.ts'
-import {officeSkills} from '../office-skills.ts'
+import type {OfficeConfig,SkillRegistry} from '../office-skills.ts'
 import {startAssistant,type AssistantHost} from './assistant.ts'
-import {routeOffice,discoverOffice} from '../office-route.ts'
+import {skillRequest} from '../office-route.ts'
 import {connect} from './wire.ts'
 import {workingFile,documentBytes,recoverPublication} from './working-file.ts'
 
@@ -79,7 +79,8 @@ async function recent(){
   return list.sort((a,b)=>b.visitedAt-a.visitedAt)
 }
 
-export async function startOffice(context?:AssistantHost){
+type OfficeHost=AssistantHost & {get(name:'skills'):SkillRegistry|undefined}
+export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
   await mkdir(root,{recursive:true,mode:0o700})
   await mkdir(files,{recursive:true,mode:0o700})
   for(const entry of await readdir(files,{withFileTypes:true})){
@@ -171,14 +172,22 @@ export async function startOffice(context?:AssistantHost){
       }
     }
     if(req.method==='POST'&&pathname==='/skills'){
+      const kind=q.get('kind') as Kind
+      const id=target('/'+kind+'/',q.get('id'))
+      const current=active.get(kind)
+      if(!id||current?.id!==id||current.socket.readyState!==WebSocket.OPEN)return fail(403)
       const input=JSON.parse((await body(req,65536)).toString())
-      if(!valid(req))return fail(401)
-      if(input.op==='officeSkills')return json({value:await officeSkills({},undefined,input.kind,input.name)})
-      if(input.op==='officeRoute'&&context&&active.has(input.kind)){
-        return json({value:await routeOffice(context,{},undefined,input,AbortSignal.any([controller.signal,AbortSignal.timeout(12000)]))})
-      }
-      if(input.op==='officeDiscover')return json({value:await discoverOffice({},undefined,input,AbortSignal.timeout(8000))})
-      return fail(403)
+      if(!authorized()||active.get(kind)!==current||input?.kind!==kind||
+        !['officeSkills','officeDiscover','officeRoute'].includes(input.op)||
+        input.op==='officeRoute'&&!context)return fail(403)
+      const cancel=new AbortController()
+      res.once('close',()=>cancel.abort())
+      const signal=AbortSignal.any([controller.signal,current.signal,cancel.signal])
+      try{
+        const value=await skillRequest(context,config,context?.get('skills'),input,signal)
+        if(!authorized()||signal.aborted||active.get(kind)!==current)return fail(403)
+        return json({value})
+      }catch{return fail(403)}
     }
     if(req.method==='POST'&&pathname==='/files'){
       const blank=q.get('blank')

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {setTimeout as delay} from 'node:timers/promises'
 
 // Model the static host's server-side access table and path-scoped cookie.
 // No caller-supplied organization, plugin list or subject is used.
@@ -54,11 +55,20 @@ export function staticOfficeFixture(state,launch){
     }
     await Promise.all([...Array.from(sockets,socket=>socket.waitForEvent('close',{timeout:8000})),closeSockets()])
     assert.equal(sockets.size,0)
-    assert.equal(await launchStatus(),403)
+    // WSL can close its sockets a few milliseconds before Windows reaches
+    // the same absolute time. Probe Linux immediately, then test the issuer
+    // at its own deadline. Explicit revocation must take effect immediately.
+    if(!expire)assert.equal(await launchStatus(),403)
     assert.deepEqual(await page.evaluate(async({editor,pending})=>{
       const send=async(path,body)=>(await fetch(editor+path,{method:body===undefined?'GET':'POST',credentials:'include',body})).status
       return [await send('/files'),await send('/files?blank=docs',''),await send('/exchange',pending)]
     },{editor,pending}),[401,401,403])
+    if(expire){
+      const deadline=state.grants.get(id).expiresAt
+      console.log('Issuer milliseconds to expiry after Linux denial',deadline-Date.now())
+      while(Date.now()<deadline)await delay(deadline-Date.now())
+      assert.equal(await launchStatus(),403)
+    }
     console.log('PASS static grant cookie, disabled plugin, pending grant, read/write and closed sockets',expire?'expiry':'release',count)
   }
 }

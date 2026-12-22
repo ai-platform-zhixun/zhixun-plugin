@@ -11,7 +11,7 @@ import {nativePicker} from './native-picker.mjs'
 import {apply} from '../dist/index.js'
 import {sessionHost} from '../tests/session-host.mjs'
 
-export async function nativeLiveHost(temp,electron){
+export async function nativeTestHost(temp,electron,mode){
   const root=resolve(import.meta.dirname,'..')
   const archive=join(process.env.ZX_OFFICE_TEST_ARCHIVES||join(root,'release'),'zx-office-'+version+'.tgz')
   for(const file of ['dist/client.js','dist/index.js']){
@@ -24,17 +24,29 @@ export async function nativeLiveHost(temp,electron){
   services.workspaceRegistry.resolveByPath=workspace
   let route,stop
   services.connection={fetch:{register(input){route=input.fetch;return async()=>{}}}}
-  const close=await useLiveModel(services,'write',event=>{events.add(event);console.log(event)})
+  let registry,close
+  if(mode==='skills'){
+    const {desktopPath}=await import('./dev-paths.mjs')
+    const {buildRegistry}=await import('./verify-registry.mjs')
+    const mod=await buildRegistry(desktopPath)
+    registry=await mod.testRegistry()
+    services.skills=registry.skills
+    services.agentDefaultModel={currentSelection:()=>({provider:'offline',model:'alpha'})}
+    close=registry.close
+  }else{
+    assert.equal(mode,'write')
+    close=await useLiveModel(services,'write',event=>{events.add(event);console.log(event)})
+  }
   const selection=services.agentDefaultModel.currentSelection()
   services.sessionController.modelCatalog=async()=>({
     managedSelection:true,default:selection,failures:[],
-    groups:[{id:selection.provider,name:'MiMo',models:[{id:selection.model,name:'MiMo-V2.6-Flash'}]}]
+    groups:[{id:selection.provider,name:registry?'测试':'MiMo',models:[{id:selection.model,name:registry?'离线':'MiMo-V2.6-Flash'}]}]
   })
   const overrides={DSH_HOME:temp,DSH_OFFICE_ELECTRON:electron,ZX_OFFICE_MODE:'local-web-preview'}
   const previous=Object.entries(overrides).map(([key])=>[key,process.env[key]])
   try{
     Object.assign(process.env,overrides)
-    apply({get:key=>services[key],on:(key,hook)=>{hooks[key]=hook},effect:fn=>{stop=fn()},logger:{warn:()=>{}}})
+    apply({get:key=>services[key],on:(key,hook)=>{hooks[key]=hook},effect:fn=>{stop=fn()},logger:{warn:()=>{}}},registry?.config)
     assert.ok(route&&stop,'桌面插件接口未注册')
   }catch(error){
     await stop?.()
@@ -60,7 +72,7 @@ export async function nativeLiveHost(temp,electron){
       }
     })
   }
-  return {events,install,async close(){try{await stop()}finally{await close()}}}
+  return {events,install,remove:registry?.remove,async close(){try{await stop()}finally{await close()}}}
 }
 
 export async function verifyNativeWrites({page,app,out,click,modelHost}){

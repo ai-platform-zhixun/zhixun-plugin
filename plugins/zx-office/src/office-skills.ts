@@ -8,7 +8,7 @@ export type Editor='docs'|'sheets'|'slides'
 type Rule={bundled?:string[],shared?:string[],automaticShared?:string[]}
 export type OfficeConfig={skills?:Partial<Record<Editor,Rule>>}
 type Entry={name:string,description:string,invocation:{userInvocable:boolean,modelInvocable?:boolean}}
-export type SkillRegistry={list():Promise<Entry[]>;get(name:string):Promise<(Entry&{content:string})|undefined>}
+export type SkillRegistry={list(options?:{signal:AbortSignal}):Promise<Entry[]>;get(name:string,options?:{signal:AbortSignal}):Promise<(Entry&{content:string})|undefined>}
 
 // Plugin-local instructions are part of the offline package, never copied into the employee's library.
 const minutes=['SKILL.md','references/gb-t-9704-2012.md','references/layout.md','references/examples.md']

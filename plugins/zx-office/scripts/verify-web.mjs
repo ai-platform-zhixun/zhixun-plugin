@@ -91,6 +91,10 @@ try{
   const hosted=!process.argv.includes('--standalone')
   const models=join(temp,'models.mjs')
   if(hosted){
+    if(!online){
+      const {buildRegistry}=await import('./verify-registry.mjs')
+      await buildRegistry(resolve(web,'../dsh'),join(temp,'registry.mjs'))
+    }
     const boundary=join(root,'tests/web-model-boundary.mjs')
     await requireKw('esbuild').build({
       entryPoints:[resolve(web,'../dsh/packages/api/settings-controller/src/models.ts')],outfile:models,
@@ -123,7 +127,9 @@ try{
       pid=$!
       mode=stop
       while read -r mode; do
-        if [[ "$mode" =~ ^replace-([0-9a-f-]{36}[.](docx|xlsx|pptx))$ ]]; then
+        if [[ "$mode" == "withdraw-test-skill" && "$2" == "hosted" && "$probe" == "offline" ]]; then
+          kill -USR2 "$pid"
+        elif [[ "$mode" =~ ^replace-([0-9a-f-]{36}[.](docx|xlsx|pptx))$ ]]; then
           id="\${BASH_REMATCH[1]}"
           cp "files/$id/original" "files/$id/test-change"
           mv "files/$id/test-change" "files/$id/$id"
@@ -263,6 +269,18 @@ try{
     })
     assert.ok(skills?.length&&!skills.includes('开源技术准入评估')&&!skills.includes('技术架构委员会会议纪要'),'内置技能目录无效')
     console.log('PASS skills',kind,skills.length)
+    if(hosted&&!online){
+      const {verifySkillPolicy,verifySkillGuards,verifyRemoval}=await import('./verify-host-skills.mjs')
+      await verifySkillGuards(page,frame,kind)
+      await verifySkillPolicy(frame,kind,logs,'web')
+      if(kind==='slides')await verifyRemoval(frame,'web',async()=>{
+        const confirmation=once(child.stdout,'data',{signal:AbortSignal.timeout(5000)})
+        child.stdin.write('withdraw-test-skill\n')
+        let [line]=await confirmation
+        const signal=AbortSignal.timeout(5000)
+        while(!line.includes('registry removed'))[line]=await once(child.stdout,'data',{signal})
+      })
+    }else assert.ok(!skills.includes('office-test-sample'))
     assert.equal(await frame.evaluate(()=>new Promise(resolve=>{
       const url=new URL(location.href)
       url.protocol='wss:'
