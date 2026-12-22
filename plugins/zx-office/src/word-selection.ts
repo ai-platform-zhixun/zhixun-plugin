@@ -1,4 +1,4 @@
-import {answerOnly,operationText} from './word-draft.ts'
+import {answerOnly,operationText,selectionAction} from './word-draft.ts'
 import type {Selection} from '@tiptap/pm/state'
 import type {Node} from '@tiptap/pm/model'
 
@@ -6,7 +6,7 @@ export type ReadScope='nearby'|'selected'|'document'
 
 // Fail closed for ambiguous selection prompts. A question should never grant
 // a write tool merely because the user highlighted a sentence.
-const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|缩写|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改(?:一下|下|到|进)|概括(?:为|成)|合(?:并|成)(?:为|成)?(?:一|1)段|[仅只]改|replace_selection|replace_blocks/
+const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|缩写|(?:再|更|变)(?:短|简洁|精炼)(?:一?些|一点)|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改(?:一下|下|到|进)|概括(?:为|成)|合(?:并|成)(?:为|成)?(?:一|1)段|[仅只]改|replace_selection|replace_blocks/
 function requestsStructure(task:string){
   const action=task.replace(/(?:不要|别|不必|不用|无需|不|勿)(?:再|重新)?(?:拆|分|加|列成|添加)/g,'')
   return /拆(?:分|成|开)|分(?:为|成|段|点|条|项|层)|(?:添加|加上|加|重新)(?:序号|编号)|列成(?:清单|列表)/.test(action)
@@ -17,7 +17,7 @@ export function expandsSelection(input:string){
   return /扩写|展开|扩充|补充细节|丰富内容/.test(operationText(input))
 }
 export function selectionIntent(input:string){
-  const text=operationText(input).trim()
+  const text=selectionAction(operationText(input)).trim()
   // A labelled brief describes content, never the authority to edit. Keep
   // prohibitions and whole-document requests in scope for the entire input.
   const task=text.split(/(?:^|[。；;\n]|(?<=[?？]))\s*(?:写作说明|写作要求|写作规则)\s*[:：]/,1)[0]
@@ -25,7 +25,7 @@ export function selectionIntent(input:string){
   // A quoted wording ban limits the replacement. Keep the quote itself and
   // any surrounding edit prohibitions visible to the safety checks.
   const authority=replace?task+text.slice(task.length).replace(/(?:不能|不要|不可|不允许|别|禁止)写成(?=\s*(?:“[^”\n]+”|"[^"\n]+"))/g,''):text
-  if(answerOnly(authority)||answerOnly(task)||/(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)/.test(authority))return 'answer'
+  if(answerOnly(authority)||answerOnly(task)||/只(?:给|看|说|提|输出)/.test(authority))return 'answer'
   // A question may precede a distinct command. Only its trailing clause
   // can grant write access. Prohibitions above still apply to both clauses.
   const intent=task.split(/[?？]/).at(-1)!.trim()
@@ -59,9 +59,20 @@ export function mixedFonts(runs:readonly Node[]){
   return styles.size>1
 }
 
-export function editReceipt(changed:boolean,reason?:string){
-  if(changed)return '已修改选区，未保存。请核对正文。'
+export function editReceipt(changed:boolean,reason?:string,tracked=false){
+  if(changed)return tracked?'已修改选区，未保存。已生成修订，请在审阅中确认。':'已修改选区，未保存。请核对正文。'
   return '选区未修改。'+(reason||'没有可应用的修改，请核对选区和要求。')
+}
+
+// The native descriptions point to <sel> tags. This adapter supplies JSON
+// ranges, so describe exactly those fields while keeping the native schema.
+export function selectionTools<T extends {name:string;description:string}>(tools:T[],scope:{inline:boolean;whole:boolean}){
+  const name=scope.inline?'replace_selection':'replace_blocks'
+  if(!scope.inline&&!scope.whole)return []
+  const description=scope.inline
+    ?'替换 selected 的全部文字。参数对象只有 html 字符串，填写替换后的行内文字。before、after 和 document 仅供参考。'
+    :'替换 selected 对应的完整段落。参数对象包含整数 startBlockIndex、endBlockIndex 和字符串 html，段落范围取自 startIndex、endIndex。'
+  return tools.filter(t=>t.name===name).map(t=>({...t,description}))
 }
 
 type SelectedRange={from:number;to:number;startIndex:number;endIndex:number}

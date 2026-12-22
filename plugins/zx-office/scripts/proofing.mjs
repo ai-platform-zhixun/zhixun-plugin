@@ -163,6 +163,11 @@ function zxReadBlocks(raw: string, numIds: NumIds): PmNode[] {`)
       if(only?.edit){
         let text=nodes.map(n=>n.textContent).join('')
         const original=doc.textBetween(range.from,range.to)
+        if(only.prefix&&text.startsWith(only.prefix))text=text.slice(only.prefix.length).trimStart()
+        if(only.prefix&&(!text.trim()||nodes.some(n=>!n.isText)||/^[（(]?[一二三四五六七八九十\\d]+[）)、.．]/.test(text))){
+          only.reason='请只提交所选分项的正文，保留原编号。'
+          return fail(t('aiSumReplaceSelection'),only.reason)
+        }
         const slot=editor.storage.aiScopeGuard.writing?.slot
         if(slot){
           try{text=slotText(original,text,slot)}catch(error){
@@ -180,14 +185,25 @@ function zxReadBlocks(raw: string, numIds: NumIds): PmNode[] {`)
           only.reason='混排选区仅支持文字替换。'
           return fail(t('aiSumReplaceSelection'),only.reason)
         }
-        if((only.polish||slot||only.mixed)&&anchor?.isText&&nodes.every(n=>n.isText)){
+        if((only.prefix||only.polish||slot||only.mixed)&&anchor?.isText&&nodes.every(n=>n.isText)){
           const marks=anchor.marks.filter(m=>!REVISION_MARK_TYPES.has(m.type.name))
           nodes.splice(0,nodes.length,schema.text(text,marks))
         }
       }
       if(only?.mixed)zxReplaceStyled(editor,range.from,range.to,nodes[0].text,track)
       else replaceInlineRange(editor, range.from, range.to, nodes, track)`)
-    return 'import {zxReplaceStyled} from "./protocol"\nimport {slotText} from '+entry.replace('word-proof.tsx','word-draft.ts')+'\nimport {rewriteWarning} from '+entry.replace('word-proof.tsx','word-language.ts')+'\n'+code
+    change('      replaceBlockRange(editor, range.start, range.end, nodes, track)',`      let left=range.start,right=range.end
+      const original=editor.state.doc
+      while(left<right&&nodes.length>1&&sameParagraph(original.child(left),nodes[0])){
+        left++
+        nodes.shift()
+      }
+      while(left<right&&nodes.length>1&&sameParagraph(original.child(right),nodes[nodes.length-1])){
+        right--
+        nodes.pop()
+      }
+      replaceBlockRange(editor,left,right,nodes,track)`)
+    return 'import {sameParagraph} from '+entry.replace('word-proof.tsx','word-structure.ts')+'\nimport {zxReplaceStyled} from "./protocol"\nimport {slotText} from '+entry.replace('word-proof.tsx','word-draft.ts')+'\nimport {rewriteWarning} from '+entry.replace('word-proof.tsx','word-language.ts')+'\n'+code
   }
   if(file.endsWith('/ai/docs-skill.ts')){
     change('      return buildDocContext(',`      const only=editor.storage.aiScopeGuard.only
@@ -257,16 +273,20 @@ async function zxExecute(editor,call,setup,execute){
             const checked=checkedReply(baseText,references)
             if(checked!==baseText)notice.current=checked
           }
-          if(!target?.edit&&(target||editorRef.current.storage.aiScopeGuard.writing)&&!cancelled&&safeReply(baseText)!==baseText)
+          if(!target?.edit&&!cancelled&&safeReply(baseText)!==baseText)
             notice.current=lastMutation.current?'已修改，请核对正文。':safeReply(baseText)
           if(target?.edit&&!cancelled){
             const current=editorRef.current.state
             const changed=!!lastMutation.current&&lastMutation.current!==target.doc
+            if(changed&&target.whole&&!target.inline&&target.read!=='selected'&&lastMutation.current===current.doc&&current.selection.empty){
+              const end=target.end+current.doc.childCount-target.doc.childCount
+              if(end>target.start)zxItems.current={doc:current.doc,selection:current.selection,binding:zxBound.current,start:target.start,end}
+            }
             if(!changed&&(target.doc!==current.doc||!target.selection.eq(current.selection))){
               notice.current='原文或选区已变化，未修改正文。请重新选择后发送。'
               unsafeReplay.current=true
             }else if(!notice.current){
-              notice.current=editReceipt(changed,target.reason)
+              notice.current=editReceipt(changed,target.reason,trackChangesRef.current)
             }
           }
           const finalText = notice.current || (truncated`)
@@ -274,6 +294,7 @@ async function zxExecute(editor,call,setup,execute){
   const [zxReadScope,zxSetRead]=useState('nearby')
   const zxOnly=zxReadScope==='selected'
   const zxLastScope=useRef(null)
+  const zxItems=useRef(null)
   const zxPreviousStrict=useRef(false)
   const [zxScopeNotice,zxScopeMessage]=useState('')
   const zxProof=useWordProof(editor,busy,zxScopeNotice,()=>zxScopeMessage(''),
@@ -282,6 +303,7 @@ async function zxExecute(editor,call,setup,execute){
     const reset=()=>{zxSetRead('nearby');zxScopeMessage('')}
     reset()
     zxLastScope.current=null
+    zxItems.current=null
     editor.on('selectionUpdate',reset)
     return ()=>{editor.off('selectionUpdate',reset)}
   },[editor,filePath])
@@ -292,6 +314,12 @@ async function zxExecute(editor,call,setup,execute){
     const start='    if (!instruction || !loop || loop.busy || pendingSendRef.current) return'
     change(start,start+`
     if(busy||zxProof.active.current){zxScopeMessage('正在处理上一项任务，完成后请再次发送。');return}
+    const prior=zxItems.current
+    const state=editor.state
+    const follow=prior&&retryScope===undefined&&state.selection.empty&&prior.binding===zxBound.current&&
+      prior.doc===state.doc&&prior.selection.eq(state.selection)&&!zxOnly&&!zxCards.length&&!attachedSkills.length
+      ?followItem(instruction,prior):undefined
+    if(follow)editor.commands.setTextSelection({from:follow.from,to:follow.to})
     const {doc,selection}=editor.state
     const last=zxLastScope.current
     const resumed=resumeEdit(instruction,last,doc,selection,zxBound.current)
@@ -313,7 +341,7 @@ async function zxExecute(editor,call,setup,execute){
       return
     }
     const intent=selection.empty?'':selectionIntent(request)
-    if(!selection.empty&&!hasScopeSelection){
+    if(!selection.empty&&!hasScopeSelection&&!follow){
       zxScopeMessage('请选中可处理的文字，或取消选区。')
       return
     }
@@ -333,6 +361,7 @@ async function zxExecute(editor,call,setup,execute){
     zxScopeMessage('')`)
     change('    const zxOriginal=editorRef.current.state',`    const zxOriginal=editorRef.current.state
     const carry=intent==='edit'&&!zxEcho.length&&!zxAssist.cards.length&&!sourcesOnly&&!sentSkills.length
+    zxItems.current=null
     zxLastScope.current={doc,selection,read,binding:zxBound.current,task:carry?request:''}
     zxSetRead('nearby')`)
     change('const sentAtts = attachmentsOverride ?? attachmentsRef.current',`const sentAtts = strict||sourcesOnly?[]:attachmentsOverride ?? attachmentsRef.current
@@ -367,15 +396,13 @@ async function zxExecute(editor,call,setup,execute){
             const mixed=mixedFonts(runs)
             const protectedRun=mixed&&runs.some(node=>!node.isText||node.marks.some(m=>!FORMAT_MARKS.has(m.type.name)))
             const expand=expandsSelection(request)
-            const polish=expand||/润色|压缩|精简|缩短|保持原意|保留原意/.test(request)
+            const polish=expand||/润色|压缩|精简|缩短|保持原意|保留原意|(?:再|更|变)(?:短|简洁|精炼)/.test(request)||selectionAction(request)!==request
             const unsafeBlock=expand&&!selection.$from.sameParent(selection.$to)
-            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,edit:intent==='edit',expand,polish,
+            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,prefix:follow?.prefix,edit:intent==='edit',expand,polish,
               answer:intent==='answer'||protectedRun||unsafeBlock,mixed,reason:protectedRun?'选区含修订或特殊对象，请选取普通文字。':
                 unsafeBlock?'请逐段选择需要展开的原文。':undefined}
           }
           if(run)editor.storage.aiScopeGuard.writing=run
-          editor.storage.aiScopeGuard.review=!!doc.textContent.trim()&&run?.mode!=='minutes'&&run?.mode!=='assessment'&&
-            /润色|翻译|译成|译为|精简|压缩|扩写|polish|translate/i.test(displayInstruction)
           return loop.run(prompt+(run?.context??''),images)
         }catch(err){
           if(zxJob.current!==job)return
@@ -458,8 +485,8 @@ async function zxExecute(editor,call,setup,execute){
     change('      <button\n        className="ai-rail"','      <>{zxAssist.view}<button\n        className="ai-rail"')
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
     return "import {closeHistory} from '@tiptap/pm/history'\nimport {zxAdoptText} from './protocol'\n"+
-      "import {attachmentsOnly,requiresSelection,safeReply,checkedReply,interruptedWrite} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
-      'import {FORMAT_MARKS} from "../editor/caret-marks"\nimport {selectionIntent,selectionReadScope,resumeEdit,mixedFonts,editReceipt,expandsSelection} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
+      "import {attachmentsOnly,requiresSelection,safeReply,checkedReply,interruptedWrite,selectionAction} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
+      'import {FORMAT_MARKS} from "../editor/caret-marks"\nimport {followItem} from '+entry.replace('word-proof.tsx','word-structure.ts')+'\nimport {selectionIntent,selectionReadScope,resumeEdit,mixedFonts,editReceipt,expandsSelection} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
       'import {useWordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }
   return code

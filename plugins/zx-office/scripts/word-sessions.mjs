@@ -45,7 +45,7 @@ export function withWordSessions(source,replace){
             zxEnd([finalText,failed,receipt].filter(Boolean).join('\\n\\n'),cancelled&&!notice.current&&!receipt)
           }`)
   change('        onText: (text) => patchLastAssistant({ text }),',
-    '        onText: (text) => { if(editorRef.current.storage.aiScopeGuard.only?.edit||editorRef.current.storage.aiScopeGuard.writing?.references)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
+    '        onText: (text) => { if(safeReply(text)!==text||editorRef.current.storage.aiScopeGuard.only?.edit||editorRef.current.storage.aiScopeGuard.writing?.references)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
   after('        onError: (error) => {',`          const outcome=editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')||
             interruptedWrite(lastMutation.current,editorRef.current.state.doc,runSnapshotRef.current)
           if(zxUnified)zxEnd(outcome||writingFailure(error))

@@ -336,7 +336,7 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
     after("  const instructionRef = useRef('')", "  const zxTurn = useRef('')")
     after('    runToolsRef.current = []', '    zxTurn.current = crypto.randomUUID()')
     change('trackChangesRef.current ? { author: aiRevisionAuthor() } : undefined',
-      "trackChangesRef.current || editorRef.current.storage.aiScopeGuard.review ? { author:'智询', zxTurn: zxTurn.current } : undefined")
+      "trackChangesRef.current ? { author:'智询', zxTurn: zxTurn.current } : undefined")
   }
   if (file.endsWith('/editor/revision-filters.ts')) {
     code+= '\n'+readFileSync(new URL('../src/review-format.ts',import.meta.url),'utf8')

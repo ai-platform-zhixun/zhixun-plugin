@@ -43,7 +43,7 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
     },name==='handover')
     await frame.getByLabel('本次参考范围').waitFor()
     await wait(500)
-    const before=await editor.evaluate(el=>el.editor.state.doc.textContent)
+    const before=await editor.evaluate(el=>el.editor.state.doc.content.content.map(b=>b.textContent))
     const n=await dock.locator('.ai-msg-user').count()
     await composer.fill(task)
     await composer.press('Enter')
@@ -70,7 +70,8 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
       return {text,fonts:[...fonts],blocks}
     })
     console.log(name,JSON.stringify(result),(await dock.innerText()).slice(-150))
-    assert.notEqual(result.text,before)
+    // A merge can change only paragraph boundaries, leaving all characters intact.
+    assert.notDeepEqual(result.blocks.map(b=>b.text),before)
     assert.match(await dock.locator('.ai-msg-assistant').last().innerText(),/已修改选区/)
     const blocks=result.blocks
     if(name==='numbered'){

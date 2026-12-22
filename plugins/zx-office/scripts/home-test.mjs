@@ -129,7 +129,10 @@ try {
       }
     })
   }
-  if(cold){
+  if(process.argv.includes('--word-reliability')){
+    const {verifyWordEdits}=await import('./word-reliability-test.mjs')
+    await verifyWordEdits(page)
+  }else if(cold){
     const row=page.locator('.zx-docs .zx-file').filter({hasText:'contract.docx'})
     await row.waitFor({timeout:4000})
     assert.equal(await page.locator('iframe.zx-office-frame').count(),0)

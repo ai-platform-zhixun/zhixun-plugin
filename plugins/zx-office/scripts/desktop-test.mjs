@@ -503,6 +503,11 @@ try {
     const {verifyFallback}=await import('./word-handoff-test.mjs')
     await verifyFallback(page)
     assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--word-reliability')){
+    const {verifyWordEdits}=await import('./word-reliability-test.mjs')
+    await select('Word')
+    await verifyWordEdits(page)
+    assert.equal(await digest(),expected)
   }else if(process.argv.includes('--word-review')){
     const {verifyWordReview}=await import('./word-review-test.mjs')
     await select('Word')
@@ -808,7 +813,9 @@ try {
     await page.locator('.zx-start .zx-brand').first().waitFor()
     await page.waitForFunction(()=>{
       const image=document.querySelector('.zx-start .zx-brand')
-      return !!image&&image.complete&&image.naturalWidth>0&&image.getAttribute('src')?.startsWith('data:image/png;base64,')
+      if(!image?.complete||!image.naturalWidth)return false
+      const url=new URL(image.currentSrc||image.src,location.href)
+      return url.origin===location.origin||url.href.startsWith('data:image/png;base64,')
     })
   }
   await waitForBundledBrand()

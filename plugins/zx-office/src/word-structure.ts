@@ -1,5 +1,8 @@
 // Only generated paragraphs enter this adapter. Word lists, tables, headings,
 // rich objects and the employee's existing document keep their native structure.
+import type {Node as DocNode} from '@tiptap/pm/model'
+import {selectionIntent} from './word-selection.ts'
+
 type Run={type:string;text?:string;marks?:unknown[]}
 type Block={type:string;content?:Run[];attrs?:Record<string,unknown>}
 const ordinal='一二三四五六七八九十'
@@ -80,6 +83,42 @@ export function unwrapBlocks(body:HTMLElement){
     }
   }
   visit(body)
+}
+
+// A continuation may only address one item in the immediately preceding
+// generated range. Do not interpret an arbitrary document-wide ordinal.
+const itemRef=/第\s*([一二三四五六七八九十]|\d{1,2})\s*[项条点段]/g
+export function itemIndex(task:string,rows:string[]){
+  const refs=Array.from(task.matchAll(itemRef))
+  if(refs.length!==1||rows.length<2||selectionIntent(task)!=='edit')return -1
+  const label=refs[0][1]
+  const index=/^\d/.test(label)?Number(label)-1:ordinal.indexOf(label)
+  if(index<0||index>=rows.length)return -1
+  return boundaries(rows.join('\n')).length===rows.length&&rows.every(row=>/^[（(]?[一二三四五六七八九十\d]+[）)、.．]/.test(row))?index:-1
+}
+
+type Items={doc:DocNode;start:number;end:number}
+export function followItem(input:string,items:Items){
+  const {doc,start,end}=items
+  const nodes=doc.content.content.slice(start,end+1)
+  if(nodes.some(n=>n.type.name!=='docParagraph'||n.attrs.blockRevision||n.content.content.some(r=>!r.isText||r.marks.some(m=>['ins','del'].includes(m.type.name)))))return
+  const index=itemIndex(input,nodes.map(n=>n.textContent))
+  if(index<0)return
+  const node=nodes[index]
+  const at=doc.content.content.slice(0,start+index).reduce((p,n)=>p+n.nodeSize,0)
+  // The marker stays in the document even if the writer returns only the body.
+  const prefix=node.textContent.match(/^[（(]?[一二三四五六七八九十\d]+[）)、.．]\s*/)?.[0]
+  if(!prefix||node.textContent.length===prefix.length)return
+  return {from:at+1+prefix.length,to:at+node.nodeSize-1,prefix:prefix.trim()}
+}
+
+// Excluding an unchanged paragraph from the replacement preserves its Word
+// bookmarks, character formatting and paragraph anchors even on a split.
+export function sameParagraph(old:DocNode,next:Block){
+  if(old.type.name!=='docParagraph'||next.type!=='docParagraph'||!old.textContent||old.attrs.blockRevision)return false
+  if(next.attrs&&Object.entries(next.attrs).some(([k,v])=>k!=='aiChanged'&&v!=null&&v!==false))return false
+  return !!next.content?.every(r=>r.type==='text'&&!r.marks?.length)&&
+    old.textContent===next.content.map(r=>r.text).join('')
 }
 
 export const blockRule='每个标题、正文自然段和分项各自独立。标题用 h1 至 h6，正文用 p，显式编号每项单独一个 p，自动列表每项一个 li。不可用空格或 br 代替分段，不重复编号。合成一段时仅用一个 p，改成连贯正文。'

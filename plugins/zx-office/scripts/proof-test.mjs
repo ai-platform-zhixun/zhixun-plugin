@@ -199,18 +199,27 @@ export async function verifyProof({page,frame,editor,composer,out}){
   await page.keyboard.press('Control+z')
   await editor.getByText(/交付地点：上海/).first().waitFor({timeout:3000})
   console.log('PASS manual typing wins over a late edit and remains undoable')
-  await select('上海')
+  const track=dock.locator('.ai-track-btn')
   await editor.evaluate(()=>{window.translateSelection=true})
-  await frame.getByRole('button',{name:'AI 翻译',exact:true}).click()
-  await frame.locator('.layout-menu:visible button').filter({hasText:/英语|英文/}).first().click()
-  await editor.locator('.doc-ins').filter({hasText:'Shanghai'}).first().waitFor({timeout:4000}).catch(async error=>{
-    console.log('translation',await dock.innerText(),await editor.evaluate(()=>window.sent.map(s=>s.tools.map(t=>t.name))))
-    throw error
-  })
-  assert.equal(await editor.locator('.doc-del').first().innerText(),'上海')
-  await editor.focus()
-  await page.keyboard.press('Control+z')
-  await editor.getByText(/交付地点：上海/).first().waitFor({timeout:3000})
+  for(const enabled of [false,true]){
+    if(await track.getAttribute('aria-pressed')!==String(enabled))await track.click()
+    await select('上海')
+    await frame.getByRole('button',{name:'AI 翻译',exact:true}).click()
+    await frame.locator('.layout-menu:visible button').filter({hasText:/英语|英文/}).first().click()
+    await editor.getByText(/Shanghai/).first().waitFor({timeout:6000})
+    await busy.waitFor({state:'detached',timeout:8000})
+    if(enabled){
+      assert.equal(await editor.locator('.doc-ins').first().innerText(),'Shanghai')
+      assert.equal(await editor.locator('.doc-del').first().innerText(),'上海')
+    }else{
+      assert.equal(await editor.locator('.doc-ins,.doc-del').count(),0)
+      assert.match(await editor.innerText(),/交付地点：Shanghai/)
+    }
+    await editor.focus()
+    await page.keyboard.press('Control+z')
+    await editor.getByText(/交付地点：上海/).first().waitFor({timeout:3000})
+  }
+  await track.click()
   await editor.evaluate(()=>{window.translateSelection=false;window.sent=[]})
   console.log('PASS translation selection, revision and undo')
   await editor.evaluate(()=>{window.sent=[]})

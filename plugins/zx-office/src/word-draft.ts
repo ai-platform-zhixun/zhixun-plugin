@@ -75,6 +75,14 @@ export function asksMissingFields(text:string){
   return /^(?:请|请帮我|帮我)?(?:看看|告诉我|列出|只告诉我)?(?:这份|当前)?(?:会议纪要|纪要|模板|文档)?(?:还有哪些(?:字段|内容|信息|地方)?(?:还)?(?:没|未)填(?:写)?|还缺(?:哪些|什么)(?:信息|内容|字段)?|待填项|哪些(?:字段|内容|信息|地方)?还(?:没|未)填(?:写)?)[？?。！!]*$/.test(clean)
 }
 
+// Remove only a bounded preservation clause from the authority check.
+// The original request (with every constraint) still goes to the writer.
+const keepField='(?:原意|原义|含义|意思|事实|数字|数据|金额|日期|时间|人名|名称|专名|格式|字体|字号|(?:其余|其他|其它|另外)(?:[一二两三四五六七八九十0-9]+)?(?:条|项|段))'
+const preservation=new RegExp('(?:不能|不可|不允许|不要|禁止|别|勿|不)(?:改变|改动|更改|修改|改|动)(?:原有|已有|关键|任何|原文中?的?)?'+keepField+'(?:[、和及与]'+keepField+')*(?=[，,。；;！!？?\\s]|$)','g')
+export function selectionAction(input:string){
+  return input.replace(preservation,'')
+}
+
 export function answerOnly(instruction:string){
   if(asksMissingFields(instruction))return true
   const operation=operationText(instruction)
@@ -83,7 +91,7 @@ export function answerOnly(instruction:string){
   if(/(?:哪些|什么).{0,10}(?:没填|未填|缺少|需(?:要)?补|待核)|(?:还缺|缺少|还差|需(?:要)?补).{0,6}(?:哪些|什么)|(?:列出|查看|看看).{0,6}(?:空位|待填项|缺项)/.test(operation))return true
   const text=wholeMinutes.test(operation)||/(?:填|补).{0,8}会务/.test(operation)
     ?operation.replace(/(?:不要|勿|不)填写(?:议题|汇报情况|会议结论|份数|主持人|参会人员|会议日期|编发日期|单位|年度|总?期号|分送范围|打字人|校对人|记录人)(?=[，,。；;！!]|$)/g,''):operation
-  return /(?:只|仅)(?:需|要)?(?:回答|分析|讨论|建议|审阅|检查|核对|校核|给出|给建议|告诉我)|(?:不要|不必|无需|禁止|不|勿|别)(?:直接|实际)?(?:改|修|写|动|填|生成)|[?？]$/.test(text.trim())
+  return /(?:只|仅)(?:需|要)?(?:回答|分析|讨论|建议|审阅|检查|核对|校核|给出|给建议|告诉我)|(?:不要|不必|无需|不需|禁止|不得|不可|不能|不允许|不|勿|别)(?:直接|实际|再|只)?(?:改|更改|修|写|动|填|生成|润色|缩短|精简|压缩|短一点|短一些|翻译|替换|删除)|[?？]$/.test(text.trim())
 }
 
 export function requiresSelection(instruction:string){
@@ -156,7 +164,7 @@ export function writingMode(instruction:string,template:boolean,selected:boolean
   const intent=blank&&!template&&!selected&&paragraphRequest(operation)
     ?operation.replace(/(^|[，,。；;])(?:请)?(?:不写|别写|不要写)?(?:未经?|没)(?:批准|核实|确认|证实)的(?:安排|事项|数据|数字|事实|内容)(?:不写|别写|不要写)?(?=[，,。；;！!]|$)/g,'$1')
     :operation
-  if(answerOnly(intent)||attachmentsOnly(instruction,template)&&!fill.test(instruction))return 'answer'
+  if(answerOnly(selected?selectionAction(intent):intent)||attachmentsOnly(instruction,template)&&!fill.test(instruction))return 'answer'
   if(selected)return 'selection'
   const text=operationText(instruction)
   const targeted=/(?:只|仅|请|帮我)?(?:填写|补写|补全|补|只写|只填|仅填)(?:【)?(?:会议)?(?:议题|意见|结论|汇报情况|决定)/.test(text)
@@ -173,6 +181,8 @@ export function reviewTools<T extends {name:string}>(run:{readBody?:boolean;sour
 }
 
 export function safeReply(text:string){
+  if(/^\s*(?:\x60{3}(?:json)?\s*)?[\[{][\s\S]*?"(?:replace_selection|replace_blocks|insert_content|apply_ops|write_document|read_blocks)"\s*[,}\]]/.test(text))
+    return '未收到可以核对的执行结果，请检查正文后重试。'
   return /<\s*(?:[|｜][^<>]*[|｜]\s*)?(?:tool[_ -]?call|function[_ -]?call|invoke|replace_selection)|<[^>]*(?:tool_calls?_begin|tool_call_begin)|<\|tool_call/.test(text)
     ?'未能执行指令，请核对正文后重试。':text
 }

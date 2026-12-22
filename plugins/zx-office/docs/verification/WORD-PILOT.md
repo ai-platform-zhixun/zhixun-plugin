@@ -4,6 +4,20 @@
 
 设计依据为[主笔辅助](../word/WORD-COWRITING.md)、[材料写作](../word/WORD-MATERIALS.md)、[纪要](../word/templates/COMMITTEE-MINUTES.md)、[开源引入评估](../word/templates/OPEN-SOURCE-REVIEW.md)。业务目标和现场判据见 [Word PRD](../word/WORD-PRD.md)及[内网办公验收](../../tests/word/内网办公验收.md)。
 
+## 2026-12-22 连续编辑与 GenOffice 对照
+
+范围见[主笔辅助](../word/WORD-COWRITING.md)和[复验计划](../superpowers/plans/2026-12-22-word-edit-reliability.md)。使用本地合成的复核汇报、采购复核和结算说明，不提交员工文档、模型密钥或客户端运行记录。
+
+| 可重复检查 | 关键判据 |
+| --- | --- |
+| `node --test tests/word-reliability.test.mjs` | 动作与保留条件分开。明确禁写时保持只读。检查限定词、原文的连续重复分句、序号、锚点及工具声明。 |
+| `node scripts/home-test.mjs --word-reliability` | 编辑器回放。纠错落入正文，禁止修改时没有写入工具，原始工具参数不展示。清单追改仅替换第二项正文。 |
+| `node scripts/native-test.mjs --proof` | 翻译在关闭修订时不新增标记，开启后能看到插入和删除。均可撤销。校对、迟到的回复、选区变化和中断分别验证。 |
+| `node scripts/desktop-test.mjs --integrated --published --skip-key --word-reliability` | 在已核对摘要的隔离安装包中验证同一组回放。 |
+| `node scripts/desktop-test.mjs --integrated --published --live --word-review --word-flow --track-structure` | 真实模型按编号分段、合并及混排润色。只变段落边界也算结构改变。保存后须另用 Microsoft Word 分别接受和拒绝，在副本上保存重开。 |
+
+真实模型对照另逐轮核对工具调用、修改数、正文差异、保存稿和 Word 重开结果。只看脚本退出码会漏掉已保存但未写入的轮次。GenOffice 的原生工具依赖原生上下文格式，选区工具在这里明确说明实际提供的 JSON 字段。未收到有效操作时禁止从回复猜测执行。各候选和模型实测范围见本地试点记录。
+
 ## 0.29.65 生成内容分段与修订（P08）
 
 2026-12-22，Windows 隔离桌面客户端、MiMo-V2.6-Flash、Word 16.0.20625。场景与命令见[段落结构与办公场景](../superpowers/plans/2026-12-22-word-paragraphs.md)。使用合成材料，客户端自动操作，系统对话框代选，Word 对另存副本接受或拒绝全部修订，保存重开并核对段落、文字和原件摘要。
