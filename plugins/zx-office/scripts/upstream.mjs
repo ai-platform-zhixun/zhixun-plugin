@@ -1,3 +1,4 @@
+import {slideParser} from './slide-parser.mjs'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -44,5 +45,7 @@ export function upstreamModules(root,kw,revision){
     files.set(id,code)
   }
   ids.set('zx:zip',join(kw,'node_modules/fflate/esm/browser.js').replaceAll('\\','/'))
-  return {resolveId:id=>ids.get(id),load:id=>files.get(id)}
+  const parser='\0zx:slide-parser'
+  ids.set('zx:slide-parser',parser)
+  return {resolveId:id=>ids.get(id),load:id=>id===parser?slideParser():files.get(id)}
 }

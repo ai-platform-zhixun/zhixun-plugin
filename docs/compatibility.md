@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-office | 0.30.8 候选 | Windows PPT 原生附件，Word 试点及三类文件回归 | c9d271c，Chrome 159、WSL Ubuntu，PPT 正文、备注和分段工具，新会话清理 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人托管模型，独立服务不启用材料，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.7 候选 | Windows Word 原生材料选择、侧栏传输、引用核验 | c9d271c，Chrome 159、WSL Ubuntu，TXT、DOCX 试点，选择、粘贴、拖放、正文预览、引用及撤销 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 默认关闭，独立服务禁用，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.6 候选 | Windows Word 启动失败预览与重开，三编辑器权限、技能与文件回归 | c9d271c，Chrome 159、WSL Ubuntu 三编辑器断线只读、未保存保护、原文件复验、撤权与到期 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，附件与主站会话入口仍有差异，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.5 候选 | Windows 三编辑器宿主技能、撤销、MiMo 合成写入 | c9d271c，Chrome 159、WSL Ubuntu，三组技能与桌面同序同内容，权限拒绝、文件冲突、MiMo、撤权及到期 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人合成目录，真实员工权限待验，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |

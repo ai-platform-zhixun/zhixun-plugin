@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url'
 import { readFileSync } from 'node:fs'
 import { slideGeneration } from './slides-generation.mjs'
 import { groupMain,groupPanel } from './group-report.mjs'
@@ -127,7 +128,47 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
     change('return systemPrompt + mediaToolsOffNote(hiddenMediaTools(access)) + redact',
       String.raw`return systemPrompt + '\n\nLocal editor: do not search, download or generate images. Use native text and shapes. Leave image_queries empty. A new deck can be created directly from a complete user brief. Do not overwrite a deck when the user requests additional slides: use insert_mode append.' + redact`)
   }
+  if(file.endsWith('/ai/files-skill.ts')){
+    change('  onTextRead?: (path: string) => void,',
+      '  onTextRead?: (path: string) => void,\n  readLocal?: typeof window.desktop.readAttachment,')
+    change('await window.desktop.readAttachment(att.path, offset, READ_CHUNK_CHARS)',
+      'await (readLocal ?? window.desktop.readAttachment)(att.path, offset, READ_CHUNK_CHARS)')
+  }
   if (file.endsWith('/ai/AiPanel.tsx')) {
+    const module=fileURLToPath(new URL('../src/use-slide-materials.tsx',import.meta.url)).replaceAll('\\','/')
+    code='import {useSlideMaterials} from '+JSON.stringify(module)+'\n'+code
+    const sent='  const sentAttachmentsRef = useRef<AttachmentMeta[]>([])'
+    change(sent,sent+'\n  const localFiles=useSlideMaterials(batch=>mergeAttachments(batch),sentAttachmentsRef,setAttachNotice)')
+    change('  const availableAttachments = (): AttachmentMeta[] => {',
+      '  const availableAttachments = (): AttachmentMeta[] => {\n    if(localFiles.browser)return sentAttachmentsRef.current.slice()')
+    change('createFilesSkill(availableAttachments, (path) => readAttachmentPathsRef.current.add(path))',
+      'createFilesSkill(availableAttachments, (path) => readAttachmentPathsRef.current.add(path),localFiles.browser?localFiles.read:undefined)')
+    change('    sentAttachmentsRef.current = []',`    sentAttachmentsRef.current = []
+    if(localFiles.browser){
+      localFiles.session.clear()
+      attachmentsRef.current=[]
+      lastAttachmentsRef.current=[]
+    }`)
+    change('  const pickAttachments = async () => mergeAttachments(await window.desktop.pickAttachments())',
+      '  const pickAttachments = async () => localFiles.browser?localFiles.pick():mergeAttachments(await window.desktop.pickAttachments())')
+    change('    const paths = Array.from(e.dataTransfer.files)',
+      '    if(localFiles.browser)return localFiles.add(Array.from(e.dataTransfer.files))\n    const paths = Array.from(e.dataTransfer.files)')
+    change('  const onPasteFiles = async (files: File[]) => {',
+      '  const onPasteFiles = async (files: File[]) => {\n    if(localFiles.browser)return localFiles.add(files)')
+    change('  const removeAttachment = (path: string) =>\n    setAttachments((prev) => prev.filter((a) => a.path !== path))',
+      `  const removeAttachment = (path: string) => {
+    if(localFiles.browser){
+      localFiles.session.remove(path)
+      attachmentsRef.current=attachmentsRef.current.filter(a=>a.path!==path)
+    }
+    setAttachments((prev) => prev.filter((a) => a.path !== path))
+  }`)
+    change('className="ai-attachment-card" data-tip={a.path}',
+      'className="ai-attachment-card" data-tip={localFiles.browser?a.name:a.path}')
+    change('          {attachNotice &&',`          {localFiles.input}
+          {localFiles.active&&attachments.some(a=>a.ext==='pptx')&&
+            <div className="ai-attach-notice" role="status">发送后，模型可读取演示文稿正文和备注。</div>}
+          {attachNotice &&`)
     change('  const chatRefIds = useRef<{ projectId: string; chatId: string } | null>(null)',
       '  const chatRefIds = useRef<{ projectId: string; chatId: string } | null>(null)\n  zxRunning.chat=()=>chatRefIds.current')
     change('    const access: DeckAccess = {',`    const access: DeckAccess = {

@@ -1,4 +1,4 @@
-import {materialProbe} from './material-probe.mjs'
+import {materialProbe,slideProbe} from './material-probe.mjs'
 // Isolated DSH boundary for the actual installed Web plugin. This file is never packaged.
 import {existsSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -18,6 +18,8 @@ services.llm={
   resolveCallConfig:async()=>({}),
   async *stream({model,signal,system,messages,tools}){
     const text=messages.findLast(message=>message.role==='user')?.content.map(part=>part.text).join(' ')||''
+    const slide=slideProbe({system,messages,tools})
+    if(slide){yield* slide;return}
     const reply=materialProbe({system,messages,tools})
     if(reply){
       yield {type:'text-delta',index:0,text:reply}

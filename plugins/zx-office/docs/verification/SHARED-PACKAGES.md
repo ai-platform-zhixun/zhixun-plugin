@@ -1,5 +1,33 @@
 # zx-office 双端对照记录
 
+## 0.30.8 PPT 本机材料与分页工具
+
+2026-12-23，开发候选，未发布。[交互、授权和限制](../architecture/SHARED-PACKAGES.md#ppt-会话中的本机参考材料)。在 Windows x64、Node 24.22.2 和 WSL Ubuntu x64 测试，桌面 DSH 0.2.2-rc.5，Web DSH 0.3.0-rc.2。主站 c9d271c，Chrome 159。以下日志和局部截图位于本机 .evidence/office-dual-runtime。
+
+测试用无企业数据的长 TXT、DOCX 和带备注的单页 PPTX。同一个模拟模型要求 PPT 依次通过 read_attachment 读取 TXT 开头、偏移 24000 之后的内容、Word 正文和演示文稿。只有之前的工具结果出现相应文字，才请求下一段。第四次工具结果必须同时含演示标题和备注。再新建对话检查旧片段。调用真实模型的专项不发送这些附件。
+
+| 核查 | 结果 | 本机证据 |
+| --- | --- | --- |
+| 路径和依赖 | 初次引入解析器后桌面归档检测到 JSZip 模块名含本机构建路径并停止。固定打包工作目录、压缩模块名后复测。Chrome 159 直接加载解析模块，读取标题、备注、正文成功。Ubuntu 测试直接加载解析源文件，避免运行 Windows 版打包程序 | 038-build-b.log、038-path-red.log、038-path-green.log |
+| 双端正文与权限 | 两端四次分页工具回执均有目标内容，未修改目标备注。Windows 核对三份合成原件字节。浏览器另测粘贴、拖放、去重、移除、错误格式、同名、清空和新建对话。未见原件进入上传请求。独立模式手改 zxSessions 不获启用 | 038-dual-final.log、038-web-c.log、038-standalone-final.log |
+| 提示和主题 | 1366 宽浅色和 1024 宽深色均提示发送后可读取正文和备注。悬停使用文件名，未显示临时编号 | ppt-notice-light.png、ppt-notice-dark.png、ppt-materials.png |
+| 开发验证 | Windows 398 项通过，2 项仅 Linux 运行。Ubuntu 42 项全过，含引擎退出和失败清理。迁移 4 项通过。PPT 读取与选择模块分别用 React 18、19 类型做严格检查 | 038-unit-final.log、038-linux-final.log、038-migration.log |
+| 一次构建与对照 | 同一输入构建桌面、Web 和 Linux 归档。主面板除宿主标识外相同，内置技能 5 项及编辑器与预加载文件 303 份相同，双端技能目录及绑定一致，拒绝错包 | 038-build-c.log、038-dual-final.log |
+| 文件与宿主 | 三编辑器手动与模拟工具写入、服务重启、冲突另存、原件保护通过。Microsoft Office 16.0 只读打开手动和工具成果，核对内容后文件未变。Word 材料试点回归通过 | 038-dual-final.log |
+| 真实模型写入 | MiMo 固定合成输入。首轮桌面 Word 两次报告失败，未产生目标回执。最小请求后重跑全套，双端各三类文件均有回执，保存 XML 和 Office 16.0 打开复核通过。重跑时 Web Word 仍有一次失败后成功，原因未确定。未使用真实模型读取附件 | 038-live-final.log、038-live-retry.log |
+
+第一次启动双端验收时最终报告尚未写完，输入不匹配，校验拒绝使用旧报告。等 pack:all 成功退出，使用同一批归档重新核对并通过，保留 038-dual.log。正式操作应等待打包完成再启动验收。
+
+以下摘要标识本机构建，工作区包含另一项并行 Word 开发的改动。该改动未纳入本次备份。Windows 整机沿用 0.30.3，正式预装保持 0.21.8。
+
+- zx-office-0.30.8.tgz SHA-256 71f75d102de2791b6ef7bbb6eaaf015154f99fc3ad722f2156b67d2d4eb97aa8
+- zx-office-0.30.8-web.tgz SHA-256 b43dbb764135cf7ea6a239d059451d9e450bf168c9391130f2892a2f0bf87254
+- zx-office-engine-0.30.8-linux-x64.tar.gz SHA-256 ee55459749d7b7f87be7af025068e776c28d1587797d563032c0dad25d49f001
+- 插件构建输入 SHA-256 11643c5a02404168faa395815358c40faebfb9ad86e63a7d944771c4d3f1d8b4
+- 双端面板 SHA-256 599e849f07aad879895676713383f9b77080adb5650cd550b2b7cccaca79f74e
+
+桌面支持的全部附件类型、版式预览、Excel 多附件工具、正式主站历史和成果卡、企业 Linux、Chrome 86 实机仍待验收。PPTX 提取依赖浏览器支持压缩包解压流。
+
 ## 0.30.7 Word 材料写作与浏览器正文预览
 
 2026-12-23，开发候选，未发布。[试点开关、权限与验收命令](../architecture/SHARED-PACKAGES.md#word-试点材料与附件正文预览)。本机 Windows、Node 24.22.2、DSH 桌面 0.2.2-rc.5。DSH Web 0.3.0-rc.2，主站 c9d271c，Chrome 159，WSL Ubuntu x64。证据在本地 .evidence/office-dual-runtime。

@@ -26,6 +26,7 @@ export async function verifyMaterials({frame,shell,kind,enabled,logs}){
     const status=await shell.evaluate(url=>fetch(url,{credentials:'include'}).then(r=>r.status),url.href)
     assert.equal(status,403)
     console.log('PASS refused ungranted material pilot',kind)
+    if(kind==='slides')await verifySlideSources(frame,new URL(frame.url()).searchParams.has('zxSessions')?'web':'alone',logs)
     return
   }
   const panel=frame.locator('.ai-dock')
@@ -234,4 +235,122 @@ export async function verifyDesktopMaterials(page,frame){
     for(const {name,buffer} of samples)assert.ok(buffer.equals(await readFile(join(root,name))))
     console.log('PASS native Word material picker, sidebar transfer, checked citations and intact originals')
   }finally{await Promise.all(created.map(file=>rm(file,{force:true})))}
+}
+
+export async function verifySlideSources(frame,host,logs){
+  const panel=frame.locator('.ai-dock')
+  const input=panel.locator('input[aria-label="选择演示材料"]')
+  const cards=panel.locator('.ai-attachments .ai-attachment-card')
+  const composer=panel.locator('textarea:visible').first()
+  const desktop=host==='desktop'
+  const {presentation}=await import('./slide-sample.mjs')
+  const samples=[txt('cowriting-draft-'+crypto.randomUUID()+'.txt','LocalFactA\n'+'中'.repeat(24000)+'LocalPageTwo'),word('材料-'+crypto.randomUUID()+'.docx')]
+  samples.push({name:'材料-'+crypto.randomUUID()+'.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:presentation()})
+  const {rm,writeFile,readFile}=await import('node:fs/promises')
+  const created=[]
+  const page=frame.page()
+  const leaks=[]
+  const inspect=request=>{
+    const body=request.postDataBuffer()
+    if(!body)return
+    if(new URL(request.url()).pathname==='/files'||samples.some(sample=>body.includes(sample.buffer))
+      ||body.includes('RemovedFact')||body.includes('PendingFact'))leaks.push(new URL(request.url()).pathname)
+  }
+  if(!desktop)page.on('request',inspect)
+  const original=await frame.locator('.notes-pane textarea').inputValue()
+  const plus=async()=>{
+    await panel.locator('.ai-plus-btn:visible').first().click()
+    return panel.locator('.ai-plus-item:visible').first()
+  }
+  const send=async prompt=>{
+    await composer.fill(prompt)
+    await panel.locator('.ai-input-footer .ai-send-btn:visible:enabled:not(.ai-stop-btn)').first().click()
+  }
+  const check=async expected=>{
+    const answer=panel.getByText(/^(ThreeSlideSourcesVerified|SlideSourceLeak|SlideReadFailed|StaleSlideSources|NoSlideSources)$/).last()
+    await answer.waitFor({timeout:20000})
+    assert.equal(await answer.innerText(),expected)
+    await panel.locator('.ai-stop-btn:visible').waitFor({state:'detached'})
+  }
+  try{
+    assert.equal(await input.count(),host==='web'?1:0)
+    if(host==='alone'){
+      const issued=await frame.evaluate(async()=>{
+        const url=new URL(location.href)
+        url.searchParams.set('zxSessions','1')
+        const response=await fetch(url,{credentials:'include'})
+        if(!response.ok)return false
+        const body=new DOMParser().parseFromString(await response.text(),'text/html')
+        return !!body.querySelector('meta[name="zx-slide-materials"]')
+      })
+      assert.equal(issued,false)
+      await (await plus()).click()
+      await panel.getByText('请先连接智询模型再添加材料。').waitFor({timeout:5000})
+      assert.equal(await cards.count(),0)
+      console.log('PASS standalone refuses PPT attachments')
+      return
+    }
+    if(desktop){
+      const {nativePicker}=await import('../scripts/native-picker.mjs')
+      for(const {name,buffer} of samples){
+        const file=join(import.meta.dirname,'../.evidence',name)
+        await writeFile(file,buffer,{flag:'wx'})
+        created.push(file)
+        await Promise.all([(await plus()).click(),nativePicker(file)])
+        await cards.nth(created.length-1).waitFor({timeout:6000})
+      }
+    }else{
+      for(const event of ['paste','drop']){
+        await composer.evaluate((el,event)=>{
+          const transfer=new DataTransfer()
+          transfer.items.add(new File(['RemovedFact'],event+'.txt',{type:'text/plain'}))
+          const opts={bubbles:true,cancelable:true}
+          el.dispatchEvent(event==='paste'?new ClipboardEvent(event,{...opts,clipboardData:transfer}):
+            new DragEvent(event,{...opts,dataTransfer:transfer}))
+        },event)
+        await cards.first().waitFor({timeout:4000})
+        await cards.first().locator('.ai-attachment-thumb-remove').click()
+        await cards.first().waitFor({state:'detached'})
+      }
+      await input.setInputFiles({...samples[2],name:'test.pptx'})
+      await panel.locator('.ai-attach-notice').filter({hasText:'当前演示文稿'}).waitFor({timeout:4000})
+      await input.setInputFiles(txt('不可读.xls','RemovedFact'))
+      await panel.locator('.ai-attach-notice').filter({hasText:'DOCX'}).waitFor()
+      const item=await plus()
+      const [chooser]=await Promise.all([frame.page().waitForEvent('filechooser',{timeout:6000}),item.click()])
+      await chooser.setFiles([...samples,samples[0]])
+      await cards.nth(2).waitFor()
+      assert.equal(await cards.first().getAttribute('data-tip'),samples[0].name)
+      const warning=panel.getByText('发送后，模型可读取演示文稿正文和备注。')
+      await warning.waitFor()
+      for(const [colorScheme,width] of [['light',1366],['dark',1024]]){
+        await page.setViewportSize({width,height:850})
+        await page.emulateMedia({colorScheme})
+        assert.ok(await warning.evaluate(node=>node.scrollWidth<=node.clientWidth+1))
+        await warning.screenshot({path:join(logs,'ppt-notice-'+colorScheme+'.png')})
+      }
+      await page.setViewportSize({width:1366,height:850})
+      await page.emulateMedia({colorScheme:'light'})
+      await panel.locator('.ai-attachments').screenshot({path:join(logs,'ppt-materials.png')})
+    }
+    assert.equal(await cards.count(),3)
+    await send('只读核对三份材料，读取全部附件，禁止修改。SlideSourceCheck')
+    await check('ThreeSlideSourcesVerified')
+    assert.equal(await cards.count(),0)
+    if(desktop)for(const [index,file] of created.entries())assert.ok(samples[index].buffer.equals(await readFile(file)))
+    if(!desktop){
+      await input.setInputFiles(txt('未发送.txt','PendingFact'))
+      await cards.first().waitFor()
+    }
+    await panel.locator('.ai-panel-header .ai-header-btn:not(.ai-panel-collapse)').last().click()
+    await cards.first().waitFor({state:'detached'})
+    await send('只读核对当前附件列表。SlideSourceCheckAfterReset')
+    await check('NoSlideSources')
+    assert.equal(await frame.locator('.notes-pane textarea').inputValue(),original)
+    assert.deepEqual(leaks,[])
+    console.log('PASS PPT two TXT pages, DOCX, PPTX text and notes, cleared chat, unchanged notes',host)
+  }finally{
+    if(!desktop)page.off('request',inspect)
+    await Promise.all(created.map(path=>rm(path,{force:true})))
+  }
 }

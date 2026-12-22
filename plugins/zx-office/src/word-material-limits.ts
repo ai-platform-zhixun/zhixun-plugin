@@ -2,10 +2,12 @@ export const limits={files:12,bytes:4*1024*1024,xml:2_000_000,chars:120_000,para
 
 export class MaterialError extends Error {}
 
-export function checkFiles(files:{name:string;sizeBytes?:number}[]){
+export function checkFiles(files:{name:string;sizeBytes?:number}[],kind:'word'|'slides'='word'){
   if(files.length>limits.files)throw new MaterialError('一次最多选择 12 份，请减少后重试。')
   for(const {name,sizeBytes} of files){
-    if(!/\.(docx|txt)$/i.test(name))throw new MaterialError('请添加简单 DOCX 或 UTF-8 TXT。')
+    if(kind==='slides'&&!/\.(docx|pptx|txt|md|markdown|csv|tsv|json)$/i.test(name))
+      throw new MaterialError('请添加 DOCX、PPTX 或 UTF-8 文本（TXT、Markdown、CSV、TSV、JSON）。')
+    if(kind==='word'&&!/\.(docx|txt)$/i.test(name))throw new MaterialError('请添加简单 DOCX 或 UTF-8 TXT。')
     if(!sizeBytes)throw new MaterialError(name+' 为空，未添加。')
     if(!Number.isSafeInteger(sizeBytes)||sizeBytes<0||sizeBytes>limits.bytes)
       throw new MaterialError(name+' 超过 4 MiB，请导出相关正文为 TXT 或分章添加。')

@@ -32,8 +32,10 @@ export async function nativeTestHost(temp,electron,mode){
     registry=await mod.testRegistry()
     services.skills=registry.skills
     if(process.env.ZX_OFFICE_MATERIAL_TEST==='1'){
-      const {materialProbe}=await import('../tests/material-probe.mjs')
+      const {materialProbe,slideProbe}=await import('../tests/material-probe.mjs')
       services.llm={resolveCallConfig:async()=>({}),async *stream(input){
+        const slide=slideProbe(input)
+        if(slide){yield* slide;return}
         const text=materialProbe(input)
         assert.ok(text,'桌面材料专项仅允许合成任务')
         yield {type:'text-delta',index:0,text}

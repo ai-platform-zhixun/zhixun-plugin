@@ -246,6 +246,11 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       const id=target(pathname,q.get('id'))
       if(!id||q.get('zxHost')!==parent)return fail(400)
       let tags='<meta name="zx-parent" content="'+parent+'">'
+      if(assistant&&pathname==='/slides/'&&q.get('zxSessions')==='1'){
+        const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
+        if(meta.key!==id||meta.kind!=='slides'||typeof meta.name!=='string'||!/^.+\.pptx$/i.test(meta.name))return fail(403)
+        tags+='<meta name="zx-slide-materials" content="'+encodeURIComponent(meta.name)+'">'
+      }
       if(q.has('zxEvidence')){
         if(!evidence||pathname!=='/docs/'||q.getAll('zxEvidence').length!==1||q.get('zxSessions')!=='1')return fail(403)
         const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
