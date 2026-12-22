@@ -6,18 +6,27 @@
 
 | 验收 | 观察到的结果 | 证据 |
 | --- | --- | --- |
-| 实际面板 | 同轮两端 Word 各 5、Excel 各 5、PPT 各 7 条可见技能。按顺序核对名称、说明、模板绑定、停用与可用状态，三组摘要分别相同。手选、停用、恢复、自动发现及运行中撤销通过 | 035-dual-final.log、skills-web-docs.png、skills-desktop-docs.json |
-| 单人权限 | /skills 无凭据 401，错误文件或编辑器 403。主站撤权关闭三条连接。独立服务没有宿主技能，仅保留内置项，连续两轮到期后关闭三条连接并拒绝旧授权 | 035-dual-final.log、035-expiry-b.log、035-expiry-c.log |
-| 编辑与下载 | Linux 重启回访、三种格式外部改稿另存及重载通过。另用 MiMo 分别在两个宿主写入三种合成文件，核对回执和文件 XML。Microsoft Office 16.0 以只读方式核对 Web 下载的手动和工具写入文件共六份，摘要未变。模型测试未挂载个人或测试技能库 | 035-live-dual.log、035-dual-final.log |
-| 构建与回归 | npm.cmd run pack:all 一次生成双包及 Linux 引擎，共用 303 个编辑器和预加载文件、同一面板及五项内置技能。Windows 379 项通过，两个条件用例在 Ubuntu 专项 40 项中通过。迁移检查 4 项通过 | 035-build.log、035-unit-final.log、035-linux.log、035-migration.log |
+| 实际面板 | 同轮两端 Word 各 5、Excel 各 5、PPT 各 7 条可见技能。按顺序核对名称、说明、模板绑定、停用与可用状态，三组摘要分别相同。手选、停用、恢复、自动发现及运行中撤销通过 | 035-guard-dual.log、skills-web-docs.png、skills-desktop-docs.json |
+| 单人权限 | /skills 无凭据 401，错误文件或编辑器 403。主站撤权关闭三条连接。独立服务没有宿主技能，仅保留内置项，连续两轮到期后关闭三条连接并拒绝旧授权 | 035-guard-dual.log、035-expiry-b.log、035-expiry-c.log |
+| 编辑与下载 | Linux 重启回访、三种格式外部改稿另存及重载通过。另用 MiMo 分别在两个宿主写入三种合成文件，核对回执和文件 XML。Microsoft Office 16.0 以只读方式核对 Web 下载的手动和工具写入文件共六份，摘要未变。模型测试未挂载个人或测试技能库 | 035-live-dual.log、035-guard-dual.log |
+| 构建与回归 | npm.cmd run pack:all 一次生成双包及 Linux 引擎，共用 303 个编辑器和预加载文件、同一面板及五项内置技能。Windows 383 项通过，两个条件用例在 Ubuntu 专项 40 项中通过。迁移检查 4 项通过，另在 Ubuntu 验证 4 项输入检查 | 035-guard-build.log、035-guard-unit.log、035-linux.log、035-guard-test.log、035-guard-wsl.log |
 
 独立服务首次到期检查时，Linux 已拒绝请求，Windows 签发端还返回成功。测试分开核对 Linux 拒绝和签发端自身截止时刻，主动撤销仍立即检查。未更改产品过期规则。
 
+在同版重打前增加了[构建输入核对](../architecture/SHARED-PACKAGES.md)。测试修改服务端源码、改名、新增本机模板和修改构建脚本，均检测到变化。目录链接被拒绝，新增输出不影响摘要。模拟错误的输入摘要时，常规回归在解包前失败。原来的归档通过显式 --paired 检查。见 035-guard-test.log、035-guard-wsl.log 和 035-guard-archive.log。
+
+重打后按包内路径和文件内容核对，Web 4 项全部相同。桌面 819 项只有重新编译的 xlsx-sidecar.exe 不同，可执行代码段 .text 相同，文件头与 .rdata 有变化。Linux 825 项中仅空白 Word、Excel、PPT 压缩文件不同，解开三份文件后仅 DOCX 创建和修改时间变化。见 035-guard-diff.log、035-guard-inner.log。此检查不保证原生工具或压缩包逐字节可复现。
+
+真实写入的首次双端回归在增加构建检查前通过。重打后离线整轮通过。重打包第一次真实写入时，Windows Word 等待未保存状态 60 秒超时。保持相同提示与时限重试，桌面三种格式均收到回执、保存并读回预期 XML。该轮 Web Word 模型流报告失败且未返回写入工具，Excel 和 PPT 通过。上述两轮真实写入均按失败记录，未查明模型异常原因。见 035-live-guard-final.log 与 035-live-guard-retry.log。
+
+保持新包不变，单独运行 npm.cmd run verify:web -- --compare-home --live-write --office。Word、Excel、PPT 均收到模型回执、保存并正确读回，Linux 重启后内容保留，Office 16.0 六份文件核对通过。见 035-live-guard-web.log。新包的真实模型路径分端复验通过，仍有间歇失败风险。
+
 生产主站的 skill/available、skill/list 与 resource/list 还需要用真实员工权限验收。工作台只消费宿主提供的注册表。Web 尚未验证桌面全局历史和成果卡入口、系统打印和独占锁、未保存时崩溃恢复、Chrome 86 实机、企业网关及正式 Linux 部署。整机验收仍为 0.30.3，正式预装仍为 0.21.8。构建时工作区含并行的 Word 编辑改动，该部分不随本次提交备份。以下摘要只标识本机候选。
 
-- zx-office-0.30.5.tgz SHA-256 434136dd563539990cef43272baa9ca9f0f002309ea6daeff3b20d06d68145cb
-- zx-office-0.30.5-web.tgz SHA-256 082c22db8c93f3b6d3059e3c51137a0e1b449b03c2a7198b13632815a0282a68
-- zx-office-engine-0.30.5-linux-x64.tar.gz SHA-256 de9cf13e5edf3d59467ff4c61d27c0d459b5e5b1b892f9c3559ddb36fa261c19
+- zx-office-0.30.5.tgz SHA-256 f811bb46fa856615ccb55d1ea3e9eba97899a515c3e55bd8b324cf26453db74c
+- zx-office-0.30.5-web.tgz SHA-256 edb587668b0729cfc817c2453f06956cd72ec00faae101f93687b8ffe3be9a64
+- zx-office-engine-0.30.5-linux-x64.tar.gz SHA-256 d3ab24a0d04f66e67fa90a3bceae968e56a528e68e38754c9ada109cdf571bca
+- 插件构建输入 SHA-256 62d4fb8267be852550b185093d3fc9af0b54328b256a022ee5d6dc2ed61d7788
 - 双端面板 SHA-256 0482e298eec29289d8762a6ec137b72f6e8766d3270255e96ad6a9698f843912
 
 ## 0.30.4 外部改稿保护

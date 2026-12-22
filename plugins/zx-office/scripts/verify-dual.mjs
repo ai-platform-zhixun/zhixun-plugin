@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import {version} from './version.mjs'
 
 const cwd=resolve(import.meta.dirname,'..')
-const archives=process.argv.includes('--paired')?join(cwd,'release/paired',version):join(cwd,'release')
+const paired=process.argv.includes('--paired')
+const archives=paired?join(cwd,'release/paired',version):join(cwd,'release')
 const live=process.argv.includes('--live-write')
 if(live&&(process.platform!=='win32'||!process.env.MIMO_API_KEY))
   throw Error('双端真实写入专项需要 Windows 验收机和已授权的 MiMo 开发凭据。')
@@ -20,7 +21,7 @@ function run(...args){
   const childEnv=args.includes('--live-write')?{...env,MIMO_API_KEY:process.env.MIMO_API_KEY}:env
   execFileSync(process.execPath,args,{cwd,env:childEnv,stdio:'inherit',windowsHide:true})
 }
-run('scripts/verify-packages.mjs','--check')
+run('scripts/verify-packages.mjs','--check',...(paired?['--paired']:[]))
 run('scripts/portable-test.mjs','--packaged')
 const logs=join(cwd,'.evidence/office-dual-runtime')
 if(!live){
@@ -36,6 +37,6 @@ if(!live)for(const kind of ['docs','sheets','slides']){
   assert.deepEqual(await catalog('web'),desktop,'技能名称、顺序、说明、绑定或状态不同 '+kind)
   console.log('PASS identical paired skill catalog and bindings',kind,desktop.count)
 }
-run('scripts/verify-packages.mjs','--check')
+run('scripts/verify-packages.mjs','--check',...(paired?['--paired']:[]))
 assert.equal(await readFile(record,'utf8'),baseline,'验收期间双包已被替换')
 console.log('PASS zx-office',version,'双包与单用户 Web 文件回归')

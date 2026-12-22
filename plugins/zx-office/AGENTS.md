@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-公共工程根目录是 zhixun-plugin/plugins/zx-office。主面板、文件面板、模板、编辑器改动在公共源码中完成。平台差异限制在宿主授权、系统文件读写和引擎启动。执行 npm.cmd run pack:all 验证同一代归档，参考[双端验收](docs/architecture/SHARED-PACKAGES.md)。
+公共工程根目录是 zhixun-plugin/plugins/zx-office。主面板、文件面板、模板、编辑器改动在公共源码中完成。平台差异限制在宿主授权、系统文件读写和引擎启动。执行 npm.cmd run pack:all 验证同一代归档，参考[双端验收](docs/architecture/SHARED-PACKAGES.md)。构建和常规双端验收期间保持 src、scripts、package.json、cordis.patch.yml、README.md 不变。输入摘要不匹配时重跑 pack:all。--paired 仅复验 release/paired 中已保留的归档。
 
 - Excel 首屏与选区助手验收在本目录运行 `node scripts/home-test.mjs --tasks`、`node scripts/native-test.mjs --sheets --starters` 和 `node scripts/native-test.mjs --sheets --composer`。在隔离环境为 --starters 追加 --live 验证周计划，另加 --starter-chart 验证选区制图。仅用合成数据。客户端用 `node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --starters --live --single`。用 Microsoft Excel 只读核对另存的表头、公式和图表系列，关闭不保存。见[评测记录](docs/verification/EXCEL-EVALUATION.md)。
 

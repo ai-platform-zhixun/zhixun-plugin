@@ -3,10 +3,21 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {join,resolve} from 'node:path'
 import {mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
+import {packInputs} from './pack-inputs.mjs'
 import {version} from './version.mjs'
 
 const checking=process.argv.includes('--check')
+const root=resolve(import.meta.dirname,'..')
+const archived=checking&&process.argv.includes('--paired')
 const release=checking&&process.env.ZX_OFFICE_TEST_ARCHIVES||resolve(import.meta.dirname,'../release')
+const path=join(release,'zx-office-'+version+'-comparison.json')
+if(archived)assert.equal(resolve(release),join(root,'release','paired',version))
+const previous=checking?JSON.parse(await readFile(path,'utf8')):undefined
+const inputs=checking?previous.inputSha256:process.argv[2]
+if(!archived){
+  assert.match(inputs??'',/^[a-f0-9]{64}$/,'缺少构建输入摘要，请运行 npm.cmd run pack:all')
+  packInputs(root,inputs)
+}
 const temp=await mkdtemp(join(release,'compare-'))
 const desktop='zx-office-'+version+'.tgz',web='zx-office-'+version+'-web.tgz',linux='zx-office-engine-'+version+'-linux-x64.tar.gz'
 const hash=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
@@ -72,10 +83,11 @@ try{
     report.renderers[area]=result
     console.log('PASS',area,result.count)
   }
-  const path=join(release,'zx-office-'+version+'-comparison.json')
+  if(inputs!==undefined)report.inputSha256=inputs
   for(const [file,digest] of Object.entries(report.artifacts)){
     assert.equal(await hash(join(release,file)),digest,'核对期间归档发生变化 '+file)
   }
-  if(checking)assert.deepEqual(report,JSON.parse(await readFile(path,'utf8')),'双包已变化，请重新运行 pack:all')
+  if(!archived)packInputs(root,inputs)
+  if(checking)assert.deepEqual(report,previous,'双包已变化，请重新运行 pack:all')
   else await writeFile(path,JSON.stringify(report,null,2)+'\n')
 }finally{await rm(temp,{recursive:true,force:true,maxRetries:4})}
