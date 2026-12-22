@@ -27,7 +27,7 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
   </dialog>
 }
 
-type External={stamp:string;key?:string;missing?:boolean;path:string}
+type External={copy?:{name:string};changed?:boolean;stamp:string;key?:string;missing?:boolean;path:string}
 export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string):Promise<boolean>};view:OfficeView;monitor:OfficeView;home():void;issue?:string}){
   const slides=view.kind==='slides'
   const docs=view.kind==='docs'
@@ -47,14 +47,16 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
   const [external,changed]=useState<External>()
   const [retained,keep]=useState('')
   const path=view.state.path
+  const savingRemote=!!files&&busy
   useEffect(()=>{
+    if(savingRemote)return
     changed(undefined)
     keep('')
-    if(files||!ready||!path)return
+    if(!ready||!path)return
     let stopped=false,timer=0
     async function inspect(){
       try{
-        const state=await monitor.request<External|null>('disk',{path})
+        const state=view.browser&&view.file?await view.browser.inspect(view.file):await monitor.request<External|null>('disk',{path})
         if(!stopped){
           changed(state?{...state,path:path!}:undefined)
           if(!state)keep('')
@@ -64,12 +66,16 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
     }
     void inspect()
     return ()=>{stopped=true;clearTimeout(timer)}
-  },[path,ready,monitor])
+  },[path,ready,monitor,view,savingRemote])
   async function loadDisk(change:External){
     if(disabled||!change.key||view.state.path!==change.path)return
     setBusy(true)
     setNotice('')
     try{
+      if(files){
+        if(await files.run('reload')){changed(undefined);keep('');setNotice('已载入服务器上的新版本。')}
+        return
+      }
       if(view.state.dirty){
         const saved=await view.request<boolean>(docs?'save':'save-as',{as:true})
         if(!saved){setNotice('未另存副本，已保留当前编辑。');return}
@@ -146,11 +152,12 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
   return <section className={'zx-office zx-'+(docs?'docs-editor':view.kind)} aria-label="文档工作台">
     {books&&<BookList slides={slides} items={books} close={()=>setBooks(undefined)} pick={key=>run('recent',key)}/>}
     <div className="zx-host" ref={host}>{!ready&&!view.problem&&'正在打开 '+product+'…'}</div>
-    {external&&external.path===path&&<div role="alert" style={{flexWrap:'wrap'}}>
-      {retained===external.stamp?'当前编辑已保留，请另存副本。':external.missing?'原文件已移动或暂时不可读。':'文件已在其他应用中修改。'}
+    {external&&external.path===path&&<div role="alert" className="zx-disk-change">
+      {external.copy&&<span>当前编辑已另存为「{external.copy.name}」。</span>}
+      {external.copy&&!external.changed?null:retained===external.stamp?'当前编辑已保留，请另存副本。':external.missing?'原文件已移动或暂时不可读。':'文件已在其他应用中修改。'}
       <span className="zx-gap"/>
-      {retained!==external.stamp&&<button onClick={()=>keep(external.stamp)}>保留当前编辑</button>}
-      <button disabled={disabled} onClick={()=>run('save-as')}>另存副本</button>
+      {(!external.copy||external.changed)&&retained!==external.stamp&&<button onClick={()=>keep(external.stamp)}>保留当前编辑</button>}
+      {(!external.copy||external.changed)&&<button disabled={disabled} onClick={()=>run('save-as')}>另存副本</button>}
       {external.key&&<button disabled={disabled} onClick={()=>loadDisk(external)}>{dirty?'另存后载入新版本':'载入新版本'}</button>}
     </div>}
     {view.problem?<div role="alert">{view.problem}<button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:

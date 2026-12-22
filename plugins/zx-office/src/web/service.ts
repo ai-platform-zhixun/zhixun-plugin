@@ -13,6 +13,7 @@ import {officeSkills} from '../office-skills.ts'
 import {startAssistant,type AssistantHost} from './assistant.ts'
 import {routeOffice,discoverOffice} from '../office-route.ts'
 import {connect} from './wire.ts'
+import {workingFile,documentBytes,recoverPublication} from './working-file.ts'
 
 function setting(key:string) {
   const value=process.env['ZX_OFFICE_'+key]
@@ -69,7 +70,9 @@ async function recent(){
     if(!existsSync(join(files,id,'meta.json')))continue
     const row=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
     if(row.key===id&&target('/'+row.kind+'/',id)){
-      row.visitedAt=(await stat(join(files,id,id))).mtimeMs
+      const meta=await stat(join(files,id,id)).catch(()=>null)
+      if(!meta?.isFile())continue
+      row.visitedAt=meta.mtimeMs
       list.push(row)
     }
   }
@@ -79,6 +82,10 @@ async function recent(){
 export async function startOffice(context?:AssistantHost){
   await mkdir(root,{recursive:true,mode:0o700})
   await mkdir(files,{recursive:true,mode:0o700})
+  for(const entry of await readdir(files,{withFileTypes:true})){
+    const id=entry.name
+    if(entry.isDirectory()&&Object.keys(formats).some(kind=>target('/'+kind+'/',id)))await recoverPublication(join(files,id),id)
+  }
   const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
   const controller=new AbortController()
   const assistant=context?await startAssistant(context,root):undefined
@@ -89,7 +96,8 @@ export async function startOffice(context?:AssistantHost){
   let session='',expires=0,accessId=''
   let expiry:ReturnType<typeof setTimeout>|undefined
   const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)
-  const active=new Map<Kind,{socket:WebSocket;id:string;signal:AbortSignal}>()
+  const active=new Map<Kind,{socket:WebSocket;id:string;signal:AbortSignal;edit:ReturnType<typeof workingFile>}>()
+  const cleanup=new Set<Promise<void>>()
   const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
   function invalidate(){
     clearTimeout(expiry)
@@ -183,10 +191,23 @@ export async function startOffice(context?:AssistantHost){
     }
     if(req.method!=='GET')return fail(405)
     if(pathname==='/files')return json(await recent())
+    if(pathname==='/disk'||pathname==='/editing'){
+      const kind=q.get('kind') as Kind
+      const id=target('/'+kind+'/',q.get('id'))
+      const current=active.get(kind)
+      if(origin!==parent||!id||current?.id!==id||current.socket.readyState!==WebSocket.OPEN)return fail(403)
+      const edit=await current.edit
+      const state=await edit.inspect()
+      if(!authorized()||active.get(kind)!==current)return fail(403)
+      if(pathname==='/disk')return json(state)
+      const bytes=await documentBytes(edit.path)
+      if(!authorized()||active.get(kind)!==current)return fail(403)
+      return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment'}).end(bytes)
+    }
     if(pathname==='/download'){
       const id=target('/'+q.get('kind')+'/',q.get('id'))
       if(!id)return fail(400)
-      const bytes=await readFile(join(files,id,q.has('original')?'original':id))
+      const bytes=await documentBytes(join(files,id,q.has('original')?'original':id))
       if(!valid(req))return fail(401)
       return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment'}).end(bytes)
     }
@@ -216,16 +237,26 @@ export async function startOffice(context?:AssistantHost){
     const path=join(files,id,id)
     if(!existsSync(path))return socket.destroy()
     wss.handleUpgrade(req,socket,head,browser=>{
-      const upstream=new WebSocket('ws://'+internal.host+url.pathname+'?path='+encodeURIComponent(path),
-        {origin:internal.origin,headers:{cookie},handshakeTimeout:10000})
+      browser.pause()
+      browser.on('error',()=>browser.terminate())
       const lifetime=new AbortController()
-      active.set(kind,{socket:browser,id,signal:lifetime.signal})
+      const authorized=()=>!lifetime.signal.aborted&&valid(req)&&browser.readyState===WebSocket.OPEN
+      const edit=workingFile(files,id,authorized,store)
+      active.set(kind,{socket:browser,id,signal:lifetime.signal,edit})
       browser.once('close',()=>{
         lifetime.abort()
         active.delete(kind)
         assistant?.disconnect(id)
+        const closing=edit.then(file=>file.close()).catch(()=>{})
+        cleanup.add(closing)
+        void closing.finally(()=>cleanup.delete(closing))
       })
-      connect(browser,upstream,kind,path,id,()=>valid(req),assistant)
+      void edit.then(file=>{
+        if(!authorized())return browser.terminate()
+        const upstream=new WebSocket('ws://'+internal.host+url.pathname+'?path='+encodeURIComponent(file.path),
+          {origin:internal.origin,headers:{cookie},handshakeTimeout:10000})
+        connect(browser,upstream,kind,file.path,id,authorized,file.publish,assistant)
+      }).catch(()=>browser.terminate())
     })
   })
   async function stop(){
@@ -236,6 +267,7 @@ export async function startOffice(context?:AssistantHost){
     server.closeAllConnections()
     assistant?.close()
     await Promise.all([closed,engine.close()])
+    await Promise.all(cleanup)
   }
   try{
     server.listen(Number(process.env.ZX_OFFICE_PORT||9443),'127.0.0.1')

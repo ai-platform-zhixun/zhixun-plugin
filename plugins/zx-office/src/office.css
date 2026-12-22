@@ -116,3 +116,7 @@
 .zx-office .zx-status [role=status]{min-height:0;padding:0;background:none;border:0}
 .zx-word-open{font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:6px;padding:4px 8px}
 .zx-word-open:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+
+.zx-office .zx-disk-change[role=alert]{flex-wrap:wrap;overflow-wrap:anywhere;color:inherit;border-inline-start:3px solid light-dark(#996116,#e5b570)}
+.zx-office .zx-disk-change[role=alert] button{background:var(--paper);border:1px solid var(--border)}
+.zx-office .zx-disk-change[role=alert] button:not(:disabled):hover{background:var(--soft)}

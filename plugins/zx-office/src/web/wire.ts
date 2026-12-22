@@ -3,7 +3,7 @@ import {WebSocket} from 'ws'
 import {decodeFrame,encodeFrame} from '@office/wire'
 import type {Kind} from './access.ts'
 
-type Frame={t:string,id?:string|number,channel:string,args:unknown[],value?:unknown,error?:string}
+type Frame={t:string,id?:string|number,channel:string,args:unknown[],value?:unknown,error?:string,ok?:boolean}
 const common=new Set(['app:get-language','app:get-theme','app:get-document-theme','app:get-auto-save-default','app:get-author-name','app:get-ai-panel-prefs'])
 const allowed={
   docs:new Set(['docs:consume-ai-doc-content','docs:consume-headless-export','docs:font-metrics','docs:font-aliases','docs:system-locale','docs:consume-pending-open','docs:consume-new-blank','docs:save','docs:open-path','docs:password-intent-revision','docs:discard-password-intents']),
@@ -18,9 +18,10 @@ function mapValues(value:unknown,from:string,to:string):unknown {
   return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,mapValues(item,from,to)]))
 }
 
-export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,authorized:()=>boolean,assistant?:Assistant) {
+export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,authorized:()=>boolean,publish:()=>Promise<void>,assistant?:Assistant) {
   const virtual='/office/'+id
   let selected=false
+  const writes=new Set<string|number>()
   const stop=()=>{for(const socket of [browser,engine])if(socket.readyState<2)socket.close()}
   browser.pause()
   engine.once('open',()=>browser.resume())
@@ -79,15 +80,35 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
         if(t==='invoke')browser.send(encodeFrame({t:'reply',id:frame.id,ok:false,error:'此操作需要桌面版或额外授权'}))
         return
       }
+      if(frame.id!==undefined&&writes.has(frame.id))return stop()
+      if(['docs:save','workbook:save','slides:save'].includes(channel)){
+        if(t!=='invoke'||frame.id===undefined)return
+        if(writes.size){
+          browser.send(encodeFrame({t:'reply',id:frame.id,ok:false,error:'正在保存，请稍后再试。'}))
+          return
+        }
+        writes.add(frame.id)
+      }
       if(channel==='workbook:select')selected=true
       engine.send(encodeFrame({t,channel,id:frame.id,args:mapValues(args,virtual,path)}))
     }catch{stop()}
   })
-  engine.on('message',(bytes:Buffer,binary:boolean)=>{
+  engine.on('message',async(bytes:Buffer,binary:boolean)=>{
     if(!authorized())return stop()
     try{
       const frame=decodeFrame<Frame>(binary?bytes:bytes.toString())
       if(frame.t!=='reply'&&frame.t!=='event')return
+      if(frame.t==='reply'&&frame.id!==undefined&&writes.has(frame.id)){
+        try{
+          const value=frame.value as {ok?:boolean;success?:boolean}|undefined
+          if(frame.ok!==false&&!frame.error&&value?.ok!==false&&value?.success!==false&&frame.value!==false)await publish()
+        }catch{
+          frame.ok=false
+          frame.value=undefined
+          frame.error='保存失败'
+        }finally{writes.delete(frame.id)}
+        if(!authorized())return stop()
+      }
       if(frame.error)frame.error='编辑操作未完成，请检查文件和连接。'
       browser.send(encodeFrame(mapValues(frame,path,virtual)))
     }catch{stop()}

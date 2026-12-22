@@ -122,7 +122,15 @@ try{
       fi
       pid=$!
       mode=stop
-      read -r mode || true
+      while read -r mode; do
+        if [[ "$mode" =~ ^replace-([0-9a-f-]{36}[.](docx|xlsx|pptx))$ ]]; then
+          id="\${BASH_REMATCH[1]}"
+          cp "files/$id/original" "files/$id/test-change"
+          mv "files/$id/test-change" "files/$id/$id"
+        else
+          break
+        fi
+      done
       kill -TERM "$pid" 2>/dev/null || true
       wait "$pid" || true
       [[ "$mode" == "restart" ]] || break
@@ -412,6 +420,7 @@ try{
           assert.ok(text.includes('KeepAllThree')&&text.includes('周三'))
         }
         if(writeLive&&kind==='sheets')await editor.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A1').getValue()===123)
+        if(!online)await (await import('./verify-web-conflict.mjs')).verifyConflict(page,replay,editor,kind,child)
         await replay.getByText('返回首页',{exact:true}).click()
         console.log('PASS tool output after Linux restart',kind)
       }

@@ -82,8 +82,13 @@ export class BrowserFiles {
     return (await this.call('/files?'+query,upload??'')).json()
   }
 
+  async inspect(file:Recent){
+    const response=await this.call('/disk?id='+file.key+'&kind='+file.kind)
+    return response.json() as Promise<{stamp:string;key?:string;missing?:boolean;copy?:Recent;changed?:boolean}|null>
+  }
+
   async download(file:Recent){
-    const response=await this.call('/download?id='+file.key+'&kind='+file.kind)
+    const response=await this.call('/editing?id='+file.key+'&kind='+file.kind)
     const link=document.createElement('a')
     link.href=URL.createObjectURL(await response.blob())
     link.download=file.name

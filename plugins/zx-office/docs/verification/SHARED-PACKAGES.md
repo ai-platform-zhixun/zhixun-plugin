@@ -1,5 +1,27 @@
 # zx-office 双端对照记录
 
+## 0.30.4 外部改稿保护
+
+2026-12-23，未发布的开发候选。[需求和设计](../architecture/SHARED-PACKAGES.md#linux-文件冲突保护)。本轮覆盖员工打开后另一进程修改 Linux 工作副本的情形。Chrome 159.0.8154.108、React 18.3.1、DSH Web c9d271c 连接 WSL Ubuntu x64。主站使用隔离身份，三个编辑器均打开合成文件。记录保存在本机 .evidence/office-dual-runtime。
+
+| 验收 | 观察到的结果 | 证据 |
+| --- | --- | --- |
+| 桌面改稿检测 | Windows 原生编辑器分别打开三种格式，修改磁盘文件后保留当前编辑，再明确载入，外部文件摘要未变。Word 另测未保存文字先另存为独立 DOCX | 034-docs-disk-final.log、034-sheets-disk-final.log、034-slides-disk-final.log |
+| Linux 文件实际替换 | 服务重启恢复工作副本后，继续编辑并由 WSL 文件操作把工作副本替换为起始版本。Word 直接保存、Excel 从冲突提示另存副本、PPT 另存后载入。三种格式均生成新的最近文件，读取其中的正文、D4 数值或备注，原件和外部版本保持不变。载入后不再显示刚才的编辑 | 034-dual-final.log、034-release.log |
+| 状态与权限 | 1366 宽浅色和 1024 宽深色下核对冲突提示与操作按钮，未溢出。无凭据访问 /disk、/editing 得到 401，错误文件 ID 得到 403。主站撤权和无模型独立服务到期各关闭三条连接 | conflict-docs-light.png、conflict-sheets-dark.png、conflict-slides-light.png、034-expiry.log |
+| 模型和下载 | 双端 MiMo 固定合成任务各三项，工具、回执、文件内容及 Web 重启回访通过。Office 16.0 只读核对 Web 的手动及工具写入文件共六份。真实模型验收与离线冲突验收分开执行 | 034-live-dual.log、034-dual-final.log |
+| 自动检查 | Windows 374 项通过，两个条件测试另在 Linux 执行。Ubuntu 专项 28 项、迁移检查 4 项通过。独立文件操作与保存确认模块通过 TypeScript 严格检查 | 034-unit-final.log、034-linux.log、034-migration.log、034-tsc.log |
+
+初验发现 PPT 保存成功回执可能先于编辑器清除未保存标记。已改为等待同一文件的状态确认，新增修改、连接改变或超时均阻止载入。三种格式重新验证通过。移走文件、硬链接、另存失败、发布中断后的两种恢复分支由文件测试验证。未模拟断电、磁盘损坏、独占锁或持续并发写入。
+
+运行 pack:all 构建三个制品。调整共享文件栏后复用同一批引擎重打双包。真实模型验收使用的桌面包摘要为 f8d60f5164f30cd163d7da3955b28196872b7baed7be3f407f77a4cf61d09ca9。更新包内 README 后再次封装桌面包。排除 README 后，818 项的路径、模式及字节摘要清单完全一致。见 034-before-readme.log、034-after-readme.log。最终归档与同一份 comparison.json 核对。
+
+- Windows 插件 SHA-256 为 006dc73a6e037218a62d939a1d7a1a3260caeba505a28f98ec4ed4564c2c1910
+- Web 插件 SHA-256 为 59b73fe973de38134c7eb9042abaa2e835210f3715c541d5465afe12a360d054
+- Linux 引擎 SHA-256 为 b406204fa5a95e033f839f1dc26dce5416d3d0a41a19eb3c12671cfad6a8771f
+
+本次未打 Windows 整机，最近整机证据为 0.30.3。沿用正式预装 0.21.8。并行 Word 工作区变更仍在，开发包来自构建时工作树，迁移提交不包含该任务。浏览器无法自动监视上传源在用户电脑上的后续变化。Web 与桌面系统文件对话框、打印、未保存内容崩溃恢复、个人技能、成果卡与全局历史、企业账号、正式 Java 主站及 Chrome 86 实机的差异或待验状态仍保留。
+
 ## 0.30.3 双端真实工具写入补验
 
 2026-12-23，开发候选。复用下节列出的两包及 Linux 引擎。使用 Node 24.22.2、Windows 原生 Electron、DSH Web c9d271c、Chrome 159.0.8154.108、React 18.3.1 和 WSL Ubuntu x64。两套环境的工作区与会话服务均为测试实现。使用 MiMo-V2.6-Flash 的真实返回，输入为固定合成指令、单一工具定义和新建表标识。未将原始上下文或企业资料交给模型。

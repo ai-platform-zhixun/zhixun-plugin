@@ -1,3 +1,4 @@
+import {confirmedSave} from './web/save-state'
 import { officeRequest, wordClient, type WordClient } from './word-client'
 import { officeAddress, recentFiles } from './office-start'
 import { useEffect, useState, useRef } from 'react'
@@ -454,13 +455,25 @@ export function apply(ctx: Context) {
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
     async function saveRemote(editor:OfficeView,copy:boolean){
       if(!browser||!editor.file)throw Error('请先选择文档。')
-      if((!copy||editor.state.dirty)&&!await editor.request<boolean>('save'))throw Error('尚未保存，请核对当前文件。')
+      if(!copy||editor.state.dirty){
+        const path='/office/'+editor.file.key
+        if(!await editor.request<boolean>('save'))throw Error('尚未保存，请核对当前文件。')
+        await confirmedSave(editor,path)
+      }
       if(copy)await browser.download(editor.file)
       return true
     }
     async function run(op:string){
       if(!view)return false
       if(op==='new'||op==='open'){await enter(op,view.kind);return true}
+      if(op==='reload'&&view.file&&browser){
+        if(view.state.writing)throw Error('请等待当前写作完成。')
+        if(view.state.dirty)await saveRemote(view,false)
+        if(view.state.dirty||view.state.writing)throw Error('当前文件还有修改，请另存后再载入。')
+        await view.start()
+        await view.ensure()
+        return true
+      }
       return (op==='save'||op==='save-as')&&saveRemote(view,op==='save-as')
     }
     const unavailable=browser?'':docs.problem
