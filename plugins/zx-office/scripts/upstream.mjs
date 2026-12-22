@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url'
 import {slideParser} from './slide-parser.mjs'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -47,5 +48,17 @@ export function upstreamModules(root,kw,revision){
   ids.set('zx:zip',join(kw,'node_modules/fflate/esm/browser.js').replaceAll('\\','/'))
   const parser='\0zx:slide-parser'
   ids.set('zx:slide-parser',parser)
-  return {resolveId:id=>ids.get(id),load:id=>id===parser?slideParser():files.get(id)}
+  const sheetjs=fileURLToPath(new URL('../../../../zhixun-web/zhixun/node_modules/xlsx/',import.meta.url))
+  if(JSON.parse(readFileSync(join(sheetjs,'package.json'),'utf8')).version!=='0.20.3')
+    throw Error('需要 Web 工程现有的 SheetJS 0.20.3')
+  ids.set('zx:sheetjs',join(sheetjs,'xlsx.mjs').replaceAll('\\','/'))
+  return {
+    resolveId(id,importer){
+      if(importer?.includes('/src/web/sheet-')&&(id.startsWith('@univerjs/')||id==='@genoffice/zip-gate')){
+        return this.resolve(id,join(kw,'apps/sheets/src/renderer/App.tsx').replaceAll('\\','/'),{skipSelf:true})
+      }
+      return ids.get(id)
+    },
+    load:id=>id===parser?slideParser():files.get(id)
+  }
 }

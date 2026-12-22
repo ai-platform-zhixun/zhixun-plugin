@@ -338,6 +338,10 @@ try{
     if(!online){
       const {verifyMaterials}=await import('../tests/web-materials-visit.mjs')
       await verifyMaterials({frame:restored,shell,kind,enabled:hosted&&kind==='docs',logs})
+      if(kind==='sheets'){
+        const {verifySheetSources}=await import('../tests/web-sheet-visit.mjs')
+        await verifySheetSources(restored,shell,hosted?'web':'standalone',logs,office?temp:undefined)
+      }
     }
     await shell.getByText('返回首页',{exact:true}).click()
     await shell.waitForSelector('.zx-open:enabled')
@@ -368,6 +372,13 @@ try{
       if(kind==='docs')await reopened.getByText('WebAcceptance',{exact:false}).first().waitFor()
       if(kind==='sheets')await reopened.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
       if(kind==='slides')await reopened.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='WebAcceptance')
+      if(!online&&hosted&&kind==='sheets'){
+        await reopened.waitForFunction(()=>{
+          const book=window.__genofficeDebug.univerAPI.getActiveWorkbook()
+          return book.getSheets().some(sheet=>sheet.getSheetName()==='合并明细')
+        },null,{timeout:10000})
+        console.log('PASS merged Excel sheet survives Linux restart')
+      }
       if(!online&&kind==='docs'){
         const {verifyMaterials}=await import('../tests/web-materials-visit.mjs')
         await verifyMaterials({frame:reopened,shell:after,kind,enabled:false,logs})
@@ -459,7 +470,7 @@ try{
       }
     }
     if(office&&!process.exitCode)execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-STA','-File',
-      join(root,'scripts/verify-web-office.ps1'),temp,...(hosted?['-WithTools']:[]),...(writeLive?['-LiveWrite']:[])],{windowsHide:true,stdio:'inherit'})
+      join(root,'scripts/verify-web-office.ps1'),temp,...(hosted&&!online?['-WithMerged']:[]),...(hosted?['-WithTools']:[]),...(writeLive?['-LiveWrite']:[])],{windowsHide:true,stdio:'inherit'})
     assert.deepEqual(rejected,[],'助手请求出现意外失败')
     if(!process.exitCode)await verifyRelease(page,editor,sockets,!hosted)
 

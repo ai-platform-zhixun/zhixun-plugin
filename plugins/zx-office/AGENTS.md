@@ -10,6 +10,8 @@
 
 - Word 校对和翻译复用开始页 AI 组与已有建议侧栏。修改校对、选区或修订时运行 `node scripts/native-test.mjs --proof`，再以隔离候选包运行 `node scripts/desktop-test.mjs --integrated --live --word-review`。用 Word 打开输出副本，核对智询署名、手写不被连带追踪、接受与拒绝的正文及选区外文字。启动条件同现有集成验收。模板与共享工具的接入检查见[专业模板开发指南](docs/word/WORD-TEMPLATE-DEVELOPMENT.md)。
 
+- Excel Web 端按当前编辑器本地解析 XLSX、CSV、TSV，禁止把文件路径作为读取许可或把源工作簿上传至引擎。手动导入与助手附件相互隔离。改动后用 node tests/browser-sheet-check.mjs、npm.cmd run verify:dual -- --office 对照原生与浏览器核对、合并、回执和保存结果。
+
 - PPT 的 Web 参考材料仅在宿主模型接入时本地解析，材料卡不携带正文或文件系统路径。改动后运行 node --test tests/slide-materials.test.mjs tests/web-attachment-boundary.test.mjs 和 npm.cmd run verify:dual -- --office，检查分页读取、新建对话清理和原件保留。独立服务另跑 npm.cmd run verify:web -- --standalone。
 
 - Word、Excel、PPT 供一名员工独立处理本地文件。认证、模型配置和正式部署沿用宿主。验收以本人在本地创建、编辑、另存、用目标办公软件复核为准。覆盖本地只读、文件占用、外部修改和恢复。另行开展的部署验证和用户研究不作为本地操作前提。

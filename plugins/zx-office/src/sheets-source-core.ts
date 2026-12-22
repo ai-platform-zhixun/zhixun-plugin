@@ -52,7 +52,7 @@ export async function mergeSourcesIntoCurrent(
       for(const sheet of file.sheets){
         assertCurrent()
         setMessage('正在核对 '+file.name+' · '+sheet.name)
-        const table=await readSourceSheet(file,sheet,assertCurrent)
+        const table=sheetBrowser?sheet.local:await readSourceSheet(file,sheet,assertCurrent)
         formulas+=table.formulaCount
         tables.push({...table,fileName:file.name})
       }
@@ -128,6 +128,6 @@ export async function mergeSourcesIntoCurrent(
     setMessage(message)
     return {message,commands,importedSheets:names.length,partial:true}
   }finally{
-    await Promise.all(sources.map(file=>window.desktopApi.closeWorkbook(file.sessionId).catch(()=>{})))
+    if(!sheetBrowser)await Promise.all(sources.map(file=>window.desktopApi.closeWorkbook(file.sessionId).catch(()=>{})))
   }
 }

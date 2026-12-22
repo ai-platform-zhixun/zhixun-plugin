@@ -34,3 +34,24 @@ export function slideProbe({system,messages,tools}){
     {type:'finish',reason:{kind:'tool-calls'}}
   ]
 }
+
+// A deterministic call to the real compare/merge tool. No workbook, previous
+// conversation or employee instruction goes to an external provider.
+export function sheetProbe({system,messages,tools}){
+  const prompt=messages.findLast(item=>item.role==='user')?.content.map(part=>part.text).join(' ')||''
+  const op=prompt.match(/SheetBatchCheck-(compare|merge|clear)/)?.[1]
+  if(!op)return
+  const context=JSON.stringify({system,messages})
+  const reply=text=>[{type:'text-delta',index:0,text},{type:'finish',reason:{kind:'stop'}}]
+  if(op==='clear')return reply(/原表-|核对表-|local-sheet:/.test(context)?'StaleSheetFiles':'NoSheetFiles')
+  if(messages.at(-1)?.role!=='user')return reply('UnexpectedSheetContinuation')
+  const name=op==='compare'?'compare_attached_workbooks':'merge_attached_workbooks'
+  const allowed=tools?.some(tool=>tool.name===name)
+  console.log('Sheet attachment tool',op,allowed?'available':'missing')
+  if(!allowed||context.includes('local-sheet:')||context.includes('ShouldNotTransfer'))return reply('SheetScopeRejected')
+  const args=op==='compare'?{keys:['编号']}:{}
+  return [
+    {type:'block-end',index:0,block:{type:'tool-call',name,id:crypto.randomUUID(),arguments:JSON.stringify(args)}},
+    {type:'finish',reason:{kind:'tool-calls'}}
+  ]
+}

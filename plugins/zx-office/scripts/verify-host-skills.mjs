@@ -108,6 +108,10 @@ export async function verifyNativeRegistry({page,app,modelHost}){
       const {verifyDesktopMaterials}=await import('../tests/web-materials-visit.mjs')
       await verifyDesktopMaterials(page,frame)
     }
+    if(kind==='sheets'&&process.env.ZX_OFFICE_MATERIAL_TEST==='1'){
+      const {verifySheetSources}=await import('../tests/web-sheet-visit.mjs')
+      await verifySheetSources(frame,page,'desktop')
+    }
     if(kind==='slides'&&process.env.ZX_OFFICE_MATERIAL_TEST==='1'){
       const {verifySlideSources}=await import('../tests/web-materials-visit.mjs')
       await verifySlideSources(frame,'desktop')

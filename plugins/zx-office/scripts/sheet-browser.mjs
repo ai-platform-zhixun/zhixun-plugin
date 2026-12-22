@@ -1,0 +1,74 @@
+import {fileURLToPath} from 'node:url'
+const entry=file=>JSON.stringify(fileURLToPath(new URL('../src/web/'+file,import.meta.url)).replaceAll('\\','/'))
+
+export function sheetBrowserHooks(file,code,replace){
+  if(!file.includes('/apps/sheets/src/renderer/'))return code
+  const session=entry('sheet-session.ts')
+  const change=(before,after)=>{code=replace(code,before,after)}
+  if(file.endsWith('/merge-workbooks.ts')){
+    code='import {sheetBrowser,sheetFiles,selectForMerge} from '+session+'\n'+code
+    change('    const sources = await window.desktopApi.selectWorkbooksForMerge()',`    const active=lazyWorkbookRef.current
+    const sources = sheetBrowser?await selectForMerge():await window.desktopApi.selectWorkbooksForMerge()
+    if(sheetBrowser&&(active!==lazyWorkbookRef.current||workbookStructureLocked(active)))throw Error('工作簿或权限已变化。')`)
+    change('  const sources = await window.desktopApi.openWorkbooksForMerge(paths)',
+      '  const sources = sheetBrowser?sheetFiles?.open(paths):await window.desktopApi.openWorkbooksForMerge(paths)')
+  }
+  if(file.endsWith('/ai/files-skill.ts')){
+    code='import {sheetBrowser,sheetFiles} from '+session+'\n'+code
+    change('      const result = await window.desktopApi.readAttachment(att.path, offset, READ_CHUNK_CHARS)',`      const result = sheetBrowser?
+        sheetFiles?.read(att.path,offset,READ_CHUNK_CHARS)??{ok:false,error:'请重新添加附件。'}:
+        await window.desktopApi.readAttachment(att.path, offset, READ_CHUNK_CHARS)`)
+  }
+  if(file.endsWith('/App.tsx')){
+    code='import {sheetBrowser,sheetFiles} from '+session+'\n'+code
+    change('  async function handlePickAttachments(): Promise<void> {',`  async function localAttach(files:File[]){
+    if(!sheetFiles){setAttachNotice('请先连接智询模型再添加表格。');return}
+    if(!files.length)return
+    setAttachNotice(null)
+    try{
+      const accepted=await sheetFiles.add(files)
+      if(accepted.length)mergeAttachments({accepted,rejected:[]})
+    }catch(error){setAttachNotice(error instanceof Error?error.message:'无法读取表格。')}
+  }
+  async function handlePickAttachments(): Promise<void> {
+    if(sheetBrowser){
+      if(!sheetFiles){setAttachNotice('请先连接智询模型再添加表格。');return}
+      document.getElementById('zx-sheet-picker')?.click()
+      return
+    }`)
+    change('        onPickAttachments={() => void handlePickAttachments()}',`        onLocalFiles={localAttach}
+        onPickAttachments={() => void handlePickAttachments()}`)
+    change("    void window.desktopApi.zxAttachment('clear').catch(()=>{})",`    if(sheetBrowser){
+      sheetFiles?.clear()
+      attachmentsRef.current=[]
+    }else void window.desktopApi.zxAttachment('clear').catch(()=>{})`)
+    change('    const id=attachmentsRef.current.find(a=>a.path===path)?.zxPreviewTicket',`    if(sheetBrowser){
+      sheetFiles?.remove(path)
+      attachmentsRef.current=attachmentsRef.current.filter(a=>a.path!==path)
+    }
+    const id=attachmentsRef.current.find(a=>a.path===path)?.zxPreviewTicket`)
+  }
+  if(file.endsWith('/ExcelShell.tsx')){
+    change('  onPickAttachments,','  onPickAttachments,onLocalFiles,')
+    change('  readonly onPickAttachments: () => void','  readonly onLocalFiles:(files:File[])=>void\n  readonly onPickAttachments: () => void')
+    change('          onPickAttachments={onPickAttachments}', '          onLocalFiles={onLocalFiles}\n          onPickAttachments={onPickAttachments}')
+  }
+  if(file.endsWith('/ai/AiChatPanel.tsx')){
+    code='import {sheetBrowser,sheetFiles,sheetTypes} from '+session+'\nimport {useSheetPreview} from '+entry('sheet-preview.tsx')+'\nimport '+entry('sheet-preview.css')+'\n'+code
+    change('  onPickAttachments,','  onPickAttachments,onLocalFiles,')
+    change('  readonly onPickAttachments: () => void','  readonly onLocalFiles:(files:File[])=>void\n  readonly onPickAttachments: () => void')
+    change('  const {previewButton,dismiss}=useAttachmentPreview((card,image)=>',`  const browserPreview=useSheetPreview()
+  const nativePreview=useAttachmentPreview((card,image)=>`)
+    change('  useEffect(()=>{if(!attachments.length&&!chat.length&&!historicChat.length)dismiss()}',`  const {previewButton,dismiss}=sheetBrowser?browserPreview:nativePreview
+  useEffect(()=>{if(!attachments.length&&!chat.length&&!historicChat.length)dismiss()}`)
+    change('    const paths = Array.from(e.dataTransfer.files)',`    if(sheetBrowser)return onLocalFiles(Array.from(e.dataTransfer.files))
+    const paths = Array.from(e.dataTransfer.files)`)
+    change('  const onPasteFiles = (files: File[]): void => {',`  const onPasteFiles = (files: File[]): void => {
+    if(sheetBrowser)return onLocalFiles(files)`)
+    change('        {attachNotice &&',`        {browserPreview.reader}
+        {sheetFiles&&<input hidden id="zx-sheet-picker" type="file" aria-label="选择表格附件" multiple accept={sheetTypes}
+          onChange={e=>{const added=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';onLocalFiles(added)}}/>}
+        {attachNotice &&`)
+  }
+  return code
+}

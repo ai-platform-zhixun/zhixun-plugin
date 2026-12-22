@@ -63,7 +63,7 @@ try {
   const unified=process.argv.includes('--unified')
   const slides=process.argv.includes('--slides')
   const sheets=process.argv.includes('--sheets')
-  if(sheets||unified||liveWrite)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
+  if(sheets||unified||liveWrite||process.env.ZX_OFFICE_MATERIAL_TEST==='1')await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)

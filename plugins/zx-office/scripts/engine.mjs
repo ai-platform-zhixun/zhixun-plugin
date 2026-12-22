@@ -1,6 +1,7 @@
+import {sheetBrowserHooks} from './sheet-browser.mjs'
 import {kw, upstream, desktopPath} from './dev-paths.mjs'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -84,6 +85,7 @@ const adapter = {
     source = withSlideReview(file,source,replace)
     source = canvasDraft(file,source,replace)
     source = withSheets(file,source,replace,brand)
+    source = sheetBrowserHooks(file,source,replace)
     if(/\/apps\/(sheets|slides)\/src\/renderer\/App\.tsx$/.test(file))source+='\n'+switchChoice
     source = withSheetReview(file,source,replace)
     source = withCatalog(file,source,replace)
@@ -377,4 +379,6 @@ for (const app of ['docs','sheets','slides','shell']) {
 await writeFile(join(runtime,'baseline.txt'),commit+'\n')
 await writeFile(join(runtime,'ribbon-baseline.txt'),ribbonRevision+'\n')
 for (const file of ['LICENSE','NOTICE','LICENSE-UNICODE.txt']) await cp(join(kw,file),join(runtime,file))
+const sheetLicense=await readFile(new URL('../../../../zhixun-web/zhixun/node_modules/xlsx/LICENSE',import.meta.url),'utf8')
+await appendFile(join(runtime,'NOTICE'),'\nSheetJS Community Edition 0.20.3 © SheetJS LLC\nhttps://sheetjs.com/\n'+sheetLicense+'\n')
 }

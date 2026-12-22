@@ -1,5 +1,34 @@
 # zx-office 双端对照记录
 
+## 0.30.9 Excel 本机多附件核对与合并
+
+2026-12-23，开发候选，未发布。[现行设计与限额](../architecture/SHARED-PACKAGES.md#excel-本机附件的核对与合并)。Windows x64、Node 24.22.2、DSH 桌面 0.2.2-rc.5。Web 端为 c9d271c、DSH 0.3.0-rc.2，Chrome 159 连接 WSL Ubuntu x64。日志和局部截图存放在本机 .evidence/office-dual-runtime。
+
+两端使用同一批合成 XLSX，第一份金额应由公式计算为 21，文件缓存故意写成 7031。基准表和复核表各两条，编号为 001 和 002，第二条金额分别为 7 和 9。本机模拟模型只请求现有工具。比较时不得写入，合并必须等明确指令。用文件标识和完整字节检查请求，核对比对结果和来源列。真实模型专项仅使用单独的固定合成写入，不提供附件。
+
+| 场景 | 实测结果 | 证据 |
+| --- | --- | --- |
+| 浏览器计算和权限 | 20 个检查通过，含跨表求和、损坏与隐藏表拒绝、清除未完成批次、重复文件、上限、编号和旧缓存。访问路径和无效标识被拒绝。无外部请求 | 039-browser.log、039-browser-d.log |
+| 编译与迁移 | 表格读取、计算、预览和会话模块分别用 React 18 和 19 类型严格检查。表格及附件权限 19 项通过，迁移 4 项通过 | 039-rules.log、039-migration.log |
+| 双端同一批表格 | 实际 Windows 对话框和 Web 选择器均添加两份合成 XLSX。只读结果一致 1 项、内容不同 1 项，目标原表和公式未变。明确合并后逐个核对四行值、编号和来源。Windows 撤销整批并核对原件字节。Web 下载后重新读表核对每个值，未观察到原件上传。两端新会话均未恢复旧批次 | 039-dual-final.log |
+| 界面 | Web 还覆盖拖放、粘贴、移除、重复、同名和错误批次。1366 宽浅色、1024 宽深色的只读预览均显示 001、21 和重算数量 | sheet-source-light.png、sheet-source-dark.png |
+| 无模型模式 | 手改参数不能激活助手附件。通过数据功能区的合并工作簿选择两份源表，导入两张独立工作表，下载后复核金额 21 和 9。无助手附件卡 | 039-standalone-final.log |
+| 构建和回归 | 最终 pack:all 完成一次性双包和 Linux 引擎构建。主面板排除宿主标识后一致，内置技能 5 项、渲染和预加载文件 303 份一致。Windows 398 项通过，2 项仅 Linux 运行。Ubuntu 专项 42 项通过，包含上述两项 | 039-build-final.log、039-unit-final.log、039-linux-final.log |
+| 文件落盘 | 重启后再次打开原工作簿，合并明细仍在。Microsoft Excel 16.0 只读打开下载文件，确认原表 B1 公式和结果、编号 001、21 与 9、来源文件、表名和原行号，关闭后摘要未变。Word、Excel、PowerPoint 的手动和工具文件也完成只读复核 | 039-dual-final.log |
+| 真实模型专项 | MiMo 固定合成写入。首轮桌面三类和 Web 表格、演示均有回执并复验 XML。Web Word 工具参数未通过校验，写入被拦截，首轮失败。用原包和同一校验重跑 Web 三类全部通过，Linux 重启后复核工具写入结果。未用真实模型处理附件 | 039-live-final.log、039-live-web-retry.log、039-verify-packages.log |
+
+开发阶段完整编辑器暴露了独立计算样例未覆盖的渲染依赖。改用核心命令和独立工作簿，不调用编辑器界面扩展。旧测试在公式显示但计算值未到达时截取了基线，现先等待 B1 公式和结果 15 都就绪，再核对只读操作前后两者均未变化。诊断和复测见 039-web-c.log、039-web-d.log、039-web-preflight.log、039-web-preflight-b.log。
+
+下列摘要标识本机归档。工作区含另一项并行 Word 开发的改动，未纳入本次提交。整机测试版 0.30.3、正式预装 0.21.8 不变。
+
+- zx-office-0.30.9.tgz SHA-256 c251da9292dd92ff2a66c72f8e1cff4caf251a9c285a69b41eca175ce85ae586
+- zx-office-0.30.9-web.tgz SHA-256 1f8c4bbf8cda26ce71858b94d899cbebc147242a41340210f0a9c418055d7414
+- zx-office-engine-0.30.9-linux-x64.tar.gz SHA-256 2278473338999517ff284a1b271cf08fbf8371e117377a5cae8ad4688c067789
+- 插件构建输入 SHA-256 99fe89a4cf888035a29c212c47fe4a9ad0f19440e5f7f76d53776abb2e1d4758
+- 双端面板 SHA-256 599e849f07aad879895676713383f9b77080adb5650cd550b2b7cccaca79f74e
+
+已覆盖常用 XLSX 的本机比对和合并，未覆盖全部 Excel 函数、复杂版式、旧格式、宏、财务与人事专项、真实模型附件问答和正式主站完整历史。Chrome 86 实机及企业 Linux 环境待验。
+
 ## 0.30.8 PPT 本机材料与分页工具
 
 2026-12-23，开发候选，未发布。[交互、授权和限制](../architecture/SHARED-PACKAGES.md#ppt-会话中的本机参考材料)。在 Windows x64、Node 24.22.2 和 WSL Ubuntu x64 测试，桌面 DSH 0.2.2-rc.5，Web DSH 0.3.0-rc.2。主站 c9d271c，Chrome 159。以下日志和局部截图位于本机 .evidence/office-dual-runtime。
