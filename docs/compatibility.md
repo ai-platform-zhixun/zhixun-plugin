@@ -4,7 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| zx-office | 0.30.3 候选 | Windows 原生三编辑器、Electron 离线安装 | release-0.0.1 c9d271c，Chrome 159、WSL Ubuntu，隔离身份撤权与到期，真实 MiMo 短句、离线工具写入、Office 16.0 复核 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
+| zx-office | 0.30.3 候选 | Windows 原生三编辑器、MiMo 合成写入、整机 81851e12 的 Word 保存重开 | release-0.0.1 c9d271c，Chrome 159、WSL Ubuntu，隔离身份撤权与到期，真实 MiMo 短句及合成工具写入、离线回归、Office 16.0 复核 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.2 候选 | Windows Electron、原生三编辑器与整机 05008235 | release-0.0.1 c9d271c，Chrome 159、WSL Ubuntu，模拟用户和模型，下载后 Office 16.0 核对 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2，错包拒绝 | 单人开发回归，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.1 候选 | Windows 原生三编辑器、离线安装和未签名整机 77ad166b | release-0.0.1 c9d271c，Chrome 159，WSL Ubuntu，测试身份 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2，双向错包拒绝 | 单人开发回归，未发布 | [范围和差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.0 候选 | Windows 0.2.2-rc.5 未签名整机候选 c89c8840，原生三编辑器 | release-0.0.1 c9d271c，Chrome 159，WSL Ubuntu 单用户测试身份 | 桌面 0.2.2-rc.5，Web 0.3.0-rc.2 | 开发验证，未发布 | [比较结果与限制](../plugins/zx-office/docs/architecture/SHARED-PACKAGES.md) |

@@ -37,8 +37,8 @@ services.llm={
     yield {type:'finish',reason:{kind:'stop'}}
   }
 }
-const live=process.argv[4]==='live'
-const dispose=live?await (await import('./live-office.mjs')).useLiveModel(services):undefined
+const live=process.argv[4]==='live'||process.argv[4]==='write'
+const dispose=live?await (await import('./live-office.mjs')).useLiveModel(services,process.argv[4]):undefined
 process.env.ZX_OFFICE_LINUX_BUNDLE=process.cwd()
 const {apply}=await import(pathToFileURL(process.argv[2]))
 let stop

@@ -15,6 +15,12 @@ let service = new OfficeService(join(temp,'engine'),undefined,undefined,require(
 const origin = 'dsh-app://app'
 let app,wordFixture,modelHost
 try {
+  const liveWrite=process.argv.includes('--live-write')
+  if(liveWrite){
+    assert.equal(process.argv.length,3,'单独执行真实写入专项')
+    const {nativeLiveHost}=await import('./verify-native-write.mjs')
+    modelHost=await nativeLiveHost(temp,require('electron'))
+  }
   const liveEditor=process.argv.includes('--sheets')||process.argv.includes('--slides')&&process.argv.includes('--ppt-actions')
   if(liveEditor&&process.argv.includes('--live')){
     const {mountOfficeTestHost}=await import('./slides-actions-test.mjs')
@@ -25,7 +31,7 @@ try {
   await mkdir(out,{recursive:true})
   const demo=process.argv.includes('--turn') && process.argv.includes('--show')
   const file=demo ? join(out,'合同修订演示-'+Date.now()+'.docx') : join(temp,'contract.docx')
-  await copyFile(wordSample,file)
+  if(!liveWrite)await copyFile(wordSample,file)
   const markupPages=process.argv.includes('--markup-pages') ? await import('./markup-pages-test.mjs') : null
   if(markupPages) {
     assert.ok(!demo && !process.argv.includes('--live'))
@@ -33,8 +39,8 @@ try {
   }
   await mkdir(join(temp,'engine'))
   if(process.argv.includes('--turn'))await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
-  await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
-  if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
+  await writeFile(join(temp,'engine/recent.json'),JSON.stringify(liveWrite?[]:[file]))
+  if(!liveWrite&&!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   if(process.argv.includes('--sessions')){
     const {tsImport}=requireDesktop('tsx/esm/api')
     const {mountWordFixture}=await tsImport('./word-host-fixture.mts',import.meta.url)
@@ -44,21 +50,22 @@ try {
     service=new OfficeService(profile,undefined,undefined,require('electron'))
     wordFixture=await mountWordFixture(file,profile)
   }
-  const url=await service.start(origin)
+  const url=liveWrite?undefined:await service.start(origin)
   const entry=join(temp,'parent.cjs')
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../src/assets/brand.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
-  const launch=()=>_electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
+  const launch=()=>_electron.launch({executablePath:require('electron'),
+    ...(liveWrite?{env:Object.fromEntries(Object.entries(process.env).filter(([key])=>key!=='MIMO_API_KEY'))}:{}),args:['--user-data-dir='+join(temp,'parent'),entry]})
   app=await launch()
   const page=await app.firstWindow()
   const unified=process.argv.includes('--unified')
   const slides=process.argv.includes('--slides')
   const sheets=process.argv.includes('--sheets')
-  if(sheets||unified)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
+  if(sheets||unified||liveWrite)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
   const { build }=require('esbuild')
-  const plugin=process.argv.includes('--skills')?
+  const plugin=liveWrite||process.argv.includes('--skills')?
     `import * as react from 'react'
      import * as jsx from 'react/jsx-runtime'
      window.__ModuleLoader__={load({factory}){window.__officePlugin=factory(name=>name==='react'?react:jsx)}}
@@ -74,7 +81,7 @@ try {
     container.style='height:100vh'
     document.body.append(container)
     const root=createRoot(container)
-    const ctx={...window.zxMock,layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
+    const ctx={...window.zxMock,...window.zxLiveWorkspace,layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
       slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
         if(key==='zx-office')root.render(createElement(C))
         if(window.zxMock&&id==='zx-office'){
@@ -87,7 +94,8 @@ try {
     apply(ctx)
     if(window.zxPreviewHost)ctx.get=window.zxPreviewHost
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text','.png':'dataurl'},write:false})
-  await installOfficeLookup(page,service.profile,url)
+  if(liveWrite)await modelHost.install(page)
+  else await installOfficeLookup(page,service.profile,url)
   if(process.argv.includes('--fallback')){
     const {previewParts}=await import('../src/read-only.ts')
     const profile=join(temp,'engine')
@@ -124,7 +132,10 @@ try {
   const click=fileAction(page)
   const checkModels=process.argv.includes('--models')
   if(!checkModels&&(slides||sheets))await createFile(page,slides?'slides':'sheets')
-  if(checkModels){
+  if(liveWrite){
+    const {verifyNativeWrites}=await import('./verify-native-write.mjs')
+    await verifyNativeWrites({page,app,out,click,modelHost})
+  }else if(checkModels){
     const {verifyModels}=await import('./model-test.mjs')
     await verifyModels({page,app,out,kind:slides?'slides':sheets?'sheets':'docs'})
   }else if(process.argv.includes('--skills')){

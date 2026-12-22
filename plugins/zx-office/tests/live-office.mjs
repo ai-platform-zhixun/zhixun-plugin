@@ -1,15 +1,18 @@
+import {liveWriteStream} from './live-write.mjs'
 import assert from 'node:assert/strict'
 import {mountOfficeTestHost} from '../scripts/slides-actions-test.mjs'
 
-// Deliberately limit live verification to a single synthetic user turn per editor.
-// All templates, office data, prompts from the composer and tools are refused.
-export async function useLiveModel(services){
+// The default live check sends only a synthetic short sentence. The separate
+// write check uses the stricter projection in live-write.mjs.
+export async function useLiveModel(services,mode='live',report){
   const host=await mountOfficeTestHost()
   const llm=host.get('llm')
+  const write=mode==='write'?liveWriteStream(llm,report):null
   const sent=new Set()
   services.agentDefaultModel=host.get('agentDefaultModel')
   services.llm=new Proxy(llm,{
     get(target,name){
+      if(name==='stream'&&write)return write
       if(name==='stream')return input=>{
         const block=input.messages[0]?.content[0]
         const text=block?.text

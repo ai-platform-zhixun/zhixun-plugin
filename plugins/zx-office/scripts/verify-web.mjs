@@ -19,8 +19,15 @@ import {requireKw} from './dev-paths.mjs'
 const root=resolve(import.meta.dirname,'..'),web=resolve(root,'../../../zhixun-web/zhixun')
 const archives=process.env.ZX_OFFICE_TEST_ARCHIVES||join(root,'release')
 const live=process.argv.includes('--live')
+const writeLive=process.argv.includes('--live-write')
+const online=live||writeLive
+if(writeLive&&(!process.env.MIMO_API_KEY||process.env.ZX_KIND||live||process.argv.includes('--standalone')))
+  throw Error('真实写入专项要求已授权的 MiMo 开发凭据、托管模式和三个编辑器。')
 if(live&&(!process.env.MIMO_API_KEY||process.argv.includes('--standalone')||process.argv.includes('--office')))
   throw Error('真实模型短句专项需要 MiMo 开发凭据和托管模式，请单独执行。')
+const credential=online?process.env.MIMO_API_KEY:undefined
+// Only the isolated provider host gets this key. Child processes inherit the sanitized environment.
+delete process.env.MIMO_API_KEY
 const office=process.argv.includes('--office')
 if(office&&(process.env.ZX_KIND||process.platform!=='win32'))throw Error('需要 Windows 和三个完整编辑器用例')
 const logs=join(root,'.evidence/office-dual-runtime')
@@ -51,6 +58,7 @@ try{
   assert.equal(pkg.peerDependencies.react,JSON.parse(await readFile(join(web,'node_modules/react/package.json'),'utf8')).version)
   const client=await readFile(installed.resolve('zx-office/client'))
   console.log('PASS offline Web installation and client export',version)
+  if(writeLive)f.ttl=600000 // Real provider latency must fit inside the isolated test visit.
   f.bench.plugins=[{name:'zx-office'}]
   f.bench.name='文档工作台'
   f.publish=(path,search,res)=>{
@@ -92,7 +100,7 @@ try{
   }
   const env={ZX_OFFICE_PARENT:host,ZX_OFFICE_EDITOR:editor,ZX_OFFICE_PORT:String(port),ZX_OFFICE_KEY:secret,
     ZX_OFFICE_TLS_KEY:linux(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:linux(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
-  if(live)env.MIMO_API_KEY=process.env.MIMO_API_KEY
+  if(online)env.MIMO_API_KEY=credential
   child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
     export PATH="$HOME/.local/bin:$PATH"
     export ZX_OFFICE_LINUX_ELECTRON="$HOME/.local/zhixun-electron/44.7.0/electron"
@@ -101,9 +109,14 @@ try{
     cd "$ZX_OFFICE_DATA"
     tar -xzf "$1"
     chmod +x engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar
+    generation=0
     while true; do
+      probe="$6"
+      if [[ "$probe" == "write" && "$generation" != 1 ]]; then probe=offline; fi
+      generation=$((generation+1))
+      if [[ "$probe" == "offline" ]]; then export -n MIMO_API_KEY; else export MIMO_API_KEY; fi
       if [[ "$2" == "hosted" ]]; then
-        node "$3" "$4" "$5" "$6" </dev/null &
+        node "$3" "$4" "$5" "$probe" </dev/null &
       else
         node server.cjs </dev/null &
       fi
@@ -115,15 +128,15 @@ try{
       [[ "$mode" == "restart" ]] || break
     done
   `,'zx-test',linux(join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')),
-    hosted?'hosted':'standalone',linux(join(root,'tests/linux-office-host.mjs')),linux(installed.resolve('zx-office')),linux(models),live?'live':'offline'],{windowsHide:true,
+    hosted?'hosted':'standalone',linux(join(root,'tests/linux-office-host.mjs')),linux(installed.resolve('zx-office')),linux(models),writeLive?'write':live?'live':'offline'],{windowsHide:true,
     env:{...process.env,...env,WSLENV:[process.env.WSLENV,...Object.keys(env)].filter(Boolean).join(':')}})
   const channels=new Set()
-  child.stderr.on('data',data=>{if(!live&&!data.includes(0))console.warn(data.toString().slice(-420))})
+  child.stderr.on('data',data=>{if(!online&&!data.includes(0))console.warn(data.toString().slice(-420))})
   await new Promise((ok,fail)=>{
     const limit=setTimeout(()=>fail(Error('Linux 启动超时')),50000)
     child.once('exit',code=>{clearTimeout(limit);fail(Error('Linux 退出 '+code))})
     child.stdout.on('data',data=>{
-      for(const line of data.toString().trim().split('\n'))if(!channels.has(line)&&(!live||line==='zx-office ready'||line==='PASS Linux host disposal')){channels.add(line);console.log(line)}
+      for(const line of data.toString().trim().split('\n'))if(!channels.has(line)&&(!online||/^LIVE (?:model tool|receipt|request|error|deny) [a-z]{3,15}(?: [a-z_-]+)?$/.test(line)||line==='zx-office ready'||line==='PASS Linux host disposal')){channels.add(line);console.log(line)}
       if(data.includes('zx-office ready')){clearTimeout(limit);ok()}
     })
   })
@@ -358,8 +371,12 @@ try{
     console.log('PASS three concurrent unsaved edits and duplicate connection guards')
     const modified=[]
     if(hosted)for(const kind of ['docs','sheets','slides']){
-      try{modified.push(await verifyWrite(page,after,kind,office?temp:null))}
+      try{modified.push(await verifyWrite(page,after,kind,office?temp:null,writeLive))}
       catch(error){console.error('FAIL model write',kind,error.message.slice(0,135));process.exitCode=1}
+    }
+    if(writeLive)for(const [kind,tool] of Object.entries({docs:'insert_content',sheets:'propose_operations',slides:'apply_ops'})){
+      assert.ok(channels.has('LIVE model tool '+kind+' '+tool),'缺少真实模型工具返回 '+kind)
+      assert.ok(channels.has('LIVE receipt '+kind),'缺少编辑器回执 '+kind)
     }
     await after.locator('.zx-card-docs').click()
     await after.getByText('我的模板',{exact:true}).click()
@@ -386,19 +403,27 @@ try{
         const editor=await (await replay.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
         if(kind==='docs')await editor.locator('.ProseMirror').getByText('OfficeToolWrite').first().waitFor()
         if(kind==='sheets')await editor.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('C3').getValue()===79)
-        if(kind==='slides')await editor.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='OfficeToolWrite')
+        if(kind==='slides')await editor.waitForFunction(live=>{
+          const notes=document.querySelector('.notes-pane textarea')?.value
+          return live?notes?.includes('OfficeToolWrite')&&notes.includes('周四'):notes==='OfficeToolWrite'
+        },writeLive)
+        if(writeLive&&kind==='docs'){
+          const text=await editor.locator('.ProseMirror').first().innerText()
+          assert.ok(text.includes('KeepAllThree')&&text.includes('周三'))
+        }
+        if(writeLive&&kind==='sheets')await editor.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A1').getValue()===123)
         await replay.getByText('返回首页',{exact:true}).click()
         console.log('PASS tool output after Linux restart',kind)
       }
     }
     if(office&&!process.exitCode)execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-STA','-File',
-      join(root,'scripts/verify-web-office.ps1'),temp,...(hosted?['-WithTools']:[])],{windowsHide:true,stdio:'inherit'})
+      join(root,'scripts/verify-web-office.ps1'),temp,...(hosted?['-WithTools']:[]),...(writeLive?['-LiveWrite']:[])],{windowsHide:true,stdio:'inherit'})
     assert.deepEqual(rejected,[],'助手请求出现意外失败')
     if(!process.exitCode)await verifyRelease(page,editor,sockets,!hosted)
 
   }
 } catch(error){
-  for(const frame of page?.frames()??[])console.log(new URL(frame.url()||'about:blank').pathname,(await frame.locator('body').innerText({timeout:1000}).catch(()=>'' )).slice(-250))
+  if(!online)for(const frame of page?.frames()??[])console.log(new URL(frame.url()||'about:blank').pathname,(await frame.locator('body').innerText({timeout:1000}).catch(()=>'' )).slice(-250))
   throw error
 } finally{
   await browser?.close()

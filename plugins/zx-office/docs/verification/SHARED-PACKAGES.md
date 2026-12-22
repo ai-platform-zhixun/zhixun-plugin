@@ -1,5 +1,25 @@
 # zx-office 双端对照记录
 
+## 0.30.3 双端真实工具写入补验
+
+2026-12-23，开发候选。复用下节列出的两包及 Linux 引擎。使用 Node 24.22.2、Windows 原生 Electron、DSH Web c9d271c、Chrome 159.0.8154.108、React 18.3.1 和 WSL Ubuntu x64。两套环境的工作区与会话服务均为测试实现。使用 MiMo-V2.6-Flash 的真实返回，输入为固定合成指令、单一工具定义和新建表标识。未将原始上下文或企业资料交给模型。
+
+| 同一项验收 | Windows 桌面 | Web 连接 Linux |
+| --- | --- | --- |
+| Word 手写 KeepAllThree，在第一段之后插入周三通知 | insert_content、回执、保存后 DOCX 原文在前，新增段有编号和周三 | 相同，服务重启后回访通过 |
+| Excel 手填 A1 为 123，请求将 C3 改为 42 与 37 的合计 | propose_operations、回执、保存后 XLSX 中 C3 为数值 79，A1 仍为 123 | 相同，服务重启后两格数值均保留 |
+| PPT 手填第一页备注，再要求改写为周四提示 | apply_ops、回执、保存后 PPTX 的第一页备注含编号和周四 | 相同，服务重启后回访通过 |
+
+- npm.cmd run verify:dual -- --live-write --office 通过。先后校验同一批归档。Windows 走原生另存和保存，用已构建桌面入口及隔离主机。Web 下载的手动与工具写入件各三份，Microsoft Office 16.0 只读复核后摘要未变。随后撤权关闭 3 条连接。首页两种主题各比对 14 个元素，位置尺寸最大差为 0 CSS 像素。比较结构和任务结果，不要求两次独立生成的文字逐字相同。见 033-write-paired.log、033-live-native-c.log、033-live-write-c.log。
+- Excel 初始指令“写为”被解析为只读。改用“将 C3 改为”，单测锁定仅 C3 写权限，产品权限未调整。合并流程中 Web Word 首次返回错误，编辑器自动重试后写入成功。该次具体错误原因未确认。随后补测回执阶段失败也不得放开第二次写入，修改仅限验收程序。Windows 365 项通过，2 项条件跳过在 Ubuntu 另验，Ubuntu 专项 11 项通过，迁移检查 4 项通过。见 033-live-test.log、033-live-linux-enabled.log、033-live-migration.log。
+- 清除本次子进程的开发模型凭据后，npm.cmd run verify:dual -- --office 和 node scripts/native-test.mjs --single 均通过。见 033-write-offline-final.log 和 033-write-native-default.log。
+
+### 0.30.3 Windows 整机补验
+
+基于已验收的同一份桌面插件，node scripts/candidate.mjs 生成独立清单。scripts/package.ps1 调用离线 pilot 流程，10 项构建检查通过，装配目录中的 zx-office 归档摘要与下节桌面归档一致。宿主离线包检查、技能加载、DOCX、XLSX、PPTX 转 PDF、渲染和重算通过。Windows x64 未签名测试安装包的 SHA-256 为 81851e12117b32243b6a1019837b792c18ccc288b7f7af786820c611a44aa889，启动前后摘要一致。
+
+用 node scripts/desktop-test.mjs --skip-key --single 从该包隔离启动，核对欢迎页、无凭据跳过、抽屉、首页、合成 Word、未保存保护、正文落盘和重开。受测编辑器未请求外部 HTTP 或 HTTPS。Excel 与 PPT 实际编辑证据来自原生专项，整机未执行真实模型验收。整机包含本机候选清单的其他工作台，未修改正式预装清单。安装包保留在 zhixun-desktop/apps/desktop/.desktop-build/zx-office-0.30.3/unsigned-artifacts。见 033-pilot.log、033-pilot-archive.log、033-desktop.log 和 033-pilot-hash.log。
+
 ## 0.30.3 工作台访问授权和真实模型短句
 
 2026-12-23，开发候选，未发布。本文的授权、模型和桌面结果更新 0.30.2 对应项。旧版整机记录只属于旧版。部署条件及失败处理见[共用工程与单用户验收](../architecture/SHARED-PACKAGES.md)。
@@ -11,7 +31,7 @@
 | 主站撤权 | 浏览器保持打开，通过测试主站的 plugin/static/release 释放后向 Linux 发送签名撤权通知，三条连接全部关闭，旧会话读文件和新建返回 401，再次换取票据及使用撤销前未消耗票据返回 403。独立服务仅缩短服务端截止时间，未调用撤权接口，三条连接自然到期后同样失效 | 033-dual-final.log、033-expiry-final.log、033-live.log |
 | 真实模型 | Windows 与 Ubuntu 上分别从 DSH 适配器取得 MiMo 回复。三类文件在 Web 各自的模型选择器显示 MiMo-V2.6-Flash。经实际编辑器预加载接口、WebSocket、Linux 服务、DSH 适配器收回本轮随机合成短句。使用开发凭据和隔离测试宿主，未发送业务材料。没有用此结果证明企业账号、真实写作或智能工具写入通过 | 033-mimo-probe.log、033-mimo-wsl.log、033-live.log |
 | 文件回归 | 两次服务重启后分别确认手改和工具写入的内容可读，原件未变。工具指令由离线适配器产生。Microsoft Office 16.0 分别只读复核两组浏览器下载的 DOCX、XLSX、PPTX，检查正文、公式计算结果、数值和备注，六件打开前后摘要不变 | 033-dual-final.log |
-| 首页与桌面 | 两种主题各 14 个可见元素的文字、状态、色值和字号一致，坐标宽高最大差为 0 CSS 像素。深色、浅色截图分别有 5532 和 11341 个不同像素。Electron 离线安装和 Windows 原生三编辑器通过，含 Word 未保存保护、Excel 插行和公式移位、PPT 可编辑结构及最近记录。本版没有重新打 Windows 整机，不沿用 0.30.2 的整机结论 | 033-dual-final.log、033-native-single.log、033-native-sheets.log、033-native-slides.log |
+| 首页与桌面 | 两种主题各 14 个可见元素的文字、状态、色值和字号一致，坐标宽高最大差为 0 CSS 像素。深色、浅色截图分别有 5532 和 11341 个不同像素。Electron 离线安装和 Windows 原生三编辑器通过，含 Word 未保存保护、Excel 插行和公式移位、PPT 可编辑结构及最近记录。本版后续整机补验见上节 | 033-dual-final.log、033-native-single.log、033-native-sheets.log、033-native-slides.log |
 | 代码测试 | Windows 360 通过，2 个 Linux 条件项另验。Ubuntu 24 项通过，公共仓库迁移检查 4 项通过 | 033-test-final.log、033-wsl.log、033-migration.log |
 
 本地证据存放于 .evidence/office-dual-runtime。归档在 release。并行 Word 段落及编辑可靠性任务有未提交变更，候选包包含构建时的工作树输入，当前提交不包含并行任务。按以下摘要辨识受测包。
@@ -21,7 +41,7 @@
 - zx-office-engine-0.30.3-linux-x64.tar.gz 的 SHA-256 为 86c68f6f4a0cd1e856a53f37e93a8214cb265848865b807025b92f9b03b3b23a
 - 公共面板正文 SHA-256 为 b5354543d307aa36a348b54faf023ba1d798e199ae4960e8c01e336f7cb145bc
 
-**仍有差异**　主站必须实现经服务端身份核实的授权解析和撤权通知。工作区无正式 Java 后端，未完成企业登录、主站正式授权及撤权交付、内网多机部署、Chrome 86 实机或多人隔离验收。真实模型只核对流式短句。个人技能、聊天成果卡、全局历史、打印、占用、外部修改和异常恢复等延续下节限制。浏览器下载与桌面系统另存仍有行为差异。
+**仍有差异**　主站必须实现经服务端身份核实的授权解析和撤权通知。工作区无正式 Java 后端，未完成企业登录、主站正式授权及撤权交付、内网多机部署、Chrome 86 实机或多人隔离验收。真实模型已补验固定任务的实际写入，未验证企业模型、完整提示和任意业务请求。个人技能、聊天成果卡、全局历史、打印、占用、外部修改和异常恢复等延续下节限制。浏览器下载与桌面系统另存仍有行为差异。
 
 ## 0.30.2 单人托管助手、双包首页与文件互验
 
