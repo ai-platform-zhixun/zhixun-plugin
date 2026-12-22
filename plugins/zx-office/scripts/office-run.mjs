@@ -32,7 +32,16 @@ export function withOfficeRun(file,source,replace){
     "              (error.includes(TOOL_ARGS_DROP_MARK) || code==='malformed') &&")
   change('            if ((retryEmpty || retryDrop) && !this.cancelled) {',`            if(this.zxMinutes)error=this.zxMinutes.end(/超时|timeout/i.test(error)?'timeout':'failed')
             if (!this.zxMinutes && (retryEmpty || retryDrop) && !this.cancelled) {`)
+  // A completed empty Word response can use the same single correction as a
+  // text-only reply. Never retry a truncated, cancelled or rejected tool batch.
+  change('!this.verifyRetryUsed && this.turnText && skill.verifyResponse',`!this.verifyRetryUsed && skill.verifyResponse &&
+        (this.options.zxEditor==='docs'&&skill.zxSelectionEdit
+          ? zxEmptySelectionTurn
+          : this.turnText)`)
+  change("        this.history.push({ role: 'assistant', text: this.turnText })",
+    "        if(this.turnText)this.history.push({ role: 'assistant', text: this.turnText })")
   change('    const toolCalls = this.toolCalls',`    const toolCalls = this.toolCalls
+    const zxEmptySelectionTurn=this.turnStopReason==='stop'&&toolCalls.length===0
     if(this.options.zxEditor==='docs'&&this.options.skill.zxSelectionEdit&&
       (toolCalls.filter(call=>call.name===this.options.skill.tools[0]?.name).length>1||this.turnStopReason==='max_tokens'))toolCalls.length=0
     if(this.zxMinutes&&!this.cancelled){

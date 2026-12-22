@@ -11,7 +11,7 @@
 | 可重复检查 | 关键判据 |
 | --- | --- |
 | `node --test tests/word-reliability.test.mjs` | 动作与保留条件分开。明确禁写时保持只读。检查限定词、原文的连续重复分句、序号、锚点及工具声明。 |
-| `node scripts/home-test.mjs --word-reliability` | 编辑器回放。纠错落入正文，禁止修改时没有写入工具，原始工具参数不展示。清单追改仅替换第二项正文。 |
+| `node scripts/home-test.mjs --word-reliability` | 编辑器回放。纠错落入正文，禁止修改时没有写入工具，原始工具参数不展示。清单追改仅替换第二项正文。完整结束的空回复最多纠正一次，两次空回或截断都保留原文。 |
 | `node scripts/native-test.mjs --proof` | 翻译在关闭修订时不新增标记，开启后能看到插入和删除。均可撤销。校对、迟到的回复、选区变化和中断分别验证。 |
 | `node scripts/desktop-test.mjs --integrated --published --skip-key --word-reliability` | 在已核对摘要的隔离安装包中验证同一组回放。 |
 | `node scripts/desktop-test.mjs --integrated --published --live --word-review --word-flow --track-structure` | 真实模型按编号分段、合并及混排润色。只变段落边界也算结构改变。保存后须另用 Microsoft Word 分别接受和拒绝，在副本上保存重开。 |

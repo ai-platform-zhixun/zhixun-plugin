@@ -23,7 +23,11 @@ export async function verifyWordEdits(page){
         const names=tools.map(t=>t.name)
         step.sent.push(names)
         await new Promise(resolve=>setTimeout(resolve,160))
-        if(!step.html||step.sent.length>1){
+        if(step.emptyFirst&&step.sent.length===1){
+          send({type:'done',stopReason:step.stopReason??'stop'})
+          return
+        }
+        if(!step.html||step.sent.length>(step.emptyFirst?2:1)){
           send({type:'delta',text:step.reply??'测试结束。'})
           send({type:'done',stopReason:'stop'})
           return
@@ -52,7 +56,7 @@ export async function verifyWordEdits(page){
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:12000})
     await page.waitForTimeout(350)
     const actual=await editor.evaluate(el=>({
-      tools:window.scenario.sent[0],
+      tools:window.scenario.sent[0],attempts:window.scenario.sent.length,
       text:el.editor.state.doc.content.content.map(n=>n.textContent),
       marks:el.querySelectorAll('.doc-ins,.doc-del').length
     }))
@@ -75,5 +79,15 @@ export async function verifyWordEdits(page){
   const edit=await send('第二条再短一些，别动另外两条。',{at:3,html:'（二）会中记待办。'})
   assert.equal(edit.tools.length,1)
   assert.deepEqual(edit.text,['保留文首。','请核对金额。',rows[0],'（二）会中记待办。',rows[2],'保留文末。'])
-  console.log('PASS constrained corrections, safe replies, follow-up limited to one item')
+  const retry=await send('请把选中的句子改写得更简洁。',{select:true,at:1,html:'请核对。',emptyFirst:true})
+  assert.equal(retry.attempts,2)
+  assert.equal(retry.text[1],'请核对。')
+  const empty=await send('请润色选中的句子。',{select:true,at:1,emptyFirst:true,reply:''})
+  assert.equal(empty.attempts,2)
+  assert.deepEqual(empty.text,retry.text)
+  assert.match(empty.reply,/未修改/)
+  const limited=await send('请润色选中原文。',{select:true,at:1,emptyFirst:true,stopReason:'max_tokens'})
+  assert.equal(limited.attempts,1)
+  assert.deepEqual(limited.text,retry.text)
+  console.log('PASS constrained corrections, safe replies, follow-up limited to one item and one empty-turn retry')
 }

@@ -66,11 +66,12 @@ export async function verifyProof({page,frame,editor,composer,out}){
           if(window.interruptOnce==='reply'){emit({type:'error',errorCode:'bad_request'});return}
           window.interruptOnce='reply'
           emit({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'insert_content',input:{afterBlockIndex:0,html:'<p>中断前已写入</p>'}}})
-          emit({type:'done'})
+          emit({type:'done',stopReason:'tool_calls'})
           return
         }
         const lastUser=request.messages.findLastIndex(m=>m.role==='user')
-        if(window.replyOnly||request.messages.slice(lastUser+1).some(m=>m.role==='tool')||!request.tools.length)emit({type:'delta',text:'完成修改'})
+        const replyOnly=window.replyOnly||request.messages.slice(lastUser+1).some(m=>m.role==='tool')||!request.tools.length
+        if(replyOnly)emit({type:'delta',text:'完成修改'})
         else{
           const call=(name,input)=>emit({type:'tool-call',toolCall:{id:crypto.randomUUID(),name,input}})
           if(window.translateSelection)call('replace_selection',{html:'Shanghai'})
@@ -79,7 +80,7 @@ export async function verifyProof({page,frame,editor,composer,out}){
             call('replace_selection',{html:'南京'})
           }else call('insert_content',{afterBlockIndex:0,html:'<div style="display:flex"><p>排版验收</p><p>检查并排内容</p></div>'})
         }
-        emit({type:'done'})
+        emit({type:'done',stopReason:replyOnly?'stop':'tool_calls'})
       },
       async aiChat({user}){
         if(!user.startsWith('['))return {ok:true,content:'款项结清\n支付'}
