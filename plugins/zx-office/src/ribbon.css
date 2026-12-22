@@ -1,0 +1,64 @@
+/* Map the newer GenOffice edge controls to the KW toolbar theme. */
+.ribbon .ribbon-edge {
+  --toolbar-ink: var(--text-secondary);
+  --toolbar-field-border: var(--border-strong);
+  --ribbon-edge-bg: var(--chrome-bg);
+}
+
+/* Preserve the row height when replacing the 5px scrollbar with the arrows. */
+.ribbon-body::-webkit-scrollbar {
+  display: none;
+}
+
+.ribbon-body,
+.ribbon-compact .ribbon-body {
+  padding-bottom: 6px;
+}
+
+/* Auto margins center on the combined paper and markup. Keep the ruler's
+   hit targets in paper coordinates, including when it is toggled on later. */
+.doc-live > .ruler:has(+ .page-wrap.has-markup-area) {
+  translate: var(--zx-ruler-offset, 0px) 0;
+}
+
+/* Only the overflowing edge fades. The chevron stays sharp and the extra
+   pixels of the fade don't intercept a partially visible command. */
+.ribbon .ribbon-edge {
+  --fade-toward: right;
+  background: transparent;
+}
+.ribbon .ribbon-edge-start:dir(ltr),
+.ribbon .ribbon-edge-end:dir(rtl) { --fade-toward: left; }
+.ribbon .ribbon-edge::before {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  inset-block: 0;
+  width: 62px;
+  background: linear-gradient(to var(--fade-toward), transparent, var(--ribbon-edge-bg) 84%);
+  backdrop-filter: blur(5px);
+  mask-image: linear-gradient(to var(--fade-toward), transparent, black 65%);
+}
+.ribbon .ribbon-edge-end::before { inset-inline-end: 0; }
+.ribbon .ribbon-edge-start::before { inset-inline-start: 0; }
+.ribbon .ribbon-edge svg { position: relative; }
+
+.zx-word-sessions{display:grid;gap:5px;padding:4px 12px 10px;border-bottom:1px solid var(--border);font-size:13px;line-height:1.5;min-width:0;color:var(--text-primary);flex:none}
+.zx-word-sessions:empty{display:none}
+.ai-header-btn[aria-expanded=true]{background:var(--color-bg-subtle);color:var(--color-text-primary)}
+.ai-header-btn:disabled{opacity:.45;cursor:default}
+.zx-word-history{position:absolute;z-index:25;top:46px;right:8px;box-sizing:border-box;width:min(332px,calc(100% - 16px));max-height:calc(100% - 60px);display:flex;flex-direction:column;gap:5px;padding:6px;border:1px solid var(--color-border-default);border-radius:12px;background:var(--color-bg-page);color:var(--color-text-primary);box-shadow:0 8px 30px #0002;font-size:13px;line-height:1.5}
+.zx-word-history strong,.zx-word-history p{margin:0;padding:6px 9px;color:var(--color-text-secondary);font-size:12px}
+.zx-word-history p{text-align:center;padding:16px 8px}
+.zx-word-list{max-height: min(40vh,320px);overflow-y:auto;overscroll-behavior:contain}
+.zx-word-history button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;border:0;border-radius:7px;cursor:pointer;text-align:left;font:inherit;background:transparent;color:inherit}
+.zx-word-history button:hover,.zx-word-history button[aria-current=true]{background:var(--color-bg-subtle)}
+.zx-word-history button:focus-visible{outline:1px solid var(--color-text-secondary);outline-offset:-2px}
+.zx-word-list button span:first-child{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.zx-word-list time{font-size:11px;color:var(--color-text-secondary)}
+.zx-word-list .zx-check{width:13px;text-align:center}
+.zx-word-sessions button{font:inherit;color:inherit;border:0;background:none;border-radius:5px;padding:3px 5px;cursor:pointer;white-space:nowrap}
+.zx-word-sessions button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.zx-word-sessions button:disabled{opacity:.5;cursor:default}
+.zx-word-sessions small{font-size:12px;overflow-wrap:anywhere}
+.zx-word-sessions [role=alert]{color:var(--danger,currentColor)}

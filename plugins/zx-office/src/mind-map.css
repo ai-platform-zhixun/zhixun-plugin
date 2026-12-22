@@ -1,0 +1,65 @@
+.zx-map {
+  --map-edge:#799cc8;
+  --map-paper:#f1f6fd;
+  --map-ink:#193c68;
+  --map-blue:#285fad;
+  --map-focus:#2272d4;
+  color:var(--color-text-primary);
+  font-size:13px;
+  line-height:1.5;
+  background:var(--color-bg-page);
+}
+[data-theme=dark] .zx-map {
+  --map-edge:#6f92bb;
+  --map-paper:#20364f;
+  --map-ink:#deebfc;
+  --map-blue:#275794;
+  --map-focus:#8dbfff;
+}
+.zx-map :is(button,select,input) {
+  cursor:pointer;
+  background:var(--color-bg-page);
+  color:var(--color-text-primary);
+  border:1px solid var(--color-border-default);
+  border-radius:6px;
+  font:inherit;
+  padding:5px 8px;
+  white-space:nowrap;
+}
+.zx-map button:hover:not(:disabled),.zx-map select:hover {background:var(--color-bg-subtle);border-color:var(--map-edge)}
+.zx-map button:disabled {opacity:.5;cursor:default}
+.zx-map button.zx-map-primary {color:white;background:var(--map-blue);border-color:transparent}
+.zx-map button.zx-map-primary:hover:not(:disabled) {background:#1e5093}
+.zx-map :is(button,select,input):focus-visible {outline:2px solid var(--map-focus);outline-offset:1px}
+.zx-map-row,.zx-map-actions,.zx-map-edit,.zx-map-tools {display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px}
+.zx-map-row span {color:var(--color-text-secondary);font-size:12px}
+.zx-map-row .zx-map-primary,.zx-map dialog .zx-map-actions {margin-left:auto}
+.zx-map-actions select {min-width:90px;flex:1;padding-inline:4px}
+.zx-map button.zx-map-thumbnail {
+  display:block;width:100%;height:220px;padding:8px;border:0;border-radius:0;
+  background:var(--color-bg-subtle);cursor:zoom-in;
+}
+.zx-map .zx-map-drawing {display:block;width:100%;height:100%;max-width:none;user-select:none}
+.zx-map-drawing rect {fill:var(--map-paper);stroke:var(--map-edge)}
+.zx-map-drawing text {fill:var(--map-ink);font:16px "Microsoft YaHei",Arial,sans-serif;pointer-events:none}
+.zx-map-root rect {fill:var(--map-blue)}
+.zx-map-root text {fill:white}
+.zx-map-drawing g[role] {cursor:pointer}
+.zx-map-drawing g:is([aria-pressed=true],:focus-visible,:hover) rect {stroke:var(--map-focus);stroke-width:3}
+.zx-map dialog {
+  width:94vw;height:90vh;margin:auto;padding:0;border-radius:14px;overflow:auto;
+  background:var(--color-bg-page);color:var(--color-text-primary);
+  border:1px solid var(--color-border-default);box-shadow:0 12px 55px #0003;
+  font:inherit;
+}
+.zx-map dialog[open] {display:flex;flex-direction:column}
+.zx-map dialog::backdrop {background:#0a12266e}
+.zx-map dialog .zx-map-actions {padding:0}
+.zx-map-stage {flex:1;min-height:200px;display:flex;flex-direction:column;background:var(--color-bg-subtle)}
+.zx-map-viewport {flex:1;overflow:auto;overscroll-behavior:contain;cursor:grab;touch-action:none}
+.zx-map-viewport:active {cursor:grabbing}
+.zx-map-tools {justify-content:center;padding:6px;gap:4px}
+.zx-map-tools button {min-width:34px}
+.zx-map-edit label {display:flex;align-items:center;gap:10px;flex:1;white-space:nowrap}
+.zx-map-edit input {flex:1;min-width:140px;cursor:text}
+.zx-map [role=status] {color:var(--color-text-secondary);font-size:12px;padding:0 12px 10px;white-space:normal}

@@ -1,0 +1,18 @@
+::highlight(zx-evidence){background:color-mix(in srgb,#e7a833 36%,transparent)}
+.zx-evidence{font:13px/1.6 "Microsoft YaHei",sans-serif;overflow:auto;overflow-wrap:anywhere}
+.zx-evidence button,.zx-ask-group button{font:inherit;color:inherit;background:transparent;border:0;padding:4px 7px;border-radius:5px;cursor:pointer}
+.zx-evidence button:hover,.zx-ask-group button:hover{background:var(--hover)}
+.zx-evidence{position:fixed;right:18px;bottom:42px;z-index:80;width:min(375px,calc(100vw - 36px));box-sizing:border-box;padding:16px;max-height:65vh;border:1px solid var(--border);border-radius:10px;box-shadow:var(--docs-shadow-menu);background:var(--surface);color:var(--text-primary)}
+.zx-evidence p{margin:8px 0}
+.zx-evidence summary{padding:5px 0;cursor:pointer;color:var(--color-ai-action)}
+.zx-evidence mark{color:inherit;background:color-mix(in srgb,#e7a833 27%,transparent)}
+.zx-evidence footer{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.zx-evidence button.zx-adopt{background:#215dba;color:white;padding:5px 16px}
+.zx-evidence button.zx-adopt:hover{background:#174b9b}
+.zx-ask-group{padding:2px 4px;white-space:nowrap;border-radius:8px;gap:1px;max-width:calc(100vw - 16px);flex-wrap:wrap;box-sizing:border-box}
+.zx-ask-group button{display:inline-flex;align-items:center;gap:4px;min-height:28px}
+.zx-ask-group button:focus-visible,.zx-evidence :focus-visible,.zx-evidence:focus-visible{outline:2px solid var(--color-ai-action);outline-offset:1px}
+.zx-evidence strong{display:block;padding-right:4px}
+.zx-evidence details{border-top:1px solid var(--border)}
+.zx-evidence p{white-space:pre-wrap}
+@media(max-width:420px){.zx-evidence{right:8px;width:calc(100vw - 16px);bottom:12px;padding:12px}}

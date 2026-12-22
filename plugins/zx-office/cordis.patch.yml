@@ -1,0 +1,4 @@
+- insert:
+    - id: zx-office
+      name: zx-office
+      config: {}

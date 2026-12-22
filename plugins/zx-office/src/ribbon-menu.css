@@ -1,0 +1,85 @@
+.ribbon-collapsible .ribbon-tabs {
+  padding-inline-end: 10px;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.ribbon-tabs .zx-ribbon-control {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: 4px;
+  -webkit-app-region: no-drag;
+}
+.ribbon-tabs .zx-ribbon-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, currentColor);
+  cursor: pointer;
+}
+.ribbon-tabs .zx-ribbon-toggle:is(:hover,[aria-expanded=true]),
+.zx-ribbon-menu button:is(:hover,:focus-visible) {
+  background: color-mix(in srgb,currentColor 8%,transparent);
+}
+.zx-ribbon-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.zx-ribbon-toggle:focus-visible { outline: 2px solid var(--accent, Highlight); }
+.zx-ribbon-menu[role=menu] {
+  position: fixed;
+  z-index: 2147483646;
+  padding: 4px;
+  width: min(212px,calc(100vw - 12px));
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong, #8886);
+  border-radius: 10px;
+  color: var(--text-primary, var(--text, CanvasText));
+  background: var(--surface, var(--chrome-bg, Canvas));
+  box-shadow: 0 4px 18px #0002, 0 1px 4px #0001;
+  -webkit-app-region: no-drag;
+}
+.zx-ribbon-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 33px;
+  padding: 0 9px 0 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  font: 13px/1.4 system-ui;
+  cursor: pointer;
+  outline: none;
+}
+.zx-ribbon-menu button[aria-checked=true] { font-weight: 600; }
+.zx-ribbon-menu kbd {
+  margin-inline-start: auto;
+  color: color-mix(in srgb,currentColor 70%,transparent);
+  font: 12px system-ui;
+}
+@media (max-width: 900px) {
+  .ribbon-collapsible .ribbon-tabs { padding-inline: 6px; gap: 1px; }
+  .ribbon-tabs .ribbon-tab:not(.ribbon-tab-file),
+  .excel-header .ribbon-tabs > button:not(.qa-btn) { padding-inline: 5px; }
+  .ribbon-tabs .ribbon-mode-cluster { margin-inline-end: 0; }
+  .ribbon-tabs .zx-ribbon-control { padding-inline-start: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zx-ribbon-toggle svg { transition: transform 150ms ease; }
+}
+
+.ribbon-tabs .zx-back { display:flex;flex:none;margin-inline-end:4px;-webkit-app-region:no-drag }
+.ribbon-tabs .zx-back button {
+  display:grid;place-items:center;border:0;background:transparent;color:inherit;
+  border-radius:6px;width:29px;height:29px;cursor:pointer;padding:0;
+}
+.ribbon-tabs .zx-back button:hover {background:color-mix(in srgb,currentColor 8%,transparent)}
+@media(max-width:800px){
+  .ribbon-collapsible .ribbon-tabs .ribbon-tab:not(.ribbon-tab-file){padding-inline:3px}
+  .ribbon-tabs .zx-back{margin-inline-end:1px}
+}

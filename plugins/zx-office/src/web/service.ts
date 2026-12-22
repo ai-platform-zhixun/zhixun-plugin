@@ -1,0 +1,172 @@
+import {createServer} from 'node:https'
+import type {IncomingMessage,ServerResponse} from 'node:http'
+import {randomBytes,randomUUID} from 'node:crypto'
+import {join,isAbsolute} from 'node:path'
+import {mkdir,readFile,readdir,writeFile,stat,rename,rm} from 'node:fs/promises'
+import {existsSync} from 'node:fs'
+import {once} from 'node:events'
+import {WebSocketServer,WebSocket} from 'ws'
+import {unzipSync} from 'fflate'
+import {startLinuxOffice} from '../linux-runtime.ts'
+import {formats,grants,target,type Kind} from './access.ts'
+import {connect} from './wire.ts'
+
+function setting(key:string) {
+  const value=process.env['ZX_OFFICE_'+key]
+  if(!value)throw Error('缺少 ZX_OFFICE_'+key)
+  return value
+}
+function origin(key:string){
+  const value=setting(key),url=new URL(value)
+  if(url.protocol!=='https:'||value!==url.origin||!/^[a-z0-9.-]+$/.test(url.hostname))throw Error('请输入精确 HTTPS 来源')
+  return value
+}
+const parent=origin('PARENT'),editor=origin('EDITOR'),root=setting('DATA'),key=setting('KEY')
+if(new URL(parent).hostname===new URL(editor).hostname||key.length<32||!isAbsolute(root))throw Error('主站和编辑器需要独立域名、私有绝对路径及强密钥')
+const verify=grants(key,parent)
+const limit=16*1024*1024
+const files=join(root,'files')
+async function body(req:IncomingMessage,max:number) {
+  const chunks:Buffer[]=[]
+  let length=0
+  for await (const chunk of req) {
+    length+=chunk.length
+    if(length>max)throw Error('请求过大')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+async function store(bytes:Buffer,name:string){
+  const kind=(Object.keys(formats) as Kind[]).find(k=>name.toLowerCase().endsWith('.'+formats[k]))
+  if(!kind||!name||name.length>160||/[\\/\x00-\x1f]/.test(name)||bytes.length>limit)throw Error('文件无效')
+  const part={docs:'word/document.xml',sheets:'xl/workbook.xml',slides:'ppt/presentation.xml'}[kind]
+  let size=0,count=0
+  const entries=unzipSync(bytes,{filter:entry=>{
+    size+=entry.originalSize
+    if(++count>5000||size>128*1024*1024||/(?:^|\/)\.\.(?:\/|$)|vbaProject\.bin/i.test(entry.name))throw Error('文档超限')
+    return entry.name===part||entry.name==='[Content_Types].xml'
+  }})
+  if(!entries[part]?.length||!entries['[Content_Types].xml']?.length)throw Error('格式不匹配')
+  const id=randomUUID()+'.'+formats[kind],dir=join(files,id)
+  const row={key:id,name,kind,folder:'工作副本',recovery:false,visitedAt:Date.now()}
+  await mkdir(dir)
+  try{
+    await writeFile(join(dir,'original'),bytes,{mode:0o400})
+    await writeFile(join(dir,id),bytes)
+    await writeFile(join(dir,'meta.tmp'),JSON.stringify(row))
+    await rename(join(dir,'meta.tmp'),join(dir,'meta.json'))
+    return row
+  }catch(err){await rm(dir,{recursive:true,force:true});throw err}
+}
+async function recent(){
+  const list=[]
+  for(const id of await readdir(files)){
+    if(!existsSync(join(files,id,'meta.json')))continue
+    const row=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
+    if(row.key===id&&target('/'+row.kind+'/',id)){
+      row.visitedAt=(await stat(join(files,id,id))).mtimeMs
+      list.push(row)
+    }
+  }
+  return list.sort((a,b)=>b.visitedAt-a.visitedAt)
+}
+
+async function main(){
+  process.umask(0o077)
+  await mkdir(files,{recursive:true})
+  const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
+  const controller=new AbortController()
+  const engine=await startLinuxOffice(join(root,'profile'),parent,{port:0},controller.signal,{engineRoot:join(__dirname,'engine')})
+  const internal=new URL(engine.url)
+  const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
+  let session='',expires=0
+  const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)
+  const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
+  const host=new URL(editor).host
+  async function handle(req:IncomingMessage,res:ServerResponse){
+    const {pathname,searchParams:q}=new URL(req.url!,editor)
+    const origin=req.headers.origin
+    const fail=(status:number)=>res.writeHead(status).end()
+    if(req.headers.host!==host||origin&&origin!==parent&&origin!==editor)return fail(403)
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    if(origin===parent){
+      res.setHeader('Access-Control-Allow-Origin',parent)
+      res.setHeader('Access-Control-Allow-Credentials','true')
+      if(req.method==='OPTIONS'){
+        res.setHeader('Access-Control-Allow-Methods','GET, POST')
+        res.setHeader('Access-Control-Allow-Headers','content-type')
+        return res.writeHead(204).end()
+      }
+    }
+    if(req.method==='POST'&&origin!==parent)return fail(403)
+    const json=(data:unknown)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
+    if(pathname==='/exchange'&&req.method==='POST'){
+      if(!verify((await body(req,256)).toString()))return fail(403)
+      if(!valid(req)){
+        if(wss.clients.size)return fail(409)
+        session=randomBytes(32).toString('hex')
+      }
+      expires=Date.now()+8*3600000
+      res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800')
+      return json(await recent())
+    }
+    if(!valid(req))return fail(401)
+    if(req.method==='POST'&&pathname==='/files'){
+      const blank=q.get('blank')
+      if(blank==='committee-minutes'||blank==='open-source-review')return json(await store(await readFile(join(__dirname,'engine/docs',blank+'.docx')),blank+'.docx'))
+      if(blank && Object.hasOwn(formats,blank)){
+        const ext=formats[blank as Kind]
+        return json(await store(await readFile(join(__dirname,'blank.'+ext)),'未命名-'+Date.now()+'.'+ext))
+      }
+      return json(await store(await body(req,limit),q.get('name')||''))
+    }
+    if(req.method!=='GET')return fail(405)
+    if(pathname==='/files')return json(await recent())
+    if(pathname==='/download'){
+      const id=target('/'+q.get('kind')+'/',q.get('id'))
+      if(!id)return fail(400)
+      const bytes=await readFile(join(files,id,q.has('original')?'original':id))
+      return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment'}).end(bytes)
+    }
+    const media=/^\/__(?:media|slidemedia):\/\/[a-zA-Z0-9_/.@+-]+$/.test(pathname)
+    if(!media&&!/^\/(docs|slides|sheets|__web)\/[a-zA-Z0-9_/.@+-]*$/.test(pathname)||pathname.includes('..'))return fail(404)
+    const response=await fetch(internal.origin+pathname,{headers:{cookie},redirect:'manual'})
+    if(!response.ok)return fail(404)
+    const mime=response.headers.get('content-type')||'application/octet-stream'
+    res.setHeader('Content-Type',mime)
+    res.setHeader('Content-Security-Policy',"frame-ancestors "+parent+"; default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' "+editor.replace('https:','wss:')+" blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'")
+    if(mime.includes('text/html')){
+      if(!target(pathname,q.get('id'))||q.get('zxHost')!==parent)return fail(400)
+      return res.end((await response.text()).replace(/<head>/i,'<head><meta name="zx-parent" content="'+parent+'">'))
+    }
+    res.end(Buffer.from(await response.arrayBuffer()))
+  }
+  const server=createServer(tls,(req,res)=>void handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400);res.end()}))
+  server.on('upgrade',(req,socket,head)=>{
+    const url=new URL(req.url!,editor)
+    const id=target(url.pathname,url.searchParams.get('id'))
+    if(!id||req.headers.host!==host||req.headers.origin!==editor||!valid(req)||wss.clients.size)return socket.destroy()
+    const path=join(files,id,id)
+    if(!existsSync(path))return socket.destroy()
+    wss.handleUpgrade(req,socket,head,browser=>{
+      const upstream=new WebSocket('ws://'+internal.host+url.pathname+'?path='+encodeURIComponent(path),
+        {origin:internal.origin,headers:{cookie},handshakeTimeout:10000})
+      connect(browser,upstream,url.pathname.split('/')[1] as Kind,path,id)
+      const timer=setInterval(()=>{if(!valid(req))browser.close()},10000)
+      browser.once('close',()=>clearInterval(timer))
+    })
+  })
+  function stop(){
+    for(const socket of wss.clients)socket.terminate()
+    server.close()
+    server.closeAllConnections()
+    controller.abort()
+  }
+  process.once('SIGINT',stop)
+  process.once('SIGTERM',stop)
+  server.listen(Number(process.env.ZX_OFFICE_PORT||9443),'127.0.0.1')
+  try{await once(server,'listening');console.log('zx-office ready')}
+  catch(err){stop();throw err}
+}
+main().catch(error=>{console.error(error.message);process.exitCode=1})

@@ -1,0 +1,13 @@
+.zx-edit-details{font:inherit;font-size:13px;line-height:1.55;margin-block:8px;min-width:0;overflow-wrap:anywhere}
+.zx-edit-details summary{cursor:pointer;font-weight:500}
+.zx-edit-details ol{list-style:none;padding:0;margin:4px 0;max-height: min(40vh,340px);overflow:auto;overscroll-behavior:contain}
+.zx-edit-details li{padding:6px 4px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.zx-edit-details strong,.zx-edit-details button{display:block;font:inherit;font-weight:500;overflow-wrap:anywhere}
+.zx-edit-details button{color:inherit;background:none;cursor:pointer;border:0;padding:2px 0;text-align:start;text-decoration:underline;text-underline-offset:3px}
+.zx-edit-details button:disabled{opacity:.5;cursor:default;text-decoration:none}
+.zx-edit-details button:focus-visible,.zx-edit-details summary:focus-visible{outline:2px solid currentColor;outline-offset:-1px}
+.zx-edit-details ins,.zx-edit-details del{display:block;padding:2px 6px;border-inline-start:2px solid #3c9c76;background:rgba(48,159,111,.1);text-decoration:none;white-space:pre-wrap}
+.zx-edit-details del{border-color:#d87465;background:rgba(205,107,91,.1);text-decoration:line-through}
+.zx-edit-details>div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.zx-edit-caution{font-size:13px;line-height:1.55;color:var(--text-secondary,inherit)}
+.zx-edit-details ins,.zx-edit-details del{max-height:12em;overflow:auto;overflow-wrap:anywhere}

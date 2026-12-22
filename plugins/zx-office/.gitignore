@@ -1,0 +1,13 @@
+/runtime/
+/release/
+/dist/
+/.evidence/
+/.preview/
+
+# Organization masters and their rendered previews are local build inputs.
+/src/skills/committee-minutes/assets/
+/src/templates/open-source-review/
+/tests/word/common/办公样本/
+/tests/word/common/*.jsonl
+/tests/word/common/校准样本.md
+/tests/word/templates/*/数据/

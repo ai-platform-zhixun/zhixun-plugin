@@ -1,0 +1,14 @@
+{
+  "writing": "写作-v1.txt",
+  "pilot": {"participants": 2, "pairs": 1},
+  "default": "open-source-review",
+  "gates": [
+    "虚构事实或审批",
+    "隐瞒关键失败",
+    "扩大授权",
+    "关键矛盾",
+    "跨项目混用",
+    "覆盖人工确认内容",
+    "伪称联网核实"
+  ]
+}

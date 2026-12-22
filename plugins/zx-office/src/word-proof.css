@@ -1,0 +1,18 @@
+::highlight(docs-grammar){text-decoration:underline double #4786dd}
+.zx-proof,.zx-synonyms{font:12px/1.55 "Microsoft YaHei",sans-serif;color:inherit;overflow:auto;overflow-wrap:anywhere}
+.zx-proof{flex:none;padding:5px 12px;max-height:min(28vh,230px);border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.zx-proof div,.zx-synonyms{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.ai-dock .ai-scope-row{padding:9px 12px 0;margin-bottom:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.ai-dock .ai-scope-preview,.zx-read-note{flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+.zx-read-scope{max-width:100%;font:inherit;font-size:12px;line-height:1.5;color:var(--color-text-secondary);background:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;padding:3px 1px}
+.zx-read-scope option{background:var(--color-bg-page)}
+.zx-read-scope:hover,.zx-read-scope:focus-visible{border-color:var(--color-border-default)}
+.zx-read-scope:disabled{opacity:.7;cursor:default}
+.zx-read-note{font-size:12px;color:var(--color-text-secondary);margin-top:4px}
+html[data-zx-writing] .zx-ask-group{display:none}
+.zx-proof button,.zx-synonyms button{border:none;background:transparent;color:inherit;cursor:pointer;padding:3px 6px;border-radius:5px;font:inherit}
+.zx-proof button:disabled{opacity:.5;cursor:default}
+.zx-proof article{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.zx-proof article button:first-child,.zx-proof button:hover,.zx-synonyms button:hover{background:color-mix(in srgb,#4786dd 17%,transparent)}
+.zx-proof p{margin:5px 0}
+.zx-synonyms{position:fixed;z-index:2147483600;background:var(--panel,Canvas);color:var(--text,CanvasText);padding:10px;width:218px;max-height:168px;box-shadow:0 5px 24px #0003;border-radius:8px}

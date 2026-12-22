@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "accept": {
+    "bootstrap": {
+      "protocolVersion": 1,
+      "appOrigin": "https://app.example.test",
+      "editorOrigin": "https://editor.example.test",
+      "capabilities": {
+        "edit": true,
+        "preview": true
+      },
+      "limits": {
+        "maxDocumentBytes": 67108864,
+        "maxWorkspaceBytes": 1073741824
+      },
+      "retention": {
+        "days": 7,
+        "noticeDays": 1
+      },
+      "csrfToken": "csrf-AbCdEf0123456789abcdef"
+    },
+    "session": {
+      "sessionId": "11111111-1111-4111-8111-111111111111",
+      "parentProof": "parentProof-AbCdEf0123456789",
+      "mode": "edit",
+      "baseVersion": 1,
+      "expiresAt": "2026-12-22T16:00:00.000Z",
+      "editorOrigin": "https://editor.example.test",
+      "ticket": "ticket-AbCdEf0123456789ab",
+      "leaseEpoch": 1
+    },
+    "previewSession": {
+      "sessionId": "22222222-2222-4222-8222-222222222222",
+      "parentProof": "parentProof-GhIjKl0123456789",
+      "mode": "preview",
+      "baseVersion": 1,
+      "expiresAt": "2026-12-22T16:00:00.000Z"
+    },
+    "ticket": {
+      "tabProof": "tabProof-AbCdEf0123456789ab",
+      "expiresAt": "2026-12-22T16:00:00.000Z"
+    },
+    "problem": {
+      "code": "LEASE_BUSY",
+      "message": "另一个窗口正在编辑。",
+      "requestId": "req-0123456789abcdef",
+      "retryable": true
+    }
+  },
+  "reject": [
+    {
+      "name": "bootstrap-version",
+      "kind": "bootstrap",
+      "path": "bootstrap.protocolVersion",
+      "value": { "protocolVersion": 2 }
+    },
+    {
+      "name": "bootstrap-same-origin",
+      "kind": "bootstrap",
+      "path": "bootstrap.editorOrigin",
+      "value": {
+        "protocolVersion": 1,
+        "appOrigin": "https://app.example.test",
+        "editorOrigin": "https://app.example.test"
+      }
+    },
+    {
+      "name": "bootstrap-http-origin",
+      "kind": "bootstrap",
+      "path": "bootstrap.appOrigin",
+      "value": {
+        "protocolVersion": 1,
+        "appOrigin": "http://app.example.test",
+        "editorOrigin": "https://editor.example.test"
+      }
+    },
+    {
+      "name": "bootstrap-origin-path",
+      "kind": "bootstrap",
+      "path": "bootstrap.appOrigin",
+      "value": {
+        "protocolVersion": 1,
+        "appOrigin": "https://app.example.test/docs",
+        "editorOrigin": "https://editor.example.test"
+      }
+    },
+    {
+      "name": "bootstrap-missing-csrf",
+      "kind": "bootstrap",
+      "path": "bootstrap.csrfToken",
+      "value": {
+        "protocolVersion": 1,
+        "appOrigin": "https://app.example.test",
+        "editorOrigin": "https://editor.example.test",
+        "capabilities": {},
+        "limits": {},
+        "retention": { "days": 7, "noticeDays": 1 }
+      }
+    },
+    {
+      "name": "edit-session-missing-lease",
+      "kind": "session",
+      "path": "session.editorOrigin",
+      "value": {
+        "sessionId": "11111111-1111-4111-8111-111111111111",
+        "parentProof": "parentProof-AbCdEf0123456789",
+        "mode": "edit",
+        "baseVersion": 1,
+        "expiresAt": "2026-12-22T16:00:00.000Z"
+      }
+    },
+    {
+      "name": "preview-session-with-ticket",
+      "kind": "session",
+      "path": "session.ticket",
+      "value": {
+        "sessionId": "22222222-2222-4222-8222-222222222222",
+        "parentProof": "parentProof-GhIjKl0123456789",
+        "mode": "preview",
+        "baseVersion": 1,
+        "expiresAt": "2026-12-22T16:00:00.000Z",
+        "ticket": "ticket-AbCdEf0123456789ab"
+      }
+    },
+    {
+      "name": "session-zero-version",
+      "kind": "session",
+      "path": "session.baseVersion",
+      "value": {
+        "sessionId": "22222222-2222-4222-8222-222222222222",
+        "parentProof": "parentProof-GhIjKl0123456789",
+        "mode": "preview",
+        "baseVersion": 0,
+        "expiresAt": "2026-12-22T16:00:00.000Z"
+      }
+    },
+    {
+      "name": "ticket-short-proof",
+      "kind": "ticket",
+      "path": "ticket.tabProof",
+      "value": { "tabProof": "short", "expiresAt": "2026-12-22T16:00:00.000Z" }
+    },
+    {
+      "name": "problem-retryable-string",
+      "kind": "problem",
+      "path": "problem.retryable",
+      "value": {
+        "code": "LEASE_BUSY",
+        "message": "另一个窗口正在编辑。",
+        "requestId": "req-0123456789abcdef",
+        "retryable": "true"
+      }
+    }
+  ]
+}

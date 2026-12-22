@@ -1,0 +1,412 @@
+import { officeRequest, wordClient, type WordClient } from './word-client'
+import { officeAddress, recentFiles } from './office-start'
+import { useEffect, useState } from 'react'
+import { Home, pathId, type Recent, type Kind } from './home'
+import styles from './office.css'
+import {openAttachment,type PanelPreview} from './attachment-bridge'
+import { FilePanel } from './sheets'
+import {ReadOnly} from './preview'
+import {pages,type Page} from './home-tasks.ts'
+import homeStyles from './home.css'
+import wordHomeStyles from './word-home.css'
+import type {WordTemplate} from './word-templates'
+import { askRecovery, askBeforeSwitch } from './recovery-dialog'
+
+export const name = 'zx-office'
+export const inject = ['slots','layout','workspaces','uiWorkspace']
+type Context = WordClient & {
+  get(service:'sidebarPanelPreview'):PanelPreview|undefined
+  layout: { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
+  slots: {
+    inject(name: string, register: () => () => void): () => void
+    register(options:{name:'deliverables.file.actions';id:string},component:ReturnType<typeof wordClient>['Action']):()=>void
+    register(options:{name:'conversation.chat.assistant-actions';id:string;order:number},component:ReturnType<typeof wordClient>['Reply']):()=>void
+    register(options: { name: string; key: string }, panel: () => React.JSX.Element): () => void
+  }
+  effect(effect: () => () => void, label: string): void
+}
+type State = { path?:string; name: string; dirty: boolean; ready: boolean; writing?: boolean; progress?:string; hasFile?:boolean;scope?:string;sheet?:string }
+type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
+
+// Keep one live browsing context across workbench switches. Moving or removing
+// the iframe on unmount would silently lose edits in the renderer.
+export class OfficeView {
+  readonly frame = document.createElement('iframe')
+  readonly pending = new Map<string, Answer>()
+  state: State = { name:'文档工作台', dirty:false, ready:false }
+  url = ''
+  loading = false
+  problem = ''
+  active: HTMLElement | undefined
+  onChange: (() => void) | undefined
+  onPreview?: (name:string,port:MessagePort)=>void
+  onHome: (() => void) | undefined
+  readonly changes=new EventTarget()
+  hasSession=false
+  async prepareNew(){
+    const {dirty,path,name,writing}=this.state
+    if(writing)throw Error('请等待智询写作完成，或先停止生成。')
+    const choice=dirty&&path?await askBeforeSwitch(name,'new'):undefined
+    if(choice==='cancel')return false
+    return this.request<boolean>('prepare-new',{choice,path})
+  }
+  async ensure(){
+    if(!this.url&&!this.problem)await this.start()
+    if(this.problem)throw Error(this.problem)
+    if(this.state.ready)return
+    await new Promise<void>((resolve,reject)=>{
+      const finish=(error?:string)=>{
+        clearTimeout(timer)
+        this.changes.removeEventListener('state',check)
+        if(error)reject(Error(error))
+        else resolve()
+      }
+      const timer=window.setTimeout(()=>finish('编辑器启动超时，请重试。'),35000)
+      const check=()=>{
+        if(this.problem)finish(this.problem)
+        else if(this.state.ready)finish()
+      }
+      this.changes.addEventListener('state',check)
+    })
+  }
+  private get layoutKey(){ return 'zx-office.ribbon.'+this.kind }
+  constructor(readonly kind:Kind='docs') {
+    this.frame.title = kind==='docs'?'Word 文档编辑器':kind==='slides'?'PPT 演示文稿编辑器':'Excel 表格编辑器'
+    this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-'+kind+'-frame'
+    this.frame.allow = 'clipboard-read; clipboard-write; local-fonts'
+    this.frame.referrerPolicy = 'no-referrer'
+    this.frame.hidden = true
+    window.addEventListener('message', this.receive)
+  }
+  word?:(input:Record<string,unknown>)=>Promise<unknown>
+  refreshModels(){
+    if(this.url)this.frame.contentWindow?.postMessage({type:'zx-office:refresh-models'},new URL(this.url).origin)
+  }
+  notifyWord(){
+    if(this.url)this.frame.contentWindow?.postMessage({type:'zx-word:refresh'},new URL(this.url).origin)
+  }
+  private cancelRecovery?:()=>void
+  private receive = (e: MessageEvent) => {
+    if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
+    const data = e.data
+    if(data?.type==='zx-office:preview'||this.kind==='docs'&&data?.type==='zx-word:preview'){
+      const port=e.ports[0]
+      if((this.kind==='docs'||this.kind==='sheets')&&this.active&&!this.frame.hidden&&this.onPreview&&port&&e.ports.length===1&&
+         typeof data.name==='string'&&data.name.length<=300&&!/[\\/]/.test(data.name))this.onPreview(data.name,port)
+      else port?.close()
+      return
+    }
+    if(this.remoteFiles&&(data?.type==='zx-office:models'||data?.type==='zx-word:request'||data?.type==='zx-skills')){
+      const error='单用户 Web 验证环境未接入此宿主能力。'
+      if(e.ports[0]){e.ports[0].postMessage({error});e.ports[0].close()}
+      else this.frame.contentWindow?.postMessage({type:data.type==='zx-skills'?'zx-skills-result':'zx-word:reply',id:data.id,error},e.origin)
+      return
+    }
+    if(data?.type==='zx-office:models'&&e.ports.length===1){
+      const port=e.ports[0]!
+      const {selection,session,workspace,doc}=data
+      void (async()=>{
+        if(selection!==undefined&&(!this.active||this.frame.hidden))throw Error('请回到当前编辑器再切换模型。')
+        if(session&&this.kind!=='docs')throw Error('会话不可用。')
+        const input={op:'officeModels',kind:this.kind,session,workspace,doc,selection}
+        if(session){
+          if(!this.word)throw Error('文档会话不可用。')
+          return this.word(input)
+        }
+        return officeRequest(input)
+      })().then(value=>port.postMessage({value}),err=>port.postMessage({error:err.message})).finally(()=>port.close())
+      return
+    }
+    if(data?.type==='zx-office:switch'&&e.ports.length===1){
+      const port=e.ports[0]!
+      const answer=async()=>{
+        if(!this.pending.has(data.id)&&!(data.id===undefined&&this.active&&!this.frame.hidden&&this.kind!=='docs'))return 'cancel'
+        return askBeforeSwitch(String(data.name).slice(0,260),data.named?'open':'untitled')
+      }
+      void answer().then(choice=>port.postMessage(choice)).finally(()=>port.close())
+      return
+    }
+    if(data?.type==='zx-office:recover' && (this.kind==='docs'||this.kind==='slides') && e.ports.length===1){
+      this.cancelRecovery?.()
+      this.cancelRecovery=askRecovery(e.ports[0]!,String(data.name).slice(0,260),data.newer===true)
+      return
+    }
+    if(data?.type==='zx-skills'&&typeof data.id==='string'){
+      const respond=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-skills-result',id:data.id,...fields},e.origin)
+      const key='zx-office.skills.'+this.kind
+      void (async()=>{
+        const hidden:string[]=JSON.parse(localStorage.getItem(key)||'[]')
+        if(typeof data.toggle==='string'){
+          const next=hidden.includes(data.toggle)?hidden.filter(n=>n!==data.toggle):hidden.concat(data.toggle)
+          localStorage.setItem(key,JSON.stringify(next))
+          return next
+        }
+        if(data.name!==undefined&&(typeof data.name!=='string'||hidden.includes(data.name)))throw Error('技能已停用')
+        const route=typeof data.query==='string'
+        const args=route?{op:Array.isArray(data.select)?'officeDiscover':'officeRoute',query:data.query,select:data.select,hidden}:{op:'officeSkills',name:data.name}
+        const response=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({origin:location.origin,kind:this.kind,...args}),signal:AbortSignal.timeout(route?13000:8000)})
+        const {value,error}=await response.json()
+        if(!response.ok||!value)throw Error(error||'技能库暂不可用')
+        if(route){
+          const disabled=JSON.parse(localStorage.getItem(key)||'[]')
+          return value.filter((item:{name:string})=>!disabled.includes(item.name))
+        }
+        return data.name===undefined?{...value,hidden}:value
+      })().then(value=>respond({value}),()=>respond({error:'技能不可用，请刷新列表后重试。'}))
+      return
+    }
+    if(data?.type==='zx-word:request'&&this.word&&typeof data.id==='string'){
+      const reply=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,...fields},e.origin)
+      void this.word(data.input).then(value=>reply({value}),err=>reply({error:err.message}))
+      return
+    }
+    if (data?.type === 'genoffice:disconnected') {
+      this.cancelRecovery?.()
+      this.problem = this.kind==='docs'?'编辑器已断开，请先复制未保存的文字再重新连接。':this.kind==='slides'?'演示文稿已断开。重连前请核对未保存的内容。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
+      for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
+      this.pending.clear()
+      this.changes.dispatchEvent(new Event('state'))
+      this.onChange?.()
+    }
+    if (data?.type==='zx-office:home' && this.active && !this.frame.hidden) this.onHome?.()
+    if (data?.type==='zx-office:density' && ['full','compact','collapsed'].includes(data.density)) {
+      try { localStorage.setItem(this.layoutKey,data.density) } catch { /* Editor still works without preferences. */ }
+      return
+    }
+    if (data?.type !== 'zx-office') return
+    if (data.state) {
+      this.state = this.normalize(data.state)
+      this.onChange?.()
+      this.changes.dispatchEvent(new Event('state'))
+    }
+    const request = this.pending.get(data.id)
+    if (!request) return
+    this.pending.delete(data.id)
+    clearTimeout(request.timer)
+    if (data.error) request.reject(Error(data.error))
+    else request.resolve(data.value)
+  }
+  protected remoteFiles=false
+  protected normalize(state:State){return state}
+  async start() {
+    if (this.loading) return
+    this.loading = true
+    this.problem = ''
+    this.onChange?.()
+    try {
+      const url = new URL(await officeAddress(location.origin))
+      if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/docs/') throw Error('编辑器地址无效')
+      url.pathname='/'+this.kind+'/'
+      try {
+        const density = localStorage.getItem(this.layoutKey)
+        if(density && ['full','compact','collapsed'].includes(density))url.searchParams.set('zxDensity',density)
+      } catch { /* No stored layout. */ }
+      this.url = url.href
+      this.state.ready = false
+      this.frame.src = this.url
+      if (!this.frame.isConnected) document.body.appendChild(this.frame)
+      if (this.active) this.place()
+    } catch (e) { this.problem = e instanceof Error ? e.message : '无法启动文档编辑器' }
+    finally { this.loading = false; this.changes.dispatchEvent(new Event('state')); this.onChange?.() }
+  }
+  place = () => {
+    const bounds = this.active?.getBoundingClientRect()
+    const wasHidden=this.frame.hidden
+    this.frame.hidden = !bounds || !bounds.width || !bounds.height || !this.active?.getClientRects().length
+    if(wasHidden&&!this.frame.hidden)this.refreshModels()
+    if (bounds) Object.assign(this.frame.style,{ left:bounds.x+'px', top:bounds.y+'px',
+      width:bounds.width+'px', height:bounds.height+'px' })
+  }
+  request<T>(op:string, args:object = {}) {
+    return new Promise<T>((resolve,reject) => {
+      if (!this.frame.contentWindow || !this.state.ready || this.problem) return reject(Error('请等待文档就绪'))
+      const id = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
+      const timer = window.setTimeout(() => {
+        this.pending.delete(id)
+        reject(Error('未收到编辑结果，请先核对文档当前状态'))
+      }, ['save','save-as','prepare-new','open','new','recent','catalog-open','pick'].includes(op) ? 300000 : 15000)
+      this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
+      this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
+    })
+  }
+  close() {
+    this.cancelRecovery?.()
+    window.removeEventListener('message', this.receive)
+    for (const req of this.pending.values()) { clearTimeout(req.timer); req.reject(Error('编辑器已关闭')) }
+    this.pending.clear()
+    this.frame.remove()
+  }
+}
+export function apply(ctx: Context) {
+  const views={docs:new OfficeView(),sheets:new OfficeView('sheets'),slides:new OfficeView('slides')}
+  const all=Object.values(views)
+  ctx.effect(()=>{
+    const style=document.createElement('style')
+    style.textContent=styles+homeStyles+wordHomeStyles
+    document.head.append(style)
+    return ()=>{for(const view of all)view.close();style.remove()}
+  },'文档工作台编辑器')
+  let selected:Kind|null=null
+  let page:Page='home'
+  let running=false
+  const navigation=new EventTarget()
+  const publish=()=>window.dispatchEvent(new CustomEvent('zx-office:page',{detail:selected??(page==='home'?'':page)}))
+  function navigate(next:Page){
+    if(running)return
+    selected=null
+    page=next
+    navigation.dispatchEvent(new Event('change'))
+    publish()
+  }
+  ctx.effect(()=>{
+    const jump=(e:Event)=>{
+      const value=(e as CustomEvent).detail
+      if(pages.includes(value))navigate(value)
+    }
+    window.addEventListener('zx-office:navigate',jump)
+    window.addEventListener('zx-office:current',publish)
+    return ()=>{
+      window.removeEventListener('zx-office:navigate',jump)
+      window.removeEventListener('zx-office:current',publish)
+    }
+  },'文档工作台快捷入口')
+  if(typeof ctx.get==='function')ctx.effect(()=>{
+    const words=wordClient(ctx,views,kind=>{
+      selected=kind
+      page=kind
+      publish()
+      navigation.dispatchEvent(new Event('change'))
+      ctx.layout.selectPanel(name, { collapseSidebar: true })
+    },()=>running)
+    const remove=ctx.slots.inject('deliverables.file.actions',()=>ctx.slots.register({name:'deliverables.file.actions',id:name},words.Action))
+    const removeReply=ctx.slots.inject('conversation.chat.assistant-actions',()=>ctx.slots.register({
+      name:'conversation.chat.assistant-actions',id:'zx-office-reply',order:20
+    },words.Reply))
+    return ()=>{removeReply();remove();words.close()}
+  },'Word 会话与成果')
+  function Panel(){
+    const [,update]=useState(0)
+    const kind=selected
+    const [files,setFiles]=useState<Recent[]>([])
+    const [openingKey,setOpeningKey]=useState<string>()
+    const [preview,setPreview]=useState<Recent>()
+    const [issue,setIssue]=useState('')
+    useEffect(()=>{
+      if(kind!=='docs'&&kind!=='sheets')return
+      let close:(()=>void)|undefined
+      views[kind].onPreview=(name,port)=>{
+        const service=ctx.get?.('sidebarPanelPreview')
+        if(!service?.open){port.close();setIssue('请更新智询客户端后再预览附件。');return}
+        try{close=openAttachment(service,name,port)}
+        catch{setIssue('请返回文档工作台重试。')}
+      }
+      return ()=>{views[kind].onPreview=undefined;close?.()}
+    },[kind])
+    const busy=running
+    useEffect(()=>{
+      const notify=()=>update(n=>n+1)
+      navigation.addEventListener('change',notify)
+      return ()=>navigation.removeEventListener('change',notify)
+    },[])
+    const [ready,setReady]=useState(false)
+    const [reload,refresh]=useState(0)
+    const [,render]=useState(0)
+    const view=kind?views[kind]:null
+    const docs=views.docs
+    const starting=!docs.state.ready&&!docs.problem
+    function show(next:Kind|null){
+      setPreview(undefined)
+      selected=next
+      publish()
+      navigation.dispatchEvent(new Event('change'))
+      setIssue('')
+      setReady(false)
+    }
+    useEffect(()=>{
+      if(view)return
+      let live=true
+      const notify=()=>{if(live)render(n=>n+1)}
+      for(const editor of all)editor.changes.addEventListener('state',notify)
+      // The host owns the local ledgers. Loading the Word frame in parallel
+      // keeps the picker and disk monitor warm without delaying the list.
+      void recentFiles(location.origin).then(rows=>{
+        if(live)setFiles(rows)
+      },err=>{
+        if(!live)return
+        setFiles([])
+        setIssue(err instanceof Error?err.message:'读取最近文件失败')
+      }).finally(()=>{if(live)setReady(true)})
+      void docs.ensure().catch(err=>{
+        if(!live||docs.state.ready||docs.problem)return
+        // A renderer that never reports readiness must leave a retry path.
+        docs.problem=err instanceof Error?err.message:'编辑器启动失败'
+        notify()
+      })
+      return ()=>{
+        live=false
+        for(const editor of all)editor.changes.removeEventListener('state',notify)
+      }
+    },[view,reload])
+    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate){
+      if(running||starting)return
+      running=true
+      setOpeningKey(file?.key)
+      navigation.dispatchEvent(new Event('change'))
+      setIssue('')
+      let opening=false
+      try{
+        if(action==='open'){
+          const picked=await docs.request<Recent|null>('pick')
+          if(!picked)return
+          if(prompt&&picked.kind!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
+          file=picked
+        }
+        const editor=views[file?.kind??target]
+        const same=file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
+        let deferred=false
+        if(action!=='resume'&&!same){
+          opening=true
+          if(preview&&editor.problem&&!editor.hasSession)await editor.start()
+          await editor.ensure()
+          if(action==='new'&&!file&&editor.kind==='docs'&&editor.hasSession&&!await editor.prepareNew())return
+          const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
+          const ok=template&&action==='new'&&editor.kind==='docs'
+            ?await editor.request<boolean>('draft',template.id==='committee-minutes'||template.id==='open-source-review'?{master:template.id}:{text:template.text,tone:template.tone})
+            :await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key,interactive:op==='catalog-open'&&editor.kind==='docs'})
+          if(ok==='cancelled')return
+          deferred=ok==='prompt'
+          if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
+          opening=false
+        }
+        editor.hasSession=true
+        if(template)editor.notifyWord()
+        if(editor.kind==='sheets')show(editor.kind)
+        if(prompt&&!deferred){
+          // Mount first. A replaced workbook may not initialize its grid until visible.
+          await editor.ensure()
+          const accepted=await editor.request<boolean>('compose',{key:prompt})
+          if(!accepted)throw Error('助手未就绪，请从继续编辑进入。')
+        }
+        if(editor.kind!=='sheets')show(editor.kind)
+      }catch(err){
+        if(opening&&file&&!file.recovery&&!views[file.kind].state.dirty&&!views[file.kind].state.writing)setPreview(file)
+        setIssue(err instanceof Error?err.message:'操作失败')
+      }
+      finally{setOpeningKey(undefined);running=false;navigation.dispatchEvent(new Event('change'))}
+    }
+    if(preview&&!view)return <ReadOnly file={preview} issue={issue} busy={busy}
+      back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
+    const unavailable=docs.problem
+    const recent=unavailable?files.filter(row=>!row.recovery):files
+    return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
+      <section className="zx-office" aria-label="文档工作台">
+        <Home page={page} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
+          error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}
+          recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
+          sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}
+          enter={enter} reload={()=>{setIssue('');if(views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
+      </section>
+  }
+  ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')
+}

@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict'
+import {createServer} from 'node:https'
+import {request} from 'node:http'
+import {once} from 'node:events'
+import {spawn,execFileSync} from 'node:child_process'
+import {X509Certificate,createHash,randomBytes} from 'node:crypto'
+import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises'
+import {resolve,join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {createLauncher} from '../src/web/launch.mjs'
+import {version} from './version.mjs'
+import {requireKw} from './dev-paths.mjs'
+const root=resolve(import.meta.dirname,'..'),web=resolve(root,'../../../zhixun-web/zhixun')
+const logs=join(root,'.evidence/office-dual-runtime')
+await mkdir(logs,{recursive:true})
+const temp=await mkdtemp(join(logs,'verify-'))
+const linux=p=>'/mnt/'+p[0].toLowerCase()+p.slice(2).replaceAll('\\','/')
+const run=(command,...args)=>execFileSync(command,args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
+const local=p=>import(pathToFileURL(resolve(web,p)))
+let f,browser,server,child,page,host
+try{
+  process.chdir(web)
+  const kernel=resolve(process.env.ZX_KERNEL_DIR||join(temp,'kernel'))
+  const {build}=await local('node_modules/vite/dist/node/index.js')
+  const {default:configure}=await local('vite.config.mjs')
+  const config=configure({command:'serve',mode:'production',isPreview:true})
+  if(!process.env.ZX_KERNEL_DIR || !requireKw('node:fs').existsSync(join(kernel,'kernel.iife.js')))await build({...config,configFile:false,publicDir:false,logLevel:'error',build:{target:'chrome86',cssTarget:'chrome86',
+    outDir:kernel,lib:{entry:resolve('tests/fixtures/workbench-http-kernel.mjs'),name:'WorkbenchFixture',formats:['iife'],fileName:'kernel'}}})
+  const {fixture}=await local('tests/fixtures/chat-workbench-server.mjs')
+  f=await fixture(resolve('dist'),kernel,null,'文档工作台',false)
+  run('tar','-xzf',join(root,'release/zx-office-'+version+'-web.tgz'),'-C',temp)
+  const client=await readFile(join(temp,'package/lib/client.js'))
+  f.bench.plugins=[{name:'zx-office'}]
+  f.bench.name='文档工作台'
+  f.publish=(path,search,res)=>{
+    assert.equal(path,'plugins/zx-office/client.js')
+    res.writeHead(200,{'Content-Type':'text/javascript'}).end(client)
+  }
+  const secret=randomBytes(32).toString('hex')
+  const port=24000+Math.floor(Math.random()*8000),editor='https://editor.example.test:'+port
+  run('wsl.exe','-d','Ubuntu','--exec','openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=app.example.test','-addext','subjectAltName=DNS:app.example.test,DNS:editor.example.test','-keyout',linux(join(temp,'key.pem')),'-out',linux(join(temp,'cert.pem')))
+  let launch
+  server=createServer({key:await readFile(join(temp,'key.pem')),cert:await readFile(join(temp,'cert.pem'))},(req,res)=>{
+    if(req.url==='/zx-office/launch'){
+      return launch(req,res,f.grants.size?{subject:'fixture',officeEnabled:true}:null)
+    }
+    const upstream=request(new URL(req.url,f.url),{headers:req.headers,method:req.method},reply=>{
+      res.writeHead(reply.statusCode,reply.headers)
+      reply.pipe(res)
+    })
+    upstream.on('error',()=>res.destroy())
+    req.pipe(upstream)
+  }).listen(0,'127.0.0.1')
+  await once(server,'listening')
+  host='https://app.example.test:'+server.address().port
+  launch=createLauncher({parent:host,editor,key:secret,subject:'fixture'})
+  const env={ZX_OFFICE_PARENT:host,ZX_OFFICE_EDITOR:editor,ZX_OFFICE_PORT:String(port),ZX_OFFICE_KEY:secret,
+    ZX_OFFICE_TLS_KEY:linux(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:linux(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
+  child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
+    export PATH="$HOME/.local/bin:$PATH"
+    export ZX_OFFICE_LINUX_ELECTRON="$HOME/.local/zhixun-electron/44.7.0/electron"
+    export ZX_OFFICE_DATA="$(mktemp -d /tmp/zx-office-verify-XXXXXXXX)"
+    trap 'if [[ "$ZX_OFFICE_DATA" =~ ^/tmp/zx-office-verify-[[:alnum:]]{8}$ ]]; then rm -rf -- "$ZX_OFFICE_DATA"; fi' EXIT
+    cd "$ZX_OFFICE_DATA"
+    tar -xzf "$1"
+    chmod +x engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar
+    while true; do
+      node server.cjs </dev/null &
+      pid=$!
+      mode=stop
+      read -r mode || true
+      kill -TERM "$pid" 2>/dev/null || true
+      wait "$pid" || true
+      [[ "$mode" == "restart" ]] || break
+    done
+  `,'zx-test',linux(join(root,'release/zx-office-engine-'+version+'-linux-x64.tar.gz'))],{windowsHide:true,
+    env:{...process.env,...env,WSLENV:[process.env.WSLENV,...Object.keys(env)].filter(Boolean).join(':')}})
+  const channels=new Set()
+  child.stderr.on('data',data=>{if(!data.includes(0))console.warn(data.toString().slice(-420))})
+  await new Promise((ok,fail)=>{
+    const limit=setTimeout(()=>fail(Error('Linux 启动超时')),50000)
+    child.once('exit',code=>{clearTimeout(limit);fail(Error('Linux 退出 '+code))})
+    child.stdout.on('data',data=>{
+      for(const line of data.toString().trim().split('\n'))if(!channels.has(line)){channels.add(line);console.log(line)}
+      if(data.includes('zx-office ready')){clearTimeout(limit);ok()}
+    })
+  })
+  const cert=new X509Certificate(await readFile(join(temp,'cert.pem')))
+  const fingerprint=createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64')
+  browser=await requireKw('playwright').chromium.launch({executablePath:process.env.ZX_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args:['--ignore-certificate-errors-spki-list='+fingerprint,'--no-proxy-server','--host-resolver-rules=MAP *.example.test 127.0.0.1']})
+  console.log('Chrome',browser.version())
+  const context=await browser.newContext({viewport:{width:1366,height:850}})
+  await context.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true;if(window===parent)sessionStorage.setItem('zhixun.token','fixture')})
+  page=await context.newPage()
+  page.setDefaultTimeout(9500)
+  page.on('pageerror',e=>console.warn('page',e.message.slice(0,155)))
+  page.on('response',r=>{if(r.status()>=400)console.warn('http',r.status(),new URL(r.url()).pathname)})
+  page.on('requestfailed',r=>console.warn('net',new URL(r.url()).pathname,r.failure().errorText))
+  page.on('console',m=>{if(m.type()==='error')console.warn('console',m.text().slice(0,175))})
+  await page.goto(f.url.replace(new URL(f.url).origin,host))
+  const shell=await (await page.waitForSelector('.workbench-deck-page[data-visible="true"] iframe')).contentFrame()
+  await shell.waitForSelector('.zx-open:enabled')
+  console.log('DSH HOME')
+  await shell.evaluate(()=>window.addEventListener('message',e=>{if(e.data?.state?.path&&!e.data.state.path.startsWith('/office/'))throw Error('unexpected path')}))
+  for(const [width,scheme] of [[1024,'dark'],[1366,'light']]){
+    await page.setViewportSize({width,height:850})
+    await page.emulateMedia({colorScheme:scheme})
+    await shell.locator('.zx-start').screenshot({path:join(logs,'030-web-home-'+scheme+'.png')})
+    assert.ok(await shell.locator('.zx-actions').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  }
+  const check=await page.evaluate(async editor=>{
+    const send=async(path,body,credentials='include')=>(await fetch(editor+path,{method:body?'POST':'GET',body,credentials})).status
+    return [await send('/files',undefined,'omit'),await send('/exchange','invalid'),await send('/files?name=bad.docx','invalid'),await send('/download?kind=docs&id=bad')]
+  },editor)
+  assert.deepEqual(check,[401,403,400,400])
+  console.log('PASS login, grant, invalid OOXML and path guards')
+  const archive=join(root,'release/zx-office-engine-'+version+'-linux-x64.tar.gz')
+  for(const [kind,ext] of Object.entries({docs:'docx',sheets:'xlsx',slides:'pptx'})){
+    if(process.env.ZX_KIND&&!process.env.ZX_KIND.includes(kind))continue
+    try{
+    const payload=run('tar','-xOf',archive,'blank.'+ext)
+    const input=shell.locator('input[type=file]').first()
+    await input.setInputFiles({name:'test.'+ext,mimeType:'application/octet-stream',buffer:payload})
+    const frame=await (await shell.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
+    await shell.waitForSelector('.zx-status fieldset:enabled',{timeout:11000})
+    console.log('READY',kind)
+    if(kind==='docs'){const body=frame.locator('.ProseMirror').first();await body.click();await page.keyboard.type('WebAcceptance')}
+    if(kind==='sheets')await frame.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A1:B1').setValues([[5,'=A1*3']]))
+    if(kind==='slides'){const notes=frame.locator('.notes-pane textarea');await notes.fill('WebAcceptance');await notes.blur()}
+    await shell.getByText('未保存',{exact:true}).waitFor()
+    page.once('dialog',dialog=>dialog.dismiss())
+    await shell.getByText('返回首页',{exact:true}).click()
+    await shell.getByText('未保存',{exact:true}).waitFor()
+    await shell.getByRole('button',{name:'保存',exact:true}).click()
+    await shell.getByText('已保存',{exact:true}).waitFor()
+    const download=page.waitForEvent('download')
+    await shell.getByText('下载副本',{exact:true}).click()
+    const file=await download
+    assert.equal(file.suggestedFilename(),'test.'+ext)
+    const zip=await requireKw('jszip').loadAsync(await readFile(await file.path()))
+    const xml=await zip.file({docs:'word/document.xml',sheets:'xl/worksheets/sheet1.xml',slides:'ppt/notesSlides/notesSlide1.xml'}[kind]).async('string')
+    assert.ok(xml.includes(kind==='sheets'?'A1*3':'WebAcceptance'),'missing saved edit')
+    const original=await page.evaluate(async ({editor,kind})=>{
+      const get=path=>fetch(editor+path,{credentials:'include'})
+      const rows=await (await get('/files')).json()
+      const row=rows.find(r=>r.kind===kind)
+      return Array.from(new Uint8Array(await (await get('/download?original&id='+row.key+'&kind='+kind)).arrayBuffer()))
+    },{editor,kind})
+    assert.ok(payload.equals(Buffer.from(original)),'原件发生变化')
+    console.log('downloaded',ext,'verified, original intact')
+    await shell.getByText('返回首页',{exact:true}).click()
+    await shell.locator('.zx-file[data-kind='+kind+']').first().click()
+    await shell.waitForSelector('.zx-status fieldset:enabled')
+    const restored=await (await shell.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
+    if(kind==='docs')await restored.getByText('WebAcceptance',{exact:false}).first().waitFor()
+    if(kind==='sheets')await restored.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
+    if(kind==='slides')await restored.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='WebAcceptance')
+    console.log('reopened',ext)
+    await shell.getByText('返回首页',{exact:true}).click()
+    await shell.waitForSelector('.zx-open:enabled')
+    }catch(e){console.error('FAIL',kind,e.message.slice(0,170));process.exitCode=1;await shell.getByText('返回首页',{exact:true}).click({timeout:2000});await shell.waitForSelector('.zx-open:enabled')}
+  }
+  if(!process.exitCode&&!process.env.ZX_KIND){
+    const waitLine=async line=>{
+      const signal=AbortSignal.timeout(45000)
+      while(true){
+        const [data]=await once(child.stdout,'data',{signal})
+        if(data.includes(line))return
+      }
+    }
+    child.stdin.write('restart\n')
+    await waitLine('zx-office ready')
+    await page.reload()
+    const after=await (await page.waitForSelector('.workbench-deck-page[data-visible="true"] iframe')).contentFrame()
+    await after.waitForSelector('.zx-open:enabled')
+    assert.equal(await after.locator('.zx-file').count(),3)
+    await after.locator('.zx-file[data-kind=sheets]').click()
+    await after.waitForSelector('.zx-status fieldset:enabled')
+    const sheet=await (await after.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
+    await sheet.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
+    console.log('PASS Linux restart: 3 records, Excel formula recovered')
+    await after.getByText('返回首页',{exact:true}).click()
+    for(const title of ['Word 文档','Excel 工作簿','PPT 演示文稿']){
+      await after.getByRole('button',{name:'新建',exact:true}).click()
+      await after.getByRole('menuitem',{name:title}).click()
+      await after.waitForSelector('.zx-status fieldset:enabled')
+      await after.getByText('返回首页',{exact:true}).click()
+      console.log('PASS new',title)
+    }
+  }
+} catch(error){
+  for(const frame of page?.frames()??[])console.log(new URL(frame.url()||'about:blank').pathname,(await frame.locator('body').innerText({timeout:1000}).catch(()=>'' )).slice(-250))
+  throw error
+} finally{
+  await browser?.close()
+  if(child&&child.exitCode===null){child.stdin.end('stop\n');await once(child,'exit')}
+  server?.closeAllConnections()
+  server?.close()
+  f?.close()
+  await rm(temp,{recursive:true,force:true,maxRetries:4})
+}
