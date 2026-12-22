@@ -132,7 +132,12 @@ try{
       pid=$!
       mode=stop
       while read -r mode; do
-        if [[ "$mode" == "withdraw-test-skill" && "$2" == "hosted" && "$probe" == "offline" ]]; then
+        if [[ "$mode" == "check-drafts" ]]; then
+          for ext in docx xlsx pptx; do
+            if [[ -n "$(find files -type f -path "*/.draft/*.$ext" -size +0c -print -quit)" ]]; then echo "draft-$ext"; fi
+          done
+          echo "draft-end"
+        elif [[ "$mode" == "withdraw-test-skill" && "$2" == "hosted" && "$probe" == "offline" ]]; then
           kill -USR2 "$pid"
         elif [[ "$mode" =~ ^replace-([0-9a-f-]{36}[.](docx|xlsx|pptx))$ ]]; then
           id="\${BASH_REMATCH[1]}"
@@ -219,7 +224,14 @@ try{
   page.on('response',r=>{if(r.status()>=400)console.warn('http',r.status(),new URL(r.url()).pathname)})
   page.on('requestfailed',r=>console.warn('net',new URL(r.url()).pathname,r.failure().errorText))
   page.on('console',m=>{if(m.type()==='error')console.warn('console',m.text().slice(0,175))})
-  if(process.argv.includes('--save-as')){
+  if(process.argv.includes('--recoveries')){
+    if(online||!hosted)throw Error('异常恢复回归仅使用单人模拟宿主。')
+    const {verifyRecoveries}=await import('../tests/web-recovery-visit.mjs')
+    const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
+    await verifyRecoveries({page,editor,url:f.url.replace(new URL(f.url).origin,host),child,waitForForwarder,
+      blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
+    assert.deepEqual(f.errors,[])
+  }else if(process.argv.includes('--save-as')){
     if(online||!hosted)throw Error('另存为回归仅使用单人模拟宿主。')
     const {verifySaveAs}=await import('../tests/save-as-visit.mjs')
     const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')

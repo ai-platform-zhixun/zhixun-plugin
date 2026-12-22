@@ -112,3 +112,5 @@
 - 从 0.30.13 起，回答正文转入的双端校验与任务指令共用 src/reply-transfer.ts。桌面专项用 node scripts/home-test.mjs --tasks --draft --reply-options，Web 用 npm.cmd run verify:web -- --deliveries。两项纳入 npm.cmd run verify:dual -- --office。表格和演示只能预填，不能自动发起模型轮次。
 
 - 另存为用 npm.cmd run verify:web -- --save-as --office 验证独立工作副本、浏览器私有文件系统写入与错误恢复。Windows 本机 Chrome 的真实窗口另用 npm.cmd run verify:web -- --save-as --system-picker --office。仅在当前用户的交互式 Windows 环境使用，测试限定本次启动的 Chrome 与它的文件对话框进程及验收临时目录。Office 应用已打开时不接管。桌面 Word 外部改稿用 node scripts/native-test.mjs --disk --manual。
+
+- Web 异常恢复用 npm.cmd run verify:web -- --recoveries --office，已并入 npm.cmd run verify:dual -- --office。等待编辑器实际定时写出合成文件，检查 Linux 服务重启、恢复文件和原件、继续编辑、手动保存或不保存。桌面恢复依次用 node scripts/home-test.mjs --word-recovery、node scripts/native-test.mjs --sheets --recover-book --home-recovery 和 node scripts/native-test.mjs --slides --review-edits。变更 Linux 生成代码的恢复写入点时核对 scripts/linux-checkpoint.mjs 的三处唯一匹配，保留原生加密、计算保护和保存确认。

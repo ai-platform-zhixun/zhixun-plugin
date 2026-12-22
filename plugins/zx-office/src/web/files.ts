@@ -120,6 +120,10 @@ export class BrowserFiles {
     return response.json() as Promise<{stamp:string;key?:string;missing?:boolean;copy?:Recent;changed?:boolean}|null>
   }
 
+  async discard(file:Recent){
+    await this.call('/discard?'+new URLSearchParams({kind:file.kind,id:file.key}),'')
+  }
+
   async saveAs(file:Recent,request:string,op:'begin'|'finish'|'cancel',name?:string):Promise<Recent|null>{
     const query=new URLSearchParams({kind:file.kind,id:file.key})
     const response=await fetch(this.origin+'/save-as?'+query,{

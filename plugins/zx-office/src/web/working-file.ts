@@ -1,7 +1,7 @@
 import {saveName} from './save-as.ts'
 import {createHash,randomUUID} from 'node:crypto'
 import {constants} from 'node:fs'
-import {link,lstat,mkdtemp,open,readFile,rename,rm,unlink,writeFile} from 'node:fs/promises'
+import {link,lstat,mkdir,readdir,open,readFile,rename,rm,unlink,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {target,type Kind} from './access.ts'
 
@@ -51,13 +51,45 @@ export async function recoverPublication(dir:string,id:string){
   await unlink(prior)
 }
 
-export async function workingFile(files:string,id:string,authorized:()=>boolean,store:Store){
+type Restore=(bytes:Buffer,name:string,key:string,temp:string)=>Promise<unknown>
+
+async function finishEdit(dir:string,id:string,entry:string,restore:Restore){
+  const temp=join(dir,entry),draft=join(temp,'.draft')
+  const folder=await lstat(draft).catch(error=>{if(!missing(error))throw error})
+  if(folder&&!folder.isDirectory())throw Error('恢复目录异常。')
+  if(folder){
+    const bytes=await documentBytes(join(draft,id)).catch(error=>{if(!missing(error))throw error})
+    if(bytes){
+      const row:Row=JSON.parse((await documentBytes(join(dir,'meta.json'),65536)).toString())
+      if(row.key!==id||!target('/'+row.kind+'/',id))throw Error('恢复文件不匹配。')
+      const uuid=entry.slice('.editing-'.length)
+      const name=row.name.slice(0,-5).slice(0,120)+'-恢复-'+uuid.slice(0,8)+id.slice(-5)
+      await restore(bytes,name,uuid+id.slice(-5),temp)
+    }
+  }
+  await rm(temp,{recursive:true,force:true})
+}
+
+// Called only at startup before accepting new sockets. Legacy temp directories
+// without our per-edit UUID are left alone.
+export async function recoverEdits(dir:string,id:string,restore:Restore){
+  for(const entry of await readdir(dir,{withFileTypes:true})){
+    if(entry.isDirectory()&&/^\.editing-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(entry.name))
+      await finishEdit(dir,id,entry.name,restore)
+  }
+}
+
+export async function workingFile(files:string,id:string,authorized:()=>boolean,store:Store,restore:Restore){
   const directory=join(files,id)
   const row:Row=JSON.parse(await readFile(join(directory,'meta.json'),'utf8'))
   if(row.key!==id||!target('/'+row.kind+'/',id)||!authorized())throw Error('文档不可用。')
   const source=join(directory,id),initial=await documentBytes(source)
-  const temp=await mkdtemp(join(directory,'.editing-')),path=join(temp,id)
-  try{await writeFile(path,initial,{mode:0o600,flag:'wx'})}
+  const entry='.editing-'+randomUUID(),temp=join(directory,entry),path=join(temp,id),draft=join(temp,'.draft')
+  await mkdir(temp,{mode:0o700})
+  try{
+    await mkdir(draft,{mode:0o700})
+    await writeFile(path,initial,{mode:0o600,flag:'wx'})
+  }
   catch(error){await rm(temp,{recursive:true,force:true});throw error}
   let baseline=digest(initial),copy:Row|undefined,closed=false
   let pending=Promise.resolve()
@@ -114,6 +146,15 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
       }
     }finally{await rm(next,{force:true})}
   }
+  async function resetDraft(reopen:boolean){
+    const old=join(temp,'.cleared-'+randomUUID())
+    await rename(draft,old)
+    if(reopen)await mkdir(draft,{mode:0o700})
+    await rm(old,{recursive:true,force:true})
+  }
+  function discard(){
+    return serialize(async()=>{check();await resetDraft(false)})
+  }
   async function publishOnce(){
     check()
     const bytes=await documentBytes(path)
@@ -129,6 +170,7 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
     }
     baseline=digest(bytes)
     cached=undefined
+    await resetDraft(true)
   }
   function serialize<T>(run:()=>Promise<T>){
     const result=pending.then(run)
@@ -165,9 +207,9 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
       return saved
     })
   }
-  return {path,inspect,publish,saveAs,async close(){
+  return {path,inspect,publish,saveAs,discard,async close(){
     closed=true
     await pending
-    await rm(temp,{recursive:true,force:true})
+    await finishEdit(directory,id,entry,restore)
   }}
 }

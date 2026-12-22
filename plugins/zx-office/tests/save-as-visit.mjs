@@ -13,7 +13,7 @@ import {titledDeck} from '../scripts/verify-read-only.mjs'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const editFrame=async shell=>(await shell.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
 const key=frame=>new URL(frame.url()).searchParams.get('id')
-async function change(frame,kind,second=false){
+export async function change(frame,kind,second=false){
   if(kind==='docs'){
     await frame.locator('.ProseMirror').first().click()
     await frame.page().keyboard.type(second?'AnotherEdit':'WebAcceptance')

@@ -18,7 +18,7 @@ import {startAssistant,type AssistantHost} from './assistant.ts'
 import {skillRequest} from '../office-route.ts'
 import {connect} from './wire.ts'
 import {materialAllowed,materialIdentity} from './word-materials.ts'
-import {workingFile,documentBytes,recoverPublication} from './working-file.ts'
+import {workingFile,documentBytes,recoverPublication,recoverEdits} from './working-file.ts'
 
 function setting(key:string) {
   const value=process.env['ZX_OFFICE_'+key]
@@ -45,10 +45,10 @@ async function body(req:IncomingMessage,max:number) {
   }
   return Buffer.concat(chunks)
 }
-async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:string){
+async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:string,recovery?:{key:string;temp:string}){
   if(!authorized())throw Error('工作台授权已失效')
   const kind=(Object.keys(formats) as Kind[]).find(k=>name.toLowerCase().endsWith('.'+formats[k]))
-  if(!kind||!name||name.length>160||/[\\/\x00-\x1f]/.test(name)||bytes.length>limit)throw Error('文件无效')
+  if(!kind||!name||name.length>160||/[\\/\x00-\x1f]/.test(name)||bytes.length>(recovery?128*1024*1024:limit))throw Error('文件无效')
   const part={docs:'word/document.xml',sheets:'xl/workbook.xml',slides:'ppt/presentation.xml'}[kind]
   let size=0,count=0
   const entries=unzipSync(bytes,{filter:entry=>{
@@ -57,7 +57,18 @@ async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:s
     return entry.name===part||entry.name==='[Content_Types].xml'
   }})
   if(!entries[part]?.length||!entries['[Content_Types].xml']?.length)throw Error('格式不匹配')
-  const id=randomUUID()+'.'+formats[kind],dir=join(files,id)
+  const id=recovery?.key??randomUUID()+'.'+formats[kind]
+  const destination=join(files,id)
+  const dir=recovery?join(recovery.temp,'.ready-'+randomUUID()):destination
+  if(recovery){
+    if(!target('/'+kind+'/',id))throw Error('恢复类型错误。')
+    if(existsSync(destination)){
+      // The last process could have died between publication and cleanup.
+      const prior=JSON.parse((await documentBytes(join(destination,'meta.json'),65536)).toString())
+      if(prior.key!==id||!(await documentBytes(join(destination,'original'))).equals(bytes))throw Error('恢复副本冲突。')
+      return prior
+    }
+  }
   const row={key:id,name,kind,delivery,folder:'工作副本',recovery:false,visitedAt:Date.now()}
   await mkdir(dir,{mode:0o700})
   try{
@@ -66,9 +77,14 @@ async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:s
     await writeFile(join(dir,'meta.tmp'),JSON.stringify(row),{mode:0o600})
     if(!authorized())throw Error('工作台授权已失效')
     await rename(join(dir,'meta.tmp'),join(dir,'meta.json'))
+    if(recovery)await rename(dir,destination)
     return row
   }catch(err){await rm(dir,{recursive:true,force:true});throw err}
 }
+// Private housekeeping only. Closing a connection never grants a browser
+// access to the recovered bytes. Reading them requires fresh authorization.
+const restore=(bytes:Buffer,name:string,key:string,temp:string)=>store(bytes,name,()=>true,undefined,{key,temp})
+const recoveryWarning=()=>console.warn('文档恢复未完成，已保留私有编辑目录，请检查存储与文件格式。')
 async function recent(){
   const list=[]
   for(const id of await readdir(files)){
@@ -91,7 +107,10 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
   await mkdir(files,{recursive:true,mode:0o700})
   for(const entry of await readdir(files,{withFileTypes:true})){
     const id=entry.name
-    if(entry.isDirectory()&&Object.keys(formats).some(kind=>target('/'+kind+'/',id)))await recoverPublication(join(files,id),id)
+    if(entry.isDirectory()&&Object.keys(formats).some(kind=>target('/'+kind+'/',id))){
+      await recoverPublication(join(files,id),id)
+      await recoverEdits(join(files,id),id,restore).catch(recoveryWarning)
+    }
   }
   const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
   const controller=new AbortController()
@@ -160,6 +179,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant, X-ZX-Word-Evidence')
       res.setHeader('X-ZX-Word-Evidence',evidence?'enabled':'disabled')
       res.setHeader('X-ZX-Assistant',assistant?'enabled':'disabled')
+      await Promise.all(cleanup)
       return json(await recent())
     }
     if(!valid(req))return fail(401)
@@ -209,6 +229,15 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
         if(!authorized()||signal.aborted||active.get(kind)!==current)return fail(403)
         return json({value})
       }catch{return fail(403)}
+    }
+    if(req.method==='POST'&&pathname==='/discard'){
+      const kind=q.get('kind') as Kind,id=target('/'+kind+'/',q.get('id'))
+      const current=active.get(kind)
+      if(!id||current?.id!==id||current.socket.readyState!==WebSocket.OPEN)return fail(403)
+      const edit=await current.edit
+      if(!authorized()||active.get(kind)!==current||current.signal.aborted)return fail(403)
+      await edit.discard()
+      return json(null)
     }
     if(req.method==='POST'&&pathname==='/save-as'){
       const kind=q.get('kind') as Kind,id=target('/'+kind+'/',q.get('id'))
@@ -324,13 +353,13 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       browser.on('error',()=>browser.terminate())
       const lifetime=new AbortController()
       const authorized=()=>!lifetime.signal.aborted&&valid(req)&&browser.readyState===WebSocket.OPEN
-      const edit=workingFile(files,id,authorized,store)
+      const edit=workingFile(files,id,authorized,store,restore)
       active.set(kind,{socket:browser,id,signal:lifetime.signal,edit})
       browser.once('close',()=>{
         lifetime.abort()
         active.delete(kind)
         assistant?.disconnect(id)
-        const closing=edit.then(file=>file.close()).catch(()=>{})
+        const closing=edit.then(file=>file.close()).catch(recoveryWarning)
         cleanup.add(closing)
         void closing.finally(()=>cleanup.delete(closing))
       })

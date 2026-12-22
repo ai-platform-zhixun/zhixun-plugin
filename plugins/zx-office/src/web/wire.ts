@@ -7,8 +7,8 @@ import type {Kind} from './access.ts'
 type Frame={t:string,id?:string|number,channel:string,args:unknown[],value?:unknown,error?:string,ok?:boolean}
 const common=new Set(['app:get-language','app:get-theme','app:get-document-theme','app:get-auto-save-default','app:get-author-name','app:get-ai-panel-prefs'])
 const allowed={
-  docs:new Set(['docs:consume-ai-doc-content','docs:consume-headless-export','docs:font-metrics','docs:font-aliases','docs:system-locale','docs:consume-pending-open','docs:consume-new-blank','docs:save','docs:open-path','docs:password-intent-revision','docs:discard-password-intents']),
-  sheets:new Set(['sheets:has-queued-workbook','workbook:select','sheets:consume-new-blank','sheets:consume-headless-export',...('read-redactions list-connections reopen read-range read-formulas read-row-outline read-media read-pivot-definition read-slicer-state find-cells recalc save save-edits-begin save-edits-chunk save-edits-abort close pending-edits').split(' ').map(x=>'workbook:'+x)]),
+  docs:new Set(['docs:consume-ai-doc-content','docs:consume-headless-export','docs:font-metrics','docs:font-aliases','docs:system-locale','docs:consume-pending-open','docs:consume-new-blank','docs:write-recovery','docs:save','docs:open-path','docs:password-intent-revision','docs:discard-password-intents']),
+  sheets:new Set(['sheets:has-queued-workbook','workbook:select','sheets:consume-new-blank','sheets:consume-headless-export',...('write-recovery read-redactions list-connections reopen read-range read-formulas read-row-outline read-media read-pivot-definition read-slicer-state find-cells recalc save save-edits-begin save-edits-chunk save-edits-abort close pending-edits').split(' ').map(x=>'workbook:'+x)]),
   slides:new Set(('get-layouts private-font-faces get-transition get-animations get-comments get-sections get-notes set-notes consume-pending-open consume-headless-export font-catalog font-missing is-dirty get-slide-size save edit-text set-element-font set-element-paragraph-format find-replace set-slide-layout set-slide-size edit-transform cancel-transform-preview insert-shape insert-text-box add-slide delete-slide move-slide duplicate-slide undo redo').split(' ').map(x=>'slides:'+x)),
 }
 
@@ -85,6 +85,8 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
       }
       if(!Array.isArray(args)||channel==='workbook:select'&&selected||!common.has(channel)&&!allowed[kind].has(channel) ||
         ['docs:save','docs:open-path','workbook:reopen'].includes(channel)&&args[0]!==virtual ||
+        channel==='docs:write-recovery'&&(t!=='invoke'||args.length!==2||args[0]!==virtual)||
+        channel==='workbook:write-recovery'&&(t!=='invoke'||args.length!==1||!selected||save?.mode!=='save'||save.targetPath!==undefined)||
         channel==='workbook:save' && (save?.mode!=='save'||save.targetPath!==undefined)){
         if(process.env.ZX_CHANNEL_TRACE==='1' && /^[a-z:-]+$/.test(channel))console.log('blocked',channel)
         if(t==='invoke')browser.send(encodeFrame({t:'reply',id:frame.id,ok:false,error:'此操作需要桌面版或额外授权'}))

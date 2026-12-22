@@ -520,6 +520,7 @@ export function apply(ctx: Context) {
             const personal=template?.id.startsWith('personal-')
             const row=file??await browser.create(editor.kind,upload,personal?undefined:template?.id)
             if(editor.state.writing||editor.state.dirty&&choice!=='discard')throw Error('当前文件有新的修改，请保存后重试。')
+            if(choice==='discard'&&editor.file&&!editor.problem)await browser.discard(editor.file)
             editor.file=row
             editor.state={name:row.name,ready:false,dirty:false}
             editor.hasSession=true

@@ -61,3 +61,31 @@ for(const [kind,prefix] of [['docs','files:'],['sheets','sheets:files-'],['slide
     assert.equal(browser.readyState,1)
   })
 }
+
+test('checkpoint IPC cannot publish, select a path, or switch editor kinds',()=>{
+  for(const kind of ['docs','sheets','slides']){
+    const browser=new Endpoint(),engine=new Endpoint()
+    let allowed=true
+    connect(browser,engine,kind,'/isolated/active','active',()=>allowed,async()=>assert.fail('unexpected publication'))
+    engine.emit('open')
+    browser.invoke(1,'docs:write-recovery',['/isolated/other',new Uint8Array([1])])
+    browser.invoke(2,'workbook:write-recovery',[{mode:'save'}])
+    browser.invoke(3,'docs:write-recovery',['/office/active',new Uint8Array([1]),'/foreign'])
+    assert.equal(engine.sent.length,0)
+    if(kind==='sheets'){
+      browser.invoke(4,'workbook:select',[])
+      browser.invoke(5,'workbook:write-recovery',[{mode:'save',targetPath:'/foreign'}])
+      browser.invoke(6,'workbook:write-recovery',[{mode:'save-as'}])
+      assert.equal(engine.sent.length,1)
+      engine.sent.length=0
+    }
+    browser.invoke(7,'workbook:write-recovery',[{mode:'save'}])
+    browser.invoke(8,'docs:write-recovery',['/office/active',new Uint8Array([1])])
+    assert.deepEqual(engine.sent.map(item=>item.id),kind==='docs'?[8]:kind==='sheets'?[7]:[])
+    if(kind==='docs')assert.equal(engine.sent[0].args[0],'/isolated/active')
+    allowed=false
+    browser.invoke(9,'docs:write-recovery',['/office/active',new Uint8Array([1])])
+    assert.equal(browser.readyState,3)
+    assert.equal(engine.readyState,3)
+  }
+})

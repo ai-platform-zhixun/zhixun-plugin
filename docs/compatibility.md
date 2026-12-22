@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-office | 0.30.15 候选 | Windows Word 恢复取消及三类文件会话复查 | ai-web fb22d56，Chrome 159、WSL Ubuntu，三类定时恢复、关闭标签页、重启、Office 16.0 回读 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.14 候选 | Windows 原生 Word 保留改稿并重读外部文件 | ai-web fb22d56，Chrome 159、WSL Ubuntu，三类真实 Windows 文件窗口、另存和 Office 16.0 回读 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.13 候选 | Windows 原生回答转入和成果会话复查 | ai-web fb22d56，Chrome 159、WSL Ubuntu，回答全文、选段、Word 草稿和表格、演示预填。原 Java 会话仍独立 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.12 候选 | Windows 原生交付副本、保存重开、保留原会话 | ai-web af9816a，Chrome 159、WSL Ubuntu，普通和工作台聊天成果卡、工作副本、Markdown 草稿、Office 16.0 复核。未接续原 Java 对话 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
