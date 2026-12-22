@@ -5,7 +5,8 @@ import {join,resolve} from 'node:path'
 import {mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {version} from './version.mjs'
 
-const release=resolve(import.meta.dirname,'../release')
+const checking=process.argv.includes('--check')
+const release=checking&&process.env.ZX_OFFICE_TEST_ARCHIVES||resolve(import.meta.dirname,'../release')
 const temp=await mkdtemp(join(release,'compare-'))
 const desktop='zx-office-'+version+'.tgz',web='zx-office-'+version+'-web.tgz',linux='zx-office-engine-'+version+'-linux-x64.tar.gz'
 const hash=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
@@ -22,6 +23,14 @@ try{
     assert.equal(pkg.name,'zx-office')
     const client=await readFile(join(temp,'package',pkg.exports['./client']),'utf8')
     for(const marker of ['zx-office','zx-start','zx-status','zx-office:request','zx-office:recover'])assert.ok(client.includes(marker),marker)
+    const flag='const ZX_OFFICE_WEB='+(file===web)+';'
+    assert.ok(client.split('\n',1)[0].endsWith(flag),'宿主标识错误')
+    const digest=createHash('sha256').update(client.replace(flag,'')).digest('hex')
+    if(file===desktop)report.clientSha256=digest
+    else{
+      assert.equal(digest,report.clientSha256,'两个插件的主面板代码不一致')
+      console.log('PASS shared client',digest)
+    }
     if(file===desktop){
       assert.equal(pkg.exports['.'],'./dist/index.js')
       await rename(join(temp,'package'),join(temp,'desktop'))
@@ -30,6 +39,18 @@ try{
       assert.deepEqual((await readdir(join(temp,'package'),{recursive:true})).map(path=>path.replaceAll('\\','/')).sort(),['cordis.patch.yml','lib','lib/client.js','lib/index.js','package.json'])
     }
   }
+  if(checking){
+    const {verifyHosts}=await import('./verify-hosts.mjs')
+    await verifyHosts(temp,await json('desktop/package.json'),await json('package/package.json'))
+  }
+  const rules=await readdir(join(temp,'skills'),{recursive:true,withFileTypes:true})
+  const files=rules.filter(file=>file.isFile())
+  assert.equal(files.length,5)
+  for(const file of files){
+    const path=join(file.parentPath,file.name)
+    assert.equal(await hash(path),await hash(join(temp,'desktop/dist',path.slice(temp.length+1))))
+  }
+  console.log('PASS bundled skills',files.length)
   const engine=join(temp,'engine'),win=join(temp,'desktop/dist/engine')
   const manifest=await json('build-manifest.json')
   assert.equal(manifest.plugin.version,version)
@@ -51,5 +72,10 @@ try{
     report.renderers[area]=result
     console.log('PASS',area,result.count)
   }
-  await writeFile(join(release,'zx-office-'+version+'-comparison.json'),JSON.stringify(report,null,2)+'\n')
+  const path=join(release,'zx-office-'+version+'-comparison.json')
+  for(const [file,digest] of Object.entries(report.artifacts)){
+    assert.equal(await hash(join(release,file)),digest,'核对期间归档发生变化 '+file)
+  }
+  if(checking)assert.deepEqual(report,JSON.parse(await readFile(path,'utf8')),'双包已变化，请重新运行 pack:all')
+  else await writeFile(path,JSON.stringify(report,null,2)+'\n')
 }finally{await rm(temp,{recursive:true,force:true,maxRetries:4})}

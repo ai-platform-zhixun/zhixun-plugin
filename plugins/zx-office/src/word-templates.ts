@@ -35,5 +35,6 @@ export function visitLabel(time:number|undefined,now:number){
 
 export function personalTemplate(title:string,body:string):WordTemplate{
   if(!title.trim()||!body.trim()||title.length>48||body.length>12000||/[\0\r\n]/.test(title)||body.includes('\0'))throw Error('请填写模板名称和正文，名称限 48 字，正文限 12000 字。')
-  return {id:'personal-'+crypto.randomUUID(),title:title.trim(),text:body.trim(),category:'我的模板',tone:'plain'}
+  const id=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
+  return {id:'personal-'+id,title:title.trim(),text:body.trim(),category:'我的模板',tone:'plain'}
 }

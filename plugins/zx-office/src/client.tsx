@@ -1,6 +1,6 @@
 import { officeRequest, wordClient, type WordClient } from './word-client'
 import { officeAddress, recentFiles } from './office-start'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
 import {openAttachment,type PanelPreview} from './attachment-bridge'
@@ -12,8 +12,12 @@ import wordHomeStyles from './word-home.css'
 import type {WordTemplate} from './word-templates'
 import { askRecovery, askBeforeSwitch } from './recovery-dialog'
 
+import {BrowserFiles,browserStyles} from './web/files'
+
+declare const ZX_OFFICE_WEB:boolean
+const web=typeof ZX_OFFICE_WEB!=='undefined'&&ZX_OFFICE_WEB
 export const name = 'zx-office'
-export const inject = ['slots','layout','workspaces','uiWorkspace']
+export const inject = web?['slots']:['slots','layout','workspaces','uiWorkspace']
 type Context = WordClient & {
   get(service:'sidebarPanelPreview'):PanelPreview|undefined
   layout: { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
@@ -70,7 +74,8 @@ export class OfficeView {
     })
   }
   private get layoutKey(){ return 'zx-office.ribbon.'+this.kind }
-  constructor(readonly kind:Kind='docs') {
+  file?:Recent
+  constructor(readonly kind:Kind='docs',readonly browser?:BrowserFiles) {
     this.frame.title = kind==='docs'?'Word 文档编辑器':kind==='slides'?'PPT 演示文稿编辑器':'Excel 表格编辑器'
     this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-'+kind+'-frame'
     this.frame.allow = 'clipboard-read; clipboard-write; local-fonts'
@@ -96,10 +101,10 @@ export class OfficeView {
       else port?.close()
       return
     }
-    if(this.remoteFiles&&(data?.type==='zx-office:models'||data?.type==='zx-word:request'||data?.type==='zx-skills')){
+    if(this.browser&&(data?.type==='zx-office:models'||data?.type==='zx-word:request')){
       const error='单用户 Web 验证环境未接入此宿主能力。'
       if(e.ports[0]){e.ports[0].postMessage({error});e.ports[0].close()}
-      else this.frame.contentWindow?.postMessage({type:data.type==='zx-skills'?'zx-skills-result':'zx-word:reply',id:data.id,error},e.origin)
+      else this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,error},e.origin)
       return
     }
     if(data?.type==='zx-office:models'&&e.ports.length===1){
@@ -144,7 +149,7 @@ export class OfficeView {
         if(data.name!==undefined&&(typeof data.name!=='string'||hidden.includes(data.name)))throw Error('技能已停用')
         const route=typeof data.query==='string'
         const args=route?{op:Array.isArray(data.select)?'officeDiscover':'officeRoute',query:data.query,select:data.select,hidden}:{op:'officeSkills',name:data.name}
-        const response=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
+        const response=this.browser?await this.browser.skills(this.kind,args):await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({origin:location.origin,kind:this.kind,...args}),signal:AbortSignal.timeout(route?13000:8000)})
         const {value,error}=await response.json()
         if(!response.ok||!value)throw Error(error||'技能库暂不可用')
@@ -176,7 +181,10 @@ export class OfficeView {
     }
     if (data?.type !== 'zx-office') return
     if (data.state) {
-      this.state = this.normalize(data.state)
+      if(this.browser&&this.file){
+        if(data.state.path!=='/office/'+this.file.key)return
+        this.state={...data.state,name:this.file.name}
+      }else this.state=data.state
       this.onChange?.()
       this.changes.dispatchEvent(new Event('state'))
     }
@@ -187,16 +195,21 @@ export class OfficeView {
     if (data.error) request.reject(Error(data.error))
     else request.resolve(data.value)
   }
-  protected remoteFiles=false
-  protected normalize(state:State){return state}
   async start() {
     if (this.loading) return
+    if(this.browser&&this.state.dirty&&!confirm('重新连接会放弃未保存内容，是否继续？'))return
     this.loading = true
     this.problem = ''
     this.onChange?.()
     try {
-      const url = new URL(await officeAddress(location.origin))
-      if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/docs/') throw Error('编辑器地址无效')
+      let url:URL
+      if(this.browser){
+        if(!this.file)throw Error('请先选择文档。')
+        url=this.browser.url(this.file)
+      }else{
+        url=new URL(await officeAddress(location.origin))
+        if(url.protocol!=='http:'||url.hostname!=='127.0.0.1'||url.pathname!=='/docs/')throw Error('编辑器地址无效')
+      }
       url.pathname='/'+this.kind+'/'
       try {
         const density = localStorage.getItem(this.layoutKey)
@@ -239,13 +252,19 @@ export class OfficeView {
   }
 }
 export function apply(ctx: Context) {
-  const views={docs:new OfficeView(),sheets:new OfficeView('sheets'),slides:new OfficeView('slides')}
+  const browser=web?new BrowserFiles():undefined
+  const views={docs:new OfficeView('docs',browser),sheets:new OfficeView('sheets',browser),slides:new OfficeView('slides',browser)}
   const all=Object.values(views)
   ctx.effect(()=>{
     const style=document.createElement('style')
-    style.textContent=styles+homeStyles+wordHomeStyles
+    const css=styles+homeStyles+wordHomeStyles
+    style.textContent=browser?browserStyles(css):css
+    const warn=(e:BeforeUnloadEvent)=>{
+      if(all.some(view=>view.state.dirty||view.state.writing)){e.preventDefault();e.returnValue=''}
+    }
+    if(browser)window.addEventListener('beforeunload',warn)
     document.head.append(style)
-    return ()=>{for(const view of all)view.close();style.remove()}
+    return ()=>{for(const view of all)view.close();style.remove();window.removeEventListener('beforeunload',warn)}
   },'文档工作台编辑器')
   let selected:Kind|null=null
   let page:Page='home'
@@ -271,7 +290,7 @@ export function apply(ctx: Context) {
       window.removeEventListener('zx-office:current',publish)
     }
   },'文档工作台快捷入口')
-  if(typeof ctx.get==='function')ctx.effect(()=>{
+  if(!browser&&typeof ctx.get==='function')ctx.effect(()=>{
     const words=wordClient(ctx,views,kind=>{
       selected=kind
       page=kind
@@ -287,6 +306,7 @@ export function apply(ctx: Context) {
   },'Word 会话与成果')
   function Panel(){
     const [,update]=useState(0)
+    const input=useRef<HTMLInputElement>(null)
     const kind=selected
     const [files,setFiles]=useState<Recent[]>([])
     const [openingKey,setOpeningKey]=useState<string>()
@@ -314,7 +334,7 @@ export function apply(ctx: Context) {
     const [,render]=useState(0)
     const view=kind?views[kind]:null
     const docs=views.docs
-    const starting=!docs.state.ready&&!docs.problem
+    const starting=browser?!ready&&!issue:!docs.state.ready&&!docs.problem
     function show(next:Kind|null){
       setPreview(undefined)
       selected=next
@@ -330,14 +350,14 @@ export function apply(ctx: Context) {
       for(const editor of all)editor.changes.addEventListener('state',notify)
       // The host owns the local ledgers. Loading the Word frame in parallel
       // keeps the picker and disk monitor warm without delaying the list.
-      void recentFiles(location.origin).then(rows=>{
+      void (browser?browser.list():recentFiles(location.origin)).then(rows=>{
         if(live)setFiles(rows)
       },err=>{
         if(!live)return
         setFiles([])
         setIssue(err instanceof Error?err.message:'读取最近文件失败')
       }).finally(()=>{if(live)setReady(true)})
-      void docs.ensure().catch(err=>{
+      if(!browser)void docs.ensure().catch(err=>{
         if(!live||docs.state.ready||docs.problem)return
         // A renderer that never reports readiness must leave a retry path.
         docs.problem=err instanceof Error?err.message:'编辑器启动失败'
@@ -348,15 +368,18 @@ export function apply(ctx: Context) {
         for(const editor of all)editor.changes.removeEventListener('state',notify)
       }
     },[view,reload])
-    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate){
-      if(running||starting)return
+    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate,upload?:File){
+      if(running||starting&&!view)return
+      if(browser&&action==='open'&&!upload){input.current?.click();return}
       running=true
       setOpeningKey(file?.key)
       navigation.dispatchEvent(new Event('change'))
       setIssue('')
       let opening=false
       try{
-        if(action==='open'){
+        if(browser&&prompt)throw Error('此环境尚未授权模型，请先手动编辑。')
+        if(upload&&browser)target=browser.kind(upload)
+        if(!browser&&action==='open'){
           const picked=await docs.request<Recent|null>('pick')
           if(!picked)return
           if(prompt&&picked.kind!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
@@ -365,9 +388,32 @@ export function apply(ctx: Context) {
         const editor=views[file?.kind??target]
         // Word status can still describe the previous document after New.
         // catalog-open checks the live path before discarding or replacing anything.
-        const same=editor.kind!=='docs'&&file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
+        const same=browser?editor.hasSession&&file&&file.key===editor.file?.key:editor.kind!=='docs'&&file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
         let deferred=false
         if(action!=='resume'&&!same){
+          if(browser){
+            const {dirty,name,writing}=editor.state
+            if(writing)throw Error('请等待当前写作完成。')
+            const choice=dirty?await askBeforeSwitch(name,action==='new'?'new':'open'):undefined
+            if(choice==='cancel')return
+            if(choice==='save'||choice==='copy')await saveRemote(editor,choice==='copy')
+            const personal=template?.id.startsWith('personal-')
+            const row=file??await browser.create(editor.kind,upload,personal?undefined:template?.id)
+            if(editor.state.writing||editor.state.dirty&&choice!=='discard')throw Error('当前文件有新的修改，请保存后重试。')
+            editor.file=row
+            editor.state={name:row.name,ready:false,dirty:false}
+            editor.hasSession=true
+            await editor.start()
+            show(editor.kind)
+            try{await editor.ensure()}
+            catch(err){
+              editor.problem=err instanceof Error?err.message:'打开文件失败'
+              editor.onChange?.()
+              throw err
+            }
+            if(personal)await editor.request('draft',{blankPath:'/office/'+row.key,text:template.text,tone:template.tone})
+            return
+          }
           opening=true
           if(preview&&editor.problem&&!editor.hasSession)await editor.start()
           await editor.ensure()
@@ -399,16 +445,32 @@ export function apply(ctx: Context) {
     }
     if(preview&&!view)return <ReadOnly file={preview} issue={issue} busy={busy}
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
-    const unavailable=docs.problem
+    async function saveRemote(editor:OfficeView,copy:boolean){
+      if(!browser||!editor.file)throw Error('请先选择文档。')
+      if((!copy||editor.state.dirty)&&!await editor.request<boolean>('save'))throw Error('尚未保存，请核对当前文件。')
+      if(copy)await browser.download(editor.file)
+      return true
+    }
+    async function run(op:string){
+      if(!view)return false
+      if(op==='new'||op==='open'){await enter(op,view.kind);return true}
+      return (op==='save'||op==='save-as')&&saveRemote(view,op==='save-as')
+    }
+    const unavailable=browser?'':docs.problem
     const recent=unavailable?files.filter(row=>!row.recovery):files
-    return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
+    return <>{browser&&<input type="file" hidden ref={input} accept=".docx,.xlsx,.pptx" onChange={e=>{
+      const upload=e.target.files?.[0]
+      e.target.value=''
+      if(upload)void enter('open',kind??'docs',undefined,undefined,undefined,upload)
+    }}/>}
+    {view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>{if(!running)show(null)}} issue={issue} files={browser?{run}:undefined}/>:
       <section className="zx-office" aria-label="文档工作台">
         <Home page={page} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
-          error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}
-          recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
+          error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>browser?page==='home'?history.back():navigate('home'):ctx.layout.selectPanel(null)}
+          recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&(browser?views[row.kind].file?.key===row.key:pathId(row)===pathId(views[row.kind].state.path))}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}
-          enter={enter} reload={()=>{setIssue('');if(views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
-      </section>
+          enter={enter} reload={()=>{setIssue('');if(!browser&&views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
+      </section>}</>
   }
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')
 }

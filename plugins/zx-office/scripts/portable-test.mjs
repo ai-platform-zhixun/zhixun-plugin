@@ -18,7 +18,7 @@ const packaged = process.argv.includes('--packaged')
 const executable = process.execPath
 let service
 try {
-  execFileSync('tar', ['-xzf', join(root, 'release', 'zx-office-' + version + '.tgz'), '-C', stage])
+  execFileSync('tar', ['-xzf', join(process.env.ZX_OFFICE_TEST_ARCHIVES||join(root, 'release'), 'zx-office-' + version + '.tgz'), '-C', stage])
   let plugin = join(stage, 'package')
   if (packaged) {
     // A renamed executable switches Electron to packaged resolution. The fixture has

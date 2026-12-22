@@ -1,3 +1,4 @@
+import {buildClient} from './build-client.mjs'
 import {kw, requireKw as require} from './dev-paths.mjs'
 import {execFileSync} from 'node:child_process'
 import { join, resolve } from 'node:path'
@@ -20,10 +21,7 @@ await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', 
   banner:{js:"import {createRequire as zxRequire} from 'node:module';const require=zxRequire(import.meta.url)"},
   target:'node24', define:{ OFFICE_VERSION: JSON.stringify(version) } })
 if (!process.argv.includes('--host')) {
-  await build({ ...common, entryPoints:['src/client.tsx'], outfile:'dist/client.js', platform:'browser', format:'cjs',
-    target:'es2022', define:(await import('./minutes-pages.mjs')).minutesPages, jsx:'automatic', external:['react','react/jsx-runtime'], loader:{ '.css':'text', '.png':'dataurl' },
-    banner:{ js:"window.__ModuleLoader__.load({ id:'zx-office', factory(require) {const module={exports:{}};const exports=module.exports;" },
-    footer:{ js:'return module.exports; } });' } })
+  await buildClient('dist/client.js','desktop')
   await mkdir(join(root,'release'),{ recursive:true })
   for(const file of ['LICENSE','NOTICE']) await copyFile(join(kw,file),join(root,'dist',file))
   const source=buildLayout.engineRoot

@@ -9,6 +9,8 @@ import {WebSocketServer,WebSocket} from 'ws'
 import {unzipSync} from 'fflate'
 import {startLinuxOffice} from '../linux-runtime.ts'
 import {formats,grants,target,type Kind} from './access.ts'
+import {officeSkills} from '../office-skills.ts'
+import {discoverOffice} from '../office-route.ts'
 import {connect} from './wire.ts'
 
 function setting(key:string) {
@@ -81,6 +83,7 @@ async function main(){
   const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
   let session='',expires=0
   const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)
+  const active=new Map<Kind,WebSocket>()
   const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
   const host=new URL(editor).host
   async function handle(req:IncomingMessage,res:ServerResponse){
@@ -112,6 +115,12 @@ async function main(){
       return json(await recent())
     }
     if(!valid(req))return fail(401)
+    if(req.method==='POST'&&pathname==='/skills'){
+      const input=JSON.parse((await body(req,65536)).toString())
+      if(input.op==='officeSkills')return json({value:await officeSkills({},undefined,input.kind,input.name)})
+      if(input.op==='officeDiscover')return json({value:await discoverOffice({},undefined,input,AbortSignal.timeout(8000))})
+      return fail(403)
+    }
     if(req.method==='POST'&&pathname==='/files'){
       const blank=q.get('blank')
       if(blank==='committee-minutes'||blank==='open-source-review')return json(await store(await readFile(join(__dirname,'engine/docs',blank+'.docx')),blank+'.docx'))
@@ -146,13 +155,16 @@ async function main(){
   server.on('upgrade',(req,socket,head)=>{
     const url=new URL(req.url!,editor)
     const id=target(url.pathname,url.searchParams.get('id'))
-    if(!id||req.headers.host!==host||req.headers.origin!==editor||!valid(req)||wss.clients.size)return socket.destroy()
+    const kind=url.pathname.split('/')[1] as Kind
+    if(!id||req.headers.host!==host||req.headers.origin!==editor||!valid(req)||active.has(kind))return socket.destroy()
     const path=join(files,id,id)
     if(!existsSync(path))return socket.destroy()
     wss.handleUpgrade(req,socket,head,browser=>{
       const upstream=new WebSocket('ws://'+internal.host+url.pathname+'?path='+encodeURIComponent(path),
         {origin:internal.origin,headers:{cookie},handshakeTimeout:10000})
-      connect(browser,upstream,url.pathname.split('/')[1] as Kind,path,id)
+      active.set(kind,browser)
+      browser.once('close',()=>active.delete(kind))
+      connect(browser,upstream,kind,path,id)
       const timer=setInterval(()=>{if(!valid(req))browser.close()},10000)
       browser.once('close',()=>clearInterval(timer))
     })

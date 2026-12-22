@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-2026-12-22 建立独立 Git 仓库，已迁入 [zx-office](plugins/zx-office/docs/architecture/SHARED-PACKAGES.md)。公共工程从同一版本产生桌面与 Web 两个插件，Linux 服务单独部署。桌面基座升级和插件兼容契约由[三仓匹配实施计划](../zhixun-desktop/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)分阶段交付。
+2026-12-22 建立独立 Git 仓库，已迁入 [zx-office](plugins/zx-office/docs/architecture/SHARED-PACKAGES.md)。公共工程从同一版本产生桌面与 Web 两个插件，Linux 服务单独部署。在 plugins/zx-office 执行 `npm.cmd run pack:all` 生成两包和引擎，执行 `npm.cmd run verify:dual` 对照归档并运行双端回归。桌面基座升级和插件兼容契约由[三仓匹配实施计划](../zhixun-desktop/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)分阶段交付。
 
 ## 目录
 

@@ -1,4 +1,24 @@
-# zx-office 0.30.0 双端对照记录
+# zx-office 双端对照记录
+
+## 0.30.1 共用面板与单人编辑
+
+2026-12-22 已做开发回归，未发布。原 0.30.0 的单连接限制、独立 Web 面板与个人模板限制已被本节替代。正式预装保持 0.21.8。详见[范围与部署](../architecture/SHARED-PACKAGES.md)。
+
+| 范围 | 已核对行为 | 本机记录 |
+| --- | --- | --- |
+| 构建与版本 | pack:all 用一个版本生成归档，按两端 DSH 源码兼容性判断验证本端通过和错端拒绝。排除包装中唯一的宿主布尔值后，主面板摘要相同。Word 71、Excel 210、PPT 18、Web 预加载 4 个文件的相对路径与内容全部一致，另有 5 个内置技能文件相同 | 031-build.log、交付比较报告 |
+| 自动回归 | Windows Node 24 测试 344 项通过，两个 Linux 条件项另跑。WSL Ubuntu x64 的运行时、登录授权及连接测试 15 项全部通过，含进程退出释放端口和启动失败清理。公共仓库迁移约束 4 项通过 | 031-test-final.log、031-wsl.log |
+| Windows | Electron 离线安装环境可加载三个编辑器，MCP 关闭。原生 Word 合成合同保存，Excel 插行后公式位移及重开，PPT 可编辑 XML、备注和最近记录通过 | 031-portable.log、031-native-single.log、031-native-sheets.log、031-native-slides.log |
+| DSH Web | 在临时目录从本地 tgz 离线安装，按导出路径加载，核对 React 18.3.1。Chrome 159 经 HTTPS 和 WSS 连 WSL Ubuntu，隔离身份，Linux Electron 44.7.0。三种格式分别上传、手改、回首页继续、取消新建、保存、下载并解开 OOXML 核对，原件字节未变。重启服务后读取正文、公式和备注。另测三份同时未保存，逆序切回内容保留、逐份保存。同类额外连接拒绝。三个内置技能目录及个人模板建稿写入和保存通过 | 031-dual-b.log、0.30.1-web-home-dark.png、0.30.1-web-home-light.png |
+| 边界 | 1024 深色、1366 浅色首页已查看。Excel 用验收钩子写公式，未覆盖全部键盘和格式命令。Web 从浏览器上传，保存工作副本，下载副本前先保存，无法等同系统另存、文件占用和本地文件变更监测。重启只证明已保存文件可读。未覆盖 Chrome 86 实机、企业身份与撤权、正式市场、真实模型、员工技能、聊天附件与成果卡、全局历史、打印、异常草稿恢复、多用户和内网 Office 兼容 | 未验收项不能判定一致 |
+
+同一工作树有同时开发的 Word 段落变更。开发归档包含当时的本机编译输入，版本号不足以复现二进制。此次依据 release/paired/0.30.1 下的独立副本核对，执行 npm.cmd run verify:dual -- --paired。原始记录在 .evidence/office-dual-runtime。提交范围排除并行改动，不上传模板、归档、测试资料或凭据。
+
+- 桌面 SHA-256 为 a123ec228d63467a51c4d56b60a13d14604810111747a811e87fa5d1bd6a6d83
+- Web SHA-256 为 b218dfe5b17fcc94e27bf151f4fd1b25de9ffc0a662f968e4db3e771c5f06bdc
+- Linux SHA-256 为 72d53c2a185ca41b0a7aed3701ad65327865f8b16ec0a9690aeddadcb8f9bec9
+
+## 0.30.0 历史对照记录
 
 2026-12-22。本轮结论为共用工程与三类文件的手工编辑主流程在开发环境成立。没有证据证明全部功能等价。详见[范围与部署边界](../architecture/SHARED-PACKAGES.md)。证据留在本机 .evidence/office-dual-runtime 下，文件名列于表中。
 
@@ -25,7 +45,7 @@ npm.cmd run pack:all 在 Windows 构建机完成，日志 030-pack-all-final.log
 
 Windows 未签名测试安装包 SHA-256 为 c89c8840a1868ed2154415473f7e89736dd4a2f2a96e2691a1778099638e5d7d。打包目录中 zx-office 归档的完整 SHA-256 与交付包 11b54f507a07cb6329c2c436c0f25b2629047f177c24470f6d3176570151b291 相同。宿主 10 项构建检查、离线插件安装和移除、Office 格式转换与重算通过。运行 node scripts/desktop-test.mjs --skip-key --single，通过引导、抽屉进入、合成合同、取消放弃修改、磁盘正文和新建后立即重开。另有 76 项针对性回归通过。详见 030-pilot-fixed.log、030-desktop-fixed.log、030-fixed-native.log、030-fixed-portable.log、030-fixed-regression.log。
 
-## 待验收和已知差异
+### 0.30.0 当时的待验收和差异
 
 - Web 仅单用户，一次一个活动编辑窗口。桌面原生路径、跨编辑器并行会话、对话成果卡、文件占用与外部改稿、系统另存为、模型及技能、个人模板写入、打印和崩溃恢复没有完成双端等价验证。Web 仅开放编辑所需的一组通道。不能接入真实企业文件或开放多人。
 - Web 依靠主站同源授权入口和独立 Linux 服务。未接通企业 IAM、生产网关及市场正式分发。没有在独立物理 Linux 服务器、Chrome 86、目标 Office 软件或实际内网验收。

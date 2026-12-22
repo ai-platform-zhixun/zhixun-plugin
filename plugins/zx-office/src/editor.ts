@@ -110,11 +110,17 @@ export function installZxOffice(deps: McpBridgeDeps & { open(path:string|undefin
           }
           return node.createChecked(attrs,value?schema.text(value):null)
         })
-        if(!await deps.create())throw Error('已取消新建草稿。')
+        // The browser has already allocated a blank working copy on the server.
+        const remote=origin===document.querySelector<HTMLMetaElement>('meta[name=zx-parent]')?.content
+        const blank=remote?'/office/'+new URL(location.href).searchParams.get('id'):''
+        if(remote){
+          if(data.blankPath!==blank||ctx.doc.filePath!==blank||editor.state.doc.textContent.trim())
+            throw Error('模板仅能写入刚新建的空白文档。')
+        }else if(!await deps.create())throw Error('已取消新建草稿。')
         // Let React commit the new file identity before using the live context.
         await new Promise(resolve=>setTimeout(resolve,0))
         const live=deps.getCtx()
-        if(live.editor!==editor||!live.doc||live.doc.filePath||editor.state.doc.textContent.trim()||zxDirty(live))
+        if(live.editor!==editor||!live.doc||(live.doc.filePath||'')!==blank||editor.state.doc.textContent.trim()||zxDirty(live))
           throw Error('新文档状态发生变化，请确认当前文档后重试。')
         const state=editor.state
         const transaction=state.tr.replaceWith(0,state.doc.content.size,content)

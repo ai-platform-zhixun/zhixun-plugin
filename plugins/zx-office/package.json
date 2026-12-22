@@ -1,6 +1,6 @@
 {
   "name": "zx-office",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "智询文档工作台（Word、Excel、PPT）",
   "type": "module",
   "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0-0" },
@@ -20,6 +20,7 @@
     "build": "node scripts/build.mjs",
     "pack:desktop": "node scripts/pack.mjs",
     "pack:all": "node scripts/pack-all.mjs",
+    "verify:dual": "node scripts/verify-dual.mjs",
     "verify:web": "node scripts/verify-web.mjs",
     "pack:web": "node scripts/pack-web.mjs",
     "pack:offline": "node scripts/pack.mjs",

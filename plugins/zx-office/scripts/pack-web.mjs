@@ -3,7 +3,7 @@ import {join,resolve} from 'node:path'
 import {mkdir,mkdtemp,readFile,writeFile,rm,copyFile,rename} from 'node:fs/promises'
 import {kw,requireKw} from './dev-paths.mjs'
 import {version} from './version.mjs'
-import {minutesPages} from './minutes-pages.mjs'
+import {buildClient} from './build-client.mjs'
 const {build}=requireKw('esbuild')
 const root=resolve(import.meta.dirname,'..')
 const release=join(root,'release')
@@ -25,13 +25,17 @@ try{
     dsh:{bundle:manifest.dsh.bundle,client:{platform:'web',immediately:true,inject:['@deepseek-ai/dsh-client-ui-layout']}}
   },null,2))
   await writeFile(join(pkg,'lib/index.js'),'export function apply() {}\n')
-  await build({...common,entryPoints:['src/web/client.tsx'],outfile:join(pkg,'lib/client.js'),platform:'browser',format:'cjs',
-    target:'chrome86',define:minutesPages,jsx:'automatic',external:['react','react/jsx-runtime'],loader:{'.css':'text','.png':'dataurl'},
-    banner:{js:"window.__ModuleLoader__.load({ id:'zx-office', factory(require) {const module={exports:{}};const exports=module.exports;"},
-    footer:{js:'return module.exports; } });'}})
+  await buildClient(join(pkg,'lib/client.js'),'web')
   const node={...common,platform:'node',format:'cjs',target:'node24'}
   await build({...node,entryPoints:['src/web/service.ts'],outfile:join(temp,'server.cjs'),
+    define:{'import.meta.url':'moduleURL'},banner:{js:"const moduleURL=require('node:url').pathToFileURL(__filename).href;"},
     alias:{'@office/wire':join(kw,'apps/shell/src/web/serialize.ts')}})
+  for(const file of ['open-source-review/SKILL.md','committee-minutes/SKILL.md',
+    ...['gb-t-9704-2012','layout','examples'].map(name=>'committee-minutes/references/'+name+'.md')]){
+    const dest=join(temp,'skills',file)
+    await mkdir(resolve(dest,'..'),{recursive:true})
+    await copyFile(join(root,'src/skills',file),dest)
+  }
   const blanks=join(temp,'blanks.cjs')
   await build({...node,stdin:{resolveDir:kw,contents:`
     export {buildBlankDocx as docx} from './packages/docx-engine/src/blank.ts'
@@ -42,7 +46,7 @@ try{
   const archive=(file,args)=>execFileSync('tar',['-czf',join(temp,file),'-C',temp,...args],{windowsHide:true})
   archive(web,['package'])
   await copyFile(join(root,'src/web/launch.mjs'),join(temp,'launch.mjs'))
-  archive(linux,['launch.mjs','server.cjs','blank.docx','blank.xlsx','blank.pptx','-C',runtime,'build-manifest.json','engine'])
+  archive(linux,['skills','launch.mjs','server.cjs','blank.docx','blank.xlsx','blank.pptx','-C',runtime,'build-manifest.json','engine'])
   await rename(join(temp,linux),join(release,linux))
   console.log(linux)
   await rename(join(temp,web),join(release,web))
