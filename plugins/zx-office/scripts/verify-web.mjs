@@ -414,6 +414,10 @@ try{
     }
     await after.waitForSelector('.zx-open:enabled')
     assert.equal(await after.locator('.zx-file.zx-resume').filter({hasText:'未保存'}).count(),3)
+    if(!online&&hosted){
+      const {visitHistory}=await import('../tests/workbench-history-visit.mjs')
+      await visitHistory(after,logs,'dirty')
+    }
     for(const kind of ['slides','sheets','docs']){
       await after.locator('.zx-file.zx-resume[data-kind='+kind+']').click()
       await after.waitForSelector('.zx-status fieldset:enabled')

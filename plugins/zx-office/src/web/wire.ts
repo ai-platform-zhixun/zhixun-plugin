@@ -1,3 +1,4 @@
+import type {FileChats} from './chats.ts'
 import {slideActionAllowed,streamAllowed,type Assistant} from './assistant.ts'
 import {WebSocket} from 'ws'
 import {decodeFrame,encodeFrame} from '@office/wire'
@@ -18,7 +19,7 @@ function mapValues(value:unknown,from:string,to:string):unknown {
   return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,mapValues(item,from,to)]))
 }
 
-export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,authorized:()=>boolean,publish:()=>Promise<void>,assistant?:Assistant) {
+export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,authorized:()=>boolean,publish:()=>Promise<void>,assistant?:Assistant,chats?:FileChats) {
   const virtual='/office/'+id
   let selected=false
   const writes=new Set<string|number>()
@@ -36,6 +37,15 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
       const {channel,t,args}=frame
       const save=frame.args?.[0] as {mode?:string,targetPath?:unknown}|undefined
       if(t!=='invoke' && t!=='send')return
+      if(assistant&&chats&&t==='invoke'&&kind!=='docs'&&channel.startsWith('project:')&&Array.isArray(args)&&args.length===1){
+        try{
+          const value=chats.request(kind,id,channel,args[0] as Record<string,unknown>)
+          browser.send(encodeFrame({t:'reply',id:frame.id,ok:true,value}))
+        }catch{
+          browser.send(encodeFrame({t:'reply',id:frame.id,ok:false,error:'此文件的会话不可用。'}))
+        }
+        return
+      }
       if(t==='invoke'&&kind==='docs'&&channel==='docs:zx-history'&&Array.isArray(args)){
         const request=args[0] as {op:string,file:string,hash?:string,spans?:unknown[]}
         if(request?.op==='review-turns'&&request.file===virtual&&args.length===1){

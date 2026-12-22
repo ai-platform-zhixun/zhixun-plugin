@@ -48,6 +48,14 @@ export class BrowserFiles {
     return response
   }
 
+  async history<T>(input:object,signal:AbortSignal):Promise<T>{
+    if(!this.enabled||!this.origin)throw Error('文档服务尚未就绪。')
+    const response=await fetch(this.origin+'/history',{method:'POST',credentials:'include',
+      body:JSON.stringify(input),signal,cache:'no-store',redirect:'error'})
+    if(!response.ok)throw Error('文件或会话不可用，请重新搜索。')
+    return response.json()
+  }
+
   async assistant(file:Recent|undefined,input:object){
     if(!this.enabled||!file)throw Error('当前文档服务未连接智询宿主。')
     const query=new URLSearchParams({kind:file.kind,id:file.key})

@@ -1,3 +1,4 @@
+import {visitHistory} from './workbench-history-visit.mjs'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {requireKw} from '../scripts/dev-paths.mjs'
@@ -26,6 +27,17 @@ export async function verifyMaterials({frame,shell,kind,enabled,logs}){
     const status=await shell.evaluate(url=>fetch(url,{credentials:'include'}).then(r=>r.status),url.href)
     assert.equal(status,403)
     console.log('PASS refused ungranted material pilot',kind)
+    if(kind==='docs'){
+      const hosted=new URL(frame.url()).searchParams.has('zxSessions')
+      const codes=await shell.evaluate(async origin=>{
+        const post=async(input,credentials='include')=>(await fetch(origin+'/history',{method:'POST',credentials,body:JSON.stringify(input)})).status
+        return [await post({query:'test'},'omit'),await post({key:'../../private'}),await post({query:'   '})]
+      },url.origin)
+      assert.deepEqual(codes,[401,403,403])
+      if(hosted)await visitHistory(shell,logs,'restart')
+      else assert.equal(await shell.evaluate(async origin=>(await fetch(origin+'/history',{method:'POST',credentials:'include',body:JSON.stringify({query:'test'})})).status,url.origin),403)
+      console.log('PASS unauthenticated, forged and empty history requests refused',hosted?'hosted':'standalone')
+    }
     if(kind==='slides')await verifySlideSources(frame,new URL(frame.url()).searchParams.has('zxSessions')?'web':'alone',logs)
     return
   }
@@ -192,6 +204,7 @@ export async function verifyMaterials({frame,shell,kind,enabled,logs}){
   console.log('Reconnect sequence',events.join(' '))
   assert.ok(!events.includes('disk-403'),'重连前不应请求文件状态')
   console.log('PASS reopened Word restores checked answer but not local File permission')
+  await visitHistory(shell,logs,'word')
 }
 
 export async function verifyDesktopMaterials(page,frame){

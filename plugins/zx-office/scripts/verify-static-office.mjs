@@ -30,6 +30,8 @@ export function staticOfficeFixture(state,launch){
     assert.equal(absent,403)
     state.bench.enabled=false
     try{assert.equal(await launchStatus(),403)}finally{state.bench.enabled=true}
+    const original=await page.evaluate(async url=>(await (await fetch(url,{cache:'no-store'})).json()).token,route)
+    assert.ok(original)
     if(expire)state.grants.get(id).expiresAt=Date.now()+3000
     const pending=await page.evaluate(async url=>(await (await fetch(url,{cache:'no-store'})).json()).token,route)
     assert.ok(pending)
@@ -59,10 +61,10 @@ export function staticOfficeFixture(state,launch){
     // the same absolute time. Probe Linux immediately, then test the issuer
     // at its own deadline. Explicit revocation must take effect immediately.
     if(!expire)assert.equal(await launchStatus(),403)
-    assert.deepEqual(await page.evaluate(async({editor,pending})=>{
+    assert.deepEqual(await page.evaluate(async({editor,pending,original})=>{
       const send=async(path,body)=>(await fetch(editor+path,{method:body===undefined?'GET':'POST',credentials:'include',body})).status
-      return [await send('/files'),await send('/files?blank=docs',''),await send('/exchange',pending)]
-    },{editor,pending}),[401,401,403])
+      return [await send('/files'),await send('/files?blank=docs',''),await send('/history',JSON.stringify({query:'test'})),await send('/exchange',pending),await send('/exchange',original)]
+    },{editor,pending,original}),[401,401,401,403,403])
     if(expire){
       const deadline=state.grants.get(id).expiresAt
       console.log('Issuer milliseconds to expiry after Linux denial',deadline-Date.now())

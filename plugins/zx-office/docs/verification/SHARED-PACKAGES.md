@@ -1,5 +1,30 @@
 # zx-office 双端对照记录
 
+## 0.30.11 主站历史会话回访
+
+2026-12-23，开发候选，未发布。[设计和兼容边界](../architecture/SHARED-PACKAGES.md#主站会话回访)。主站 ai-web 的 feat/office-history-web 分支 10e1ac4（验收记录 f3f7da7），基于 c9d271c。Web DSH 0.3.0-rc.2 和桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64，MCP 关闭。使用合成文件、模拟身份、模拟模型与隔离的合成会话宿主。重启回访时宿主在验收临时目录保存合成会话，测试结束后清理。文档工作台使用正式的文件索引、项目日志及 Word 会话关联。
+
+| 验收项 | 实测 | 本机证据 |
+| --- | --- | --- |
+| 共同构建 | pack:all、迁移 4 项、Windows 404 项与 Ubuntu 49 项通过。Windows 跳过的两项 Linux 特有用例在 Ubuntu 通过。5 份技能和 303 份渲染及预加载资源双端一致。与 0.30.10 对比，四组渲染及预加载资源的摘要均未变化 | 041-build-grant.log、041-unit-grant.log、041-linux-grant.log、041-migration.log |
+| 主站 | verify:dsh 25980 项、构建、577 项自动化测试和类型检查通过。主站来源变更、取消、卸载、账号实例隔离由自动化测试验证 | 041-web-build-final.log、041-web-tests-final.log、041-web-types-final.log |
+| 桌面 | 原生成果 DOCX 打开副本并保留原对话，未保存内容不能被历史替换。按回复找到 Excel 和 PPT 文件，分别恢复两轮记录 | 041-desktop-grant.log |
+| 主站侧栏 | 从可见侧栏搜索 Word 文件名、表格和演示消息正文，逐个点击，核对工作副本标识、编辑器及助手回复。Linux 重启后验证三类回访。宽 1120 的深色侧栏和宽 1366 的浅色侧栏查看长标题，单行省略且文件上下文独立显示 | 041-dual-grant.log、host-search-docs.png、host-search-sheets.png、host-search-slides.png |
+| 未保存保护 | 新建三份文件并分别输入，搜索并试图打开此前的文件。逐一提示先保存，随后逐一进入原编辑器，核对未保存数据。Word、Excel、PPT 共七份手改、工具和合并文件通过 Office 16.0 只读复验 | 041-dual-grant.log |
+| 访问控制 | 缺少凭据与撤权后请求均返回 401。伪造标识、空查询及无模型独立服务请求返回 403。自然到期后再次拒绝，无原生 deflate-raw 时独立服务仍可手工合并。冒用其他文件、失效的 Word 关联、工具输出排除和查询取消另有单测 | 041-dual-grant.log、041-standalone-grant.log、041-unit-grant.log、041-verified-grant.log |
+
+首次测试在被覆盖的主站侧栏查找输入框。确认独立主页也渲染了侧栏，改为传递同一个登记表并操作实际可见的一份。首次打开 Word 后，测试应先回 Word 工作台，再切办公首页。诊断见 041-visit 至 041-visit-f，复测见 041-visit-g、041-visit-h。首次 Ubuntu 历史测试误用了 Windows 版 esbuild，改为 Node 直接导入引擎类型化源码，原记录为 041-linux.log。新增服务接口的负向验证包含撤权、到期、未授权、跨文件和过期记录。
+
+独立服务首次到期检查失败。连接已关闭且文件、历史请求均返回 401，一张待消费票据的兑换仍返回 200，见 041-standalone.log。该次未记录两端精确时钟差。另用受控时钟复现了缩短授权后旧票据延长截止时间和延迟关闭的风险，见 041-grant-red.log。修复后，同一次访问在服务内以最早获准的截止时间为限，定时关闭或撤权立即封闭尚未消费的票据。5 项授权测试通过，见 041-grant-green.log。双端与独立服务重新打包实测，授权缩短前后各签一张未使用票据，到期和撤权后分别重新校验均返回 403。单进程的截止与撤销表不保证重启后的实时撤权。
+
+未验证真实员工账号切换、生产 Java 主站、正式 Linux 服务和 Chrome 86 实机。Web 普通聊天成果卡、复杂附件与系统级文件功能仍有差异。未在本版另发外部模型请求。归档包含构建时并行的 Word 编辑改动，该任务未随本次提交备份。整机测试版 0.30.3 和正式预装 0.21.8 不变。
+
+- zx-office-0.30.11.tgz SHA-256 7b3201f47ab7b63a372089942f8cbf5d29ce25ce98abb9b0e966bf02abca61f9
+- zx-office-0.30.11-web.tgz SHA-256 14fc1fde7a6b35817c1daf6a51e88e7a306829108df6bb94ac4a4205c63dae1b
+- zx-office-engine-0.30.11-linux-x64.tar.gz SHA-256 4f265387ffcf2d881c24d1d3a48d652976edfa23507c5312f51baed632e90d82
+- 构建输入 SHA-256 1cc506f4e3af3a7d654b005b98fa58cc4129d813dc67cc36d51966d0564587c5
+- 主面板 SHA-256 06df7d67674a3f1faff75a6a6c90fb54e31d81c52f99372bbf419e77e881aec4
+
 ## 0.30.10 旧浏览器解压能力与桌面回归
 
 2026-12-23，开发候选，未发布。Node 24.22.2，Windows x64 DSH 0.2.2-rc.5，Web c9d271c、DSH 0.3.0-rc.2，Chrome 159 连接 WSL Ubuntu x64 单用户服务。沿用隔离测试身份和合成材料，MCP 关闭。[现行设计](../architecture/SHARED-PACKAGES.md#浏览器解压兼容)。

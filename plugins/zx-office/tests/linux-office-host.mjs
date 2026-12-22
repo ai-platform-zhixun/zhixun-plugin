@@ -1,11 +1,31 @@
 import {materialProbe,slideProbe,sheetProbe} from './material-probe.mjs'
 // Isolated DSH boundary for the actual installed Web plugin. This file is never packaged.
-import {existsSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {sessionHost} from './session-host.mjs'
 import {setTimeout as sleep} from 'node:timers/promises'
 
-const {hooks,services}=sessionHost()
+const {hooks,services,agents,titles,groups}=sessionHost()
+// Mirror the host's durable session list with synthetic data only, inside
+// the verifier's per-run Linux temp directory, destroyed on exit.
+const checkpoint=process.argv[4]==='offline'&&/^\/tmp\/zx-office-verify-[a-zA-Z0-9]{8}$/.test(process.cwd())
+  ?process.cwd()+'/synthetic-host.json':null
+if(checkpoint&&existsSync(checkpoint)){
+  const saved=JSON.parse(readFileSync(checkpoint,'utf8'))
+  for(const {sessionId,workspaceId,log,title} of saved){
+    await services.sessionController.create({sessionId,workspaceId})
+    agents.get(sessionId).session.deriveMessages().push(...log)
+    if(title)titles.set(sessionId,title)
+  }
+  console.log('PASS restored synthetic host session count',saved.length)
+}
+function saveHost(){
+  if(!checkpoint)return
+  const saved=Object.entries(groups).flatMap(([workspaceId,group])=>group.sessionIds.map(sessionId=>({
+    workspaceId,sessionId,log:agents.get(sessionId).session.deriveMessages(),title:titles.get(sessionId)
+  })))
+  writeFileSync(checkpoint,JSON.stringify(saved),{mode:0o600})
+}
 const preferred={provider:'offline',model:'alpha'}
 services.agentDefaultModel={currentSelection:()=>preferred}
 services.workspaceRegistry.create=async()=>({id:'finance'})
@@ -60,4 +80,4 @@ const {apply}=await import(pathToFileURL(process.argv[2]))
 let stop
 await apply({get:key=>services[key],on:(name,fn)=>{hooks[name]=fn},effect:fn=>{stop=fn()}},registry?.config)
 if(!stop)throw Error('未注册宿主生命周期')
-process.once('SIGTERM',async()=>{await stop();await registry?.close();await dispose?.();console.log('PASS Linux host disposal')})
+process.once('SIGTERM',async()=>{saveHost();await stop();await registry?.close();await dispose?.();console.log('PASS Linux host disposal')})

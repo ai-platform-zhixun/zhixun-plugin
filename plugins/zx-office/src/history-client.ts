@@ -29,7 +29,7 @@ export function connectHistory(service:HistoryService,views:Record<Kind,OfficeVi
     setBusy(true)
     try{
       const target=await request<Target>({op:'historyOpen',key,active:await active()},lifetime.signal)
-      const {kind,path,doc,session}=target
+      const {kind,path}=target
       const editor=views[kind]
       const same=editor.hasSession&&pathId(editor.state.path)===pathId(path)
       if(!path&&!same)throw Error('未保存的文件已关闭，无法恢复该会话。')
@@ -47,24 +47,7 @@ export function connectHistory(service:HistoryService,views:Record<Kind,OfficeVi
       // A workbook may need a visible grid to finish mounting. The native engine restores its own model context.
       if(kind==='sheets')show(kind)
       await editor.ensure()
-      await editor.request('show-chat')
-      const deadline=Date.now()+15000
-      do{
-        lifetime.signal.throwIfAborted()
-        if(pathId(editor.state.path)===pathId(path)){
-          if(kind==='docs'){
-            if(await editor.request<boolean>('resume-chat',{doc,session})){show(kind);return}
-          }else{
-            const actual=await editor.request<Chat|null>('chat-id')
-            if(actual&&actual.projectId===target.projectId&&actual.chatId===target.chatId){
-              if(kind!=='sheets')show(kind)
-              return
-            }
-          }
-        }
-        await delay()
-      }while(Date.now()<deadline)
-      throw Error('文件与会话未能匹配，请重新搜索。')
+      await restoreChat(editor,target,lifetime.signal,show)
     }finally{setBusy(false)}
   }
   const search:WorkbenchHistory['search']=async(query,signal,limit)=>
@@ -90,4 +73,26 @@ export function connectHistory(service:HistoryService,views:Record<Kind,OfficeVi
     created(id:string){revision++;publish(new Set([...hidden,id]));void refresh()},
     close(){lifetime.abort();dispose?.()},
   }
+}
+
+export async function restoreChat(editor:OfficeView,target:Target,signal:AbortSignal,show:(kind:Kind)=>void){
+  const {kind,path,doc,session}=target
+  await editor.request('show-chat')
+  const deadline=Date.now()+15000
+  do{
+    if(signal.aborted)throw Error('工作台会话已关闭。')
+    if(pathId(editor.state.path)===pathId(path)){
+      if(kind==='docs'){
+        if(await editor.request<boolean>('resume-chat',{doc,session})){show(kind);return}
+      }else{
+        const actual=await editor.request<Chat|null>('chat-id')
+        if(actual&&actual.projectId===target.projectId&&actual.chatId===target.chatId){
+          if(kind!=='sheets')show(kind)
+          return
+        }
+      }
+    }
+    await delay()
+  }while(Date.now()<deadline)
+  throw Error('文件与会话未能匹配，请重新搜索。')
 }

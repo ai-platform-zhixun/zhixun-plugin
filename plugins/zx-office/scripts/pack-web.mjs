@@ -29,7 +29,7 @@ try{
   const node={...common,platform:'node',format:'cjs',target:'node24'}
   await build({...node,entryPoints:['src/web/service.ts'],outfile:join(temp,'server.cjs'),
     define:{'import.meta.url':'moduleURL'},banner:{js:"const moduleURL=require('node:url').pathToFileURL(__filename).href;"},
-    alias:{'@office/wire':join(kw,'apps/shell/src/web/serialize.ts')}})
+    alias:{'@genoffice/project-store':join(kw,'packages/project-store/src/index.ts'),'@office/wire':join(kw,'apps/shell/src/web/serialize.ts')}})
   for(const file of ['open-source-review/SKILL.md','committee-minutes/SKILL.md',
     ...['gb-t-9704-2012','layout','examples'].map(name=>'committee-minutes/references/'+name+'.md')]){
     const dest=join(temp,'skills',file)

@@ -15,6 +15,13 @@ export function grants(key:string,host:string,editor:string){
   // only on future timestamps, never after the signed expiration.
   const maxFuture=30000+5000
   const used=new Map<string,number>(),revoked=new Map<string,number>()
+  // A launch ticket can outlive a visit whose deadline was shortened.
+  // Remember the bound even if a timer fires before the wall clock catches up.
+  const deadlines=new Map<string,number>()
+  function endVisit(id:string){
+    deadlines.delete(id)
+    revoked.set(id,Date.now()+maxFuture)
+  }
   function checked(token:string,action:'open'|'release'){
     const parts=token.split('.')
     if(parts.shift()!==action||parts.length!==(action==='open'?5:4))return
@@ -29,20 +36,25 @@ export function grants(key:string,host:string,editor:string){
     const expected=createHmac('sha256',key).update(host+'|'+editor+'|'+data).digest()
     if(!timingSafeEqual(expected,Buffer.from(mac,'hex')))return
     for(const entries of [used,revoked])for(const [id,time] of entries)if(time<=now)entries.delete(id)
+    for(const [id,time] of deadlines)if(time+maxFuture<=now)deadlines.delete(id)
     return {accessId,expiresAt,deadline,nonce}
   }
   return {
+    endVisit,
     exchange(token:string){
       const grant=checked(token,'open')
       if(!grant||used.has(grant.nonce)||revoked.has(grant.accessId))return false
+      const expiresAt=Math.min(grant.expiresAt,deadlines.get(grant.accessId)??Infinity)
+      if(expiresAt<=Date.now())return false
+      deadlines.set(grant.accessId,expiresAt)
       used.set(grant.nonce,grant.deadline)
-      return {accessId:grant.accessId,expiresAt:grant.expiresAt}
+      return {accessId:grant.accessId,expiresAt}
     },
     revoke(token:string){
       const grant=checked(token,'release')
       if(!grant)return false
       // The main site has stopped issuing tickets. Block every unspent ticket.
-      revoked.set(grant.accessId,Date.now()+maxFuture)
+      endVisit(grant.accessId)
       return grant.accessId
     }
   }

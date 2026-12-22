@@ -1,3 +1,4 @@
+import {restoreChat,type HistoryService} from './history-client'
 import {confirmedSave} from './web/save-state'
 import { officeRequest, wordClient, type WordClient } from './word-client'
 import { officeAddress, recentFiles } from './office-start'
@@ -296,6 +297,49 @@ export function apply(ctx: Context) {
       window.removeEventListener('zx-office:current',publish)
     }
   },'文档工作台快捷入口')
+  if(browser)ctx.effect(()=>{
+    const host=(window as Window & {__ZHIXUN_WORKBENCH__?:Partial<HistoryService>}).__ZHIXUN_WORKBENCH__
+    const lifetime=new AbortController()
+    const show=(kind:Kind)=>{
+      if(lifetime.signal.aborted)return
+      selected=kind
+      page=kind
+      publish()
+      navigation.dispatchEvent(new Event('change'))
+    }
+    const remove=host?.registerWorkbenchHistory?.({
+      sessionIds:new Set<string>(),
+      search:(query,signal,limit)=>browser.enabled?browser.history({query,limit},signal):Promise.resolve([]),
+      async open(key){
+        if(running)throw Error('正在打开文件，请稍后再试。')
+        running=true
+        navigation.dispatchEvent(new Event('change'))
+        try{
+          const result=await browser.history<{file:Recent;session?:string;doc?:string;chatId?:string;projectId?:string}>({key},lifetime.signal)
+          if(lifetime.signal.aborted)return
+          const {file}=result,editor=views[file.kind]
+          const same=editor.hasSession&&editor.file?.key===file.key&&!editor.problem
+          if(editor.state.writing||editor.loading)throw Error('请等待当前操作完成。')
+          if(!same&&editor.state.dirty)throw Error('请先保存当前文件，再打开其他会话。')
+          if(!same){
+            editor.file=file
+            editor.state={name:file.name,ready:false,dirty:false}
+            editor.hasSession=true
+            await editor.start()
+          }
+          if(lifetime.signal.aborted)return
+          show(file.kind)
+          await editor.ensure()
+          if(lifetime.signal.aborted||editor.file?.key!==file.key)return
+          await restoreChat(editor,{...result,kind:file.kind,path:'/office/'+file.key},lifetime.signal,show)
+        }finally{
+          running=false
+          navigation.dispatchEvent(new Event('change'))
+        }
+      }
+    })
+    return ()=>{lifetime.abort();remove?.()}
+  },'文档工作台历史')
   if(!browser&&typeof ctx.get==='function')ctx.effect(()=>{
     const words=wordClient(ctx,views,kind=>{
       selected=kind
@@ -423,7 +467,7 @@ export function apply(ctx: Context) {
               throw err
             }
             if(prompt&&!await editor.request<boolean>('compose',{key:prompt}))throw Error('助手未就绪，请从继续编辑进入。')
-            if(personal)await editor.request('draft',{blankPath:'/office/'+row.key,text:template.text,tone:template.tone})
+            if(personal&&template)await editor.request('draft',{blankPath:'/office/'+row.key,text:template.text,tone:template.tone})
             return
           }
           opening=true

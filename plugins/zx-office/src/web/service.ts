@@ -1,3 +1,5 @@
+import {ProjectStore} from '@genoffice/project-store'
+import {FileChats} from './chats.ts'
 import {createServer} from 'node:https'
 import type {IncomingMessage,ServerResponse} from 'node:http'
 import {randomBytes,randomUUID} from 'node:crypto'
@@ -91,6 +93,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
   }
   const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
   const controller=new AbortController()
+  const chats=context?new FileChats(root,new ProjectStore(root)):undefined
   const assistant=context?await startAssistant(context,root):undefined
   const evidence=materialAllowed(!!assistant,process.env.ZX_WORD_EVIDENCE)
   const engine=await startLinuxOffice(join(root,'profile'),parent,assistant?.bridge??{port:0},controller.signal,
@@ -99,12 +102,13 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
   const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
   let session='',expires=0,accessId=''
   let expiry:ReturnType<typeof setTimeout>|undefined
-  const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)
+  const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)===true
   const active=new Map<Kind,{socket:WebSocket;id:string;signal:AbortSignal;edit:ReturnType<typeof workingFile>}>()
   const cleanup=new Set<Promise<void>>()
   const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
   function invalidate(){
     clearTimeout(expiry)
+    if(accessId)verify.endVisit(accessId)
     session=''
     accessId=''
     expires=0
@@ -157,6 +161,17 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       return json(await recent())
     }
     if(!valid(req))return fail(401)
+    if(req.method==='POST'&&pathname==='/history'){
+      if(!assistant||!chats)return fail(403)
+      const cancel=new AbortController()
+      res.once('close',()=>cancel.abort())
+      try{
+        const input=JSON.parse((await body(req,2048)).toString())
+        if(!authorized())return fail(401)
+        const signal=AbortSignal.any([cancel.signal,controller.signal,AbortSignal.timeout(10000)])
+        return json(await assistant.history(chats,await recent(),input,signal))
+      }catch{return fail(403)}
+    }
     if(req.method==='POST'&&pathname==='/assistant'){
       const kind=q.get('kind') as Kind
       const id=target('/'+kind+'/',q.get('id'))
@@ -299,7 +314,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
         if(!authorized())return browser.terminate()
         const upstream=new WebSocket('ws://'+internal.host+url.pathname+'?path='+encodeURIComponent(file.path),
           {origin:internal.origin,headers:{cookie},handshakeTimeout:10000})
-        connect(browser,upstream,kind,file.path,id,authorized,file.publish,assistant)
+        connect(browser,upstream,kind,file.path,id,authorized,file.publish,assistant,chats)
       }).catch(()=>browser.terminate())
     })
   })

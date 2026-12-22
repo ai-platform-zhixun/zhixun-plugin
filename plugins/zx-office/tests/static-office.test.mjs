@@ -62,3 +62,32 @@ test('a small clock offset permits fresh tickets but never revives expired visit
   assert.equal(later.exchange(token),false)
   assert.equal(later.revoke(release),false)
 })
+
+test('a shortened or closed visit cannot be reopened by a pending ticket even if the Linux wall clock lags',t=>{
+  const now=Date.now()
+  const clock=t.mock.method(Date,'now',()=>now)
+  const verify=grants(key,parent,editor)
+  const ticket=principal=>JSON.parse(launch(principal).data).token
+  const earlier=ticket(access),unused=ticket(access)
+  const short={...access,expiresAt:now+3000}
+  const pending=ticket(short)
+  assert.deepEqual(verify.exchange(ticket(short)),{accessId,expiresAt:short.expiresAt})
+  assert.deepEqual(verify.exchange(earlier),{accessId,expiresAt:short.expiresAt})
+  clock.mock.mockImplementation(()=>now+2970)
+  verify.endVisit(accessId)
+  assert.equal(verify.exchange(pending),false)
+  assert.equal(verify.exchange(unused),false)
+  const next=randomUUID()
+  assert.equal(verify.exchange(JSON.parse(launch({...access,accessId:next},next).data).token).accessId,next)
+})
+
+test('a delayed timer cannot leave an earlier long ticket active past a shortened visit',t=>{
+  const now=Date.now()
+  const clock=t.mock.method(Date,'now',()=>now)
+  const verify=grants(key,parent,editor)
+  const pending=JSON.parse(launch().data).token
+  const short=JSON.parse(launch({...access,expiresAt:now+3000}).data).token
+  assert.equal(verify.exchange(short).expiresAt,now+3000)
+  clock.mock.mockImplementation(()=>now+3001)
+  assert.equal(verify.exchange(pending),false)
+})

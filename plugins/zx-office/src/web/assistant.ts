@@ -1,3 +1,4 @@
+import {lookup,type FileChats} from './chats.ts'
 import {mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {startModelBridge,type ModelHost} from '../model.ts'
@@ -40,6 +41,18 @@ export async function startAssistant(host:AssistantHost,root:string){
   const workspace=async()=>host.get('workspaceRegistry').create(folder,'文档工作区')
   return {
     bridge,
+    async history(chats:FileChats,rows:Parameters<typeof lookup>[1],input:Record<string,unknown>,signal:AbortSignal){
+      const active=AbortSignal.any([signal,lifetime.signal])
+      const {id}=await workspace()
+      const sessions=await host.get('sessionController').list({},active)
+      const links=words.ownedDocuments(id)
+      const owned=sessions.items.flatMap(item=>{
+        const scope=links.get(item.sessionId)
+        return scope?.workspace===id?[{doc:scope.doc,session:item.sessionId,
+          title:item.projections?.values.title||'未命名会话',updated:item.updatedAt??0}]:[]
+      })
+      return lookup(chats,rows,owned,input,active)
+    },
     run(file:string){return job?.file===file?job.run:undefined},
     async request(kind:Kind,file:string,input:Record<string,unknown>,signal:AbortSignal){
       const active=AbortSignal.any([signal,lifetime.signal])

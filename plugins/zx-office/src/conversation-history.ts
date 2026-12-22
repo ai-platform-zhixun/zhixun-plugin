@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { basename, join, normalize } from 'node:path'
-import { createInterface } from 'node:readline'
+import { match } from './history-match.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { grantHistory } from './catalog.ts'
 import type { WordHost, WordSessions } from './word-sessions.ts'
@@ -58,27 +58,6 @@ async function chats(profile:string,active:unknown){
     if(safeId(id)&&id.startsWith('unsaved-'))add(kind,'','default',id)
   }
   return files
-}
-
-/** Only visible message text participates. Ignore tool payloads, selection metadata and attachment paths. */
-async function match(file:ChatFile,query:string,signal:AbortSignal):Promise<Hit|undefined>{
-  const label=file.kind==='sheets'?'Excel':'PPT'
-  const context=label+' · '+(file.path?basename(file.path):'未保存')
-  let title='',found=context.toLowerCase().includes(query)
-  const input=createReadStream(file.log,{encoding:'utf8',signal})
-  const lines=createInterface({input,crlfDelay:Infinity})
-  try{
-    for await(const line of lines){
-      let item
-      try{item=JSON.parse(line)}catch{continue}
-      if(!['user','assistant'].includes(item?.role)||typeof item.text!=='string')continue
-      if(!title&&item.role==='user')title=item.text.trim().replace(/\s+/g,' ').slice(0,80)
-      if(!found&&item.text.toLowerCase().includes(query))found=true
-      if(found&&title)return {title,context,key:file.key,updated:(await lstat(file.log)).mtimeMs}
-    }
-  }catch(error){
-    if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error
-  }finally{lines.close();input.destroy()}
 }
 
 async function checkFile(path:string,signal:AbortSignal,word?:{identity:string;hash:string}){
