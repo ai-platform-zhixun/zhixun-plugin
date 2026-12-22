@@ -1,11 +1,5 @@
-import {desktopFile} from "./dev-paths.mjs"
 /** Offline composition of the real Word session endpoint, AgentLoop and editor. */
-import { Context } from '@deepseek-ai/cordis'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId } from '@deepseek-ai/dsh-session'
-const { MockAdapter, textResponse }=await import(desktopFile('packages/core/agent-loop/tests/mock-adapter.ts').href)
+import {Context,AgentLoop,mountAgentLoopTestDependencies,createUserMessage,SessionId,MockAdapter,textResponse} from './desktop-agent.mjs'
 import { apply } from '../src/index.ts'
 import { randomUUID } from 'node:crypto'
 import { join,dirname } from 'node:path'

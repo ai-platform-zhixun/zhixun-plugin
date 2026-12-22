@@ -24,7 +24,7 @@ try{
     engines:{dsh:'0.3.0-rc.2'},peerDependencies:{react:'18.3.1'},
     dsh:{bundle:manifest.dsh.bundle,client:{platform:'web',immediately:true,inject:['@deepseek-ai/dsh-client-ui-layout']}}
   },null,2))
-  await writeFile(join(pkg,'lib/index.js'),'export function apply() {}\n')
+  await copyFile(join(root,'src/web/host.mjs'),join(pkg,'lib/index.js'))
   await buildClient(join(pkg,'lib/client.js'),'web')
   const node={...common,platform:'node',format:'cjs',target:'node24'}
   await build({...node,entryPoints:['src/web/service.ts'],outfile:join(temp,'server.cjs'),

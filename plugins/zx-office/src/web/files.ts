@@ -11,6 +11,7 @@ export function browserStyles(css:string){
 
 export class BrowserFiles {
   private origin=''
+  enabled=false
   private pending?:Promise<Recent[]>
 
   list(){
@@ -25,7 +26,9 @@ export class BrowserFiles {
     const url=new URL(editor)
     if(url.protocol!=='https:'||url.origin!==editor||url.hostname===location.hostname)throw Error('文档服务地址无效。')
     this.origin=editor
-    return (await this.call('/exchange',token)).json()
+    const response=await this.call('/exchange',token)
+    this.enabled=response.headers.get('X-ZX-Assistant')==='enabled'
+    return response.json()
   }
 
   private async call(path:string,body?:BodyInit){
@@ -35,6 +38,16 @@ export class BrowserFiles {
     return response
   }
 
+  async assistant(file:Recent|undefined,input:object){
+    if(!this.enabled||!file)throw Error('当前文档服务未连接智询宿主。')
+    const query=new URLSearchParams({kind:file.kind,id:file.key})
+    const response=await fetch(this.origin+'/assistant?'+query,{
+      method:'POST',credentials:'include',body:JSON.stringify(input),cache:'no-store'
+    })
+    if(!response.ok)throw Error('模型或会话不可用，请核对当前文件和宿主授权。')
+    return (await response.json()).value
+  }
+
   async skills(kind:Kind,args:object){
     return this.call('/skills',JSON.stringify({...args,kind}))
   }
@@ -42,6 +55,7 @@ export class BrowserFiles {
   url(row:Recent){
     const url=new URL('/'+row.kind+'/',this.origin)
     url.searchParams.set('id',row.key)
+    if(this.enabled)url.searchParams.set('zxSessions','1')
     url.searchParams.set('zxHost',location.origin)
     return url
   }

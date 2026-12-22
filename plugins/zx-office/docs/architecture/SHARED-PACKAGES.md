@@ -1,4 +1,4 @@
-# zx-office 0.30.1 共用工程与单用户验收
+# zx-office 0.30.2 共用工程与单用户验收
 
 2026-12-22 开发候选。原双环境 PRD 的生产隔离、模型授权、版本回执及内网验收要求继续有效。本轮先让一个员工用浏览器在 Linux 上完成三类文件手工编辑，并保持 Windows 桌面开发路径。正式预装仍为 0.21.8。禁止把开发服务开放给多名员工或用于真实企业材料。
 
@@ -18,7 +18,7 @@
 
 - 员工使用层共用 src/home.tsx、src/sheets.tsx 的 FilePanel、src/client.tsx 的 OfficeView、主题、模板浏览和编辑器。两包由 scripts/build-client.mjs 构建唯一入口 src/client.tsx。选择同一个面板并仅在模块包装中声明平台，归档检查逐字节比较面板代码。放弃两套独立面板，避免工作台导航、继续编辑和未保存保护各自演变。src/web/files.ts 负责授权和浏览器文件传输。桌面继续走 DSH 本地 Host。桌面 Word 最近文件始终交给编辑器按当前打开文件判定，宿主最近一次状态仅用于展示。保留一个插件标识和一个版本号，两个同名包按宿主分发，不能混装。
 - 专业业务层由 scripts/engine.mjs 构建同一 GenOffice-KW 渲染器。Windows 使用原生文件和 PE 辅助程序。Linux 用 scripts/build-linux.mjs 配对 x64 ELF、Xvfb 和 Electron 的 web-only 模式。仅服务进程访问内部端口及引擎令牌。浏览器无需安装 Electron。
-- 智能执行层保留桌面原有能力。Web 复用内置技能，尚未接入正式模型、员工技能库、附件和历史会话服务。MCP 关闭。不能把模拟身份当成企业模型授权。
+- 智能执行层保留桌面原有能力。Web 复用内置技能。托管启动可连接宿主模型和 Word 会话，未连接时仅可手动编辑。真实企业模型、员工技能库、外部聊天附件和全局历史仍待联调。MCP 关闭。不能把模拟身份当成企业模型授权。
 - 企业治理层由主站校验主体和工作台权限，src/web/launch.mjs 发放 30 秒单次授权。src/web/access.ts 校验来源、签名、有效期和重放。src/web/service.ts 只监听回环，使用 HttpOnly、Secure、SameSite=Strict 会话。src/web/wire.ts 限制通道及文件标识。每个实例仅绑定一名测试用户，每种编辑器最多一个活动连接，重复连接不得抢占。没有多租户、配额、杀毒、审计、跨进程锁、正式网关撤权或企业备份保证。
 
 原方案中的服务端网关原型未承担本次实际编辑器流量。此次把 Linux 配套服务随公共工程构建，避免让 Windows 安装包依赖服务器。正式上线前仍需与智询的身份、网关和实例生命周期集成。
@@ -43,14 +43,14 @@ npm.cmd run verify:dual
 
 | release 下的交付物 | 使用位置 |
 | --- | --- |
-| zx-office-0.30.1.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
-| zx-office-0.30.1-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
-| zx-office-engine-0.30.1-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
-| zx-office-0.30.1-comparison.json | 整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
+| zx-office-0.30.2.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
+| zx-office-0.30.2-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
+| zx-office-engine-0.30.2-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
+| zx-office-0.30.2-comparison.json | 整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
 
 ## Linux 接入边界
 
-引擎与主站使用同站不同域名、可信 TLS，反向代理需透传 Host、Origin、Cookie 及 WebSocket 升级。用独立低权限用户在隔离环境解压服务包，赋予 engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar 执行权限。服务目录用 node server.cjs 启动。配置如下。
+引擎与主站使用同站不同域名、可信 TLS，反向代理需透传 Host、Origin、Cookie 及 WebSocket 升级。用独立低权限用户在隔离环境解压服务包，赋予 engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar 执行权限。只需手工编辑时，在服务目录用 node server.cjs 启动。需要模型和会话时按下方托管模式启动。配置如下。
 
 | 变量 | 约定 |
 | --- | --- |
@@ -58,6 +58,7 @@ npm.cmd run verify:dual
 | ZX_OFFICE_TLS_KEY、ZX_OFFICE_TLS_CERT | Linux 私钥、证书文件绝对路径 |
 | ZX_OFFICE_KEY | 与授权端共用的服务端随机密钥，至少 32 字符，每次实例启动重新配对，禁止传给浏览器 |
 | ZX_OFFICE_DATA | 单用户私有持久目录，原件与工作副本分开保存。不得放在程序解压目录或对外静态目录 |
+| ZX_OFFICE_LINUX_BUNDLE | 仅在托管模式为专属 Linux DSH Node 进程设置。指向同版本引擎包解压目录，包含 server.cjs 和 build-manifest.json。只允许管理员更改该目录，禁止放在可上传文件的位置 |
 | ZX_OFFICE_LINUX_ELECTRON、ZX_OFFICE_PORT | Linux Electron 绝对路径和内部 HTTPS 端口，默认 9443 |
 
 主站须接入同源 POST /zx-office/launch。配套 launch.mjs 的 createLauncher 需要 parent、editor、subject、key。调用返回的处理器时，第三个参数的 subject、officeEnabled 来自主站服务端的已授权会话。生产主站此路由尚未接入。开发验收脚本用隔离身份提供此路由。Web 包单独安装不会自行启动 Linux 服务。
@@ -75,3 +76,20 @@ npm.cmd run verify:dual
 整轮回归以 pack:all 留下的比较报告为准。verify:dual 在运行前后重新解包核对，同版本单端重打导致的摘要变化必须失败，重新执行双包构建才能建立新基线。仅在归档验证成功的前提下启动桌面离线包及 Web 真实编辑用例。
 
 离线安装测试在独立临时目录从本地 Web 归档安装，按包导出的 zx-office/client 提供主面板。双端按各自 DSH 源码的兼容性函数测试正向和反向匹配，禁止使用豁免。此检查不替代企业市场上传、分发与权限变更验收。
+
+## 0.30.2 的单人宿主接入设计
+
+原 Web 宿主空入口由可选的 Linux DSH 生命周期适配器替代。使用管理员指定的本地配套引擎目录，在单员工 DSH Node 进程中启动服务，直接使用 DSH context。沿用主站授权、会话 Cookie 和编辑器通道白名单。比另配模型密钥或由浏览器调用厂商接口更符合宿主权限边界。WordSessions 和 startModelBridge 与桌面共用，编辑器保留同一选择菜单。Linux 文件 ID 绑定文档，服务端检查活动连接和工作区，再调用共享会话代码。显式独立进程启动仍只提供手工编辑，不能与托管模式争用同一端口或目录。本期不做多账号复用。
+
+### 单员工托管部署
+
+1. 沿用上文的 TLS、回环反代、专属身份和主站授权。每个 DSH 实例及其数据目录只绑定一个授权主体，不得共用主站密钥和用户目录。Linux 服务包中含可执行文件，须先比对 comparison.json 的 SHA-256。切换版本时停止旧服务，保留数据目录。
+2. 配置专属 DSH Node 进程的 ZX_OFFICE_LINUX_BUNDLE，插件从该目录校验配套版本后启动。Web 0.3 从 modelController.catalog() 读取模型，桌面 0.2 沿用 sessionController.modelCatalog()。托管模式需要 llm、agentDefaultModel、modelController、sessionController、workspaceRegistry 和 sessions。注册失败时停止启动，核对版本与权限。不要同时运行独立 server.cjs。退出或卸载时关闭编辑连接、模型桥和引擎。若不提供托管配置，仍可使用原手工服务，模型请求会被拒绝。
+3. 用户先取得主站签发的授权，再通过 HTTPS 交换会话。服务器用 X-ZX-Assistant 的 enabled 或 disabled 告知父页面助手是否可用，编辑器不接触密钥。父页面 POST /assistant 必须匹配允许的来源、有时限的会话以及活动编辑器与文件 ID。Word 按工作副本 ID 找回文档会话，工作区由服务器创建。原件另传产生新 ID。模型目录和流请求均使用宿主服务，切换限于当前编辑器或会话，未接入对话成果卡和全局搜索。
+4. 验证命令 npm.cmd run verify:dual 默认加载已安装的 Web 插件宿主入口和隔离的 DSH 测试服务。使用 npm.cmd run verify:web -- --standalone 复验独立进程。测试适配器仅在 tests 下，不能用于实际部署。企业账号与真实模型须在授权环境单独验收。
+
+### 对照方法与通过条件
+
+- verify:dual 从 Web 与桌面归档分别加载面板。浏览器通过 DSH Web 主站测试页面运行，桌面在 Electron 中使用桌面 DSH 基础样式和测试插槽。对齐外部视口和实际工作区宽度，避免将侧栏宽度计入文档区域。分别比较深色和浅色下首页可见的按钮、搜索框与空状态。名称、文字、启用状态、导航选中、前景色、背景和字号须相同，位置或尺寸偏差超过 2 个 CSS 像素时失败。截图像素差另记，不据此推断所有页面视觉相同。
+- 在 Office 已安装且其他 Office 会话已退出的 Windows 构建机运行 npm.cmd run verify:dual -- --office。仅复验办公应用时使用 npm.cmd run verify:web -- --office。验收脚本只打开本轮浏览器下载的合成文件。宏禁用、只读、不保存，正文、计算结果或备注不符合预期，或文件摘要变化即失败。检测到已打开的 Office 进程时停止该项，避免影响员工文件。
+- 验收脚本每次重启 Linux 实例后，先从 Windows 校验端口和本轮测试证书，再由浏览器申请短时授权。若转发端口未就绪，最多等待 15 秒，证书不符则立即失败。此为测试环境就绪检查，生产反向代理需独立检查可用性。

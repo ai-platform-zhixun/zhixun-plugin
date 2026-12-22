@@ -1,4 +1,9 @@
+import {measureHome} from './compare-home.mjs'
+import {verifyWrite} from './verify-web-write.mjs'
+import {verifyAssistant} from './verify-web-assistant.mjs'
 import assert from 'node:assert/strict'
+import {connect as tlsConnect} from 'node:tls'
+import {setTimeout as delay} from 'node:timers/promises'
 import {createServer} from 'node:https'
 import {request} from 'node:http'
 import {once} from 'node:events'
@@ -13,6 +18,8 @@ import {version} from './version.mjs'
 import {requireKw} from './dev-paths.mjs'
 const root=resolve(import.meta.dirname,'..'),web=resolve(root,'../../../zhixun-web/zhixun')
 const archives=process.env.ZX_OFFICE_TEST_ARCHIVES||join(root,'release')
+const office=process.argv.includes('--office')
+if(office&&(process.env.ZX_KIND||process.platform!=='win32'))throw Error('需要 Windows 和三个完整编辑器用例')
 const logs=join(root,'.evidence/office-dual-runtime')
 await mkdir(logs,{recursive:true})
 const temp=await mkdtemp(join(logs,'verify-'))
@@ -65,6 +72,16 @@ try{
   await once(server,'listening')
   host='https://app.example.test:'+server.address().port
   launch=createLauncher({parent:host,editor,key:secret,subject:'fixture'})
+  const hosted=!process.argv.includes('--standalone')
+  const models=join(temp,'models.mjs')
+  if(hosted){
+    const boundary=join(root,'tests/web-model-boundary.mjs')
+    await requireKw('esbuild').build({
+      entryPoints:[resolve(web,'../dsh/packages/api/settings-controller/src/models.ts')],outfile:models,
+      bundle:true,platform:'node',format:'esm',target:'node24',tsconfigRaw:{compilerOptions:{experimentalDecorators:true}},
+      alias:Object.fromEntries(['brand','typert-protocol','credentials'].map(name=>['@deepseek-ai/dsh-'+name,boundary]))
+    })
+  }
   const env={ZX_OFFICE_PARENT:host,ZX_OFFICE_EDITOR:editor,ZX_OFFICE_PORT:String(port),ZX_OFFICE_KEY:secret,
     ZX_OFFICE_TLS_KEY:linux(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:linux(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
   child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
@@ -76,7 +93,11 @@ try{
     tar -xzf "$1"
     chmod +x engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar
     while true; do
-      node server.cjs </dev/null &
+      if [[ "$2" == "hosted" ]]; then
+        node "$3" "$4" "$5" </dev/null &
+      else
+        node server.cjs </dev/null &
+      fi
       pid=$!
       mode=stop
       read -r mode || true
@@ -84,7 +105,8 @@ try{
       wait "$pid" || true
       [[ "$mode" == "restart" ]] || break
     done
-  `,'zx-test',linux(join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz'))],{windowsHide:true,
+  `,'zx-test',linux(join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')),
+    hosted?'hosted':'standalone',linux(join(root,'tests/linux-office-host.mjs')),linux(installed.resolve('zx-office')),linux(models)],{windowsHide:true,
     env:{...process.env,...env,WSLENV:[process.env.WSLENV,...Object.keys(env)].filter(Boolean).join(':')}})
   const channels=new Set()
   child.stderr.on('data',data=>{if(!data.includes(0))console.warn(data.toString().slice(-420))})
@@ -97,6 +119,25 @@ try{
     })
   })
   const cert=new X509Certificate(await readFile(join(temp,'cert.pem')))
+  // A fresh WSL listener can announce readiness before the Windows forwarder binds.
+  // Verify the same TLS endpoint as Chrome before requesting a one-time grant.
+  const waitForForwarder=async()=>{
+    const deadline=Date.now()+15000
+    const ca=cert.toString()
+    for(;;){
+      const socket=tlsConnect({host:'127.0.0.1',port,servername:new URL(editor).hostname,ca})
+      try{
+        await once(socket,'secureConnect',{signal:AbortSignal.timeout(2000)})
+        assert.equal(socket.getPeerCertificate().fingerprint256,cert.fingerprint256)
+        return
+      }catch(error){
+        if(Date.now()>=deadline||!['ECONNREFUSED','ECONNRESET','ABORT_ERR'].includes(error.code))throw error
+        console.log('Waiting for WSL TLS forwarder',error.code)
+      }finally{socket.destroy()}
+      await delay(150)
+    }
+  }
+  await waitForForwarder()
   const fingerprint=createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64')
   browser=await requireKw('playwright').chromium.launch({executablePath:process.env.ZX_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe',
     args:['--ignore-certificate-errors-spki-list='+fingerprint,'--no-proxy-server','--host-resolver-rules=MAP *.example.test 127.0.0.1']})
@@ -105,6 +146,22 @@ try{
   await context.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true;if(window===parent)sessionStorage.setItem('zhixun.token','fixture')})
   page=await context.newPage()
   page.setDefaultTimeout(9500)
+  const rejected=[]
+  page.on('response',response=>{
+    const url=new URL(response.url())
+    if(url.pathname!=='/assistant'||url.searchParams.has('probe'))return
+    const input=JSON.parse(response.request().postData()||'{}')
+    const event=[url.searchParams.get('kind'),String(input.op),response.status()]
+    if(process.env.ZX_ASSISTANT_TRACE)console.log('assistant',...event)
+    if(!response.ok())rejected.push(event)
+  })
+  if(process.env.ZX_ASSISTANT_TRACE)page.on('websocket',socket=>{
+    const path=new URL(socket.url()).pathname
+    if(!['/docs/','/sheets/','/slides/'].includes(path))return
+    console.log('opening socket',path)
+    socket.once('framereceived',()=>console.log('connected',path))
+    socket.on('close',()=>console.log('closed',path))
+  })
   page.on('pageerror',e=>console.warn('page',e.message.slice(0,155)))
   page.on('response',r=>{if(r.status()>=400)console.warn('http',r.status(),new URL(r.url()).pathname)})
   page.on('requestfailed',r=>console.warn('net',new URL(r.url()).pathname,r.failure().errorText))
@@ -114,11 +171,19 @@ try{
   await shell.waitForSelector('.zx-open:enabled')
   console.log('DSH HOME')
   await shell.evaluate(()=>window.addEventListener('message',e=>{if(e.data?.state?.path&&!e.data.state.path.startsWith('/office/'))throw Error('unexpected path')}))
+  const homes=[]
   for(const [width,scheme] of [[1024,'dark'],[1366,'light']]){
     await page.setViewportSize({width,height:850})
     await page.emulateMedia({colorScheme:scheme})
     await shell.locator('.zx-start').screenshot({path:join(logs,version+'-web-home-'+scheme+'.png')})
+    homes.push(await measureHome(shell,scheme))
     assert.ok(await shell.locator('.zx-actions').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  }
+  if(process.argv.includes('--compare-home')){
+    const baseline=join(temp,'home.json'),client=join(temp,'desktop.js')
+    await writeFile(baseline,JSON.stringify(homes))
+    await writeFile(client,execFileSync('tar',['-xOf',join(archives,'zx-office-'+version+'.tgz'),'package/dist/client.js'],{windowsHide:true,maxBuffer:32*1024*1024}))
+    execFileSync(process.execPath,['scripts/home-test.mjs','--first-visit','--paired-home',baseline,client],{cwd:root,windowsHide:true,stdio:'inherit'})
   }
   const check=await page.evaluate(async editor=>{
     const send=async(path,body,credentials='include')=>(await fetch(editor+path,{method:body?'POST':'GET',body,credentials})).status
@@ -136,6 +201,15 @@ try{
     const frame=await (await shell.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
     await shell.waitForSelector('.zx-status fieldset:enabled',{timeout:11000})
     console.log('READY',kind)
+    const guarded=await shell.evaluate(async({kind,id,editor,hosted})=>{
+      const call=(file,credentials)=>fetch(editor+'/assistant?probe&kind='+kind+'&id='+file,{
+        method:'POST',credentials,body:JSON.stringify({op:'officeModels'})
+      }).then(response=>response.status)
+      return [await call(id,'omit'),await call(id.replace(/^[a-f0-9]+/,v=>v==='00000000'?'11111111':'00000000'),'include'),
+        ...hosted?[]:[await call(id,'include')]]
+    },{kind,id:new URL(frame.url()).searchParams.get('id'),editor,hosted})
+    assert.deepEqual(guarded,hosted?[401,403]:[401,403,403])
+    console.log('PASS assistant permission and document guards',kind)
     const skills=await frame.evaluate(async()=>{
       const id='test-skill-'+Date.now()
       return new Promise((resolve,reject)=>{
@@ -177,6 +251,7 @@ try{
     const download=page.waitForEvent('download')
     await shell.getByText('下载副本',{exact:true}).click()
     const file=await download
+    if(office)await file.saveAs(join(temp,'manual.'+ext))
     assert.equal(file.suggestedFilename(),'test.'+ext)
     const zip=await requireKw('jszip').loadAsync(await readFile(await file.path()))
     const xml=await zip.file({docs:'word/document.xml',sheets:'xl/worksheets/sheet1.xml',slides:'ppt/notesSlides/notesSlide1.xml'}[kind]).async('string')
@@ -197,6 +272,7 @@ try{
     if(kind==='sheets')await restored.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
     if(kind==='slides')await restored.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='WebAcceptance')
     console.log('reopened',ext)
+    await verifyAssistant(restored,kind,hosted)
     await shell.getByText('返回首页',{exact:true}).click()
     await shell.waitForSelector('.zx-open:enabled')
     }catch(e){console.error('FAIL',kind,e.message.slice(0,170));process.exitCode=1;await shell.getByText('返回首页',{exact:true}).click({timeout:2000});await shell.waitForSelector('.zx-open:enabled')}
@@ -206,7 +282,7 @@ try{
       const signal=AbortSignal.timeout(45000)
       while(true){
         const [data]=await once(child.stdout,'data',{signal})
-        if(data.includes(line))return
+        if(data.includes(line))return waitForForwarder()
       }
     }
     child.stdin.write('restart\n')
@@ -259,6 +335,11 @@ try{
       await after.getByText('返回首页',{exact:true}).click()
     }
     console.log('PASS three concurrent unsaved edits and duplicate connection guards')
+    const modified=[]
+    if(hosted)for(const kind of ['docs','sheets','slides']){
+      try{modified.push(await verifyWrite(page,after,kind,office?temp:null))}
+      catch(error){console.error('FAIL model write',kind,error.message.slice(0,135));process.exitCode=1}
+    }
     await after.locator('.zx-card-docs').click()
     await after.getByText('我的模板',{exact:true}).click()
     await after.getByText('新建个人模板',{exact:true}).click()
@@ -272,6 +353,26 @@ try{
     await after.getByRole('button',{name:'保存',exact:true}).click()
     await after.getByText('已保存',{exact:true}).waitFor()
     console.log('PASS personal template')
+    if(hosted&&!process.exitCode){
+      child.stdin.write('restart\n')
+      await waitLine('zx-office ready')
+      await page.reload()
+      const replay=await (await page.waitForSelector('.workbench-deck-page[data-visible="true"] iframe')).contentFrame()
+      for(const {kind,name} of modified){
+        await replay.waitForSelector('.zx-open:enabled')
+        await replay.locator('.zx-file[data-kind='+kind+']').filter({hasText:name}).click()
+        await replay.waitForSelector('.zx-status fieldset:enabled')
+        const editor=await (await replay.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
+        if(kind==='docs')await editor.locator('.ProseMirror').getByText('OfficeToolWrite').first().waitFor()
+        if(kind==='sheets')await editor.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('C3').getValue()===79)
+        if(kind==='slides')await editor.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='OfficeToolWrite')
+        await replay.getByText('返回首页',{exact:true}).click()
+        console.log('PASS tool output after Linux restart',kind)
+      }
+    }
+    if(office&&!process.exitCode)execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-STA','-File',
+      join(root,'scripts/verify-web-office.ps1'),temp,...(hosted?['-WithTools']:[])],{windowsHide:true,stdio:'inherit'})
+    assert.deepEqual(rejected,[],'助手请求出现意外失败')
 
   }
 } catch(error){

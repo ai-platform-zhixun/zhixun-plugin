@@ -76,6 +76,7 @@ export class OfficeView {
   private get layoutKey(){ return 'zx-office.ribbon.'+this.kind }
   file?:Recent
   constructor(readonly kind:Kind='docs',readonly browser?:BrowserFiles) {
+    if(browser&&kind==='docs')this.word=input=>browser.assistant(this.file,input)
     this.frame.title = kind==='docs'?'Word 文档编辑器':kind==='slides'?'PPT 演示文稿编辑器':'Excel 表格编辑器'
     this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-'+kind+'-frame'
     this.frame.allow = 'clipboard-read; clipboard-write; local-fonts'
@@ -101,12 +102,6 @@ export class OfficeView {
       else port?.close()
       return
     }
-    if(this.browser&&(data?.type==='zx-office:models'||data?.type==='zx-word:request')){
-      const error='单用户 Web 验证环境未接入此宿主能力。'
-      if(e.ports[0]){e.ports[0].postMessage({error});e.ports[0].close()}
-      else this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,error},e.origin)
-      return
-    }
     if(data?.type==='zx-office:models'&&e.ports.length===1){
       const port=e.ports[0]!
       const {selection,session,workspace,doc}=data
@@ -114,6 +109,7 @@ export class OfficeView {
         if(selection!==undefined&&(!this.active||this.frame.hidden))throw Error('请回到当前编辑器再切换模型。')
         if(session&&this.kind!=='docs')throw Error('会话不可用。')
         const input={op:'officeModels',kind:this.kind,session,workspace,doc,selection}
+        if(this.browser)return this.browser.assistant(this.file,input)
         if(session){
           if(!this.word)throw Error('文档会话不可用。')
           return this.word(input)
@@ -162,7 +158,10 @@ export class OfficeView {
       return
     }
     if(data?.type==='zx-word:request'&&this.word&&typeof data.id==='string'){
-      const reply=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,...fields},e.origin)
+      const file=this.file
+      const reply=(fields:object)=>{
+        if(this.file===file)this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,...fields},e.origin)
+      }
       void this.word(data.input).then(value=>reply({value}),err=>reply({error:err.message}))
       return
     }
@@ -227,7 +226,9 @@ export class OfficeView {
     const bounds = this.active?.getBoundingClientRect()
     const wasHidden=this.frame.hidden
     this.frame.hidden = !bounds || !bounds.width || !bounds.height || !this.active?.getClientRects().length
-    if(wasHidden&&!this.frame.hidden)this.refreshModels()
+    // A navigating iframe still receives messages in the previous document.
+    // A fresh editor loads its own catalog once the file connection opens.
+    if(wasHidden&&!this.frame.hidden&&(!this.browser||this.state.ready))this.refreshModels()
     if (bounds) Object.assign(this.frame.style,{ left:bounds.x+'px', top:bounds.y+'px',
       width:bounds.width+'px', height:bounds.height+'px' })
   }
@@ -307,6 +308,7 @@ export function apply(ctx: Context) {
   function Panel(){
     const [,update]=useState(0)
     const input=useRef<HTMLInputElement>(null)
+    const picker=useRef<{target:Kind;prompt?:string}>({target:'docs'})
     const kind=selected
     const [files,setFiles]=useState<Recent[]>([])
     const [openingKey,setOpeningKey]=useState<string>()
@@ -370,15 +372,19 @@ export function apply(ctx: Context) {
     },[view,reload])
     async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate,upload?:File){
       if(running||starting&&!view)return
-      if(browser&&action==='open'&&!upload){input.current?.click();return}
+      if(browser&&action==='open'&&!upload){picker.current={target,prompt};input.current?.click();return}
       running=true
       setOpeningKey(file?.key)
       navigation.dispatchEvent(new Event('change'))
       setIssue('')
       let opening=false
       try{
-        if(browser&&prompt)throw Error('此环境尚未授权模型，请先手动编辑。')
-        if(upload&&browser)target=browser.kind(upload)
+        if(browser&&!browser.enabled&&prompt)throw Error('此环境尚未授权模型，请先手动编辑。')
+        if(upload&&browser){
+          const picked=browser.kind(upload)
+          if(prompt&&picked!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
+          target=picked
+        }
         if(!browser&&action==='open'){
           const picked=await docs.request<Recent|null>('pick')
           if(!picked)return
@@ -411,6 +417,7 @@ export function apply(ctx: Context) {
               editor.onChange?.()
               throw err
             }
+            if(prompt&&!await editor.request<boolean>('compose',{key:prompt}))throw Error('助手未就绪，请从继续编辑进入。')
             if(personal)await editor.request('draft',{blankPath:'/office/'+row.key,text:template.text,tone:template.tone})
             return
           }
@@ -461,7 +468,7 @@ export function apply(ctx: Context) {
     return <>{browser&&<input type="file" hidden ref={input} accept=".docx,.xlsx,.pptx" onChange={e=>{
       const upload=e.target.files?.[0]
       e.target.value=''
-      if(upload)void enter('open',kind??'docs',undefined,undefined,undefined,upload)
+      if(upload)void enter('open',picker.current.target,undefined,picker.current.prompt,undefined,upload)
     }}/>}
     {view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>{if(!running)show(null)}} issue={issue} files={browser?{run}:undefined}/>:
       <section className="zx-office" aria-label="文档工作台">

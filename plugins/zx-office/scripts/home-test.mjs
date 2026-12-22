@@ -14,6 +14,7 @@ import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
+const paired=process.argv.includes('--paired-home')
 const evidence=process.argv.includes('--word-evidence')
 if(evidence)process.env.ZX_WORD_EVIDENCE='1'
 const service = new OfficeService(join(temp,'engine'),evidence?{get:()=>undefined}:undefined,undefined,require('electron'))
@@ -45,7 +46,7 @@ try {
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../src/assets/brand.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1150,height:840,show:false});win.loadURL('dsh-app://app/')})")
-  app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
+  app = await _electron.launch({executablePath:require('electron'),args:[...paired?['--force-device-scale-factor=1']:[],'--user-data-dir='+join(temp,'parent'),entry]})
   const page=await app.firstWindow()
   await app.evaluate(({BrowserWindow})=>{
     const win=BrowserWindow.getAllWindows()[0]
@@ -57,10 +58,21 @@ try {
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
   const { build }=require('esbuild')
+  const client=paired?`import * as jsx from 'react/jsx-runtime'
+    import * as react from 'react'
+    let apply
+    window.__ModuleLoader__={load:({factory})=>{
+      apply=factory(name=>{
+        if(name==='react')return react
+        if(name==='react/jsx-runtime')return jsx
+        throw Error('Unexpected client import '+name)
+      }).apply
+    }}
+    ${await readFile(process.argv.at(-1),'utf8')}`:"import {apply} from './src/client'"
   const fixture=await build({stdin:{ contents:`
     import {createRoot} from 'react-dom/client'
     import {createElement} from 'react'
-    import {apply} from './src/client'
+    ${client}
     const container=document.createElement('div')
     document.body.style='margin:0;color-scheme:light dark'
     container.style='height:100vh'
@@ -85,6 +97,7 @@ try {
     window.checkTasks=tasks
     window.checkWordSessions=sessions
   },[process.argv.includes('--tasks'),sessionTest])
+  if(paired)await page.addStyleTag({path:join(zxHostRoot,'packages/client/ui-theme/src/styles/base.css')})
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{
@@ -216,6 +229,9 @@ try {
     assert.ok(disk.equals(await readFile(file)))
     assert.equal(await page.locator('.zx-warning').count(),0)
     console.log('PASS Esc, cancel and reopen recovery without changing the original')
+  }else if(paired){
+    const {compareDesktop}=await import('./compare-home.mjs')
+    await compareDesktop(page,process.argv.at(-2),out)
   }else if(process.argv.includes('--word-home')){
     await professionalHomes(page,app,out)
   }else if(process.argv.includes('--tasks')){

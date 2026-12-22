@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-[0.30.1 公共源码、双包构建和单用户 Web 验收边界](docs/architecture/SHARED-PACKAGES.md) · 本轮状态优先于下文早期路径和分阶段记录。
+[0.30.2 公共源码、双包构建和单用户 Web 验收边界](docs/architecture/SHARED-PACKAGES.md) · 本轮状态优先于下文早期路径和分阶段记录。
 
 候选与集成验收成功并退出后执行[测试安装包保留规则](../../docs/pilot-installer-retention.md)。已发布包验收不触发淘汰。需长期复测的样本可在安装包旁放置 `.keep`。
 

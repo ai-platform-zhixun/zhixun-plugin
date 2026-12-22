@@ -10,7 +10,8 @@ import {unzipSync} from 'fflate'
 import {startLinuxOffice} from '../linux-runtime.ts'
 import {formats,grants,target,type Kind} from './access.ts'
 import {officeSkills} from '../office-skills.ts'
-import {discoverOffice} from '../office-route.ts'
+import {startAssistant,type AssistantHost} from './assistant.ts'
+import {routeOffice,discoverOffice} from '../office-route.ts'
 import {connect} from './wire.ts'
 
 function setting(key:string) {
@@ -51,11 +52,11 @@ async function store(bytes:Buffer,name:string){
   if(!entries[part]?.length||!entries['[Content_Types].xml']?.length)throw Error('格式不匹配')
   const id=randomUUID()+'.'+formats[kind],dir=join(files,id)
   const row={key:id,name,kind,folder:'工作副本',recovery:false,visitedAt:Date.now()}
-  await mkdir(dir)
+  await mkdir(dir,{mode:0o700})
   try{
     await writeFile(join(dir,'original'),bytes,{mode:0o400})
-    await writeFile(join(dir,id),bytes)
-    await writeFile(join(dir,'meta.tmp'),JSON.stringify(row))
+    await writeFile(join(dir,id),bytes,{mode:0o600})
+    await writeFile(join(dir,'meta.tmp'),JSON.stringify(row),{mode:0o600})
     await rename(join(dir,'meta.tmp'),join(dir,'meta.json'))
     return row
   }catch(err){await rm(dir,{recursive:true,force:true});throw err}
@@ -73,17 +74,19 @@ async function recent(){
   return list.sort((a,b)=>b.visitedAt-a.visitedAt)
 }
 
-async function main(){
-  process.umask(0o077)
-  await mkdir(files,{recursive:true})
+export async function startOffice(context?:AssistantHost){
+  await mkdir(root,{recursive:true,mode:0o700})
+  await mkdir(files,{recursive:true,mode:0o700})
   const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
   const controller=new AbortController()
-  const engine=await startLinuxOffice(join(root,'profile'),parent,{port:0},controller.signal,{engineRoot:join(__dirname,'engine')})
+  const assistant=context?await startAssistant(context,root):undefined
+  const engine=await startLinuxOffice(join(root,'profile'),parent,assistant?.bridge??{port:0},controller.signal,
+    {engineRoot:join(__dirname,'engine')}).catch(error=>{assistant?.close();throw error})
   const internal=new URL(engine.url)
   const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
   let session='',expires=0
   const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)
-  const active=new Map<Kind,WebSocket>()
+  const active=new Map<Kind,{socket:WebSocket;id:string;signal:AbortSignal}>()
   const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
   const host=new URL(editor).host
   async function handle(req:IncomingMessage,res:ServerResponse){
@@ -112,12 +115,35 @@ async function main(){
       }
       expires=Date.now()+8*3600000
       res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800')
+      res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant')
+      res.setHeader('X-ZX-Assistant',assistant?'enabled':'disabled')
       return json(await recent())
     }
     if(!valid(req))return fail(401)
+    if(req.method==='POST'&&pathname==='/assistant'){
+      const kind=q.get('kind') as Kind
+      const id=target('/'+kind+'/',q.get('id'))
+      const current=active.get(kind)
+      if(!assistant||!id||current?.id!==id||current.socket.readyState!==WebSocket.OPEN)return fail(403)
+      const input=JSON.parse((await body(req,1024*1024)).toString())
+      if(!valid(req)||active.get(kind)!==current)return fail(403)
+      const cancel=new AbortController()
+      res.once('close',()=>cancel.abort())
+      const signal=AbortSignal.any([cancel.signal,current.signal,controller.signal,AbortSignal.timeout(35000)])
+      try{
+        const value=await assistant.request(kind,id,input,signal)
+        if(!valid(req)||signal.aborted)return fail(403)
+        return json({value})
+      }catch{
+        return res.writeHead(409,{'Content-Type':'application/json'}).end(JSON.stringify({error:'模型或会话不可用，请核对当前文件和宿主授权。'}))
+      }
+    }
     if(req.method==='POST'&&pathname==='/skills'){
       const input=JSON.parse((await body(req,65536)).toString())
       if(input.op==='officeSkills')return json({value:await officeSkills({},undefined,input.kind,input.name)})
+      if(input.op==='officeRoute'&&context&&active.has(input.kind)){
+        return json({value:await routeOffice(context,{},undefined,input,AbortSignal.any([controller.signal,AbortSignal.timeout(12000)]))})
+      }
       if(input.op==='officeDiscover')return json({value:await discoverOffice({},undefined,input,AbortSignal.timeout(8000))})
       return fail(403)
     }
@@ -162,23 +188,38 @@ async function main(){
     wss.handleUpgrade(req,socket,head,browser=>{
       const upstream=new WebSocket('ws://'+internal.host+url.pathname+'?path='+encodeURIComponent(path),
         {origin:internal.origin,headers:{cookie},handshakeTimeout:10000})
-      active.set(kind,browser)
-      browser.once('close',()=>active.delete(kind))
-      connect(browser,upstream,kind,path,id)
+      const lifetime=new AbortController()
+      active.set(kind,{socket:browser,id,signal:lifetime.signal})
+      browser.once('close',()=>{
+        lifetime.abort()
+        active.delete(kind)
+        assistant?.disconnect(id)
+      })
+      connect(browser,upstream,kind,path,id,assistant)
       const timer=setInterval(()=>{if(!valid(req))browser.close()},10000)
       browser.once('close',()=>clearInterval(timer))
     })
   })
-  function stop(){
-    for(const socket of wss.clients)socket.terminate()
-    server.close()
-    server.closeAllConnections()
+  async function stop(){
+    if(controller.signal.aborted)return
     controller.abort()
+    for(const socket of wss.clients)socket.terminate()
+    const closed=new Promise<void>(resolve=>server.close(()=>resolve()))
+    server.closeAllConnections()
+    assistant?.close()
+    await Promise.all([closed,engine.close()])
   }
-  process.once('SIGINT',stop)
-  process.once('SIGTERM',stop)
-  server.listen(Number(process.env.ZX_OFFICE_PORT||9443),'127.0.0.1')
-  try{await once(server,'listening');console.log('zx-office ready')}
-  catch(err){stop();throw err}
+  try{
+    server.listen(Number(process.env.ZX_OFFICE_PORT||9443),'127.0.0.1')
+    await once(server,'listening')
+    console.log('zx-office ready')
+    return stop
+  }catch(err){await stop();throw err}
 }
-main().catch(error=>{console.error(error.message);process.exitCode=1})
+if(require.main===module){
+  process.umask(0o077)
+  startOffice().then(stop=>{
+    process.once('SIGINT',stop)
+    process.once('SIGTERM',stop)
+  }).catch(error=>{console.error(error.message);process.exitCode=1})
+}

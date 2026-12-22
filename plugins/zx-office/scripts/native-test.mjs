@@ -1,4 +1,4 @@
-import {desktopPath as zxHostRoot} from './dev-paths.mjs'
+import {desktopPath as zxHostRoot,requireDesktop} from './dev-paths.mjs'
 import {join as zxHostJoin} from 'node:path'
 process.env.ZX_TEST_DESKTOP_MANIFEST ??= zxHostJoin(zxHostRoot,'apps/desktop/package.json')
 import {wordSample, kw, requireKw as require} from './dev-paths.mjs'
@@ -36,7 +36,7 @@ try {
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
   if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   if(process.argv.includes('--sessions')){
-    const {tsImport}=await import('tsx/esm/api')
+    const {tsImport}=requireDesktop('tsx/esm/api')
     const {mountWordFixture}=await tsImport('./word-host-fixture.mts',import.meta.url)
     const profile=join(temp,'zx-office','word-preview')
     await mkdir(profile,{recursive:true})

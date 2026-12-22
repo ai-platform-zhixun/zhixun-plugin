@@ -7,6 +7,7 @@ import type { ModelCatalog } from '@zx-build/dsh/api/session-controller/src/type
 import type { ModelSelection } from '@zx-build/dsh/core/agent/src/types.ts'
 
 import { personalPreferences, taskBrief, visibleText, type Line, type Message, type WordContext } from './word-context.ts'
+export type OfficeModelCatalog=Pick<ModelCatalog,'groups'|'default'|'failures'>
 type Session = { id:string; deriveMessages():readonly Message[] }
 type Agent = {
   status:string; session:Session
@@ -29,7 +30,7 @@ export type WordHost = {
     archivedSessionIds:readonly string[]
   }
   get(name:'sessionController'):{
-    modelCatalog():Promise<ModelCatalog>
+    modelCatalog?():Promise<OfficeModelCatalog>
     create(input:{sessionId:string;workspaceId:string}):Promise<{sessionId:string}>
     rename(input:{sessionId:string;title:string}):Promise<unknown>
     resolveAgent(id:string):Promise<{agent:Agent}|{error:unknown}>
@@ -120,7 +121,13 @@ export class WordSessions {
   // One active editor per kind. Only Word has durable, document-bound agents.
   private readonly choices=new Map<'docs'|'sheets'|'slides',ModelSelection>()
   private draft?:{workspace:string;doc:string;model:ModelSelection}
-  constructor(host:WordHost,path:string){
+  private readonly catalog:()=>Promise<OfficeModelCatalog>
+  constructor(host:WordHost,path:string,catalog?:()=>Promise<OfficeModelCatalog>){
+    this.catalog=catalog??(()=>{
+      const controller=host.get('sessionController')
+      if(!controller.modelCatalog)throw Error('无法读取智询模型目录。')
+      return controller.modelCatalog()
+    })
     this.host=host
     this.db=new DatabaseSync(path)
     this.db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS links (workspace TEXT, doc TEXT, session TEXT, PRIMARY KEY(workspace,doc,session))')
@@ -298,7 +305,7 @@ export class WordSessions {
     const draft=this.draft
     return draft&&draft.workspace===workspace&&draft.doc===doc?draft:undefined
   }
-  private async available(selection:unknown,catalog:ModelCatalog,signal:AbortSignal){
+  private async available(selection:unknown,catalog:OfficeModelCatalog,signal:AbortSignal){
     if(!selection||typeof selection!=='object'||!('provider' in selection)||!('model' in selection))throw Error('请选择可用模型。')
     const {provider,model}=selection
     const group=typeof provider==='string'?catalog.groups.find(item=>item.id===provider):undefined
@@ -327,7 +334,7 @@ export class WordSessions {
     const agent=scope?.session?await this.agent(scope):undefined
     if(agent&&selection!==undefined)await agent.whenIdle()
     signal.throwIfAborted()
-    const catalog=await this.host.get('sessionController').modelCatalog()
+    const catalog=await this.catalog()
     let choice=this.choices.get(kind)
     if(scope){
       if(scope.session)this.linked(scope)
@@ -361,7 +368,7 @@ export class WordSessions {
     if(!session){
       const pending=this.pendingModel(workspace,doc)
       if(pending){
-        initial=await this.available(pending.model,await controller.modelCatalog(),signal)
+        initial=await this.available(pending.model,await this.catalog(),signal)
         if(pending!==this.draft)throw Error('已切换模型，请重新发送。')
       }
       this.members(workspace)

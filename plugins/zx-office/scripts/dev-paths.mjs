@@ -15,3 +15,5 @@ export const kwSource=file=>join(kw,file)
 export const desktopUrl=new URL('../../../../zhixun-desktop/',import.meta.url)
 export const desktopPath=fileURLToPath(desktopUrl)
 export const desktopFile=path=>new URL(path,desktopUrl)
+
+export const requireDesktop=createRequire(desktopFile('packages/core/agent-loop/package.json'))

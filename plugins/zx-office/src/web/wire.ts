@@ -1,3 +1,4 @@
+import {slideActionAllowed,streamAllowed,type Assistant} from './assistant.ts'
 import {WebSocket} from 'ws'
 import {decodeFrame,encodeFrame} from '@office/wire'
 import type {Kind} from './access.ts'
@@ -17,7 +18,7 @@ function mapValues(value:unknown,from:string,to:string):unknown {
   return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,mapValues(item,from,to)]))
 }
 
-export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string) {
+export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,assistant?:Assistant) {
   const virtual='/office/'+id
   let selected=false
   const stop=()=>{for(const socket of [browser,engine])if(socket.readyState<2)socket.close()}
@@ -33,6 +34,35 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
       const {channel,t,args}=frame
       const save=frame.args?.[0] as {mode?:string,targetPath?:unknown}|undefined
       if(t!=='invoke' && t!=='send')return
+      if(t==='invoke'&&kind==='docs'&&channel==='docs:zx-history'&&Array.isArray(args)){
+        const request=args[0] as {op:string,file:string,hash?:string,spans?:unknown[]}
+        if(request?.op==='review-turns'&&request.file===virtual&&args.length===1){
+          // The engine also checks the current disk hash and validates every span.
+          engine.send(encodeFrame({t,channel,id:frame.id,args:[{
+            op:request.op,file:path,hash:request.hash,spans:request.spans
+          }]}))
+          return
+        }
+        if(request?.op==='document'&&request.file===virtual){
+          browser.send(encodeFrame({t:'reply',id:frame.id,ok:true,value:id.slice(0,-5)}))
+          return
+        }
+      }
+      if(kind==='slides'&&Array.isArray(args)&&(
+        t==='invoke'&&channel==='slides:get-render-slides'&&!args.length||
+        t==='send'&&channel==='slides:autosave-pref'&&args.length===1&&typeof args[0]==='boolean')){
+        engine.send(encodeFrame({t,channel,id:frame.id,args}))
+        return
+      }
+      if(assistant&&kind==='slides'&&t==='invoke'&&Array.isArray(args)&&slideActionAllowed(channel,args)){
+        engine.send(encodeFrame({t,channel,id:frame.id,args}))
+        return
+      }
+      if(assistant&&t==='invoke'&&Array.isArray(args)&&
+         (channel==='ai:get-settings'&&args.length===0||streamAllowed(kind,channel,args,assistant.run(id)))){
+        engine.send(encodeFrame({t,channel,id:frame.id,args}))
+        return
+      }
       if(t==='invoke'&&['slides:recent','docs:recent','kb:list','ai:get-settings'].includes(channel)){
         browser.send(encodeFrame({t:'reply',id:frame.id,ok:true,value:channel==='ai:get-settings'?{}:[]}))
         return

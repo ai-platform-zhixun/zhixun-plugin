@@ -1,6 +1,6 @@
 # Zhixun Office plugin design and acceptance
 
-[0.30.1 公共源码、双包构建和单用户 Web 验收边界](architecture/SHARED-PACKAGES.md) · 本轮状态优先于下文早期路径和分阶段记录。
+[0.30.2 公共源码、双包构建和单用户 Web 验收边界](architecture/SHARED-PACKAGES.md) · 本轮状态优先于下文早期路径和分阶段记录。
 
 English | [中文](README.zh.md)
 

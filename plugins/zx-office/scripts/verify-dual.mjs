@@ -16,7 +16,7 @@ function run(...args){
 }
 run('scripts/verify-packages.mjs','--check')
 run('scripts/portable-test.mjs','--packaged')
-run('scripts/verify-web.mjs')
+run('scripts/verify-web.mjs','--compare-home',...(process.argv.includes('--office')?['--office']:[]))
 run('scripts/verify-packages.mjs','--check')
 assert.equal(await readFile(record,'utf8'),baseline,'验收期间双包已被替换')
 console.log('PASS zx-office',version,'双包与单用户 Web 文件回归')

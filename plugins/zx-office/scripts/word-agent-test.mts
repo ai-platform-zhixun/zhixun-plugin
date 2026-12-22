@@ -1,13 +1,7 @@
-import {desktopFile} from "./dev-paths.mjs"
 /** Exercise the real host inbox, stream and Session, with no provider network. */
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { Context } from '@deepseek-ai/cordis'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId } from '@deepseek-ai/dsh-session'
-const { MockAdapter, textResponse }=await import(desktopFile('packages/core/agent-loop/tests/mock-adapter.ts').href)
+import {Context,AgentLoop,mountAgentLoopTestDependencies,createUserMessage,SessionId,MockAdapter,textResponse} from './desktop-agent.mjs'
 import { WordSessions, type WordHost } from '../src/word-sessions.ts'
 
 const host=new Context()

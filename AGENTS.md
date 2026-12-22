@@ -1,6 +1,6 @@
 # zhixun-plugin 工作规则
 
-本仓库存放智询桌面端与 Web 端使用的公共插件源码。文档工作台唯一源码在 plugins/zx-office。用 npm.cmd run pack:all 同时构建，用 npm.cmd test 和 npm.cmd run verify:dual 验收。两端只维护 src/client.tsx 和 scripts/build-client.mjs。双包及 Linux 归档必须和同次构建的 comparison.json 匹配，不能混用并行任务的同名产物。验收范围按 docs/compatibility.md 记录。保留 Windows 桌面旧路径联接，不能复制出第二棵源码。
+本仓库存放智询桌面端与 Web 端使用的公共插件源码。文档工作台唯一源码在 plugins/zx-office。用 npm.cmd run pack:all 同时构建，用 npm.cmd test 和 npm.cmd run verify:dual 验收。两端只维护 src/client.tsx 和 scripts/build-client.mjs。双包及 Linux 归档必须和同次构建的 comparison.json 匹配，不能混用并行任务的同名产物。已安装 Office 的 Windows 验收机可用 npm.cmd run verify:dual -- --office 只读核对三类文件，用 npm.cmd run verify:web -- --standalone 验证无模型服务。验收范围按 docs/compatibility.md 记录。保留 Windows 桌面旧路径联接，不能复制出第二棵源码。
 
 - 插件只依赖宿主公开 API、声明的共享模块和自身资源。禁止从 `zhixun-desktop`、`zhixun-web/zhixun/src` 或旧 `plugin-project` 源码目录相对导入；运行代码不写死开发机路径。
 - 每个插件是 `plugins/<目录>/` 下的独立工程，沿用旧 `plugin-project` 的 `package.json`、`cordis.patch.yml`、`src/`、`scripts/build.mjs`、`tests/`、`README.md` 结构。包名、插件 ID、主面板 ID 与目录名保持稳定对应。

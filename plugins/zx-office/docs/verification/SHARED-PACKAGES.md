@@ -1,5 +1,30 @@
 # zx-office 双端对照记录
 
+## 0.30.2 单人托管助手、双包首页与文件互验
+
+2026-12-22　已完成下表的开发回归，未正式发布。Windows 正式预装仍为 0.21.8。一个公共工程分别生成两种 DSH 安装包，Web 另配 Linux 服务。[部署与复验](../architecture/SHARED-PACKAGES.md)列出了前置条件和职责。0.30.1 的通用文件保护继续有效，Web 助手和 Word 文档会话按本节验收。
+
+| 检查 | 实测结果 | 本地证据 |
+| --- | --- | --- |
+| 共用代码与包 | 已执行 pack:all。补齐宿主适配后重打两端并重新核对。双包移除平台布尔常量后的面板摘要一致，三类编辑器和预加载共 303 个文件与 5 个技能文件一致。桌面 0.2.2-rc.5、Web 0.3.0-rc.2 各自接收正确包并拒绝错包。核查归档贯穿双端回归 | 032-build.log、032-pair.log、032-final-dual.log |
+| 代码回归 | Windows Node 24.22.2 通过 349 项，跳过 2 个 Linux 条件项。WSL Ubuntu x64 的运行时、授权、连接与助手专项 19 项全部通过。仓库迁移约束 4 项通过 | 032-test-final.log、032-wsl.log、032-migration.log |
+| Windows 原生 | 真实 Electron 在离线安装环境加载三个编辑器，MCP 关闭。原生 DOCX 保存与重开，Excel 插行后公式移位、保存重开，PPT 备注和可编辑 XML、最近文件重开通过。原生测试宿主的工作台任务、交付副本、会话搜索及真实 AgentLoop 接离线模型测试通过。迁移导致的桌面测试依赖路径已修正 | 032-portable.log、032-native-single.log、032-native-sheets.log、032-native-slides.log、032-native-final.log、032-agent-final.log、032-tasks.log |
+| Windows 整机 | 配套预装归档与本轮桌面包 SHA-256 一致。未签名候选启动、引导、五个办公场景、抽屉、合成 Word 手写、未保存保护、保存重开通过，受测编辑器未发生非回环 HTTP 请求。试点限制拒绝员工 CLI 安装。整机另测办公转换和重算通过 | 032-pilot-archive.log、032-pilot.log、032-desktop.log |
+| 首页对照 | Web 在 Chrome 159 的 DSH Web 页面加载已安装客户端，Electron 从桌面包加载客户端和桌面宿主基础样式，测试插槽。对齐 1024 和 1366 窗口，面板分别为 744 和 1086 像素。深浅主题各 14 项的文案、状态、色值、字号相同，坐标和宽高最大偏差 0 CSS 像素。深色 632400 像素中 5532 不同，浅色 923100 中 11341 不同。未认定截图逐像素相同 | 032-final-dual.log、0.30.2-web-home 与 0.30.2-desktop-home 深浅截图 |
+| 单用户手工 | 已装 Web 包，React 18.3.1 经 HTTPS 和 WSS 连接 Ubuntu 中的 Electron 44.7.0。三类文件上传、手改、取消替换、下载、原件不变、同时未保存及重启回访通过。三种空白新建、个人模板与技能目录通过。独立服务能编辑，拒绝助手请求。表格写入公式使用验收钩子 | 032-web-standalone.log、032-final-dual.log |
+| 单用户托管 | 在 Linux 从安装包执行宿主入口。使用 Web 仓库的模型目录控制器、测试身份、模拟会话服务和离线模型响应。三端模型菜单、输入和流式结果，Word 会话回访与取消、表格流取消、助手缺会话和错文件拒绝通过。三个编辑器通过工具写入合成内容、保存、下载并解析 OOXML，再次重启 Linux 后均能重开看到写入。曾遇到 WSL 报就绪后 Windows 端口转发未建立，现主动校验 TLS 握手后申请授权，复测通过 | 032-home-c.log、032-final-dual.log |
+| Microsoft Office 16.0 | Word、Excel、PowerPoint 分别只读打开两份浏览器下载件。手改正文与演讲备注为 WebAcceptance，B1 公式 =A1*3 计算得 15。工具写入的 DOCX 和 PPTX 含 OfficeToolWrite，XLSX 的 C3 为 79。六份文件均未保存，前后字节摘要一致 | 032-ms-a.log、032-final-dual.log |
+
+**差异与未验项目**　上线主站尚须提供 /zx-office/launch 的已授权身份和插件权限。只能给一名员工使用独立进程与数据目录。Web 保存 Linux 工作副本、下载到本地，桌面有原生路径和系统另存。未验证或未提供正式账号撤权、真实模型、个人技能库、聊天成果卡和全局历史、完整文件占用与外部改稿处理、打印、崩溃恢复、全部格式命令、内网试点、Chrome 86 实机和多人隔离。PPT 工具事务只允许已列明的本地修改。不能由本表推断两端全部功能等价。
+
+本地证据位于 .evidence/office-dual-runtime，归档在 release。开发包含构建时并行开发中的 Word 段落代码，不纳入本次迁移提交。请以摘要识别候选包，发布前用审批后的完整代码重新构建和验收。旧版 release/paired/0.30.1 保留对照。
+
+- Windows 整机 DCE SUPER HARNESS.exe 的 SHA-256 为 05008235e49b629bffd7f8364c1070ff048764b9a59f0dd1ea3d8e7d36164b77
+- zx-office-0.30.2.tgz 的 SHA-256 为 6ffce2c8b2488d2e9014f8c8a82028e0c36acb2e25dfd23077ae7a0b6bbf401d
+- zx-office-0.30.2-web.tgz 的 SHA-256 为 bdffeece4fa49cec562ef8e73e04730a589d1626a994998b171001ba68e23462
+- zx-office-engine-0.30.2-linux-x64.tar.gz 的 SHA-256 为 eef56fc0bce4120d57c609232a42c734af432ad34b582d1f8c149face4318109
+- 公共面板正文 SHA-256 为 e9d5c5e85c75a965195ce3edd3ea36433dddc97d8e52b1d4379c4d0a18e7f5ba
+
 ## 0.30.1 共用面板与单人编辑
 
 2026-12-22 已做开发回归，未发布。原 0.30.0 的单连接限制、独立 Web 面板与个人模板限制已被本节替代。正式预装保持 0.21.8。详见[范围与部署](../architecture/SHARED-PACKAGES.md)。
