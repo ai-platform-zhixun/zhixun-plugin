@@ -1,0 +1,30 @@
+# zhixun-plugin
+
+智询桌面端与 Web 端公共插件的源码工作区。目标是让同一插件在两端各自声明且实测通过的宿主上使用同一份源码、版本和兼容契约。
+
+## 当前状态
+
+2026-12-22 建立独立 Git 仓库，目前只有目录规范和工作规则，尚无插件迁入。桌面基座升级和插件兼容契约由[三仓匹配实施计划](../zhixun-desktop/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)分阶段交付。
+
+## 目录
+
+```text
+zhixun-plugin/
+├── plugins/        # 公共插件工程，每个插件一个独立目录
+├── docs/           # 插件规范、兼容矩阵和开发记录
+└── AGENTS.md       # 本仓强制规则
+```
+
+插件工程沿用现有 `zhixun-desktop/plugin-project` 的独立包结构：
+
+```text
+plugins/<plugin-id>/
+├── package.json
+├── cordis.patch.yml
+├── src/
+├── scripts/build.mjs
+├── tests/
+└── README.md
+```
+
+根目录暂不引入公共运行依赖。目标宿主版本与构建工具确定后，再增加只负责校验、枚举和构建的根工具；每个插件自行声明并锁定依赖。插件开发先走独立兼容验证，再进入正式预装或发布清单。
