@@ -1,5 +1,27 @@
 # zx-office 双端对照记录
 
+## 0.30.10 旧浏览器解压能力与桌面回归
+
+2026-12-23，开发候选，未发布。Node 24.22.2，Windows x64 DSH 0.2.2-rc.5，Web c9d271c、DSH 0.3.0-rc.2，Chrome 159 连接 WSL Ubuntu x64 单用户服务。沿用隔离测试身份和合成材料，MCP 关闭。[现行设计](../architecture/SHARED-PACKAGES.md#浏览器解压兼容)。
+
+| 核对项 | 结果 | 本机证据 |
+| --- | --- | --- |
+| 复现与边界 | 禁用原生 deflate-raw 后旧代码无法读取压缩工作簿。改动后原生与兼容模式各通过 8 项流式检查和 23 项附件检查。声明超限和声明 1 字节却解出 1 MiB 都被拒绝。取消后无页面错误，未观察到外部请求 | 040-red.log、040-browser.log |
+| 压缩流 | 与 zlib 对照 9 种长度、3 种压缩级别，跨 32 KiB 与 64 KiB 边界。截断、空输入、错误数据、尾随第二段压缩流均拒绝 | 040-stream-test.log |
+| 同源构建 | 迁移 4 项。Windows 400 项通过，跳过 engineExitReleasesPort 和 startLinuxOfficeFailurePathsCleanUp，二者均在 Ubuntu 42 项中通过。两端主面板排除宿主标识后一致，5 份内置技能及 303 份渲染和预加载文件相同 | 040-migration.log、040-unit.log、040-linux.log、040-build.log |
+| 跨版本 | 相比 0.30.9，主面板代码、Word 71 份、Excel 210 份、PPT 18 份渲染文件均未变化。三个独立预加载文件不变，只有 Web 公共 client.js 增加 18726 字节前置脚本，原文逐字节保留 | 两版 comparison.json、040-renderers.log |
+| 双端回归 | 浅色和深色首页各 14 个元素最大几何偏差 0 CSS 像素。三类文件通过编辑、工具写入、外部改稿保护、断连只读、保存下载和 Linux 重启复核。Office 16.0 对三类手动文件和工具文件及一份合并工作簿只读复核。技能目录和绑定分别 5、5、7 项相同，两端拒绝装错包 | 040-dual.log |
+| 独立服务 | 缺少原生 deflate-raw 时，实际安装的 Web 包完成无模型手动导入、两张独立工作表及重算值复核。验收后重新核对两包和 Linux 服务摘要 | 040-standalone.log、040-verified.log |
+| 托管服务 | 禁用原生 deflate-raw 后，合成模型下 Word 材料与引用、Excel 核对合并、PPT 的 DOCX 和 PPTX 文本与备注均通过。此处仅模拟原始 DEFLATE 能力缺失 | 040-hosted-compat.log |
+
+本版未调用外部模型，真实模型独立专项见 0.30.9 的首轮失败和复测记录。未在真实 Chrome 86 或正式企业主站及 Linux 服务器验收。全局历史、成果卡、复杂附件及系统级文件行为仍有差异。包内包含构建时并行的 Word 改动，该部分未纳入本次提交。整机测试记录仍为 0.30.3，正式预装为 0.21.8。
+
+- zx-office-0.30.10.tgz SHA-256 6496c55f23c741f6e1809d387a52a9be4273b064ae009b8bff7ac3434e77a04e
+- zx-office-0.30.10-web.tgz SHA-256 8301aeb22dad93654734f0bb972465bc4a7b18e62f71b4ed8c3bf6d73e0eb69a
+- zx-office-engine-0.30.10-linux-x64.tar.gz SHA-256 2f3af6a0b2c79af2952c5eb32a3d87ed2012f37c97a9e3c0e327d5bcb09ec691
+- 构建输入 SHA-256 94caa85dd9ea7a7f0a2fe3a0848f50c45f2e33345c55d253fabde0244572ddf8
+- 主面板 SHA-256 599e849f07aad879895676713383f9b77080adb5650cd550b2b7cccaca79f74e
+
 ## 0.30.9 Excel 本机多附件核对与合并
 
 2026-12-23，开发候选，未发布。[现行设计与限额](../architecture/SHARED-PACKAGES.md#excel-本机附件的核对与合并)。Windows x64、Node 24.22.2、DSH 桌面 0.2.2-rc.5。Web 端为 c9d271c、DSH 0.3.0-rc.2，Chrome 159 连接 WSL Ubuntu x64。日志和局部截图存放在本机 .evidence/office-dual-runtime。
@@ -8,7 +30,7 @@
 
 | 场景 | 实测结果 | 证据 |
 | --- | --- | --- |
-| 浏览器计算和权限 | 20 个检查通过，含跨表求和、损坏与隐藏表拒绝、清除未完成批次、重复文件、上限、编号和旧缓存。访问路径和无效标识被拒绝。无外部请求 | 039-browser.log、039-browser-d.log |
+| 浏览器计算和权限 | 21 个检查通过，含跨表求和、损坏与隐藏表拒绝、清除未完成批次、重复文件、上限、编号和旧缓存。访问路径和无效标识被拒绝。无外部请求 | 039-browser.log、039-browser-d.log |
 | 编译与迁移 | 表格读取、计算、预览和会话模块分别用 React 18 和 19 类型严格检查。表格及附件权限 19 项通过，迁移 4 项通过 | 039-rules.log、039-migration.log |
 | 双端同一批表格 | 实际 Windows 对话框和 Web 选择器均添加两份合成 XLSX。只读结果一致 1 项、内容不同 1 项，目标原表和公式未变。明确合并后逐个核对四行值、编号和来源。Windows 撤销整批并核对原件字节。Web 下载后重新读表核对每个值，未观察到原件上传。两端新会话均未恢复旧批次 | 039-dual-final.log |
 | 界面 | Web 还覆盖拖放、粘贴、移除、重复、同名和错误批次。1366 宽浅色、1024 宽深色的只读预览均显示 001、21 和重算数量 | sheet-source-light.png、sheet-source-dark.png |

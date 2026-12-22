@@ -1,3 +1,4 @@
+import {disableRawStream} from '../tests/zip-stream.mjs'
 import {trackConnection,verifyReadOnly,titledDeck} from './verify-read-only.mjs'
 import {measureHome} from './compare-home.mjs'
 import {verifyWrite} from './verify-web-write.mjs'
@@ -184,6 +185,10 @@ try{
   console.log('Chrome',browser.version())
   const context=await browser.newContext({viewport:{width:1366,height:850}})
   await context.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true;if(window===parent)sessionStorage.setItem('zhixun.token','fixture')})
+  if(process.argv.includes('--no-raw-stream')){
+    await context.addInitScript(disableRawStream)
+    console.log('Testing without native deflate-raw')
+  }
   if(!online)await context.addInitScript(trackConnection)
   page=await context.newPage()
   page.setDefaultTimeout(9500)

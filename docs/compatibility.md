@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-office | 0.30.10 候选 | Windows 三类文档、Office 16.0 文件复核及原生附件 | c9d271c、Chrome 159、WSL Ubuntu，原生和模拟缺少 deflate-raw，单用户托管及独立服务 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | Chrome 86 实机及生产环境待验，未发布 | [范围及证据](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.9 候选 | Windows Excel 原生选择、比对、合并、撤销和原件保护 | c9d271c，Chrome 159、WSL Ubuntu，本机核对、公式重算、合并下载和无模型手动导入 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 无需上传源表原件，单人开发验证，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.8 候选 | Windows PPT 原生附件，Word 试点及三类文件回归 | c9d271c，Chrome 159、WSL Ubuntu，PPT 正文、备注和分段工具，新会话清理 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人托管模型，独立服务不启用材料，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.7 候选 | Windows Word 原生材料选择、侧栏传输、引用核验 | c9d271c，Chrome 159、WSL Ubuntu，TXT、DOCX 试点，选择、粘贴、拖放、正文预览、引用及撤销 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 默认关闭，独立服务禁用，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |

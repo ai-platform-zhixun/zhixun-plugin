@@ -1,3 +1,4 @@
+import {rawPrelude,rawLicense} from './raw-stream.mjs'
 import {sheetBrowserHooks} from './sheet-browser.mjs'
 import {kw, upstream, desktopPath} from './dev-paths.mjs'
 import { execFileSync } from 'node:child_process'
@@ -336,7 +337,7 @@ for (const app of ['docs','sheets','slides','shell']) {
           return;
         }
 `+hook)
-        await writeFile(output,code)
+        await writeFile(output,rawPrelude()+code)
       }
       else if(file==='preload-slides.js')await writeFile(output,replace(localPreload(await readFile(input,'utf8'),'slides'),
         '    openPptxPath:', '    localPageDraft: op => ipcRenderer.invoke("slides:local-page-draft",op),\n    zxResolve: key => ipcRenderer.invoke("slides:zx-resolve",key),\n    openPptxPath:'))
@@ -380,5 +381,5 @@ await writeFile(join(runtime,'baseline.txt'),commit+'\n')
 await writeFile(join(runtime,'ribbon-baseline.txt'),ribbonRevision+'\n')
 for (const file of ['LICENSE','NOTICE','LICENSE-UNICODE.txt']) await cp(join(kw,file),join(runtime,file))
 const sheetLicense=await readFile(new URL('../../../../zhixun-web/zhixun/node_modules/xlsx/LICENSE',import.meta.url),'utf8')
-await appendFile(join(runtime,'NOTICE'),'\nSheetJS Community Edition 0.20.3 © SheetJS LLC\nhttps://sheetjs.com/\n'+sheetLicense+'\n')
+await appendFile(join(runtime,'NOTICE'),'\nSheetJS Community Edition 0.20.3 © SheetJS LLC\nhttps://sheetjs.com/\n'+sheetLicense+'\n'+rawLicense())
 }

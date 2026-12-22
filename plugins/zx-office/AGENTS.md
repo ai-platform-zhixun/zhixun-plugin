@@ -2,6 +2,8 @@
 
 公共工程根目录是 zhixun-plugin/plugins/zx-office。主面板、文件面板、模板、编辑器改动在公共源码中完成。平台差异限制在宿主授权、系统文件读写和引擎启动。执行 npm.cmd run pack:all 验证同一代归档，参考[双端验收](docs/architecture/SHARED-PACKAGES.md)。构建和常规双端验收期间保持 src、scripts、package.json、cordis.patch.yml、README.md 不变。输入摘要不匹配时重跑 pack:all。--paired 仅复验 release/paired 中已保留的归档。
 
+- 旧浏览器的压缩附件在本目录用 `node tests/browser-sheet-check.mjs` 对照原生和缺少 deflate-raw 的情况。打包后执行 `npm.cmd run verify:web -- --standalone --no-raw-stream` 检查独立服务中的工作簿合并。能力模拟不能替代 Chrome 86 实机。
+
 - 桌面 Word 启动失败和只读重试在本目录执行 `node scripts/native-test.mjs --fallback`。三类浏览器编辑器断线和重开纳入 `npm.cmd run verify:dual -- --office` 与 `npm.cmd run verify:web -- --standalone`。构建新版本时先完成 pack:all，再执行依赖运行时的全量测试。
 
 - Word 材料写作试点在两端均使用 ZX_WORD_EVIDENCE=1，默认关闭。Web 须有授权的宿主模型。npm.cmd run verify:dual -- --office 对照 Windows 原生选择和浏览器本地材料，使用合成文件及离线模拟模型。外部模型专项保持试点关闭，不提供个人材料。

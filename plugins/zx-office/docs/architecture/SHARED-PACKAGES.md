@@ -1,4 +1,4 @@
-# zx-office 0.30.9 共用工程与单用户验收
+# zx-office 0.30.10 共用工程与单用户验收
 
 2026-12-23 开发候选。原双环境 PRD 的生产隔离、模型授权、版本回执及内网验收要求继续有效。本轮先让一个员工用浏览器在 Linux 上完成三类文件手工编辑，并保持 Windows 桌面开发路径。正式预装仍为 0.21.8。禁止把开发服务开放给多名员工或用于真实企业材料。
 
@@ -40,19 +40,19 @@ Set-Location D:\AI_Project\zhixun-desktop
 node scripts/link-office.mjs
 Set-Location D:\AI_Project\zhixun-plugin\plugins\zx-office
 node --test ../../tests/office-migration.test.mjs
-npm.cmd test
 npm.cmd run pack:all
-npm.cmd run verify:dual
+npm.cmd test
+npm.cmd run verify:dual -- --office
 ```
 
 脚本按 Windows 编辑器、原生表格、Linux 暂存、桌面包、Web 包和归档对照顺序执行。单独 pack:desktop 和 pack:web 复用已有运行时。改编辑器后应执行 pack:all。npm.cmd run dev 使用桌面候选清单，桌面安装验收继续用 scripts/package.ps1 和 scripts/desktop-test.mjs。Web 验收要求已在相邻 zhixun-web/zhixun 完成主站 build，使用本机 Chrome、项目 DSH 实际页面与测试身份、临时证书及合成文件，退出后删除临时用户目录和证书。
 
 | release 下的交付物 | 使用位置 |
 | --- | --- |
-| zx-office-0.30.9.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
-| zx-office-0.30.9-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
-| zx-office-engine-0.30.9-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
-| zx-office-0.30.9-comparison.json | 插件输入摘要、整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
+| zx-office-0.30.10.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
+| zx-office-0.30.10-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
+| zx-office-engine-0.30.10-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
+| zx-office-0.30.10-comparison.json | 插件输入摘要、整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
 
 ## Linux 接入边界
 
@@ -180,7 +180,7 @@ try {
 
 ## 本机附件和工作副本的权限区别
 
-0.30.9 只允许 Web 从已授权工作副本打开目标文件。Word 试点另外接受本次通过浏览器选取的材料。编辑器取得模型权限后，仍不得发送桌面路径读取附件。浏览器提供的文件名、路径或桌面侧栏票据都不能成为 Linux 读取文件的依据。
+0.30.10 只允许 Web 从已授权工作副本打开目标文件。Word 试点另外接受本次通过浏览器选取的材料。编辑器取得模型权限后，仍不得发送桌面路径读取附件。浏览器提供的文件名、路径或桌面侧栏票据都不能成为 Linux 读取文件的依据。
 
 | 操作 | Windows | 单人 Web |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ node --test tests/web-attachment-boundary.test.mjs
 
 PPT 支持 TXT、Markdown、CSV、TSV、JSON、DOCX 和 PPTX。PPTX 包含可提取的备注，发送前在附件区告知。拒绝与目标工作副本同名的演示文稿。使用桌面引擎的 DOCX 和 PPTX 正文解析器，复用 Word 对文件大小、正文和数量的限制。浏览器只在当前会话内保留解析后的正文，按摘要去重。发送前删除即释放，发送后在当前会话可继续引用。模型调用 read_attachment 时才经宿主取得相应正文片段。会话可含文件名、模型接收的片段和回答。新建对话清除材料和待完成的读取，关闭文稿后重开不能凭历史卡恢复授权。附件不写入 Linux 工作副本。保留现有模型、项目授权与工具限制，不增加服务端路径入口、图片生成或搜索能力。此次不支持附件版式、图像或工作簿原件传输。
 
-每次工具调用最多读取 24000 个字符。每份最多 4 MiB，纯文本按 UTF-8 严格解码。Office 压缩包先通过引擎的解压限额检查，限制 2000 个部件、每个 200 万字节、合计 16 MiB，超限整批不添加。支持文稿自带的文字和备注，图片内的文字不做 OCR。解析依赖浏览器支持的解压流，旧版浏览器仍需实机确认。Windows 延续原生文件对话框、格式限制和读取接口。
+每次工具调用最多读取 24000 个字符。每份最多 4 MiB，纯文本按 UTF-8 严格解码。Office 压缩包先通过引擎的解压限额检查，限制 2000 个部件、每个 200 万字节、合计 16 MiB，超限整批不添加。支持文稿自带的文字和备注，图片内的文字不做 OCR。浏览器解压流适配见下方浏览器解压兼容，旧版浏览器仍需实机确认。Windows 延续原生文件对话框、格式限制和读取接口。
 
 验证时先运行 node --test tests/slide-materials.test.mjs tests/web-attachment-boundary.test.mjs。执行 npm.cmd run verify:dual -- --office 实测同一组合成 PPTX、DOCX 和分页 TXT。npm.cmd run verify:web -- --standalone 核对没有模型的模式和手改会话参数。上述材料验收只使用模拟模型。
 
@@ -217,3 +217,18 @@ PPT 支持 TXT、Markdown、CSV、TSV、JSON、DOCX 和 PPTX。PPTX 包含可提
 功能区手动导入使用独立的短期文件列表，结束后释放，不加入模型对话。助手按本轮选择的附件工作，延续对话时可引用该批次。只有发送的表格可供工具调用，新建对话、移除待发送材料或退出时解除相应关联。独立文件服务禁用助手附件。附件不会进入单独资料库，选择合并的内容会作为目标工作簿的一部分保存。
 
 Windows 离线构建机沿用 zhixun-web/zhixun/node_modules/xlsx 和 GenOffice-KW 的 Univer。运行 node tests/browser-sheet-check.mjs 在本机 Chrome 检查读取、生命周期及独立计算。执行 npm.cmd run pack:all 并等待成功退出后，再执行 npm.cmd run verify:dual -- --office。单独验证独立服务用 npm.cmd run verify:web -- --standalone。
+
+## 浏览器解压兼容
+
+P0。员工在缺少原生 deflate-raw 的浏览器中，仍能核对有压缩部件的工作簿。保持同一套解析器及原件权限，不将文件上传代解压。损坏、截断、超额或尾随数据必须拒绝，清空本次选择后可重新选择正常附件。测试在同一浏览器切换原生能力，核对完整读入、分段、失败、取消、限额与网络请求。
+
+在三类编辑器的 Web 预加载阶段探测解压能力。原生可用时直接沿用，仅缺少原始 DEFLATE 时才使用现有 JSZip 依赖 pako 的流式接口。一次向调用方提供最多 32 KiB 并等待消费，保留引擎已有的部件、声明大小及总量限制。整包一次性解压无法保持此约束。主站与桌面原生编辑器不安装补充实现。模拟能力缺失通过后仍需 Chrome 86 实机复验。
+
+在文档工作台工程中用以下命令分别验证压缩边界、浏览器隔离样例及打包后独立服务。最后两项分别验证独立服务和模拟模型的托管服务，依赖本版 pack:all 已通过。
+
+```powershell
+node --test tests/zip-stream.test.mjs
+node tests/browser-sheet-check.mjs
+npm.cmd run verify:web -- --standalone --no-raw-stream
+npm.cmd run verify:web -- --no-raw-stream
+```
