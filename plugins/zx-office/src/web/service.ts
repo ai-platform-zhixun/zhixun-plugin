@@ -26,7 +26,7 @@ function origin(key:string){
 }
 const parent=origin('PARENT'),editor=origin('EDITOR'),root=setting('DATA'),key=setting('KEY')
 if(new URL(parent).hostname===new URL(editor).hostname||key.length<32||!isAbsolute(root))throw Error('主站和编辑器需要独立域名、私有绝对路径及强密钥')
-const verify=grants(key,parent)
+const verify=grants(key,parent,editor)
 const limit=16*1024*1024
 const files=join(root,'files')
 async function body(req:IncomingMessage,max:number) {
@@ -39,7 +39,8 @@ async function body(req:IncomingMessage,max:number) {
   }
   return Buffer.concat(chunks)
 }
-async function store(bytes:Buffer,name:string){
+async function store(bytes:Buffer,name:string,authorized:()=>boolean){
+  if(!authorized())throw Error('工作台授权已失效')
   const kind=(Object.keys(formats) as Kind[]).find(k=>name.toLowerCase().endsWith('.'+formats[k]))
   if(!kind||!name||name.length>160||/[\\/\x00-\x1f]/.test(name)||bytes.length>limit)throw Error('文件无效')
   const part={docs:'word/document.xml',sheets:'xl/workbook.xml',slides:'ppt/presentation.xml'}[kind]
@@ -57,6 +58,7 @@ async function store(bytes:Buffer,name:string){
     await writeFile(join(dir,'original'),bytes,{mode:0o400})
     await writeFile(join(dir,id),bytes,{mode:0o600})
     await writeFile(join(dir,'meta.tmp'),JSON.stringify(row),{mode:0o600})
+    if(!authorized())throw Error('工作台授权已失效')
     await rename(join(dir,'meta.tmp'),join(dir,'meta.json'))
     return row
   }catch(err){await rm(dir,{recursive:true,force:true});throw err}
@@ -84,10 +86,18 @@ export async function startOffice(context?:AssistantHost){
     {engineRoot:join(__dirname,'engine')}).catch(error=>{assistant?.close();throw error})
   const internal=new URL(engine.url)
   const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
-  let session='',expires=0
+  let session='',expires=0,accessId=''
+  let expiry:ReturnType<typeof setTimeout>|undefined
   const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)
   const active=new Map<Kind,{socket:WebSocket;id:string;signal:AbortSignal}>()
   const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
+  function invalidate(){
+    clearTimeout(expiry)
+    session=''
+    accessId=''
+    expires=0
+    for(const socket of wss.clients)socket.terminate()
+  }
   const host=new URL(editor).host
   async function handle(req:IncomingMessage,res:ServerResponse){
     const {pathname,searchParams:q}=new URL(req.url!,editor)
@@ -105,16 +115,30 @@ export async function startOffice(context?:AssistantHost){
         return res.writeHead(204).end()
       }
     }
+    if(pathname==='/revoke'&&req.method==='POST'&&!origin){
+      const released=verify.revoke((await body(req,256)).toString())
+      if(!released)return fail(403)
+      if(released===accessId)invalidate()
+      return res.writeHead(204).end()
+    }
     if(req.method==='POST'&&origin!==parent)return fail(403)
-    const json=(data:unknown)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
+    let binding=session
+    const authorized=()=>binding!==''&&session===binding&&Date.now()<expires
+    const json=(data:unknown)=>!authorized()?fail(401):res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
     if(pathname==='/exchange'&&req.method==='POST'){
-      if(!verify((await body(req,256)).toString()))return fail(403)
-      if(!valid(req)){
+      const grant=verify.exchange((await body(req,256)).toString())
+      if(!grant)return fail(403)
+      if(!valid(req)||accessId!==grant.accessId){
         if(wss.clients.size)return fail(409)
         session=randomBytes(32).toString('hex')
       }
-      expires=Date.now()+8*3600000
-      res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800')
+      binding=session
+      accessId=grant.accessId
+      expires=Math.min(grant.expiresAt,Date.now()+8*3600000)
+      clearTimeout(expiry)
+      const remaining=expires-Date.now()
+      expiry=setTimeout(invalidate,remaining)
+      res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+Math.ceil(remaining/1000))
       res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant')
       res.setHeader('X-ZX-Assistant',assistant?'enabled':'disabled')
       return json(await recent())
@@ -140,6 +164,7 @@ export async function startOffice(context?:AssistantHost){
     }
     if(req.method==='POST'&&pathname==='/skills'){
       const input=JSON.parse((await body(req,65536)).toString())
+      if(!valid(req))return fail(401)
       if(input.op==='officeSkills')return json({value:await officeSkills({},undefined,input.kind,input.name)})
       if(input.op==='officeRoute'&&context&&active.has(input.kind)){
         return json({value:await routeOffice(context,{},undefined,input,AbortSignal.any([controller.signal,AbortSignal.timeout(12000)]))})
@@ -149,12 +174,12 @@ export async function startOffice(context?:AssistantHost){
     }
     if(req.method==='POST'&&pathname==='/files'){
       const blank=q.get('blank')
-      if(blank==='committee-minutes'||blank==='open-source-review')return json(await store(await readFile(join(__dirname,'engine/docs',blank+'.docx')),blank+'.docx'))
+      if(blank==='committee-minutes'||blank==='open-source-review')return json(await store(await readFile(join(__dirname,'engine/docs',blank+'.docx')),blank+'.docx',authorized))
       if(blank && Object.hasOwn(formats,blank)){
         const ext=formats[blank as Kind]
-        return json(await store(await readFile(join(__dirname,'blank.'+ext)),'未命名-'+Date.now()+'.'+ext))
+        return json(await store(await readFile(join(__dirname,'blank.'+ext)),'未命名-'+Date.now()+'.'+ext,authorized))
       }
-      return json(await store(await body(req,limit),q.get('name')||''))
+      return json(await store(await body(req,limit),q.get('name')||'',authorized))
     }
     if(req.method!=='GET')return fail(405)
     if(pathname==='/files')return json(await recent())
@@ -162,6 +187,7 @@ export async function startOffice(context?:AssistantHost){
       const id=target('/'+q.get('kind')+'/',q.get('id'))
       if(!id)return fail(400)
       const bytes=await readFile(join(files,id,q.has('original')?'original':id))
+      if(!valid(req))return fail(401)
       return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment'}).end(bytes)
     }
     const media=/^\/__(?:media|slidemedia):\/\/[a-zA-Z0-9_/.@+-]+$/.test(pathname)
@@ -173,9 +199,13 @@ export async function startOffice(context?:AssistantHost){
     res.setHeader('Content-Security-Policy',"frame-ancestors "+parent+"; default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' "+editor.replace('https:','wss:')+" blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'")
     if(mime.includes('text/html')){
       if(!target(pathname,q.get('id'))||q.get('zxHost')!==parent)return fail(400)
-      return res.end((await response.text()).replace(/<head>/i,'<head><meta name="zx-parent" content="'+parent+'">'))
+      const html=await response.text()
+      if(!valid(req))return fail(401)
+      return res.end(html.replace(/<head>/i,'<head><meta name="zx-parent" content="'+parent+'">'))
     }
-    res.end(Buffer.from(await response.arrayBuffer()))
+    const bytes=Buffer.from(await response.arrayBuffer())
+    if(!valid(req))return fail(401)
+    res.end(bytes)
   }
   const server=createServer(tls,(req,res)=>void handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400);res.end()}))
   server.on('upgrade',(req,socket,head)=>{
@@ -195,15 +225,13 @@ export async function startOffice(context?:AssistantHost){
         active.delete(kind)
         assistant?.disconnect(id)
       })
-      connect(browser,upstream,kind,path,id,assistant)
-      const timer=setInterval(()=>{if(!valid(req))browser.close()},10000)
-      browser.once('close',()=>clearInterval(timer))
+      connect(browser,upstream,kind,path,id,()=>valid(req),assistant)
     })
   })
   async function stop(){
     if(controller.signal.aborted)return
     controller.abort()
-    for(const socket of wss.clients)socket.terminate()
+    invalidate()
     const closed=new Promise<void>(resolve=>server.close(()=>resolve()))
     server.closeAllConnections()
     assistant?.close()

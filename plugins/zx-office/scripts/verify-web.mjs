@@ -13,11 +13,14 @@ import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises'
 import {resolve,join,dirname} from 'node:path'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {createLauncher} from '../src/web/launch.mjs'
+import {staticOfficeFixture} from './verify-static-office.mjs'
 import {version} from './version.mjs'
 import {requireKw} from './dev-paths.mjs'
 const root=resolve(import.meta.dirname,'..'),web=resolve(root,'../../../zhixun-web/zhixun')
 const archives=process.env.ZX_OFFICE_TEST_ARCHIVES||join(root,'release')
+const live=process.argv.includes('--live')
+if(live&&(!process.env.MIMO_API_KEY||process.argv.includes('--standalone')||process.argv.includes('--office')))
+  throw Error('真实模型短句专项需要 MiMo 开发凭据和托管模式，请单独执行。')
 const office=process.argv.includes('--office')
 if(office&&(process.env.ZX_KIND||process.platform!=='win32'))throw Error('需要 Windows 和三个完整编辑器用例')
 const logs=join(root,'.evidence/office-dual-runtime')
@@ -57,11 +60,10 @@ try{
   const secret=randomBytes(32).toString('hex')
   const port=24000+Math.floor(Math.random()*8000),editor='https://editor.example.test:'+port
   run('wsl.exe','-d','Ubuntu','--exec','openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=app.example.test','-addext','subjectAltName=DNS:app.example.test,DNS:editor.example.test','-keyout',linux(join(temp,'key.pem')),'-out',linux(join(temp,'cert.pem')))
-  let launch
+  const authority=join(temp,'launch.mjs')
+  await writeFile(authority,run('tar','-xOf',join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz'),'launch.mjs'))
+  const {createLauncher}=await import(pathToFileURL(authority).href)
   server=createServer({key:await readFile(join(temp,'key.pem')),cert:await readFile(join(temp,'cert.pem'))},(req,res)=>{
-    if(req.url==='/zx-office/launch'){
-      return launch(req,res,f.grants.size?{subject:'fixture',officeEnabled:true}:null)
-    }
     const upstream=request(new URL(req.url,f.url),{headers:req.headers,method:req.method},reply=>{
       res.writeHead(reply.statusCode,reply.headers)
       reply.pipe(res)
@@ -71,7 +73,13 @@ try{
   }).listen(0,'127.0.0.1')
   await once(server,'listening')
   host='https://app.example.test:'+server.address().port
-  launch=createLauncher({parent:host,editor,key:secret,subject:'fixture'})
+  const launch=createLauncher({parent:host,editor,key:secret,mainId:'org',userId:'fixture',workbenchId:f.bench.workbenchId,
+    ca:await readFile(join(temp,'cert.pem')),lookup:(name,options,callback)=>{
+      assert.equal(name,'editor.example.test')
+      if(options.all)callback(null,[{address:'127.0.0.1',family:4}])
+      else callback(null,'127.0.0.1',4)
+    }})
+  const verifyRelease=staticOfficeFixture(f,launch)
   const hosted=!process.argv.includes('--standalone')
   const models=join(temp,'models.mjs')
   if(hosted){
@@ -84,6 +92,7 @@ try{
   }
   const env={ZX_OFFICE_PARENT:host,ZX_OFFICE_EDITOR:editor,ZX_OFFICE_PORT:String(port),ZX_OFFICE_KEY:secret,
     ZX_OFFICE_TLS_KEY:linux(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:linux(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
+  if(live)env.MIMO_API_KEY=process.env.MIMO_API_KEY
   child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
     export PATH="$HOME/.local/bin:$PATH"
     export ZX_OFFICE_LINUX_ELECTRON="$HOME/.local/zhixun-electron/44.7.0/electron"
@@ -94,7 +103,7 @@ try{
     chmod +x engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar
     while true; do
       if [[ "$2" == "hosted" ]]; then
-        node "$3" "$4" "$5" </dev/null &
+        node "$3" "$4" "$5" "$6" </dev/null &
       else
         node server.cjs </dev/null &
       fi
@@ -106,15 +115,15 @@ try{
       [[ "$mode" == "restart" ]] || break
     done
   `,'zx-test',linux(join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')),
-    hosted?'hosted':'standalone',linux(join(root,'tests/linux-office-host.mjs')),linux(installed.resolve('zx-office')),linux(models)],{windowsHide:true,
+    hosted?'hosted':'standalone',linux(join(root,'tests/linux-office-host.mjs')),linux(installed.resolve('zx-office')),linux(models),live?'live':'offline'],{windowsHide:true,
     env:{...process.env,...env,WSLENV:[process.env.WSLENV,...Object.keys(env)].filter(Boolean).join(':')}})
   const channels=new Set()
-  child.stderr.on('data',data=>{if(!data.includes(0))console.warn(data.toString().slice(-420))})
+  child.stderr.on('data',data=>{if(!live&&!data.includes(0))console.warn(data.toString().slice(-420))})
   await new Promise((ok,fail)=>{
     const limit=setTimeout(()=>fail(Error('Linux 启动超时')),50000)
     child.once('exit',code=>{clearTimeout(limit);fail(Error('Linux 退出 '+code))})
     child.stdout.on('data',data=>{
-      for(const line of data.toString().trim().split('\n'))if(!channels.has(line)){channels.add(line);console.log(line)}
+      for(const line of data.toString().trim().split('\n'))if(!channels.has(line)&&(!live||line==='zx-office ready'||line==='PASS Linux host disposal')){channels.add(line);console.log(line)}
       if(data.includes('zx-office ready')){clearTimeout(limit);ok()}
     })
   })
@@ -146,6 +155,13 @@ try{
   await context.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true;if(window===parent)sessionStorage.setItem('zhixun.token','fixture')})
   page=await context.newPage()
   page.setDefaultTimeout(9500)
+  const sockets=new Set()
+  page.on('websocket',socket=>{
+    const url=new URL(socket.url())
+    if(url.host!==new URL(editor).host||!['/docs/','/sheets/','/slides/'].includes(url.pathname))return
+    sockets.add(socket)
+    socket.on('close',()=>sockets.delete(socket))
+  })
   const rejected=[]
   page.on('response',response=>{
     const url=new URL(response.url())
@@ -272,12 +288,17 @@ try{
     if(kind==='sheets')await restored.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
     if(kind==='slides')await restored.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='WebAcceptance')
     console.log('reopened',ext)
-    await verifyAssistant(restored,kind,hosted)
+    if(live)await (await import('./verify-web-live.mjs')).liveSample(restored,kind)
+    else await verifyAssistant(restored,kind,hosted)
     await shell.getByText('返回首页',{exact:true}).click()
     await shell.waitForSelector('.zx-open:enabled')
     }catch(e){console.error('FAIL',kind,e.message.slice(0,170));process.exitCode=1;await shell.getByText('返回首页',{exact:true}).click({timeout:2000});await shell.waitForSelector('.zx-open:enabled')}
   }
-  if(!process.exitCode&&!process.env.ZX_KIND){
+  if(live&&!process.exitCode){
+    assert.deepEqual(rejected,[])
+    await verifyRelease(page,editor,sockets,false)
+  }
+  if(!live&&!process.exitCode&&!process.env.ZX_KIND){
     const waitLine=async line=>{
       const signal=AbortSignal.timeout(45000)
       while(true){
@@ -373,6 +394,7 @@ try{
     if(office&&!process.exitCode)execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-STA','-File',
       join(root,'scripts/verify-web-office.ps1'),temp,...(hosted?['-WithTools']:[])],{windowsHide:true,stdio:'inherit'})
     assert.deepEqual(rejected,[],'助手请求出现意外失败')
+    if(!process.exitCode)await verifyRelease(page,editor,sockets,!hosted)
 
   }
 } catch(error){

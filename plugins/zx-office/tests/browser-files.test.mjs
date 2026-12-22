@@ -17,11 +17,24 @@ test('a single exchange covers simultaneous mounts and refuses a same-host edito
   const old=Object.getOwnPropertyDescriptor(globalThis,'location')
   Object.defineProperty(globalThis,'location',{configurable:true,value:new URL(parent)})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'location',old);else delete globalThis.location})
+  const route='/plugin-static/9b44f252-02d5-4fe5-904d-8d4ee02cced4/plugins/zx-office/launch'
   const calls=[]
+  await assert.rejects(api.list(),/静态授权/)
+  const saved=globalThis.__DSH_TRANSPORT__
+  t.after(()=>{if(saved)globalThis.__DSH_TRANSPORT__=saved;else delete globalThis.__DSH_TRANSPORT__})
+  globalThis.__DSH_TRANSPORT__={resolveAsset:()=>editor+route}
+  await assert.rejects(api.list(),/静态授权/)
+  globalThis.__DSH_TRANSPORT__.resolveAsset=path=>{
+    assert.equal(path,'/plugins/zx-office/launch')
+    return parent+route
+  }
   let address=parent
   t.mock.method(globalThis,'fetch',async(path,init)=>{
     calls.push(path)
-    if(path==='/zx-office/launch'){
+    if(path===route){
+      assert.equal(init.method,'GET')
+      assert.equal(init.cache,'no-store')
+      assert.equal(init.redirect,'error')
       assert.equal(init.credentials,'same-origin')
       return Response.json({editor:address,token:'test-grant'})
     }
@@ -33,7 +46,7 @@ test('a single exchange covers simultaneous mounts and refuses a same-host edito
   await assert.rejects(api.list(),/地址无效/)
   address=editor
   await Promise.all([api.list(),api.list()])
-  assert.deepEqual(calls,['/zx-office/launch','/zx-office/launch',editor+'/exchange'])
+  assert.deepEqual(calls,[route,route,editor+'/exchange'])
   const url=api.url({kind:'docs',key:'test.docx'})
   assert.equal(url.origin,editor)
   assert.equal(url.searchParams.get('zxHost'),parent)

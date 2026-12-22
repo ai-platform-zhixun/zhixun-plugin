@@ -18,7 +18,7 @@ function mapValues(value:unknown,from:string,to:string):unknown {
   return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,mapValues(item,from,to)]))
 }
 
-export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,assistant?:Assistant) {
+export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string,id:string,authorized:()=>boolean,assistant?:Assistant) {
   const virtual='/office/'+id
   let selected=false
   const stop=()=>{for(const socket of [browser,engine])if(socket.readyState<2)socket.close()}
@@ -29,6 +29,7 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
     socket.on('close',stop)
   }
   browser.on('message',(bytes:Buffer,binary:boolean)=>{
+    if(!authorized())return stop()
     try {
       const frame=decodeFrame<Frame>(binary?bytes:bytes.toString())
       const {channel,t,args}=frame
@@ -83,6 +84,7 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
     }catch{stop()}
   })
   engine.on('message',(bytes:Buffer,binary:boolean)=>{
+    if(!authorized())return stop()
     try{
       const frame=decodeFrame<Frame>(binary?bytes:bytes.toString())
       if(frame.t!=='reply'&&frame.t!=='event')return

@@ -1,6 +1,6 @@
-# zx-office 0.30.2 共用工程与单用户验收
+# zx-office 0.30.3 共用工程与单用户验收
 
-2026-12-22 开发候选。原双环境 PRD 的生产隔离、模型授权、版本回执及内网验收要求继续有效。本轮先让一个员工用浏览器在 Linux 上完成三类文件手工编辑，并保持 Windows 桌面开发路径。正式预装仍为 0.21.8。禁止把开发服务开放给多名员工或用于真实企业材料。
+2026-12-23 开发候选。原双环境 PRD 的生产隔离、模型授权、版本回执及内网验收要求继续有效。本轮先让一个员工用浏览器在 Linux 上完成三类文件手工编辑，并保持 Windows 桌面开发路径。正式预装仍为 0.21.8。禁止把开发服务开放给多名员工或用于真实企业材料。
 
 ## 需求与取舍
 
@@ -43,10 +43,10 @@ npm.cmd run verify:dual
 
 | release 下的交付物 | 使用位置 |
 | --- | --- |
-| zx-office-0.30.2.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
-| zx-office-0.30.2-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
-| zx-office-engine-0.30.2-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
-| zx-office-0.30.2-comparison.json | 整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
+| zx-office-0.30.3.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
+| zx-office-0.30.3-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
+| zx-office-engine-0.30.3-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
+| zx-office-0.30.3-comparison.json | 整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
 
 ## Linux 接入边界
 
@@ -61,7 +61,7 @@ npm.cmd run verify:dual
 | ZX_OFFICE_LINUX_BUNDLE | 仅在托管模式为专属 Linux DSH Node 进程设置。指向同版本引擎包解压目录，包含 server.cjs 和 build-manifest.json。只允许管理员更改该目录，禁止放在可上传文件的位置 |
 | ZX_OFFICE_LINUX_ELECTRON、ZX_OFFICE_PORT | Linux Electron 绝对路径和内部 HTTPS 端口，默认 9443 |
 
-主站须接入同源 POST /zx-office/launch。配套 launch.mjs 的 createLauncher 需要 parent、editor、subject、key。调用返回的处理器时，第三个参数的 subject、officeEnabled 来自主站服务端的已授权会话。生产主站此路由尚未接入。开发验收脚本用隔离身份提供此路由。Web 包单独安装不会自行启动 Linux 服务。
+主站须在已有静态授权内接入同源 GET /plugin-static/{accessId}/plugins/zx-office/launch，部署方式见下文。未向正式主站发布该接口。开发验收脚本使用隔离身份。Web 包单独安装不会自行启动 Linux 服务。
 
 内部 POST /exchange 交换授权。GET /files 列出副本，POST /files 接受最多 16 MiB 的 DOCX、XLSX、PPTX 或新建请求。GET /download 根据种类及不透明文件 ID 读取已保存工作副本，original 参数可读原件。浏览器另存使用下载，跨设备刷新后只找回已保存内容。编辑器连接使用 HTTPS 和 WSS。浏览器不得获取引擎令牌或指定真实保存路径。
 
@@ -93,3 +93,21 @@ npm.cmd run verify:dual
 - verify:dual 从 Web 与桌面归档分别加载面板。浏览器通过 DSH Web 主站测试页面运行，桌面在 Electron 中使用桌面 DSH 基础样式和测试插槽。对齐外部视口和实际工作区宽度，避免将侧栏宽度计入文档区域。分别比较深色和浅色下首页可见的按钮、搜索框与空状态。名称、文字、启用状态、导航选中、前景色、背景和字号须相同，位置或尺寸偏差超过 2 个 CSS 像素时失败。截图像素差另记，不据此推断所有页面视觉相同。
 - 在 Office 已安装且其他 Office 会话已退出的 Windows 构建机运行 npm.cmd run verify:dual -- --office。仅复验办公应用时使用 npm.cmd run verify:web -- --office。验收脚本只打开本轮浏览器下载的合成文件。宏禁用、只读、不保存，正文、计算结果或备注不符合预期，或文件摘要变化即失败。检测到已打开的 Office 进程时停止该项，避免影响员工文件。
 - 验收脚本每次重启 Linux 实例后，先从 Windows 校验端口和本轮测试证书，再由浏览器申请短时授权。若转发端口未就绪，最多等待 15 秒，证书不符则立即失败。此为测试环境就绪检查，生产反向代理需独立检查可用性。
+
+## 0.30.3 静态工作台授权设计
+
+取代原固定 /zx-office/launch 路由。DSH Web 的 static/prepare 为本次访问分配 /plugin-static/{accessId}/ 并限定 Cookie 路径。面板用宿主 resolveAsset 确定本次同源 plugins/zx-office/launch 路径，不读取主站令牌。主站使用打包的 launch.mjs 和已有静态授权解析器，校验本次访问的身份、状态和工作台，再签发到期时间不晚于静态授权的 30 秒单次票据。每名员工使用独立的组织、账号与实例密钥绑定。禁止用任意登录、客户端传入的身份或其他工作台的授权换票。
+
+Linux 校验票据并将会话和编辑连接绑定到本次授权，截止时间不超过主站授权或 8 小时。主站先令本次授权失效，再向引擎发送签名撤销通知，关闭连接并拒绝未消费的票据。权限自然到期也关闭连接。该方案不改桌面原生身份流程、不转发员工登录令牌、不新增主站登录。生产身份服务和事件发送仍需部署方接入，静态模式验收用独立测试授权服务。
+
+### 与主站的接入和升级顺序
+
+1. 每个专属实例分别配置主站 HTTPS 来源 parent、编辑器 HTTPS 来源 editor、组织 mainId、员工 userId、工作台 workbenchId 和服务端 key。启动时用 Linux 配套归档内的 launch.mjs 创建 createLauncher，返回的处理器只放在受信服务端。密钥须与当前实例配对。生产中重启时同时轮换主站和引擎密钥，避免已消费的短票在另一进程有效。
+2. 主站在现有静态资源鉴权处先验证本次 Cookie、当前登录与授权归属、是否已释放及工作台权限。只将服务端查询得到的 accessId、expiresAt（毫秒）、mainId、userId、workbenchId、enabled、plugins、released 交给处理器的第三个参数，前两个参数为 Node HTTP 请求和响应。plugins 取该员工本次实际获准的插件列表。Cookie 校验不由 launch.mjs 代办。无效时传 null。不能从客户端正文填入这些字段。静态工作台只允许 GET 和 HEAD，按同源 GET 动态返回单次票据，禁止缓存。转发时保留完整路径、Sec-Fetch-Site、Sec-Fetch-Mode、Sec-Fetch-Dest 和浏览器提供的 Origin。要求同源、cors 模式和 empty 目的地，拒绝直接跨站和地址栏导航请求。HTTPS 的 workbench-router.js 会重新发起静态请求，不透传自定义请求头。权限只来自服务端验证后的当前访问记录。
+3. 撤权、退出、关闭工作台时，先停止对应访问 ID 的签发，再等待处理器的 release(accessId) 确认。该方法以 HTTPS 发送带签名的 POST /revoke，不转发员工令牌。须将 /revoke 仅提供给受信主站。服务返回 204 表示已接受，重复提交安全。网络或 TLS 故障时须记录并重试，失败不能算作立即撤权。断开前已经受理的引擎操作不保证能撤回。未收到通知时，已签发会话仍可使用到授权截止时间。
+4. 先停旧服务，部署同版本引擎、授权处理器和主站路由，确认无权访问返回 403，再安装 Web 插件。0.30.2 的固定路由和票据不能和本版混用。回退时整组回退并保留用户目录。主站只提供 Java 服务时需按实际后端契约实现等价接入。当前工作区的 Web 主站工程为浏览器端，未包含该 Java 后端。已提供可执行的离线对照适配 scripts/verify-static-office.mjs，仅供合成测试使用。
+
+### 模型和授权验收
+
+- 常规回归在两套主机上保持离线适配。双端回归的最后一步在编辑器仍打开时调用 DSH 的静态授权释放流程，主站确认后调用 release。独立模式用 npm.cmd run verify:web -- --standalone，缩短服务端授权而不通知前端，验收主动断开行为。主站和 Linux 应保持时钟同步。对签发端未来时间的误差最多容纳 5 秒，已超过签名截止时间的授权立即失效。
+- 真实模型短句专项为 npm.cmd run verify:web -- --live。仅在已授权的隔离环境和已有 MIMO_API_KEY 时使用，不自动下载依赖或启用真实模型。沿用桌面 DSH MiMo 适配器及已配置的 Flash 模型，在 WSL 托管测试进程中装配，Web 模型目录来自 Web 端控制器。三个编辑器分别从预加载接口发一条不含文件或会话历史的随机合成短句，校验模型菜单和实际流式结果。测试适配器限制每类一次，拒绝额外上下文、工具调用或非预期提示。此专项不代表企业身份或完整写作效果，工具实际写入由独立的离线回归覆盖。

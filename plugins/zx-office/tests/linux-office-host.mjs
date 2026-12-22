@@ -1,4 +1,4 @@
-// Offline DSH boundary for the actual installed Web plugin. This file is never packaged.
+// Isolated DSH boundary for the actual installed Web plugin. This file is never packaged.
 import {pathToFileURL} from 'node:url'
 import {sessionHost} from './session-host.mjs'
 import {setTimeout as sleep} from 'node:timers/promises'
@@ -37,9 +37,11 @@ services.llm={
     yield {type:'finish',reason:{kind:'stop'}}
   }
 }
+const live=process.argv[4]==='live'
+const dispose=live?await (await import('./live-office.mjs')).useLiveModel(services):undefined
 process.env.ZX_OFFICE_LINUX_BUNDLE=process.cwd()
 const {apply}=await import(pathToFileURL(process.argv[2]))
 let stop
 await apply({get:key=>services[key],on:(name,fn)=>{hooks[name]=fn},effect:fn=>{stop=fn()}})
 if(!stop)throw Error('未注册宿主生命周期')
-process.once('SIGTERM',async()=>{await stop();console.log('PASS Linux host disposal')})
+process.once('SIGTERM',async()=>{await stop();await dispose?.();console.log('PASS Linux host disposal')})

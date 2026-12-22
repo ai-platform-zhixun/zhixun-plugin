@@ -20,7 +20,15 @@ export class BrowserFiles {
   }
 
   private async authorize():Promise<Recent[]>{
-    const auth=await fetch('/zx-office/launch',{method:'POST',credentials:'same-origin',cache:'no-store'})
+    const transport=(globalThis as typeof globalThis & {
+      __DSH_TRANSPORT__?:{resolveAsset(path:string):string}
+    }).__DSH_TRANSPORT__
+    const address=transport?.resolveAsset('/plugins/zx-office/launch')
+    const route=address&&new URL(address,location.origin)
+    if(!route||route.origin!==location.origin||route.search||route.hash||
+      !/^\/plugin-static\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/plugins\/zx-office\/launch$/.test(route.pathname))
+      throw Error('需要当前文档工作台的静态授权。')
+    const auth=await fetch(route.pathname,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error'})
     if(!auth.ok)throw Error('当前工作台没有文档服务授权。')
     const {editor,token}=await auth.json()
     const url=new URL(editor)

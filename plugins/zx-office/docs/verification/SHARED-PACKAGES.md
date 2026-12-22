@@ -1,5 +1,28 @@
 # zx-office 双端对照记录
 
+## 0.30.3 工作台访问授权和真实模型短句
+
+2026-12-23，开发候选，未发布。本文的授权、模型和桌面结果更新 0.30.2 对应项。旧版整机记录只属于旧版。部署条件及失败处理见[共用工程与单用户验收](../architecture/SHARED-PACKAGES.md)。
+
+| 场景 | 结果 | 本地记录 |
+| --- | --- | --- |
+| 双端构建 | 执行 pack:all。实测发现静态工作台拒绝 POST 和自定义请求头，修复后用已构建的引擎重打两端，调整签发端时钟误差后重新构建 Linux 服务及 Web 包并完成前后两次归档核对。公共面板去掉平台常量后的摘要、303 个渲染器及预加载文件和 5 个技能文件一致。桌面和 Web DSH 各自正确匹配并拒绝对方的包 | 033-build.log、033-pair-sw.log、033-pair-final.log、033-dual-final.log |
+| 权限来源 | DSH Web release-0.0.1 c9d271c、Chrome 159、React 18.3.1、WSL Ubuntu x64。真实工作台页面和 Service Worker，主站插件清单、静态授权存储和登录为测试服务。Linux 归档中的 launch.mjs 由主站测试进程实际加载。浏览器获得的授权仅用于当前访问。错组织、错员工、错工作台、已禁用、已撤销、无 Cookie、重放和提前过期的凭据均被拒绝。350 毫秒时差回归通过 | 033-green-sw.log、033-green-clock.log、033-test-final.log |
+| 主站撤权 | 浏览器保持打开，通过测试主站的 plugin/static/release 释放后向 Linux 发送签名撤权通知，三条连接全部关闭，旧会话读文件和新建返回 401，再次换取票据及使用撤销前未消耗票据返回 403。独立服务仅缩短服务端截止时间，未调用撤权接口，三条连接自然到期后同样失效 | 033-dual-final.log、033-expiry-final.log、033-live.log |
+| 真实模型 | Windows 与 Ubuntu 上分别从 DSH 适配器取得 MiMo 回复。三类文件在 Web 各自的模型选择器显示 MiMo-V2.6-Flash。经实际编辑器预加载接口、WebSocket、Linux 服务、DSH 适配器收回本轮随机合成短句。使用开发凭据和隔离测试宿主，未发送业务材料。没有用此结果证明企业账号、真实写作或智能工具写入通过 | 033-mimo-probe.log、033-mimo-wsl.log、033-live.log |
+| 文件回归 | 两次服务重启后分别确认手改和工具写入的内容可读，原件未变。工具指令由离线适配器产生。Microsoft Office 16.0 分别只读复核两组浏览器下载的 DOCX、XLSX、PPTX，检查正文、公式计算结果、数值和备注，六件打开前后摘要不变 | 033-dual-final.log |
+| 首页与桌面 | 两种主题各 14 个可见元素的文字、状态、色值和字号一致，坐标宽高最大差为 0 CSS 像素。深色、浅色截图分别有 5532 和 11341 个不同像素。Electron 离线安装和 Windows 原生三编辑器通过，含 Word 未保存保护、Excel 插行和公式移位、PPT 可编辑结构及最近记录。本版没有重新打 Windows 整机，不沿用 0.30.2 的整机结论 | 033-dual-final.log、033-native-single.log、033-native-sheets.log、033-native-slides.log |
+| 代码测试 | Windows 360 通过，2 个 Linux 条件项另验。Ubuntu 24 项通过，公共仓库迁移检查 4 项通过 | 033-test-final.log、033-wsl.log、033-migration.log |
+
+本地证据存放于 .evidence/office-dual-runtime。归档在 release。并行 Word 段落及编辑可靠性任务有未提交变更，候选包包含构建时的工作树输入，当前提交不包含并行任务。按以下摘要辨识受测包。
+
+- zx-office-0.30.3.tgz 的 SHA-256 为 8686f161480d827bcd4f294b6210ebb263b4febccfe7a42335aa9aa97c5a3e14
+- zx-office-0.30.3-web.tgz 的 SHA-256 为 ee30986618ee57fcb61fc3aedb779105c9fffa0ac3da50ea93f84c56ccca7e4d
+- zx-office-engine-0.30.3-linux-x64.tar.gz 的 SHA-256 为 86c68f6f4a0cd1e856a53f37e93a8214cb265848865b807025b92f9b03b3b23a
+- 公共面板正文 SHA-256 为 b5354543d307aa36a348b54faf023ba1d798e199ae4960e8c01e336f7cb145bc
+
+**仍有差异**　主站必须实现经服务端身份核实的授权解析和撤权通知。工作区无正式 Java 后端，未完成企业登录、主站正式授权及撤权交付、内网多机部署、Chrome 86 实机或多人隔离验收。真实模型只核对流式短句。个人技能、聊天成果卡、全局历史、打印、占用、外部修改和异常恢复等延续下节限制。浏览器下载与桌面系统另存仍有行为差异。
+
 ## 0.30.2 单人托管助手、双包首页与文件互验
 
 2026-12-22　已完成下表的开发回归，未正式发布。Windows 正式预装仍为 0.21.8。一个公共工程分别生成两种 DSH 安装包，Web 另配 Linux 服务。[部署与复验](../architecture/SHARED-PACKAGES.md)列出了前置条件和职责。0.30.1 的通用文件保护继续有效，Web 助手和 Word 文档会话按本节验收。
