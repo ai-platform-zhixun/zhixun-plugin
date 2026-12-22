@@ -222,7 +222,7 @@ try{
   if(process.argv.includes('--deliveries')){
     const {visitDeliveries}=await import('../tests/web-delivery-visit.mjs')
     const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
-    await visitDeliveries({page,f,host,editor,blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
+    await visitDeliveries({page,f,host,editor,version,blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
     assert.deepEqual(f.errors,[])
   }else{
   await page.goto(f.url.replace(new URL(f.url).origin,host))

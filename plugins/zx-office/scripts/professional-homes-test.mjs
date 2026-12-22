@@ -134,6 +134,10 @@ export async function professionalHomes(page,app,out){
     await goHome(page)
     console.log('PASS unified file homes, real Word masters, empty Excel catalog and PPT request isolation')
   }
+  if(process.argv.includes('--reply-options')){
+    const {desktopReplies}=await import('../tests/reply-visit.mjs')
+    await desktopReplies(page,goHome)
+  }
   await page.getByTitle('转入文档工作台').click()
   await page.getByText('创建 Word 草稿',{exact:true}).click()
   try{

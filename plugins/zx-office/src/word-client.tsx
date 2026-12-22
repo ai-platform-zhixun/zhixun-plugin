@@ -1,3 +1,4 @@
+import {replyCommand} from './reply-transfer'
 /** Session routing for the trusted parent of the Word frame. */
 import { useEffect, useState, useRef } from 'react'
 import type {Kind} from './home'
@@ -92,21 +93,20 @@ export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(ki
       wait(true)
       report('')
       try{
+        const command=replyCommand(kind,value)
         const target=views[kind]
         await target.ensure()
         if(kind==='docs'){
-          await target.request('draft',{text:value})
+          await target.request(command.op,command.data)
           target.notifyWord()
         }else{
-          if(value.length>15000)throw Error('请将选段缩短至一万五千字以内。')
           if(!await target.request('new'))throw Error('未能新建文件。')
           if(kind==='sheets'){
             target.hasSession=true
             show(kind)
           }
           await target.ensure()
-          const task=kind==='slides'?'根据以下资料制作一份演示文稿。':'请将以下资料整理为可核对的表格。'
-          if(!await target.request('compose',{key:task+'\n'+value}))throw Error('助手尚未就绪。')
+          if(!await target.request(command.op,command.data))throw Error('助手尚未就绪。')
         }
         target.hasSession=true
         dialog.current?.close()

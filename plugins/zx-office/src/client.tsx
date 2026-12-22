@@ -1,3 +1,4 @@
+import {replyCommand} from './reply-transfer'
 import {chooseDelivery,type DeliveryService} from './web/delivery-dialog'
 import {restoreChat,type HistoryService} from './history-client'
 import {confirmedSave} from './web/save-state'
@@ -339,14 +340,17 @@ export function apply(ctx: Context) {
         }
       }
     })
-    const release=host?.registerOfficeDelivery?.(async({file,source},signal,current)=>{
+    const release=host?.registerOfficeDelivery?.(async(payload,signal,current)=>{
       if(running)throw Error('正在打开文件，请稍后再试。')
       running=true
       const valid=()=>current()&&!signal.aborted&&!lifetime.signal.aborted
       navigation.dispatchEvent(new Event('change'))
       try{
-        const markdown=/\.(md|markdown)$/i.test(file.name)
-        const kind=markdown?'docs':browser.kind(file)
+        const reply='reply' in payload?payload.reply:undefined
+        const attachment='file' in payload?payload:undefined
+        const markdown=attachment&&/\.(md|markdown)$/i.test(attachment.file.name)
+        const kind='reply' in payload?payload.reply.kind:markdown?'docs':browser.kind(payload.file)
+        if(reply)replyCommand(kind,reply.text)
         const editor=views[kind]
         function ready(){
           if(editor.state.writing||editor.loading)throw Error('请等待当前操作完成。')
@@ -354,8 +358,9 @@ export function apply(ctx: Context) {
           return valid()
         }
         if(!ready())return
-        let text:string|undefined
-        if(markdown){
+        let text=reply?.text
+        if(attachment&&markdown){
+          const {file}=attachment
           if(file.size>400000)throw Error('请使用十万字以内的 UTF-8 文本。')
           try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
           catch{throw Error('无法读取 UTF-8 文本。')}
@@ -363,10 +368,13 @@ export function apply(ctx: Context) {
         }
         await browser.list()
         if(!ready())return
-        const result=markdown?{file:await browser.create('docs'),changed:false}:await browser.delivered(file,source,'',signal)
+        if(reply&&kind!=='docs'&&!browser.enabled)throw Error('此环境未启用助手，请返回原会话。')
+        const result=attachment&&!markdown?await browser.delivered(attachment.file,attachment.source,'',signal):
+          {file:await browser.create(kind),changed:false}
         if(!ready())return
         let row=result.file
-        if(result.changed){
+        if(attachment&&result.changed){
+          const {file,source}=attachment
           const choice=await chooseDelivery(file.name,[signal,lifetime.signal])
           if(!choice||!ready())return
           if(choice==='original')row=(await browser.delivered(file,source,choice,signal)).file
@@ -381,7 +389,11 @@ export function apply(ctx: Context) {
         if(!valid())return
         show(kind)
         await editor.ensure()
-        if(text&&valid()&&editor.file?.key===row.key)await editor.request('draft',{blankPath:'/office/'+row.key,text})
+        if(text&&valid()&&editor.file?.key===row.key){
+          const command=replyCommand(kind,text,'/office/'+row.key)
+          const accepted=await editor.request(command.op,command.data)
+          if(command.op==='compose'&&!accepted)throw Error('助手尚未就绪。')
+        }
       }catch(error){
         if(valid())window.alert(error instanceof Error?error.message:'打开成果失败。')
       }finally{

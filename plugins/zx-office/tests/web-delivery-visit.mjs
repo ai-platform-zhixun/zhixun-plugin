@@ -1,7 +1,9 @@
+import {webReplies} from './reply-visit.mjs'
 import assert from 'node:assert/strict'
 import {titledDeck} from '../scripts/verify-read-only.mjs'
 
-export async function visitDeliveries({page,f,host,editor,blank}){
+export async function visitDeliveries({page,f,host,editor,version,blank}){
+  f.bench.plugins[0].version=version
   f.addGallery()
   const {conversationId}=f.report
   const row=f.catalog.get(conversationId)
@@ -108,4 +110,6 @@ export async function visitDeliveries({page,f,host,editor,blank}){
   }
   assert.equal(new Set(sent.map(q=>q.get('source'))).size,3)
   console.log('PASS workbench XLSX, PPTX, Word draft, original bytes and scoped delivery')
+  await webReplies({page,address,row,original,card,editor,plugin:f.bench.plugins[0]})
+  assert.equal(alerts.length,1)
 }

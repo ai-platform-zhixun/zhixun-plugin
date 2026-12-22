@@ -1,5 +1,27 @@
 # zx-office 双端对照记录
 
+## 0.30.13 回答转入与双端预填
+
+2026-12-23，单用户开发候选，未发布。[设计](../architecture/SHARED-PACKAGES.md#回答内容转入文档工作台)。配套 ai-web feat/office-history-web 分支 fb22d56，基于 c9d271c。Web DSH 0.3.0-rc.2，桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64。隔离账号、Java 接口替身、合成材料和模拟模型，MCP 关闭。
+
+| 验收范围 | 结果 | 本机证据 |
+| --- | --- | --- |
+| 源码和命令 | 两端共用 replyCommand，Word 限十万字，表格和演示限一万五千字。Windows 406 项通过，跳过 2 项 Linux 特定用例。Ubuntu 50 项通过，迁移 4 项通过。14 份关联 TS 源文件定向类型检查通过 | 043-unit、043-linux、043-migration |
+| 主站 | verify:dsh 核对 25980 项，构建、类型和 582 项测试通过。当前版本已完成的助手回答可转入，旧插件、中断和用户消息无入口 | 043-web-build、043-web-type、043-web-unit、043-ui |
+| Web | 从真实主站回答中选择指定片段，核对选段。超长文字被拒绝，取消和 Esc 未新建文件。使用改写后的文本分别建立草稿和预填两种助手。Word 核对标题与项目符号，先为未保存，随后保存成功。表格和演示逐字对照。三次确认创建三份文件，未看到助手发起写作。检查 1024 深色与 1366 浅色审核框 | 043-replies、reply-dark.png、reply-light.png |
+| 桌面 | 在 Electron 测试宿主加载当前插件源码并使用真实编辑器，取消后返回，逐字核对表格和演示预填，检查 Word 草稿中的标题、项目符号和未保存状态。另验打开交付版保留原会话、修改重开、原件保护和三种会话回访 | 043-native-reply、043-sessions |
+| 同源打包 | pack:all 生成双包及 Linux 服务，5 份内置技能、303 份渲染和预加载资源一致，与 0.30.12 四组渲染和预加载摘要一致。桌面包与 Web 包面板对照的两种主题各 14 项最大差值为 0 | 043-build、043-dual |
+
+完整 verify:dual -- --office 通过。两宿主互拒错包，三类编辑器的运行时技能及绑定分别为 5、5、7 项，两端逐项相同。三类文件 Linux 重启后恢复会话，模拟外部修改后可独立保存再重新加载。Word、Excel、PowerPoint 16.0 只读复核手工编辑、工具写入和表格合并共七份文件，检查内容和读取前后摘要。该组样本独立于聊天转入场景。见 043-dual。
+
+**尚未等价**　普通 Java 会话无法用插件 prepare 绑定，独立工作台的 Word 助手仍没有接续原会话。用户仍可在原聊天继续提问。Web 保存 Linux 工作副本后下载，本机桌面用系统对话框。复杂附件、崩溃恢复、打印和完整内网场景未逐项证明等价。Chrome 86 实机、独立内网服务器、正式 Java 主站、企业账号和多人均未验。本版未调用外部模型。归档包含并行的 Word 修改，该部分未纳入本次源码备份。桌面整体测试版 0.30.3 与正式预装 0.21.8 保持原样。
+
+- zx-office-0.30.13.tgz SHA-256 429d2fa689848511f9dfd6804987c64ff86f54f4e59470548262c75f47dd8f3f
+- zx-office-0.30.13-web.tgz SHA-256 6c83292af85a9811eecfb5030a3ba233dff0977d04d2d4d58e385b4ee790fe12
+- zx-office-engine-0.30.13-linux-x64.tar.gz SHA-256 b2972cbe0debdcc86c3579f8ce76902b5d63eb29d6807440bbc1728ad639b56c
+- 构建输入 SHA-256 779587a49731b0fece47803012ca5ed5906d3121a9c66a14945d38fe17ae3d09
+- 主面板 SHA-256 ad3b93f8347f3379198647248930e3d20a4b416ae8a2886e5489b03e40104a59
+
 ## 0.30.12 聊天成果卡与原件保护
 
 2026-12-23，单用户开发候选，未发布。[设计](../architecture/SHARED-PACKAGES.md#聊天成果卡进入文档工作台)。配套 ai-web 分支 feat/office-history-web 的 af9816a，基于 release-0.0.1 c9d271c。Web DSH 0.3.0-rc.2，桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64。使用隔离测试身份、模拟 Java 接口、模拟模型、合成文件和实际 Web 安装包，MCP 关闭。

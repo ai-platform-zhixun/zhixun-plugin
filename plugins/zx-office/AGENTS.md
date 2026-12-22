@@ -108,3 +108,5 @@
 - Excel 对话附件预览用上述人力三场景输入，在原生及隔离客户端的 `--sheets --sources --staff` 命令上追加 `--attachment-preview`。原生用文件选择器核对预览字节摘要，真实客户端用智询侧栏复查发送前后、切换、缩放、移除、草稿、CSV、图片和原件改写。共享预览变更另跑 `node scripts/desktop-test.mjs --integrated --live --word-evidence --attachment-preview` 复查 Word 合成材料，使用当前候选路径与摘要。详见[验收记录](docs/verification/EXCEL-EVALUATION.md)。
 
 - 成果卡回归在配套 ai-web 主站完成 npm.cmd run build 后，回本目录运行 npm.cmd run pack:all 和 npm.cmd run verify:web -- --deliveries。需要完整双端回归时运行 npm.cmd run verify:dual -- --office，包含该专项。使用临时目录中的合成成果和模拟身份，禁止连接真实企业文件。
+
+- 从 0.30.13 起，回答正文转入的双端校验与任务指令共用 src/reply-transfer.ts。桌面专项用 node scripts/home-test.mjs --tasks --draft --reply-options，Web 用 npm.cmd run verify:web -- --deliveries。两项纳入 npm.cmd run verify:dual -- --office。表格和演示只能预填，不能自动发起模型轮次。

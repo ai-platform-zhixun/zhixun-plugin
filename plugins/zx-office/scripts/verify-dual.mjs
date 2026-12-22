@@ -32,7 +32,10 @@ if(!live){
 }
 run('scripts/native-test.mjs',live?'--live-write':'--host-skills')
 run('scripts/verify-web.mjs','--compare-home',...(live?['--live-write']:[]),...(process.argv.includes('--office')?['--office']:[]))
-if(!live)run('scripts/verify-web.mjs','--deliveries')
+if(!live){
+  run('scripts/home-test.mjs','--tasks','--draft','--reply-options')
+  run('scripts/verify-web.mjs','--deliveries')
+}
 if(!live)for(const kind of ['docs','sheets','slides']){
   const catalog=async host=>JSON.parse(await readFile(join(logs,'skills-'+host+'-'+kind+'.json'),'utf8'))
   const desktop=await catalog('desktop')
