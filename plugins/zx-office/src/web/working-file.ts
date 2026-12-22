@@ -1,3 +1,4 @@
+import {saveName} from './save-as.ts'
 import {createHash,randomUUID} from 'node:crypto'
 import {constants} from 'node:fs'
 import {link,lstat,mkdtemp,open,readFile,rename,rm,unlink,writeFile} from 'node:fs/promises'
@@ -60,6 +61,7 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
   catch(error){await rm(temp,{recursive:true,force:true});throw error}
   let baseline=digest(initial),copy:Row|undefined,closed=false
   let pending=Promise.resolve()
+  let fork:{request:string;name:string;published?:Row}|undefined
   const allowed=()=>!closed&&authorized()
   function check(){if(!allowed())throw Error('文档连接已关闭。')}
   const destination=()=>copy?join(files,copy.key,copy.key):source
@@ -116,7 +118,11 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
     check()
     const bytes=await documentBytes(path)
     check()
-    if(!await replace(destination(),bytes)){
+    if(fork&&!fork.published){
+      const saved=await store(bytes,fork.name,allowed)
+      fork.published=saved
+      copy={key:saved.key,name:saved.name,kind:saved.kind}
+    }else if(!await replace(destination(),bytes)){
       check()
       const saved=await store(bytes,name+'-另存-'+Date.now()+id.slice(-5),allowed)
       copy={key:saved.key,name:saved.name,kind:saved.kind}
@@ -124,12 +130,42 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
     baseline=digest(bytes)
     cached=undefined
   }
-  function publish(){
-    const result=pending.then(publishOnce)
-    pending=result.catch(()=>{})
+  function serialize<T>(run:()=>Promise<T>){
+    const result=pending.then(run)
+    pending=result.then(()=>{},()=>{})
     return result
   }
-  return {path,inspect,publish,async close(){
+  function publish(){return serialize(publishOnce)}
+
+  // A reservation belongs to this live editor only. Publish the first save
+  // directly to a new id, never to the previously published working file.
+  function saveAs({op,request,name}:Record<string,unknown>){
+    return serialize(async()=>{
+      check()
+      if(typeof request!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(request))throw Error('无效请求。')
+      if(op==='begin'){
+        if(fork||typeof name!=='string'||saveName(row.kind,name)!==name||
+          [row.name,copy?.name].some(value=>value?.toLowerCase()===name.toLowerCase()))throw Error('另存名称或状态不正确。')
+        fork={name,request}
+        return null
+      }
+      if(!fork||fork.request!==request)throw Error('另存请求已失效。')
+      if(op==='cancel'){
+        fork=undefined
+        return null
+      }
+      if(op!=='finish')throw Error('无效请求。')
+      // A clean editor may not emit a save IPC. Its open bytes are still
+      // authoritative even if the old working file was replaced externally.
+      if(!fork.published)await publishOnce()
+      const saved=fork.published
+      check()
+      if(!saved||saved.key!==copy?.key)throw Error('另存目标已变化。')
+      fork=undefined
+      return saved
+    })
+  }
+  return {path,inspect,publish,saveAs,async close(){
     closed=true
     await pending
     await rm(temp,{recursive:true,force:true})

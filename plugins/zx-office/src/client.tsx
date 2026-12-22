@@ -1,3 +1,4 @@
+import {chooseSaveAs,writeLocal} from './web/save-as'
 import {replyCommand} from './reply-transfer'
 import {chooseDelivery,type DeliveryService} from './web/delivery-dialog'
 import {restoreChat,type HistoryService} from './history-client'
@@ -514,7 +515,8 @@ export function apply(ctx: Context) {
             if(writing)throw Error('请等待当前写作完成。')
             const choice=dirty?await askBeforeSwitch(name,action==='new'?'new':'open'):undefined
             if(choice==='cancel')return
-            if(choice==='save'||choice==='copy')await saveRemote(editor,choice==='copy')
+            if(choice==='copy'&&!await saveAs(editor))return
+            if(choice==='save')await saveRemote(editor,false)
             const personal=template?.id.startsWith('personal-')
             const row=file??await browser.create(editor.kind,upload,personal?undefined:template?.id)
             if(editor.state.writing||editor.state.dirty&&choice!=='discard')throw Error('当前文件有新的修改，请保存后重试。')
@@ -564,6 +566,49 @@ export function apply(ctx: Context) {
     }
     if(preview&&!view)return <ReadOnly key={preview.key} file={preview} browser={browser} issue={issue} busy={busy||!!browser&&!ready}
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
+    async function saveAs(editor:OfficeView){
+      const file=editor.file
+      if(!browser||!file)throw Error('请先选择文档。')
+      const choice=await chooseSaveAs(file)
+      if(!choice)return false
+      const request=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')
+      const path='/office/'+file.key
+      function check(){
+        if(editor.file!==file||editor.problem||!editor.state.ready||editor.state.writing||editor.state.path!==path)
+          throw Error('文件或连接已变化，请核对另存结果。')
+      }
+      check()
+      let saved:Recent|null
+      try{
+        await browser.saveAs(file,request,'begin',choice.name)
+        check()
+        if(editor.state.dirty)await saveRemote(editor,false)
+        check()
+        saved=await browser.saveAs(file,request,'finish')
+      }catch(error){
+        await browser.saveAs(file,request,'cancel').catch(()=>{})
+        throw error
+      }
+      if(!saved||saved.key===file.key||saved.kind!==editor.kind||saved.name!==choice.name)
+        throw Error('无法核对另存文件，请查看最近文件。')
+      check()
+      if(editor.state.dirty)throw Error('工作副本已另存，仍有新的修改，请先保存。')
+      // Reopen by its own id so subsequent saves and assistant sessions are
+      // scoped to the new file. Never transfer local paths or file handles.
+      editor.file=saved
+      editor.state={name:saved.name,ready:false,dirty:false}
+      await editor.start()
+      await editor.ensure()
+      if(choice.local){
+        try{
+          if(editor.file!==saved)throw Error()
+          const bytes=await browser.snapshot(saved)
+          if(editor.file!==saved)throw Error()
+          await writeLocal(choice.local,bytes)
+        }catch{throw Error('工作台已另存，本机写入未确认。请使用“下载副本”重试。')}
+      }
+      return true
+    }
     async function saveRemote(editor:OfficeView,copy:boolean){
       if(!browser||!editor.file)throw Error('请先选择文档。')
       if(!copy||editor.state.dirty){
@@ -577,6 +622,12 @@ export function apply(ctx: Context) {
     async function run(op:string){
       if(!view)return false
       if(op==='new'||op==='open'){await enter(op,view.kind);return true}
+      if(op==='save-copy'){
+        if(running)return false
+        running=true
+        try{return await saveAs(view)}
+        finally{running=false}
+      }
       if(op==='reload'&&view.file&&browser){
         if(view.state.writing)throw Error('请等待当前写作完成。')
         if(view.state.dirty)await saveRemote(view,false)

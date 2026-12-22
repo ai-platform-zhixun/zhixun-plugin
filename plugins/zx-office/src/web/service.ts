@@ -210,6 +210,21 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
         return json({value})
       }catch{return fail(403)}
     }
+    if(req.method==='POST'&&pathname==='/save-as'){
+      const kind=q.get('kind') as Kind,id=target('/'+kind+'/',q.get('id'))
+      const current=active.get(kind)
+      if(!id||current?.id!==id||current.socket.readyState!==WebSocket.OPEN)return fail(403)
+      const input=JSON.parse((await body(req,2048)).toString())
+      const edit=await current.edit
+      if(input?.op==='begin'){
+        if(typeof input.name!=='string')return fail(400)
+        if((await recent()).some(row=>row.name.toLowerCase()===input.name.toLowerCase()))return fail(409)
+      }
+      if(!authorized()||active.get(kind)!==current||current.signal.aborted)return fail(403)
+      const value=await edit.saveAs(input)
+      if(!authorized()||active.get(kind)!==current)return fail(403)
+      return json(value)
+    }
     if(req.method==='POST'&&pathname==='/delivery'){
       const bytes=await body(req,limit)
       const alive=()=>authorized()&&!res.destroyed

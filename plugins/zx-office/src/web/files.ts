@@ -120,10 +120,25 @@ export class BrowserFiles {
     return response.json() as Promise<{stamp:string;key?:string;missing?:boolean;copy?:Recent;changed?:boolean}|null>
   }
 
+  async saveAs(file:Recent,request:string,op:'begin'|'finish'|'cancel',name?:string):Promise<Recent|null>{
+    const query=new URLSearchParams({kind:file.kind,id:file.key})
+    const response=await fetch(this.origin+'/save-as?'+query,{
+      method:'POST',credentials:'include',cache:'no-store',redirect:'error',
+      body:JSON.stringify({op,request,name})
+    })
+    if(response.status===409)throw Error('已有同名工作副本，请换一个文件名。')
+    if(!response.ok)throw Error('无法确认另存结果，请检查文件名和工作台连接。')
+    return response.json()
+  }
+
+  async snapshot(file:Recent){
+    return (await this.call('/editing?id='+file.key+'&kind='+file.kind)).blob()
+  }
+
   async download(file:Recent){
-    const response=await this.call('/editing?id='+file.key+'&kind='+file.kind)
+    const bytes=await this.snapshot(file)
     const link=document.createElement('a')
-    link.href=URL.createObjectURL(await response.blob())
+    link.href=URL.createObjectURL(bytes)
     link.download=file.name
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)

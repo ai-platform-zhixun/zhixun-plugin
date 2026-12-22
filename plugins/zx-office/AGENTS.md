@@ -110,3 +110,5 @@
 - 成果卡回归在配套 ai-web 主站完成 npm.cmd run build 后，回本目录运行 npm.cmd run pack:all 和 npm.cmd run verify:web -- --deliveries。需要完整双端回归时运行 npm.cmd run verify:dual -- --office，包含该专项。使用临时目录中的合成成果和模拟身份，禁止连接真实企业文件。
 
 - 从 0.30.13 起，回答正文转入的双端校验与任务指令共用 src/reply-transfer.ts。桌面专项用 node scripts/home-test.mjs --tasks --draft --reply-options，Web 用 npm.cmd run verify:web -- --deliveries。两项纳入 npm.cmd run verify:dual -- --office。表格和演示只能预填，不能自动发起模型轮次。
+
+- 另存为用 npm.cmd run verify:web -- --save-as --office 验证独立工作副本、浏览器私有文件系统写入与错误恢复。Windows 本机 Chrome 的真实窗口另用 npm.cmd run verify:web -- --save-as --system-picker --office。仅在当前用户的交互式 Windows 环境使用，测试限定本次启动的 Chrome 与它的文件对话框进程及验收临时目录。Office 应用已打开时不接管。桌面 Word 外部改稿用 node scripts/native-test.mjs --disk --manual。

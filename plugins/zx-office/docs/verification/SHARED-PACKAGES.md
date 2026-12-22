@@ -1,5 +1,30 @@
 # zx-office 双端对照记录
 
+## 0.30.14 单用户 Web 另存为
+
+2026-12-23，单用户开发候选，未发布。[设计](../architecture/SHARED-PACKAGES.md#单用户-web-另存为)。配套 ai-web feat/office-history-web 分支 fb22d56，基于 c9d271c。Web DSH 0.3.0-rc.2，桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64，使用合成文件、模拟登录、Java 接口替身与模拟模型。MCP 关闭。
+
+| 验收范围 | 结果 | 本机证据 |
+| --- | --- | --- |
+| 构建与自动化 | pack:all 同源构建，5 份技能和 303 份渲染及预加载资源逐项比对，与 0.30.13 四组资源摘要相同。Windows 411 项通过，跳过 2 项 Linux 特定用例。Ubuntu 55 项及迁移 4 项通过。17 份相关 TS 文件定向类型核对通过，popover 采用现有 React 18 的 canary 类型声明 | 044-build、044-unit-final、044-linux-final、044-migration |
+| Windows 真实选择器 | 隔离的 Chrome 进程打开实际 Web 插件，连接 WSL 服务。Word、Excel、PPT 输入内容，先取消系统另存再确认。核对取消时无新文件且仍未保存。三种新副本分别与本机新文件摘要相同。继续编辑、保存后原件、原工作副本和新副本初始快照不变，只有新工作副本更新。实际 Windows 对话框由本机脚本选择测试路径 | 044-system |
+| 实际办公软件 | 上述本机三份输出经 Microsoft Office 16.0 只读核对正文、公式与计算结果、演示备注，打开前后摘要相同。另有手工、工具、合并七份文件在常规回归中通过 | 044-system、044-dual |
+| 取消与恢复 | 浏览器私有文件系统替代本机位置，使用真实写入流。拒绝无授权、错误目标、非法路径和已有名称。检查 Word 新建前二次取消与另存后新建、Excel 干净文件重新另存、PPT 本机写入拒绝后通过下载重试。隐藏选择能力复查取消。宽 1024 深色和 1366 浅色检查对话框 | 044-save-as、044-switch、save-as-docs.png、save-as-sheets.png |
+| 桌面保护 | Windows Word 在编辑期间收到外部改稿，保留修改并通过原生另存后载入外部新版本，核对旧稿副本包含人工编辑、外部文件未被覆盖 | 044-disk、retained-1797974866997.docx |
+| 服务器失败处理 | 模拟存储失败，保留未提交的编辑字节和原文件。旧请求不能取消其他请求，重新另存可用。已撤销权限不能提交。重启恢复文件会话、冲突保护和释放授权另验 | 044-unit-final、044-linux-final、044-dual |
+
+完整 verify:dual -- --office 通过。主站与桌面深浅主题首页各 14 项最大差值均为 0。Word、Excel、PPT 运行时技能及绑定逐项相同。常规自动化使用浏览器私有目录中的写入流验证本机副本，另用 --save-as --system-picker --office 单独验证实际 Chrome 和系统窗口。
+
+初次系统选择器探针只在 Chrome 主进程里找窗口。实际窗口是专属 UtilWin 子进程持有的后代窗口。确认父进程、程序、测试标记及控件所属后，使用临时目录完成实际回读。拒绝同名请求返回 409，后续清理未知请求返回 400，原件和当前编辑状态不变。
+
+**仍有差异**　另存后工作台写新工作副本，可手动保存本机副本，未建立持续本机写入权限。未验证选择已有本机文件的系统覆盖分支。原 Java 聊天接续、复杂附件、异常退出恢复、打印、Chrome 86 实机、独立内网 Linux 和真实企业身份仍待核对。本版未调用外部模型。候选包包含并行 Word 修改，其源码未纳入本次提交。整机测试版 0.30.3 和正式预装 0.21.8 未变。
+
+- zx-office-0.30.14.tgz SHA-256 335ad489206a63188cce06352977671bd8d1ffe81a540d70915bc077f524c7a9
+- zx-office-0.30.14-web.tgz SHA-256 b845151639d90b41e6d2bbdae92ba61af071d45d40c6f14ba798941d2054def2
+- zx-office-engine-0.30.14-linux-x64.tar.gz SHA-256 68197008e383e7d471f3f385e7455d3d608f625a51670fd8c2608c2b22e10aec
+- 构建输入 SHA-256 ec005b9dacf0a33d66ab01322ee67bb984a918555b686d886e9f7ee029793f12
+- 主面板 SHA-256 6a9dbcdda1196c44a86ad1ac2c7356f41175614cda2ddd1f2b80e0ba6647cfde
+
 ## 0.30.13 回答转入与双端预填
 
 2026-12-23，单用户开发候选，未发布。[设计](../architecture/SHARED-PACKAGES.md#回答内容转入文档工作台)。配套 ai-web feat/office-history-web 分支 fb22d56，基于 c9d271c。Web DSH 0.3.0-rc.2，桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64。隔离账号、Java 接口替身、合成材料和模拟模型，MCP 关闭。

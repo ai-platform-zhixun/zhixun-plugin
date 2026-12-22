@@ -94,6 +94,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
     try{
       if(files){
         const ok=await files.run(op)
+        if(op==='save-copy'&&ok)setNotice('已另存为「'+view.state.name+'」。')
         if(op==='save')setNotice(ok?'已保存':'未保存，请核对编辑器提示。')
         return
       }
@@ -194,6 +195,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
       <div className="zx-gap"/>
       <fieldset disabled={disabled||(!docs&&!hasFile)}>
         <button onClick={()=>run('save')}>保存</button>
+        {files&&<button onClick={()=>run('save-copy')}>另存为</button>}
         <button onClick={()=>run('save-as')}>{files?'下载副本':'另存为'}</button>
       </fieldset>
     </footer>

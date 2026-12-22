@@ -35,6 +35,7 @@ run('scripts/verify-web.mjs','--compare-home',...(live?['--live-write']:[]),...(
 if(!live){
   run('scripts/home-test.mjs','--tasks','--draft','--reply-options')
   run('scripts/verify-web.mjs','--deliveries')
+  run('scripts/verify-web.mjs','--save-as')
 }
 if(!live)for(const kind of ['docs','sheets','slides']){
   const catalog=async host=>JSON.parse(await readFile(join(logs,'skills-'+host+'-'+kind+'.json'),'utf8'))

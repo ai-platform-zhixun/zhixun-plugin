@@ -72,3 +72,6 @@
   .zx-actions nav{gap:2px}
   .zx-start .zx-brand-row{margin:0}
 }
+.zx-save-as input[type=text]{display:block;box-sizing:border-box;width:100%;padding:8px 10px;background:transparent;color:inherit;border:1px solid #80808080;border-radius:7px;font:inherit}
+.zx-save-as label{display:block;margin-top:12px}
+.zx-save-as [role=alert]:empty{display:none}
