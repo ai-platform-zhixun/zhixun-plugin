@@ -21,6 +21,10 @@ npm.cmd run pack:all 在 Windows 构建机完成，日志 030-pack-all-final.log
 
 整机打包第一次因本机未跟踪基线核对脚本的类型推断失败，给 dependency 增加类型标注后宿主检查与离线打包通过。此并行脚本未纳入迁移提交。正式预装仍固定 0.21.8。
 
+## 修复后整机复验
+
+Windows 未签名测试安装包 SHA-256 为 c89c8840a1868ed2154415473f7e89736dd4a2f2a96e2691a1778099638e5d7d。打包目录中 zx-office 归档的完整 SHA-256 与交付包 11b54f507a07cb6329c2c436c0f25b2629047f177c24470f6d3176570151b291 相同。宿主 10 项构建检查、离线插件安装和移除、Office 格式转换与重算通过。运行 node scripts/desktop-test.mjs --skip-key --single，通过引导、抽屉进入、合成合同、取消放弃修改、磁盘正文和新建后立即重开。另有 76 项针对性回归通过。详见 030-pilot-fixed.log、030-desktop-fixed.log、030-fixed-native.log、030-fixed-portable.log、030-fixed-regression.log。
+
 ## 待验收和已知差异
 
 - Web 仅单用户，一次一个活动编辑窗口。桌面原生路径、跨编辑器并行会话、对话成果卡、文件占用与外部改稿、系统另存为、模型及技能、个人模板写入、打印和崩溃恢复没有完成双端等价验证。Web 仅开放编辑所需的一组通道。不能接入真实企业文件或开放多人。

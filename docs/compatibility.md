@@ -4,6 +4,6 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| zx-office | 0.30.0 候选 | Windows 离线包、原生编辑器 | release-0.0.1 c9d271c，Chrome 159，WSL Ubuntu 单用户测试身份 | 桌面 0.2.2-rc.5，Web 0.3.0-rc.2 | 开发验证，未发布 | [比较结果与限制](../plugins/zx-office/docs/architecture/SHARED-PACKAGES.md) |
+| zx-office | 0.30.0 候选 | Windows 0.2.2-rc.5 未签名整机候选 c89c8840，原生三编辑器 | release-0.0.1 c9d271c，Chrome 159，WSL Ubuntu 单用户测试身份 | 桌面 0.2.2-rc.5，Web 0.3.0-rc.2 | 开发验证，未发布 | [比较结果与限制](../plugins/zx-office/docs/architecture/SHARED-PACKAGES.md) |
 
 只登记实际运行过的宿主和提交或归档。编译通过、源码可导入或旧版本桌面预览通过，均不单独作为 Web 兼容证据。
