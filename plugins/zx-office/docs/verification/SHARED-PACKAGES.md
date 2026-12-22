@@ -9,11 +9,13 @@
 | 构建与版本 | pack:all 用一个版本生成归档，按两端 DSH 源码兼容性判断验证本端通过和错端拒绝。排除包装中唯一的宿主布尔值后，主面板摘要相同。Word 71、Excel 210、PPT 18、Web 预加载 4 个文件的相对路径与内容全部一致，另有 5 个内置技能文件相同 | 031-build.log、交付比较报告 |
 | 自动回归 | Windows Node 24 测试 344 项通过，两个 Linux 条件项另跑。WSL Ubuntu x64 的运行时、登录授权及连接测试 15 项全部通过，含进程退出释放端口和启动失败清理。公共仓库迁移约束 4 项通过 | 031-test-final.log、031-wsl.log |
 | Windows | Electron 离线安装环境可加载三个编辑器，MCP 关闭。原生 Word 合成合同保存，Excel 插行后公式位移及重开，PPT 可编辑 XML、备注和最近记录通过 | 031-portable.log、031-native-single.log、031-native-sheets.log、031-native-slides.log |
+| Windows 整机 | 单独使用 paired/zx-office-0.30.1 目录，插件进入整机时摘要和本轮桌面包完全一致。离线包的 Office 转 PDF、图像、重算通过，试点版按宿主限制拒绝员工 CLI 安装。未签名安装包启动后，引导、五个办公场景、抽屉进入、合成 DOCX、未保存保护、落盘、重开通过。受测编辑器无非回环 HTTP 请求。已清理中间构建与测试目录 | 031-pilot-archive.log、031-pilot.log、031-desktop.log |
 | DSH Web | 在临时目录从本地 tgz 离线安装，按导出路径加载，核对 React 18.3.1。Chrome 159 经 HTTPS 和 WSS 连 WSL Ubuntu，隔离身份，Linux Electron 44.7.0。三种格式分别上传、手改、回首页继续、取消新建、保存、下载并解开 OOXML 核对，原件字节未变。重启服务后读取正文、公式和备注。另测三份同时未保存，逆序切回内容保留、逐份保存。同类额外连接拒绝。三个内置技能目录及个人模板建稿写入和保存通过 | 031-dual-b.log、0.30.1-web-home-dark.png、0.30.1-web-home-light.png |
 | 边界 | 1024 深色、1366 浅色首页已查看。Excel 用验收钩子写公式，未覆盖全部键盘和格式命令。Web 从浏览器上传，保存工作副本，下载副本前先保存，无法等同系统另存、文件占用和本地文件变更监测。重启只证明已保存文件可读。未覆盖 Chrome 86 实机、企业身份与撤权、正式市场、真实模型、员工技能、聊天附件与成果卡、全局历史、打印、异常草稿恢复、多用户和内网 Office 兼容 | 未验收项不能判定一致 |
 
 同一工作树有同时开发的 Word 段落变更。开发归档包含当时的本机编译输入，版本号不足以复现二进制。此次依据 release/paired/0.30.1 下的独立副本核对，执行 npm.cmd run verify:dual -- --paired。原始记录在 .evidence/office-dual-runtime。提交范围排除并行改动，不上传模板、归档、测试资料或凭据。
 
+- 未签名桌面整机 DCE SUPER HARNESS.exe 的 SHA-256 为 77ad166b9964e171cb7d86fb192ed757c7c416be8faf8cda4d50edb456f7de35
 - 桌面 SHA-256 为 a123ec228d63467a51c4d56b60a13d14604810111747a811e87fa5d1bd6a6d83
 - Web SHA-256 为 b218dfe5b17fcc94e27bf151f4fd1b25de9ffc0a662f968e4db3e771c5f06bdc
 - Linux SHA-256 为 72d53c2a185ca41b0a7aed3701ad65327865f8b16ec0a9690aeddadcb8f9bec9
