@@ -219,6 +219,12 @@ try{
   page.on('response',r=>{if(r.status()>=400)console.warn('http',r.status(),new URL(r.url()).pathname)})
   page.on('requestfailed',r=>console.warn('net',new URL(r.url()).pathname,r.failure().errorText))
   page.on('console',m=>{if(m.type()==='error')console.warn('console',m.text().slice(0,175))})
+  if(process.argv.includes('--deliveries')){
+    const {visitDeliveries}=await import('../tests/web-delivery-visit.mjs')
+    const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
+    await visitDeliveries({page,f,host,editor,blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
+    assert.deepEqual(f.errors,[])
+  }else{
   await page.goto(f.url.replace(new URL(f.url).origin,host))
   const shell=await (await page.waitForSelector('.workbench-deck-page[data-visible="true"] iframe')).contentFrame()
   await shell.waitForSelector('.zx-open:enabled')
@@ -483,6 +489,7 @@ try{
     assert.deepEqual(rejected,[],'助手请求出现意外失败')
     if(!process.exitCode)await verifyRelease(page,editor,sockets,!hosted)
 
+  }
   }
 } catch(error){
   if(!online)for(const frame of page?.frames()??[])console.log(new URL(frame.url()||'about:blank').pathname,(await frame.locator('body').innerText({timeout:1000}).catch(()=>'' )).slice(-250))

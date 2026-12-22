@@ -90,6 +90,16 @@ export class BrowserFiles {
     throw Error('请选择 DOCX、XLSX 或 PPTX 文件。')
   }
 
+  async delivered(file:File,source:string,version:string,signal:AbortSignal):Promise<{file:Recent;changed?:boolean}>{
+    this.kind(file)
+    const query=new URLSearchParams({source,name:file.name,version})
+    const result=await fetch(this.origin+'/delivery?'+query,{
+      method:'POST',credentials:'include',body:file,signal,cache:'no-store',redirect:'error'
+    })
+    if(!result.ok)throw Error(result.status===400?'无法读取成果，请检查文件格式。':'授权失效，请返回原会话重试。')
+    return result.json()
+  }
+
   async create(kind:Kind,upload?:File,master?:string):Promise<Recent>{
     const query=upload?'name='+encodeURIComponent(upload.name):'blank='+encodeURIComponent(master??kind)
     return (await this.call('/files?'+query,upload??'')).json()

@@ -106,3 +106,5 @@
 - 人力三场景使用原 E03 和 E05 合成输入，在配套 Python 执行 `python -I -X utf8 -B scripts/staff-sample.py` 生成独立副本。原生回归 `node scripts/native-test.mjs --sheets --sources --staff`，客户端 `node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --sources --staff --live --single`。将另存文件路径追加给同一个 Python 命令全量比对，文件名传给 `scripts/excel-progress-test.ps1 -Sample` 用 Excel 重读。隔离环境仅限合成材料，样本、实测工作簿、审计和证据不提交。
 
 - Excel 对话附件预览用上述人力三场景输入，在原生及隔离客户端的 `--sheets --sources --staff` 命令上追加 `--attachment-preview`。原生用文件选择器核对预览字节摘要，真实客户端用智询侧栏复查发送前后、切换、缩放、移除、草稿、CSV、图片和原件改写。共享预览变更另跑 `node scripts/desktop-test.mjs --integrated --live --word-evidence --attachment-preview` 复查 Word 合成材料，使用当前候选路径与摘要。详见[验收记录](docs/verification/EXCEL-EVALUATION.md)。
+
+- 成果卡回归在配套 ai-web 主站完成 npm.cmd run build 后，回本目录运行 npm.cmd run pack:all 和 npm.cmd run verify:web -- --deliveries。需要完整双端回归时运行 npm.cmd run verify:dual -- --office，包含该专项。使用临时目录中的合成成果和模拟身份，禁止连接真实企业文件。

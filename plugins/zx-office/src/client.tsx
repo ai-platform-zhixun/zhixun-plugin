@@ -1,3 +1,4 @@
+import {chooseDelivery,type DeliveryService} from './web/delivery-dialog'
 import {restoreChat,type HistoryService} from './history-client'
 import {confirmedSave} from './web/save-state'
 import { officeRequest, wordClient, type WordClient } from './word-client'
@@ -298,7 +299,7 @@ export function apply(ctx: Context) {
     }
   },'文档工作台快捷入口')
   if(browser)ctx.effect(()=>{
-    const host=(window as Window & {__ZHIXUN_WORKBENCH__?:Partial<HistoryService>}).__ZHIXUN_WORKBENCH__
+    const host=(window as Window & {__ZHIXUN_WORKBENCH__?:Partial<HistoryService & DeliveryService>}).__ZHIXUN_WORKBENCH__
     const lifetime=new AbortController()
     const show=(kind:Kind)=>{
       if(lifetime.signal.aborted)return
@@ -338,7 +339,57 @@ export function apply(ctx: Context) {
         }
       }
     })
-    return ()=>{lifetime.abort();remove?.()}
+    const release=host?.registerOfficeDelivery?.(async({file,source},signal,current)=>{
+      if(running)throw Error('正在打开文件，请稍后再试。')
+      running=true
+      const valid=()=>current()&&!signal.aborted&&!lifetime.signal.aborted
+      navigation.dispatchEvent(new Event('change'))
+      try{
+        const markdown=/\.(md|markdown)$/i.test(file.name)
+        const kind=markdown?'docs':browser.kind(file)
+        const editor=views[kind]
+        function ready(){
+          if(editor.state.writing||editor.loading)throw Error('请等待当前操作完成。')
+          if(editor.state.dirty)throw Error('请先保存当前文件，再打开聊天成果。')
+          return valid()
+        }
+        if(!ready())return
+        let text:string|undefined
+        if(markdown){
+          if(file.size>400000)throw Error('请使用十万字以内的 UTF-8 文本。')
+          try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+          catch{throw Error('无法读取 UTF-8 文本。')}
+          if(!text.trim()||text.length>100000||text.includes('\0'))throw Error('请使用非空、十万字以内的 UTF-8 文本。')
+        }
+        await browser.list()
+        if(!ready())return
+        const result=markdown?{file:await browser.create('docs'),changed:false}:await browser.delivered(file,source,'',signal)
+        if(!ready())return
+        let row=result.file
+        if(result.changed){
+          const choice=await chooseDelivery(file.name,[signal,lifetime.signal])
+          if(!choice||!ready())return
+          if(choice==='original')row=(await browser.delivered(file,source,choice,signal)).file
+        }
+        if(!ready())return
+        if(!editor.hasSession||editor.file?.key!==row.key||editor.problem){
+          editor.file=row
+          editor.state={name:row.name,ready:false,dirty:false}
+          editor.hasSession=true
+          await editor.start()
+        }
+        if(!valid())return
+        show(kind)
+        await editor.ensure()
+        if(text&&valid()&&editor.file?.key===row.key)await editor.request('draft',{blankPath:'/office/'+row.key,text})
+      }catch(error){
+        if(valid())window.alert(error instanceof Error?error.message:'打开成果失败。')
+      }finally{
+        running=false
+        navigation.dispatchEvent(new Event('change'))
+      }
+    })
+    return ()=>{lifetime.abort();release?.();remove?.()}
   },'文档工作台历史')
   if(!browser&&typeof ctx.get==='function')ctx.effect(()=>{
     const words=wordClient(ctx,views,kind=>{

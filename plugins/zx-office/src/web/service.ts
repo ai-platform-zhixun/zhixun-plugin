@@ -1,3 +1,4 @@
+import {deliveryIndex} from './delivery.ts'
 import {ProjectStore} from '@genoffice/project-store'
 import {FileChats} from './chats.ts'
 import {createServer} from 'node:https'
@@ -44,7 +45,7 @@ async function body(req:IncomingMessage,max:number) {
   }
   return Buffer.concat(chunks)
 }
-async function store(bytes:Buffer,name:string,authorized:()=>boolean){
+async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:string){
   if(!authorized())throw Error('工作台授权已失效')
   const kind=(Object.keys(formats) as Kind[]).find(k=>name.toLowerCase().endsWith('.'+formats[k]))
   if(!kind||!name||name.length>160||/[\\/\x00-\x1f]/.test(name)||bytes.length>limit)throw Error('文件无效')
@@ -57,7 +58,7 @@ async function store(bytes:Buffer,name:string,authorized:()=>boolean){
   }})
   if(!entries[part]?.length||!entries['[Content_Types].xml']?.length)throw Error('格式不匹配')
   const id=randomUUID()+'.'+formats[kind],dir=join(files,id)
-  const row={key:id,name,kind,folder:'工作副本',recovery:false,visitedAt:Date.now()}
+  const row={key:id,name,kind,delivery,folder:'工作副本',recovery:false,visitedAt:Date.now()}
   await mkdir(dir,{mode:0o700})
   try{
     await writeFile(join(dir,'original'),bytes,{mode:0o400})
@@ -85,6 +86,7 @@ async function recent(){
 
 type OfficeHost=AssistantHost & {get(name:'skills'):SkillRegistry|undefined}
 export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
+  const delivered=deliveryIndex(recent,async(row,bytes)=>!(await documentBytes(join(files,row.key,row.key))).equals(bytes))
   await mkdir(root,{recursive:true,mode:0o700})
   await mkdir(files,{recursive:true,mode:0o700})
   for(const entry of await readdir(files,{withFileTypes:true})){
@@ -207,6 +209,13 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
         if(!authorized()||signal.aborted||active.get(kind)!==current)return fail(403)
         return json({value})
       }catch{return fail(403)}
+    }
+    if(req.method==='POST'&&pathname==='/delivery'){
+      const bytes=await body(req,limit)
+      const alive=()=>authorized()&&!res.destroyed
+      if(!alive())return fail(401)
+      return json(await delivered(q.get('source')??'',bytes,q.get('name')??'',q.get('version')??'',
+        (name,ref)=>store(bytes,name,alive,ref)))
     }
     if(req.method==='POST'&&pathname==='/files'){
       const blank=q.get('blank')

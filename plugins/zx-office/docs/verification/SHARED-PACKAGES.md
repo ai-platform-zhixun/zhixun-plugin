@@ -1,5 +1,29 @@
 # zx-office 双端对照记录
 
+## 0.30.12 聊天成果卡与原件保护
+
+2026-12-23，单用户开发候选，未发布。[设计](../architecture/SHARED-PACKAGES.md#聊天成果卡进入文档工作台)。配套 ai-web 分支 feat/office-history-web 的 af9816a，基于 release-0.0.1 c9d271c。Web DSH 0.3.0-rc.2，桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64。使用隔离测试身份、模拟 Java 接口、模拟模型、合成文件和实际 Web 安装包，MCP 关闭。
+
+| 场景 | 实测行为 | 本机记录 |
+| --- | --- | --- |
+| 单一源码构建 | pack:all 核对 5 份技能和 303 份渲染与预加载资源，两个包共用同一面板。Windows 405 项通过，跳过 2 项 Linux 用例。Ubuntu 50 项全部通过。迁移 4 项通过。12 份关联 TS 文件定向类型核对通过 | 042-build、042-unit-final、042-linux、042-migration |
+| Web 主站 | verify:dsh 核对 25980 项，构建、类型检查及 581 项测试通过。目录多目标、混装、运行模式、过大文件、导航变化、配置变化、注销和异步激活均有测试 | 042-web-build-icon、042-web-type-icon、042-web-unit-final |
+| Word 成果 | Windows 原生打开副本保留原会话，修改两段后重开，原件未变。Web 1024 深色普通聊天点击 DOCX，写入并保存，回访继续修改版，另开交付版，校验副本标识与原字节。Web 编辑器未接续 Java 原会话 | 042-desktop、042-visit、042-dirty |
+| 工作台聊天 | Web 1366 浅色，点击 XLSX 和 PPTX，写入公式与备注后保存并比对原件。点击 Markdown，Word 草稿包含合成正文。从侧栏返回聊天再次点击，提示先保存且段落仍在，随后保存成功 | 042-dirty |
+| 数据保护 | 无授权、伪造标识、无效 OOXML 依次返回 401、400、400。独立服务测试自然到期、断线只读和浏览器无原生 deflate-raw 的场景 | 042-dirty、042-standalone |
+
+verify:dual -- --office 通过，包含离线安装、错包拒绝及聊天卡专项。首页深色宽 744、浅色宽 1086 的 14 项测量最大差值均为 0。Word、Excel、PPT 两端运行时技能目录与绑定分别为 5、5、7 项，逐项相同。与 0.30.11 对比，四组编辑器渲染和预加载资源的 SHA-256 均未变化。三类文件的外部修改、独立保存和重新加载通过。Microsoft Office 16.0 只读复核七份手工编辑、工具写入和表格合并文件，内容符合预期且读后摘要未变。聊天卡专项另用编辑器和原件字节核对。见 042-dual。
+
+第一次单测在桌面引擎尚未构建时启动，6 项缺少生成文件。引擎就绪后复测，完整构建后再测，见 042-unit、042-unit-built、042-unit-final。
+
+未验证生产 Java、真实员工账号、独立内网 Linux 服务器、Chrome 86 实机或多人。Word 原聊天接续、系统另存和复杂附件仍有差异。未在本版发送外部模型请求。候选包包含构建时并行的 Word 编辑改动，未将该任务的源码纳入本次提交。整机测试版 0.30.3 和正式预装 0.21.8 不变。
+
+- zx-office-0.30.12.tgz SHA-256 80c2105325f3dccd5f8e4735017e884cd0cf4e6de8f58af42d9940fb818e140f
+- zx-office-0.30.12-web.tgz SHA-256 b00890563e70686ffe9f66de5b2e20050a1a7e9332ddff2bec3d7e29d9e3d6c9
+- zx-office-engine-0.30.12-linux-x64.tar.gz SHA-256 5e7aed3a9eda6f746183ceddafee5e4edfe63d201030f43cdc852cdb14229582
+- 构建输入 SHA-256 841d6944dcc110d6477db7968c7b34d961c9a9792f01fe17d87f9fa4aacc4ab6
+- 主面板 SHA-256 c0db179d9e24081578b71034cf3d8c566be6602cc5b425a7204581221b7b4911
+
 ## 0.30.11 主站历史会话回访
 
 2026-12-23，开发候选，未发布。[设计和兼容边界](../architecture/SHARED-PACKAGES.md#主站会话回访)。主站 ai-web 的 feat/office-history-web 分支 10e1ac4（验收记录 f3f7da7），基于 c9d271c。Web DSH 0.3.0-rc.2 和桌面 0.2.2-rc.5。Windows、Node 24.22.2、Chrome 159、WSL Ubuntu x64，MCP 关闭。使用合成文件、模拟身份、模拟模型与隔离的合成会话宿主。重启回访时宿主在验收临时目录保存合成会话，测试结束后清理。文档工作台使用正式的文件索引、项目日志及 Word 会话关联。

@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-office | 0.30.12 候选 | Windows 原生交付副本、保存重开、保留原会话 | ai-web af9816a，Chrome 159、WSL Ubuntu，普通和工作台聊天成果卡、工作副本、Markdown 草稿、Office 16.0 复核。未接续原 Java 对话 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.11 候选 | Windows 文件会话、成果副本和三类编辑器 | ai-web 10e1ac4，Chrome 159、WSL Ubuntu，侧栏搜索、三类会话重启回访和未保存保护 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，需配套主站，Web 普通聊天成果卡待接入，未发布 | [历史回访与实测边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.10 候选 | Windows 三类文档、Office 16.0 文件复核及原生附件 | c9d271c、Chrome 159、WSL Ubuntu，原生和模拟缺少 deflate-raw，单用户托管及独立服务 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | Chrome 86 实机及生产环境待验，未发布 | [范围及证据](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.9 候选 | Windows Excel 原生选择、比对、合并、撤销和原件保护 | c9d271c，Chrome 159、WSL Ubuntu，本机核对、公式重算、合并下载和无模型手动导入 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 无需上传源表原件，单人开发验证，未发布 | [实测及边界](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
