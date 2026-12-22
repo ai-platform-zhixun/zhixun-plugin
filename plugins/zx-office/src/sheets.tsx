@@ -28,7 +28,7 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
 }
 
 type External={copy?:{name:string};changed?:boolean;stamp:string;key?:string;missing?:boolean;path:string}
-export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string):Promise<boolean>};view:OfficeView;monitor:OfficeView;home():void;issue?:string}){
+export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string):Promise<boolean>;preview():void};view:OfficeView;monitor:OfficeView;home():void;issue?:string}){
   const slides=view.kind==='slides'
   const docs=view.kind==='docs'
   const product=docs?'Word':slides?'PPT':'Excel'
@@ -160,7 +160,9 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
       {(!external.copy||external.changed)&&<button disabled={disabled} onClick={()=>run('save-as')}>另存副本</button>}
       {external.key&&<button disabled={disabled} onClick={()=>loadDisk(external)}>{dirty?'另存后载入新版本':'载入新版本'}</button>}
     </div>}
-    {view.problem?<div role="alert">{view.problem}<button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:
+    {view.problem?<div role="alert" style={{flexWrap:'wrap'}}>{view.problem}
+      {files&&view.file&&!dirty&&!writing&&<button disabled={busy} onClick={files.preview}>只读预览</button>}
+      <button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:
       notice&&notice!=='已保存'&&<div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
     <footer className="zx-status">
       {(files||view.problem)&&<button disabled={busy} onClick={home}>返回首页</button>}

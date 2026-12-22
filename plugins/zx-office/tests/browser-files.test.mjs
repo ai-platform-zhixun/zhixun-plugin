@@ -52,3 +52,20 @@ test('a single exchange covers simultaneous mounts and refuses a same-host edito
   assert.equal(url.searchParams.get('zxHost'),parent)
   assert.equal(url.searchParams.has('token'),false)
 })
+
+test('preview sends only the file id and kind, with cancellation and no cache',async t=>{
+  const api=new BrowserFiles()
+  const file={kind:'docs',key:'9b44f252-02d5-4fe5-904d-8d4ee02cced4.docx',name:'private.docx',folder:'never-transfer'}
+  let status=200
+  const {signal}=new AbortController()
+  t.mock.method(globalThis,'fetch',async(path,init)=>{
+    assert.equal(path,'/preview?kind=docs&id='+file.key)
+    assert.deepEqual(init,{credentials:'include',cache:'no-store',redirect:'error',signal})
+    return Response.json([{name:'word/document.xml',xml:'<doc/>'}],{status})
+  })
+  assert.deepEqual(await api.preview(file,signal),[{name:'word/document.xml',xml:'<doc/>'}])
+  status=401
+  await assert.rejects(api.preview(file,signal),/授权/)
+  status=422
+  await assert.rejects(api.preview(file,signal),/无法只读预览/)
+})

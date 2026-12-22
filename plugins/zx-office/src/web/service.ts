@@ -6,6 +6,7 @@ import {mkdir,readFile,readdir,writeFile,stat,rename,rm} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {once} from 'node:events'
 import {WebSocketServer,WebSocket} from 'ws'
+import {previewBytes} from '../read-only.ts'
 import {unzipSync} from 'fflate'
 import {startLinuxOffice} from '../linux-runtime.ts'
 import {formats,grants,target,type Kind} from './access.ts'
@@ -200,6 +201,17 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
     }
     if(req.method!=='GET')return fail(405)
     if(pathname==='/files')return json(await recent())
+    if(pathname==='/preview'){
+      const kind=q.get('kind') as Kind
+      const id=target('/'+kind+'/',q.get('id'))
+      if(origin!==parent||!id)return fail(403)
+      // Preview only the published copy. The editor socket may already be gone.
+      try{
+        const bytes=await documentBytes(join(files,id,id),64*1024*1024)
+        if(!authorized())return fail(401)
+        return json(await previewBytes(bytes,kind,(await import('yauzl')).default))
+      }catch{return fail(422)}
+    }
     if(pathname==='/disk'||pathname==='/editing'){
       const kind=q.get('kind') as Kind
       const id=target('/'+kind+'/',q.get('id'))

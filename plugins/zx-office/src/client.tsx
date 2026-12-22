@@ -110,6 +110,7 @@ export class OfficeView {
         if(selection!==undefined&&(!this.active||this.frame.hidden))throw Error('请回到当前编辑器再切换模型。')
         if(session&&this.kind!=='docs')throw Error('会话不可用。')
         const input={op:'officeModels',kind:this.kind,session,workspace,doc,selection}
+        if(this.browser&&this.problem)throw Error('编辑器已断开，请先重新连接。')
         if(this.browser)return this.browser.assistant(this.file,input)
         if(session){
           if(!this.word)throw Error('文档会话不可用。')
@@ -168,6 +169,9 @@ export class OfficeView {
     }
     if (data?.type === 'genoffice:disconnected') {
       this.cancelRecovery?.()
+      // The iframe survives a lost socket so the user can copy unsaved text.
+      // It cannot inspect the working copy or refresh models until reconnected.
+      if(this.browser)this.state={...this.state,ready:false}
       this.problem = this.kind==='docs'?'编辑器已断开，请先复制未保存的文字再重新连接。':this.kind==='slides'?'演示文稿已断开。重连前请核对未保存的内容。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
       this.pending.clear()
@@ -183,7 +187,7 @@ export class OfficeView {
     if (data.state) {
       if(this.browser&&this.file){
         if(data.state.path!=='/office/'+this.file.key)return
-        this.state={...data.state,name:this.file.name}
+        this.state={...data.state,name:this.file.name,ready:!this.problem&&data.state.ready}
       }else this.state=data.state
       this.onChange?.()
       this.changes.dispatchEvent(new Event('state'))
@@ -395,7 +399,7 @@ export function apply(ctx: Context) {
         const editor=views[file?.kind??target]
         // Word status can still describe the previous document after New.
         // catalog-open checks the live path before discarding or replacing anything.
-        const same=browser?editor.hasSession&&file&&file.key===editor.file?.key:editor.kind!=='docs'&&file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
+        const same=browser?!preview&&editor.hasSession&&file&&file.key===editor.file?.key:editor.kind!=='docs'&&file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
         let deferred=false
         if(action!=='resume'&&!same){
           if(browser){
@@ -451,7 +455,7 @@ export function apply(ctx: Context) {
       }
       finally{setOpeningKey(undefined);running=false;navigation.dispatchEvent(new Event('change'))}
     }
-    if(preview&&!view)return <ReadOnly file={preview} issue={issue} busy={busy}
+    if(preview&&!view)return <ReadOnly key={preview.key} file={preview} browser={browser} issue={issue} busy={busy||!!browser&&!ready}
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
     async function saveRemote(editor:OfficeView,copy:boolean){
       if(!browser||!editor.file)throw Error('请先选择文档。')
@@ -483,7 +487,11 @@ export function apply(ctx: Context) {
       e.target.value=''
       if(upload)void enter('open',picker.current.target,undefined,picker.current.prompt,undefined,upload)
     }}/>}
-    {view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>{if(!running)show(null)}} issue={issue} files={browser?{run}:undefined}/>:
+    {view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>{if(!running)show(null)}} issue={issue} files={browser?{run,preview(){
+        if(running||!view.file||!view.problem||view.state.dirty||view.state.writing)return
+        show(null)
+        setPreview(view.file)
+      }}:undefined}/>:
       <section className="zx-office" aria-label="文档工作台">
         <Home page={page} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>browser?page==='home'?history.back():navigate('home'):ctx.layout.selectPanel(null)}

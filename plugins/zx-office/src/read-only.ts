@@ -8,11 +8,24 @@ export async function previewParts(profile:string,file:Parameters<typeof preview
   const path=previewPath(profile,file)
   const info=await lstat(path)
   if(!info.isFile()||info.size>64*1024*1024)throw Error('文件太大或不是普通文件，无法只读预览。')
+  return readParts(path,file.kind,zip)
+}
+
+export async function previewBytes(bytes:Buffer,kind:Kind,zip:typeof import('yauzl')){
+  if(bytes.length>64*1024*1024)throw Error('文件太大，无法只读预览。')
+  return readParts(bytes,kind,zip)
+}
+
+type Kind='docs'|'sheets'|'slides'
+async function readParts(source:string|Buffer,kind:Kind,zip:typeof import('yauzl')){
   const pattern=({docs:/^word\/document\.xml$/,slides:/^ppt\/slides\/slide\d+\.xml$/,
-    sheets:/^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/})[file.kind]
+    sheets:/^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/})[kind]
   const problem=Error('无法只读预览。文件可能已加密、损坏或超出预览限制。')
-  const archive=await new Promise<ZipFile>((resolve,reject)=>zip.open(path,{lazyEntries:true,autoClose:false},
-    (error,book)=>error||!book?reject(problem):resolve(book)))
+  const archive=await new Promise<ZipFile>((resolve,reject)=>{
+    const opened=(error:Error|null,book?:ZipFile)=>error||!book?reject(problem):resolve(book)
+    if(typeof source==='string')zip.open(source,{lazyEntries:true,autoClose:false},opened)
+    else zip.fromBuffer(source,{lazyEntries:true},opened)
+  })
   const parts:{name:string;xml:string}[]=[]
   let remaining=4*1024*1024
   try{

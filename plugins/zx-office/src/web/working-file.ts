@@ -11,11 +11,11 @@ const missing=(error:unknown)=>(error as NodeJS.ErrnoException)?.code==='ENOENT'
 
 // A working copy can be replaced while the editor stays open. Never follow a
 // link introduced at the document path or hand its contents to a renderer.
-export async function documentBytes(file:string){
+export async function documentBytes(file:string,limit=128*1024*1024){
   const handle=await open(file,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK)
   try{
     const stat=await handle.stat()
-    if(!stat.isFile()||stat.nlink!==1||stat.size>128*1024*1024)throw Error('文档不可用。')
+    if(!stat.isFile()||stat.nlink!==1||stat.size>limit)throw Error('文档不可用。')
     return await handle.readFile()
   }finally{await handle.close()}
 }

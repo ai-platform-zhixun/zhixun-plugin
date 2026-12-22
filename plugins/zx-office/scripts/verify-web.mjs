@@ -1,3 +1,4 @@
+import {trackConnection,verifyReadOnly,titledDeck} from './verify-read-only.mjs'
 import {measureHome} from './compare-home.mjs'
 import {verifyWrite} from './verify-web-write.mjs'
 import {verifyAssistant} from './verify-web-assistant.mjs'
@@ -180,6 +181,7 @@ try{
   console.log('Chrome',browser.version())
   const context=await browser.newContext({viewport:{width:1366,height:850}})
   await context.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true;if(window===parent)sessionStorage.setItem('zhixun.token','fixture')})
+  if(!online)await context.addInitScript(trackConnection)
   page=await context.newPage()
   page.setDefaultTimeout(9500)
   const sockets=new Set()
@@ -238,7 +240,8 @@ try{
   for(const [kind,ext] of Object.entries({docs:'docx',sheets:'xlsx',slides:'pptx'})){
     if(process.env.ZX_KIND&&!process.env.ZX_KIND.includes(kind))continue
     try{
-    const payload=run('tar','-xOf',archive,'blank.'+ext)
+    const blank=run('tar','-xOf',archive,'blank.'+ext)
+    const payload=!online&&kind==='slides'?titledDeck(blank):blank
     const input=shell.locator('input[type=file]').first()
     await input.setInputFiles({name:'test.'+ext,mimeType:'application/octet-stream',buffer:payload})
     const frame=await (await shell.waitForSelector('.zx-office-frame:not([hidden])')).contentFrame()
@@ -359,6 +362,7 @@ try{
       if(kind==='sheets')await reopened.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('B1').getFormula()==='=A1*3')
       if(kind==='slides')await reopened.waitForFunction(()=>document.querySelector('.notes-pane textarea')?.value==='WebAcceptance')
       console.log('PASS Linux restart',kind)
+      if(!online)await verifyReadOnly({page,shell:after,frame:reopened,kind,editor,logs})
       await after.getByText('返回首页',{exact:true}).click()
     }
     assert.equal(await after.locator('.zx-office-frame').count(),3)

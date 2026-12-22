@@ -84,6 +84,16 @@ export class BrowserFiles {
     return (await this.call('/files?'+query,upload??'')).json()
   }
 
+  async preview(file:Recent,signal:AbortSignal){
+    const query=new URLSearchParams({kind:file.kind,id:file.key})
+    const response=await fetch(this.origin+'/preview?'+query,{
+      credentials:'include',cache:'no-store',redirect:'error',signal
+    })
+    if(response.status===422)throw Error('无法只读预览。文件可能已移走、损坏或超出预览限制。')
+    if(!response.ok)throw Error('文档服务不可用或授权已失效，请返回首页刷新。')
+    return response.json() as Promise<{name:string;xml:string}[]>
+  }
+
   async inspect(file:Recent){
     const response=await this.call('/disk?id='+file.key+'&kind='+file.kind)
     return response.json() as Promise<{stamp:string;key?:string;missing?:boolean;copy?:Recent;changed?:boolean}|null>

@@ -1,9 +1,10 @@
 import {useState,useEffect} from 'react'
+import type {BrowserFiles} from './web/files'
 import type {Recent} from './home'
 
-async function previewParts(file:Recent):Promise<Part[]>{
+async function previewParts(file:Recent,signal:AbortSignal):Promise<Part[]>{
   const r=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({op:'readOnly',file,origin:location.origin}),signal:AbortSignal.timeout(12000)})
+    body:JSON.stringify({op:'readOnly',file,origin:location.origin}),signal})
   const result=await r.json()
   if(!r.ok||!Array.isArray(result.value))throw Error(result.error||'当前文件无法预览。')
   return result.value
@@ -44,14 +45,22 @@ function readText(parts:Part[]){
   }
   return lines.join('\n')||'没有可提取的正文。'
 }
-export function ReadOnly({file,back,retry,busy,issue}:{file:Recent;back():void;retry():void;busy:boolean;issue:string}){
+export function ReadOnly({file,back,retry,busy,issue,browser}:{file:Recent;browser?:BrowserFiles;back():void;retry():void;busy:boolean;issue:string}){
   const [body,setBody]=useState('正在读取正文')
   useEffect(()=>{
-    let active=true
-    void previewParts(file).then(readText).then(text=>{if(active)setBody(text)})
-      .catch(e=>{if(active)setBody(e instanceof Error?e.message:'无法预览。')})
-    return ()=>{active=false}
-  },[file])
+    const controller=new AbortController()
+    const {signal}=controller
+    const timer=setTimeout(()=>{
+      controller.abort()
+      setBody('读取超时，请返回首页重试。')
+    },12000)
+    setBody('正在读取正文')
+    const pending=browser?browser.preview(file,signal):previewParts(file,signal)
+    void pending.then(parts=>{if(!signal.aborted)setBody(readText(parts))})
+      .catch(e=>{if(!signal.aborted)setBody(e instanceof Error?e.message:'无法预览。')})
+      .finally(()=>clearTimeout(timer))
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[file,browser])
   return <section className="zx-office" aria-label="只读预览">
     <div role="status" style={{flexWrap:'wrap'}}><button disabled={busy} onClick={back}>返回首页</button>
       <b>只读预览</b><span>{file.name}</span><span className="zx-gap"/>

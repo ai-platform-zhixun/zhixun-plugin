@@ -1,5 +1,33 @@
 # zx-office 双端对照记录
 
+## 0.30.6 断开后的只读预览与重连
+
+2026-12-23，开发候选，未发布。[用户入口与限制](../architecture/SHARED-PACKAGES.md#编辑器异常时只读核对)。采用 Windows 桌面 DSH 0.2.2-rc.5、DSH Web 0.3.0-rc.2、Chrome 159 连接 WSL Ubuntu x64。所有文件均为验收样本，日志与截图在本机 .evidence/office-dual-runtime。
+
+首次 Windows 全量测试读到了尚在构建中的运行时，6 项缺少产物。待编译完成后再验收。首次 Web 测试中，Excel 预览后从首页进入断开的旧窗口，模型请求收到 403。无模型服务同一路径出现磁盘查询 403。用旧包重现，观察到 /disk 和 /assistant 各一次。修正断开状态和迟到状态消息，继续拒绝无连接请求。复现见 036-unit.log、036-dual.log、036-standalone.log 和 036-disconnected-red.log。
+
+### 修复后复验
+
+| 范围 | 观察结果 | 证据 |
+| --- | --- | --- |
+| 单次构建 | Windows 本机 Node 24.22.2 启动 pack:all。两包共享面板及 303 个渲染和预加载文件、5 项技能，核对输入摘要。Web 主站 release-0.0.1 对应 c9d271c | 036-build-fixed.log、release/zx-office-0.30.6-comparison.json |
+| 基础回归 | Windows 387 项通过，Linux 两个条件用例在 Ubuntu 专项 50 项中通过。迁移检查 4 项通过。只读提取与工作副本模块通过 TypeScript 严格检查 | 036-fixed-unit-final.log、036-fixed-linux.log、036-fixed-migration.log、036-tsc.log |
+| 原生窗口 | Windows 桌面模拟首次启动失败，核对 Word 只读正文，无可编辑区。点击重开后可以编辑 | 036-fixed-native.log |
+| 实际断开 | 浏览器连接 WSL 服务，重启 Linux 后关闭三类文件的真实 WebSocket。只读核对 Word 正文、Excel 数值、PPT 标题。点击重开后仍为原 ID，文件摘要相同，Excel 公式和 PPT 备注仍在。Word 未保存时断开不提供预览，取消重连后文字仍在。Excel 从首页返回时未出现磁盘或模型查询 | 036-fixed-dual.log、036-fixed-standalone.log |
+| 权限与预览范围 | 无凭据 401，错误种类、路径式标识 403。未挂载模型服务同样可预览，主站授权到期关闭三条连接。1366 宽浅色和 1024 宽深色下检查只读栏、正文和操作按钮 | 036-fixed-standalone.log、read-only-docs-light.png、read-only-sheets-dark.png、read-only-slides-light.png |
+
+双端离线回归和独立真实写入回归在同一批包上通过。离线验收包含三组一致的技能目录、文件冲突另存、重载、撤权。另在固定的合成任务中使用 MiMo，两个宿主均收到 Word、Excel、PPT 的工具回执并读回保存的 XML。Linux 重启后仍可读回。Microsoft Office 16.0 以只读方式打开 Web 的手动与工具写入文件共六份，摘要未变。见 036-fixed-dual.log、036-live-fixed.log。模型验收未挂载员工技能或企业材料，不外推为无延迟或没有失败。
+
+下列摘要对应本机本次重打包，构建使用的并行 Word 编辑改动不在本次提交范围内。整机沿用 0.30.3，正式预装仍为 0.21.8。
+
+- zx-office-0.30.6.tgz SHA-256 02feceeae23f8e7ca4b7c62b8f45adea38a9948a486f728140bcadbda4ac359c
+- zx-office-0.30.6-web.tgz SHA-256 a51a0a8c3100c83ad7b4890b9d7e2a264f008b1ed30f30f652e1799f7c418e63
+- zx-office-engine-0.30.6-linux-x64.tar.gz SHA-256 e7604f9b7c18f422efa7574af26ed0dba8da980d47ced92dac6348b6eaf69c9b
+- 插件构建输入 SHA-256 90a291076b09c0b08c088d17c56954377b9f3ea8fac428463f9fa918cf6f18c0
+- 双端面板 SHA-256 f68a2677349caac54b315ea3201b266fc553e6821179546ec0eadb5d1d5c58e5
+
+已有桌面 Word 的附件写作试点由 ZX_WORD_EVIDENCE=1 控制，默认关闭。Web 的 BrowserFiles.url 只申请当前文件及会话，尚无对应试点入口，材料选择、来源授权恢复和侧栏附件预览仍需适配。这里验证的只读入口仅查看当前工作副本保存的文字。不能据此推定已支持完整附件预览、打印、未保存内容崩溃恢复、主站成果卡和全局历史。正式员工账号、Chrome 86 实机、企业 Linux 部署仍待验收。
+
 ## 0.30.5 宿主技能与文件回归
 
 2026-12-23，未发布的开发候选。[需求和设计](../architecture/SHARED-PACKAGES.md#dsh-技能权限与共用实现)。Windows 桌面 DSH 0.2.2-rc.5 和 DSH Web 0.3.0-rc.2（c9d271c，Chrome 159.0.8154.108，React 18.3.1，WSL Ubuntu x64）各自使用本机宿主源码的 SkillRegistry 和五条合成注册项。Web 主站使用隔离身份。证据在本机 .evidence/office-dual-runtime。

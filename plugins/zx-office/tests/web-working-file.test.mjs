@@ -125,3 +125,11 @@ test('failed copy publication does not acknowledge a save or discard the editor 
   assert.equal((await retry.inspect()).copy,undefined)
   await retry.close()
 })
+
+test('preview reads only the published copy within its own byte limit',async t=>{
+  const {edit,file}=await fixture(t)
+  await writeFile(edit.path,'pending')
+  await assert.rejects(documentBytes(file,4),/文档不可用/)
+  assert.equal((await documentBytes(file,5)).toString(),'first')
+  await edit.close()
+})
