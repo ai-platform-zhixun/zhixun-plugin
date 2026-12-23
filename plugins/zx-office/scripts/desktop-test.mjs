@@ -14,6 +14,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
+import { beginRuntimeAcceptance } from './runtime-retention.mjs'
 import { nativePicker } from './native-picker.mjs'
 import {savedAmount} from './sheets-cache-test.mjs'
 const { captureOfficeBuild }=await import(desktopFile('apps/desktop/scripts/pilot-cleanup.ts').href)
@@ -129,6 +130,7 @@ async function digest() {
 const expected = await digest()
 if (integrated) assert.equal(expected,process.env.ZX_OFFICE_TEST_SHA256?.toLowerCase(),'Check the integrated installer hash')
 const cleanup = integrated || process.argv.includes('--published') ? undefined : await captureOfficeBuild(installer,version)
+const finishRuntime = cleanup ? await beginRuntimeAcceptance(resolve(import.meta.dirname,'..'),version) : undefined
 const socket = createServer().listen(0,'127.0.0.1')
 await once(socket,'listening')
 const {port} = socket.address()
@@ -1190,3 +1192,4 @@ if (cleanup) {
   await cleanup()
 }
 if (!process.argv.includes('--published')) await acceptTestInstaller(root,installer,expected)
+await finishRuntime?.()

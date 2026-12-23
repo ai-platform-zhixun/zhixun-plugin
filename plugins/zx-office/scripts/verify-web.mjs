@@ -17,9 +17,12 @@ import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 import {staticOfficeFixture} from './verify-static-office.mjs'
 import {version} from './version.mjs'
+import {beginRuntimeAcceptance} from './runtime-retention.mjs'
 import {requireKw} from './dev-paths.mjs'
 const root=resolve(import.meta.dirname,'..'),web=resolve(root,'../../../zhixun-web/zhixun')
 const archives=process.env.ZX_OFFICE_TEST_ARCHIVES||join(root,'release')
+// The dual runner provides its own archive directory and owns the final verdict.
+const finish=process.env.ZX_OFFICE_TEST_ARCHIVES||process.env.ZX_KIND?undefined:await beginRuntimeAcceptance(root,version)
 const live=process.argv.includes('--live')
 const writeLive=process.argv.includes('--live-write')
 const online=live||writeLive
@@ -521,3 +524,4 @@ try{
   f?.close()
   await rm(temp,{recursive:true,force:true,maxRetries:4})
 }
+await finish?.()
