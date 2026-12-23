@@ -37,6 +37,9 @@ await mkdir(logs,{recursive:true})
 const temp=await mkdtemp(join(logs,'verify-'))
 const linux=p=>'/mnt/'+p[0].toLowerCase()+p.slice(2).replaceAll('\\','/')
 const run=(command,...args)=>execFileSync(command,args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
+const windows=process.argv.includes('--windows')
+const platform=windows?'Windows':'Linux'
+const bundle=join(archives,'zx-office-engine-'+version+'-'+platform.toLowerCase()+'-x64.tar.gz')
 const local=p=>import(pathToFileURL(resolve(web,p)))
 let f,browser,server,child,page,host
 try{
@@ -69,9 +72,10 @@ try{
   }
   const secret=randomBytes(32).toString('hex')
   const port=24000+Math.floor(Math.random()*8000),editor='https://editor.example.test:'+port
-  run('wsl.exe','-d','Ubuntu','--exec','openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=app.example.test','-addext','subjectAltName=DNS:app.example.test,DNS:editor.example.test','-keyout',linux(join(temp,'key.pem')),'-out',linux(join(temp,'cert.pem')))
+  const nativePath=windows?p=>p:linux
+  run(...(windows?['openssl']:['wsl.exe','-d','Ubuntu','--exec','openssl']),'req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=app.example.test','-addext','subjectAltName=DNS:app.example.test,DNS:editor.example.test','-keyout',nativePath(join(temp,'key.pem')),'-out',nativePath(join(temp,'cert.pem')))
   const authority=join(temp,'launch.mjs')
-  await writeFile(authority,run('tar','-xOf',join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz'),'launch.mjs'))
+  await writeFile(authority,run('tar','-xOf',bundle,'launch.mjs'))
   const {createLauncher}=await import(pathToFileURL(authority).href)
   server=createServer({key:await readFile(join(temp,'key.pem')),cert:await readFile(join(temp,'cert.pem'))},(req,res)=>{
     const upstream=request(new URL(req.url,f.url),{headers:req.headers,method:req.method},reply=>{
@@ -105,13 +109,22 @@ try{
     })
   }
   const env={ZX_OFFICE_PARENT:host,ZX_OFFICE_EDITOR:editor,ZX_OFFICE_PORT:String(port),ZX_OFFICE_KEY:secret,
-    ZX_OFFICE_TLS_KEY:linux(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:linux(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
+    ZX_OFFICE_TLS_KEY:nativePath(join(temp,'key.pem')),ZX_OFFICE_TLS_CERT:nativePath(join(temp,'cert.pem')),ZX_CHANNEL_TRACE:'1'}
   if(online)env.MIMO_API_KEY=credential
   // Only the offline first visit may enable the local material pilot.
   env.ZX_WORD_EVIDENCE=online?'0':'1'
-  child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
+  if(windows){
+    if(online)throw Error('Windows acceptance uses the offline fixture')
+    const runtime=join(temp,'windows')
+    await mkdir(runtime)
+    run('tar','-xzf',bundle,'-C',runtime)
+    const driver=join(root,'tests/windows-web.mjs')
+    child=spawn(process.execPath,[driver,installed.resolve('zx-office'),models,hosted?'hosted':'standalone'],{
+      cwd:runtime,windowsHide:true,env:{...process.env,...env,ZX_OFFICE_DATA:join(temp,'data'),ZX_OFFICE_BUNDLE:runtime,
+        ZX_OFFICE_LINUX_BUNDLE:'',ZX_OFFICE_LINUX_ELECTRON:''}})
+  }else child=spawn('wsl.exe',['-d','Ubuntu','--exec','bash','-ec',`
     export PATH="$HOME/.local/bin:$PATH"
-    export ZX_OFFICE_LINUX_ELECTRON="$HOME/.local/zhixun-electron/44.7.0/electron"
+    unset ZX_OFFICE_LINUX_ELECTRON ZX_OFFICE_BUNDLE
     export ZX_OFFICE_DATA="$(mktemp -d /tmp/zx-office-verify-XXXXXXXX)"
     trap 'if [[ "$ZX_OFFICE_DATA" =~ ^/tmp/zx-office-verify-[[:alnum:]]{8}$ ]]; then rm -rf -- "$ZX_OFFICE_DATA"; fi' EXIT
     cd "$ZX_OFFICE_DATA"
@@ -151,14 +164,14 @@ try{
       wait "$pid" || true
       [[ "$mode" == "restart" ]] || break
     done
-  `,'zx-test',linux(join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')),
+  `,'zx-test',linux(bundle),
     hosted?'hosted':'standalone',linux(join(root,'tests/linux-office-host.mjs')),linux(installed.resolve('zx-office')),linux(models),writeLive?'write':live?'live':'offline'],{windowsHide:true,
     env:{...process.env,...env,WSLENV:[process.env.WSLENV,...Object.keys(env)].filter(Boolean).join(':')}})
   const channels=new Set()
   child.stderr.on('data',data=>{if(!online&&!data.includes(0))console.warn(data.toString().slice(-420))})
   await new Promise((ok,fail)=>{
-    const limit=setTimeout(()=>fail(Error('Linux 启动超时')),50000)
-    child.once('exit',code=>{clearTimeout(limit);fail(Error('Linux 退出 '+code))})
+    const limit=setTimeout(()=>fail(Error(platform+' 启动超时')),50000)
+    child.once('exit',code=>{clearTimeout(limit);fail(Error(platform+' 退出 '+code))})
     child.stdout.on('data',data=>{
       for(const line of data.toString().trim().split('\n'))if(!channels.has(line)&&(!online||/^LIVE (?:model tool|receipt|request|error|deny) [a-z]{3,15}(?: [a-z_-]+)?$/.test(line)||line==='zx-office ready'||line==='PASS Linux host disposal')){channels.add(line);console.log(line)}
       if(data.includes('zx-office ready')){clearTimeout(limit);ok()}
@@ -227,20 +240,20 @@ try{
   if(process.argv.includes('--recoveries')){
     if(online||!hosted)throw Error('异常恢复回归仅使用单人模拟宿主。')
     const {verifyRecoveries}=await import('../tests/web-recovery-visit.mjs')
-    const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
+    const archive=bundle
     await verifyRecoveries({page,editor,url:f.url.replace(new URL(f.url).origin,host),child,waitForForwarder,
       blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
     assert.deepEqual(f.errors,[])
   }else if(process.argv.includes('--save-as')){
     if(online||!hosted)throw Error('另存为回归仅使用单人模拟宿主。')
     const {verifySaveAs}=await import('../tests/save-as-visit.mjs')
-    const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
+    const archive=bundle
     await verifySaveAs({page,editor,url:f.url.replace(new URL(f.url).origin,host),logs,temp,
       blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
     assert.deepEqual(f.errors,[])
   }else if(process.argv.includes('--deliveries')){
     const {visitDeliveries}=await import('../tests/web-delivery-visit.mjs')
-    const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
+    const archive=bundle
     await visitDeliveries({page,f,host,editor,version,blank:ext=>run('tar','-xOf',archive,'blank.'+ext)})
     assert.deepEqual(f.errors,[])
   }else{
@@ -269,7 +282,7 @@ try{
   },editor)
   assert.deepEqual(check,[401,403,400,400])
   console.log('PASS login, grant, invalid OOXML and path guards')
-  const archive=join(archives,'zx-office-engine-'+version+'-linux-x64.tar.gz')
+  const archive=bundle
   for(const [kind,ext] of Object.entries({docs:'docx',sheets:'xlsx',slides:'pptx'})){
     if(process.env.ZX_KIND&&!process.env.ZX_KIND.includes(kind))continue
     try{
@@ -407,13 +420,13 @@ try{
           const book=window.__genofficeDebug.univerAPI.getActiveWorkbook()
           return book.getSheets().some(sheet=>sheet.getSheetName()==='合并明细')
         },null,{timeout:10000})
-        console.log('PASS merged Excel sheet survives Linux restart')
+        console.log('PASS merged Excel sheet survives '+platform+' restart')
       }
       if(!online&&kind==='docs'){
         const {verifyMaterials}=await import('../tests/web-materials-visit.mjs')
         await verifyMaterials({frame:reopened,shell:after,kind,enabled:false,logs})
       }
-      console.log('PASS Linux restart',kind)
+      console.log('PASS '+platform+' restart',kind)
       if(!online)await verifyReadOnly({page,shell:after,frame:reopened,kind,editor,logs})
       await after.getByText('返回首页',{exact:true}).click()
     }
@@ -500,7 +513,7 @@ try{
         if(writeLive&&kind==='sheets')await editor.waitForFunction(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A1').getValue()===123)
         if(!online)await (await import('./verify-web-conflict.mjs')).verifyConflict(page,replay,editor,kind,child)
         await replay.getByText('返回首页',{exact:true}).click()
-        console.log('PASS tool output after Linux restart',kind)
+        console.log('PASS tool output after '+platform+' restart',kind)
       }
     }
     if(office&&!process.exitCode)execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-STA','-File',

@@ -122,8 +122,8 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
     ctx.logger.warn('文档工作台未启用：'+error.message)
     return
   }
-  if(mode==='linux-web'){
-    ctx.logger.warn('文档工作台 Linux Web 运行入口尚未接入，已禁用该入口。')
+  if(mode==='linux-web'||mode==='windows-web'){
+    ctx.logger.warn('Web 服务请安装文档工作台 Web 插件，桌面入口已禁用。')
     return
   }
   const profile=join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview')

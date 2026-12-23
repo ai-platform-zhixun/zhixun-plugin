@@ -82,7 +82,7 @@ export async function verifyRecoveries({page,editor,url,child,waitForForwarder,b
   await openHome()
   const rows=await list()
   assert.equal(rows.length,6)
-  console.log('PASS Linux restart and return to recent files ms',Date.now()-start)
+  console.log('PASS server restart and return to recent files ms',Date.now()-start)
   const temp=await mkdtemp(join(import.meta.dirname,'../.evidence/office-dual-runtime/verify-'))
   try{
     for(const [kind,ext] of Object.entries(formats)){

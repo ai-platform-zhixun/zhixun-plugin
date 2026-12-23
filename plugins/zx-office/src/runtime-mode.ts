@@ -1,7 +1,7 @@
 import {posix} from 'node:path'
 
 /** The only run modes accepted by the office host. The mode is never inferred from a request or page. */
-export const OFFICE_MODES = ['windows-desktop', 'local-web-preview', 'linux-web'] as const
+export const OFFICE_MODES = ['windows-desktop', 'local-web-preview', 'windows-web', 'linux-web'] as const
 export type OfficeMode = typeof OFFICE_MODES[number]
 
 export type OfficeModeErrorCode =
@@ -76,7 +76,7 @@ function linuxSettings(config: OfficeModeConfig): void {
 export function resolveOfficeMode(config: OfficeModeConfig = process.env, platform: NodeJS.Platform = process.platform): OfficeMode {
   const explicit = text(config, 'ZX_OFFICE_MODE')
   if (explicit !== undefined && !(OFFICE_MODES as readonly string[]).includes(explicit)) {
-    refuse('OFFICE_MODE_INVALID', 'ZX_OFFICE_MODE must be windows-desktop, local-web-preview or linux-web')
+    refuse('OFFICE_MODE_INVALID', 'ZX_OFFICE_MODE must be windows-desktop, local-web-preview, windows-web or linux-web')
   }
   if (platform !== 'win32' && platform !== 'linux') {
     refuse('OFFICE_MODE_PLATFORM_CONFLICT', 'office runs only on Windows desktop or Linux Web')
@@ -97,6 +97,11 @@ export function resolveOfficeMode(config: OfficeModeConfig = process.env, platfo
     return externalElectron ? 'local-web-preview' : 'windows-desktop'
   }
   if (explicit === 'linux-web') refuse('OFFICE_MODE_PLATFORM_CONFLICT', 'linux-web is not available on Windows')
+  if (explicit === 'windows-web') {
+    if (!/^[a-z]:[\\/]/i.test(text(config,'ZX_OFFICE_BUNDLE') ?? '') || embedded || externalElectron)
+      refuse('OFFICE_MODE_PLATFORM_CONFLICT','Windows Web requires a private server bundle without desktop settings')
+    return 'windows-web'
+  }
   if (explicit === 'windows-desktop') {
     if (externalElectron) refuse('OFFICE_MODE_PREVIEW_CONFLICT', 'windows-desktop conflicts with DSH_OFFICE_ELECTRON')
     return 'windows-desktop'

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {buildLinuxSheets,verifyPair,fileHash,xlsxBinary} from './xlsx-build.mjs'
-import {linuxCheckpoints} from './linux-checkpoint.mjs'
+import {webCheckpoints} from './linux-checkpoint.mjs'
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {chmod, cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
@@ -56,7 +56,7 @@ async function main() {
   const linuxSidecar = 'path.join(APPS_ROOT, "sheets", "native", "xlsx-engine", "target", "release", "xlsx-sidecar")'
   if (!mainCode.includes(windowsSidecar)) throw Error('SIDECAR_BIN hook not found in the shared shell build')
   mainCode = mainCode.split(windowsSidecar).join(linuxSidecar)
-  await writeFile(mainFile, linuxCheckpoints(mainCode))
+  await writeFile(mainFile, webCheckpoints(mainCode))
 
   const engineRevision = (await readFile(join(sharedRoot, 'baseline.txt'), 'utf8')).trim()
   if (!/^[0-9a-f]{40}$/.test(engineRevision)) throw Error('baseline.txt does not name the pinned engine commit')

@@ -8,7 +8,7 @@ import {setTimeout as sleep} from 'node:timers/promises'
 const {hooks,services,agents,titles,groups}=sessionHost()
 // Mirror the host's durable session list with synthetic data only, inside
 // the verifier's per-run Linux temp directory, destroyed on exit.
-const checkpoint=process.argv[4]==='offline'&&/^\/tmp\/zx-office-verify-[a-zA-Z0-9]{8}$/.test(process.cwd())
+const checkpoint=process.platform==='win32'&&process.send?process.env.ZX_OFFICE_DATA+'/synthetic-host.json':process.argv[4]==='offline'&&/^\/tmp\/zx-office-verify-[a-zA-Z0-9]{8}$/.test(process.cwd())
   ?process.cwd()+'/synthetic-host.json':null
 if(checkpoint&&existsSync(checkpoint)){
   const saved=JSON.parse(readFileSync(checkpoint,'utf8'))
@@ -73,11 +73,22 @@ const registryModule=new URL('./registry.mjs',pathToFileURL(process.argv[3]))
 const registry=!live&&existsSync(registryModule)?await (await import(registryModule.href)).testRegistry():undefined
 if(registry){
   services.skills=registry.skills
-  process.once('SIGUSR2',async()=>{await registry.remove();console.log('registry removed')})
+  const withdraw=async()=>{await registry.remove();console.log('registry removed')}
+  if(process.platform==='win32')process.on('message',command=>{if(command==='withdraw')void withdraw()})
+  else process.once('SIGUSR2',withdraw)
 }
-process.env.ZX_OFFICE_LINUX_BUNDLE=process.cwd()
+if(process.platform==='linux')process.env.ZX_OFFICE_LINUX_BUNDLE=process.cwd()
 const {apply}=await import(pathToFileURL(process.argv[2]))
 let stop
 await apply({get:key=>services[key],on:(name,fn)=>{hooks[name]=fn},effect:fn=>{stop=fn()}},registry?.config)
 if(!stop)throw Error('未注册宿主生命周期')
-process.once('SIGTERM',async()=>{saveHost();await stop();await registry?.close();await dispose?.();console.log('PASS Linux host disposal')})
+async function shutdown(){
+  saveHost()
+  await stop()
+  await registry?.close()
+  await dispose?.()
+  console.log('PASS host disposal',process.platform)
+  if(process.connected)process.disconnect()
+}
+if(process.platform==='win32')process.on('message',command=>{if(command==='stop')void shutdown()})
+else process.once('SIGTERM',shutdown)

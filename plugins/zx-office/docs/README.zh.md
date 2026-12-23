@@ -1,5 +1,7 @@
 # 智询办公插件设计与验收
 
+[0.30.18 单用户 Web 部署、权限和回滚](architecture/SINGLE-USER-WEB.md)
+
 [0.30.0 公共源码、双包构建和单用户 Web 验收边界](architecture/SHARED-PACKAGES.md) · 本轮状态优先于下文早期路径和分阶段记录。
 
 [English](README.md) | 中文

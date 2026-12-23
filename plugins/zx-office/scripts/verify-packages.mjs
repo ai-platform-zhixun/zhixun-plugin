@@ -1,3 +1,5 @@
+import {verifyBundle} from '../tests/web-bundles.mjs'
+import {mkdir} from 'node:fs/promises'
 import {verifyPair,sourceHash,xlsxCrate,xlsxBinary} from './xlsx-build.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -55,6 +57,16 @@ try{
     const {verifyHosts}=await import('./verify-hosts.mjs')
     await verifyHosts(temp,await json('desktop/package.json'),await json('package/package.json'))
   }
+  const windows='zx-office-engine-'+version+'-windows-x64.tar.gz'
+  const server=join(temp,'windows')
+  await mkdir(server)
+  report.artifacts[windows]=await hash(join(release,windows))
+  execFileSync('tar',['-xzf',join(release,windows),'-C',server],{windowsHide:true})
+  verifyBundle(server,'win32',report)
+  verifyBundle(temp,'linux',report)
+  for(const file of ['server.cjs','launch.mjs','blank.docx','blank.xlsx','blank.pptx','engine/baseline.txt'])
+    assert.equal(await hash(join(server,file)),await hash(join(temp,file)),file)
+  assert.equal(await hash(join(server,'engine',xlsxBinary+'.exe')),await hash(join(temp,'desktop/dist/engine',xlsxBinary+'.exe')))
   const rules=await readdir(join(temp,'skills'),{recursive:true,withFileTypes:true})
   const files=rules.filter(file=>file.isFile())
   assert.equal(files.length,5)
@@ -84,6 +96,7 @@ try{
     }
     const result=await inspect(win)
     assert.deepEqual(await inspect(engine),result,area)
+    assert.deepEqual(await inspect(join(server,'engine')),result,'Windows Web '+area)
     report.renderers[area]=result
     console.log('PASS',area,result.count)
   }

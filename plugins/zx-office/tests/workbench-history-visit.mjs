@@ -79,7 +79,7 @@ export async function visitHistory(shell,logs,phase){
       await page.setViewportSize({width:1366,height:850})
       await inspect('slides','SlideSourceCheck','PPT','OfficeResult-beta')
       await inspect('docs','test.docx','Word','OfficeResult-beta')
-      console.log('PASS three restored conversations after Linux restart')
+      console.log('PASS three restored conversations after server restart')
       await shell.getByText('返回首页',{exact:true}).click()
       await shell.getByText('办公首页',{exact:true}).first().click()
       await shell.locator('.zx-file[data-kind=docs]').first().click()

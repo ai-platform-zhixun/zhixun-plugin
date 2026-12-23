@@ -24,4 +24,4 @@ run('wsl.exe',['-d',process.env.ZX_WSL_DISTRO||'Ubuntu','--exec','bash','-ec',
 task('pack:desktop')
 task('pack:web')
 run(process.execPath,['scripts/verify-packages.mjs',initial])
-console.log('zx-office '+version+' 两个宿主包和 Linux 配套引擎已通过归档核对')
+console.log('zx-office '+version+' 两个宿主包和 Windows、Linux 配套引擎已通过归档核对')

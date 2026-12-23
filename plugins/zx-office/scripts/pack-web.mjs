@@ -1,6 +1,10 @@
+import {buildTargetManifest} from './build-target.mjs'
+import {webCheckpoints} from './linux-checkpoint.mjs'
+import {xlsxBinary,fileHash} from './xlsx-build.mjs'
+import {windowsArchitecture} from '../src/web-runtime.ts'
 import {execFileSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
-import {mkdir,mkdtemp,readFile,writeFile,rm,copyFile,rename} from 'node:fs/promises'
+import {mkdir,mkdtemp,readFile,writeFile,rm,copyFile,rename,cp} from 'node:fs/promises'
 import {kw,requireKw} from './dev-paths.mjs'
 import {version} from './version.mjs'
 import {buildClient} from './build-client.mjs'
@@ -46,9 +50,32 @@ try{
   const archive=(file,args)=>execFileSync('tar',['-czf',join(temp,file),'-C',temp,...args],{windowsHide:true})
   archive(web,['package'])
   await copyFile(join(root,'src/web/launch.mjs'),join(temp,'launch.mjs'))
-  archive(linux,['skills','launch.mjs','server.cjs','blank.docx','blank.xlsx','blank.pptx','-C',runtime,'build-manifest.json','engine'])
-  await rename(join(temp,linux),join(release,linux))
-  console.log(linux)
+  const parts=['skills','launch.mjs','server.cjs','blank.docx','blank.xlsx','blank.pptx',web]
+  const windows='zx-office-engine-'+version+'-windows-x64.tar.gz'
+  const desktop=join(root,'runtime','native-brand-'+version)
+  const win=join(temp,'engine')
+  await cp(desktop,win,{recursive:true})
+  const main=join(win,'shell/out/main/index.js')
+  await writeFile(main,webCheckpoints(await readFile(main,'utf8')))
+  const sidecar=join(win,xlsxBinary+'.exe')
+  windowsArchitecture(await readFile(sidecar))
+  if(fileHash(sidecar)!==stage.xlsxPair.windows)throw Error('Windows 表格程序与构建记录不一致')
+  const metadata=buildTargetManifest({target:'windows-x64',engineRevision:stage.engine.revision,pluginVersion:version})
+  await writeFile(join(temp,'build-manifest.json'),JSON.stringify({...metadata,xlsxPair:stage.xlsxPair,
+    artifacts:[{path:'engine/'+xlsxBinary+'.exe',sha256:stage.xlsxPair.windows}]},null,2))
+  await cp(join(kw,'node_modules/electron/dist'),join(temp,'electron'),{recursive:true})
+  archive(windows,[...parts,'build-manifest.json','engine','electron'])
+
+  // GNU tar preserves Linux executable bits, including the Electron helpers.
+  const mount=path=>'/mnt/'+path[0].toLowerCase()+path.slice(2).replaceAll('\\','/')
+  execFileSync('wsl.exe',['-d',process.env.ZX_WSL_DISTRO||'Ubuntu','--exec','bash','-ec',
+    'cd "$HOME/.local/zhixun-electron"; test -x 44.7.0/electron; out=$1; base=$2; stage=$3; shift 3; '+
+    'tar -czf "$out" --transform="s|^44[.]7[.]0|electron|" -C "$base" "$@" -C "$stage" build-manifest.json engine -C "$PWD" 44.7.0',
+    'zx-office',mount(join(temp,linux)),mount(temp),mount(runtime),...parts],{windowsHide:true})
+  for(const file of [linux,windows]){
+    await rename(join(temp,file),join(release,file))
+    console.log(file)
+  }
   await rename(join(temp,web),join(release,web))
   console.log(web)
 }finally{await rm(temp,{recursive:true,force:true,maxRetries:4})}

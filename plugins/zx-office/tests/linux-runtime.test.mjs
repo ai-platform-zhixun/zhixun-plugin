@@ -90,7 +90,7 @@ test('startLinuxOfficeFailurePathsCleanUp', {skip: !(process.platform === 'linux
   try {
     await assert.rejects(() => startLinuxOffice(profile, trust, {port: 9}, new AbortController().signal, {
       electronPath: join(profile, 'missing-electron'), engineRoot,
-    }), /缺少 Linux Electron/)
+    }), /缺少本平台 Electron/)
     const aborted = new AbortController()
     aborted.abort()
     await assert.rejects(() => startLinuxOffice(profile, trust, {port: 9}, aborted.signal, {electronPath, engineRoot}), /启动已取消/)

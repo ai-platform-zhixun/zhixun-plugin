@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write plugin-project/zx-office/docs/README.md
 /zhixun-office-plugin-design-and-acceptance:
-  en: 32a7a5fe23f618bb
-  zh: de96a5c100226f12
+  en: 39aea794815d44ed
+  zh: c5701080ae18fdec
 /zhixun-office-plugin-design-and-acceptance/maintaining-these-documents:
   en: ab47cb4e1fc32997
-  zh: 8f933c5985ef7c1c
+  zh: 03a45b74f40309df

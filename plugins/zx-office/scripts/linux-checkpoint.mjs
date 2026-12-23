@@ -1,4 +1,4 @@
-// This function is embedded in the Linux bundle only. The native writers
+// This function is embedded in Web bundles only. The native writers
 // retain their encryption, serialization, calculation and timing policies.
 export async function checkpoint(fs,path,source,write){
   const temp=path.dirname(source)
@@ -24,14 +24,14 @@ export async function checkpoint(fs,path,source,write){
   }
 }
 
-export function linuxCheckpoints(code){
+export function webCheckpoints(code){
   const hooks=[
     ['await atomicWriteFile$1(recoveryPathFor$1(filePath), bytes2);','filePath','atomicWriteFile$1(out, bytes2)'],
     ['await writeWorkbookTo(entry2.client, session, request2, recoveryPathFor(recoveryKey));','recoveryKey','writeWorkbookTo(entry2.client, session, request2, out)'],
     ['await writeDeckFile(session.opened, target2);','session.path','writeDeckFile(session.opened, out)']
   ]
   for(const [hook,source,writer] of hooks){
-    if(code.split(hook).length!==2)throw Error('Unexpected Linux checkpoint hook '+source)
+    if(code.split(hook).length!==2)throw Error('Unexpected Web checkpoint hook '+source)
     code=code.replace(hook,()=>`await zxCheckpoint(node_fs,path,${source},out=>${writer});`)
   }
   return code+'\n'+checkpoint.toString().replace('function checkpoint(','function zxCheckpoint(')+'\n'

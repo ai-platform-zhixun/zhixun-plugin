@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-office | 0.30.18 候选 | Windows 桌面包三编辑器与 MCP 关闭 | Windows x64 登录会话和 Ubuntu WSL x64 原生引擎，离线安装、三类编辑、保存、重启、撤权和到期通过 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 简化内核和模拟 Java，完整宿主与无人值守待验，未发布 | [实测边界](../plugins/zx-office/docs/verification/SINGLE-USER-WEB.md) |
 | zx-office | 0.30.17 候选 | Windows 独立构建与双包核对 | ai-web fb22d56、简化内核、模拟 Java、Ubuntu WSL，主面板与 303 个资源和上版一致 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 完整宿主待验，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.16 候选 | Windows 原生引擎与归档实测 | ai-web fb22d56 测试内核、模拟 Java、WSL Ubuntu，表格双端同源编译及运算核对 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 完整宿主待验，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |
 | zx-office | 0.30.15 候选 | Windows Word 恢复取消及三类文件会话复查 | ai-web fb22d56，Chrome 159、WSL Ubuntu，三类定时恢复、关闭标签页、重启、Office 16.0 回读 | 桌面 0.2.2-rc.5、Web 0.3.0-rc.2 | 单人开发验证，未发布 | [实测及差异](../plugins/zx-office/docs/verification/SHARED-PACKAGES.md) |

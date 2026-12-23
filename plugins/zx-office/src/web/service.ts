@@ -11,7 +11,7 @@ import {once} from 'node:events'
 import {WebSocketServer,WebSocket} from 'ws'
 import {previewBytes} from '../read-only.ts'
 import {unzipSync} from 'fflate'
-import {startLinuxOffice} from '../linux-runtime.ts'
+import {startWebOffice} from '../web-runtime.ts'
 import {formats,grants,target,type Kind} from './access.ts'
 import type {OfficeConfig,SkillRegistry} from '../office-skills.ts'
 import {startAssistant,type AssistantHost} from './assistant.ts'
@@ -117,7 +117,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
   const chats=context?new FileChats(root,new ProjectStore(root)):undefined
   const assistant=context?await startAssistant(context,root):undefined
   const evidence=materialAllowed(!!assistant,process.env.ZX_WORD_EVIDENCE)
-  const engine=await startLinuxOffice(join(root,'profile'),parent,assistant?.bridge??{port:0},controller.signal,
+  const engine=await startWebOffice(join(root,'profile'),parent,assistant?.bridge??{port:0},controller.signal,
     {engineRoot:join(__dirname,'engine')}).catch(error=>{assistant?.close();throw error})
   const internal=new URL(engine.url)
   const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
