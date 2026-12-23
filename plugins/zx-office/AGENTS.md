@@ -114,3 +114,5 @@
 - 另存为用 npm.cmd run verify:web -- --save-as --office 验证独立工作副本、浏览器私有文件系统写入与错误恢复。Windows 本机 Chrome 的真实窗口另用 npm.cmd run verify:web -- --save-as --system-picker --office。仅在当前用户的交互式 Windows 环境使用，测试限定本次启动的 Chrome 与它的文件对话框进程及验收临时目录。Office 应用已打开时不接管。桌面 Word 外部改稿用 node scripts/native-test.mjs --disk --manual。
 
 - Web 异常恢复用 npm.cmd run verify:web -- --recoveries --office，已并入 npm.cmd run verify:dual -- --office。等待编辑器实际定时写出合成文件，检查 Linux 服务重启、恢复文件和原件、继续编辑、手动保存或不保存。桌面恢复依次用 node scripts/home-test.mjs --word-recovery、node scripts/native-test.mjs --sheets --recover-book --home-recovery 和 node scripts/native-test.mjs --slides --review-edits。变更 Linux 生成代码的恢复写入点时核对 scripts/linux-checkpoint.mjs 的三处唯一匹配，保留原生加密、计算保护和保存确认。
+
+- P07、P09、U01 的 K162 至 K168、H081 和 H082 记录同源编译和试用。pack:all 后运行 node tests/xlsx-pair.mjs 核对两个归档程序实际计算值，node tests/preview-web.mjs --smoke 核对试用下载。人工试用执行 node tests/preview-web.mjs。仅使用合成样本。workbench-http-kernel.mjs 替代部分界面服务，不得用此结果宣称真实 DSH 宿主或 Java 系统已验收。

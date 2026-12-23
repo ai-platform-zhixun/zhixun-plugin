@@ -1,3 +1,4 @@
+import {verifyPair,sourceHash,xlsxCrate,xlsxBinary} from './xlsx-build.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -67,6 +68,9 @@ try{
   assert.equal(manifest.plugin.version,version)
   assert.equal(await hash(join(temp,manifest.artifacts[0].path)),manifest.artifacts[0].sha256)
   assert.equal((await readFile(join(win,'baseline.txt'),'utf8')).trim(),manifest.engine.revision)
+  const source=archived?previous.xlsxPair?.source:sourceHash(xlsxCrate)
+  report.xlsxPair=verifyPair(manifest.xlsxPair,await hash(join(win,xlsxBinary+'.exe')),await hash(join(engine,xlsxBinary)),source)
+  console.log('PASS same XLSX source and both packaged binaries',source)
   const entries=await readdir(engine,{recursive:true})
   assert.ok(!entries.some(file=>/\.exe$/i.test(file)))
   for(const area of ['docs/out/renderer','sheets/out/renderer','slides/out/renderer','shell/web-preloads']){

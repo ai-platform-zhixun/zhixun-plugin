@@ -1,5 +1,30 @@
 # zx-office 双端对照记录
 
+## 0.30.16 表格双端同源构建与单用户试用
+
+2026-12-23，[设计和构建范围](../architecture/SHARED-PACKAGES.md#excel-原生引擎同源构建)。K162 至 K168、H081 和 H082 对应 P07、P09、U01。单用户候选，未发布。打印不在当前验收范围。
+
+**更正此前 Web 验收口径**　主站使用 ai-web fb22d56 构建页面，浏览器实际安装 Web 包并连接 WSL Ubuntu 的 Linux 进程。tests/fixtures/chat-workbench-server.mjs 提供测试身份和 Java 接口替身，tests/fixtures/workbench-http-kernel.mjs 使用部分真实 DSH 模块及空的 ui-layout、ui-renderer。直接打开指定工作台。此前所称 Web 主站或宿主测试均限于此环境。完整 DSH 界面、入口和分配、企业身份、普通 Java 会话续写、复杂附件、Chrome 86 及独立内网 Linux 待验收。
+
+| 核对对象 | 实测结果 | 本机记录 |
+| --- | --- | --- |
+| 单命令打包 | Node 24、Windows 和 WSL Ubuntu，npm.cmd run pack:all 离线编译两份 Rust 程序。两端源码摘要一致，复核归档内程序及技能、渲染器、预加载和面板 | 046-build |
+| 直接程序测试 | node tests/xlsx-pair.mjs 调用两个归档程序。文本 00123 保留，公式过期缓存 999 重算为 15，输入由 5 改为 9 后变为 27。布尔值和除零错误一致，原件未变 | 046-pair |
+| 试用 | Chrome 159 独立窗口的 0.30.15 已进入工作台，后续关闭。0.30.16 使用 --smoke 复核测试页载入，上传 DOCX、下载副本与字节一致，回收测试资料 | 046-preview、046-trial |
+| 双端回归 | verify:dual -- --office 通过。两端主面板、303 个渲染及预加载资源与上版一致，5 份技能一致。实际编辑、保存、另存、授权拒绝、断线只读、Linux 重启与关闭标签页恢复、Office 16.0 只读回验通过。使用的内核与身份范围见上文 | 046-dual |
+| 自动化 | Windows 419 项通过、平台限定跳过 2 项，Ubuntu 63 项通过，迁移 4 项通过 | 046-unit、046-linux、046-migration |
+
+单人 Windows 正式预装 0.21.8、整机测试版 0.30.3 未变。安装包包含并行 Word 开发内容，本轮提交不包含那些未提交源文件。无新依赖下载或真实企业材料外发。程序摘要用于核对构建结果，不替代运行验收。
+
+- zx-office-0.30.16.tgz SHA-256 b743412fd33ae8c226daf8a8a71f2145fbc172f8fbc219ae85971a9bebe51439
+- zx-office-0.30.16-web.tgz SHA-256 1e400317169016cf43e451e34f9aad8f62c795a5fd39461dd996878722a41584
+- zx-office-engine-0.30.16-linux-x64.tar.gz SHA-256 6a95f24372a93453ba5aec10d7c93e19bbdcdb95f8ac135e2f8459b8adb92848
+- source SHA-256 dbb4c7d044bc19655b6956819de5ab7ba2f4df02b625266baaaefa1579a10350
+- windows SHA-256 ebc026b9666fcf3e7ce1fc489dabd63d713512fea410f196432be32c7dd64011
+- linux SHA-256 22d8dfcbcaafc84f84ab957c20e5ce41b8e9f47701b51aaef1a554a4099929a8
+- 构建输入 SHA-256 291fcd09ef93ad5b60f85f8d7ddfa241d069ddee5ff39676ffb4efe75296dd3c
+- 主面板 SHA-256 14624ba0ed2bd675c08402fecbb9a4aede3f20e9a724e9b64f53b8cddfe63cdc
+
 ## 0.30.15 单用户 Web 异常恢复
 
 2026-12-23，单用户开发候选，未发布。[设计与构建](../architecture/SHARED-PACKAGES.md#单用户-web-异常恢复)。Windows 运行桌面测试宿主和 Chrome 159，连接 WSL Ubuntu x64，Node 24.22.2，Linux 引擎使用 Electron 44.7.0。主站沿用 ai-web fb22d56，Web DSH 0.3.0-rc.2，桌面 0.2.2-rc.5。合成样本、测试授权、Java 接口替身与模拟模型，未启用 MCP。

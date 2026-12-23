@@ -1,4 +1,4 @@
-# zx-office 0.30.15 共用工程与单用户验收
+# zx-office 0.30.16 共用工程与单用户验收
 
 2026-12-23 开发候选。原双环境 PRD 的生产隔离、模型授权、版本回执及内网验收要求继续有效。本轮先让一个员工用浏览器在 Linux 上完成三类文件手工编辑，并保持 Windows 桌面开发路径。正式预装仍为 0.21.8。禁止把开发服务开放给多名员工或用于真实企业材料。
 
@@ -31,7 +31,7 @@
 
 ## 已配置的本机构建机
 
-Windows x64，Node.js 24.22.2、npm、PowerShell 7、tar、Rust MSVC 离线工具链。相邻仓库保留桌面 DSH 与 Web 测试框架。AI_Project_Dev/KnowWork-research 下使用已有 GenOffice、GenOffice-KW 和 KnowWork 及其锁定的本机依赖。引擎基线 c5fe4804f1f54c0a79defd3c9160983946ee7359。Linux x64 在 WSL Ubuntu，Node 位于 ~/.local/bin，表格程序位于 ~/.local/zhixun-build/xlsx-target/release/xlsx-sidecar，Electron 44.7.0、xvfb-run 与 openssl 已离线配置。依赖由 scripts/dev-paths.mjs 指向本机输入。未新增在线安装步骤。
+Windows x64，Node.js 24.22.2、npm、PowerShell 7、tar、Rust MSVC 离线工具链。相邻仓库保留桌面 DSH 与 Web 测试框架。AI_Project_Dev/KnowWork-research 下使用已有 GenOffice、GenOffice-KW 和 KnowWork 及其锁定的本机依赖。引擎基线 c5fe4804f1f54c0a79defd3c9160983946ee7359。Linux x64 在 WSL Ubuntu，Node 位于 ~/.local/bin，表格编译缓存位于 ~/.local/zhixun-build/xlsx-target，离线 Cargo 来自 ~/.local/zhixun-rust 或系统 PATH，锁定依赖使用 runtime/sheets-vendor，Electron 44.7.0、xvfb-run 与 openssl 已离线配置。依赖由 scripts/dev-paths.mjs 指向本机输入。未新增在线安装步骤。
 
 单位母版及预览在 src/skills/committee-minutes/assets 和 src/templates/open-source-review，验收输入在 tests/word/common 与 tests/word/templates 各专项的数据目录。这些本地资料、运行时、工具链、旧归档和凭据均不随 Git 分发。新构建机需单独准备有权使用的离线输入。生成的内网包含模板及预览，不对外上传。
 
@@ -49,10 +49,10 @@ npm.cmd run verify:dual -- --office
 
 | release 下的交付物 | 使用位置 |
 | --- | --- |
-| zx-office-0.30.15.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
-| zx-office-0.30.15-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
-| zx-office-engine-0.30.15-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
-| zx-office-0.30.15-comparison.json | 插件输入摘要、整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
+| zx-office-0.30.16.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
+| zx-office-0.30.16-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
+| zx-office-engine-0.30.16-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
+| zx-office-0.30.16-comparison.json | 插件输入摘要、整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
 
 ## Linux 接入边界
 
@@ -293,3 +293,23 @@ POST /history 仅允许当前授权下的主站调用。关键词不超过 160 �
 Linux 生成阶段仅替换三处恢复写入点。Word、Excel 使用当前编辑器的恢复请求，PPT 沿用服务端定时器。临时写入完成后，发布到当前连接私有的 .draft 目录。保存成功时轮换目录，旧写入完成时检查目录身份。POST /discard 只接受当前授权和匹配的活动文件，明确放弃后停用该连接的恢复写入。重启或断开后用连接标识派生独立文件标识，复查 OOXML 结构和已生成的原始快照，再将完整目录改名发布。原有工作副本、原始上传与会话关联不变。恢复件不设额外的二次确认，作为带“恢复”字样的独立文件从最近文件打开。
 
 先更新 Linux 服务再更新 Web 插件至 0.30.15。回退前先保存并关闭所有窗口，备份单人数据目录。旧服务可打开已发布的恢复副本，无法处理新版未完成目录。私有恢复数据不得跨用户复用。断电、磁盘损坏、存储配额和服务多进程竞争未提供保证。
+
+## Excel 原生引擎同源构建
+
+用户确认本期无需打印，R11 的打印部分留在后续范围，现有桌面功能不变。当前验收重点为同一改动可直接打包和实际办公编辑。
+
+| 优先级与场景 | 期望与验收 | 异常与禁止行为 |
+| --- | --- | --- |
+| P0 维护者更新表格引擎后构建双包 | 在既有离线机运行一次 pack:all。Windows 与 Linux 都使用同一份 xlsx-engine 源码和 Cargo.lock 编译，自动核对源码和各自归档内可执行文件 | 发现中途修改、离线工具链缺失或任一平台编译失败时终止。不得把之前缓存的可执行文件声明为本轮编译结果 |
+| P0 复查双端安装 | 比较记录包含公共源码及两个平台的程序摘要。安装后手动录入公式并核对计算结果、保存、重开和未保存改稿恢复 | 不把跨平台二进制差异当成业务差异。单目标调试可指定外部程序，不能冒充本轮双端验收。验收失败保留上一候选 |
+| P1 开发成本 | 记录需手动执行的命令和是否要单独维护第二份源码。未实测时不声称编译提速 | 开发机已有离线依赖，不拉取新工具链、不上传本机源码或内部模板 |
+
+### 技术设计
+
+当前 Windows 使用原始 Rust 工程，Linux 一直复用已有 xlsx-sidecar，程序架构和摘要只能证明复制完整。改为由同一个打包入口在两端执行锁定依赖的离线编译，保留 Cargo 增量依赖缓存。按相同相对路径和文件字节核对原生工程，包括依赖锁和构建配置。构建比较记录关联 Windows 程序和 Linux 程序各自的归档摘要。员工编辑入口、专业业务逻辑、智能执行和权限接口不变。服务及两包同一版配套部署，旧版本仍可整套回退。
+
+### 交互式试用范围
+
+执行 node tests/preview-web.mjs 0.30.16 在独立 Chrome 打开测试身份的主站页面。需现有 Windows 构建机、WSL Ubuntu、同版本构建归档和配套 Web dist。脚本校验两个归档摘要，仅在回环地址运行。工作台按测试后端给出的 workbenchId 直接进入，内核使用 workbench-http-kernel.mjs，其中 ui-renderer 和 ui-layout 为空实现。Java 会话、正式登录、工作台分配和企业网关未接入。试用没有真实模型。完整宿主入口必须另验。
+
+仅使用合成数据。每次启动有独立目录，Linux 工作副本保留在 ~/.local/share/zhixun-office-preview 下。下载输出写入当前用户 Downloads 下的智询试用子目录，另存可选择本机位置。窗口关闭会释放这次服务与临时程序，后续新窗口不自动重新打开先前测试目录。

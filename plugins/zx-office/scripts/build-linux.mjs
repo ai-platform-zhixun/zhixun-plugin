@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {buildLinuxSheets,verifyPair,fileHash,xlsxBinary} from './xlsx-build.mjs'
 import {linuxCheckpoints} from './linux-checkpoint.mjs'
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
@@ -29,7 +30,12 @@ async function main() {
   if (!existsSync(join(sharedRoot, 'shell', 'out', 'main', 'index.js'))) {
     throw Error('Missing shared JS runtime runtime/native-brand-' + version)
   }
-  const sidecarPath = resolve(option(argv, '--sidecar') ?? process.env.ZX_OFFICE_LINUX_SIDECAR
+  const source=option(argv,'--xlsx-source')
+  const windows=option(argv,'--xlsx-windows')
+  if(source!==undefined||windows!==undefined){
+    if(!source||windows!==fileHash(join(sharedRoot,xlsxBinary+'.exe')))throw Error('Windows 表格引擎与本次构建不匹配')
+  }
+  const sidecarPath = source?buildLinuxSheets(root,source):resolve(option(argv, '--sidecar') ?? process.env.ZX_OFFICE_LINUX_SIDECAR
     ?? join(homedir(), '.local', 'zhixun-build', 'xlsx-target', 'release', 'xlsx-sidecar'))
   const sidecarBytes = await readFile(sidecarPath).catch(error => {
     throw Error('Linux xlsx-sidecar not found; pass --sidecar or ZX_OFFICE_LINUX_SIDECAR: ' + String(error))
@@ -56,6 +62,7 @@ async function main() {
   if (!/^[0-9a-f]{40}$/.test(engineRevision)) throw Error('baseline.txt does not name the pinned engine commit')
   const manifest = {
     ...buildTargetManifest({target, engineRevision, pluginVersion: version}),
+    ...(source?{xlsxPair:verifyPair({source,windows,linux:sidecarSha256},windows,sidecarSha256,source)}:{}),
     sharedRuntime: 'runtime/native-brand-' + version,
     artifacts: [{path: 'engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar', bytes: sidecarBytes.length, sha256: sidecarSha256}],
   }
