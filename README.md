@@ -28,3 +28,5 @@ plugins/<plugin-id>/
 ```
 
 根目录暂不引入公共运行依赖。目标宿主版本与构建工具确定后，再增加只负责校验、枚举和构建的根工具；每个插件自行声明并锁定依赖。插件开发先走独立兼容验证，再进入正式预装或发布清单。
+
+文档工作台的唯一编辑内核位于 plugins/zx-office/engine。构建无需克隆其他产品仓库。首次准备依赖、受控模板及双端验收见[独立构建](plugins/zx-office/docs/architecture/OFFICE-INDEPENDENT.md)。

@@ -7,6 +7,8 @@ import {join} from 'node:path'
 export function packInputs(root,expected){
   const digest=createHash('sha256')
   function add(relative){
+    // npm workspace links and these regenerated outputs are never source inputs.
+    if(/^engine\/(?:node_modules|(?:apps|packages)\/[^/]+\/node_modules|apps\/shell\/(?:web-preloads|build))$/.test(relative))return
     const path=join(root,relative)
     const stat=lstatSync(path)
     if(stat.isSymbolicLink())throw Error('构建输入不允许包含链接 '+relative)
@@ -17,7 +19,7 @@ export function packInputs(root,expected){
       digest.update(relative).update('\0').update(content)
     }else throw Error('无效构建输入 '+relative)
   }
-  for(const path of ['package.json','cordis.patch.yml','README.md','src','scripts'])add(path)
+  for(const path of ['package.json','cordis.patch.yml','README.md','src','scripts','engine','third-party'])add(path)
   const actual=digest.digest('hex')
   if(expected!==undefined&&actual!==expected)throw Error('构建输入已变化，停止使用本轮产物。请在编辑完成后重新运行 npm.cmd run pack:all。')
   return actual

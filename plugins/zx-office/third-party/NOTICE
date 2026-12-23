@@ -1,0 +1,11 @@
+zx-office includes modified GenOffice source (Mainfunc Inc., Apache-2.0).
+The Web engine is based on genspark-ai/genoffice PR 2283 and five changes from
+knowflow-ai/KnowWork v0.1.8. zx-office builds the browser preloads for the three
+supported editors and generates offline notices. Local adapters customize the
+host, UI, file handling, recovery and AI tools. See sources.json for revisions.
+Selected GenOffice extensions are adapted by the zx-office build.
+The Office validators and PPT skill are from knowflow-ai/KnowWork (Apache-2.0).
+Host UI excerpts are from DSH (DeepSeek, MIT). The bundled store imports
+Zustand 4.5.7 and Immer 10.2.0 (MIT). SheetJS Community Edition 0.20.3
+is from https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz (Apache-2.0).
+The SheetJS package manifest is restricted to the ESM entry used by zx-office.

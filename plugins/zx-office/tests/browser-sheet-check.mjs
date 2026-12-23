@@ -18,7 +18,7 @@ const root=resolve(import.meta.dirname,'..')
 const result=requireKw('esbuild').buildSync({
   absWorkingDir:root,stdin:{resolveDir:root,contents:"export {LocalSheets} from './src/web/sheet-materials.ts';export {assertZipInflatesWithinLimits} from '@genoffice/zip-gate'"},globalName:'reader',platform:'browser',
   format:'iife',bundle:true,write:false,target:'chrome86',nodePaths:[resolve(kw,'node_modules')],
-  alias:{'zx:sheetjs':fileURLToPath(new URL('../../../../zhixun-web/zhixun/node_modules/xlsx/xlsx.mjs',import.meta.url))}
+  alias:{'zx:sheetjs':fileURLToPath(new URL('../third-party/sheetjs/xlsx.mjs',import.meta.url))}
 })
 const browser=await requireKw('playwright').chromium.launch({
   executablePath:process.env.ZX_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true

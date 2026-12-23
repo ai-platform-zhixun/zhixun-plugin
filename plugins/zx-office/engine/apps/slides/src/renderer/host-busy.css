@@ -1,0 +1,22 @@
+/* HostBusyFrame (host-busy.tsx): the elements the host's agent is working on */
+.host-busy-frame {
+  position: fixed;
+  z-index: 40;
+  border: 1.5px dashed rgba(13, 13, 13, 0.55);
+  background: rgba(13, 13, 13, 0.04);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.host-busy-label {
+  position: absolute;
+  bottom: 100%;
+  left: -1.5px;
+  padding: 1px 6px;
+  border-radius: 4px 4px 0 0;
+  background: #0d0d0d;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}

@@ -1,4 +1,3 @@
-import {devUrl} from './dev-paths.mjs'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -7,18 +6,18 @@ const file=name=>new URL('../src/'+name,import.meta.url)
 const entry=name=>JSON.stringify(fileURLToPath(file(name)).replaceAll('\\','/'))
 // The approved artwork stays outside Git. Bundle it locally, never fetch or read a user's deck at runtime.
 export function groupAsset(){
-  const path=process.env.ZX_OFFICE_GROUP_TEMPLATE||new URL('智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx',devUrl)
+  const path=process.env.ZX_OFFICE_GROUP_TEMPLATE||new URL('../src/templates/group-report/template.potx',import.meta.url)
   const asset=readFileSync(path)
   if(createHash('sha256').update(asset).digest('hex')!=='963fcde24d5ace35498dc627b10a2446d68872d96ce8db7a6d55191b2868e4f8')
     throw Error('集团汇报模板与已验收的版式字段不匹配')
   return asset
 }
 
-const skeleton=JSON.stringify(fileURLToPath(new URL('KnowWork-research/GenOffice-KW/apps/slides/src/renderer/ai/layout-skeleton.ts',devUrl)).replaceAll('\\','/'))
+const skeleton=JSON.stringify(fileURLToPath(new URL('../engine/apps/slides/src/renderer/ai/layout-skeleton.ts',import.meta.url)).replaceAll('\\','/'))
 
 export function groupMain(code,replace){
   // Python cannot resolve paths inside Electron's app.asar.
-  const office=new URL('KnowWork-research/KnowWork/runtime-host/plugins/dsh-host/skills/resources/office/',devUrl)
+  const office=new URL('../third-party/knowwork/',import.meta.url)
   const scripts=['validate.py','ooxml.py','soffice.py'].map(name=>readFileSync(new URL(name,office),'utf8'))
   const parse="      const parsed = parsePageSpec(String(op?.specJson ?? ''))"
   code=replace(code,parse,`      if(op?.zxTemplate){

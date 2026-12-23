@@ -1,4 +1,4 @@
-# zx-office 0.30.16 共用工程与单用户验收
+# zx-office 0.30.17 共用工程与单用户验收
 
 2026-12-23 开发候选。原双环境 PRD 的生产隔离、模型授权、版本回执及内网验收要求继续有效。本轮先让一个员工用浏览器在 Linux 上完成三类文件手工编辑，并保持 Windows 桌面开发路径。正式预装仍为 0.21.8。禁止把开发服务开放给多名员工或用于真实企业材料。
 
@@ -31,7 +31,7 @@
 
 ## 已配置的本机构建机
 
-Windows x64，Node.js 24.22.2、npm、PowerShell 7、tar、Rust MSVC 离线工具链。相邻仓库保留桌面 DSH 与 Web 测试框架。AI_Project_Dev/KnowWork-research 下使用已有 GenOffice、GenOffice-KW 和 KnowWork 及其锁定的本机依赖。引擎基线 c5fe4804f1f54c0a79defd3c9160983946ee7359。Linux x64 在 WSL Ubuntu，Node 位于 ~/.local/bin，表格编译缓存位于 ~/.local/zhixun-build/xlsx-target，离线 Cargo 来自 ~/.local/zhixun-rust 或系统 PATH，锁定依赖使用 runtime/sheets-vendor，Electron 44.7.0、xvfb-run 与 openssl 已离线配置。依赖由 scripts/dev-paths.mjs 指向本机输入。未新增在线安装步骤。
+Windows x64，Node.js 24.22.2、npm、PowerShell 7、tar、Rust MSVC 离线工具链。本轮起仅宿主验收使用相邻仓库。构建使用本地 engine、third-party 和依赖锁。见[独立构建](OFFICE-INDEPENDENT.md)。引擎基线 c5fe4804f1f54c0a79defd3c9160983946ee7359。Linux x64 在 WSL Ubuntu，Node 位于 ~/.local/bin，表格编译缓存位于 ~/.local/zhixun-build/xlsx-target，离线 Cargo 来自 ~/.local/zhixun-rust 或系统 PATH，锁定依赖使用 runtime/sheets-vendor，Electron 44.7.0、xvfb-run 与 openssl 已离线配置。先运行 npm.cmd run setup:engine 配置离线工作区。未新增在线安装步骤。
 
 单位母版及预览在 src/skills/committee-minutes/assets 和 src/templates/open-source-review，验收输入在 tests/word/common 与 tests/word/templates 各专项的数据目录。这些本地资料、运行时、工具链、旧归档和凭据均不随 Git 分发。新构建机需单独准备有权使用的离线输入。生成的内网包含模板及预览，不对外上传。
 
@@ -49,10 +49,10 @@ npm.cmd run verify:dual -- --office
 
 | release 下的交付物 | 使用位置 |
 | --- | --- |
-| zx-office-0.30.16.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
-| zx-office-0.30.16-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
-| zx-office-engine-0.30.16-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
-| zx-office-0.30.16-comparison.json | 插件输入摘要、整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
+| zx-office-0.30.17.tgz | Windows 桌面 DSH 0.2.2-rc.5 |
+| zx-office-0.30.17-web.tgz | Web DSH 0.3.0-rc.2 原生主面板，React 18.3.1 |
+| zx-office-engine-0.30.17-linux-x64.tar.gz | Linux 服务，独立部署，不能安装到插件市场 |
+| zx-office-0.30.17-comparison.json | 插件输入摘要、整包摘要、主面板代码摘要、渲染器路径和内容的分组摘要 |
 
 ## Linux 接入边界
 
@@ -216,7 +216,7 @@ PPT 支持 TXT、Markdown、CSV、TSV、JSON、DOCX 和 PPTX。PPTX 包含可提
 
 功能区手动导入使用独立的短期文件列表，结束后释放，不加入模型对话。助手按本轮选择的附件工作，延续对话时可引用该批次。只有发送的表格可供工具调用，新建对话、移除待发送材料或退出时解除相应关联。独立文件服务禁用助手附件。附件不会进入单独资料库，选择合并的内容会作为目标工作簿的一部分保存。
 
-Windows 离线构建机沿用 zhixun-web/zhixun/node_modules/xlsx 和 GenOffice-KW 的 Univer。运行 node tests/browser-sheet-check.mjs 在本机 Chrome 检查读取、生命周期及独立计算。执行 npm.cmd run pack:all 并等待成功退出后，再执行 npm.cmd run verify:dual -- --office。单独验证独立服务用 npm.cmd run verify:web -- --standalone。
+Windows 离线构建机使用 third-party/sheetjs 和 engine 工作区锁定的 Univer。运行 node tests/browser-sheet-check.mjs 在本机 Chrome 检查读取、生命周期及独立计算。执行 npm.cmd run pack:all 并等待成功退出后，再执行 npm.cmd run verify:dual -- --office。单独验证独立服务用 npm.cmd run verify:web -- --standalone。
 
 ## 浏览器解压兼容
 
@@ -310,6 +310,6 @@ Linux 生成阶段仅替换三处恢复写入点。Word、Excel 使用当前编�
 
 ### 交互式试用范围
 
-执行 node tests/preview-web.mjs 0.30.16 在独立 Chrome 打开测试身份的主站页面。需现有 Windows 构建机、WSL Ubuntu、同版本构建归档和配套 Web dist。脚本校验两个归档摘要，仅在回环地址运行。工作台按测试后端给出的 workbenchId 直接进入，内核使用 workbench-http-kernel.mjs，其中 ui-renderer 和 ui-layout 为空实现。Java 会话、正式登录、工作台分配和企业网关未接入。试用没有真实模型。完整宿主入口必须另验。
+执行 node tests/preview-web.mjs 0.30.17 在独立 Chrome 打开测试身份的主站页面。需现有 Windows 构建机、WSL Ubuntu、同版本构建归档和配套 Web dist。脚本校验两个归档摘要，仅在回环地址运行。工作台按测试后端给出的 workbenchId 直接进入，内核使用 workbench-http-kernel.mjs，其中 ui-renderer 和 ui-layout 为空实现。Java 会话、正式登录、工作台分配和企业网关未接入。试用没有真实模型。完整宿主入口必须另验。
 
 仅使用合成数据。每次启动有独立目录，Linux 工作副本保留在 ~/.local/share/zhixun-office-preview 下。下载输出写入当前用户 Downloads 下的智询试用子目录，另存可选择本机位置。窗口关闭会释放这次服务与临时程序，后续新窗口不自动重新打开先前测试目录。

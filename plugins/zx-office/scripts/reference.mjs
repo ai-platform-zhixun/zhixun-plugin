@@ -1,11 +1,12 @@
-import {upstream, kw as engine, wordSample} from './dev-paths.mjs'
+import {wordSample} from './dev-paths.mjs'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join,resolve } from 'node:path'
 import { createRequire } from 'node:module'
 const home=process.argv.includes('--home')
 const main = process.argv.includes('--upstream')
-const kw = main ? upstream : engine
+const kw=process.env.ZX_OFFICE_REFERENCE
+if(!kw)throw Error('对照实验需要通过 ZX_OFFICE_REFERENCE 指定外部原版目录')
 const require = createRequire(join(kw,'package.json'))
 const { _electron } = require('playwright')
 const out = resolve(import.meta.dirname,'../.evidence')

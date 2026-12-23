@@ -5,7 +5,8 @@ import {existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node
 import {spawnSync} from 'node:child_process'
 import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {kw as defaultKw, upstream as defaultUpstream} from './dev-paths.mjs'
+import {upstream as defaultUpstream} from './dev-paths.mjs'
+import {sources,verifySources} from './engine-sources.mjs'
 import {upstreamModulePaths} from './upstream.mjs'
 
 export const INPUT_SCHEMA_VERSION=1
@@ -63,13 +64,6 @@ function repoEvidence(cwd){
   return {head:gitOutput(cwd,['rev-parse','HEAD']),workingTree:workingTreeEvidence(cwd)}
 }
 
-function patchId(cwd,sha){
-  const diff=gitResult(cwd,['show','--format=','--binary',sha],{encoding:'buffer'}).stdout
-  const output=gitResult(cwd,['patch-id','--stable'],{input:diff,encoding:'utf8'}).stdout.trim()
-  const value=output.split(/\s+/)[0]
-  if(!/^[0-9a-f]{40}$/.test(value))throw Error(`git patch-id gave no stable id for ${sha}`)
-  return value
-}
 
 export function parsePeMachine(bytes){
   const buffer=Buffer.from(bytes)
@@ -160,16 +154,11 @@ export function collectOfficeInputs(roots={}){
   const plugin=roots.pluginRoot??scriptRoot
   const desktop=roots.desktopRoot??desktopRoot
   const server=roots.serverRoot??serverRoot
-  const kw=roots.kwRoot??defaultKw
   const upstream=roots.upstreamRoot??defaultUpstream
-  const knowwork=roots.knowworkRoot??resolve(defaultKw,'../KnowWork')
   const pkg=JSON.parse(readFileSync(join(plugin,'package.json'),'utf8'))
   const version=pkg.version
-  const kwHead=gitOutput(kw,['rev-parse','HEAD'])
-  const upstreamHead=gitOutput(upstream,['rev-parse','HEAD'])
-  const patchBase=gitOutput(kw,['rev-parse','2a1735d^{commit}'])
-  const patchCommits=gitOutput(kw,['rev-list','--reverse',`${patchBase}..${kwHead}`]).split(/\r?\n/).filter(Boolean)
-  const patches=patchCommits.map(sha=>({sha,patchId:patchId(kw,sha),subject:gitOutput(kw,['show','-s','--format=%s',sha])}))
+  verifySources(join(plugin,'third-party'))
+  const {engine:kwHead,genoffice:upstreamHead,base:patchBase,patches}=sources
   const modulePaths=Object.values(upstreamModulePaths)
   const native=[
     nativeEvidence(join(plugin,'dist/engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar.exe'),'xlsx-sidecar','dist/engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar.exe'),
@@ -183,7 +172,7 @@ export function collectOfficeInputs(roots={}){
     task:'T01',
     capturedAt:new Date().toISOString(),
     plugin:{name:pkg.name,version,manifestSha256:sha256File(join(plugin,'package.json'))},
-    repositories:{desktop:repoEvidence(desktop),server:repoEvidence(server)},
+    repositories:{desktop:existsSync(join(desktop,".git"))?repoEvidence(desktop):null,server:existsSync(join(server,".git"))?repoEvidence(server):null},
     engine:{
       kwRevision:kwHead,
       upstreamRevision:upstreamHead,
@@ -191,10 +180,9 @@ export function collectOfficeInputs(roots={}){
       patches,
       upstreamModules:moduleEvidence(upstream,modulePaths.map(path=>({path}))),
       referenceHeads:{
-        genofficeKw:{head:kwHead,dirty:workingTreeEvidence(kw).entries>0},
-        genoffice:{head:upstreamHead,dirty:workingTreeEvidence(upstream).entries>0},
-        knowwork:{head:gitOutput(knowwork,['rev-parse','HEAD']),dirty:workingTreeEvidence(knowwork).entries>0},
+        genofficeKw:{head:kwHead},genoffice:{head:upstreamHead},knowwork:{head:sources.knowwork},
       },
+      sourcesSha256:sha256File(join(plugin,'third-party/sources.json')),
     },
     win32:{native,licenses:licensePaths.map(relativePath=>({relativePath,...fileEvidence(join(plugin,relativePath))}))},
     artifact:{relativePath:'release/zx-office-'+version+'.tgz',...fileEvidence(artifactPath)},
@@ -247,8 +235,8 @@ export function comparePinnedInputs(actual,trusted){
 export function formatOfficeInputReport(report){
   const lines=[
     `plugin: ${report.plugin.name}@${report.plugin.version}`,
-    `repositories.desktop: ${report.repositories.desktop.head} workingTree=${report.repositories.desktop.workingTree.digest} entries=${report.repositories.desktop.workingTree.entries}`,
-    `repositories.server: ${report.repositories.server.head} workingTree=${report.repositories.server.workingTree.digest} entries=${report.repositories.server.workingTree.entries}`,
+    `repositories.desktop: ${report.repositories.desktop?.head??'未检出'} workingTree=${report.repositories.desktop?.workingTree.digest??'-'} entries=${report.repositories.desktop?.workingTree.entries??'-'}`,
+    `repositories.server: ${report.repositories.server?.head??'未检出'} workingTree=${report.repositories.server?.workingTree.digest??'-'} entries=${report.repositories.server?.workingTree.entries??'-'}`,
     `engine.${report.engine.kwRevision} upstream.${report.engine.upstreamRevision} patchBase.${report.engine.patchBaseRevision}`,
     `patches=${report.engine.patches.length}`,
     ...report.engine.patches.map(patch=>`  ${patch.sha} patch=${patch.patchId} ${patch.subject}`),
@@ -276,7 +264,7 @@ export function inputGaps(report){
   if(report.candidate.manifest.exists&&report.candidate.manifest.officeVersion!==report.plugin.version)gaps.push(`candidate.manifest.officeVersion=${report.candidate.manifest.officeVersion} != plugin ${report.plugin.version}`)
   if(!report.candidate.installer.exists)gaps.push('candidate.installer: installer exe is missing')
   for(const item of report.win32.native)if(!item.exists||item.architecture==='unknown:0'||String(item.architecture).startsWith('unknown:'))gaps.push(`win32.native: ${item.role} architecture is not a supported Windows binary`)
-  for(const [name,value] of Object.entries(report.repositories))if(!value.head)gaps.push(`repositories.${name}.head is missing`)
+  for(const [name,value] of Object.entries(report.repositories))if(!value?.head)gaps.push(`repositories.${name}.head is missing`)
   return gaps
 }
 

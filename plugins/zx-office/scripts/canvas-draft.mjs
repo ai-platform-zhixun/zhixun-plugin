@@ -1,10 +1,7 @@
-import {devUrl} from './dev-paths.mjs'
 import {withOutlinePreview} from './outline-preview.mjs'
 import {readFileSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
-import {fileURLToPath} from 'node:url'
 
-const root=new URL('KnowWork-research/GenOffice/',devUrl)
+const root=new URL('../third-party/genoffice/',import.meta.url)
 const folder='apps/slides/src/renderer/'
 const inputs=['App.tsx','styles.css','ai/slides-skill.ts','ai/AiPanel.tsx']
 let upstream
@@ -12,7 +9,6 @@ let upstream
 // Use the pinned editor implementation. Do not maintain another queue or draft UI.
 function sources(){
   if(!upstream){
-    execFileSync('git',['diff','--quiet','fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f','--',...inputs.map(file=>folder+file)],{cwd:fileURLToPath(root)})
     upstream=inputs.map(file=>readFileSync(new URL(folder+file,root),'utf8').replaceAll('\r\n','\n'))
   }
   return upstream

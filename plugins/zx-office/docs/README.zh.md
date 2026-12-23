@@ -28,3 +28,5 @@
 - 通用运行约束放在 `architecture/`。Word 跨模板规则放在 `word/`，每套模板只在 `word/templates/` 补充自己的业务规则。
 - 验收记录放在 `verification/`，标清版本、样本、结果和未覆盖项。测试数据和评分规则保留在[测试目录](../tests/word/templates/)。
 - 母版、封皮和专属技能继续使用源码内的交付路径。源码与工作台的安装方式见[项目目录](../)。
+
+[独立内核需求与设计](architecture/OFFICE-INDEPENDENT.md) · [执行计划](superpowers/plans/2026-12-23-independent-engine.md)

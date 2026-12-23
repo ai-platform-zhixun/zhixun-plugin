@@ -1,0 +1,76 @@
+/* an embedding host's agent is about to rewrite these blocks (editor/ai-busy.ts):
+   one frame per run, laid over the editor by ai-busy-frame.ts, so pagination
+   measures nothing new. Neutral ink like the sheets and slides marks
+   (ai-busy-range.ts, host-busy.css): the embedding page is monochrome, so the
+   mark is too, not the built-in AI's yellow. Below the menus (z-index 59/60) so
+   a dropdown over the page is not crossed by a frame. */
+.ai-busy-layer {
+  --ai-busy-line: rgba(13, 13, 13, 0.4);
+  --ai-busy-fill: rgba(13, 13, 13, 0.06);
+  --ai-busy-tag: #0d0d0d;
+  --ai-busy-tag-text: #ffffff;
+  position: fixed;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* dark paper (styles.css .page-dark): the layer is outside it, ai-busy-frame.ts
+   copies the state over */
+.ai-busy-layer.dark {
+  --ai-busy-line: rgba(255, 255, 255, 0.45);
+  --ai-busy-fill: rgba(255, 255, 255, 0.08);
+  --ai-busy-tag: #ffffff;
+  --ai-busy-tag-text: #0d0d0d;
+}
+
+.ai-busy-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed var(--ai-busy-line);
+  border-radius: 2px;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--ai-busy-fill) 50%,
+    transparent 100%
+  );
+  background-size: 800px 100%;
+  background-repeat: no-repeat;
+  animation: ai-busy-shimmer 1.6s linear infinite;
+}
+
+.ai-busy-label {
+  position: absolute;
+  top: -22px;
+  right: -1px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--ai-busy-tag);
+  color: var(--ai-busy-tag-text);
+  font:
+    12px/20px system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+
+@keyframes ai-busy-shimmer {
+  from {
+    background-position: -800px 0;
+  }
+  to {
+    background-position: calc(100% + 800px) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-busy-frame {
+    animation: none;
+  }
+}
+
+@media print {
+  .ai-busy-layer {
+    display: none;
+  }
+}

@@ -1,7 +1,7 @@
+import * as XLSX from '../third-party/sheetjs/xlsx.mjs'
 // Exercise the two archived executables against exactly the same source bytes.
 import assert from 'node:assert/strict'
 import {execFileSync,spawn} from 'node:child_process'
-import {createRequire} from 'node:module'
 import {join,relative,resolve} from 'node:path'
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {createInterface} from 'node:readline'
@@ -11,7 +11,6 @@ import {fileHash,xlsxBinary,verifyPair,sourceHash,xlsxCrate} from '../scripts/xl
 
 const root=resolve(import.meta.dirname,'..')
 const release=join(root,'release')
-const XLSX=createRequire(resolve(root,'../../../zhixun-web/zhixun/package.json'))('xlsx')
 const profile=await mkdtemp(join(release,'xlsx-check-'))
 const local=name=>'./'+relative(root,join(profile,name)).replaceAll('\\','/')
 const readArchive=(archive,file)=>execFileSync('tar',['-xOf',join(release,archive),file],{
@@ -71,7 +70,7 @@ try{
   const sheet=XLSX.utils.aoa_to_sheet([['00123',5,{t:'n',f:'B1*3',v:999},{t:'b',f:'C1>20',v:true},{t:'n',f:'1/0',v:0}]])
   XLSX.utils.book_append_sheet(book,sheet,'核对')
   const source=join(profile,'probe.xlsx')
-  XLSX.writeFile(book,source)
+  await writeFile(source,XLSX.write(book,{type:'buffer',bookType:'xlsx'}))
   const before=fileHash(source)
   const desktop=await check(false)
   assert.equal(fileHash(source),before)

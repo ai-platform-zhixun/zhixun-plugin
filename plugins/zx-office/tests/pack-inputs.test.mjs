@@ -10,7 +10,7 @@ import {packInputs} from '../scripts/pack-inputs.mjs'
 function fixture(t){
   const root=mkdtempSync(join(tmpdir(),'zx-office-inputs-'))
   t.after(()=>rmSync(root,{recursive:true,force:true,maxRetries:3}))
-  for(const name of ['src/web','src/templates','scripts','release','dist'])mkdirSync(join(root,name),{recursive:true})
+  for(const name of ['engine/apps','third-party','src/web','src/templates','scripts','release','dist'])mkdirSync(join(root,name),{recursive:true})
   const write=(name,value)=>writeFileSync(join(root,name),value)
   for(const name of ['src/web/service.ts','scripts/engine.mjs','package.json','cordis.patch.yml','README.md'])write(name,'A')
   return {root,write}
@@ -54,4 +54,13 @@ test('normal verification rejects stale inputs before extracting archives',t=>{
   })
   assert.equal(result.status,1)
   assert.match(result.stderr,/构建输入已变化/)
+})
+
+test('changes in engine sources, dependency lock or third party invalidate the pair',t=>{
+  const {root,write}=fixture(t)
+  for(const name of ['engine/apps/main.ts','engine/package-lock.json','third-party/NOTICE']){
+    const before=packInputs(root)
+    write(name,'changed')
+    assert.throws(()=>packInputs(root,before),/构建输入已变化/)
+  }
 })

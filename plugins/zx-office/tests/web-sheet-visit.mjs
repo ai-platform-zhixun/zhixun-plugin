@@ -1,10 +1,9 @@
+import * as xlsx from '../third-party/sheetjs/xlsx.mjs'
 import assert from 'node:assert/strict'
 import {readFile,writeFile,rm} from 'node:fs/promises'
 import {join} from 'node:path'
-import {createRequire} from 'node:module'
 import {inputs} from './sheet-sample.mjs'
 
-const xlsx=createRequire(new URL('../../../../zhixun-web/zhixun/package.json',import.meta.url))('xlsx')
 const sample=(name,buffer)=>({name,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer})
 const values=frame=>frame.evaluate(()=>{
   const book=window.__genofficeDebug.univerAPI.getActiveWorkbook()

@@ -1,6 +1,6 @@
 import {rawPrelude,rawLicense} from './raw-stream.mjs'
 import {sheetBrowserHooks} from './sheet-browser.mjs'
-import {kw, upstream, desktopPath} from './dev-paths.mjs'
+import {kw, upstream} from './dev-paths.mjs'
 import { execFileSync } from 'node:child_process'
 import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -36,14 +36,11 @@ const buildTarget = parseBuildTarget(process.argv)
 const buildLayout = resolveBuildLayout(buildTarget, {pluginRoot: plugin, version})
 if (buildTarget === 'linux-x64') throw Error('Linux 构建入口由 T03 实现；T02 只验证独立目标路径')
 const runtime = buildLayout.engineRoot
-const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
-assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
-// Pin selected upstream modules without replacing the KW engine.
-const ribbonRevision = 'fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f'
+import {sources,verifySources} from './engine-sources.mjs'
+verifySources()
+const {engine:commit,genoffice:ribbonRevision}=sources
 const ui = join(upstream,'packages/ui/src')
-const ribbonFiles = ['ribbon-edge-scroll.tsx','ribbon-fit-motion.ts','ribbon-edge-scroll.css']
-execFileSync('git',['diff','--quiet',ribbonRevision,'--',...ribbonFiles],{cwd:ui})
-const ribbonEntry = JSON.stringify(join(ui,ribbonFiles[0]).replaceAll('\\','/'))
+const ribbonEntry = JSON.stringify(join(ui,'ribbon-edge-scroll.tsx').replaceAll('\\','/'))
 const ribbonStyles = (await readFile(join(ui,'ribbon-edge-scroll.css'),'utf8'))+'\n'+
   await readFile(join(plugin,'src/ribbon-menu.css'),'utf8')
 const menuEntry = JSON.stringify(join(plugin,'src/ribbon-menu.tsx').replaceAll('\\','/'))
@@ -61,11 +58,15 @@ function replace(text, original, substitution) {
 }
 // Transform only our local preview build. Never edit the reference checkout.
 const adapter = {
-  ...upstreamModules(upstream,kw,ribbonRevision),
+  ...upstreamModules(upstream,kw),
   name: 'zx-office-preview', enforce: 'pre',
-  // The two local checkouts have distinct React installations. Hooks must use the editor's React.
+  // All embedded editors share the engine's React.
   config() { return { resolve: { dedupe: ['react','react-dom'],
-    alias:{'@zx-build/dsh':join(desktopPath,'packages'),'@deepseek-ai/dsh-client-ui-primitives':join(plugin,'src/model-primitives.ts')} } } },
+    alias:{'@zx-build/dsh':join(plugin,'third-party/dsh'),
+      'zustand/vanilla':join(plugin,'third-party/zustand/vanilla.mjs'),
+      'zustand/middleware':join(plugin,'third-party/zustand/middleware.mjs'),
+      'zustand/shallow':join(plugin,'third-party/zustand/shallow.mjs'),
+      immer:join(plugin,'third-party/immer/immer.mjs'),'@deepseek-ai/dsh-client-ui-primitives':join(plugin,'src/model-primitives.ts')} } } },
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source
@@ -311,6 +312,7 @@ for (const app of ['docs','sheets','slides','shell']) {
     manifest.main='out/main/local-only.cjs'
     await writeFile(join(destination,'package.json'),JSON.stringify(manifest))
     await cp(join(plugin,'src/local-only.cjs'),join(destination,manifest.main))
+    execFileSync(process.execPath,[join(kw,'tools/build-web-preloads.mjs')],{cwd:root,stdio:'inherit'})
     await mkdir(join(destination,'web-preloads'),{recursive:true})
     for (const file of ['client.js','preload-docs.js','preload-sheets.js','preload-slides.js']) {
       const input=join(root,'web-preloads',file)
@@ -380,6 +382,12 @@ for (const app of ['docs','sheets','slides','shell']) {
 await writeFile(join(runtime,'baseline.txt'),commit+'\n')
 await writeFile(join(runtime,'ribbon-baseline.txt'),ribbonRevision+'\n')
 for (const file of ['LICENSE','NOTICE','LICENSE-UNICODE.txt']) await cp(join(kw,file),join(runtime,file))
-const sheetLicense=await readFile(new URL('../../../../zhixun-web/zhixun/node_modules/xlsx/LICENSE',import.meta.url),'utf8')
+const sheetLicense=await readFile(new URL('../third-party/sheetjs/LICENSE',import.meta.url),'utf8')
 await appendFile(join(runtime,'NOTICE'),'\nSheetJS Community Edition 0.20.3 © SheetJS LLC\nhttps://sheetjs.com/\n'+sheetLicense+'\n'+rawLicense())
+for(const name of ['dsh','immer','zustand','knowwork']){
+  await appendFile(join(runtime,'NOTICE'),'\n'+name+'\n'+await readFile(join(plugin,'third-party',name,'LICENSE'),'utf8'))
+}
+execFileSync(process.execPath,['tools/gen-third-party-notices.mjs'],{cwd:kw,stdio:'inherit',env:{...process.env,CARGO_NET_OFFLINE:'true'}})
+await appendFile(join(runtime,'NOTICE'),'\n'+await readFile(join(kw,'apps/shell/build/THIRD-PARTY-NOTICES.txt'),'utf8'))
+await appendFile(join(runtime,'NOTICE'),'\n'+await readFile(join(plugin,'third-party/NOTICE'),'utf8'))
 }

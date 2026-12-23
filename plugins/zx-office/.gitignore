@@ -11,3 +11,7 @@
 /tests/word/common/*.jsonl
 /tests/word/common/校准样本.md
 /tests/word/templates/*/数据/
+
+/src/templates/group-report/
+/engine/apps/shell/web-preloads/
+/engine/apps/shell/build/

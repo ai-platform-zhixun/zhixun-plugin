@@ -1,10 +1,9 @@
-import {desktopFile} from "./dev-paths.mjs"
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 
 // Isolated editor frames need their own desktop tokens and icon symbols.
-const client = desktopFile('packages/client/')
+const client = new URL('../third-party/dsh/client/',import.meta.url)
 const picker = JSON.stringify(fileURLToPath(new URL('../src/model-picker.tsx',import.meta.url)).replaceAll('\\','/'))
 const bar = 'ui-conversation/src/client/skeleton/InputBar'
 const load = path => readFileSync(new URL(path, client), 'utf8').replaceAll('\r\n', '\n')

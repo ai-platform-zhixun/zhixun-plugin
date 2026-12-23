@@ -34,7 +34,7 @@ try {
     const actual = await readFile(join(stage, 'package', file))
     assert.ok(actual.equals(await readFile(join(cwd, file))), file)
     if (file.endsWith('.js') || file.endsWith('.cjs')) {
-      assert.ok(!actual.includes('KnowWork-research') && !actual.includes('AI_Project'), 'Developer path in ' + file)
+      assert.ok(!actual.includes('KnowWork-research') && !actual.includes('AI_Project') && !actual.includes(cwd.replaceAll('\\','/')) && !actual.includes(cwd), 'Developer path in ' + file)
     }
   }
   const destination = join(cwd, 'release', pack.filename)

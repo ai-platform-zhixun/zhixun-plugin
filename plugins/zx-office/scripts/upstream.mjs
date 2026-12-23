@@ -2,7 +2,6 @@ import {fileURLToPath} from 'node:url'
 import {slideParser} from './slide-parser.mjs'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {execFileSync} from 'node:child_process'
 
 const docs='apps/docs/src/renderer/'
 // The T01 input checker pins these extracted modules by path and SHA-256.
@@ -21,9 +20,8 @@ export const upstreamModulePaths={
 
 // Load the selected GenOffice modules from the pinned source tree. Their imports
 // resolve in the KW runtime, so ProseMirror, TipTap and React keep one identity.
-export function upstreamModules(root,kw,revision){
+export function upstreamModules(root,kw){
   const modules=upstreamModulePaths
-  execFileSync('git',['diff','--quiet',revision,'--',...Object.values(modules)],{cwd:root})
   const files=new Map()
   const ids=new Map()
   for(const [key,path] of Object.entries(modules)){
@@ -48,12 +46,17 @@ export function upstreamModules(root,kw,revision){
   ids.set('zx:zip',join(kw,'node_modules/fflate/esm/browser.js').replaceAll('\\','/'))
   const parser='\0zx:slide-parser'
   ids.set('zx:slide-parser',parser)
-  const sheetjs=fileURLToPath(new URL('../../../../zhixun-web/zhixun/node_modules/xlsx/',import.meta.url))
+  const sheetjs=fileURLToPath(new URL('../third-party/sheetjs/',import.meta.url))
   if(JSON.parse(readFileSync(join(sheetjs,'package.json'),'utf8')).version!=='0.20.3')
-    throw Error('需要 Web 工程现有的 SheetJS 0.20.3')
+    throw Error('需要 插件内置的 SheetJS 0.20.3')
   ids.set('zx:sheetjs',join(sheetjs,'xlsx.mjs').replaceAll('\\','/'))
   return {
     resolveId(id,importer){
+      // Keep the DSH component module separate from the spreadsheet toolkit.
+      // Both resolve the same npm lock entry, preserving the desktop module graph.
+      if(id==='clsx'&&importer?.includes('/third-party/dsh/')){
+        return join(kw,'node_modules/clsx/dist/clsx.mjs').replaceAll('\\','/')+'?dsh'
+      }
       if(importer?.includes('/src/web/sheet-')&&(id.startsWith('@univerjs/')||id==='@genoffice/zip-gate')){
         return this.resolve(id,join(kw,'apps/sheets/src/renderer/App.tsx').replaceAll('\\','/'),{skipSelf:true})
       }

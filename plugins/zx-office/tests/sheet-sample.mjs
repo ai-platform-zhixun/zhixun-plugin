@@ -1,5 +1,4 @@
-import {createRequire} from 'node:module'
-const xlsx=createRequire(new URL('../../../../zhixun-web/zhixun/package.json',import.meta.url))('xlsx')
+import * as xlsx from '../third-party/sheetjs/xlsx.mjs'
 export function inputs(){
   const book=xlsx.utils.book_new()
   const s=xlsx.utils.aoa_to_sheet([['编号','金额'],['001',7031],['002',7]])

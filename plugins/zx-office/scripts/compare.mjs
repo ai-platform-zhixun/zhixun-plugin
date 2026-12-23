@@ -1,4 +1,4 @@
-import {upstream as repo, wordSample} from './dev-paths.mjs'
+import {wordSample} from './dev-paths.mjs'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { mkdir, copyFile, writeFile, readFile, access } from 'node:fs/promises'
@@ -6,6 +6,8 @@ import { resolve, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
 
+const repo=process.env.ZX_OFFICE_REFERENCE
+if(!repo)throw Error('对照实验需要通过 ZX_OFFICE_REFERENCE 指定外部原版目录')
 const profile = resolve(import.meta.dirname,'../.evidence/reference-profile')
 const doc = resolve(profile,'../原版对照.docx')
 const app = join(repo,'apps/shell')

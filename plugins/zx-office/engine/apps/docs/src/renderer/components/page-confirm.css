@@ -1,0 +1,10 @@
+/* askInPage (page-confirm.ts): the message of an in-page OK/Cancel question */
+.page-confirm {
+  width: 400px;
+}
+
+.page-confirm-message {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}

@@ -1,7 +1,7 @@
 param([switch]$Fetch)
 $ErrorActionPreference = 'Stop'
 $plugin=(Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
-$kw=(Resolve-Path -LiteralPath "$plugin\..\..\..\..\AI_Project_Dev\KnowWork-research\GenOffice-KW").Path
+$kw=(Resolve-Path -LiteralPath "$plugin\engine").Path
 $version=(Get-Content -LiteralPath "$plugin\package.json" -Raw | ConvertFrom-Json).version
 if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid plugin version'}
 $rust="$env:USERPROFILE\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin"

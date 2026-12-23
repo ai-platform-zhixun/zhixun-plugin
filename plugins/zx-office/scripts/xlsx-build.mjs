@@ -10,7 +10,7 @@ export const xlsxCrate=kwSource('apps/sheets/native/xlsx-engine')
 export const xlsxBinary='sheets/native/xlsx-engine/target/release/xlsx-sidecar'
 export const fileHash=path=>createHash('sha256').update(readFileSync(path)).digest('hex')
 
-// The Rust input lives outside the plugin. Use the same relative names on
+// Use the same relative names on
 // Windows and WSL and ignore only Cargo's generated output.
 export function sourceHash(root,expected){
   const hash=createHash('sha256')

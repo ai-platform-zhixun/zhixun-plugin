@@ -1,0 +1,9 @@
+{
+  "name": "xlsx",
+  "version": "0.20.3",
+  "author": "sheetjs",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": "./xlsx.mjs"
+}

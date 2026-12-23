@@ -102,9 +102,9 @@ Word 使用卷、文件标识、创建时间和文件摘要识别文件。原生
 
 ## 开发和测试
 
-Node 构建脚本和验收测试通过 [scripts/dev-paths.mjs](scripts/dev-paths.mjs) 定位同级开发资料、固定引擎依赖和合成合同。开发路径仅供本机工具使用，客户端运行时不依赖这些目录。最近文件排序与会话回访共用文件目录模块，历史会话和成果副本分别签发一次性打开凭据。用 `node --test tests/catalog.test.mjs tests/conversation-history.test.mjs` 验证排序、归属与两类凭据隔离。
+插件使用 engine 和 third-party 作为源码输入，入口见 [独立构建](docs/architecture/OFFICE-INDEPENDENT.md)。联测工具可单独定位宿主和合成样本。最近文件排序与会话回访共用文件目录模块，历史会话和成果副本分别签发一次性打开凭据。用 `node --test tests/catalog.test.mjs tests/conversation-history.test.mjs` 验证排序、归属与两类凭据隔离。
 
-Node 24.22.2。使用本机已有依赖、开发资料目录 AI_Project_Dev/KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、本地 Windows 离线打包缓存与匹配的 primary-runtime。构建前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。开发机保留上述离线构建输入。员工端只需兼容的智询桌面版。无需重新安装依赖。
+Node 24.22.2。独立双包构建使用插件内核 c5fe480、离线缓存和受控模板。以下仅适用于整合桌面客户端和预装包验收，需要 Electron 43.8.10、Windows 离线打包缓存与匹配的 primary-runtime。整合前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。开发机保留上述离线构建输入。员工端只需兼容的智询桌面版。无需重新安装依赖。
 
 运行 `npm.cmd run pack:offline` 生成独立插件。插件包含三种编辑器、Web 预加载文件、XLSX 引擎和剪贴板助手，复用兼容桌面版的 Electron。常规整合预览核对预装清单中的办公插件及开发基线。未纳入预装的候选包使用对应的隔离构建清单，核对兼容宿主、版本和摘要后单独验收。仅替换页面预览资源无法更新已打包的客户端。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
 
@@ -112,17 +112,17 @@ Node 24.22.2。使用本机已有依赖、开发资料目录 AI_Project_Dev/Know
 
 ### PPT 从空白文稿生成
 
-`scripts/canvas-draft.mjs` 从 GenOffice 固定版本 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f 读取逐页调度、草稿画布与缩略图。GenOffice-KW 保留编辑会话、按顺序写入、失败页重试和撤销。首个页面请求收到非心跳响应后才启动第二个任务，同时最多生成两页。已完成的连续页面立即写入，后页先完成时等待前页。新建空白文稿时，画布先展示输入中可提取的标题与专题，再按流式返回顺序显示最近六个完整页标题。第一张可绘制草稿接替预览，只有正式写入才改变文稿。取消、失败或关闭时清除预览。
+`scripts/canvas-draft.mjs` 从插件内 third-party/genoffice 固定版本 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f 读取逐页调度、草稿画布与缩略图。本地 engine 保留编辑会话、按顺序写入、失败页重试和撤销。首个页面请求收到非心跳响应后才启动第二个任务，同时最多生成两页。已完成的连续页面立即写入，后页先完成时等待前页。新建空白文稿时，画布先展示输入中可提取的标题与专题，再按流式返回顺序显示最近六个完整页标题。第一张可绘制草稿接替预览，只有正式写入才改变文稿。取消、失败或关闭时清除预览。
 
 经营类新建请求按技能目录和手动选择使用「经营复盘」。规划后与成稿后分别对照本次原始输入进行事实核对。大纲仅应用能匹配原文且保留带单位数值的修改。成稿读取原生文本与表格，建议和待核项进入会话，不直接重写已编辑的页面。事实核对独立于布局检查。核对输入超过 28000 字符、无可用文本、模型失败或意见无法定位时提示人工复核。该检查不证明材料本身真实，也不覆盖图片中的文字。
 
 在隔离验收命令后加 `--canvas-trace`，记录合成样本的画布变化、首份可见草稿、写入顺序与对应的原生页面规格。trace.jsonl 中 timing.send 为回车事件时间戳，input、title、draft 分别为输入预览、首个完整模型页标题、原生草稿首次在动画帧具有可见尺寸的相对毫秒数。landings 记录写入回调时间，reviews 只记录核对状态和计数。验收记录位于 `.evidence` 的同名 `.pptx.canvas` 子目录。实际画面按变化采样，静止时每 30 秒留一帧。最终文件仍由客户端另存。用 KnowWork 的 `validate.py` 检查整稿，再用 PowerPoint 打开和导出逐页复核。
 
-新建演示文稿沿用 GenOffice-KW 的 `generate_deck`、大纲规划、单页生成、按序写入和生成后布局检查。停止时保留已经写入的页面。现有文稿、附件、选区和追加页面仍经过原生助手。默认「智能选择」根据需求选择风格，也可指定风格或选择本地 PPTX、POTX。
+新建演示文稿沿用本地 engine 的 `generate_deck`、大纲规划、单页生成、按序写入和生成后布局检查。停止时保留已经写入的页面。现有文稿、附件、选区和追加页面仍经过原生助手。默认「智能选择」根据需求选择风格，也可指定风格或选择本地 PPTX、POTX。
 
 集团标准模式和本地参考模板用原生 `extractLayoutSkeleton` 提取标题、背景、装饰和标识所在区域。版式约束不等同于逐页复制原稿或嵌入标识。集团标准与集团自由排版复用集团视觉 Skill。自由设计由模型制定风格。模型接收用户需求、通用样式和几何约束，模板原件和标识留在本地。
 
-构建从开发资料目录 `AI_Project_Dev/智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx` 读取已核验资源。可用 `ZX_OFFICE_GROUP_TEMPLATE` 指定同一哈希的文件。构建还需要开发资料目录 `AI_Project_Dev/KnowWork-research/KnowWork` 的 9a8cceff005c88200ad0ef8297cb158e8298e076 版本。每页进入编辑器前使用桌面版内置 Python 和 KnowWork 原版 `validate.py` 检查 OOXML 结构。结构检查不判断事实或视觉质量。模型连接禁用图片上传，原生布局检查使用几何信息。
+插件从 src/templates/group-report/template.potx 读取已核验资源。可用 `ZX_OFFICE_GROUP_TEMPLATE` 指定同一哈希的文件。所需工具已收录在 third-party/knowwork，来源 9a8ccef。每页进入编辑器前使用桌面版内置 Python 和 KnowWork 原版 `validate.py` 检查 OOXML 结构。结构检查不判断事实或视觉质量。模型连接禁用图片上传，原生布局检查使用几何信息。
 
 在本机离线依赖与运行时就绪后，执行 `npm.cmd run engine -- slides`、`npm.cmd run pack:offline`、`npm.cmd test`。用 `node scripts/native-test.mjs --slides --group` 核对模板提取、原生写入和另存。追加 `--brand`、`--free` 或 `--reference=文件路径` 验证相应分支。用 `node scripts/native-test.mjs --slides --progress` 核对会话进度、停止与失败。隔离版真实模型验收使用 `node scripts/desktop-test.mjs --integrated --deck --group --live --pages=10`，再用 PowerPoint 逐页验证可编辑性和排版。
 
@@ -190,7 +190,7 @@ node scripts/desktop-test.mjs --sessions --live
 node scripts/desktop-test.mjs --ribbon --offline
 ```
 
-工具栏复用开发资料目录 AI_Project_Dev/KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
+工具栏复用插件内 third-party/genoffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
 
 scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.14.2/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
@@ -211,3 +211,7 @@ scripts/inspect.mjs 和 scripts/dialog.ps1 仅用于独立验收桌面实例，e
 ## v0.2.1 历史基线
 
 2026-12-15 在隔离的 Word 编辑器中，使用真实 MiMo 做分段同写测试。第 26 秒正文已出现验收细则，键盘在第一段输入 HUMAN-，第 47 秒写作结束。保存后通过桌面安装版重新打开 overlap.docx，核对首段、合同编号、续写标题和末行。另有一次草稿出现工具调用文字、一次等待 110 秒未写入，均未保存。尚未验证同一草稿内的并发合并。
+
+## 独立构建 0.30.17
+
+在已配备离线缓存、受控模板、Windows Rust MSVC 和 Ubuntu WSL 的 Node 24 构建机，首次执行 `npm.cmd run setup:engine`，再执行 `npm.cmd run pack:all`。内核与扩展均在插件内。见[准备与验证](docs/architecture/OFFICE-INDEPENDENT.md)。

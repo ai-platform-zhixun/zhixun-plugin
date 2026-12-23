@@ -1,5 +1,24 @@
 # zx-office 双端对照记录
 
+## 0.30.17 独立源码和构建
+
+2026-12-23，[设计与离线输入](../architecture/OFFICE-INDEPENDENT.md)。P07、P09、U01 对应 K169 至 K173 和 H083、H084。基线 0.30.16。单用户开发候选，未发布。原预装 0.21.8 和 F209 不变。
+
+| 项目 | 操作和结果 | 本机证据 |
+| --- | --- | --- |
+| 隔离打包 | 无 .git、无同级桌面和 Web 检出、无旧研究目录的临时目录。Windows x64 Node 24.22.2、MSVC、WSL Ubuntu。以本地缓存离线安装 1076 个包，配好受控模板和 Cargo 输入。一条 pack:all 构建桌面包、Web 包和 Linux 引擎。隔离构建与工作目录计算出的最终输入摘要一致。 | independent-setup2、independent-isofinal |
+| 归档对照 | 先验证 0.30.16 和 0.30.17 的六份归档摘要。运行 node tests/compare-office-migration.mjs，主面板去除平台常量后相同。Word 71、Excel 210、PPT 18、浏览器预加载 4，按文件路径与内容逐项汇总，全部与旧版一致。Windows 和 Linux 表格程序对同一份源码独立编译。 | independent-parity、comparison.json |
+| 表格 | 浏览器执行 tests/browser-sheet-check.mjs。归档内两个程序对同一份文件将过时公式缓存纠正为 15，改值后算出 27，前导零、布尔、错误及原件保留正常。 | independent-sheet、independent-pair |
+| 自动化 | Windows 425 通过，运行时退出释放端口和启动失败清理限 Linux。Ubuntu 指定真实 Linux 引擎与 Electron 44.7.0 后 63 通过，覆盖两项跳过项。公共工程迁移 4 通过。 | independent-unit、independent-linux、independent-migration |
+| 宿主和文件 | 桌面 0.2.2-rc.5 与 Web 0.3.0-rc.2 拒绝错包，深浅主题首页几何差异均为零。三类文档的合成任务和技能、重开、另存、失败重试、关页与重启恢复通过。Microsoft Office 16.0 只读回读成功。Web 采用 ai-web fb22d56、简化工作台内核和模拟 Java，连接实际 WSL Ubuntu 文件服务。无模型独立模式和缺少 deflate-raw 时的手工导入、未授权请求拒绝、授权自然到期关闭连接通过。 | independent-web、independent-dual、independent-standalone |
+
+**证据边界**　候选包保留本机同期 Word 改动。迁移提交排除先前工作区的 22 项修改与新文件，单独检出该提交未必能逐字节还原此候选。第三方声明已随引擎提供，工具扫描报告部分 npm 包未附独立许可文件，发布前仍须复核。同一源码的不同构建不保证归档时间戳、原生编译结果逐字节一致。没有提交企业模板、验收样本、缓存或交付包。正式 DSH 主站与 Java 身份、真实企业模型、独立 Linux 主机、Chrome 86 和生产环境另验。打印按要求排除。
+
+- zx-office-0.30.17.tgz SHA-256 04a09844cfa4045c21fa5686abeff1c46ffc252026ecee48059ed5eb161988b8
+- zx-office-0.30.17-web.tgz SHA-256 8409b31390dbdeec8d7308a403df4ee30735be43d408ee10ce4059a6ea61cc92
+- zx-office-engine-0.30.17-linux-x64.tar.gz SHA-256 999d72ba3d2251a6374bb8ed9ae4df9bf0f123d1bb8081d7f58f8e8b35350f2c
+- inputSha256 ab222348f96f949b176389171f476f8c915887d42d35e2431d08479ed6f9b92d
+
 ## 0.30.16 表格双端同源构建与单用户试用
 
 2026-12-23，[设计和构建范围](../architecture/SHARED-PACKAGES.md#excel-原生引擎同源构建)。K162 至 K168、H081 和 H082 对应 P07、P09、U01。单用户候选，未发布。打印不在当前验收范围。
