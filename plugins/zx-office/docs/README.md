@@ -30,3 +30,5 @@ To start an open-source adoption assessment in the Word template center, read th
 - Keep shared runtime constraints in `architecture/` and cross-template Word rules in `word/`. Each template documents only its own business rules in `word/templates/`.
 - Record versions, samples, results and gaps in `verification/`. Keep test data and scoring rules in the [test directory](../tests/word/templates/).
 - Keep master files, covers and template-specific skills in their existing source locations. For source and workbench installation instructions, see the [project directory](../).
+
+[Independent engine requirements and design](architecture/OFFICE-INDEPENDENT.md) · [Implementation plan](superpowers/plans/2026-12-23-independent-engine.md)

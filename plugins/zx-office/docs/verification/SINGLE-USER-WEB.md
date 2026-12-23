@@ -15,4 +15,6 @@
 | 工程核对 | node --test ../../tests/office-migration.test.mjs 四项通过。两份桌面目录 62 个主项和 570 条明细一致，分别复核 K184 至 K187 及 H086 源码。底座未变。并行记忆模块调整期间 F297 定位词曾不匹配。RC2 最后重跑 verify-ledger.ts --compare 通过，分别核对 652 和 607 条桌面路径、116 条 Web 补丁路径、908 条关联。 |
 | 现场边界 | Windows Server Session 0、无人登录开机、远程注销、企业权限和实际 Linux 主站联调未验收。无打印、多人隔离或线上部署变更。 |
 
+公共插件功能提交 900fbd3 对应 zhixun-desktop 的 6d5c520ec 增量台账，分支均为 feat/office-dual-host。
+
 完整日志仅保存在本机 .evidence/office-dual-runtime，前缀 0.30.18-。部分旧用例在 Windows 重启后仍输出 Linux 字样，以实际平台、解包路径和宿主关闭记录为准。验收使用当前工作区，含原有未提交的 Word 和清理修改。比较清单绑定本地构建输入，不能与同版本其他归档混用。
