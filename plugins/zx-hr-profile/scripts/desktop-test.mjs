@@ -162,12 +162,53 @@ try {
     if(await desk.locator('select.px-model:visible').count())await desk.locator('select.px-model:visible').selectOption('')
   }
   page.on('response', r => {
-    if(r.url().endsWith('api/zx-hr-profile/v1') && !r.ok()) console.log('Profile HTTP',r.status())
+    if (!r.url().endsWith('api/zx-hr-profile/v1')) return
+    if (process.env.HR_LAYOUT === 'boards') {
+      const body = r.request().postDataJSON() ?? {}
+      const kind = body.op === 'models' ? 'catalog' : body.employee ? 'employee' :
+        body.roster ? 'roster' : Array.isArray(body.path) ? 'level-' + body.path.length : 'other'
+      console.log('Profile HTTP', r.status(), kind)
+    } else if (!r.ok()) console.log('Profile HTTP', r.status())
   })
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
-  if(process.env.HR_LAYOUT==='1'){
+  if (process.env.HR_LAYOUT === 'boards') {
+    page.setDefaultTimeout(26000)
+    await desk.locator('.vw-welcome-dashboard .donut').waitFor()
+    await click('组织画像')
+    const screen = desk.locator('.hr-container:visible')
+    await screen.locator('.vp-kpis').waitFor()
+    await click('传统看板')
+    const inspectLayout = async (kind, caption) => {
+      await screen.locator('[data-screen=' + kind + ']').waitFor()
+      await wait(320)
+      assert.equal(await screen.locator('.hr-chat,.qx-tools,.hw-read').count(), 0)
+      const bounds = await screen.locator('main').evaluate((m) => [m.clientWidth, m.scrollWidth, m.clientHeight, m.scrollHeight])
+      assert.equal(bounds[0], bounds[1], 'Horizontal overflow in ' + kind)
+      if (bounds[0] >= 1280 && bounds[2] >= 768) assert.equal(bounds[2], bounds[3], 'Vertical overflow in ' + kind)
+      console.log('PASS integrated ' + kind, ...bounds)
+      await capture('Desktop-' + caption)
+    }
+    await inspectLayout('group', '集团')
+    await click('交易所本部')
+    await inspectLayout('unit0', '本部人员')
+    await click('年龄与工作年限')
+    await inspectLayout('unit1', '本部年龄')
+    await click('学历与专业及人才发展')
+    await inspectLayout('unit2', '本部人才')
+    await screen.locator('td button').filter({ hasText: '交易部' }).first().click()
+    await screen.locator('[data-employee]').first().waitFor()
+    await inspectLayout('department', '部门')
+    await screen.locator('[data-employee]').first().click()
+    await inspectLayout('employee', '员工')
+    await click('教育背景')
+    await click('返回交易部')
+    await screen.locator('[data-screen=department]').waitFor()
+    await click('集团整体')
+    await screen.locator('[data-screen=group]').waitFor()
+    await click('返回首页')
+  } else if(process.env.HR_LAYOUT==='1'){
     await desk.locator('.vw-welcome-dashboard .donut').waitFor()
     await click('组织画像')
     const screen=desk.locator('.hr-container:visible')

@@ -11,3 +11,7 @@
 - `node --test tests/leadership.test.mjs tests/portrait.test.mjs tests/generation.test.mjs tests/regions.test.mjs tests/studio.test.mjs tests/weknora.test.mjs` 通过 29 项。Electron 运行 `node scripts/portrait-electron.mjs`，HR_LAYOUT=boards 检查 1366 × 768 六页深浅主题、部门到员工及返回，HR_LAYOUT=tree 检查树、联动和两级工时。HR_LAYOUT=linked 且 HR_LIVE=1 验证开发模型单卡由环形改柱形、相邻异动卡保留及年龄和人员状态跨维度综合分析。验证限本地开发环境，不代表发布。
 - 拟真库只有一个完整周，五年规模和新增仅显示已有年末记录。未接通职能板块、境外经历、党支部、家庭关系、晋升资格判据和转任预测等字段时，保留可核实的成员和任职统计，缺项见各页数据范围。出生地区与海外经历含义不同。员工头像仅展示可用图片，无图时显示姓氏。个人工时与同组中位数对照不用于评价绩效。
 - 实现入口为 `src/ClassicBoard.tsx`、`src/EmployeeBoard.tsx`、`src/BoardViz.tsx`、`src/boards.css`。组织关系与投入见 `src/PortraitViews.tsx`、`src/PeerWork.tsx`。跨卡执行见 `src/Tile.tsx`、`src/generation.ts` 与 `src/leadership.ts`。沿用 H090/H091，部署 `scripts/hr-source.py` 到只读适配器所在目录并核对 `src/bridge.mjs` 中的摘要，保留旧适配器用于旧客户端。不分发数据、密钥和验收截图。
+
+## 整机复验
+
+在 Windows PowerShell 设定 `$env:HR_LAYOUT='boards'`，运行 `node scripts/desktop-test.mjs D:/AI_Project/zhixun-desktop 'D:/AI_Project/zhixun-desktop/dist/dce-super-harness/DCE SUPER HARNESS.exe' f0b90b19d7fe6b8e28732e2380ff9ac38bb33606f86b369dc02169a7c9bd2951`。限定本机拟真环境，先确认没有在用的预览。六页在 1280 × 782 的实际内容区宽高无溢出，进入员工后返回部门及集团通过。观察到集团预读 503 后再读 200，其余范围成功。对照页面与智能模式的双主题切换另用 HR_LAYOUT=1 核对。
