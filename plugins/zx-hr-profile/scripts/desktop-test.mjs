@@ -180,6 +180,7 @@ try {
       const employee=btn('切换员工')
       await employee.waitFor({timeout:22000})
       assert.ok((await desk.locator('.wk-id').innerText()).includes(code))
+      await verifyWeKnora({page,desk,click,btn,capture,theme,employeeOnly:true})
       const seen=new Set()
       for(const [i,key] of sections.entries()){
        await click(key)

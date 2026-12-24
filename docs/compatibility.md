@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.14 | 九维专属工具栏、分区解读与对话换图 | 不涉及 | 0.3.0-rc.2 | Windows 开发预览，综合包验收见桌面台账，未发布 | [P15、K197](../plugins/zx-hr-profile/docs/regions.md) |
 | zx-hr-profile | 0.1.13 | 九维智能画布、员工查找、交集和专题复算 | 不涉及 | 0.3.0-rc.2 | Windows 虚拟快照，综合包验收见桌面台账，未发布 | [P15、H091](../plugins/zx-hr-profile/docs/studio.md) |
 | zx-hr-profile | 0.1.12 | 组织画像十张子画布、定向追问和可选模型语义识别 | 不涉及 | 0.3.0-rc.2 | Windows 独立桌面双主题及合成模型验证，综合包验收见桌面台账，未发布 | [P15、H090](../plugins/zx-hr-profile/docs/canvas.md) |
 | zx-hr-profile | 0.1.11 | WeKnora 本机快照组织四维、三级范围、工时六态 | 不涉及 | 0.3.0-rc.2 | Windows 八插件候选实测，个人演示保持独立，未发布 | [P15、H089](../plugins/zx-hr-profile/docs/weknora.md) |

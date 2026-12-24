@@ -6,7 +6,6 @@ import {
   catalog,
   forKind,
   groups,
-  locate,
   restore,
   standard,
   styles,
@@ -32,6 +31,17 @@ import {
   topic,
   type Saved,
 } from './logic'
+import {
+  actions,
+  areas,
+  areaFacts,
+  guidance,
+  partFor,
+  resolveCard,
+  tableArea,
+  type Action,
+  type Area,
+} from './regions'
 import { Tile } from './Tile'
 import type { Scope } from './Scope'
 
@@ -76,7 +86,12 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
   const main = useRef<HTMLElement>(null),
     chat = useRef<HTMLDivElement>(null)
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
-  const target = active ?? p.order[0],
+  const tools = actions(kind, tab)
+  const showAreas = !board && (tab !== 0 || p.topic)
+  const zones = showAreas ? areas(kind, p) : []
+  const [selectedArea, setArea] = useState('')
+  const area = zones.find((z) => z.name === selectedArea)
+  const target = active ?? area?.ids[0] ?? p.order[0],
     def = catalog[target],
     choices = modes(target, p.part[target])
   const overview = tab === 0 || tab === list.length - 1
@@ -109,6 +124,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     notify('')
     write('')
     setView('')
+    setArea('')
   }
   function clear() {
     stop()
@@ -193,30 +209,16 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     const d = catalog[id]
     let next = p
     if (!p.order.includes(id) || (tab === 0 && !opts.selected && !opts.append && !op)) {
-      const t = opts.append ? tab : d.tab
+      const t = opts.append || p.topic ? tab : d.tab
       next = plans[t] ?? standard(kind, t)
       if (!next.order.includes(id)) next = { ...next, order: next.order.concat(id) }
     }
-    let part = opts.part ?? next.part[id] ?? 0
-    if (opts.part === undefined) {
-      if (id === 'posts' && /业务序列/.test(question)) part = 2
-      else if (id === 'posts' && /职级/.test(question)) part = 1
-      else if (
-        (id === 'education' && /学位/.test(question)) ||
-        (id === 'tenure' && /现岗/.test(question)) ||
-        (id === 'ages' && /中层/.test(question)) ||
-        (id === 'reviews' && /考核/.test(question)) ||
-        (id === 'status' && /抽调/.test(question)) ||
-        (id === 'coverage' && /类别/.test(question)) ||
-        (id === 'results' && /任务/.test(question)) ||
-        (id === 'duty' && /完整周/.test(question))
-      )
-        part = 1
-      else if (id === 'mix' && /民族/.test(question)) part = 2
-      else if (id === 'mix' && /党群/.test(question)) part = 1
-      else if (id === 'school' && /退休|计划/.test(question)) part = 1
-      else if (question === d.ask || (id === 'education' && /硕士|博士|本科/.test(question))) part = 0
-    }
+    const preserve =
+      (!!op && question.includes(d.title) && id === active) ||
+      question.startsWith(d.title + ' ·') ||
+      question.startsWith('解读' + d.title) ||
+      !!opts.selected
+    const part = opts.part ?? (preserve ? undefined : partFor(id, question)) ?? next.part[id] ?? 0
     const valid = modes(id, part)
     if (op && !valid.includes(op)) {
       notify(d.title + '不支持这种展示，可查看' + valid.map((m) => styles[m]).join('、'))
@@ -274,6 +276,39 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     const next = topic(x, p, target)
     replace(next, question)
   }
+  function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读') {
+    clear()
+    const next = op === '明细' ? tableArea(p, area) : p
+    if (op === '明细' && area.ids.some((id) => mode(p, id) !== 'table')) update(next)
+    const facts = areaFacts(x, next, area)
+    setArea(area.name)
+    const note =
+      op === '建议' ? facts.advice : op === '明细' ? '已将本区切换为表格。其他区域保持原样。' : facts.basis
+    feedback(area.name + ' · ' + op, [facts.detail, note])
+    requestAnimationFrame(() =>
+      main.current?.querySelector('[data-area="' + area.name + '"]')?.scrollIntoView({ block: 'start' }),
+    )
+  }
+  function clocks(text: string) {
+    const base = tab === 4 || p.topic ? p : (plans[4] ?? standard(kind, 4))
+    const next: Plan = {
+      ...base,
+      order: [...new Set<Key>([...base.order, 'start', 'end'])],
+      mode: { ...base.mode, start: 'line', end: 'line' },
+    }
+    clear()
+    update(next)
+    feedback(
+      text,
+      [insight(x, 'start', next, '上班最早')[0], insight(x, 'end', next, '下班最晚')[0] + '。按有效打卡日比较。'],
+      'start',
+    )
+  }
+  function runAction(a: Action) {
+    if (a.id === 'start') clocks(a.label)
+    else route(a.id, a.label, a.mode, { part: a.part })
+    setView(a.label)
+  }
   function toolAction(t: string) {
     stop()
     if (t === 'AI 总结') {
@@ -284,18 +319,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
       popup('visual')
       return
     }
-    if (t === 'AI 对比' && !emp) {
-      if (hours || overview || target === 'compare') return route('compare', t)
-      const other = tab === 1 ? 'tenure' : tab === 2 ? 'moves' : 'reviews'
-      if (!active) return route(other, t, 'table')
-      return compare(t)
-    }
     if (t === 'AI 报告' || t === '员工面谈提纲') {
       write(t)
       main.current?.scrollTo(0, 0)
       return
     }
-    const items = active ? [target] : p.order
+    if (area && t === 'AI 建议') return analyseArea(area, '建议')
+    const items = active ? [target] : (area?.ids ?? p.order)
     const facts = items.map((id) => insight(x, id, p)[0])
     if (t === 'AI 建议')
       feedback(
@@ -304,17 +334,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
           facts[0],
           items
             .slice(0, 3)
-            .map((id) => catalog[id].check)
+            .map((id) => guidance(x, p, id))
             .join(''),
         ],
         active,
       )
     else if (t === 'AI 归纳') feedback(t, [facts[0], facts.slice(1, 4).join('。') || def.basis], active)
-    else if (t === 'AI 对比') {
-      const id: Key =
-        tab === 1 ? 'service' : tab === 2 ? 'changes' : tab === 3 ? 'assessment' : tab === 4 ? 'grades' : 'duty'
-      route(id, t, 'table')
-    } else feedback(t, [facts[0], insight(x, target, p)[1] + ' ' + def.check], target)
+    else feedback(t, [facts[0], insight(x, target, p)[1] + ' ' + def.check], target)
     setView(t)
   }
   async function ask(value = draft) {
@@ -324,7 +350,29 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     stop()
     if (/薪酬|工资|去年|上个月|上周|明年.*工时|任免|淘汰|名单|辞退|删除全部|不要|取消/.test(text))
       return notify('当前数据与操作范围不支持此请求')
-    if (/撤销上一步|撤销操作/.test(text)) return undo()
+    const named = zones.find((z) => text.includes(z.name))
+    if (showAreas && ((named && /^(总结|解读|分析|核查)|区域/.test(text)) || /本区|这个区域|该区域/.test(text))) {
+      const z = named ?? area ?? zones.find((z) => active && z.ids.includes(active))
+      if (!z) return notify('请先选择一个分析区域')
+      return analyseArea(
+        z,
+        /明细|表格/.test(text)
+          ? '明细'
+          : /建议|核查/.test(text)
+            ? '建议'
+            : /依据|口径/.test(text)
+              ? '依据'
+              : '解读',
+      )
+    }
+    const direct = tools.find((a) => text === a.label.replace(' ', '') || text === a.label.slice(3))
+    if (direct) return runAction(direct)
+    const dim = list.findIndex((t) => t === text)
+    if (dim >= 0) return goto(dim)
+    if (/^(总结|概括|归纳)(当前|这个|本)?(页面|画像|维度|画布)$/.test(text) || text === 'AI总结')
+      return toolAction('AI 总结')
+    if (/^(查看|汇总)?(研究报告|研究文稿)/.test(text)) return route(emp ? 'results' : 'outputs', text)
+    if (/^(撤销|撤销上一步|撤销操作)$/.test(text)) return undo()
     if (/恢复默认|还原画布/.test(text)) return reset()
     if (/保存|收藏/.test(text)) return record(/方法|收藏/.test(text))
     if (/面谈/.test(text) && emp) return toolAction('员工面谈提纲')
@@ -347,44 +395,46 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     }
     if (/建议|核查事项/.test(text)) return toolAction('AI 建议')
     if (/归纳/.test(text)) return toolAction('AI 归纳')
-    if (!emp && /上下班|作息分析/.test(text)) {
-      const base = plans[4] ?? standard(kind, 4)
-      return replace({ ...base, order: [...new Set<Key>([...base.order, 'start', 'end'])] }, text)
-    }
+    if (!emp && /上下班|作息分析/.test(text)) return clocks(text)
     if (/概览|组织概况|员工概况/.test(text)) return goto(0)
     if (!emp && /部门.*工时差异|工时.*部门.*差异/.test(text) && !/热力|箱线|表格|明细|柱状|条形/.test(text)) {
       const next = topic(x, p, 'compare')
       return replace({ ...next, order: ['compare', 'hours', 'start', 'end', 'status', 'travel'] }, text)
     }
-    let id = locate(text, kind) ?? target
+    const instruction = text.replace(/^保留.+?(?=再?加一|增加|追加|添加)/, '')
+    const matched = resolveCard(instruction, kind, tab)
+    let id = matched ?? target
     if (!emp && /每日工时|人均日工时/.test(text) && !/下班|上班/.test(text)) id = 'hours'
     if (!emp && /在岗.*人数|多少人在岗/.test(text)) id = 'status'
+    if (area && !matched && /换成表格|看明细|显示明细/.test(text)) return analyseArea(area, '明细')
     if (/移除|删除/.test(text)) return modify('移除', id)
     if (/置顶|移到最前/.test(text)) return modify('置顶', id)
-    if (/总结/.test(text) && !locate(text, kind)) return toolAction('AI 总结')
-    const op: Mode | undefined = /表格|明细|列表/.test(text)
-      ? 'table'
-      : /环图|环形|饼图/.test(text)
-        ? 'ring'
-        : /条形|柱状/.test(text)
-          ? 'bar'
-          : /箱线/.test(text)
-            ? 'box'
-            : /折线|趋势/.test(text)
-              ? 'line'
-              : /热力|热图|按星期/.test(text)
-                ? 'heat'
-                : /指标卡/.test(text)
-                  ? 'metrics'
-                  : /清单/.test(text)
-                    ? 'list'
-                    : /时间轴/.test(text)
-                      ? 'timeline'
-                      : undefined
+    if (/总结/.test(text) && !matched) return toolAction('AI 总结')
+    const op: Mode | undefined =
+      /表格|明细|列表|逐行/.test(text) && !/逐行列出/.test(text)
+        ? 'table'
+        : /环图|环形|饼图/.test(text)
+          ? 'ring'
+          : /条形|柱状/.test(text)
+            ? 'bar'
+            : /箱线/.test(text)
+              ? 'box'
+              : /折线|趋势|走势/.test(instruction) && !/热力|热图/.test(instruction)
+                ? 'line'
+                : /热力|热图|按星期/.test(text)
+                  ? 'heat'
+                  : /指标卡/.test(text)
+                    ? 'metrics'
+                    : /清单/.test(text)
+                      ? 'list'
+                      : /时间轴/.test(text)
+                        ? 'timeline'
+                        : undefined
     const append = /追加|加一|增加|添加|保留/.test(text)
     const sort = /排序|降序|从多到少/.test(text)
     if (
       !emp &&
+      !(/走势/.test(text) && matched && !/离开办公室|到办公室/.test(text)) &&
       /甜甜圈|受教育程度|文凭|岁数|出勤情况|离开办公室|到办公室|圆形占比|横着排|用长条|逐行列出|一行一个|排行|高低顺序|画条线|走势|颜色深浅|矩阵/.test(
         text,
       )
@@ -430,7 +480,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
       if (!c.signal.aborted) notify('暂未识别，可从当前图表选择展示方式')
       return
     }
-    if (!op && !sort && !locate(text, kind) && !/解读|分析|占比|最多|最少|最早|最晚|变化/.test(text)) {
+    if (!op && !sort && !matched && !/解读|分析|占比|最多|最少|最早|最晚|变化/.test(text)) {
       const idx = list.findIndex((t) => text.includes(t))
       if (idx >= 0) return goto(idx)
       return notify('请选择当前画像中的维度或图表')
@@ -444,7 +494,12 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
       ask(text)
     },
   ) => chips.push([text, fn])
-  if (active) {
+  if (area) {
+    chip('查看本区统计依据', () => analyseArea(area, '依据'))
+    chip('查看本区数据明细', () => analyseArea(area, '明细'))
+    chip('本区有哪些需要核查？', () => analyseArea(area, '建议'))
+    for (const id of area.ids) chip(catalog[id].ask, () => route(id, catalog[id].ask))
+  } else if (active) {
     chip(def.ask, () => route(active, def.ask))
     if (active === 'hours' && mode(p, 'hours') !== 'heat')
       chip('把每日工时换成热力图', () => chart('hours', 'heat'))
@@ -456,6 +511,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     for (const m of choices.filter((m) => m !== mode(p, target))) chip('换成' + styles[m], () => chart(target, m))
     if (choices.includes('bar') && !p.sort.includes(target))
       chip('按数值降序', () => route(target, '按数值降序', undefined, { sort: true }))
+    const local = zones.find((z) => z.ids.includes(target))
+    if (local) chip('总结本区', () => analyseArea(local))
     chip('结合其他维度分析', () => compare('结合其他维度分析'))
     chip('根据结果提出建议', () => toolAction('AI 建议'))
   } else if (tab === 0) {
@@ -588,11 +645,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                   </span>
                   智询
                 </button>
-                {['AI 总结', 'AI 分析', 'AI 对比', 'AI 建议', 'AI 可视化'].map((s, i) =>
-                  tool(s, ['report', 'spark', 'compare', 'check', 'graph'][i], () => toolAction(s), view === s),
-                )}
+                {tool('AI 总结', 'report', () => toolAction('AI 总结'))}
+                {tools.map((item) => tool(item.label, item.icon, () => runAction(item), view === item.label))}
+                {tool('AI 建议', 'check', () => toolAction('AI 建议'))}
+                {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
                 {tool('AI 报告', 'layers', () => toolAction('AI 报告'))}
-                {tool(overview ? '专项分析' : currentTab + '分析', 'tree', () => toggle('special'))}
                 {tool('调整画布', 'grid', () => toggle('actions'))}
                 {tool('保存专题', 'save', () => record())}
 
@@ -633,14 +690,14 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                   <b>
                     <img src={brand} width={22} alt="" />
                     智询{model ? ' · 模型理解' : ''}
-                    {active ? ' · ' + def.title : ''}
+                    {active ? ' · ' + def.title : area ? ' · ' + area.name : ''}
                   </b>
                   <strong>{busy ? '正在理解问题…' : response?.[0]}</strong>
                   <p>{response?.[1]}</p>
                   <h4>继续追问</h4>
                 </div>
               ) : (
-                <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : currentTab}</h3>
+                <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : (area?.name ?? currentTab)}</h3>
               )}
               <div className="hw-suggestions">
                 {chips.map(([t, fn]) => (
@@ -659,7 +716,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
             >
               <textarea
                 aria-label="输入画像问题"
-                placeholder={'询问' + (active ? def.title : currentTab) + '相关问题'}
+                placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab)) + '相关问题'}
                 rows={2}
                 maxLength={240}
                 value={draft}
@@ -837,6 +894,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                 ) : menu === 'more' ? (
                   <>
                     <b>分析与成果</b>
+                    {menuButton('专项分析', () => popup('special'))}
                     {menuButton('AI 归纳', () => toolAction('AI 归纳'))}
                     {menuButton('跨维度分析', () => compare('跨维度分析'))}
                     {menuButton('保存当前画像', () => record())}
@@ -920,7 +978,50 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
               </section>
             )}
             <Stats items={metrics(x, shown)} />
-            <div className={'wk-grid' + (shown.single ? ' single' : '')}>{shown.order.map(card)}</div>
+            {board || !showAreas ? (
+              <div className={'wk-grid' + (shown.single ? ' single' : '')}>{shown.order.map(card)}</div>
+            ) : (
+              zones.map((zone) => {
+                const stats = areaFacts(x, p, zone)
+                const current = zone.name === area?.name
+                return (
+                  <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
+                    <div className="wk-region-head">
+                      <h3>{zone.name}</h3>
+                      <button
+                        aria-label={zone.name + ' AI 解读'}
+                        aria-pressed={current}
+                        onClick={() => (current ? clear() : analyseArea(zone))}
+                      >
+                        <I k="spark" s={16} />
+                        AI 解读
+                        <I k={current ? 'up' : 'arrow'} s={14} />
+                      </button>
+                      <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
+                        <I k="table" s={15} />
+                        明细
+                      </button>
+                    </div>
+                    <div className="wk-brief">{current ? stats.detail : stats.brief}</div>
+                    {current && (
+                      <div className="wk-reason">
+                        <p>
+                          <b>统计依据</b>
+                          {stats.basis}
+                        </p>
+                        <p>
+                          <b>建议核查</b>
+                          {stats.advice}
+                        </p>
+                      </div>
+                    )}
+                    <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
+                      {zone.ids.map(card)}
+                    </div>
+                  </div>
+                )
+              })
+            )}
             {hours && !p.topic && (
               <details className="wk-log">
                 <summary>逐日明细 · {x.days.length} 个记录日</summary>
@@ -945,21 +1046,6 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                   </table>
                 </div>
               </details>
-            )}
-            {!board && (
-              <section className="wk-next">
-                <header>
-                  <I k="spark" />
-                  <h3>AI 洞察与建议</h3>
-                </header>
-                <div className="wk-pad">
-                  {(active ? [target] : p.order.slice(0, 3)).map((k) => (
-                    <p key={k}>
-                      <b>{catalog[k].title}</b>　{insight(x, k, p)[0]}。{catalog[k].check}
-                    </p>
-                  ))}
-                </div>
-              </section>
             )}
           </div>
         </main>

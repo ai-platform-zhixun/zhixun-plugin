@@ -110,7 +110,15 @@ function Visual({
       <>
         <Trend
           days={x.days}
-          field={id === 'end' || id === 'start' ? id : 'hours'}
+          field={
+            id === 'end' || id === 'start'
+              ? id
+              : g.name === '上班时间'
+                ? 'start'
+                : g.name === '下班时间'
+                  ? 'end'
+                  : 'hours'
+          }
           heat={m === 'heat'}
           selected={picked}
           select={(d) => {
@@ -267,6 +275,7 @@ export function Tile({
       className={(id === 'compare' ? 'wk-cross ' : wide ? 'hw-chart ' : '') + 'wk-tile'}
       data-wide={wide}
       data-current={active}
+      data-part={part}
       data-mode={m}
       data-card={id}
     >

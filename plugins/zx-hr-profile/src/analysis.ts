@@ -97,6 +97,8 @@ export function sheet(x: Data, id: Key): Grid[] {
       case 'duty':
         days('日班')
         entries(w, '完整周 完整周合计小时 平均下班时间 有效打卡条数', '完整周与打卡')
+        days('上班时间')
+        days('下班时间')
         break
     }
   } else {
@@ -228,6 +230,7 @@ export function currentGrid(x: Data, id: Key, p: Plan) {
 }
 export function modes(id: Key, i = 0): Mode[] {
   if (i === 0) return catalog[id].modes
+  if (id === 'duty' && (i === 2 || i === 3)) return ['line', 'table']
   if (id === 'education' && i === 2) return ['bar', 'table']
   if (['posts', 'ages', 'mix', 'tenure', 'education', 'moves'].includes(id)) return ['bar', 'table']
   return ['table', 'list']
@@ -247,8 +250,8 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
   const b = x.person?.基本信息
   if (!first) return [d.title + '暂无登记', '当前范围缺少该项有效记录。']
   if (id === 'rotation') {
-    const future = g.rows[0][1],
-      total = g.rows[2][1]
+    const future = g.rows.find((r) => r[0] === '未来至 2027 年底')?.[1],
+      total = g.rows.find((r) => r[0] === '累计至 2027 年底')?.[1]
     const gap =
       typeof total === 'number' && typeof future === 'number' ? '，累计与未来相差 ' + (total - future) + ' 人' : ''
     return [
@@ -284,6 +287,50 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
       '未来三年预计退休 ' + fmt(x.retire, ' 人') + (top ? '，' + top[0] + ' 年最多，' + top[1] + ' 人' : ''),
       '预计日期缺失 ' + x.org![1].预计退休日期缺失人数 + ' 人。' + d.basis,
     ]
+  if (id === 'compare' && mode(p, id) === 'heat') {
+    const points = peers(x)
+      .filter((g) => g.count)
+      .flatMap((g) =>
+        g.weekdays.flatMap((n, j) =>
+          n == null ? [] : [{ name: g.label ?? '未登记', day: '周' + '一二三四五'[j], n }],
+        ),
+      )
+      .sort((a, b) => b.n - a.n)
+    const high = points[0],
+      low = points.at(-1)
+    if (!high || !low) return ['暂无有效工作日记录', '未登记的工时不按零计算。']
+    return [
+      high.name +
+        ' ' +
+        high.day +
+        '日班人均 ' +
+        high.n +
+        ' 小时，' +
+        low.name +
+        ' ' +
+        low.day +
+        '为 ' +
+        low.n +
+        ' 小时',
+      '按星期一至星期五的有效日班记录汇总。最大差值 ' + (high.n - low.n).toFixed(2) + ' 小时，不代表周工时变化。',
+    ]
+  }
+  if (id === 'compare' && mode(p, id) === 'box') {
+    const valid = peers(x)
+      .filter((g) => g.count && g.weeks >= 4 && g.box?.length === 5)
+      .sort((a, b) => b.box![2] - a.box![2])
+    const high = valid[0],
+      low = valid.at(-1)
+    if (!high || !low) return ['暂无满足样本要求的组织', '至少 4 个有效人周才展示箱线。']
+    return [
+      high.label +
+        ' 周工时中位数 ' +
+        high.box![2].toFixed(2) +
+        ' 小时' +
+        (low === high ? '' : '，' + low.label + ' 为 ' + low.box![2].toFixed(2) + ' 小时'),
+      '共 ' + valid.length + ' 个组织满足至少 4 个有效人周的要求。箱体表示中间一半样本的范围。',
+    ]
+  }
   if (id === 'compare') {
     const rows = peers(x)
       .filter((r) => r.hours != null)
@@ -305,6 +352,50 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
       '按 ' + hi.weeks + ' 和 ' + lo.weeks + ' 个有效人周比较。只有一个完整周，不作长期或因果推断。',
     ]
   }
+  if (id === 'duty' && (i === 2 || i === 3)) return answerFor(x, i === 2 ? 'start' : 'end', q)
+  if (id === 'reviews' && i)
+    return [
+      '考核登记 ' + g.rows.length + ' 组，按年度和等级列示',
+      show(first) + '。同年不同等级不合并为最终结论。',
+    ]
+  if (id === 'coverage' && i)
+    return ['登记资格共 ' + g.rows.length + ' 类' + (top ? '，' + top[0] + ' ' + top[1] + ' 人' : ''), d.basis]
+  if (id === 'grades') {
+    const last = g.rows.filter((r) => r[0] != null).sort((a, b) => Number(b[0]) - Number(a[0]))[0]
+    if (!last) return ['暂无明确考核年度', d.basis]
+    return [
+      '最近登记年度 ' +
+        last[0] +
+        ' 年，' +
+        g.rows
+          .filter((r) => r[0] === last[0])
+          .map((r) => fmt(r[1]) + ' ' + fmt(r[2], ' 条'))
+          .join('、'),
+      d.basis,
+    ]
+  }
+  if (id === 'results' && i) return ['任务登记 ' + g.rows.length + ' 条', g.rows.slice(0, 3).map(show).join('、')]
+  if (id === 'results' && !i && /本年|今年|年内/.test(q))
+    return [
+      g.rows
+        .filter((r) => String(r[0]).includes('本年'))
+        .map(show)
+        .join('，'),
+      d.basis,
+    ]
+  if (id === 'experience')
+    return [
+      '内部主任职涉及 ' + fmt(x.person!.关键历练.内部主任职不同岗位名称数 as V, ' 个岗位'),
+      g.rows.slice(2).map(show).join('，') + '。' + d.basis,
+    ]
+  if (id === 'school' && i)
+    return [
+      g.rows
+        .filter((r) => /退休|轮岗/.test(String(r[0])))
+        .map(show)
+        .join('，') || '未来日期未登记',
+      d.basis,
+    ]
   if (['hours', 'start', 'end', 'duty'].includes(id) && !i)
     return answerFor(
       x,
@@ -345,6 +436,10 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
     ]
   if (id === 'mix' && /未登记/.test(q))
     return [g.name + '未登记 ' + fmt(g.rows.find((r) => r[0] === '未登记')?.[1], ' 人'), d.basis]
+  if (g.unit && top && /最少|最低/.test(q)) {
+    const low = g.rows.filter((r) => typeof r[1] === 'number').sort((a, b) => Number(a[1]) - Number(b[1]))[0]
+    return [g.name + ' · ' + low[0] + ' ' + low[1] + g.unit, d.basis]
+  }
   if (g.unit && top) return [g.name + ' · ' + top[0] + ' ' + top[1] + g.unit, d.basis]
   return [
     g.cols[0] === '项目'

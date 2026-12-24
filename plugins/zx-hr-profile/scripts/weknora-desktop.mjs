@@ -1,6 +1,110 @@
 import assert from 'node:assert/strict'
 
-export async function verifyWeKnora({ page, desk, click, btn, capture, theme }) {
+import { actions } from '../src/regions.ts'
+import { groups, tabs, catalog } from '../src/studio.ts'
+
+async function verifyRegions({ desk, btn, click, capture, theme }, kind) {
+  const input = desk.getByRole('textbox', { name: '输入画像问题' })
+  async function ask(text) {
+    await input.fill(text)
+    await input.press('Enter')
+    assert.equal(await input.inputValue(), '')
+  }
+  const card = (id) => desk.locator('[data-card="' + id + '"]')
+  const current = async (id, m, part = 0) => {
+    const target = card(id)
+    assert.equal(await target.getAttribute('data-current'), 'true', id + ' not selected')
+    assert.equal(await target.getAttribute('data-part'), String(part), id + ' wrong series')
+    if (m) assert.equal(await target.getAttribute('data-mode'), m, id + ' wrong visual')
+    const value = await desk.locator('.hw-chat strong').innerText()
+    assert.ok(value.length > 1 && !/NaN|undefined|null/.test(value), id + ' invalid answer')
+  }
+  const cases =
+    kind === 'org'
+      ? [
+          ['请按职级展示人数分布', 'posts', 'bar', 1],
+          ['请对比未来和累计的轮岗计划', 'rotation', 'metrics', 0],
+          ['查看年度考核明细', 'reviews', 'table', 1],
+          ['按星期展示每日人均工时热力图', 'hours', 'heat', 0],
+        ]
+      : [
+          ['用条形图对比司龄和现岗年限', 'service', 'bar', 0],
+          ['按时间轴展示历任岗位', 'history', 'timeline', 0],
+          ['列出资格证书清单', 'cert', 'list', 0],
+          ['看看我的任务明细', 'results', 'table', 1],
+          ['帮我画下班时间的折线图', 'duty', 'line', 3],
+        ]
+  let count = 0,
+    total = 0
+  for (const [i, ids] of groups(kind).entries()) {
+    const tab = i + 1
+    await click(tabs[kind][tab])
+    const tools = actions(kind, tab)
+    assert.ok((await desk.locator('[data-area]').count()) >= 2)
+    assert.equal(await btn('AI 对比').count(), 0)
+    for (const a of tools) {
+      await click(a.label)
+      await current(a.id, a.mode, a.part)
+      count++
+    }
+    await click('恢复默认')
+    for (const id of ids) {
+      await ask(catalog[id].ask)
+      await current(id)
+      total++
+    }
+    await click('恢复默认')
+    const [q, id, m, part] = cases[i]
+    await ask(q)
+    await current(id, m, part)
+    if (id === 'duty' && (await card(id).locator('.hw-plot').count()))
+      assert.equal(await card(id).locator('.hw-plot').getAttribute('data-visual'), 'end')
+    if (id === 'rotation') assert.match(await desk.locator('.hw-chat strong').innerText(), /135.*822.*687/)
+    const peers = async () =>
+      desk
+        .locator('[data-card]')
+        .evaluateAll(
+          (nodes, k) =>
+            nodes.filter((n) => n.dataset.card !== k).map((n) => [n.dataset.card, n.dataset.mode, n.dataset.part]),
+          id,
+        )
+    const stable = await peers()
+    if (m !== 'table') {
+      await ask('把这张图换成表格')
+      await current(id, 'table', part)
+      assert.deepEqual(await peers(), stable)
+    }
+    await ask('总结本区')
+    const active = desk.locator('[data-area][data-focused=true]')
+    await active.locator('.wk-reason').waitFor()
+    assert.ok((await active.innerText()).includes('统计依据'))
+    await ask('本区有哪些需要核查？')
+    assert.ok((await desk.locator('.hw-chat p').last().innerText()).length > 3)
+    if (i === 1) await capture('WeKnora-' + theme + '-' + kind + '-区域解读')
+    const outside = async () =>
+      desk
+        .locator('[data-area][data-focused=false] [data-card]')
+        .evaluateAll((nodes) => nodes.map((n) => [n.dataset.card, n.dataset.mode, n.dataset.part]))
+    const before = await outside()
+    await ask('查看本区数据明细')
+    assert.equal(await active.locator('[data-card]:not([data-mode="table"])').count(), 0)
+    assert.deepEqual(await outside(), before)
+    assert.equal(await desk.locator('.hr-content').evaluate((e) => e.scrollWidth > e.clientWidth + 2), false)
+    await click('恢复默认')
+  }
+  console.log(
+    'PASS',
+    theme,
+    kind,
+    count,
+    'specific tools',
+    total,
+    'typed questions, variants, region evidence and isolation',
+  )
+  await click('概览')
+}
+export async function verifyWeKnora({ page, desk, click, btn, capture, theme, employeeOnly }) {
+  if (employeeOnly) return verifyRegions({ desk, btn, click, capture, theme }, 'person')
   const input = desk.getByRole('textbox', { name: '输入画像问题' })
   const org = btn('选择组织')
   const open = async (value) => {
@@ -24,6 +128,7 @@ export async function verifyWeKnora({ page, desk, click, btn, capture, theme }) 
   assert.match(await desk.innerText(), /1532 人/)
   assert.equal(await desk.locator('.wk-cross tbody tr').count(), 5)
   await shot('集团')
+  await verifyRegions({ desk, btn, click, capture, theme }, 'org')
   const card = (id) => desk.locator('[data-card="' + id + '"]')
   const mode = async (id, m) => assert.equal(await card(id).getAttribute('data-mode'), m, id)
   await click('硕士及以上有多少人？')

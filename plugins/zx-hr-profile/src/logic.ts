@@ -6,6 +6,8 @@ export const who = (x: Data) =>
 export function summary(x: Data, p: Plan) {
   const ids = p.order
   const lines = ids.map((id) => insight(x, id, p)[0])
+  if (p.topic && ids.includes('compare') && ['heat', 'box'].includes(mode(p, 'compare')))
+    return insight(x, 'compare', p)
   if (p.topic && ids.includes('compare')) {
     const pair = peers(x)
       .filter((g) => g.hours != null)
