@@ -77,7 +77,17 @@ function Finder({ choose }: { choose: (code: string) => void }) {
     </div>
   )
 }
-export function ScopePage({ person, back, initial, origin }: { person: boolean; back: () => void; initial?:Scope; origin?:string }) {
+export function ScopePage({
+  person,
+  back,
+  initial,
+  origin,
+}: {
+  person: boolean
+  back: () => void
+  initial?: Scope
+  origin?: string
+}) {
   const [scope, change] = useState<Scope>(initial ?? { path: [], tags: [] })
   const [child, visit] = useState<Scope>()
   const [reload, retry] = useState(0)
@@ -148,18 +158,28 @@ export function ScopePage({ person, back, initial, origin }: { person: boolean; 
   if (!searching && data && (person || data.count > 0))
     return (
       <>
-        <div style={{display:child?'none':'contents'}}>
-          <Studio key={JSON.stringify(scope)} {...{ x: data, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
-            openEmployee={(employee)=>visit({path:[],tags:[],employee})} />
+        <div style={{ display: child ? 'none' : 'contents' }}>
+          <Studio
+            key={JSON.stringify(scope)}
+            {...{ x: data, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
+            openEmployee={(employee) => visit({ path: [], tags: [], employee })}
+          />
         </div>
-        {child && <ScopePage person initial={child} back={()=>visit(undefined)} origin={String(data.depts[scope.path[1]]?.label ?? '组织画像')}/>}
+        {child && (
+          <ScopePage
+            person
+            initial={child}
+            back={() => visit(undefined)}
+            origin={String(data.depts[scope.path[1]]?.label ?? '组织画像')}
+          />
+        )}
       </>
     )
   return (
     <section className="hr-container" data-hours="" data-wk="">
       <div className="ribbon-tabs">
         <button aria-label="返回首页" onClick={back}>
-          ←　返回{origin??"首页"}
+          ←　返回{origin ?? '首页'}
         </button>
       </div>
       {searching ? (
