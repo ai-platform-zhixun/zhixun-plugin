@@ -8,6 +8,7 @@ import { createReadStream } from 'node:fs'
 import { realpath, mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { resolve, dirname, basename, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { verifyHours } from './hours-desktop.mjs'
 import { chromium } from 'playwright-core'
 import { dimensions, names, prompts, questionsFor } from '../src/model.ts'
 
@@ -197,12 +198,20 @@ try {
       await click('智询')
       await desk.locator('.hr-rail').waitFor()
       for (const action of ['AI 趋势', 'AI 对比']) {
-        await click(action)
-        assert.equal(await btn(action).getAttribute('aria-pressed'), 'true')
+        const org = kind === '组织'
+        const actionName = org ? (action === 'AI 趋势' ? 'AI 作息分析' : 'AI 工时对比') : action
+        await click(org && action === 'AI 对比' ? actionName : action)
+        assert.equal(await btn(actionName).getAttribute('aria-pressed'), 'true')
         assert.equal(
           await btn(kind === '组织' ? '工时投入' : '工作投入').getAttribute('aria-pressed'),
           'true',
         )
+        if (org) {
+          await desk.locator('.hw-groups').waitFor()
+          if (action === 'AI 趋势') assert.equal(await desk.locator('.hw-chart[data-extra=true]').count(), 2)
+          else assert.match(await desk.locator('.hw-ai h2').innerText(), /1\.2 小时/)
+          continue
+        }
         await desk.locator('.hr-series').first().waitFor()
         if (action === 'AI 对比') assert.equal(await desk.locator('.hr-series').count(), 2)
         await capture('Desktop-' + theme + kind + action)
@@ -241,6 +250,10 @@ try {
       for (const dim of ['概览', '全部信息', ...sections]) {
         await click(dim)
         assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
+        if (dim === '工时投入') {
+          await verifyHours({ page, desk, click, btn, capture, theme })
+          continue
+        }
         assert.equal(await desk.locator('.hr-summary').count(), dim === '全部信息' ? sections.length + 1 : 1)
         if (dim !== '全部信息' && dim !== '概览') {
           const tools = features.getByRole('button')
@@ -275,6 +288,14 @@ try {
       for (const dim of sections) {
         await click('全部信息')
         await click(prompts[dim][0])
+        if (dim === '工时投入') {
+          await desk.locator('.hw-suggestions').waitFor()
+          await click('部门上下班时间有什么变化？')
+          assert.equal(await desk.locator('.hw-chart[data-extra=true]').count(), 2)
+          await click('恢复默认')
+          await click('新建对话')
+          continue
+        }
         await desk.locator('.hr-turn').waitFor()
         assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
         const suggestions = desk.locator('.ai-starter')

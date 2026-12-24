@@ -1,6 +1,21 @@
 import { type ReactNode } from 'react'
 import { careerSteps, employeeDetails, type Row, type Metric } from './model'
 const paths: Record<string, string> = {
+  dots: 'M4 12h1M11.5 12h1M19 12h1',
+  save: 'M5 3h12l4 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8',
+  add: 'M12 5v14M5 12h14M3 7V4a1 1 0 0 1 1-1h3m10 0h3a1 1 0 0 1 1 1v3m0 10v3a1 1 0 0 1-1 1h-3M7 21H4a1 1 0 0 1-1-1v-3',
+  restore: 'M3 11a9 9 0 1 1 2.7 7.4M3 4v7h7',
+  stack: 'M3 7h18v13H3zM3 7V4h7l3 3',
+  check: 'M4 12l5 5L20 6',
+  up: 'm7 14 5-5 5 5',
+  x: 'M6 6l12 12M6 18 18 6',
+  graph: 'M3 3v17h18M6 15l5-6 4 3 6-8',
+  grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+  pin: 'M6 3h12v18l-6-4-6 4z',
+  columns: 'M3 3h18v18H3zM3 9h18M10 9v12',
+  table: 'M3 4h18v16H3zM3 9h18M3 15h18M10 9v11',
+  link: 'M10 13a5 5 0 0 0 7.5.6L21 10A5 5 0 0 0 14 3l-2 2M14 11a5 5 0 0 0-7.5-.6L3 14a5 5 0 0 0 7 7l2-2',
+  spark: 'M11 2q1 8 9 9-8 1-9 10Q9 12 2 11 10 10 11 2M20 2v5M17.5 4.5h5',
   degree: 'm2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
   report: 'M18 9V4H4v16h8M8 8h6m-6 4h4m-4 4h2M18 11q1 5 5 5-4 1-5 6-1-5-5-6 4 0 5-5Z',
   trend: 'M3 18l6-7 4 4 8-10M14 5h7v7',

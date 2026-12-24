@@ -89,6 +89,7 @@ export function hoursSummary(emp: boolean, trend = false): [string, string] {
 export const week = {
   period: '12/7 – 12/13',
   personal: records.slice(0, 5).reduce((s, r) => s + Number(r[7]), 0),
+  validPerGroup: 10,
   delivery: 40.6,
   operations: 39.4,
 }
