@@ -3,74 +3,20 @@
   gap: var(--space);
   grid-template-columns: minmax(0, 1fr);
 }
-.zx-hr .hr-chapter,
-.zx-hr .hr-overview h3,
-.zx-hr .hr-overview em,
-.zx-hr .hr-overview i {
+.zx-hr .hr-chapter {
   display: flex;
   align-items: center;
   gap: 9px;
-}
-.zx-hr .hr-chapter {
   font-size: 22px;
   padding: 8px 0 0;
 }
-.zx-hr .hr-chapter svg,
-.zx-hr .hr-overview h3 svg {
+.zx-hr .hr-chapter svg {
   color: var(--blue);
 }
-.zx-hr .hr-overview,
 .zx-hr .hr-log {
   border: 1px solid var(--grid);
   border-radius: 14px;
   background: var(--surface);
-}
-.zx-hr .hr-overview h3 {
-  font-size: 18px;
-  padding: 17px 22px;
-}
-.zx-hr .hr-overview button {
-  display: grid;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  grid-template-columns: auto auto 1fr auto;
-  gap: 16px;
-  padding: clamp(16px, 1.75cqw, 25px) 22px;
-  border-top: 1px solid var(--grid);
-}
-.zx-hr .hr-overview button:hover {
-  background: var(--raised);
-  box-shadow: none;
-}
-.zx-hr .hr-overview button:last-child {
-  border-radius: 0 0 13px 13px;
-}
-.zx-hr .hr-overview b {
-  font-size: 18px;
-  font-weight: 600;
-}
-.zx-hr .hr-overview span {
-  font-size: clamp(16px, 1.5cqw, 19px);
-  padding-left: 8px;
-}
-.zx-hr .hr-overview i {
-  background: var(--tint);
-  color: var(--blueText);
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-}
-.zx-hr .hr-overview button:nth-of-type(even) i {
-  background: color-mix(in srgb, var(--jade) 11%, var(--surface));
-  color: var(--jadeText);
-}
-.zx-hr .hr-overview em {
-  font-size: 15px;
-  font-style: normal;
-  color: var(--blueText);
-  gap: 4px;
 }
 .zx-hr .hr-series {
   width: 100%;
@@ -124,26 +70,330 @@
   .zx-hr .hr-dimensions .ribbon-tab {
     padding-inline: 6px;
   }
-  .zx-hr .hr-overview button {
-    grid-template-columns: auto 1fr auto;
-    gap: 3px 14px;
-    padding: 12px 16px;
+}
+.zx-hr .hr-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space);
+  /* A row-wide reading follows its card in keyboard order. Keep its peer in the same row. */
+  grid-auto-flow: row dense;
+}
+.zx-hr .hr-glance,
+.zx-hr .hr-reading {
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: 14px;
+  padding: 16px clamp(15px, 2cqw, 26px);
+  min-width: 0;
+}
+.zx-hr .hr-glance {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  container: glance / inline-size;
+}
+.zx-hr .hr-glance header,
+.zx-hr .hr-glance button,
+.zx-hr .hr-reading,
+.zx-hr .hr-reading h3,
+.zx-hr .hr-reading button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zx-hr .hr-glance header,
+.zx-hr .hr-reading {
+  justify-content: space-between;
+}
+.zx-hr .hr-glance h3 {
+  font-size: 19px;
+}
+.zx-hr .hr-glance h3 button {
+  gap: 9px;
+}
+.zx-hr .hr-glance h3 svg:first-child,
+.zx-hr .hr-glance h3 button:hover {
+  color: var(--blueText);
+}
+.zx-hr .hr-glance h3 svg:last-child {
+  color: var(--secondary);
+  margin-left: -6px;
+}
+.zx-hr .hr-glance h3 button:hover {
+  box-shadow: none;
+}
+.zx-hr .hr-glance .hr-reveal {
+  color: var(--blueText);
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.zx-hr .hr-glance[data-active='true'] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.zx-hr .hr-glance .hr-reveal[aria-expanded='true'],
+.zx-hr .hr-reading button {
+  background: #1e62ce;
+  color: white;
+}
+.zx-hr .hr-reveal[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.zx-hr .hr-glance-figure {
+  display: grid;
+  align-items: center;
+  flex: 1;
+  min-height: clamp(111px, 25cqw, 144px);
+  padding: 3px 0 7px;
+}
+.zx-hr .hr-glance[data-visual='基本信息'],
+.zx-hr .hr-reading {
+  grid-column: 1/-1;
+}
+.zx-hr .hr-glance[data-visual='基本信息'] {
+  display: grid;
+  grid-template-columns: 1fr 3.4fr;
+  align-items: center;
+  gap: 20px;
+}
+.zx-hr .hr-glance[data-visual='基本信息'] header {
+  display: contents;
+}
+.zx-hr .hr-glance[data-visual='基本信息'] .hr-reveal {
+  grid-column: 3;
+  grid-row: 1;
+}
+.zx-hr .hr-glance[data-visual='基本信息'] .hr-glance-figure {
+  min-height: auto;
+  padding: 0;
+  grid-column: 2;
+  grid-row: 1;
+}
+.zx-hr .hr-reading {
+  gap: 20px;
+  scroll-margin-block: 60px 12px;
+  background: var(--tint);
+  border-color: var(--tintBorder);
+}
+.zx-hr .hr-reading h3 {
+  font-size: 16px;
+  color: var(--blueText);
+  margin-bottom: 7px;
+}
+.zx-hr .hr-reading b {
+  font-size: 19px;
+}
+.zx-hr .hr-reading p {
+  margin-top: 5px;
+  color: var(--secondary);
+  line-height: 1.65;
+}
+.zx-hr .hr-reading button {
+  flex: none;
+  padding: 9px 13px 9px 16px;
+  border-radius: 8px;
+}
+.zx-hr .hr-reading button:hover {
+  background: #124ea6;
+}
+.zx-hr .hr-glance .ringrow {
+  min-height: 0;
+  gap: clamp(15px, 6cqw, 35px);
+}
+.zx-hr .hr-glance .wheel {
+  width: clamp(88px, 27cqw, 134px);
+}
+.zx-hr .hr-glance .wheel b {
+  font-size: clamp(17px, 4cqw, 24px);
+}
+.zx-hr .hr-glance .values > div {
+  font-size: 16px;
+  gap: 8px;
+  min-height: 45px;
+}
+.zx-hr .hr-glance .values span {
+  margin-left: auto;
+}
+.zx-hr .hr-glance .values b {
+  min-width: 55px;
+  text-align: right;
+}
+.zx-hr .hr-credentials,
+.zx-hr .hr-grades,
+.zx-hr .hr-deployment > div,
+.zx-hr .hr-progress {
+  display: flex;
+  align-items: center;
+}
+.zx-hr :is(.hr-credentials, .hr-grades, .hr-deployment > div, .hr-progress) > div {
+  flex: 1;
+  text-align: center;
+}
+.zx-hr :is(.hr-credentials, .hr-grades) > div + div {
+  border-left: 1px solid var(--grid);
+}
+.zx-hr :is(.hr-credentials, .hr-grades, .hr-progress, .hr-deployment, .hr-spark) span {
+  color: var(--secondary);
+  font-size: 15px;
+  font-weight: 400;
+}
+.zx-hr :is(.hr-credentials, .hr-grades, .hr-deployment, .hr-spark) b {
+  display: block;
+  font-size: clamp(23px, 6.4cqw, 34px);
+  line-height: 1.4;
+  margin-top: 4px;
+}
+.zx-hr .hr-credentials b {
+  font-size: 18px;
+}
+.zx-hr .hr-grades b {
+  font-size: clamp(21px, 5.5cqw, 28px);
+}
+.zx-hr .hr-grades b[data-excellent='true'] {
+  color: var(--jadeText);
+}
+.zx-hr .hr-deployment > div + div {
+  margin-top: 17px;
+  gap: 3px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.zx-hr .hr-deployment i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--tone);
+}
+.zx-hr .hr-deployment span i {
+  margin-right: 7px;
+}
+.zx-hr .hr-deployment > div > :first-child {
+  --tone: var(--blue);
+}
+.zx-hr .hr-deployment > div > :nth-child(2) {
+  --tone: var(--jade);
+}
+.zx-hr .hr-deployment > div > :last-child {
+  --tone: #e6a332;
+}
+.zx-hr .hr-measures {
+  display: grid;
+  gap: 17px;
+}
+.zx-hr .hr-measures > div {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(54px, auto);
+  gap: 8px 14px;
+  align-items: center;
+}
+.zx-hr .hr-measures b {
+  font-size: 18px;
+}
+.zx-hr .hr-measures em {
+  font-style: normal;
+  color: var(--jadeText);
+  text-align: right;
+}
+.zx-hr .hr-measures > div > div {
+  grid-column: 1/-1;
+  height: 8px;
+  background: var(--raised);
+  border-radius: 5px;
+}
+.zx-hr .hr-measures i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--blue);
+}
+.zx-hr .hr-measures > div + div i {
+  background: var(--jade);
+}
+.zx-hr .hr-progress b {
+  font-size: 18px;
+}
+.zx-hr .hr-progress i {
+  display: block;
+  position: relative;
+  height: 3px;
+  background: var(--tintBorder);
+  margin: 16px 0;
+}
+.zx-hr .hr-progress div:first-child i {
+  background: linear-gradient(to right, transparent 50%, var(--tintBorder) 50%);
+}
+.zx-hr .hr-progress div:last-child i {
+  background: linear-gradient(to left, transparent 50%, var(--tintBorder) 50%);
+}
+.zx-hr .hr-progress i:before {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  top: -4px;
+  left: calc(50% - 5px);
+  background: var(--blue);
+  box-shadow: 0 0 0 4px var(--tint);
+  border-radius: 10px;
+}
+.zx-hr .hr-progress div:last-child i:before {
+  background: var(--jade);
+}
+.zx-hr .hr-spark {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6cqw;
+  align-items: center;
+}
+.zx-hr .hr-spark svg {
+  height: clamp(67px, 16cqw, 87px);
+  width: 100%;
+}
+.zx-hr .hr-spark > div > div {
+  display: flex;
+  justify-content: space-between;
+}
+@container profile-canvas (max-width:800px) {
+  .zx-hr .hr-glance[data-visual='基本信息'] {
+    display: flex;
+    gap: 12px;
   }
-  .zx-hr .hr-overview button i {
-    grid-row: 1 / 3;
+  .zx-hr .hr-glance[data-visual='基本信息'] header {
+    display: flex;
+    width: 100%;
   }
-  .zx-hr .hr-overview span {
-    grid-column: 2;
-    padding: 0;
-    color: var(--secondary);
-  }
-  .zx-hr .hr-overview button em {
-    grid-row: 1 / 3;
-    grid-column: 3;
+  .zx-hr .hr-glance[data-visual='基本信息'] .hr-glance-figure {
+    width: 100%;
   }
 }
-
-.zx-hr .hr-overview strong {
-  font-weight: 600;
-  color: var(--blueText);
+@container profile-canvas (max-width:710px) {
+  .zx-hr .hr-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zx-hr .hr-reading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .zx-hr .hr-reading button {
+    margin-left: auto;
+  }
+}
+@container glance (max-width:340px) {
+  .zx-hr .hr-glance .values > div {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .zx-hr .hr-glance .ringrow {
+    gap: 10px;
+  }
+  .zx-hr .hr-glance .hr-progress span {
+    font-size: 14px;
+  }
+  .zx-hr .hr-glance h3 {
+    font-size: 17px;
+  }
 }

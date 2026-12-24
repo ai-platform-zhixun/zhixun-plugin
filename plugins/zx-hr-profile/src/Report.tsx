@@ -1,3 +1,4 @@
+import { Overview } from './Overview'
 import { type ReactNode } from 'react'
 import { Bars, Box, Career, I, Info, Ring, Tiles } from './Charts'
 import { clock, daily, stats, week, deptWeek } from './attendance'
@@ -13,6 +14,9 @@ import {
   jobs,
   tenure,
   moves,
+  ratings,
+  reviews,
+  coverage,
 } from './model'
 
 const icons: Record<Dimension, string> = {
@@ -337,12 +341,12 @@ function Evidence({ dim, focus }: { dim: Dimension; focus?: Focus['visual'] }) {
                 ['数据分析', 6, 1],
                 ['信息安全', 5, 2],
               ]}
-              sub="去重 16 人"
+              sub={'去重 ' + coverage[0][1] + ' 人'}
             />,
             <Ring
               title="测评覆盖"
               items={[
-                ['有记录', 20, 0],
+                ['有记录', coverage[1][1], 0],
                 ['无记录', 4, 3],
               ]}
             />,
@@ -439,13 +443,7 @@ function Evidence({ dim, focus }: { dim: Dimension; focus?: Focus['visual'] }) {
             focus === 'evidence',
           )}
           <Box name="历年测评" icon="trend">
-            <Table
-              columns={['启动年份', '有效评价', '需求分析', '沟通协作', '文字评价']}
-              rows={[
-                ['2024', '6 份', '4.4', '4.2', '良好'],
-                ['2025', '8 份', '4.6', '4.3', '优秀'],
-              ]}
-            />
+            <Table columns={['启动年份', '有效评价', '需求分析', '沟通协作', '文字评价']} rows={reviews} />
           </Box>
         </>
       )
@@ -460,15 +458,7 @@ function Evidence({ dim, focus }: { dim: Dimension; focus?: Focus['visual'] }) {
             ]}
           />
           {pair(
-            <Facts
-              title="年度考核"
-              icon="chart"
-              rows={[
-                ['2023 年', '良好'],
-                ['2024 年', '优秀'],
-                ['2025 年', '优秀'],
-              ]}
-            />,
+            <Facts title="年度考核" icon="chart" rows={ratings} />,
             <Facts
               title="近三年奖惩"
               icon="medal"
@@ -497,29 +487,7 @@ export function Report({ kind, view, board, focus, show }: ReportProps) {
     <article className="hr-body" data-overview={board} aria-live="polite" key={view + String(board)}>
       {!board && (overview || full) && <Insight label="AI 总述" lines={summary(view, kind)} />}
       {overview ? (
-        <div className="hr-overview" data-visual="各维度摘要">
-          <h3>
-            <I k="sparkle" />
-            各维度 AI 摘要
-          </h3>
-          {sections.map((dim) => (
-            <button key={dim} aria-label={'查看' + dim + '详情'} onClick={() => show(dim)}>
-              <i>
-                <I k={icons[dim]} s={22} />
-              </i>
-              <b>{dim}</b>
-              <span>
-                {summary(dim, kind)[0]
-                  .split(/(\d{2}:\d{2}|\d+(?:\.\d+)?(?: 人| 次)?)/g)
-                  .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
-              </span>
-              <em>
-                查看详情
-                <I k="right" s={16} />
-              </em>
-            </button>
-          ))}
-        </div>
+        <Overview kind={kind} show={show} icons={icons} />
       ) : (
         (full ? sections : [view]).map((dim) => (
           <section key={dim} className="hr-section" aria-label={dim}>

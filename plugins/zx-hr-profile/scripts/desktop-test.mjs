@@ -210,6 +210,15 @@ try {
       await click('AI 总结')
       for (const section of sections) {
         await click('概览')
+        const toggle = btn(section + ' AI 解读')
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+        await toggle.click()
+        assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
+        assert.equal(await desk.locator('.hr-reading').count(), 1)
+        await toggle.click()
+        assert.equal(await desk.locator('.hr-reading').count(), 0)
+        await toggle.press('Enter')
         await click('查看' + section + '详情')
         assert.equal(await btn(section).getAttribute('aria-pressed'), 'true')
       }

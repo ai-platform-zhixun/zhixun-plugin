@@ -53,7 +53,7 @@ export function summary(view: View, kind: Kind): [string, string] {
   const data: Record<Dimension, [string, string]> = {
     组织结构: [
       '运行组 13 人，比交付组多 2 人',
-      '运行组 13 人，交付组 11 人。集团工龄满 5 年的有 10 人，占部门的 41.7%。',
+      '运行组占部门人数的 54.2%。两个团队中，集团工龄满 5 年的共有 10 人，占 41.7%。',
     ],
     人员配置: [
       '在岗 21 人，另有 2 人出差、1 人休假',
@@ -73,8 +73,8 @@ export function summary(view: View, kind: Kind): [string, string] {
       '2024 年 3 月借调运营支持部，9 月转入交付组，次年 6 月晋升专业四级。',
     ],
     能力素质: [
-      '需求分析测评得分从 4.4 提升至 4.6',
-      '2025 年沟通协作得分也比上年高 0.1 分。两次分别收到 6 份和 8 份评价，评价人可能不同。',
+      '2025 年需求分析得分从上年的 4.4 升至 4.6',
+      '沟通协作从 4.2 升至 4.3。两年分别收到 6 份和 8 份评价，评价人可能不同。',
     ],
     成就信息: [
       '连续两年考核优秀，近三年获奖 3 次',
@@ -107,6 +107,25 @@ export const employmentDates = [
 
 export const employeeDetails = [positionTrack, ...education, ...employmentDates] as const
 
+export const ratings: [string, string][] = [
+  ['2023 年', '良好'],
+  ['2024 年', '优秀'],
+  ['2025 年', '优秀'],
+]
+export const reviews = [
+  ['2024', '6 份', '4.4', '4.2', '良好'],
+  ['2025', '8 份', '4.6', '4.3', '优秀'],
+]
+export const coverage = [
+  ['资格登记', 16],
+  ['测评覆盖', 20],
+] as const
+export const careerSteps = [
+  ['2021.09', '入职业务部', '入职'],
+  ['2024.03', '借调运营支持部', '借调'],
+  ['2024.09', '正式转入交付组', '转岗'],
+  ['2025.06', '晋升专业四级', '晋升'],
+] as const
 // Each focused analysis points to the record or chart that supports its summary.
 export type Focus = {
   visual:

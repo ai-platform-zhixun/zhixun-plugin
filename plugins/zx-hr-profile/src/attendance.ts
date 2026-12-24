@@ -62,18 +62,27 @@ export function hoursSummary(emp: boolean, trend = false): [string, string] {
         (peak.end - last.end) +
         ' 分钟。',
     ]
+  const longest = valid.reduce((a, b) => (a.hours >= b.hours ? a : b))
+  const diff = (longest.hours - Number(avg.hours)).toFixed(2)
+  const peakLabel = longest.date === peak.date ? '当日' : peak.date
   return [
-    '平均上班 ' + avg.start + '，平均下班 ' + avg.end,
-    '12 月 7 日至 19 日，' +
-      peak.date +
+    longest.date +
       ' ' +
+      (emp ? '在岗' : '人均在岗') +
+      longest.hours.toFixed(2) +
+      ' 小时，比日均多 ' +
+      diff +
+      ' 小时',
+    peakLabel +
       scope +
-      '下班时间最晚，达到 ' +
+      '下班时间为 ' +
       clock(peak.end) +
+      '，是这段时间最晚的一天。平均上班 ' +
+      avg.start +
+      '，平均下班 ' +
+      avg.end +
       '。' +
-      (emp
-        ? '12/16 缺少有效打卡，未计入均值。'
-        : '按 ' + avg.n + ' 条有效打卡计算，仅有一个完整周可统计工时。'),
+      (emp ? '12/16 缺卡，未计入均值。' : '共计 ' + avg.n + ' 条有效记录。'),
   ]
 }
 // Complete week 12/7–13 only. Each group includes ten employees with all scheduled records.

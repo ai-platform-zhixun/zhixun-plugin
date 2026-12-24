@@ -111,6 +111,8 @@ test('attendance uses valid records, independent recorded hours and no invented 
   assert.equal(stats([]), null)
   assert.equal(stats(daily(true)).n, 10)
   assert.equal(stats(daily(false)).n, 235)
+  assert.match(summary('工作投入', '员工')[0], /8.90 小时，比日均多 0.79 小时/)
+  assert.match(summary('工时投入', '组织')[0], /8.58 小时，比日均多 0.46 小时/)
   assert.match(summary('工作投入', '员工')[1], /18:42/)
   assert.match(summary('工时投入', '组织')[1], /18:32/)
   assert.equal(clock(1085), '18:05')
@@ -158,7 +160,14 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
         assert.ok(nav)
         assert.match(nav, /aria-pressed="true">概览/)
         assert.ok(nav.endsWith('全部信息</button>'))
-        assert.equal((html.match(/查看.{4}详情/g) ?? []).length, dimensions[kind].length)
+        assert.equal((html.match(/class="hr-glance"/g) ?? []).length, dimensions[kind].length)
+        for (const dim of dimensions[kind]) {
+          assert.ok(html.includes('aria-label="' + dim + ' AI 解读" aria-expanded="false"'))
+          assert.ok(html.includes('aria-label="进入' + dim + '"'))
+        }
+        assert.ok(!html.includes('查看详情'))
+        assert.match(html, /日均在岗/)
+        assert.match(html, kind === '员工' ? /需求分析/ : /测评覆盖/)
         assert.match(html, /AI 总述/)
         const full = renderToStaticMarkup(
           createElement(module.exports.Report, { kind, view: '全部信息', board: false }),
@@ -180,7 +189,7 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
         if (kind === '员工' && board) labels.push('上次晋升', '岗位序列')
         for (const name of labels) assert.ok(identity.includes(name), name)
       } else assert.equal(identity, undefined)
-      if (board) assert.doesNotMatch(html, /AI |智询|textarea|ribbon-body|ai-panel/)
+      if (board) assert.doesNotMatch(html, /AI |智询|textarea|ribbon-body|ai-panel|hr-glance|hr-reading/)
       else {
         assert.match(html, /ribbon-body[^]*?智询[^]*?AI 总结[^]*?ai-input-box[^]*?identity[^]*?hr-body/)
         for (const dim of dimensions[kind]) assert.ok(html.includes(prompts[dim][0]))

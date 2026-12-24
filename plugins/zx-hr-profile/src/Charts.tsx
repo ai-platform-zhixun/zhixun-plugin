@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react'
-import { employeeDetails, type Row, type Metric } from './model'
+import { careerSteps, employeeDetails, type Row, type Metric } from './model'
 const paths: Record<string, string> = {
   degree: 'm2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
   report: 'M18 9V4H4v16h8M8 8h6m-6 4h4m-4 4h2M18 11q1 5 5 5-4 1-5 6-1-5-5-6 4 0 5-5Z',
@@ -106,6 +106,13 @@ export function Bars({
   )
 }
 export function Ring({ items, title }: { items: Row[]; title: string }) {
+  return (
+    <Box name={title} icon="people" cls="ring">
+      <Distribution items={items} />
+    </Box>
+  )
+}
+export function Distribution({ items }: { items: Row[] }) {
   const total = items.reduce((a, i) => a + i[1], 0)
   let from = 0
   const gradient = items
@@ -116,35 +123,28 @@ export function Ring({ items, title }: { items: Row[]; title: string }) {
     })
     .join(',')
   return (
-    <Box name={title} icon="people" cls="ring">
-      <div className="ringrow">
-        <div className="wheel" style={{ background: 'conic-gradient(' + gradient + ')' }}>
-          <b>{total} 人</b>
-        </div>
-        <div className="values">
-          {items.map(([k, v, c]) => (
-            <div key={k}>
-              <i style={{ background: shades[c] }} />
-              {k}
-              <span>{v} 人</span>
-              <b>{((v / total) * 100).toFixed(1)}%</b>
-            </div>
-          ))}
-        </div>
+    <div className="ringrow">
+      <div className="wheel" style={{ background: 'conic-gradient(' + gradient + ')' }}>
+        <b>{total} 人</b>
       </div>
-    </Box>
+      <div className="values">
+        {items.map(([k, v, c]) => (
+          <div key={k}>
+            <i style={{ background: shades[c] }} />
+            {k}
+            <span>{v} 人</span>
+            <b>{((v / total) * 100).toFixed(1)}%</b>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 export function Career() {
   return (
     <Box name="任职时间线" icon="work" sub="2 个部门　·　1 次借调　·　1 次晋升" cls="hr-steps">
       <div className="years">
-        {[
-          ['2021.09', '入职业务部'],
-          ['2024.03', '借调运营支持部'],
-          ['2024.09', '正式转入交付组'],
-          ['2025.06', '晋升专业四级'],
-        ].map(([t, v], i) => (
+        {careerSteps.map(([t, v], i) => (
           <div key={t}>
             <em>{t}</em>
             <i style={{ background: shades[[0, 2, 1, 3][i]] }} />
