@@ -1,3 +1,4 @@
+import { Organization } from './Organization'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
@@ -129,7 +130,9 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
           <div className="hr-stat" key={label}>
             <span>{label}</span>
             <b>
-              {value.split(/(\d+)/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}
+              {value
+                .split(/(\d+)/)
+                .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}
             </b>
           </div>
         ))}
@@ -190,7 +193,15 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
     </section>
   )
 }
-function LinkedReading({ dim, kind, show }: { dim: Dimension; kind: Kind; show: (dim: Dimension) => void }) {
+function LinkedReading({
+  dim,
+  kind,
+  show,
+}: {
+  dim: Dimension
+  kind: Kind
+  show: (dim: Dimension) => void
+}) {
   const [headline, detail] = summary(dim, kind)
   const [cursor, advance] = useState(0)
   const complete = cursor >= detail.length
@@ -600,7 +611,9 @@ export function Workbench({ exit }: { exit: () => void }) {
   }, [])
   return (
     <div className="zx-hr" data-dark={dark}>
-      {active ? (
+      {active === '组织' ? (
+        <Organization back={() => open(null)} />
+      ) : active ? (
         <Portrait
           key={active}
           kind={active}

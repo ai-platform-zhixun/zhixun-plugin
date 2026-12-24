@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 import { readFile } from 'node:fs/promises'
 const { name } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -6,6 +7,8 @@ await build({
   outfile: 'dist/index.js',
   format: 'esm',
   platform: 'node',
+  bundle: true,
+  define: { __HR_ADAPTER__: JSON.stringify(createHash('sha256').update((await readFile('scripts/hr-source.py','utf8')).replaceAll('\r\n','\n')).digest('hex')) },
   target: 'node24',
 })
 await build({

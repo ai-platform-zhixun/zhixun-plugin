@@ -1,3 +1,4 @@
+import { useSnapshot } from './source'
 import { useState, type ReactNode } from 'react'
 import { type Kind } from './model'
 import { daily, stats } from './attendance'
@@ -177,7 +178,9 @@ function Rows({
             {!bars && (
               <i
                 style={{
-                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
+                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][
+                    i
+                  ],
                 }}
               />
             )}
@@ -187,9 +190,12 @@ function Rows({
                 <b
                   style={{
                     width: c + '%',
-                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][
-                      i
-                    ],
+                    background: [
+                      '#89dfbc',
+                      '#8fb9f1',
+                      data.length === 4 ? '#b9abd9' : '#edc38a',
+                      '#edc38a',
+                    ][i],
                   }}
                 />
               </div>
@@ -302,6 +308,7 @@ function Preview({ emp }: { emp: boolean }) {
   )
 }
 export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boolean }) {
+  const { data: x, failed } = useSnapshot([], true)
   const [kind, preview] = useState<Kind>('组织')
   return (
     <div className="vw-gallery-shell" data-preview-theme={dark ? 'dark' : 'light'}>
@@ -323,7 +330,69 @@ export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boole
                 ))}
               </div>
             </div>
-            <Preview emp={kind === '员工'} />
+            {kind === '员工' ? (
+              <Preview emp />
+            ) : (
+              <section className="vw-welcome-dashboard full">
+                <div className="titleRow">
+                  <h2>组织全景画像</h2>
+                </div>
+                <div className="answer">
+                  <div className="eyebrow">
+                    <I k="ai" size={20} />
+                    WeKnora · 集团整体
+                  </div>
+                  <p>
+                    {x ? (
+                      <>
+                        {x.count} 人在册，{x.status['在岗'] ?? 0} 人在岗。
+                        <br />
+                        本期有 {x.weeks} 个有效人周，人均周工时 {x.hours ?? '—'} 小时。
+                      </>
+                    ) : failed ? (
+                      '暂时无法读取组织数据'
+                    ) : (
+                      '正在读取组织数据'
+                    )}
+                  </p>
+                </div>
+                {x && (
+                  <div className="quads">
+                    <Rows
+                      name="组织结构"
+                      note="在册"
+                      data={Object.entries(x.education)
+                        .slice(0, 4)
+                        .map(([k, v]) => [k, v + ' 人', (v * 100) / x.count])}
+                      bars
+                    />
+                    <Rows
+                      name="人员配置"
+                      note="当前"
+                      data={Object.entries(x.status).map(([k, v]) => [k, v + ' 人'])}
+                    />
+                    <Rows
+                      name="组织能力"
+                      note=""
+                      data={[
+                        ['有资格登记', x.qualified + ' 人'],
+                        ['360 测评', x.reviews + ' 人'],
+                        ['研究文稿', x.reports + ' 份'],
+                      ]}
+                    />
+                    <Rows
+                      name="工时投入"
+                      note=""
+                      data={[
+                        ['人均周工时', (x.hours ?? '—') + ' 小时'],
+                        ['平均下班', x.end ?? '—'],
+                        ['年内出差', (x.trips ?? '—') + ' 次'],
+                      ]}
+                    />
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         </div>
       </main>

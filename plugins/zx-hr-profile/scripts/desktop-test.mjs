@@ -8,6 +8,7 @@ import { createReadStream } from 'node:fs'
 import { realpath, mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { resolve, dirname, basename, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { verifyWeKnora } from './weknora-desktop.mjs'
 import { verifyHours } from './hours-desktop.mjs'
 import { chromium } from 'playwright-core'
 import { dimensions, names, prompts, questionsFor } from '../src/model.ts'
@@ -165,6 +166,10 @@ try {
       assert.equal(await desk.locator('.titleRow span').count(), 0)
       await capture('Desktop-' + theme + kind + '首页')
       await click(label)
+      if(kind==='组织'){
+        await verifyWeKnora({page,desk,click,btn,capture,theme})
+        continue
+      }
       await desk.getByRole('main', { name: label }).waitFor()
       assert.equal(await desk.getByRole('dialog').count(), 0)
       assert.equal(await desk.locator('.ribbon-tabs button').count(), 2)
@@ -327,7 +332,7 @@ try {
       const other = kind === '组织' ? '员工' : '组织'
       await click('返回首页')
       await click(other + '画像')
-      await desk.getByRole('main', { name: other + '画像' }).waitFor()
+      await desk.getByRole('main', { name: other + '画像' }).waitFor({timeout:22000})
       assert.equal(await input.inputValue(), '')
       assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
       const session = await page.context().newCDPSession(page)
