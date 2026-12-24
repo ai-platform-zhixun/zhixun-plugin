@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.12 | 组织画像十张子画布、定向追问和可选模型语义识别 | 不涉及 | 0.3.0-rc.2 | Windows 独立桌面双主题及合成模型验证，综合包验收见桌面台账，未发布 | [P15、H090](../plugins/zx-hr-profile/docs/canvas.md) |
 | zx-hr-profile | 0.1.11 | WeKnora 本机快照组织四维、三级范围、工时六态 | 不涉及 | 0.3.0-rc.2 | Windows 八插件候选实测，个人演示保持独立，未发布 | [P15、H089](../plugins/zx-hr-profile/docs/weknora.md) |
 | zx-hr-profile | 0.1.10 | 组织工时投入六态，联动智询和本机专题 | 不涉及 | 0.3.0-rc.2 | Windows 八插件开发预览已验证，未向员工发布 | [P15、K197](../plugins/zx-hr-profile/docs/hours.md) |
 | zx-hr-profile | 0.1.9 | 左侧智询与图表联动，支持逐字和立即显示 | 不涉及 | 0.3.0-rc.2 | Windows 综合候选已验证，未向员工发布 | [P15](../plugins/zx-hr-profile/docs/plan.md) |

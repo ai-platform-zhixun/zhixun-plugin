@@ -44,5 +44,34 @@
  & .hw-range{margin-left:auto}
  & .hw-range button{color:var(--secondary)}
 }
+.zx-hr [data-wk]{
+ & .hw-body section[data-current=true]{border-color:var(--blue)}
+ & .wk-controls,& .wk-switch{display:flex;align-items:center;gap:3px;margin-left:auto}
+ & .wk-switch{background:var(--raised);border:1px solid var(--grid);border-radius:7px;padding:2px}
+ & .wk-switch button{color:var(--secondary);height:27px;width:31px;display:grid;place-items:center;border-radius:5px}
+ & .wk-switch button[aria-pressed=true]{color:var(--blueText);background:var(--surface);box-shadow:0 1px 3px #0002}
+ & .wk-circle{width:15px;height:15px;border-radius:50%;border:3px solid currentColor;border-top-color:var(--jade)}
+ & .wk-insight{margin:4px 18px 12px;background:var(--tint);padding:12px 16px;border-radius:8px;line-height:1.65}
+ & .wk-insight strong{color:var(--blueText);font-size:17px}
+ & .wk-insight p{margin:0}
+ & .wk-values{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+ & .wk-donut{width:136px;height:136px;border-radius:50%;display:grid;place-items:center;margin-inline:auto}
+ & .wk-donut b{display:grid;place-items:center;background:var(--surface);border-radius:50%;height:77%;width:77%;font-size:20px}
+ & .wk-list{flex:1 1 260px;min-width:0}
+ & .wk-item{display:flex;gap:14px;align-items:center;min-height:42px;justify-content:space-between}
+ & .wk-item span:first-child{min-width:25%;display:flex;align-items:center;gap:9px}
+ & .wk-item span:last-child{min-width:66px;text-align:right;color:var(--secondary)}
+ & .wk-item i{width:9px;height:9px;flex:none;border-radius:3px}
+ & .wk-item strong{margin-left:auto;white-space:nowrap}
+ & .wk-track{background:var(--raised);flex:1;border-radius:5px}
+ & .wk-track div{border-radius:5px;height:9px}
+ & .hw-body section[data-card]{scroll-margin-top:84px}
+ & [data-card=outputs] .hw-stats{grid-template-columns:1fr 1fr;padding:12px}
+ & .wk-controls .hw-read{white-space:nowrap}
+ & .hw-chat b{flex-wrap:wrap}
+ & .hw-chat + .hw-suggestions{gap:7px}
+ & .wk-switch button:hover{background:var(--tint);color:var(--blueText)}
+}
+@container profile-area (max-width: 860px){.zx-hr [data-wk] .wk-grid{grid-template-columns:1fr}}
 @media(max-width:1150px){.zx-hr [data-wk] .wk-grid{grid-template-columns:1fr}.zx-hr [data-wk] .hw-stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:930px){.zx-hr [data-wk] .hw-tabs{gap:10px}.zx-hr [data-wk] .hw-tabs button{font-size:14px}.zx-hr [data-wk] .wk-row{grid-template-columns:1fr 1fr auto}}

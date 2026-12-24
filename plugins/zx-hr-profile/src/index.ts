@@ -1,7 +1,9 @@
 import { query } from './bridge.mjs'
+import { interpret, isPrompt } from './semantic.ts'
 export const name = 'zx-hr-profile'
 export const inject = ['connection']
 interface Context {
+  get(key: string): unknown
   get(key: 'connection'): {
     fetch: {
       register(config: {
@@ -27,15 +29,26 @@ export function apply(ctx: Context) {
       methods: ['POST'],
       requestBody: 'buffered',
       async fetch(request) {
-        if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') ?? ''))
-          return json(null, 415)
+        if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') ?? '')) return json(null, 415)
         const raw = await request.text()
         const body =
-          raw.length <= 128
+          raw.length <= 256
             ? await Promise.resolve()
                 .then(() => JSON.parse(raw))
                 .catch(() => null)
             : null
+        if (isPrompt(body)) {
+          if (pending >= 3) return json(null, 429)
+          pending++
+          try {
+            const plan = await interpret(ctx, body, AbortSignal.any([lifetime.signal, request.signal]))
+            return plan ? json(plan) : json(null, plan === null ? 409 : 422)
+          } catch {
+            return json(null, 503)
+          } finally {
+            pending--
+          }
+        }
         if (
           !body ||
           Object.keys(body).length !== 1 ||

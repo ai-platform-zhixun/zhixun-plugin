@@ -4,6 +4,22 @@ import { I } from './Charts'
 import { useSnapshot, type Point, type Snapshot } from './source'
 import { Stats, Trend, Rows, day, time } from './SourceCharts'
 import { change, initial, intent, readTopics, storeTopic, type Layout, type Action } from './hours'
+import { Controls as CardControls, Values, SeriesTable, type View } from './Cards'
+import {
+  fields,
+  labels,
+  ids,
+  legal,
+  blocked,
+  parse,
+  modelPlan,
+  localAlias,
+  safeWords,
+  answerFor,
+  displayRows,
+  type Plan,
+  type Id,
+} from './canvas'
 const tabs = ['概览', '组织结构', '人员配置', '组织能力', '工时投入', '全部信息']
 const buttons = [
   ['AI 总结', 'report', 'peak'],
@@ -17,11 +33,11 @@ const buttons = [
 const nameOf = (x: Snapshot) => x.depts[x.path[1]]?.label ?? x.units[x.path[0]]?.label ?? '集团整体'
 const label = (v: Layout) =>
   v.cross
-    ? '人数与工时对比'
+    ? '人数与工时对比' + (v.cards?.compare === 'bar' ? ' · 条形图' : '') + (v.cards?.sorted ? ' · 降序' : '')
     : [
-        v.chart === 'heat' ? '工时热力图' : '工时趋势',
-        v.start && '上班',
-        v.end && '下班',
+        v.cards?.hours ? '工时明细' : v.chart === 'heat' ? '工时热力图' : '工时趋势',
+        v.start && (v.cards?.start ? '上班明细' : '上班'),
+        v.end && (v.cards?.end ? '下班明细' : '下班'),
         v.detail === 'peak' && '峰值',
         v.detail === 'weekly' && '同级对比',
       ]
@@ -30,7 +46,10 @@ const label = (v: Layout) =>
 const val = (n: number | string | null, unit = '') => (n == null ? '—' : n + unit)
 function access(x: Snapshot) {
   const key = 'zx-hr-profile:weknora:' + x.version + ':' + x.path.join('-')
-  return { getItem: () => localStorage.getItem(key), setItem: (_: string, value: string) => localStorage.setItem(key, value) }
+  return {
+    getItem: () => localStorage.getItem(key),
+    setItem: (_: string, value: string) => localStorage.setItem(key, value),
+  }
 }
 export function Organization({ back }: { back: () => void }) {
   const [path, go] = useState<number[]>([])
@@ -61,7 +80,9 @@ export function Organization({ back }: { back: () => void }) {
         </div>
       </section>
     )
-  return <Canvas key={path.join(':')} {...{ x: data, tab, view, go, board, setBoard, rail, setRail, back, reload }} />
+  return (
+    <Canvas key={path.join(':')} {...{ x: data, tab, view, go, board, setBoard, rail, setRail, back, reload }} />
+  )
 }
 type Controls = {
   x: Snapshot
@@ -97,16 +118,26 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
     days = x.days
   const groups = a === undefined ? x.units : x.depts
   const peak = days.reduce<Point | undefined>((p, d) => (!p || d.hours > p.hours ? d : p), undefined)
-  const earliest = days.filter((d) => d.end !== null).sort((i, j) => i.end! - j.end!)[0]
   const n = days.reduce((s, d) => s + d.n, 0)
   const avg = n ? days.reduce((s, d) => s + d.hours * d.n, 0) / n : null
   const high = groups.filter((g) => g.hours !== null).sort((l, r) => r.hours! - l.hours!)[0]
   const gap = x.hours !== null && high ? Math.abs(high.hours! - x.hours).toFixed(2) : null
   const crossText = high
-    ? (high.label ?? '未登记') + '人均周工时 ' + high.hours + ' 小时' + (gap !== null ? '，与当前范围相差 ' + gap + ' 小时' : '')
+    ? (high.label ?? '未登记') +
+      '人均周工时 ' +
+      high.hours +
+      ' 小时' +
+      (gap !== null ? '，与当前范围相差 ' + gap + ' 小时' : '')
     : '没有可比较的完整周'
-  const dailyText = peak ? day(peak) + ' 人均日班工时最高，达到 ' + peak.hours.toFixed(2) + ' 小时' : '本期没有日班工时记录'
-  const scopeText = '12 月 7 日至 13 日为唯一完整周，按 ' + x.weeks + ' 个有效人周统计。下班时间按 ' + x.punches + ' 次有效打卡加权。'
+  const dailyText = peak
+    ? day(peak) + ' 人均日班工时最高，达到 ' + peak.hours.toFixed(2) + ' 小时'
+    : '本期没有日班工时记录'
+  const scopeText =
+    '12 月 7 日至 13 日为唯一完整周，按 ' +
+    x.weeks +
+    ' 个有效人周统计。下班时间按 ' +
+    x.punches +
+    ' 次有效打卡加权。'
   const summaries = [
     [
       current + '在册 ' + x.count + ' 人，当前在岗 ' + (x.status['在岗'] ?? 0) + ' 人',
@@ -114,10 +145,22 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
     ],
     [
       current + '在册 ' + x.count + ' 人',
-      '硕士及以上 ' + x.masters + ' 人，占 ' + ((x.masters * 100) / x.count).toFixed(1) + '%。平均年龄 ' + val(x.age, ' 岁') + '。',
+      '硕士及以上 ' +
+        x.masters +
+        ' 人，占 ' +
+        ((x.masters * 100) / x.count).toFixed(1) +
+        '%。平均年龄 ' +
+        val(x.age, ' 岁') +
+        '。',
     ],
-    ['本年新入职且当前在册 ' + x.hired + ' 人，已轮岗 ' + x.transfers + ' 人', '未来三年预计退休 ' + val(x.retire, ' 人') + '。未打卡不等于缺勤。'],
-    ['有资格登记 ' + x.qualified + ' 人，360 测评覆盖 ' + x.reviews + ' 人', '共 ' + x.certificates + ' 条资格登记。记录数量与实际持证人数分开统计。'],
+    [
+      '本年新入职且当前在册 ' + x.hired + ' 人，已轮岗 ' + x.transfers + ' 人',
+      '未来三年预计退休 ' + val(x.retire, ' 人') + '。未打卡不等于缺勤。',
+    ],
+    [
+      '有资格登记 ' + x.qualified + ' 人，360 测评覆盖 ' + x.reviews + ' 人',
+      '共 ' + x.certificates + ' 条资格登记。记录数量与实际持证人数分开统计。',
+    ],
     [
       v.cross || v.detail === 'weekly' ? crossText : dailyText,
       v.cross || v.detail === 'weekly'
@@ -167,8 +210,109 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
               ['结合人员配置比较工时', 'cross'],
               ['把每日工时按星期排列', 'heat'],
             ]
-  const title = question && msg ? msg : info[0]
+  const [views, updateViews] = useState<Partial<Record<Id, View>>>({})
+  const [active, selectCard] = useState<Id>()
+  const [busy, waiting] = useState(false)
+  const [model, byModel] = useState(false)
+  const request = useRef<AbortController>()
+  useEffect(() => () => request.current?.abort(), [])
+  const target =
+    active ?? (tab === 4 && v.cross ? 'compare' : undefined) ?? ids.find((id) => fields[id].tab === tab)
+  const getView = (id: Id): View => {
+    const base = { mode: fields[id].modes[0] }
+    if (board) return base
+    if (id === 'hours') return { mode: v.cards?.hours ?? v.chart }
+    if (id === 'start' || id === 'end') return { mode: v.cards?.[id] ?? 'line' }
+    if (id === 'compare') return { mode: v.cards?.compare ?? 'table', sorted: v.cards?.sorted }
+    return views[id] ?? base
+  }
+  const [subject, remember] = useState('')
+  const answer = active && question && !busy ? answerFor(x, active, subject || question) : undefined
+  const feedback = (id: Id) =>
+    !board &&
+    active === id &&
+    answer && (
+      <div className="wk-insight">
+        <strong>{answer[0]}</strong>
+        <p>{answer[1]}</p>
+      </div>
+    )
+  const title = busy ? '正在理解画布请求…' : (answer?.[0] ?? (question && msg ? msg : info[0]))
+  const controls = (id: Id) => !board && tab !== 0 && <CardControls {...{ id, drive, mode: getView(id).mode }} />
+  const cards = (i: number) => ids.filter((id) => fields[id].tab === i)
+  const questions: string[][] = [
+    [
+      '组织概况如何？',
+      '硕士及以上有多少人？',
+      '目前有多少人在岗？',
+      '多少人登记了专业资格？',
+      '上下班时间有什么变化？',
+    ],
+    ['硕士及以上有多少人？', '学历结构换成环形图', '哪个年龄段人数最多？', '年龄结构按人数排序'],
+    ['目前有多少人在岗？', '人员状态换成环形图', '本年有多少人轮岗？', '查看人员变动明细'],
+    ['多少人登记了专业资格？', '360 测评覆盖多少人？', '查看任务和研究文稿'],
+  ]
+  function drive(
+    { id, op }: Plan,
+    q = op === 'read' ? '解读' + fields[id].title : fields[id].title + ' · ' + labels[op],
+    ai = false,
+  ) {
+    request.current?.abort()
+    waiting(false)
+    const f = fields[id]
+    if (!legal(id, op) || (op === 'ring' && displayRows(x, id).reduce((a, r) => a + (r[1] ?? 0), 0) !== x.count)) {
+      notify(f.title + '不支持这种展示，可查看' + f.modes.map((m) => labels[m]).join('、'))
+      return
+    }
+    const prev = getView(id)
+    const mode = op === 'read' || op === 'sort' ? prev.mode : op === 'reset' ? f.modes[0] : op
+    const sorted = op === 'sort' || (op !== 'reset' && prev.sorted)
+    hide()
+    if (id === 'start' || id === 'end' || id === 'compare' || id === 'hours') {
+      const action: Action =
+        id === 'compare'
+          ? v.cross
+            ? 'cross'
+            : 'weekly'
+          : id === 'hours'
+            ? op === 'read'
+              ? 'peak'
+              : mode === 'heat'
+                ? 'heat'
+                : 'line'
+            : id
+      const next = change(v, action)
+      const extra = { ...v.cards }
+      if (id === 'compare') {
+        extra.compare = mode === 'bar' ? 'bar' : 'table'
+        extra.sorted = sorted
+      } else extra[id] = mode === 'table' ? 'table' : undefined
+      set({ ...next, cards: extra })
+    } else updateViews((old) => ({ ...old, [id]: { mode, sorted } }))
+    if (tab !== 5) view(f.tab)
+    remember(
+      active === id &&
+        subject &&
+        !/最多|最少|最高|最低|最晚|最早|最短|最长|博士|本科|专科|硕士|硕博|轮岗|晋升|入职|退休|测评|资格|在岗|休假|出差|未打卡|星期[一二三四五六日]|周[一二三四五六日]/.test(
+          q,
+        )
+        ? subject
+        : q,
+    )
+    selectCard(id)
+    setRail(true)
+    say(q)
+    byModel(ai)
+    requestAnimationFrame(() =>
+      main.current?.querySelector('[data-card="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }
   function hide() {
+    request.current?.abort()
+    waiting(false)
+    selectCard(undefined)
+    remember('')
+    byModel(false)
     popup('')
     notify('')
     say('')
@@ -182,8 +326,15 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
     main.current?.scrollTo(0, 0)
   }
   function run(act: Action, q = '', preset?: Layout) {
+    if (!preset && ['peak', 'start', 'end', 'earliest', 'heat', 'line'].includes(act)) {
+      const id = act === 'start' ? 'start' : act === 'end' || act === 'earliest' ? 'end' : 'hours'
+      const op = act === 'heat' || act === 'line' ? act : act === 'start' || act === 'end' ? 'line' : 'read'
+      return drive({ id, op }, q || undefined)
+    }
     hide()
     const next = preset ?? change(v, act)
+    if (act === 'both' && next.cards) next.cards = { ...next.cards, start: undefined, end: undefined }
+    if (act === 'cross' || act === 'weekly') selectCard('compare')
     if (['save', 'saveReset'].includes(act)) {
       try {
         save(storeTopic(access(x), v))
@@ -201,10 +352,8 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
       set(topics[0])
     } else set(next)
     if (act === 'scope') notify(scopeText)
-    if (act === 'earliest') notify(earliest ? day(earliest) + ' 下班最早，平均 ' + time(earliest.end) : '暂无有效下班记录')
-    if (act === 'endRead' || act === 'end' || act === 'both' || act === 'start')
+    if (act === 'both' || act === 'endRead')
       notify('按日班打卡汇总，缺卡不补零。平均下班时间为 ' + val(x.end) + '。')
-    if (act === 'heat') notify('已按星期排列每日人均工时，色阶对应工时。')
     if (act === 'reset') notify('已恢复默认画布')
     expand(act === 'log')
     view(4)
@@ -215,41 +364,73 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
       if (!root) return
       root.scrollTop = 0
       const dest =
-        act === 'log'
-          ? '.wk-log'
-          : act === 'end' || act === 'earliest' || act === 'endRead'
-            ? '[data-visual=end]'
-            : act === 'start' || act === 'both'
-              ? '[data-visual=start]'
-              : act === 'peak'
-                ? '.hw-compare'
-                : act === 'heat'
-                  ? '.hw-heat'
-                  : act === 'weekly'
-                    ? '.wk-cross'
-                    : ''
+        act === 'log' ? '.wk-log' : act === 'both' ? '[data-visual=start]' : act === 'weekly' ? '.wk-cross' : ''
       if (dest) root.querySelector(dest)?.scrollIntoView({ block: 'nearest' })
     })
   }
-  function ask() {
-    const q = draft.trim()
+  async function ask(value = draft) {
+    const q = value.trim().replace(/\s+/g, '')
     if (!q) return
-    if (/去年|上个月|工资|薪酬|绩效|周三|星期三|周二|星期二/.test(q)) {
-      notify('当前范围只支持本期组织画像')
-      return
-    }
-    const k = intent(q)
-    if (k && (/工时|打卡|下班|上班|热力|作息/.test(q) || ready)) {
-      run(k, q)
-    } else if (/年龄|学历|结构|在册|硕士/.test(q)) goto(1, q)
-    else if (/在岗|轮岗|退休|配置|出差/.test(q)) goto(2, q)
-    else if (/资[格质]|测评|能力/.test(q)) goto(3, q)
-    else if (/概览|概况|总结/.test(q)) goto(0, q)
-    else {
-      notify('请按当前组织的画像维度提问')
-      return
-    }
+    request.current?.abort()
+    waiting(false)
+    if (busy) say('')
     edit('')
+    const unsupported = () => notify('请按当前组织和数据期间提问，可从左侧选择常用问题。')
+    if (blocked(q)) return unsupported()
+    if (q.includes('在册') && !/年龄|学历|入职/.test(q)) return goto(1, q)
+    if (/出差次数|休假天数/.test(q)) {
+      goto(4, q)
+      notify('年内已完成出差 ' + val(x.trips, ' 次') + '，人均休假 ' + val(x.leave, ' 天'))
+      return
+    }
+    if (/概览|概况/.test(q)) return goto(0, q)
+    const k = intent(q)
+    if (
+      k &&
+      (/交叉分析|结合.*工时|人数.*工时|上下班|作息|专题|口径|回到每日|每日明细|添加分析/.test(q) ||
+        (ready && /保存|恢复默认/.test(q)))
+    )
+      return run(k, q)
+    const direct = parse(q, target)
+    const words = safeWords(q)
+    const needsModel =
+      /甜甜圈|受教育程度|文凭|岁数|出勤情况|离开办公室|到办公室|圆形占比|横着排|用长条|逐行列出|一行一个|排行|高低顺序|画条线|走势|颜色深浅|矩阵/.test(
+        q,
+      )
+    if (!needsModel && direct) return drive(direct, q)
+    if (!needsModel && k && (/工时|打卡|下班|上班|热力|作息/.test(q) || ready)) return run(k, q)
+    if (!needsModel) {
+      const index = [/总结/, /结构|在册/, /人员配置/, /组织能力/].findIndex((r) => r.test(q))
+      return index < 0 ? unsupported() : goto(index, q)
+    }
+    const controller = new AbortController()
+    request.current = controller
+    waiting(true)
+    say(q)
+    byModel(false)
+    notify('')
+    selectCard(target)
+    try {
+      const result = await fetch('api/zx-hr-profile/v1', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ current: target ?? null, words }),
+        signal: controller.signal,
+      })
+      const alias = localAlias(q, target)
+      const plan = result.ok ? modelPlan(await result.text()) : result.status === 409 ? alias : undefined
+      if (!controller.signal.aborted && plan && (!alias || alias.id === plan.id)) {
+        return drive(plan, q, result.ok)
+      }
+    } catch {
+    } finally {
+      if (!controller.signal.aborted) waiting(false)
+    }
+    if (!controller.signal.aborted) {
+      say('')
+      notify('智询暂未识别，请检查默认模型或直接使用图表按钮。')
+    }
   }
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
@@ -310,75 +491,91 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
       />
     )
   const comparison = (
-    <section className="wk-cross">
+    <section
+      className="wk-cross"
+      data-card="compare"
+      data-mode={getView('compare').mode}
+      data-current={active === 'compare'}
+    >
       <header>
         <I k="compare" />
         <h3>{a === undefined ? '一级单位' : '统计部门'}人数与工时</h3>
         <span>12 月 7 日至 13 日</span>
+        {controls('compare')}
       </header>
-      <div className="wk-scroll">
-        <table>
-          <thead>
-            <tr>
-              {['组织', '在册人数', '有效人周', '人均周工时', '平均下班'].map((s) => (
-                <th key={s}>{s}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((g, i) => (
-              <tr key={i}>
-                <td>
-                  <button disabled={!g.label} onClick={() => go(a === undefined ? [i] : [a, i])}>
-                    {g.label ?? '未登记'}
-                  </button>
-                </td>
-                <td>{g.count}</td>
-                <td>{g.weeks}</td>
-                <td>{val(g.hours, ' 小时')}</td>
-                <td>{val(g.end)}</td>
+      {feedback('compare')}
+      {getView('compare').mode === 'bar' ? (
+        <Values x={x} id="compare" view={getView('compare')} />
+      ) : (
+        <div className="wk-scroll">
+          <table>
+            <thead>
+              <tr>
+                {['组织', '在册人数', '有效人周', '人均周工时', '平均下班'].map((s) => (
+                  <th key={s}>{s}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {groups
+                .map((g, i) => ({ g, i }))
+                .sort((l, r) => (getView('compare').sorted ? (r.g.hours ?? -1) - (l.g.hours ?? -1) : 0))
+                .map(({ g, i }) => (
+                  <tr key={i}>
+                    <td>
+                      <button disabled={!g.label} onClick={() => go(a === undefined ? [i] : [a, i])}>
+                        {g.label ?? '未登记'}
+                      </button>
+                    </td>
+                    <td>{g.count}</td>
+                    <td>{g.weeks}</td>
+                    <td>{val(g.hours, ' 小时')}</td>
+                    <td>{val(g.end)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
   function plot(field: 'hours' | 'start' | 'end') {
     const hours = field === 'hours',
       caption = hours ? '每日人均工时' : field === 'end' ? '每日平均下班时间' : '每日平均上班时间'
     return (
-      <section className="hw-chart" key={field}>
+      <section
+        className="hw-chart"
+        key={field}
+        data-card={field}
+        data-current={active === field}
+        data-mode={getView(field).mode}
+      >
         <header>
           <I k="graph" />
           <h3>{caption}</h3>
-          {!board && hours && (
-            <button
-              className="hw-read"
-              aria-label="每日人均工时 AI 解读"
-              onClick={() => run(v.detail === 'peak' ? 'summary' : 'peak', '解读每日人均工时')}
-            >
-              <I k="ai" />
-              AI 解读
-              <I k="arrow" />
-            </button>
-          )}
+          {controls(field)}
           {!hours && (
             <button className="hw-read" onClick={() => run(field === 'end' ? 'removeEnd' : 'removeStart')}>
               移除
             </button>
           )}
         </header>
-        <Trend
-          days={days}
-          field={field}
-          heat={!board && hours && v.chart === 'heat'}
-          selected={picked}
-          select={(d) => pick(d === picked ? undefined : d)}
-        />
+        {!(hours && v.detail === 'peak' && peak) && feedback(field)}
+        {getView(field).mode === 'table' ? (
+          <SeriesTable x={x} id={field} />
+        ) : (
+          <Trend
+            days={days}
+            field={field}
+            heat={!board && hours && v.chart === 'heat'}
+            selected={picked}
+            select={(d) => pick(d === picked ? undefined : d)}
+          />
+        )}
         {picked && (
           <div className="wk-pad hw-day">
-            {day(picked)}　{picked.n} 人　{picked.hours} 小时　上班 {time(picked.start)}（{picked.ins} 次）　下班 {time(picked.end)}（{picked.outs} 次）
+            {day(picked)}　{picked.n} 人　{picked.hours} 小时　上班 {time(picked.start)}（{picked.ins} 次）　下班{' '}
+            {time(picked.end)}（{picked.outs} 次）
           </div>
         )}
       </section>
@@ -392,11 +589,11 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
         <>
           {metrics(4)}
           {plot('hours')}
-          {!board && v.detail === 'peak' && peak && (
+          {!board && v.detail === 'peak' && peak && (!active || active === 'hours') && (
             <section className="hw-compare">
               <div>
-                <strong>{dailyText}</strong>
-                <p>{summaries[4][1]} 建议核对当天排班和出勤人数。</p>
+                <strong>{answer?.[0] ?? dailyText}</strong>
+                <p>{answer?.[1] ?? summaries[4][1]} 建议核对当天排班和出勤人数。</p>
               </div>
             </section>
           )}
@@ -432,17 +629,21 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
       )}
     </>
   )
-  const details = (i: number) =>
-    i === 1 ? (
-      <div className="wk-grid">
-        <Rows title="年龄结构" values={x.ages} />
-        <Rows title="学历结构" values={x.education} />
-      </div>
-    ) : i === 2 ? (
-      <Rows title="人员变动" values={{ 本年新入职: x.hired, 年内已轮岗: x.transfers, 年内晋升: x.promotions, 未来三年预计退休: x.retire }} />
-    ) : (
-      <Rows title="登记与测评人数" values={{ 资格登记: x.qualified, '360 测评': x.reviews }} />
-    )
+  const details = (i: number) => (
+    <div className="wk-grid">
+      {cards(i).map((id) => (
+        <section key={id} data-card={id} data-mode={getView(id).mode} data-current={active === id}>
+          <header>
+            <I k={id === 'education' ? 'degree' : id === 'status' ? 'people' : 'chart'} />
+            <h3>{fields[id].title}</h3>
+            {controls(id)}
+          </header>
+          {feedback(id)}
+          <Values x={x} id={id} view={getView(id)} />
+        </section>
+      ))}
+    </div>
+  )
   const tool = (text: string, icon: string, fn: () => void, active = false) => (
     <button key={text} className={'rb-big hw-tool' + (active ? ' active' : '')} onClick={fn}>
       <span className="rb-big-icon">
@@ -480,19 +681,49 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
           <nav className="ribbon-body">
             <div className="ribbon-group">
               <div className="ribbon-group-items">
-                <button className={'rb-big ai-entry' + (rail ? ' active' : '')} aria-expanded={rail} onClick={() => setRail(!rail)}>
+                <button
+                  className={'rb-big ai-entry' + (rail ? ' active' : '')}
+                  aria-expanded={rail}
+                  onClick={() => setRail(!rail)}
+                >
                   <span className="rb-big-icon">
                     <img src={brand} width={24} alt="" />
                   </span>
                   智询
                 </button>
-                {ready
-                  ? buttons.map(([t, icon, k]) =>
-                      tool(t, icon, () => (k === 'chart' || k === 'add' ? toggle(k) : run(k, t)), menu === k || (k === 'cross' && v.cross)),
-                    )
-                  : ['AI 总结', 'AI 结构分析', 'AI 人员盘点', 'AI 能力分析', 'AI 工时对比'].map((t, i) =>
-                      tool(t, ['report', 'tree', 'user', 'sparkle', 'compare'][i], () => (i === 4 ? run('weekly', t) : goto(i, t))),
+                {ready ? (
+                  buttons.map(([t, icon, k]) =>
+                    tool(
+                      t,
+                      icon,
+                      () => (k === 'chart' || k === 'add' ? toggle(k) : run(k, t)),
+                      menu === k || (k === 'cross' && v.cross),
+                    ),
+                  )
+                ) : tab > 0 && tab < 4 ? (
+                  <>
+                    {tool('AI 总结', 'report', () => goto(tab, '总结' + tabs[tab]))}
+                    {cards(tab).map((id) =>
+                      tool('AI ' + fields[id].title, 'spark', () => drive({ id, op: 'read' }), active === id),
                     )}
+                    {target &&
+                      fields[target].modes.map((op) =>
+                        tool(
+                          labels[op],
+                          op === 'table' ? 'table' : op === 'bar' ? 'chart' : 'heat',
+                          () => drive({ id: target, op }),
+                          getView(target).mode === op,
+                        ),
+                      )}
+                    {target && tool('恢复默认', 'restore', () => drive({ id: target, op: 'reset' }))}
+                  </>
+                ) : (
+                  ['AI 总结', 'AI 结构分析', 'AI 人员盘点', 'AI 能力分析', 'AI 工时对比'].map((t, i) =>
+                    tool(t, ['report', 'tree', 'user', 'sparkle', 'compare'][i], () =>
+                      i === 0 ? goto(0, t) : drive({ id: i === 4 ? 'compare' : cards(i)[0], op: 'read' }, t),
+                    ),
+                  )
+                )}
               </div>
             </div>
           </nav>
@@ -528,10 +759,11 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
                   <p>{question}</p>
                   <b>
                     <img src={brand} width={23} alt="" />
-                    智询
+                    智询{model ? ' · 模型理解' : ''}
+                    {active ? ' · ' + fields[active].title : ''}
                   </b>
                   <strong>{title}</strong>
-                  <p>{info[1]}</p>
+                  <p>{busy ? null : (answer?.[1] ?? info[1])}</p>
                   <h4>继续追问</h4>
                 </div>
               ) : (
@@ -544,11 +776,29 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
                         {q}
                       </button>
                     ))
-                  : ['组织概况如何？', '硕士及以上有多少人？', '目前有多少人在岗？', '多少人登记了专业资格？', '上下班时间有什么变化？'].map((q, i) => (
-                      <button key={q} onClick={() => (i === 4 ? run('both', q) : goto(i, q))}>
-                        {q}
+                  : questions[focus]
+                      .filter((q) => !active || parse(q)?.id !== active || parse(q)?.op === 'read')
+                      .map((q) => (
+                        <button key={q} onClick={() => ask(q)}>
+                          {q}
+                        </button>
+                      ))}
+                {active && !busy && (
+                  <>
+                    {fields[active].modes
+                      .filter((op) => op !== getView(active).mode)
+                      .map((op) => (
+                        <button key={op} onClick={() => drive({ id: active, op })}>
+                          换成{labels[op]}
+                        </button>
+                      ))}
+                    {legal(active, 'sort') && !getView(active).sorted && (
+                      <button onClick={() => drive({ id: active, op: 'sort' })}>
+                        按{active === 'compare' ? '工时' : '人数'}降序
                       </button>
-                    ))}
+                    )}
+                  </>
+                )}
               </div>
             </div>
             <form
@@ -560,7 +810,7 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
             >
               <textarea
                 aria-label="输入画像问题"
-                placeholder={'询问' + tabs[tab] + '相关问题'}
+                placeholder={'询问' + (target ? fields[target].title : tabs[tab]) + '相关问题'}
                 rows={2}
                 maxLength={240}
                 value={draft}
@@ -680,7 +930,12 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
                           <h3>{tabs[i]}</h3> ›
                         </button>
                         {!board && (
-                          <button className="hw-read" onClick={() => goto(i, '解读' + tabs[i])}>
+                          <button
+                            className="hw-read"
+                            onClick={() =>
+                              drive({ id: cards(i)[0], op: 'read' }, '解读' + fields[cards(i)[0]].title)
+                            }
+                          >
                             <I k="ai" />
                             AI 解读
                           </button>
@@ -691,7 +946,7 @@ function Canvas({ x, tab, view, go, board, setBoard, rail, setRail, back, reload
                       ) : i === 2 ? (
                         <Rows title="人员状态" values={x.status} />
                       ) : i === 3 ? (
-                        details(3)
+                        <Rows title="登记与测评人数" values={{ 资格登记: x.qualified, '360 测评': x.reviews }} />
                       ) : (
                         plot('hours')
                       )}

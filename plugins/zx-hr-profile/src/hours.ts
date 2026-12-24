@@ -122,7 +122,9 @@ export function intent(text: string): Action | undefined {
   if (/不要|取消保存|不保存|删除|薪酬|工资|绩效|上个月|去年|近八周/.test(q)) return
   return requests.find(([r]) => r.test(q))?.[1]
 }
+type CardModes = { hours?: 'table'; start?: 'table'; end?: 'table'; compare?: 'bar' | 'table'; sorted?: boolean }
 export type Layout = {
+  cards?: CardModes
   chart: 'line' | 'heat'
   end: boolean
   start: boolean
@@ -177,7 +179,16 @@ function sanitize(value: unknown): Layout | null {
     !['peak', 'wed', 'weekly', 'endRead', 'none'].includes(detail)
   )
     return null
-  return { chart, end, start, cross, detail }
+  const result: Layout = { chart, end, start, cross, detail }
+  const c = (value as Layout).cards
+  if (c && typeof c === 'object') {
+    const modes: CardModes = {}
+    for (const id of ['start', 'end', 'hours'] as const) if (c[id] === 'table') modes[id] = 'table'
+    if (c.compare === 'bar' || c.compare === 'table') modes.compare = c.compare
+    if (c.sorted === true) modes.sorted = true
+    result.cards = modes
+  }
+  return result
 }
 export function readTopics(storage: Shelf): Layout[] {
   const raw = storage.getItem(topicsKey)
@@ -202,7 +213,12 @@ export function topicName(v: Layout) {
 export function storeTopic(storage: Shelf, view: Layout) {
   const entry = sanitize(view)
   if (!entry) throw Error('无法保存该视图')
-  const items = [entry, ...readTopics(storage).filter((v) => topicName(v) !== topicName(entry))]
+  const items = [
+    entry,
+    ...readTopics(storage).filter(
+      (v) => topicName(v) !== topicName(entry) || JSON.stringify(v.cards) !== JSON.stringify(entry.cards),
+    ),
+  ]
   storage.setItem(topicsKey, JSON.stringify(items))
   return items
 }
