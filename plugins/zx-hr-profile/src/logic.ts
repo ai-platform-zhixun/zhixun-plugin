@@ -1,3 +1,4 @@
+import { specTitle } from './explore.ts'
 import { catalog, groups, standard, tabs, styles, restore, type Key, type Plan, type Kind } from './studio.ts'
 import { insight, fmt, peers, mode, currentGrid, type Data } from './analysis.ts'
 export const kindOf = (x: Data): Kind => (x.person ? 'person' : 'org')
@@ -144,6 +145,7 @@ export function read(key: string, k: Kind): Saved[] {
   }
 }
 export function describe(p: Plan) {
+  if (p.queries?.length) return specTitle(p.queries[0]) + ' · ' + p.queries.length + ' 张分析图'
   return (
     (p.topic ? '专题 · ' : '') +
     p.order

@@ -3,6 +3,7 @@ import type { Selection, Result } from './generation'
 import { catalog, styles, standard } from './studio'
 import { insight, type Data } from './analysis'
 import { evidence } from './evidence'
+import { specTitle } from './explore'
 import { I } from './Charts'
 const id = (m: Selection) => JSON.stringify([m.provider, m.model])
 function useDirectory() {
@@ -87,12 +88,14 @@ export function Generated({
   label,
   apply,
   applied,
+  summaryOnly,
   x,
 }: {
   x: Data
   result: Result
   label: string
   apply: () => void
+  summaryOnly?: boolean
   applied: boolean
 }) {
   return (
@@ -139,12 +142,14 @@ export function Generated({
         <details>
           <summary>查看依据 · {result.sources.length} 项</summary>
           <p>问题要点　{result.terms.join('、')}</p>
-          {result.sources.map((k) => (
-            <p key={k}>
-              <b>{catalog[k].title}　</b>
-              {insight(x, k, standard(x.person ? 'person' : 'org', catalog[k].tab))[0]}　{catalog[k].basis}
-            </p>
-          ))}
+          {result.queries
+            ? result.queries.map((spec, i) => <p key={i}>{specTitle(spec)} · 图下可展开数据明细</p>)
+            : result.sources.map((k) => (
+                <p key={k}>
+                  <b>{catalog[k].title}　</b>
+                  {insight(x, k, standard(x.person ? 'person' : 'org', catalog[k].tab))[0]}　{catalog[k].basis}
+                </p>
+              ))}
           <p>
             分析方法　
             {result.skills
@@ -154,14 +159,17 @@ export function Generated({
               .join('、')}
           </p>
         </details>
-        <button disabled={applied} onClick={apply}>
-          {applied ? '已应用到画布' : '应用到画布'}
-        </button>
-        {result.cards.map((c) => (
-          <span key={c.id}>
-            {catalog[c.id].title} · {styles[c.mode]}
-          </span>
-        ))}
+        {!summaryOnly && (
+          <button disabled={applied} onClick={apply}>
+            {applied ? '已应用到画布' : '应用到画布'}
+          </button>
+        )}
+        {!summaryOnly &&
+          result.cards.map((c) => (
+            <span key={c.id}>
+              {catalog[c.id].title} · {styles[c.mode]}
+            </span>
+          ))}
       </div>
     </div>
   )

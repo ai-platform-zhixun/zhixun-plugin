@@ -56,7 +56,9 @@ export function apply(ctx: Context) {
             const code = e instanceof Error ? e.message : ''
             return json(
               {
-                error: ['scope', 'model', 'numbers', 'terms', 'plan', 'incomplete', 'format'].includes(code)
+                error: ['insufficient', 'scope', 'model', 'numbers', 'terms', 'plan', 'incomplete', 'format'].includes(
+                  code,
+                )
                   ? code
                   : 'unavailable',
               },

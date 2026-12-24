@@ -185,3 +185,35 @@ test('employee overview checks each generated observation against its selected s
   await assert.rejects(run({ ...data, development: { text: '需要核实', id: 'duty' } }), /format/)
   await assert.rejects(run({ ...data, strength: { text: '登记 89765 次', id: 'results' } }), /numbers/)
 })
+
+test('hours questions use a model-selected calculation and send its result for interpretation', async () => {
+  const calls = []
+  const input = { ...task, tab: 4, focus: ['hours'], question: '张某：按日工时较上一记录日增量最大的前3天，用条形图' }
+  const data = {
+    ...(await query()),
+    units: [],
+    days: [
+      { date: '2026-12-07', n: 3, hours: 6 },
+      { date: '2026-12-08', n: 4, hours: 8.37 },
+    ],
+  }
+  const spec = { by: 'day', metric: 'hours', calc: 'delta', order: 'desc', limit: 3, chart: 'bar' }
+  const output = await generate(
+    host(calls, [{ queries: [spec] }, { ...answer, analysis: '增加 2.37 小时', sources: ['hours'] }]),
+    input,
+    new AbortController().signal,
+    async () => data,
+  )
+  assert.deepEqual(output.queries, [spec])
+  assert.match(JSON.stringify(calls[0]), /前3/)
+  assert.match(JSON.stringify(calls[1]), /2.37/)
+  assert.doesNotMatch(JSON.stringify(calls), /张某/)
+  await assert.rejects(
+    generate(
+      host([], [{ queries: [{ ...spec, by: 'member', calc: 'value' }] }]),
+      input,
+      new AbortController().signal,
+      async () => data,
+    ),
+  )
+})

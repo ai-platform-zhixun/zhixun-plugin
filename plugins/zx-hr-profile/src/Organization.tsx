@@ -1,3 +1,5 @@
+import { QueryView } from './QueryView'
+import { charts, validSpec, compute, type Spec } from './explore'
 import { useState, useEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
@@ -96,7 +98,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const structure = !emp && tab === 1 && !p.topic
   const department = !emp && scope.path.length === 2
   const inHours = hours && !p.topic
-  const roster = useRoster(x, department && (structure || inHours))
+  const workTab = emp ? tab === 5 : hours
+  const roster = useRoster(x, department && (structure || hours))
   const [workView, present] = useState<WorkView>('all')
   const load = workload(roster.list ?? [])
   const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(3)) + ' 小时'
@@ -202,6 +205,24 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   useEffect(() => {
     clear()
   }, [selected?.provider, selected?.model])
+  const autoTimer = useRef<ReturnType<typeof setTimeout>>()
+  const summarized = useRef(new Map<string, Result>())
+  useEffect(() => {
+    if (board || !selected || !workTab || p.topic || p.queries?.length || !x.days.length) return
+    const key = [storage, x.date, tab, selected.provider, selected.model].join('/')
+    const cached = summarized.current.get(key)
+    if (cached) {
+      renderResult(cached)
+      say('AI 总结')
+      answer([cached.title, cached.analysis])
+      return
+    }
+    autoTimer.current = setTimeout(() => {
+      void generate('AI 总结', workSources(), [], key)
+    }, 800)
+    return () => clearTimeout(autoTimer.current)
+    // Polling replaces the snapshot object every minute without changing its immutable edition.
+  }, [workTab, board, tab, selected?.provider, selected?.model, storage, x.date])
   const draftReport = generated
     ? [
         generated.title,
@@ -218,7 +239,32 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           selected?.label,
       ]
     : analysis
+  const previews = applied ? [] : (generated?.queries ?? [])
+  const bound = p.queries ?? []
+  function changeQuery(i: number, preview: boolean, v?: Spec) {
+    const items = [...(preview ? previews : bound)]
+    if (v) items[i] = v
+    else items.splice(i, 1)
+    if (preview && generated) {
+      if (items.length) renderResult({ ...generated, queries: items })
+      else clear()
+    } else {
+      clear()
+      update({ ...p, queries: items })
+    }
+  }
   function usePlan(result: Result) {
+    if (result.queries?.length) {
+      if (bound.length + result.queries.length > 6) return notify('已达到六张分析图，请先移除不需要的图')
+      try {
+        for (const spec of result.queries) compute(x, spec, roster.list)
+      } catch {
+        return notify('当前范围的有效记录不足，无法应用')
+      }
+      update({ ...p, queries: [...result.queries, ...bound] })
+      applyDone(true)
+      return
+    }
     const next: Plan = { ...standard(kind, tab), topic: true, order: result.cards.map((c) => c.id) }
     for (const c of result.cards) {
       if (c.mode === 'ring' && currentGrid(x, c.id, next).rows.reduce((s, r) => s + Number(r[1]), 0) !== x.count)
@@ -232,14 +278,21 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     main.current?.scrollTo(0, 0)
   }
   const retryFocus = useRef<Key[]>([])
-  async function generate(text: string, ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order)) {
+  const retryPrior = useRef<Spec[]>([])
+  async function generate(
+    text: string,
+    ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order),
+    prior = workTab ? (previews.length ? previews : bound) : [],
+    automatic = '',
+  ) {
+    retryPrior.current = prior
     retryFocus.current = ids
     stop()
-    show(true)
+    if (!automatic) show(true)
     say(text)
     focus(undefined)
     answer(undefined)
-    main.current?.scrollTo(0, 0)
+    if (!automatic) main.current?.scrollTo(0, 0)
     if (!selected) {
       answer([
         directory?.length ? '请在输入框下方选择模型' : '暂无可用模型，请检查桌面模型设置',
@@ -265,6 +318,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           tab,
           focus: ids,
           question: text,
+          ...(prior.length ? { prior } : {}),
         }),
       })
       const v = await r.json()
@@ -275,6 +329,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           model: '当前模型不可用，请刷新模型目录',
           plan: '模型选择了不可用的图表',
           format: '模型返回的分析或引用不完整',
+          insufficient: '当前范围没有足够的可比记录，请调整指标或分组',
           numbers: '模型回答中有数字无法从数据核对',
           incomplete: '模型提前停止',
           scope: '数据范围发生变化，请刷新画像',
@@ -287,6 +342,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         return
       }
       const result: Result = v
+      if (automatic) summarized.current.set(automatic, result)
       renderResult(result)
       answer([result.title, result.analysis + '\n\n' + result.advice])
       if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
@@ -301,6 +357,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     }
   }
   function stop() {
+    clearTimeout(autoTimer.current)
     cancel.current?.abort()
     waiting(false)
     renderResult(undefined)
@@ -376,6 +433,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   }
   function record(method = false) {
     const items = [{ plan: p, date: Date.now(), method, star: method }, ...saved].slice(0, 24)
+    if (previews.length) return notify('请先将分析结果应用到画布')
     if (save(items)) {
       popup('')
       notify(method ? '已保存分析方法' : '已保存到我的专题')
@@ -496,13 +554,36 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     )
   }
   function runAction(a: Action) {
+    if (selected && workTab) {
+      const prompt =
+        a.id === 'compare'
+          ? '按下属组织比较人均周工时与中位数之差，按降序画条形图'
+          : a.id === 'start'
+            ? '按星期分别对比上班和下班时间，用热力图'
+            : a.id === 'hours'
+              ? '每日工时较前一个记录日的变化，用折线图'
+              : a.id === 'duty'
+                ? a.part === 3
+                  ? '按日显示下班时间变化，用折线图'
+                  : '按星期看平均工时，用热力图'
+                : '分析出差与休假'
+      return void generate(prompt, [a.id])
+    }
     if (selected) return void generate(a.label + ' · ' + catalog[a.id].title, [a.id])
     if (a.id === 'start') clocks(a.label)
     else route(a.id, a.label, a.mode, { part: a.part })
     setView(a.label)
   }
+  function workSources(): Key[] {
+    return emp
+      ? ['duty', 'trip']
+      : department
+        ? ['weekly', 'hours', 'start', 'end', 'travel']
+        : ['weekly', 'hours', 'start', 'end', 'compare']
+  }
   function toolAction(t: string) {
     stop()
+    if (selected && workTab && t === 'AI 总结') return void generate(t, workSources())
     if (selected) return void generate(t)
     if (t === 'AI 建议' && inHours && department && !active && !area) return feedback(t, [loadNote, limit])
     if (t === 'AI 总结') {
@@ -541,6 +622,21 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     const text = value.trim().replace(/\s+/g, '')
     if (!text) return
     if (value === draft) edit('')
+    const series = previews.length ? previews : bound
+    const swap = text.match(
+      /^(?:(?:把)?(?:这张图|上图|刚才的图))?(?:再)?(?:换成|改成|切换到|改为)(条形图|柱状图|热力图|折线图|表格)[。！]?$/,
+    )
+    if (workTab && series.length && !active && !area && swap) {
+      const chart = (Object.keys(charts) as Spec['chart'][]).find((k) => charts[k] === swap[1]) ?? 'bar'
+      const spec = { ...series[0], chart }
+      if (!validSpec(spec) || (chart === 'line' && spec.limit === 1))
+        return notify('折线图需要按时间顺序排列的多个数据点')
+      changeQuery(0, !!previews.length, spec)
+      return notify('已切换为' + charts[chart] + '，统计范围保持不变')
+    }
+    const prior = workTab ? series : []
+    if (previews.length && text === '应用到画布' && generated) return usePlan(generated)
+    if (previews.length && /^(保存|收藏)/.test(text)) return notify('请先将分析结果应用到画布')
     stop()
     if (!directory) {
       edit(text)
@@ -553,6 +649,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       /^(撤销|恢复默认|还原画布|保存|收藏|删除|移除|置顶|筛选|单列布局|双列布局|改成单列|换成|改成|切换到|把.*(?:换成|改成)|按人员看|查看.*明细|增加|追加|再加|添加|保留)/.test(
         text,
       ) || list.includes(text)
+    if (selected && workTab && (!localCommand || /^(增加|追加|再加|添加|保留)/.test(text)))
+      return generate(text, undefined, prior)
     if (selected && !localCommand) return generate(text)
     const intent = loadIntent(text)
     if (!emp && intent) return workQuestion(text, intent)
@@ -710,6 +808,19 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     if (!emp && p.order.includes('compare')) chip('按星期比较工时', () => chart('compare', 'heat'))
     chip('哪些数据还需要核查？', () => toolAction('AI 建议'))
     chip('生成分析报告', () => toolAction('AI 报告'))
+  } else if (workTab && selected) {
+    chip('哪几天工时增加最多？', () => void generate('按日工时较上一记录日增量最大的前3天，用条形图'))
+    chip('按星期对比上下班时间', () => void generate('按星期分别对比上班和下班时间，用热力图'))
+    if (!emp)
+      chip(
+        department ? '员工周工时与中位数相差多少？' : '各组织人均周工时差异有多大？',
+        () =>
+          void generate(
+            department ? '员工周工时与中位数之差，按降序画条形图' : '比较下属组织人均周工时与均值之差，用条形图',
+          ),
+      )
+    chip('每日工时与均值差多少？', () => void generate('每日工时与均值之差，用折线图'))
+    if (previews.length || bound.length) chip('换成表格')
   } else if (hours) {
     if (department) {
       chip('哪些员工周工时较长？')
@@ -730,11 +841,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     for (const id of groups(kind)[tab - 1]) chip(catalog[id].ask, () => route(id, catalog[id].ask))
   }
   const tool = (title: string, k: string, fn: () => void, on = false) => (
-    <button key={title} className={'rb-big hw-tool' + (on ? ' active' : '')} onClick={fn}>
+    <button key={title} title={title} aria-label={title} className={'hw-tool' + (on ? ' active' : '')} onClick={fn}>
       <span className="rb-big-icon">
-        <I k={k} s={22} />
+        <I k={k} s={17} />
       </span>
-      {title}
+      <span>{title.replace(/^AI /, '')}</span>
     </button>
   )
   const toggleMode = (id: Key, m: Mode) => {
@@ -800,7 +911,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       : '数据概况'
   return (
     <section data-hours="" data-wk="" className="hr-container">
-      <header className="hr-ribbon">
+      <header className="hr-ribbon qx-ribbon">
         <div className="ribbon-tabs">
           <button className="hr-back" aria-label={origin ? '返回' + origin : '返回首页'} onClick={back}>
             <I k="back" />
@@ -817,47 +928,53 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
             传统看板
             <span />
           </button>
-          <div className="hw-range">
-            <button onClick={refresh}>
-              <I k="calendar" s={17} />
-              WeKnora　{x.date}　刷新
-            </button>
-          </div>
         </div>
         {!board && (
-          <nav className="ribbon-body">
-            <div className="ribbon-group">
-              <div className="ribbon-group-items">
-                <button
-                  className={'rb-big ai-entry' + (rail ? ' active' : '')}
-                  aria-expanded={rail}
-                  onClick={() => show(!rail)}
-                >
-                  <span className="rb-big-icon">
-                    <img src={brand} width={24} alt="" />
-                  </span>
-                  智询
-                </button>
-                {tool('AI 总结', 'report', () => toolAction('AI 总结'))}
-                {inHours &&
-                  department &&
-                  tool('AI 人员工时', 'people', () =>
-                    selected
-                      ? void generate('分析人员工时差异', ['weekly', 'hours'])
-                      : workQuestion('查看人员工时', 'all'),
-                  )}
-                {tools.map((item) => tool(item.label, item.icon, () => runAction(item), view === item.label))}
-                {tool('AI 建议', 'check', () => toolAction('AI 建议'))}
-                {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
-                {tool('AI 报告', 'layers', () => toolAction('AI 报告'))}
-                {tool('调整画布', 'grid', () => toggle('actions'))}
-                {tool('保存专题', 'save', () => record())}
-
-                {tool('更多', 'dots', () => toggle('more'))}
-              </div>
-            </div>
+          <nav className="qx-tools" aria-label={list[tab] + '分析工具'}>
+            <button className={'ai-entry' + (rail ? ' active' : '')} aria-expanded={rail} onClick={() => show(!rail)}>
+              <img src={brand} width={20} alt="" />
+              智询
+            </button>
+            {tool('AI 总结', 'spark', () => toolAction('AI 总结'))}
+            {tab === list.length - 1 ? (
+              <>
+                {tool('AI 归纳', 'layers', () => toolAction('AI 归纳'))}
+                {tool('跨维度分析', 'compare', () =>
+                  selected ? void generate('跨维度综合分析') : compare('跨维度分析'),
+                )}
+                {tool('AI 报告', 'report', () => toolAction('AI 报告'))}
+              </>
+            ) : (
+              tools.map((item) =>
+                department && item.id === 'compare'
+                  ? tool('AI 人员工时', 'people', () =>
+                      selected
+                        ? void generate('员工周工时与中位数之差，按降序画条形图', ['weekly', 'hours'])
+                        : workQuestion('查看人员工时', 'all'),
+                    )
+                  : tool(item.label, item.icon, () => runAction(item), view === item.label),
+              )
+            )}
           </nav>
         )}
+        <div className="qx-utils">
+          {!board && (
+            <>
+              {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
+              {tool('保存专题', 'save', () => (previews.length ? notify('请先将分析结果应用到画布') : record()))}
+              {tool('更多', 'dots', () => toggle('more'), menu === 'more')}
+            </>
+          )}
+          <button
+            className="qx-date"
+            aria-label={'WeKnora ' + x.date + ' 刷新'}
+            title={'WeKnora · ' + x.date + ' · 刷新'}
+            onClick={refresh}
+          >
+            <I k="restore" s={16} />
+            <span>{x.date}</span>
+          </button>
+        </div>
       </header>
       <div className="hr-stage">
         {!board && rail && (
@@ -906,7 +1023,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     </button>
                   )}
                   {failed && (
-                    <button type="button" className="px-retry" onClick={() => void generate(q, retryFocus.current)}>
+                    <button
+                      type="button"
+                      className="px-retry"
+                      onClick={() => void generate(q, retryFocus.current, retryPrior.current)}
+                    >
                       重新生成
                     </button>
                   )}
@@ -1117,9 +1238,15 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                 ) : menu === 'more' ? (
                   <>
                     <b>分析与成果</b>
+                    {menuButton('AI 建议', () => toolAction('AI 建议'))}
+                    {tab !== list.length - 1 && menuButton('AI 报告', () => toolAction('AI 报告'))}
+                    {menuButton('调整画布', () => popup('actions'))}
                     {menuButton('专项分析', () => popup('special'))}
-                    {menuButton('AI 归纳', () => toolAction('AI 归纳'))}
-                    {menuButton('跨维度分析', () => compare('跨维度分析'))}
+                    {tab !== list.length - 1 && menuButton('AI 归纳', () => toolAction('AI 归纳'))}
+                    {tab !== list.length - 1 &&
+                      menuButton('跨维度分析', () =>
+                        selected ? void generate('跨维度综合分析') : compare('跨维度分析'),
+                      )}
                     {menuButton('保存当前画像', () => record())}
                     {menuButton('保存分析方法', () => record(true))}
                     {emp && menuButton('员工面谈提纲', () => toolAction('员工面谈提纲'))}
@@ -1198,6 +1325,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                       x={x}
                       result={generated}
                       label={selected.label}
+                      summaryOnly={workTab && q === 'AI 总结'}
                       applied={applied}
                       apply={() => usePlan(generated)}
                     />
@@ -1216,11 +1344,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                         onClick={() =>
                           void generate(
                             '生成' + (overview ? heading : currentTab + '画像'),
-                            home
-                              ? emp
-                                ? ['service', 'experience', 'cert', 'results', 'duty']
-                                : ['status', 'moves', 'coverage', 'weekly']
-                              : p.order,
+                            workTab
+                              ? workSources()
+                              : home
+                                ? emp
+                                  ? ['service', 'experience', 'cert', 'results', 'duty']
+                                  : ['status', 'moves', 'coverage', 'weekly']
+                                : p.order,
                           )
                         }
                         disabled={busy}
@@ -1232,6 +1362,25 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   )}
                 </section>
               )}
+              {!board &&
+                workTab &&
+                [previews, bound].map((list, j) =>
+                  list.length ? (
+                    <div key={j} className="qx-results">
+                      {list.map((spec, i) => (
+                        <QueryView
+                          key={i}
+                          spec={spec}
+                          x={x}
+                          preview={!j}
+                          members={roster.list}
+                          change={(v) => changeQuery(i, !j, v)}
+                          remove={() => changeQuery(i, !j)}
+                        />
+                      ))}
+                    </div>
+                  ) : null,
+                )}
               {home && emp && !board ? (
                 <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
               ) : home ? (

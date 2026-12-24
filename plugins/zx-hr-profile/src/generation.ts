@@ -1,3 +1,4 @@
+import { respectRequest,available, compute, expose, validSet, type Spec } from './explore.ts'
 import { readGuide } from './bridge.mjs'
 import { catalog, forKind, tabs, requestOK, allowed, type Key, type Mode } from './studio.ts'
 import { evidence } from './evidence.ts'
@@ -8,10 +9,18 @@ type Host = { get(key: string): unknown }
 type Target = { provider: string; model: string }
 type Directory = { default?: Target; groups: { id: string; name: string; models: { id: string; name: string }[] }[] }
 export type Selection = Target & { label: string; group: string; primary: boolean }
-type Task = Target & { op: 'generate'; scope: Record<string, unknown>; question: string; tab: number; focus: Key[] }
+type Task = Target & {
+  prior?: Spec[]
+  op: 'generate'
+  scope: Record<string, unknown>
+  question: string
+  tab: number
+  focus: Key[]
+}
 type Card = { id: Key; mode: Mode }
 type Observation = { text: string; id: Key }
 export type Result = {
+  queries?: Spec[]
   strength?: Observation
   development?: Observation
   title: string
@@ -53,7 +62,7 @@ export function validGeneration(v: unknown): v is Task {
   if (
     !t ||
     t.op !== 'generate' ||
-    Object.keys(t).length !== 7 ||
+    Object.keys(t).length !== (t.prior === undefined ? 7 : 8) ||
     !requestOK(t.scope) ||
     'find' in t.scope ||
     'roster' in t.scope
@@ -61,6 +70,7 @@ export function validGeneration(v: unknown): v is Task {
     return false
   const kind = 'employee' in t.scope ? 'person' : 'org'
   return (
+    (t.prior === undefined || (t.tab === (kind === 'person' ? 5 : 4) && validSet(t.prior, kind === 'person'))) &&
     [t.question, t.provider, t.model].every((s) => typeof s === 'string' && s.trim() && s.length <= 240) &&
     Number.isInteger(t.tab) &&
     !!tabs[kind][t.tab] &&
@@ -70,7 +80,7 @@ export function validGeneration(v: unknown): v is Task {
   )
 }
 const vocabulary =
-  /工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|中位数|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360/g
+  /工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|记录日|前一个|前一|上一|逐日|按日|按周|按星期|星期|周几|周一|周五|工作日|周末|均值|均线|平均|日均|人均|中位数|差值|基准|偏离|增幅|增量|增加|减少|最多|最少|最大|最小|从高到低|降序|升序|排序|排名|前三|前五|前十|热图|柱状图|改为|改成|同样|上图|再加|一起|分别|波动|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360|前(?:50|[1-4]\d|[1-9])(?!\d)/g
 const numbers = (s: string) => s.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []
 export async function generate(
   ctx: Host,
@@ -126,24 +136,6 @@ export async function generate(
       throw Error('format')
     }
   }
-  const direct =
-    /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议)$/.test(t.question) && focus.length > 0 && focus.length <= 5
-  const plan = direct
-    ? { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
-    : await call(
-        '你是人力画像分析规划员。只输出 JSON {"cards":[{"id":"status","mode":"table"}]}。按问题选择1至5个不重复的只读指标工具，严格使用目录里的英文id及对应mode，按照重要性排序。具体问题优先于当前画布，追问沿用当前卡片。人员配置问题只选status、moves、rotation、retirement。优先选择2至3个指标。比较分类优先bar，时间优先line，具体数据才用table。不要选无关卡片。概览画像要覆盖多个维度。只需解读一张卡时沿用该卡片。工时饱和度需同时看周工时与人员状态。',
-        { ...intent, 目录: ids.map((id) => [id, catalog[id].title, catalog[id].modes]) },
-      )
-  const cards: Card[] = plan?.cards
-  if (
-    !Array.isArray(cards) ||
-    !cards.length ||
-    cards.length > 5 ||
-    cards.some((c) => !c || !ids.includes(c.id) || !allowed(c.id, c.mode)) ||
-    new Set(cards.map((c) => c.id)).size !== cards.length
-  )
-    throw Error('plan')
-  const selected = cards.map((c) => c.id)
   const x = (await query(scope, signal)) as Data & { edition: string }
   if (
     x.edition !== 'simulation' ||
@@ -157,21 +149,64 @@ export async function generate(
         JSON.stringify(x.tags) !== JSON.stringify(scope.tags ?? []))
   )
     throw Error('scope')
-  const hours = selected.some((k) =>
-    ['weekly', 'hours', 'start', 'end', 'compare', 'duty', 'trip', 'travel'].includes(k),
-  )
+
+  const onWork = tab === (kind === 'org' ? 4 : 5)
   let roster: Member[] | undefined
-  if (hours && kind === 'org' && x.path.length === 2) {
+  async function members() {
     const result = (await query({ ...scope, tags: x.tags, roster: true }, signal)) as { roster: Member[] }
     if (result.roster.length !== x.count) throw Error('scope')
     roster = result.roster
   }
+  if (onWork && kind === 'org' && x.path.length === 2) await members()
+  const options = onWork ? available(x, roster) : []
+  const planner =
+    '你是人力画像分析规划员。只输出 JSON。按问题选择只读分析，不编造数据。' +
+    (onWork
+      ? '优先按实际可用字段生成 {"queries":[{"by":"day","metric":"hours","calc":"delta","order":"desc","limit":3,"chart":"bar"}]}。示例仅说明格式，按意图自主设计1至3个查询。by和metric只能取可用组合，day记录日，weekday按星期等权平均，member本部门员工周工时，peer下属组织人均周工时。hours工时，start上班，end下班，n记录人数。calc选择value原值、delta相对上一有效记录日增量(仅day)、medianGap与中位数之差、meanGap与均值之差。order为natural自然顺序、desc降序、asc升序。limit默认0表示全部，前几项为1至50。chart为bar、heat、table或line，line仅可用于自然顺序的day或weekday。对上下班时间必须分别使用start和end。只生成指定指标，不搭配无关指标。保留用户要求的图形和排序，追问沿用上图口径。缺少相应数据时不套用示例，改用已有卡片说明限制。饱和度和跨维度问题用已有卡片。'
+      : '') +
+    '已有卡片格式 {"cards":[{"id":"status","mode":"table"}]}。选1至5张不重复的卡，优先当前维度，严格使用目录的英文id与mode。人员配置问题只选status、moves、rotation、retirement。工时饱和度需同时看周工时与人员状态。'
+  const direct =
+    /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议)$/.test(t.question) && focus.length > 0 && focus.length <= 5
+  const plan = direct
+    ? { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
+    : await call(planner, {
+        ...intent,
+        ...(onWork ? { 可用组合: options, 上图: t.prior } : {}),
+        目录: ids.map((id) => [id, catalog[id].title, catalog[id].modes]),
+      })
+  let queries: Spec[] | undefined = plan?.queries
+  if (
+    queries !== undefined &&
+    (!onWork || !validSet(queries, kind === 'person') || !queries.length || queries.length > 3 || plan.cards?.length)
+  )
+    throw Error('plan')
+  if(queries)queries=respectRequest(t.question,queries)
+  const calculated = queries?.map((s) => compute(x, s, roster))
+  const cards: Card[] = queries ? [] : plan?.cards
+  if (
+    !Array.isArray(cards) ||
+    (!queries && !cards.length) ||
+    cards.length > 5 ||
+    cards.some((c) => !c || !ids.includes(c.id) || !allowed(c.id, c.mode)) ||
+    new Set(cards.map((c) => c.id)).size !== cards.length
+  )
+    throw Error('plan')
+  const selected = calculated ? [...new Set(calculated.map((c) => c.id))] : cards.map((c) => c.id)
+  const hours = selected.some((k) =>
+    ['weekly', 'hours', 'start', 'end', 'compare', 'duty', 'trip', 'travel'].includes(k),
+  )
+  if (!onWork && hours && kind === 'org' && x.path.length === 2) await members()
   const skills = [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
   const guide = await Promise.all(skills.map((id) => readGuide(id)))
   const facts = {
     快照: x.date,
     在册人数: kind === 'org' ? x.count : undefined,
-    证据: Object.fromEntries(selected.map((k) => [k, evidence(x, k, roster)])),
+    证据: Object.fromEntries(
+      selected.map((k) => [
+        k,
+        calculated ? { 数据: calculated.filter((r) => r.id === k).map(expose) } : evidence(x, k, roster),
+      ]),
+    ),
   }
   const system =
     guide.join('\n') +
@@ -184,7 +219,14 @@ export async function generate(
   const instruction = full
     ? '另在同一JSON对象中必须提供strength和development两个对象，各为 {"text":"一句话","id":"一个实际引用的指标英文id"}。两项id均须包含在sources中。strength写一条有直接证据的经历特点或已有积累，不能据记录数推定能力高低。development用开放式问题核实一项发展需求，不能把无记录当缺点。每项只使用自己id下的事实，勿重复正文，避免数字。'
     : ''
-  const draft = await call(system + instruction, { ...intent, ...facts })
+  const draft = await call(
+    system +
+      instruction +
+      (queries
+        ? '只解读本次计算的结果。上班下班时间原值仅引用对应时刻，不要显示自午夜起的分钟数，也勿自行换算。差值可为负数。结果按当前次序排列，说明对应记录日或分组，引用证据对象的英文键。没有姓名不能推断身份。'
+        : ''),
+    { ...intent, ...facts },
+  )
   const values = [draft?.title, draft?.analysis, draft?.advice]
   const sources: Key[] = draft?.sources
   if (
@@ -221,6 +263,7 @@ export async function generate(
     analysis: draft.analysis,
     advice: draft.advice,
     sources: [...new Set(sources)],
+    ...(queries ? { queries } : {}),
     cards: cards.map(({ id, mode }) => ({ id, mode })),
     skills,
     terms,

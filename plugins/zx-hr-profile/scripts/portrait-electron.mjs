@@ -126,7 +126,69 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_TEST_RETRY === '1') {
+  if (process.env.HR_EXPLORE === '1') {
+    assert.ok(live)
+    page.setDefaultTimeout(165000)
+    const picker = desk.getByRole('combobox', { name: '选择画像模型' })
+    await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
+    await click('工时投入')
+    const toolbar = desk.locator('.qx-ribbon')
+    assert.ok(await toolbar.evaluate((e) => e.offsetHeight <= 56 && e.scrollWidth <= e.clientWidth + 1))
+    await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+    if (!(await desk.locator('.px-result').count())) await click('重新生成')
+    await desk.locator('.px-result').waitFor()
+    console.log('PASS default AI work summary')
+    await shots('01-默认工时')
+    const initial = await desk.locator('[data-card]').count()
+    const analyze = async (text, by) => {
+      const before = live.routes.length
+      await ask(text)
+      const done = desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first()
+      await done.waitFor()
+      if (!(await desk.locator('.px-result').count())) {
+        console.log('retry', await desk.locator('.hw-chat strong').innerText())
+        await click('重新生成')
+        await done.waitFor()
+      }
+      assert.equal(await desk.locator('.px-result').count(), 1, await desk.locator('.hw-chat strong').innerText())
+      assert.ok(live.routes.length >= before + 2)
+      const chart = desk.locator('.qx-view[data-preview=true]').first()
+      assert.equal(await chart.count(), 1)
+      assert.equal(await chart.getAttribute('data-query'), by)
+      console.log('PASS model plan', by, await chart.getAttribute('data-chart'))
+      return chart
+    }
+    const chart = await analyze('每日工时较前一个记录日增加最多的前3天，用条形图展示', 'day')
+    assert.equal(await chart.locator('.qx-row').count(), 3)
+    assert.match(await chart.innerText(), /较前一记录日/)
+    await shots('02-增量前三')
+    const n = live.routes.length
+    await ask('换成表格')
+    assert.equal(live.routes.length, n)
+    assert.equal(await chart.getAttribute('data-chart'), 'table')
+    await shots('03-明细')
+    await click('应用到画布')
+    assert.equal(await desk.locator('[data-card]').count(), initial)
+    await click('保存专题')
+    await click('恢复默认')
+    assert.equal(await desk.locator('.qx-view').count(), 0)
+    await click('我的专题')
+    await desk.locator('.hw-topic').first().click()
+    await desk.locator('.qx-view table').waitFor()
+    await click('恢复默认')
+    await analyze('按星期分别对比上班和下班时间，用热力图', 'weekday')
+    assert.equal(await desk.locator('.qx-view[data-chart=heat]').count(), 2)
+    await shots('04-星期作息')
+    const priorCalls = live.routes.length
+    await page.waitForTimeout(63500)
+    assert.equal(await desk.locator('.qx-view[data-chart=heat]').count(), 2)
+    assert.equal(live.routes.length, priorCalls)
+    console.log('PASS unchanged snapshot refresh keeps generated charts without new inference')
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 820))
+    await shots('05-窄窗')
+    assert.ok(await toolbar.evaluate((e) => e.offsetHeight <= 56 && e.scrollWidth <= e.clientWidth + 1))
+    console.log('PASS dynamic queries, local chart switch, save, replay and narrow toolbar')
+  } else if (process.env.HR_TEST_RETRY === '1') {
     assert.ok(!live, 'Controlled responses require an isolated offline run')
     await page.evaluate(() => {
       const original = window.fetch

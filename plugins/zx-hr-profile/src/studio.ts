@@ -1,3 +1,4 @@
+import { validSet, type Spec } from './explore.ts'
 export type Kind = 'org' | 'person'
 export const tabs = {
   org: ['概览', '组织结构', '人员配置', '组织能力', '工时投入', '全部信息'],
@@ -376,8 +377,7 @@ export function requestOK(body: Record<string, unknown>) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return false
   const n = Object.keys(body).length
   if (n === 1 && typeof body.find === 'string') return body.find.length <= 40
-  if (n === 1 && typeof body.employee === 'string')
-    return body.employee.trim().length > 0 && body.employee.length <= 32
+  if (n === 1 && typeof body.employee === 'string') return body.employee.trim().length > 0 && body.employee.length <= 32
   if (
     !Array.isArray(body.path) ||
     body.path.length > 2 ||
@@ -394,6 +394,7 @@ export function requestOK(body: Record<string, unknown>) {
   )
 }
 export type Plan = {
+  queries?: Spec[]
   tab: number
   order: Key[]
   mode: Partial<Record<Key, Mode>>
@@ -420,6 +421,7 @@ export function restore(p: Plan, k: Kind): Plan | undefined {
     !p ||
     !Number.isInteger(p.tab) ||
     !tabs[k][p.tab] ||
+    (p.queries !== undefined && (p.tab !== (k === 'org' ? 4 : 5) || !validSet(p.queries, k === 'person'))) ||
     !Array.isArray(p.order) ||
     !p.order.length ||
     p.order.some((id) => !valid(id)) ||
@@ -437,5 +439,12 @@ export function restore(p: Plan, k: Kind): Plan | undefined {
     if (m && allowed(id, m)) plan.mode[id] = m
     if (typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < 10) plan.part[id] = i
   }
-  return { ...plan, order: p.order, sort: p.sort, topic: p.topic === true, single: p.single === true }
+  return {
+    ...plan,
+    ...(p.queries ? { queries: p.queries } : {}),
+    order: p.order,
+    sort: p.sort,
+    topic: p.topic === true,
+    single: p.single === true,
+  }
 }
