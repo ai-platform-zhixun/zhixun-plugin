@@ -1,0 +1,149 @@
+.zx-hr .hr-section {
+  display: grid;
+  gap: var(--space);
+  grid-template-columns: minmax(0, 1fr);
+}
+.zx-hr .hr-chapter,
+.zx-hr .hr-overview h3,
+.zx-hr .hr-overview em,
+.zx-hr .hr-overview i {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.zx-hr .hr-chapter {
+  font-size: 22px;
+  padding: 8px 0 0;
+}
+.zx-hr .hr-chapter svg,
+.zx-hr .hr-overview h3 svg {
+  color: var(--blue);
+}
+.zx-hr .hr-overview,
+.zx-hr .hr-log {
+  border: 1px solid var(--grid);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.zx-hr .hr-overview h3 {
+  font-size: 18px;
+  padding: 17px 22px;
+}
+.zx-hr .hr-overview button {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 16px;
+  padding: clamp(16px, 1.75cqw, 25px) 22px;
+  border-top: 1px solid var(--grid);
+}
+.zx-hr .hr-overview button:hover {
+  background: var(--raised);
+  box-shadow: none;
+}
+.zx-hr .hr-overview button:last-child {
+  border-radius: 0 0 13px 13px;
+}
+.zx-hr .hr-overview b {
+  font-size: 18px;
+  font-weight: 600;
+}
+.zx-hr .hr-overview span {
+  font-size: clamp(16px, 1.5cqw, 19px);
+  padding-left: 8px;
+}
+.zx-hr .hr-overview i {
+  background: var(--tint);
+  color: var(--blueText);
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.zx-hr .hr-overview button:nth-of-type(even) i {
+  background: color-mix(in srgb, var(--jade) 11%, var(--surface));
+  color: var(--jadeText);
+}
+.zx-hr .hr-overview em {
+  font-size: 15px;
+  font-style: normal;
+  color: var(--blueText);
+  gap: 4px;
+}
+.zx-hr .hr-series {
+  width: 100%;
+  max-height: 254px;
+  align-self: center;
+  fill: var(--secondary);
+  font-size: 14px;
+  margin: 10px 0 0;
+}
+.zx-hr .hr-log {
+  padding: 14px 20px;
+}
+.zx-hr .hr-log summary {
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 600;
+}
+.zx-hr .hr-log summary span {
+  float: right;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--secondary);
+}
+.zx-hr .hr-log p {
+  color: var(--secondary);
+  padding: 12px 0 0;
+}
+.zx-hr .hr-records {
+  overflow: auto;
+}
+.zx-hr .hr-records table {
+  margin-top: 12px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+.zx-hr .hr-records th {
+  background: var(--raised);
+  font-weight: 500;
+  color: var(--secondary);
+}
+.zx-hr .hr-records td,
+.zx-hr .hr-records th {
+  padding: 12px;
+}
+.zx-hr .hr-records tr + tr td {
+  border-top: 1px solid var(--grid);
+}
+@container profile-canvas (max-width:730px) {
+  .zx-hr .hr-dimensions .ribbon-tab {
+    padding-inline: 6px;
+  }
+  .zx-hr .hr-overview button {
+    grid-template-columns: auto 1fr auto;
+    gap: 3px 14px;
+    padding: 12px 16px;
+  }
+  .zx-hr .hr-overview button i {
+    grid-row: 1 / 3;
+  }
+  .zx-hr .hr-overview span {
+    grid-column: 2;
+    padding: 0;
+    color: var(--secondary);
+  }
+  .zx-hr .hr-overview button em {
+    grid-row: 1 / 3;
+    grid-column: 3;
+  }
+}
+
+.zx-hr .hr-overview strong {
+  font-weight: 600;
+  color: var(--blueText);
+}

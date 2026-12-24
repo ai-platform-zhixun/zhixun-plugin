@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.7 | 概览、九维下钻、全文与逐日打卡 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.6 | 九维常用问题、追问与图表联动 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.5 | 画布导航、分维度分析与传统看板开关 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.4 | 员工与组织资料分组、等高与窄窗摘要 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |

@@ -167,7 +167,7 @@ try {
       await desk.getByRole('main', { name: label }).waitFor()
       assert.equal(await desk.getByRole('dialog').count(), 0)
       assert.equal(await desk.locator('.ribbon-tabs button').count(), 2)
-      assert.equal(await desk.locator('.hr-canvas .hr-dimensions button').count(), sections.length + 1)
+      assert.equal(await desk.locator('.hr-canvas .hr-dimensions button').count(), sections.length + 2)
       assert.equal(await desk.locator('.who h2').innerText(), names[kind])
       const identity = desk.locator('.identity')
       await identity.waitFor()
@@ -191,7 +191,7 @@ try {
       )
       const features = desk.getByRole('navigation', { name: '画像功能' })
       assert.equal(await features.getByRole('button').first().innerText(), '智询')
-      assert.equal(await btn('全部信息').getAttribute('aria-pressed'), 'true')
+      assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
       await click('智询')
       assert.equal(await desk.locator('.hr-rail').isVisible(), false)
       await click('智询')
@@ -203,16 +203,21 @@ try {
           await btn(kind === '组织' ? '工时投入' : '工作投入').getAttribute('aria-pressed'),
           'true',
         )
-        await desk.locator('.hr-card.plot').waitFor()
-        if (action === 'AI 对比') assert.equal(await desk.locator('.compare').count(), 2)
+        await desk.locator('.hr-series').first().waitFor()
+        if (action === 'AI 对比') assert.equal(await desk.locator('.hr-series').count(), 2)
         await capture('Desktop-' + theme + kind + action)
       }
       await click('AI 总结')
-      for (const dim of ['全部信息', ...sections]) {
+      for (const section of sections) {
+        await click('概览')
+        await click('查看' + section + '详情')
+        assert.equal(await btn(section).getAttribute('aria-pressed'), 'true')
+      }
+      for (const dim of ['概览', '全部信息', ...sections]) {
         await click(dim)
         assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
-        assert.equal(await desk.locator('.hr-summary').count(), 1)
-        if (dim !== '全部信息') {
+        assert.equal(await desk.locator('.hr-summary').count(), dim === '全部信息' ? sections.length + 1 : 1)
+        if (dim !== '全部信息' && dim !== '概览') {
           const tools = features.getByRole('button')
           assert.equal(await tools.count(), 4)
           const original = await desk.locator('.hr-summary h2').innerText()
@@ -270,15 +275,15 @@ try {
       await input.press('Enter')
       assert.equal(await btn(kind === '组织' ? '工时投入' : '成就信息').getAttribute('aria-pressed'), 'true')
       await click(kind === '组织' ? '工时投入' : '工作投入')
-      await click('近四周')
-      assert.match(await desk.locator('.hr-date').innerText(), /11 月 23 日/)
+      await desk.locator('.hr-log summary').click()
+      assert.equal(await desk.locator('.hr-log tbody tr').count(), 11)
       await input.fill('保留在当前对象')
       const other = kind === '组织' ? '员工' : '组织'
       await click('返回首页')
       await click(other + '画像')
       await desk.getByRole('main', { name: other + '画像' }).waitFor()
       assert.equal(await input.inputValue(), '')
-      assert.equal(await btn('全部信息').getAttribute('aria-pressed'), 'true')
+      assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
       const session = await page.context().newCDPSession(page)
       try {
         await session.send('Emulation.setDeviceMetricsOverride', {

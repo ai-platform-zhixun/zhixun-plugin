@@ -1,20 +1,9 @@
 import brand from './brand.png'
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
-import {
-  I,
-  Bars,
-  Ring,
-  Plot,
-  Cal,
-  Contrast,
-  Career,
-  Evidence,
-  Outcomes,
-  Info,
-  Summary,
-  Tiles,
-} from './Charts'
+import { I } from './Charts'
+import { Report } from './Report'
+export { Report }
 import {
   manager,
   positionTrack,
@@ -29,264 +18,10 @@ import {
   summary,
   resolveQuestion,
   staff,
-  jobs,
   status,
-  work,
-  tenure,
-  moves,
-  weekly,
-  person,
-  type View,
   type Kind,
-  type Metric,
+  type View,
 } from './model'
-
-const totals: Metric[] = [
-  ['在册人数', '24', '与上期持平'],
-  ['在岗人数', '21', '占比 87.5%'],
-  ['出差人数', '2', '占比 8.3%'],
-  ['休假人数', '1', '占比 4.2%'],
-  ['近四周人均周工时', '42 小时', '↑ 2 小时　较前四周'],
-  ['工时统计人数', '22', '连续八周记录完整'],
-]
-const ptotals: Metric[] = [
-  ['集团工龄', '5 年 3 个月', '2021 年 9 月入职'],
-  ['现岗年限', '2 年 3 个月', '2024 年 9 月转岗'],
-  ['牵头工作', '2 项', '本年累计'],
-  ['参与工作', '4 项', '本年累计'],
-  ['近三年获奖', '3 项', '含团队奖 1 项'],
-  ['近四周平均周工时', '41 小时', '↑ 1 小时　较前四周'],
-]
-const hours: Metric[] = [
-  ['人均周工时增幅', '+5.0%', '近四周对比前四周'],
-  ['每周新增工时', '44 小时', '按同一批 22 人计算'],
-  ['交付组周工时峰值', '46.6 小时', '11 月 30 日当周'],
-  ['运行组人均周工时', '40 小时', '连续四周持平'],
-]
-function Grid({ children, cls = '' }: { children: ReactNode; cls?: string }) {
-  return <div className={'hr-grid ' + cls}>{children}</div>
-}
-function Content({
-  view,
-  kind,
-  count,
-  ai,
-  focus,
-  period,
-}: {
-  view: View
-  kind: Kind
-  count: number
-  ai: boolean
-  focus?: Focus
-  period: (value: number) => void
-}) {
-  const emp = kind === '员工'
-  const head = <Tiles items={emp ? ptotals.slice(2) : totals.slice(0, 4)} />
-  const team = <Ring title="组织结构" items={staff} />
-  const attendance = <Ring title="人员状态" items={status} />
-  const experience = <Bars title="重点工作" items={work} sub="有经验人数" icon="work" />
-  const positions = <Bars title="岗位分布" items={jobs} sub="24 人" icon="people" />
-  const tenureBars = <Bars title="任职年限" items={tenure} sub="24 人" icon="clock" />
-  const changes = <Bars title="人员变动" items={moves} sub="本年累计" icon="user" />
-  const plot = (
-    <Plot emp={emp} count={count}>
-      <div className="hr-period">
-        <span className="hr-date">
-          <I k="calendar" s={15} />
-          2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
-        </span>
-        <div className="seg" aria-label="工时范围">
-          {[4, 8].map((i) => (
-            <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
-              {i === 4 ? '近四周' : '近八周'}
-            </button>
-          ))}
-        </div>
-      </div>
-    </Plot>
-  )
-  const calendar = <Cal count={count} />
-  if (focus) {
-    const visuals: Record<Focus['visual'], ReactNode> = {
-      team,
-      changes,
-      positions,
-      attendance,
-      experience,
-      backup: (
-        <Grid>
-          {experience}
-          {team}
-        </Grid>
-      ),
-      info: <Info />,
-      career: <Career />,
-      evidence: <Evidence />,
-      outcomes: <Outcomes />,
-      trend: (
-        <>
-          {plot}
-          {!emp && calendar}
-        </>
-      ),
-      comparison: (
-        <>
-          <Contrast count={count} emp={emp} />
-          {plot}
-        </>
-      ),
-    }
-    return visuals[focus.visual]
-  }
-  switch (view) {
-    case '组织结构':
-      return (
-        <>
-          {head}
-          <Grid>
-            {team}
-            {changes}
-          </Grid>
-          <Grid>
-            {positions}
-            {tenureBars}
-          </Grid>
-        </>
-      )
-    case '人员配置':
-      return (
-        <>
-          {head}
-          <Grid>
-            {attendance}
-            {positions}
-          </Grid>
-          <Grid>
-            {tenureBars}
-            {changes}
-          </Grid>
-        </>
-      )
-    case '组织能力':
-      return (
-        <>
-          <Grid>
-            {experience}
-            {positions}
-          </Grid>
-          <Grid>
-            {tenureBars}
-            {team}
-          </Grid>
-        </>
-      )
-    case '工时投入':
-      return (
-        <>
-          <Tiles items={hours} />
-          <Grid cls="chartpair">
-            {plot}
-            {calendar}
-          </Grid>
-          <Contrast count={count} />
-        </>
-      )
-    case '基本信息':
-      return (
-        <>
-          <Tiles items={ptotals.slice(0, 2)} />
-          <Info />
-          <Career />
-        </>
-      )
-    case '关键历练':
-      return (
-        <>
-          <Career />
-          <Outcomes />
-          <Evidence />
-        </>
-      )
-    case '能力素质':
-      return (
-        <>
-          <Evidence />
-          <Outcomes />
-          <Career />
-        </>
-      )
-    case '成就信息':
-      return (
-        <>
-          {head}
-          <Outcomes />
-          <Evidence />
-        </>
-      )
-    case '工作投入':
-      return (
-        <>
-          <Tiles
-            items={[
-              ptotals[5],
-              ['前四周平均周工时', '40 小时', '10 月 26 日至 11 月 22 日'],
-              ['部门平均周工时', '42 小时', '近四周'],
-              ['最近一周', '39 小时', '12 月 14 日当周'],
-            ]}
-          />
-          {plot}
-        </>
-      )
-    case '全部信息':
-      if (emp)
-        return (
-          <>
-            {head}
-            {!ai && <Outcomes />}
-            <Career />
-            <Grid cls="chartpair">
-              {plot}
-              <Evidence />
-            </Grid>
-          </>
-        )
-      if (ai)
-        return (
-          <>
-            {head}
-            <Grid>
-              {team}
-              {positions}
-            </Grid>
-            <Grid>
-              {experience}
-              {plot}
-            </Grid>
-          </>
-        )
-      return (
-        <>
-          <Grid cls="overview">
-            <Tiles items={totals} />
-            {plot}
-            {calendar}
-          </Grid>
-          <Grid>
-            {team}
-            {attendance}
-          </Grid>
-          <Grid cls="four">
-            {experience}
-            {positions}
-            {tenureBars}
-            {changes}
-          </Grid>
-        </>
-      )
-  }
-}
-
 function ProfileBackdrop() {
   return (
     <svg className="hr-skyline" viewBox="0 0 260 116" preserveAspectRatio="none" aria-hidden="true">
@@ -330,7 +65,10 @@ function ProfileGroup({ icon, title, rows }: { icon: string; title: string; rows
 function Identity({ emp, board }: { emp: boolean; board: boolean }) {
   const total = staff.reduce((n, [, count]) => n + count, 0)
   const metrics = emp
-    ? [ptotals[0], ptotals[1]]
+    ? [
+        ['集团工龄', '5 年 3 个月'],
+        ['现岗年限', '2 年 3 个月'],
+      ]
     : [
         ['在册人数', total + ' 人'],
         ['下设团队', staff.length + ' 个'],
@@ -407,7 +145,7 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
               rows={[
                 ['上级组织', '业务中心'],
                 ['部门负责人', manager],
-                ['在岗人数', totals[1][1] + ' 人'],
+                ['在岗人数', status[0][1] + ' 人'],
               ]}
             />
             <div className="hr-group">
@@ -463,7 +201,7 @@ function Assistant({
     if (chat) chat.scrollTop = turns.length ? chat.scrollHeight : 0
   }, [turns, view, board, open])
   if (board) return null
-  const overview = view === '全部信息'
+  const overview = view === '全部信息' || view === '概览'
   const last = turns[turns.length - 1]
   const questions = questionsFor(kind, view).filter(({ question }) => overview || question !== last?.question)
   function ask(item: ProfileQuestion) {
@@ -589,15 +327,15 @@ type PortraitProps = {
   back: () => void
 }
 export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
-  const [{ view, focus }, select] = useState<{ view: View; focus?: Focus }>({ view: '全部信息' })
+  const [{ view, focus }, select] = useState<{ view: View; focus?: Focus }>({ view: '概览' })
   const [rail, toggle] = useState(true)
-  const [count, period] = useState(8)
+
   const emp = kind === '员工'
   const ai = !board
   const selected = board ? '全部信息' : view
-  const [title, detail] = summary(selected, kind)
+
   const commands = toolsFor(kind, view)
-  const options: View[] = ['全部信息', ...dimensions[kind]]
+  const options: View[] = ['概览', ...dimensions[kind], '全部信息']
   const canvas = useRef<HTMLElement>(null)
   function closeOverlay() {
     if ((canvas.current?.closest('.hr-container')?.clientWidth ?? 0) <= 920) toggle(false)
@@ -679,24 +417,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
                 ))}
               </nav>
             )}
-            <article className="hr-body" data-overview={board} aria-live="polite">
-              {ai && (
-                <Summary
-                  milestones={emp && selected === '全部信息'}
-                  title={focus?.title ?? title}
-                  detail={focus?.detail ?? detail}
-                  delta={selected === '工时投入' ? weekly : selected === '工作投入' ? person : undefined}
-                />
-              )}
-              <Content
-                view={selected}
-                kind={kind}
-                ai={ai}
-                count={count}
-                period={period}
-                focus={ai ? focus : undefined}
-              />
-            </article>
+            <Report kind={kind} view={selected} board={board} focus={ai ? focus : undefined} show={show} />
           </div>
         </main>
       </div>

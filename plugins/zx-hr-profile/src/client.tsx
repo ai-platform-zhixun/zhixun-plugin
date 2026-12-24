@@ -1,3 +1,4 @@
+import report from './report.css'
 import type { ComponentType } from 'react'
 import { Workbench } from './Workbench'
 import home from './home.css'
@@ -33,7 +34,7 @@ export function apply(ctx: Client) {
   ctx.effect(() => {
     const node = document.createElement('style')
     node.dataset.plugin = name
-    node.textContent = home + '\n' + views + '\n' + workspace
+    node.textContent = home + '\n' + views + '\n' + workspace + '\n' + report
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

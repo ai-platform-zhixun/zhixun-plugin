@@ -5,17 +5,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import {
-  dimensions,
-  matchQuestion,
-  prompts,
-  summary,
-  weekly,
-  delivery,
-  operations,
-  person,
-  average,
-} from '../src/model.ts'
+import { dimensions, matchQuestion, prompts, summary } from '../src/model.ts'
 
 test('RC2 client factory registers standalone main and optional launcher, releases both', () => {
   const entries = new Map(),
@@ -110,22 +100,25 @@ test('all nine questions resolve to their own analysis, no unrelated answers', (
   assert.equal(matchQuestion('组织', '部门工作时长'), '工时投入')
   assert.equal(matchQuestion('员工', '近三年的奖项'), '成就信息')
 })
-test('weekly totals, comparison cohorts and trend data agree', () => {
-  for (const [values, now] of [
-    [weekly, 42],
-    [delivery, 44.4],
-    [operations, 40],
-    [person, 41],
-  ]) {
-    assert.equal(average(values.slice(0, 4)), 40)
-    assert.equal(average(values.slice(4)), now)
-  }
-  assert.deepEqual(
-    weekly,
-    delivery.map((d, i) => Math.round((10 * d + 12 * operations[i]) / 22)),
-  )
+test('attendance uses valid records, independent recorded hours and no invented weeks', async () => {
+  const { daily, stats, clock } = await import('../src/attendance.ts')
+  const rows = [
+    { n: 3, start: 510, end: 1080, hours: 8 },
+    { n: 1, start: 529, end: 1100, hours: 7 },
+  ]
+  assert.equal(stats(rows).start, '08:34')
+  assert.equal(stats(rows).hours, '7.75')
+  assert.equal(stats([]), null)
+  assert.equal(stats(daily(true)).n, 10)
+  assert.equal(stats(daily(false)).n, 235)
+  assert.match(summary('工作投入', '员工')[1], /18:42/)
+  assert.match(summary('工时投入', '组织')[1], /18:32/)
+  assert.equal(clock(1085), '18:05')
+  assert.equal(daily(true).filter((r) => !r.n).length, 1)
+  assert.equal(matchQuestion('员工', '上下班时间变化'), '工作投入')
+  assert.equal(matchQuestion('组织', '概览'), '概览')
+  assert.equal(matchQuestion('组织', '全部信息'), '全部信息')
 })
-
 test('Home opens the profile directly and the desktop ribbon starts with 智询', () => {
   const code = readFileSync('dist/client.js', 'utf8')
   assert.equal(code.includes('hr-mask'), false, 'unexpected object picker between home and profile')
@@ -134,7 +127,7 @@ test('Home opens the profile directly and the desktop ribbon starts with 智询'
 
 test('profile canvas uses the approved dual-theme layout', () => {
   const code = readFileSync('dist/client.js', 'utf8')
-  for (const name of ['hr-dimensions', 'hr-milestones', 'hr-rise']) assert.ok(code.includes(name), name)
+  for (const name of ['hr-dimensions', 'hr-overview', 'hr-series']) assert.ok(code.includes(name), name)
   assert.ok(!code.includes('hr-tools'))
 })
 
@@ -163,7 +156,17 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
       else {
         const nav = html.match(/class="hr-canvas"><nav class="hr-dimensions"([^]*?)<\/nav>/)?.[1]
         assert.ok(nav)
-        for (const label of ['全部信息', ...dimensions[kind]]) assert.ok(nav.includes(label))
+        assert.match(nav, /aria-pressed="true">概览/)
+        assert.ok(nav.endsWith('全部信息</button>'))
+        assert.equal((html.match(/查看.{4}详情/g) ?? []).length, dimensions[kind].length)
+        assert.match(html, /AI 总述/)
+        const full = renderToStaticMarkup(
+          createElement(module.exports.Report, { kind, view: '全部信息', board: false }),
+        )
+        assert.equal((full.match(/AI 总结/g) ?? []).length, dimensions[kind].length)
+        assert.match(full, /上班时间变化[^]*下班时间变化/)
+        assert.doesNotMatch(full, /近四周|八周|牵头/)
+        for (const label of dimensions[kind]) assert.ok(nav.includes(label) && full.includes(label))
       }
       assert.match(html, /data-visual/)
       const identity = html.match(/<section class="identity"[^]*?<\/section>/)?.[0]
@@ -231,7 +234,7 @@ test('assistant suggestions follow the canvas and open the same evidence as the 
     }
   }
   const org = questionsFor('组织', '工时投入')
-  assert.ok(org.every(({ question }) => question.includes('工时')))
+  assert.ok(org.every(({ question }) => /工时|上下班|打卡/.test(question)))
   assert.equal(org[1].focus.visual, 'trend')
   assert.equal(org[2].focus.visual, 'comparison')
   assert.equal(resolveQuestion('组织', '天气'), undefined)

@@ -1,3 +1,4 @@
+import { hoursSummary } from './attendance.ts'
 export const manager = '周岚'
 export const dimensions = {
   组织: ['组织结构', '人员配置', '组织能力', '工时投入'],
@@ -5,18 +6,18 @@ export const dimensions = {
 } as const
 export type Kind = keyof typeof dimensions
 export type Dimension = (typeof dimensions)[Kind][number]
-export type View = Dimension | '全部信息'
+export type View = Dimension | '概览' | '全部信息'
 export const names = { 组织: '运营支持部', 员工: '林澈' }
 export const prompts: Record<Dimension, [string, RegExp]> = {
   组织结构: ['部门下设哪些团队？', /结构|团队|下设|组别|几个组|部门人数|多少人/],
   人员配置: ['目前有多少人在岗？', /在岗|岗位|配置|入职|调入|出差|休假|年限/],
-  组织能力: ['哪些工作只有一人做过？', /能力|只有|一人|经验|备份|应急|联调|重点工作/],
-  工时投入: ['哪个组的工时增加了？', /工时|时长|投入|加班|小时|工作时间/],
+  组织能力: ['有多少人登记了专业资格？', /能力|资格|测评|绩效/],
+  工时投入: ['部门上下班时间有什么变化？', /工时|上班|下班|打卡|考勤|时长|投入|加班|小时|工作时间/],
   基本信息: ['目前是什么岗位？', /基本|学历|职级|专业|岗位|部门|工龄|上级|主管/],
-  关键历练: ['转岗后承担了哪些新职责？', /转岗|轮岗|调动|借调|晋升|经历|履历|历练|职责/],
-  能力素质: ['哪些项目体现了联调能力？', /能力|素质|联调|技能|验收|材料/],
-  成就信息: ['近三年获得过哪些奖项？', /成就|成果|牵头|获奖|奖项|项目/],
-  工作投入: ['最近的工作时长有变化吗？', /工时|投入|时长|工作时间|小时|加班/],
+  关键历练: ['有哪些转岗和晋升经历？', /转岗|轮岗|调动|借调|晋升|经历|履历|历练|职责/],
+  能力素质: ['专业资格和测评情况如何？', /能力|素质|测评|资格|技能/],
+  成就信息: ['近三年获得过哪些奖项？', /成就|成果|绩效|获奖|奖项|项目/],
+  工作投入: ['最近上下班时间有变化吗？', /工时|上班|下班|打卡|考勤|投入|时长|工作时间|小时|加班/],
 }
 export const samples = {
   组织: { name: names.组织, description: '业务中心 · 24 人' },
@@ -38,12 +39,6 @@ export const status: Row[] = [
   ['出差', 2, 4],
   ['休假', 1, 3],
 ]
-export const work: Row[] = [
-  ['接口联调', 5, 2],
-  ['验收核对', 4, 0],
-  ['运行值班', 3, 1],
-  ['应急切换', 1, 3],
-]
 export const tenure: Row[] = [
   ['5 年以上', 10, 2],
   ['3 年至不足 5 年', 8, 3],
@@ -54,59 +49,49 @@ export const moves: Row[] = [
   ['轮岗调入', 2, 0],
   ['职级晋升', 1, 4],
 ]
-export const weeks = ['10/26', '11/2', '11/9', '11/16', '11/23', '11/30', '12/7', '12/14']
-export const days = [
-  [7, 7, 9, 8, 8],
-  [8, 9, 8, 8, 8],
-  [8, 7, 9, 9, 7],
-  [7, 8, 8, 9, 8],
-  [8, 9, 8, 8, 8],
-  [8, 9, 11, 8, 7],
-  [7, 9, 10, 9, 7],
-  [8, 9, 9, 8, 8],
-]
-export const weekly = days.map((d) => d.reduce((a, b) => a + b, 0))
-export const person = [38, 40, 42, 40, 40, 43, 42, 39]
-export const delivery = [39, 40.4, 40, 40.6, 42.2, 46.6, 44.4, 44.4],
-  operations = [39, 41.5, 40, 39.5, 40, 40, 40, 40]
-export const average = (a: number[]) => Number((a.reduce((s, n) => s + n, 0) / a.length).toFixed(1))
-export function summary(view: View, kind: Kind) {
+export function summary(view: View, kind: Kind): [string, string] {
   const data: Record<Dimension, [string, string]> = {
-    组织结构: ['两个团队共 24 人', '运行组 13 人，占 54.2%。交付组 11 人，占 45.8%。'],
-    人员配置: ['24 人中有 21 人在岗', '另有 2 人出差、1 人休假。技术支持岗位人数最多，共 9 人。'],
+    组织结构: [
+      '运行组 13 人，比交付组多 2 人',
+      '运行组 13 人，交付组 11 人。集团工龄满 5 年的有 10 人，占部门的 41.7%。',
+    ],
+    人员配置: [
+      '在岗 21 人，另有 2 人出差、1 人休假',
+      '在岗率为 87.5%。技术支持岗位有 9 人，比运行保障岗位多 2 人。',
+    ],
     组织能力: [
-      '应急切换仅 1 人有实操记录',
-      '接口联调有 5 人具备经验，验收核对有 4 人。建议核对备用人员的演练记录。',
+      '16 人登记了专业资格，20 人有测评记录',
+      '系统集成资格登记最多，共 8 人。另有 4 人暂无测评记录。',
     ],
-    工时投入: [
-      '人均周工时增加 2 小时，增量来自交付组',
-      '交付组从 40 增至 44.4 小时，运行组保持 40 小时。按连续八周记录完整的 22 人统计。',
-    ],
+    工时投入: hoursSummary(false),
     基本信息: [
-      '林澈 · 业务分析师',
-      '2021 年 9 月入职，现任运营支持部交付组业务分析师，职级为专业四级，直属上级为' + manager + '。',
+      '信息管理专业硕士，现任业务分析师',
+      '在运营支持部交付组任职 2 年 3 个月，现为专业四级，直属上级为' + manager + '。',
     ],
     关键历练: [
-      '从需求分析到项目交付',
-      '2024 年 3 月借调运营支持部，9 月转入交付组，随后负责接口联调与上线验收。',
+      '从业务部借调半年后正式转岗',
+      '2024 年 3 月借调运营支持部，9 月转入交付组，次年 6 月晋升专业四级。',
     ],
     能力素质: [
-      '项目记录覆盖需求分析、联调与验收',
-      '结算改造有接口联调记录，对账升级有验收报告。材料数量仅用于核对经历。',
+      '需求分析测评得分从 4.4 提升至 4.6',
+      '2025 年沟通协作得分也比上年高 0.1 分。两次分别收到 6 份和 8 份评价，评价人可能不同。',
     ],
-    成就信息: ['今年牵头 2 个项目，参与 4 个项目', '近三年获个人服务保障奖 2 次，另有 1 项团队优秀项目奖。'],
-    工作投入: [
-      '近四周平均每周工作 41 小时',
-      '比前四周增加 1 小时，低于部门同期均值 1 小时。最近一周为 39 小时。',
+    成就信息: [
+      '连续两年考核优秀，近三年获奖 3 次',
+      '2024、2025 年均获个人服务保障奖，2026 年获团队优秀项目奖。',
     ],
+    工作投入: hoursSummary(true),
   }
-  if (view !== '全部信息') return data[view]
-  return kind === '组织'
+  if (view !== '概览' && view !== '全部信息') return data[view]
+  return kind === '员工'
     ? [
-        '两个团队共 24 人，工时增量集中在交付组',
-        '在岗 21 人。四项重点工作中，接口联调有 5 人具备经验，应急切换仅有 1 人有实操记录。',
+        '林澈转入交付组后晋升专业四级',
+        '入职以来先后在两个部门任职。最近两次年度考核均为优秀，近三年获得两项个人奖和一项团队奖。',
       ]
-    : ['从核对需求到负责联调与验收', '林澈入职 5 年，转入交付组后负责结算改造的接口联调和对账升级的验收。']
+    : [
+        '两个团队共 24 人，当前在岗率 87.5%',
+        '运行组比交付组多 2 人，技术支持是人数最多的岗位。12 月 7 日至 13 日，交付组人均工时比运行组多 1.2 小时。',
+      ]
 }
 
 export const positionTrack = ['岗位序列', '专业技术'] as const
@@ -151,6 +136,21 @@ function analysis(
 ) {
   return { name, icon, question, focus: { visual, title, detail } }
 }
+function timeActions(emp: boolean) {
+  return [
+    analysis('AI 趋势', 'trend', 'trend', '哪天的下班打卡最晚？', ...hoursSummary(emp, true)),
+    analysis(
+      'AI 对比',
+      'compare',
+      'comparison',
+      emp ? '个人周工时和部门均值相差多少？' : '两组人均周工时相差多少？',
+      emp ? '本人周工时与部门均值持平' : '交付组人均多 1.2 小时',
+      emp
+        ? '12 月 7 日至 13 日，本人和部门均为 40 小时。'
+        : '12 月 7 日至 13 日，交付组人均 40.6 小时，运行组 39.4 小时。',
+    ),
+  ]
+}
 const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
   组织结构: [
     analysis(
@@ -159,7 +159,7 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       'team',
       '两个团队的人数相差多少？',
       '运行组比交付组多 2 人',
-      '运行组 13 人，占 54.2%。交付组 11 人，占 45.8%。',
+      '运行组占 54.2%，交付组占 45.8%。',
     ),
     analysis(
       'AI 变动梳理',
@@ -167,7 +167,7 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       'changes',
       '今年有哪些人员变动？',
       '本年新入职 3 人，轮岗调入 2 人',
-      '另有 1 人职级晋升。晋升属于职级变化，不能计入新增人数。',
+      '另有 1 人职级晋升。晋升不计入新增人数。',
     ),
   ],
   人员配置: [
@@ -177,7 +177,7 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       'positions',
       '哪个岗位的人数最多？',
       '技术支持岗位占比最高，为 37.5%',
-      '技术支持 9 人，业务分析 8 人，运行保障 7 人。人数最多和最少的岗位相差 2 人。',
+      '技术支持 9 人，业务分析 8 人，运行保障 7 人。',
     ),
     analysis(
       'AI 在岗分析',
@@ -190,40 +190,23 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
   ],
   组织能力: [
     analysis(
-      'AI 经验分布',
+      'AI 资格分布',
       'layers',
       'experience',
-      '哪些工作有多人具备经验？',
-      '接口联调有 5 人具备经验',
-      '验收核对、运行值班、应急切换分别有 4 人、3 人、1 人具备经验。同一人可能参与多项工作。',
+      '哪个类别的资格登记人数最多？',
+      '系统集成资格有 8 人登记',
+      '同一人可能登记多项资格，人数按类别分别统计。',
     ),
     analysis(
-      'AI 备份核查',
+      'AI 测评覆盖',
       'sparkle',
       'backup',
-      '哪项工作需要核实替补安排？',
-      '应急切换只有 1 人有记录',
-      '建议先核实替补人员的演练记录。现有记录无法确认是否已安排替补。',
+      '多少人缺少测评记录？',
+      '4 人暂无测评记录',
+      '20 人有测评记录，覆盖率为 83.3%。',
     ),
   ],
-  工时投入: [
-    analysis(
-      'AI 趋势',
-      'trend',
-      'trend',
-      '交付组哪一周的工时最高？',
-      '交付组周工时在 11 月 30 日当周达到峰值',
-      '交付组当周人均 46.6 小时，随后两周回落至 44.4 小时。运行组近四周稳定在 40 小时。',
-    ),
-    analysis(
-      'AI 对比',
-      'compare',
-      'comparison',
-      '两组人均周工时相差多少？',
-      '交付组比运行组每周人均多 4.4 小时',
-      '近四周交付组人均周工时为 44.4 小时，运行组为 40 小时。比较范围为连续八周记录完整的 22 人。',
-    ),
-  ],
+  工时投入: timeActions(false),
   基本信息: [
     analysis(
       'AI 任职梳理',
@@ -231,7 +214,7 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       'career',
       '何时转入当前团队？',
       '2024 年 9 月正式转入交付组',
-      '林澈此前在业务部任职，2024 年 3 月借调运营支持部，2025 年 6 月晋升专业四级。',
+      '此前在业务部任职，2024 年 3 月借调运营支持部。',
     ),
     analysis(
       'AI 教育背景',
@@ -239,7 +222,7 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       'info',
       '最高学历和所学专业是什么？',
       '最高学历为硕士，专业为信息管理',
-      '目前在运营支持部交付组任业务分析师，属于专业技术序列。',
+      '现任业务分析师，属于专业技术序列。',
     ),
   ],
   关键历练: [
@@ -249,43 +232,43 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       'career',
       '借调和正式转岗分别在何时？',
       '从业务部转入运营支持部',
-      '2024 年 3 月借调，9 月正式转入交付组，工作内容从需求核对扩展到联调和验收。',
+      '2024 年 3 月借调，9 月正式转入交付组。',
     ),
     analysis(
-      'AI 项目经历',
+      'AI 晋升回顾',
       'work',
-      'outcomes',
-      '今年牵头了哪些上线工作？',
-      '今年牵头两项上线工作',
-      '3 月负责结算改造的接口联调，6 月负责对账升级的验收核对。',
+      'career',
+      '上次晋升在什么时候？',
+      '转岗九个月后晋升',
+      '2025 年 6 月晋升专业四级。',
     ),
   ],
   能力素质: [
     analysis(
-      'AI 项目依据',
+      'AI 测评解读',
       'report',
       'evidence',
-      '有哪些联调和验收材料？',
-      '联调与验收有 6 份相关材料',
-      '结算接口联调记录 4 份，对账升级验收报告 2 份。材料数量用于核对经历。',
+      '测评各分项得分如何？',
+      '需求分析得分为 4.6 分',
+      '沟通协作 4.3 分，均按 5 分制统计。',
     ),
     analysis(
-      'AI 能力应用',
+      'AI 资格梳理',
       'layers',
-      'outcomes',
-      '联调和验收分别用于哪些项目？',
-      '联调和验收分别用于两项上线工作',
-      '结算改造涉及接口联调，对账升级涉及验收核对。可结合项目交付情况进一步核实。',
+      'info',
+      '登记了哪些专业资格？',
+      '系统集成与数据分析各一项',
+      '登记年份分别为 2023 和 2025 年，当前有效期需查验证书。',
     ),
   ],
   成就信息: [
     analysis(
-      'AI 成果梳理',
+      'AI 绩效回顾',
       'report',
       'outcomes',
-      '今年牵头和参与了多少项工作？',
-      '今年牵头 2 项工作，参与 4 项',
-      '两项牵头工作分别在 3 月和 6 月上线，涉及结算改造与对账升级。',
+      '最近三次绩效考核结果如何？',
+      '绩效从良好提升至优秀',
+      '2023 年考核良好，2024、2025 年均为优秀。',
     ),
     analysis(
       'AI 奖项回顾',
@@ -296,28 +279,12 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       '2024 和 2025 年获得服务保障奖，2026 年随团队获得优秀项目奖。',
     ),
   ],
-  工作投入: [
-    analysis(
-      'AI 趋势',
-      'trend',
-      'trend',
-      '最近一周工时比上周少多少？',
-      '最近一周回落至 39 小时',
-      '近四周依次为 40、43、42、39 小时。最近一周比前一周减少 3 小时。',
-    ),
-    analysis(
-      'AI 对比',
-      'compare',
-      'comparison',
-      '个人周工时与部门均值相差多少？',
-      '个人周工时比部门均值少 1 小时',
-      '近四周个人平均每周工作 41 小时，部门为 42 小时。前四周两者均为 40 小时。',
-    ),
-  ],
+  工作投入: timeActions(true),
 }
 export function toolsFor(kind: Kind, view: View): ProfileTool[] {
   const summaryTool = { name: 'AI 总结', icon: 'report', view }
-  if (view !== '全部信息') return [summaryTool, ...actions[view].map((tool) => ({ ...tool, view }))]
+  if (view !== '全部信息' && view !== '概览')
+    return [summaryTool, ...actions[view].map((tool) => ({ ...tool, view }))]
   const hours: Dimension = kind === '员工' ? '工作投入' : '工时投入'
   const links: ProfileTool[] =
     kind === '员工'
@@ -337,7 +304,8 @@ export function toolsFor(kind: Kind, view: View): ProfileTool[] {
 export type ProfileQuestion = { question: string; view: View; focus?: Focus }
 
 export function questionsFor(kind: Kind, view: View): ProfileQuestion[] {
-  if (view === '全部信息') return dimensions[kind].map((d) => ({ question: prompts[d][0], view: d }))
+  if (view === '全部信息' || view === '概览')
+    return dimensions[kind].map((d) => ({ question: prompts[d][0], view: d }))
   return [
     { question: prompts[view][0], view },
     ...actions[view].map(({ question, focus }) => ({ question, view, focus })),
@@ -349,7 +317,8 @@ export function resolveQuestion(kind: Kind, text: string): ProfileQuestion | und
   const question = text.trim()
   const query = normalize(question)
   if (!query) return
-  if (/^(全部信息|总览|概览|全景)$/.test(query)) return { question, view: '全部信息' }
+  if (/^(总览|概览|全景)$/.test(query)) return { question, view: '概览' }
+  if (query === '全部信息') return { question, view: '全部信息' }
   const options = dimensions[kind]
   // Check exact prompts before broad keywords such as 项目 or 工时.
   for (const view of options) {

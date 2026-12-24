@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { type Kind, person, weekly } from './model'
+import { type Kind } from './model'
+import { daily, stats } from './attendance'
 const paths = {
   arrow: 'M4 12h16m-6-6 6 6-6 6',
   user: 'M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM4.5 21c0-8.7 15-8.7 15 0',
@@ -67,14 +68,14 @@ function Block({ name, note, children }: { name: string; note: string; children:
   )
 }
 function Hours({ emp }: { emp: boolean }) {
-  const series = emp ? person : weekly
-  const x = (i: number) => 6 + 36 * i,
-    y = (v: number) => 49 - (v - 38) * 8,
-    pts = series.map((v, i) => x(i) + ',' + y(v)).join(' ')
+  const rows = daily(emp)
+  const series = rows.map((r) => r.hours)
+  const x = (i: number) => 6 + (252 * i) / (rows.length - 1)
+  const y = (v: number) => 52 - (v - 7.3) * 29
   return (
-    <Block name={emp ? '工作投入' : '工时投入'} note={emp ? '近四周' : '近四周人均'}>
+    <Block name={emp ? '工作投入' : '工时投入'} note="日均在岗">
       <div className="hline">
-        <strong>{emp ? 41 : 42}</strong>小时 / 周<span>↑ {emp ? 1 : 2} 小时</span>
+        <strong>{stats(rows)?.hours}</strong> 小时<span>12 月</span>
       </div>
       <svg className="minitrend" width="100%" viewBox="0 0 264 58" preserveAspectRatio="none">
         <defs>
@@ -84,23 +85,40 @@ function Hours({ emp }: { emp: boolean }) {
           </linearGradient>
         </defs>
         <path d="M6 33H258M132 2V56" stroke="#658e7d" strokeDasharray="3 4" />
-        <path d={'M6 56 L' + pts + 'L258 56Z'} fill="url(#hr-home-gradient)" />
-        <polyline points={pts} stroke="#92e7c6" strokeWidth="2.7" fill="none" strokeLinejoin="round" />
-        {series.map((v, i) => (
-          <circle
-            key={i}
-            cx={x(i)}
-            cy={y(v)}
-            r={i === 7 ? 4.1 : 2.8}
-            fill={i === 7 ? '#9cf0cd' : 'var(--welcome-card)'}
-            stroke="#92e7c6"
-            strokeWidth="2"
-          />
-        ))}
+        {series.map((v, i) => {
+          if (v === null) return null
+          const prev = series[i - 1]
+          return (
+            <g key={i}>
+              {prev != null && (
+                <>
+                  <polygon
+                    points={[
+                      [x(i - 1), 56],
+                      [x(i - 1), y(prev)],
+                      [x(i), y(v)],
+                      [x(i), 56],
+                    ].join(' ')}
+                    fill="url(#hr-home-gradient)"
+                  />
+                  <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke="#92e7c6" strokeWidth={2.7} />
+                </>
+              )}
+              <circle
+                cx={x(i)}
+                cy={y(v)}
+                r={i === series.length - 1 ? 4.1 : 2.8}
+                fill={i === series.length - 1 ? '#9cf0cd' : 'var(--welcome-card)'}
+                stroke="#92e7c6"
+                strokeWidth="2"
+              />
+            </g>
+          )
+        })}
       </svg>
       <div className="endpoints">
-        <span>前四周</span>
-        <span>近四周</span>
+        <span>12/7</span>
+        <span>12/19</span>
       </div>
     </Block>
   )
@@ -218,12 +236,13 @@ function Preview({ emp }: { emp: boolean }) {
             <>
               入职 5 年，先后在业务部和运营支持部任职。
               <br />
-              职责从需求分析拓展到项目交付，今年已牵头 <b>2 个项目</b>。
+              近两年考核均为优秀，近三年获奖 <b>3 次</b>。
             </>
           ) : (
             <>
-              两个团队共 <b>24 人</b>，近四周新增工时集中在交付组。
-              <br />5 人有接口联调经验，<b>仅 1 人</b>有应急切换经验。
+              两个团队共 <b>24 人</b>，当前在岗 21 人。
+              <br />
+              <b>16 人</b>登记专业资格，20 人有测评记录。
             </>
           )}
         </p>
@@ -234,19 +253,19 @@ function Preview({ emp }: { emp: boolean }) {
             <Career />
             <Rows
               name="能力素质"
-              note="项目实践"
+              note="专业资格"
               data={[
-                ['需求分析', '业务流程梳理'],
-                ['接口联调', '结算改造'],
-                ['上线验收', '对账升级'],
+                ['专业职称', '工程师'],
+                ['系统集成', '2023 年登记'],
+                ['数据分析', '2025 年登记'],
               ]}
             />
             <Rows
               name="成就信息"
               note="今年"
               data={[
-                ['牵头项目', '2 项', 50],
-                ['参与项目', '4 项', 100],
+                ['研究文稿', '2 项', 50],
+                ['签报记录', '4 项', 100],
                 ['团队获奖', '1 项', 25],
               ]}
               bars
@@ -267,12 +286,11 @@ function Preview({ emp }: { emp: boolean }) {
             />
             <Rows
               name="组织能力"
-              note="有经验人数"
+              note="资格登记"
               data={[
-                ['接口联调', '5 人', 100],
-                ['验收核对', '4 人', 80],
-                ['运行值班', '3 人', 60],
-                ['应急切换', '1 人', 20],
+                ['系统集成', '8 人', 100],
+                ['数据分析', '6 人', 75],
+                ['信息安全', '5 人', 62.5],
               ]}
               bars
             />
