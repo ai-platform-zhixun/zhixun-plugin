@@ -12,6 +12,7 @@ import {
   type Metric,
 } from './model'
 const paths: Record<string, string> = {
+  degree: 'm2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
   report: 'M18 9V4H4v16h8M8 8h6m-6 4h4m-4 4h2M18 11q1 5 5 5-4 1-5 6-1-5-5-6 4 0 5-5Z',
   trend: 'M3 18l6-7 4 4 8-10M14 5h7v7',
   compare: 'M12 3v18M3 6h6v12H3zM15 10h6v8h-6z',

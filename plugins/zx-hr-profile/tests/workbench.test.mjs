@@ -158,6 +158,17 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
       assert.ok(html.indexOf('员工画像') < html.indexOf('组织画像'))
       for (const label of [...dimensions[kind], '传统看板']) assert.ok(html.includes(label))
       assert.match(html, /data-visual/)
+      const identity = html.match(/<section class="identity"[^]*?<\/section>/)?.[0]
+      if (kind === '员工' || !board) {
+        assert.ok(identity)
+        assert.equal((identity.match(/class="hr-stat"/g) ?? []).length, 2)
+        const labels =
+          kind === '员工'
+            ? ['集团工龄', '现岗年限', '所在部门', '直属上级', '最高学历', '所学专业']
+            : ['在册人数', '下设团队', '上级组织', '部门负责人', '交付组', '运行组']
+        if (kind === '员工' && board) labels.push('上次晋升', '岗位序列')
+        for (const name of labels) assert.ok(identity.includes(name), name)
+      } else assert.equal(identity, undefined)
       if (board) assert.doesNotMatch(html, /AI |智询|textarea|ribbon-body|ai-panel/)
       else {
         assert.match(html, /ribbon-body[^]*?智询[^]*?AI 总结[^]*?ai-input-box[^]*?identity[^]*?hr-body/)

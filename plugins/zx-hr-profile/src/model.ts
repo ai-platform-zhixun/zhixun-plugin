@@ -119,11 +119,15 @@ export function summary(view: View, kind: Kind) {
     : ['从核对需求到负责联调与验收', '林澈入职 5 年，转入交付组后负责结算改造的接口联调和对账升级的验收。']
 }
 
-export const employeeDetails = [
-  ['岗位序列', '专业技术'],
+export const positionTrack = ['岗位序列', '专业技术'] as const
+export const education = [
   ['最高学历', '硕士'],
   ['所学专业', '信息管理'],
+] as const
+export const employmentDates = [
   ['入职时间', '2021 年 9 月'],
   ['转岗时间', '2024 年 9 月'],
   ['上次晋升', '2025 年 6 月'],
 ] as const
+
+export const employeeDetails = [positionTrack, ...education, ...employmentDates] as const

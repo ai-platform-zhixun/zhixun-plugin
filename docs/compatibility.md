@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.4 | 员工与组织资料分组、等高与窄窗摘要 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.3 | Word 双排功能区、智询问答、资料与画布、无 AI 看板 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.2 | Electron 双主题分卡与单行功能区 | 不涉及 | 0.3.0-rc.2 | 独立窗口已验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.1 | 单击直达、智询侧栏与功能区 | 不涉及 | 0.3.0-rc.2 | Windows x64，未发布 | [P15](../plugins/zx-hr-profile/docs/plan.md) |

@@ -168,6 +168,26 @@ try {
       assert.equal(await desk.getByRole('dialog').count(), 0)
       assert.equal(await btn(label).getAttribute('aria-pressed'), 'true')
       assert.equal(await desk.locator('.who h2').innerText(), names[kind])
+      const identity = desk.locator('.identity')
+      await identity.waitFor()
+      assert.equal(await identity.locator('.hr-stat').count(), 2)
+      assert.ok(
+        await identity.evaluate((el) => {
+          const area = el.closest('.hr-content')
+          const padding = parseFloat(getComputedStyle(area).paddingTop)
+          if (area.clientWidth - 2 * padding <= 930)
+            return (
+              el.getBoundingClientRect().bottom <=
+              area.querySelector('.hr-canvas').getBoundingClientRect().top
+            )
+          const first = el.getBoundingClientRect()
+          area.scrollTop = area.scrollHeight
+          const offset = el.getBoundingClientRect().top - first.top
+          area.scrollTop = 0
+          return Math.abs(area.clientHeight - 2 * padding - first.height) < 2 && Math.abs(offset) < 2
+        }),
+        'profile fills the work area or sits above narrow charts',
+      )
       const features = desk.getByRole('navigation', { name: '画像功能' })
       assert.equal(await features.getByRole('button').first().innerText(), '智询')
       assert.equal(await btn('全部信息').getAttribute('aria-pressed'), 'true')

@@ -17,7 +17,9 @@ import {
 } from './Charts'
 import {
   manager,
-  employeeDetails,
+  positionTrack,
+  education,
+  employmentDates,
   samples,
   dimensions,
   prompts,
@@ -220,28 +222,58 @@ function Content({ view, kind, count, ai }: { view: View; kind: Kind; count: num
   }
 }
 
+function ProfileBackdrop() {
+  return (
+    <svg className="hr-skyline" viewBox="0 0 260 116" preserveAspectRatio="none" aria-hidden="true">
+      <path
+        fill="currentColor"
+        opacity=".10"
+        d="M0 68h14V56h12v13h8V40l19-5v38h7V54h12v21h32v24h55V70h23V52h12v30h13V46l20 6v23h10V64h23v52H0Z"
+      />
+      <path
+        fill="currentColor"
+        opacity=".17"
+        d="M0 116V48l24 9v59m4 0V78h16V65l23-8v59m116 0V79l14-5v42m5 0V59l11-4v61m4 0V35l14-7 10 8v80m4 0V71l15-4v49"
+      />
+      <path
+        stroke="currentColor"
+        fill="none"
+        strokeWidth="1.1"
+        opacity=".27"
+        d="M5 57v52m5-50v50m5-48v48m5-46v46m29-39v38m5-40v40m5-42v42m5-43v43m157-70v65m5-67v67m5-70v70m5-67v67m-28-42v44m43-30v34m5-35v35"
+      />
+    </svg>
+  )
+}
+type Fact = readonly [string, string]
+function ProfileGroup({ icon, title, rows }: { icon: string; title: string; rows: readonly Fact[] }) {
+  return (
+    <div className="hr-group">
+      <h3>
+        <I k={icon} s={18} />
+        {title}
+      </h3>
+      {rows.map(([label, value]) => (
+        <div className="kv" key={label}>
+          <span>{label}</span>
+          <b>{value}</b>
+        </div>
+      ))}
+    </div>
+  )
+}
 function Identity({ emp, board }: { emp: boolean; board: boolean }) {
-  const fields = emp
-    ? [
-        ['所在部门', '运营支持部'],
-        ['直属上级', manager],
-        ['所在团队', '交付组'],
-        ['现任职级', '专业四级'],
-        ['集团工龄', '5 年 3 个月'],
-        ['现岗年限', '2 年 3 个月'],
-        ...(board ? employeeDetails : []),
-      ]
+  const total = staff.reduce((n, [, count]) => n + count, 0)
+  const metrics = emp
+    ? [ptotals[0], ptotals[1]]
     : [
-        ['上级组织', '业务中心'],
-        ['部门负责人', manager],
-        ['在册人数', '24 人'],
-        ['下设团队', '2 个'],
-        ['交付组', '11 人'],
-        ['运行组', '13 人'],
+        ['在册人数', total + ' 人'],
+        ['下设团队', staff.length + ' 个'],
       ]
   return (
-    <section className="identity" aria-label="对象资料">
+    <section className="identity" aria-label="对象资料" data-board={board}>
       <div className="who">
+        <ProfileBackdrop />
         <div className="avatar">
           {emp ? (
             <svg role="img" aria-label="林澈头像" viewBox="0 0 96 96">
@@ -275,13 +307,68 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
           {emp && <p>业务分析师</p>}
         </div>
       </div>
-      <div className="hr-facts">
-        {fields.map(([key, value]) => (
-          <div className="kv" key={key}>
-            <span>{key}</span>
-            <b>{value}</b>
+      <div className="hr-stats">
+        {metrics.map(([label, value]) => (
+          <div className="hr-stat" key={label}>
+            <span>{label}</span>
+            <b>
+              {value.split(/(\d+)/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}
+            </b>
           </div>
         ))}
+      </div>
+      <div className="hr-facts">
+        {emp ? (
+          <>
+            <ProfileGroup
+              title="任职信息"
+              icon="work"
+              rows={[
+                ['所在部门', samples.组织.name],
+                ['所在团队', '交付组'],
+                ['直属上级', manager],
+                ['现任职级', '专业四级'],
+                ...(board ? [positionTrack] : []),
+              ]}
+            />
+            <ProfileGroup title="教育背景" icon="degree" rows={education} />
+            {board && <ProfileGroup title="任职时间" icon="calendar" rows={employmentDates} />}
+          </>
+        ) : (
+          <>
+            <ProfileGroup
+              title="组织信息"
+              icon="org"
+              rows={[
+                ['上级组织', '业务中心'],
+                ['部门负责人', manager],
+                ['在岗人数', totals[1][1] + ' 人'],
+              ]}
+            />
+            <div className="hr-group">
+              <h3>
+                <I k="tree" s={18} />
+                团队构成
+              </h3>
+              {staff.map(([name, count, index]) => (
+                <div className="hr-team" key={name}>
+                  <div className="kv">
+                    <span>{name}</span>
+                    <b>{count} 人</b>
+                  </div>
+                  <div className="hr-ratio">
+                    <i
+                      style={{
+                        width: (count / total) * 100 + '%',
+                        background: index === 0 ? 'var(--blue)' : 'var(--jade)',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </section>
   )
@@ -582,6 +669,7 @@ export function Workbench({ exit }: { exit: () => void }) {
   useEffect(() => {
     const obs = new MutationObserver(() => setDark(theme()))
     obs.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+    setDark(theme())
     return () => obs.disconnect()
   }, [])
   return (
