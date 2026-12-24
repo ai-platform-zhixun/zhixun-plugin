@@ -1,0 +1,127 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { runInNewContext } from 'node:vm'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createElement } from 'react'
+import {
+  dimensions,
+  matchQuestion,
+  prompts,
+  summary,
+  weekly,
+  delivery,
+  operations,
+  person,
+  average,
+} from '../src/model.ts'
+
+test('RC2 client factory registers standalone main and optional launcher, releases both', () => {
+  const entries = new Map(),
+    disposers = []
+  let drawer = false,
+    watch,
+    style,
+    plugin
+  const body = { hasAttribute: () => false }
+  const document = {
+    body,
+    head: { append: (n) => (style = n) },
+    createElement: () => ({
+      dataset: {},
+      remove() {
+        style = null
+      },
+    }),
+  }
+  const require = createRequire(import.meta.url)
+  const window = {
+    __ModuleLoader__: {
+      load({ id, factory }) {
+        assert.equal(id, 'zx-hr-profile')
+        plugin = factory((dep) => {
+          assert.ok(['react', 'react/jsx-runtime'].includes(dep))
+          return require(dep)
+        })
+        assert.equal(plugin.name, id)
+      },
+    },
+  }
+  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document })
+  globalThis.document = document
+  try {
+    plugin.apply({
+      slots: {
+        inject: (_, fn) => fn(),
+        register: (o, c) => {
+          assert.ok(!entries.has(o.name))
+          entries.set(o.name, [o, c])
+          return () => entries.delete(o.name)
+        },
+      },
+      effect(fn) {
+        disposers.push(fn())
+      },
+      get: (k) =>
+        drawer && k === 'worktableDrawer' ? { hasPanel: (key) => key === plugin.name } : undefined,
+      on: (_, fn) => {
+        watch = fn
+        return () => {
+          watch = null
+        }
+      },
+      layout: { selectPanel() {} },
+    })
+    assert.equal(entries.get('main')[0].key, 'zx-hr-profile')
+    assert.equal(entries.get('sidebar.panellist')[0].label, '人力画像工作台')
+    const home = renderToStaticMarkup(createElement(entries.get('main')[1]))
+    assert.match(home, /组织全景画像/)
+    assert.doesNotMatch(home, /设计样稿|合成数据|业务中心 · 运营支持部/)
+    assert.ok(style.textContent.includes('.zx-hr'))
+    drawer = true
+    watch('worktableDrawer')
+    assert.equal(entries.size, 1)
+    drawer = false
+    watch('worktableDrawer')
+    watch('worktableDrawer')
+    assert.equal(entries.size, 2)
+  } finally {
+    disposers.reverse().forEach((fn) => fn())
+    delete globalThis.document
+  }
+  assert.equal(entries.size, 0)
+  assert.equal(watch, null)
+  assert.equal(style, null)
+})
+
+test('all nine questions resolve to their own analysis, no unrelated answers', () => {
+  assert.deepEqual(dimensions, {
+    组织: ['组织结构', '人员配置', '组织能力', '工时投入'],
+    员工: ['基本信息', '关键历练', '能力素质', '成就信息', '工作投入'],
+  })
+  for (const [kind, sections] of Object.entries(dimensions)) {
+    for (const section of sections) {
+      assert.equal(matchQuestion(kind, prompts[section][0]), section)
+      assert.ok(summary(section, kind).every(Boolean))
+    }
+    assert.equal(matchQuestion(kind, '今天天气'), undefined)
+  }
+  assert.equal(matchQuestion('组织', '部门工作时长'), '工时投入')
+  assert.equal(matchQuestion('员工', '近三年的奖项'), '成就信息')
+})
+test('weekly totals, comparison cohorts and trend data agree', () => {
+  for (const [values, now] of [
+    [weekly, 42],
+    [delivery, 44.4],
+    [operations, 40],
+    [person, 41],
+  ]) {
+    assert.equal(average(values.slice(0, 4)), 40)
+    assert.equal(average(values.slice(4)), now)
+  }
+  assert.deepEqual(
+    weekly,
+    delivery.map((d, i) => Math.round((10 * d + 12 * operations[i]) / 22)),
+  )
+})

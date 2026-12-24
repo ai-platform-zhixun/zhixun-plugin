@@ -1,0 +1,73 @@
+import type { ComponentType } from 'react'
+import { Workbench } from './Workbench'
+import home from './home.css'
+import views from './views.css'
+export const name = 'zx-hr-profile'
+export const inject = ['slots', 'layout']
+type Dispose = () => void
+interface Client {
+  slots: {
+    inject: (slot: string, setup: () => Dispose) => Dispose
+    register: (
+      options: { name: string; id?: string; key?: string; order?: number; label?: string },
+      view: ComponentType,
+    ) => Dispose
+  }
+  layout: { selectPanel: (key: string | null) => void }
+  effect: (setup: () => Dispose, label: string) => void
+  get: (key: 'worktableDrawer') => { hasPanel?: (key: string) => boolean } | undefined
+  on: (event: 'internal/service', watch: (key: string) => void) => Dispose
+}
+function Icon() {
+  return (
+    <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="16.5" cy="8" r="3.5" fill="#62cbb2" />
+      <path d="M11 19a5.5 5.5 0 0 1 11 0Z" fill="#62cbb2" />
+      <circle cx="9" cy="7" r="4" fill="#169873" />
+      <path d="M1 20a8 8 0 0 1 16 0Z" fill="#169873" />
+    </svg>
+  )
+}
+export function apply(ctx: Client) {
+  ctx.effect(() => {
+    const node = document.createElement('style')
+    node.dataset.plugin = name
+    node.textContent = home + '\n' + views
+    document.head.append(node)
+    return () => node.remove()
+  }, '人力画像样式')
+  ctx.effect(
+    () =>
+      ctx.slots.inject('main', () =>
+        ctx.slots.register({ name: 'main', key: name }, () => (
+          <Workbench exit={() => ctx.layout.selectPanel(null)} />
+        )),
+      ),
+    '人力画像主面板',
+  )
+  ctx.effect(
+    () =>
+      ctx.slots.inject('sidebar.panellist', () => {
+        let remove: Dispose | undefined
+        function sync() {
+          if (ctx.get('worktableDrawer')?.hasPanel?.(name)) {
+            remove?.()
+            remove = undefined
+          } else
+            remove ??= ctx.slots.register(
+              { name: 'sidebar.panellist', id: name, order: 46, label: '人力画像工作台' },
+              Icon,
+            )
+        }
+        const stop = ctx.on('internal/service', (key) => {
+          if (key === 'worktableDrawer') sync()
+        })
+        sync()
+        return () => {
+          stop()
+          remove?.()
+        }
+      }),
+    '人力画像独立入口',
+  )
+}
