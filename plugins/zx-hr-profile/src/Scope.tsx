@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import type { Data } from './analysis'
 import type { Plan } from './studio'
+import { readSnapshot } from './read-snapshot'
 import { Studio } from './Organization'
 type Match = { name: string; code: string; dept: string; unit: string; post: string }
 export type Scope = { path: number[]; tags: number[]; employee?: string }
 export async function request(body: unknown, signal: AbortSignal) {
-  const r = await fetch('api/zx-hr-profile/v1', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-    cache: 'no-store',
-  })
+  const r = await readSnapshot(signal, () =>
+    fetch('api/zx-hr-profile/v1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+      cache: 'no-store',
+    }),
+  )
   if (!r.ok) throw Error('读取失败')
   const data = await r.json()
   if (data.version !== 'P1-20261219.1' || data.date !== '2026-12-19') throw Error('快照不匹配')

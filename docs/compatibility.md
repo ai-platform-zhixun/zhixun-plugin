@@ -4,7 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| zx-hr-profile | 0.1.20 | 工时动态计算、图形与单排工具栏 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/hour-exploration.md) |
+| zx-hr-profile | 0.1.21 | 工时动态计算、图形与单排工具栏 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/hour-exploration.md) |
 | zx-hr-profile | 0.1.17 | 员工概览、成长轨迹、分项解读与依据 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/employee-story.md) |
 | zx-hr-profile | 0.1.16 | 模型切换、按证据生成、应用分析画布 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/generation.md) |
 | zx-hr-profile | 0.1.15 | 概览、组织图、部门名册与逐人工时 | 不涉及 | 0.3.0-rc.2 | 独立 Electron 双主题，本机虚拟数据，未发布 | [P15、K197、H091](../plugins/zx-hr-profile/docs/portrait.md) |

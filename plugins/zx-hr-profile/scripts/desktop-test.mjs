@@ -161,6 +161,9 @@ try {
     await picker.first().waitFor({timeout:22000})
     if(await desk.locator('select.px-model:visible').count())await desk.locator('select.px-model:visible').selectOption('')
   }
+  page.on('response', r => {
+    if(r.url().endsWith('api/zx-hr-profile/v1') && !r.ok()) console.log('Profile HTTP',r.status())
+  })
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
@@ -218,6 +221,11 @@ try {
         await button('返回首页').click()
         await click(label)
         console.log('PASS',theme,'tree, roster, heatmap, person and return')
+        // Wait for the real overview, not merely the model picker on another screen.
+        const reconnect=btn('重新连接')
+        await screen.locator('.px-kpis').or(reconnect).first().waitFor({timeout:22000})
+        assert.equal(await reconnect.isVisible(),false,'Group should load without manual retries')
+        console.log('PASS group re-entry without manual retry',theme)
         if(live && theme==='light'){
           const models=desk.getByRole('combobox',{name:'选择画像模型'})
           await models.waitFor({timeout:25000})

@@ -126,7 +126,41 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_EXPLORE === '1') {
+  if (process.env.HR_THROTTLE === '1') {
+    assert.ok(!live)
+    page.setDefaultTimeout(24000)
+    for (const theme of ['浅色', '深色']) {
+      await page.evaluate((b) => document.body.toggleAttribute('data-ds-dark-theme', b), theme === '深色')
+      await click('进入组织结构')
+      await desk.locator('[data-dept]').filter({hasText:'交易部'}).first().click()
+      await click('工时投入')
+      await desk.locator('[data-hours-member]').first().waitFor()
+      await click('日班热力图')
+      await desk.locator('[data-hours-member]').first().click()
+      await desk.locator('.px-id').waitFor()
+      await click('返回交易部')
+      await desk.locator('[data-heat=true]').waitFor()
+      await click('返回首页')
+      await page.evaluate(() => {
+        window.originalReader ??= window.fetch
+        window.throttledReads = 0
+        window.fetch = async (url, opt) => {
+          const task = JSON.parse(opt.body)
+          if (!task.op && task.path?.length === 0 && window.throttledReads < 2) {
+            window.throttledReads++
+            return Response.json(null, { status: 429 })
+          }
+          return window.originalReader(url,opt)
+        }
+      })
+      await page.getByRole('button', { name:'组织画像', exact:true }).click()
+      await desk.locator('.px-kpis').waitFor()
+      assert.equal(await page.evaluate(()=>window.throttledReads),2)
+      assert.equal(await btn('重新连接').count(),0)
+      await capture('集团重入-'+theme)
+      console.log('PASS',theme,'group re-entry after two controlled HTTP 429 responses without manual retry')
+    }
+  } else if (process.env.HR_EXPLORE === '1') {
     assert.ok(live)
     page.setDefaultTimeout(165000)
     const picker = desk.getByRole('combobox', { name: '选择画像模型' })
