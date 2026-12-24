@@ -78,7 +78,7 @@ export function Tiles({ items }: { items: Metric[] }) {
         <div className="hr-tile" key={title}>
           <span>{title}</span>
           <b>{value}</b>
-          <small>{extra}</small>
+          <small data-up={extra.startsWith('↑')}>{extra}</small>
         </div>
       ))}
     </div>
@@ -431,28 +431,84 @@ export function Info() {
     </Box>
   )
 }
-export function Summary({ title, detail, delta }: { title: string; detail: string; delta?: number[] }) {
+export function Summary({
+  title,
+  detail,
+  delta,
+  milestones,
+}: {
+  title: string
+  detail: string
+  delta?: number[]
+  milestones?: boolean
+}) {
+  const highlight = title.match(/增加 [\d.]+ 小时|负责联调与验收|[\d.]+ 小时|仅 1 人|\d+ 个项目|\d+ 人/)?.[0]
+  const at = highlight ? title.indexOf(highlight) : -1
+  const before = delta ? average(delta.slice(0, 4)) : 0
+  const after = delta ? average(delta.slice(-4)) : 0
   return (
-    <div className="hr-summary">
+    <section className="hr-summary">
       <div>
         <div className="hr-aicolor">
           <I k="sparkle" />
           AI 分析
         </div>
-        <h2>{title}</h2>
+        <h2>
+          {highlight ? (
+            <>
+              {title.slice(0, at)}
+              <strong>{highlight}</strong>
+              {title.slice(at + highlight.length)}
+            </>
+          ) : (
+            title
+          )}
+        </h2>
         <p>{detail}</p>
       </div>
       {delta && (
         <div className="hr-delta">
           <div>
-            前四周<b>{average(delta.slice(0, 4))} 小时</b>
+            前四周
+            <b>
+              {before} <span>小时</span>
+            </b>
           </div>
-          <I k="right" s={26} />
+          <svg className="hr-rise" width="58" height="42" viewBox="0 0 58 42" fill="none" aria-hidden="true">
+            <path
+              d={
+                after > before
+                  ? 'M4 36 53 7M34 7h19v19'
+                  : after === before
+                    ? 'M4 21H53M41 9l12 12-12 12'
+                    : 'M4 6l49 29M34 35h19V16'
+              }
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           <div>
-            近四周<b>{average(delta.slice(-4))} 小时</b>
+            近四周
+            <b>
+              {after} <span>小时</span>
+            </b>
           </div>
         </div>
       )}
-    </div>
+      {milestones && (
+        <div className="hr-milestones">
+          <div>
+            <time dateTime="2026-03">2026 年 3 月</time>
+            <b>结算改造</b>接口联调
+          </div>
+          <div>
+            <time dateTime="2026-06">2026 年 6 月</time>
+            <b>对账升级</b>验收核对
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

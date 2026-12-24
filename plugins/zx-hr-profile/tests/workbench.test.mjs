@@ -131,3 +131,9 @@ test('Home opens the profile directly and the desktop ribbon starts with 智询'
   assert.equal(code.includes('hr-mask'), false, 'unexpected object picker between home and profile')
   assert.ok(code.includes('hr-ribbon'))
 })
+
+test('profile canvas uses the approved dual-theme layout', () => {
+  const code = readFileSync('dist/client.js', 'utf8')
+  for (const name of ['hr-dimensions', 'hr-milestones', 'hr-rise']) assert.ok(code.includes(name), name)
+  assert.ok(!code.includes('hr-tools'))
+})

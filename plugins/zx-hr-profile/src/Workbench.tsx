@@ -179,7 +179,6 @@ function Content({ view, kind, count, ai }: { view: View; kind: Kind; count: num
               {plot}
               <Evidence />
             </Grid>
-            {ai && <Outcomes />}
           </>
         )
       if (ai)
@@ -247,17 +246,15 @@ function Identity({ emp }: { emp: boolean }) {
     </div>
   )
 }
-function Assistant({ kind, show }: { kind: Kind; show: (v: View) => void }) {
+function Assistant({ kind, show, selected }: { kind: Kind; selected: View; show: (v: View) => void }) {
   const [draft, edit] = useState(''),
-    [error, warn] = useState(''),
-    [chosen, select] = useState('')
+    [error, warn] = useState('')
   function ask(text: string) {
     const v = matchQuestion(kind, text)
     if (!v) {
       warn('暂未匹配到画像维度，请换个问法或选择常用问题。')
       return
     }
-    select(text)
     warn('')
     edit('')
     show(v)
@@ -266,12 +263,12 @@ function Assistant({ kind, show }: { kind: Kind; show: (v: View) => void }) {
     <section className="hr-questions">
       <h2>
         <I k="sparkle" />
-        常用问题
+        画像助手
       </h2>
       {dimensions[kind].map((d) => {
         const q = prompts[d][0]
         return (
-          <button key={d} type="button" className={chosen === q ? 'chosen' : ''} onClick={() => ask(q)}>
+          <button key={d} type="button" className={selected === d ? 'chosen' : ''} onClick={() => ask(q)}>
             {q}
             <I k="right" s={16} />
           </button>
@@ -309,18 +306,6 @@ function Assistant({ kind, show }: { kind: Kind; show: (v: View) => void }) {
 }
 const modes = ['AI 画像', 'AI 趋势', 'AI 对比', '传统看板'] as const
 type Mode = (typeof modes)[number]
-const glyphs: Record<View, string> = {
-  全部信息: 'overview',
-  组织结构: 'tree',
-  人员配置: 'people',
-  组织能力: 'layers',
-  工时投入: 'clock',
-  基本信息: 'user',
-  关键历练: 'work',
-  能力素质: 'layers',
-  成就信息: 'medal',
-  工作投入: 'clock',
-}
 
 function Portrait({ kind, back, change }: { kind: Kind; back: () => void; change: (k: Kind) => void }) {
   const [mode, setMode] = useState<Mode>('AI 画像')
@@ -347,89 +332,76 @@ function Portrait({ kind, back, change }: { kind: Kind; back: () => void; change
   }
   function choose(next: Mode) {
     closeOverlay()
+    if (!emp && (mode === '传统看板') !== (next === '传统看板'))
+      toggle(next !== '传统看板' && (canvas.current?.closest('.hr-container')?.clientWidth ?? 0) > 880)
     setMode(next)
     if (canvas.current) canvas.current.scrollTop = 0
   }
   return (
     <section className="hr-container">
       <header className="hr-ribbon">
-        <div className="hr-command">
-          <button className="hr-back" aria-label="返回首页" title="返回首页" onClick={back}>
-            <I k="back" />
-          </button>
-          <nav aria-label="画像功能">
-            <button
-              className="hr-zx"
-              aria-expanded={rail}
-              aria-controls="hr-inspector"
-              onClick={() => toggle(!rail)}
-            >
-              <I k="sparkle" s={19} />
-              智询
-            </button>
-            {modes.map((n) => (
-              <button key={n} aria-pressed={n === mode} onClick={() => choose(n)}>
-                {n}
-              </button>
+        <button className="hr-back" aria-label="返回首页" title="返回首页" onClick={back}>
+          <I k="back" />
+        </button>
+        <h1>{kind}画像</h1>
+        <div className="hr-switch">
+          <I k={emp ? 'user' : 'org'} s={18} />
+          <select aria-label="切换画像" value={kind} onChange={(e) => change(e.target.value as Kind)}>
+            {(['组织', '员工'] as const).map((k) => (
+              <option key={k} value={k}>
+                {samples[k].name}
+              </option>
             ))}
-          </nav>
-          <div className="hr-switch">
-            <I k={emp ? 'user' : 'org'} s={18} />
-            <select aria-label="切换画像" value={kind} onChange={(e) => change(e.target.value as Kind)}>
-              {(['组织', '员工'] as const).map((k) => (
-                <option key={k} value={k}>
-                  {k}画像　{samples[k].name}
-                </option>
-              ))}
-            </select>
-            <I k="arrow" s={16} />
-          </div>
+          </select>
+          <I k="arrow" s={16} />
         </div>
-        <div className="hr-tools">
-          <nav aria-label="画像维度">
-            {options.map((d) => (
-              <button key={d} aria-pressed={d === selected} onClick={() => show(d)}>
-                <I k={glyphs[d]} s={23} />
-                {d}
+        <nav aria-label="画像功能">
+          <button
+            className="hr-zx"
+            aria-expanded={rail}
+            aria-controls="hr-inspector"
+            onClick={() => toggle(!rail)}
+          >
+            <I k="sparkle" s={19} />
+            智询
+          </button>
+          {modes.map((n) => (
+            <button key={n} aria-pressed={n === mode} onClick={() => choose(n)}>
+              {n}
+            </button>
+          ))}
+        </nav>
+        <div className="hr-period">
+          <span className="hr-date">
+            <I k="calendar" s={16} />
+            2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
+          </span>
+          <div className="seg" aria-label="工时范围">
+            {[4, 8].map((i) => (
+              <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
+                {i === 4 ? '近四周' : '近八周'}
               </button>
             ))}
-          </nav>
-          <div className="hr-period">
-            <span className="hr-date">
-              <I k="calendar" s={16} />
-              2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
-            </span>
-            <div className="seg" aria-label="工时范围">
-              {[4, 8].map((i) => (
-                <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
-                  {i === 4 ? '近四周' : '近八周'}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </header>
       <div className={rail ? 'hr-stage' : 'hr-wide'}>
         <aside id="hr-inspector" className="hr-rail" hidden={!rail}>
           <Identity emp={emp} />
-          <Assistant kind={kind} show={(v) => show(v, true)} />
+          {!ai && emp ? <Info /> : <Assistant kind={kind} selected={selected} show={(v) => show(v, true)} />}
         </aside>
         <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
-          <article className="hr-body" aria-live="polite">
-            <h1>
-              {samples[kind].name}
-              <span>
-                {scoped
-                  ? mode === 'AI 趋势'
-                    ? '工时趋势'
-                    : '工时对比'
-                  : selected === '全部信息'
-                    ? kind + '全景画像'
-                    : selected}
-              </span>
-            </h1>
+          <nav className="hr-dimensions" aria-label="画像维度">
+            {options.map((d) => (
+              <button key={d} aria-pressed={d === selected} onClick={() => show(d)}>
+                {d}
+              </button>
+            ))}
+          </nav>
+          <article className="hr-body" data-overview={!ai && selected === '全部信息'} aria-live="polite">
             {ai && (
               <Summary
+                milestones={emp && selected === '全部信息'}
                 title={
                   mode === 'AI 对比'
                     ? emp
