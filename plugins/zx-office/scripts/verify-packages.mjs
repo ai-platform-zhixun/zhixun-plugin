@@ -8,6 +8,7 @@ import {join,resolve} from 'node:path'
 import {mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {packInputs} from './pack-inputs.mjs'
 import {version} from './version.mjs'
+import {verifyOfficeMark} from './office-brand.mjs'
 
 const checking=process.argv.includes('--check')
 const root=resolve(import.meta.dirname,'..')
@@ -36,6 +37,7 @@ try{
     assert.equal(pkg.version,version)
     assert.equal(pkg.name,'zx-office')
     const client=await readFile(join(temp,'package',pkg.exports['./client']),'utf8')
+    if(!archived)verifyOfficeMark(client)
     for(const marker of ['zx-office','zx-start','zx-status','zx-office:request','zx-office:recover'])assert.ok(client.includes(marker),marker)
     const flag='const ZX_OFFICE_WEB='+(file===web)+';'
     assert.ok(client.split('\n',1)[0].endsWith(flag),'宿主标识错误')

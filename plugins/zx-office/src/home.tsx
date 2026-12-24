@@ -1,5 +1,5 @@
 import {Icon,Doc} from './home-icons'
-import brandIcon from './assets/icon.png'
+import brandIcon from './assets/brand.png'
 export {Icon} from './home-icons'
 import { useEffect, useRef, useState } from 'react'
 import {WordHome} from './word-home'

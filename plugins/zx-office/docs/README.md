@@ -1,5 +1,7 @@
 # Zhixun Office plugin design and acceptance
 
+[0.30.21 home mark, editor titles and upgrade checks](architecture/OFFICE-BRAND.en.md)
+
 [0.30.18 single-user Web deployment, permissions and rollback](architecture/SINGLE-USER-WEB.md)
 
 [0.30.3 公共源码、双包构建和单用户 Web 验收边界](architecture/SHARED-PACKAGES.md) · 本轮状态优先于下文早期路径和分阶段记录。

@@ -1,4 +1,5 @@
 import {rawPrelude,rawLicense} from './raw-stream.mjs'
+import {brandPage,brandWordTitle} from './office-brand.mjs'
 import {sheetBrowserHooks} from './sheet-browser.mjs'
 import {kw, upstream} from './dev-paths.mjs'
 import { execFileSync } from 'node:child_process'
@@ -233,6 +234,7 @@ const adapter = {
   }, [menu, editor, hasSelection, from, to])`)
     }
     if (file.endsWith('/apps/docs/src/renderer/App.tsx')) {
+      source=brandWordTitle(source)
       // The embedded frame has no native GenOffice menu interceptor. Only
       // consume requests that passed the editor's own target and access checks.
       source=replace(source,`      // no preventDefault: Blink must still request a context menu so the main
@@ -313,14 +315,19 @@ const adapter = {
     if (source !== initialSource) return source
   }
 }
+async function buildEditor(app,root,outDir){
+  await build({root,plugins:[adapter],logLevel:'error',
+    build:{outDir,emptyOutDir:true,...(app==='shell'?{externalizeDeps:false}:{})}})
+  const entry=join(outDir,'renderer','index.html')
+  await writeFile(entry,brandPage(app,await readFile(entry,'utf8')))
+}
 if (process.argv.includes('--preview-page')) {
   const app = process.argv[2]
   const { refreshPage } = await import('./preview-docs.mjs')
   await refreshPage(runtime, app, async stage => {
     const root = join(kw,'apps',app)
     process.chdir(root)
-    await build({ root, plugins:[adapter], logLevel:'error',
-      build:{outDir:join(stage,'out'),emptyOutDir:true} })
+    await buildEditor(app,root,join(stage,'out'))
   })
 } else await buildRuntime()
 
@@ -333,8 +340,7 @@ for (const app of ['docs','sheets','slides','shell']) {
   const root = join(kw,'apps',app)
   const destination = join(runtime,app)
   process.chdir(root)
-  if(!process.argv.includes('--assets-only'))await build({ root, plugins: [adapter], logLevel: 'error',
-    build: { outDir: join(destination,'out'), emptyOutDir: true, ...(app === 'shell' ? { externalizeDeps:false } : {}) } })
+  if(!process.argv.includes('--assets-only'))await buildEditor(app,root,join(destination,'out'))
   await cp(join(root,'package.json'),join(destination,'package.json'))
   if (app === 'shell') {
     const manifest=JSON.parse(await readFile(join(root,'package.json'),'utf8'))
