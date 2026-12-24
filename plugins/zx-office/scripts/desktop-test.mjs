@@ -153,6 +153,10 @@ try {
     assert.ok(integrated&&live,'Use the isolated candidate and approved model')
     env.ZX_WORD_EVIDENCE='1'
   }else delete env.ZX_WORD_EVIDENCE
+  if(process.argv.includes('--office-authority')){
+    assert.ok(integrated&&skipKey&&!live,'Use an isolated offline candidate for the authority probe')
+    env.ZX_WORD_EVIDENCE='1'
+  }
   const isolatedIdentity = integrated || process.argv.includes('--sessions') || process.argv.includes('--deck')
   const crossWorkbench = integrated && process.argv.includes('--workbenches')
   if (crossWorkbench) env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
@@ -497,7 +501,13 @@ try {
     assert.equal(await sidebarWidth(),originalWidth)
     console.log('PASS single document workbench entry, four home tabs, sort, move to top, reset and return')
   }
-  if(process.argv.includes('--word-fallback')){
+  if(process.argv.includes('--office-authority')){
+    await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
+    await select('Word')
+    const {verifyAuthority}=await import('../tests/office-authority-ui.mjs')
+    await verifyAuthority(page)
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--word-fallback')){
     assert.ok(skipKey&&!live&&!handoff)
     await select('Word')
     const {verifyFallback}=await import('./word-handoff-test.mjs')

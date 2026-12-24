@@ -1,3 +1,4 @@
+import {restrictedRequest} from './office-intent.ts'
 import {answerOnly,operationText} from './word-draft.ts'
 import type {Selection} from '@tiptap/pm/state'
 import type {Node} from '@tiptap/pm/model'
@@ -21,7 +22,7 @@ export function selectionIntent(input:string){
   // A quoted wording ban limits the replacement. Keep the quote itself and
   // any surrounding edit prohibitions visible to the safety checks.
   const authority=replace?task+text.slice(task.length).replace(/(?:不能|不要|不可|不允许|别|禁止)写成(?=\s*(?:“[^”\n]+”|"[^"\n]+"))/g,''):text
-  if(answerOnly(authority)||answerOnly(task)||/(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)/.test(authority))return 'answer'
+  if(restrictedRequest(task)||answerOnly(authority)||answerOnly(task)||/(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)/.test(authority))return 'answer'
   // A question may precede a distinct command. Only its trailing clause
   // can grant write access. Prohibitions above still apply to both clauses.
   const intent=task.split(/[?？]/).at(-1)!.trim()

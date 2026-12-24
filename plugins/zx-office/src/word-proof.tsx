@@ -30,6 +30,7 @@ export function proofSkill(getEditor,compose,id,intro,skills){
   return {
     id,
     get zxParagraph(){return !!writing()?.paragraph},
+    get zxSourcesOnly(){return writing()?.sourcesOnly===true},
     get zxSelectionEdit(){return scope()?.edit===true},
     get zxMinutes(){return writing()?.turn},
     get systemPrompt(){

@@ -1,3 +1,5 @@
+import {requestText,restrictedRequest} from './office-intent.ts'
+
 // The employee's instruction is the only source of write authority. Never
 // inspect tool arguments, workbook content or an attached skill for intent.
 export type SheetAuthority =
@@ -8,7 +10,8 @@ export type SheetAuthority =
   | {kind:'report';report:'difference'|'reconcile'|'staff'}
 
 export function sheetAuthority(instruction:string):SheetAuthority{
-  const text=instruction.normalize('NFKC').split(/参考材料[（(]|附件内容[:：]/)[0].replace(/\s+/g,'')
+  const request=requestText(instruction)
+  const text=request.replace(/\s+/g,'')
   const read={kind:'read'} as const
   if(!text||/只读|仅供审阅|不改表|不写入|只(?:需|要)?(?:回答|回复|读|看|检查|核对|分析|列出|给出|查询|查账)|仅(?:回答|回复|检查|核对|分析|列出|查询)|(?:等|待|经)(?:我|本人)?确认|确认后再|先别|如何|怎么(?:样)?(?:改|修|合并|生成|新建|操作|做|画|删除|设置)|能否|是否可以|修改建议|建议怎么|操作步骤|read[- ]?only|donot(?:edit|change|modify|write)/i.test(text))return read
   if(/(?:能不能|可不可以|吗[?。]?$|[?]$|确认前|不(?:进行|做任何|做|要做任何)修改|仅查看|只核查|请说明|解释一下)/.test(text))return read
@@ -19,6 +22,8 @@ export function sheetAuthority(instruction:string):SheetAuthority{
   // Exclusions such as “不要修改其他单元格” constrain an explicit edit.
   const actions=text.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:再|直接|实际)?(?:动|改动?|修改|更改|写入|编辑)(?:其他|其它|其余)[^,。;]*/g,'')
   const remaining=newSheets?actions.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:动|改动?|修改|更改|写入|编辑)(?:原|源)(?:工作)?(?:表|数据)/g,''):actions
+  // Both GenOffice shortcuts and model tools must see the same restriction.
+  if(restrictedRequest(newSheets?request.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:动|改动?|修改|更改|写入|编辑)(?:原|源)(?:工作)?(?:表|数据)/g,''):request))return read
   if(/(?:不要|不用|禁止|不得|请勿|无需|不允许|不能|(?<!分)别|不可|暂不|不做)(?:再|直接|实际|自动|任何|执行|进行|做|对[^,。;]{1,12}){0,2}(?:动|改|修|添|更新|编辑|写(?!死)|操作|删|替换|新建|导入|合并|创建|更改|更动|生成|绘制|制图|调整|排序|清空|清除|筛选|移动|新增|插入|填|设置|去重|美化|做任何)/.test(remaining))return read
   // Only a written task roll-up can consume the whole attachment batch.
   const tasks=/(?:任务|事项|报送|演练|整改|培训)/.test(actions)&&

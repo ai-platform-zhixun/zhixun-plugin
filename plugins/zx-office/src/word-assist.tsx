@@ -111,7 +111,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     if(mode==='unlocated')throw Error('请先选中要补写的内容，或说明要新写一段。')
     const paragraph=mode==='normal'&&blank&&!minutes.active?paragraphRequest(instruction):undefined
     const readBody=mode==='answer'&&!blank&&!minutes.active&&original.selection.empty
-    if(!paragraph&&!items.length&&mode!=='minutes'&&!(mode==='answer'&&minutes.active))return mode==='answer'||mode==='selection'?{mode,readBody,doc,context:''}:undefined
+    if(!paragraph&&!items.length&&mode!=='minutes'&&!(mode==='answer'&&minutes.active))return mode==='answer'||mode==='selection'?{mode,readBody,question:instruction,doc,context:''}:undefined
     const materials=await loadAll()
     if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
@@ -131,7 +131,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       ?briefEvidence(materials,instruction):undefined
     const brief=paragraph&&materials.length?{...paragraph,...briefEvidence(materials,instruction)}:paragraph
     const references=mode==='answer'&&materials.length?referenceMaterials(materials,minutes.active):undefined
-    return {mode,context,slot,paragraph:brief,references,readBody,doc,slots:plan?.slots,verifySources,
+    return {mode,context,slot,paragraph:brief,references,readBody,question:instruction,doc,slots:plan?.slots,verifySources,
       turn:plan?minutesTurn(plan,materials.map(m=>m.digest.slice(0,12))):undefined}
   }
 

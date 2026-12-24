@@ -1,10 +1,12 @@
+import {officeAction,requestText,restrictedRequest,reviewReaders,formatOps,notesPage,type WordAction} from './office-intent.ts'
+import {OfficeOutcome,type Result} from './office-outcome.ts'
 import {sheetAuthority,type SheetAuthority} from './sheet-authority.ts'
 import type {Editor} from './office-skills.ts'
 import {permitsTool} from './office-policy.ts'
 
 type Tool={name:string}
 type Cell={address:string;value:unknown}
-type Execution={isError?:boolean;mutated?:boolean;summary?:string;zxReadback?:()=>Cell[];zxSourceReceipt?:string}
+type Execution=Result&{summary?:string;zxReadback?:()=>Cell[];zxSourceReceipt?:string}
 
 // Use only authorized numeric cells in the final change notice. Never infer
 // related totals or render cell contents as Markdown.
@@ -22,6 +24,7 @@ type Dependencies={
   kind:Editor
   valid:(signal?:AbortSignal)=>Promise<boolean>
   template?:string
+  sourcesOnly?:boolean
   rules:string
   release?:()=>void
 }
@@ -32,7 +35,7 @@ const readTools:Record<Editor,Set<string>>={
 }
 
 export function readOnlyRequest(text:string){
-  return /(?:^|[，,。；;！!\s])(?:请)?(?:只读|仅供审阅|只(?:需|要)?(?:回复|回答|给出建议|列出问题|检查|分析|核对|审阅)|仅(?:回复|回答|检查|核对|审阅))|(?:不要|禁止|不得|不允许|无需|别)(?:直接|实际)?(?:修改|改动|改写|写入|编辑|更改|操作)(?:正文|原文|文档|文件|表格|工作簿|幻灯片|演示文稿|内容|数据|[，。！；,;!\s]|$)/.test(text)
+  return restrictedRequest(text)
 }
 
 const wrote=/(?:已(?:经)?|成功)(?:为你|为您|帮你|帮您|完成|全部|成功|直接|将.{1,22}?)?(?:合并|导入|写入|修改|更改|更新|插入|填入|填写|替换|删除|添加|应用|改为|调整|新增|创建了工作表)|(?:文档|正文|表格|单元格|幻灯片|工作簿)已完成|(?:have |successfully )(?:updated|edited|inserted|modified|deleted|applied)\b/i
@@ -51,6 +54,10 @@ export class OfficeRun{
   readonly id=crypto.randomUUID()
   readonly readOnly:boolean
   private readonly sheet?:SheetAuthority
+  private readonly action:WordAction
+  private readonly instruction:string
+  private readonly outcome=new OfficeOutcome()
+  private readonly required=new Set<string>()
   private deps:Dependencies
   private issued=new Set<string>()
   private closed=false
@@ -64,16 +71,25 @@ export class OfficeRun{
   private seen=new Set<string>()
   constructor(deps:Dependencies,instruction:string){
     this.deps=deps
+    this.instruction=requestText(instruction)
     if(deps.kind==='sheets')this.sheet=sheetAuthority(instruction)
-    this.readOnly=this.sheet?this.sheet.kind==='read':readOnlyRequest(instruction)
+    this.action=this.sheet?(this.sheet.kind==='read'?'read':'edit'):officeAction(instruction,deps.kind==='docs')
+    this.readOnly=['read','summary','mindmap','revisions'].includes(this.action)
+    if(this.readOnly&&deps.kind==='docs'&&this.action!=='mindmap'&&this.action!=='summary')
+      this.required=reviewReaders(this.instruction)
   }
   get system(){
     if(this.closed||this.blocked)return ''
+    if(this.action==='comments')return this.deps.rules+'\n先调用 read_comments。仅按已定位的无歧义批注修改对应段落，使用 replace_blocks 每次仅一个段落，保留其他文字和格式。修改后先回复该批注，再标记解决。问题和不明确的批注仅回复，不接受或拒绝修订。'
+    if(this.action==='format')return this.deps.rules+'\n仅使用 apply_ops 提交格式操作，保持所有文字、段落数及顺序不变。'
+    if(this.action==='notes')return this.deps.rules+'\n仅使用 apply_ops 中的 setNotes 修改指定页演讲备注。'
+    if(this.required.size)return this.deps.rules+'\n本轮只读。分析前必须调用 '+[...this.required].join('、')+'。未取到明细时说明原因，不得推断数量或声称已编辑。'
     if(this.sheet?.kind==='newSheets')return this.deps.rules+
       '\n只在新建的工作表写入。先读取源表数据，再单独执行 add_sheet，随后用 get_workbook_context 查询新表 ID，使用该 ID 分批写入数据和公式。建表并不代表已写入内容，不得重复建表。'
     return (this.readOnly?'\n本轮只读，仅说明发现或建议，不修改文件。':'')+this.deps.rules
   }
   private allowed(name:string){
+    if(this.deps.sourcesOnly)return false
     if(!permitsTool(this.deps.kind,this.deps.template,name))return false
     if(name==='summarize_tasks'||this.sheet?.kind==='tasks')return name==='summarize_tasks'&&this.sheet?.kind==='tasks'
     if(name==='audit_staff_records'||this.sheet?.kind==='report'&&this.sheet.report==='staff')
@@ -81,7 +97,18 @@ export class OfficeRun{
     if(this.sheet?.kind==='report')return name==='load_office_skill'||name===(this.sheet.report==='reconcile'?'reconcile_receivables':'compare_attached_workbooks')
     if(this.sheet&&name==='reconcile_receivables')return this.readOnly
     if(name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name))return true
+    if(this.action==='mindmap')return name==='generate_mindmap'
+    if(this.action==='notes')return name==='apply_ops'
+    if(this.sheet&&name==='select_range')return /定位|选中|选定|跳转|导航|select\b|locate\b|go to/i.test(this.instruction)
     if(this.readOnly)return false
+    if(this.deps.kind==='docs'){
+      if(this.action==='comments')return ['reply_comment','resolve_comment','replace_blocks'].includes(name)
+      if(this.action==='format')return name==='apply_ops'
+      if(this.action==='accept'||this.action==='reject')return name===this.action+'_changes'
+      if(name==='accept_changes'||name==='reject_changes')return false
+      if(['reply_comment','resolve_comment','delete_comment','add_comment'].includes(name))
+        return /批注|评论|comment/i.test(this.instruction)
+    }
     if(this.sheet&&name==='merge_attached_workbooks')return this.sheet.kind==='merge'
     if(this.sheet?.kind==='merge')return false
     return !this.sheet||this.sheet.kind==='edit'||name==='propose_operations'
@@ -91,11 +118,25 @@ export class OfficeRun{
     this.issued=new Set(next.map(t=>t.name))
     return next
   }
-  async execute<T extends Execution>(call:{id:string;name:string},live:()=>readonly Tool[],signal:AbortSignal|undefined,invoke:()=>T|Promise<T>){
+  private argumentsAllowed(name:string,input:Record<string,unknown>={}){
+    if(this.action==='format'&&name==='apply_ops'){
+      const ops=input.ops
+      return Array.isArray(ops)&&ops.length>0&&ops.every(op=>op&&formatOps.has(op.op))
+    }
+    if(this.action==='notes'&&name==='apply_ops'){
+      const ops=input.ops
+      return Array.isArray(ops)&&ops.length===1&&ops[0]?.op==='setNotes'&&ops[0].target?.slide===notesPage(this.instruction)
+    }
+    if(this.action==='comments')return this.outcome.commentAllowed(name,input)
+    if((name==='accept_changes'||name==='reject_changes')&&input.all)
+      return /所有|全部|\ball\b/i.test(this.instruction)
+    return true
+  }
+  async execute<T extends Execution>(call:{id:string;name:string;input?:Record<string,unknown>},live:()=>readonly Tool[],signal:AbortSignal|undefined,invoke:()=>T|Promise<T>){
     const denied={isError:true,mutated:false,summary:'操作未执行',output:'该工具不在本轮可用范围内，或权限、选区已变化。请停止该操作。'}
     const offered=this.issued
     const allowed=()=>!this.closed&&!this.blocked&&!signal?.aborted&&this.issued===offered&&offered.has(call.name)&&
-      this.allowed(call.name)&&live().some(t=>t.name===call.name)
+      this.allowed(call.name)&&this.argumentsAllowed(call.name,call.input)&&live().some(t=>t.name===call.name)
     if(!call.id||this.seen.has(call.id)||!allowed())return denied
     this.seen.add(call.id)
     if(!await this.deps.valid(signal)&&!signal?.aborted){
@@ -106,9 +147,10 @@ export class OfficeRun{
     return invoke()
   }
   get hasSourceReceipt(){return !!this.sourceReceipt}
-  record(result:Execution){
+  record(result:Execution,name='',input?:Record<string,unknown>){
     if(this.closed)return
     this.calls++
+    this.outcome.record(name,result,input)
     this.reportReceipt=undefined
     if(result.isError)this.errors++
     if(this.sheet&&result.zxSourceReceipt&&(!this.changes||result.mutated))this.sourceReceipt=result.zxSourceReceipt
@@ -136,7 +178,9 @@ export class OfficeRun{
     if(this.blocked)return this.changes?'权限或模板已变化，后续操作已停止。请核对已有修改。':'权限或模板已变化，本轮未写入，请重新发送。'
     if(paragraph&&this.deps.kind==='docs'&&this.changes===1&&status==='done')return '正文已写入，请核对后保存。'
     if(read)return sheetResult(read,this.errors>0||status==='limited')
-    if(!this.changes&&(wrote.test(text)||saved.test(text)))return '本轮没有收到编辑器的修改回执，请核对当前内容。'
+    const checked=this.outcome.report(text,this.action,this.changes,this.required,status==='limited')
+    if(checked!==undefined)return checked
+    if(this.readOnly&&!this.changes&&this.errors)return '部分操作未执行。本次仅查看，未修改或保存文件。\n'+text
     if(this.changes&&saved.test(text))return '编辑器已应用修改。请通过文件菜单确认保存状态。'
     if(this.errors&&this.reportReceipt&&status==='done')
       return '前次操作未成功。本次'+this.reportReceipt+'请核对实际改动和待核事项。'

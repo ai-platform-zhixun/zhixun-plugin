@@ -1,3 +1,4 @@
+import {reviewReaders,wordPreset} from './office-intent.ts'
 import {minuteFields,rosterWarning,validate} from './skills/committee-minutes/scripts/check.ts'
 import {confirmedDetails,logistics,narrative,spokenDetails} from './skills/committee-minutes/scripts/confirmation.ts'
 import type {Material} from './word-evidence.ts'
@@ -146,6 +147,8 @@ export function paragraphHtml(value:unknown,{limit,source,dates=[]}:{limit?:numb
 }
 
 export function writingMode(instruction:string,template:boolean,selected:boolean,blank=false){
+  const preset=wordPreset(instruction)
+  if(!selected&&!template&&(preset==='format'||preset==='comments'||preset==='mindmap'))return 'normal'
   // A named exclusion limits a template edit. It never relaxes a selection
   // guard or a prohibition on editing the document as a whole.
   const operation=template&&!selected&&/(?:填|补).{0,8}会务/.test(instruction)
@@ -168,8 +171,10 @@ export function writingMode(instruction:string,template:boolean,selected:boolean
 
 // The normal document outline can be clipped. Reuse the native, redacted
 // block reader without enabling edits, comments or access to other files.
-export function reviewTools<T extends {name:string}>(run:{readBody?:boolean;sourcesOnly?:boolean},tools:readonly T[]){
-  return run.readBody&&!run.sourcesOnly?tools.filter(t=>t.name==='read_blocks'):[]
+export function reviewTools<T extends {name:string}>(run:{readBody?:boolean;sourcesOnly?:boolean;question?:string},tools:readonly T[]){
+  if(!run.readBody||run.sourcesOnly)return []
+  const readers=reviewReaders(run.question??'')
+  return tools.filter(t=>t.name==='read_blocks'||readers.has(t.name))
 }
 
 export function safeReply(text:string){

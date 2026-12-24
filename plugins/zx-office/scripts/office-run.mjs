@@ -10,7 +10,7 @@ export function withOfficeRun(file,source,replace){
   change('    this.running = true',`    this.running = true
     this.zxMinutes=this.options.zxEditor==='docs'?this.options.skill.zxMinutes:undefined
     this.zxModelTurn=this.options.zxEditor==='sheets'||this.options.zxEditor==='slides'?crypto.randomUUID():undefined
-    this.zxRun=this.options.zxOffice?.begin(this.options.zxEditor,instruction)`)
+    this.zxRun=this.options.zxOffice?.begin(this.options.zxEditor,instruction,this.options.skill.zxSourcesOnly===true)`)
   // Deterministic minutes use the same authorization, snapshot, undo and
   // execution loop. Empty plans settle without starting a transport.
   change('      this.handle = this.options.transport.stream(',`      if(this.zxMinutes?.local){
@@ -63,7 +63,7 @@ export function withOfficeRun(file,source,replace){
   change('          skill.executeTool(call, this.abortController?.signal),',`          this.zxRun
             ? this.zxRun.execute(call,()=>skill.tools,this.abortController?.signal,()=>skill.executeTool(call,this.abortController?.signal))
             : skill.executeTool(call, this.abortController?.signal),`)
-  change('      const execution = raced','      const execution = raced\n      this.zxRun?.record(execution)')
+  change('      const execution = raced','      const execution = raced\n      this.zxRun?.record(execution,call.name,call.input)')
   change('      this.dropTurnLimitNote()\n      // Models often',`      this.dropTurnLimitNote()
       if(this.zxRun){
         const verified=this.zxRun.finish(this.turnText,this.cancelled?'cancelled':this.finalizing||this.turnStopReason==='max_tokens'?'limited':'done',this.options.skill.zxParagraph)

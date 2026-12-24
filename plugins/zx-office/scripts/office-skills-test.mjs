@@ -152,7 +152,7 @@ async function verifyDemand({page,frame,kind,app}){
   if(kind==='sheets')await frame.locator('.ai-send-btn:visible').first().click()
   else await input.press('Enter')
   try{
-    await frame.getByText(policy?'没有收到编辑器的修改回执':'合成样本检查结束',{exact:false}).first().waitFor()
+    await frame.getByText(policy?'本次仅查看，未修改或保存文件':'合成样本检查结束',{exact:false}).first().waitFor()
   }catch(error){
     console.log('Demand probe',kind,requests,await input.evaluate(()=>window.testTurns),
       (await frame.locator(kind==='sheets'?'.copilot':'.ai-dock').first().innerText()).slice(-170))

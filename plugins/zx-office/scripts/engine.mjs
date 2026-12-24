@@ -17,6 +17,7 @@ import { withProofing } from './proofing.mjs'
 import { withWordFont } from './word-font.mjs'
 import { protectWriting } from './writing.mjs'
 import {withOfficeRun} from './office-run.mjs'
+import {formatOps} from '../src/office-intent.ts'
 import { withOfficeSkills } from './office-skills.mjs'
 import {withCommittee,bytes as minutesMaster,reviewMaster} from './committee.mjs'
 import { legacyMarks } from './legacy-marks.mjs'
@@ -84,6 +85,18 @@ const adapter = {
     }
     source = legacyMarks(file,source,replace)
     source = withOfficeRun(file,source,replace)
+    if(file.endsWith('/apps/docs/src/renderer/ai/tools.ts')){
+      // The model-facing transcript contains user text. Bind comment edits to
+      // native, unresolved anchors instead of parsing that transcript.
+      source=replace(source,'  buildCommentsContext,','  buildCommentsContext, commentAnchors,')
+      const result='      return {\n        output: buildCommentsContext(editor, comments.list(), true),'
+      source=replace(source,result,`      const anchors = commentAnchors(editor)
+      const roots = comments.list().filter(c=>!c.parentId && !c.done)
+      return {
+        zxThreads: roots.map(c=>({id:c.id,block:anchors.get(c.id)?.blockIndex,
+          question:/[?？]|能否|是否|为何|如何|为什么|请问/.test(c.text)})),
+        output: buildCommentsContext(editor, comments.list(), true),`)
+    }
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSlideReview(file,source,replace)
     source = canvasDraft(file,source,replace)
@@ -129,7 +142,15 @@ const adapter = {
       // Match Ribbon.setFont for mixed CJK and Latin text. Ordinary model ops
       // still patch only their own script slot.
       const patch='  const matched = matchTarget(tr.doc, targetOf(op), sel)\n  const boolKeys = present(op, Object.keys(BOOL_MARK_TYPES))\n  const markPatch = buildTextMarkPatch(op)'
-      return replace(source,patch,patch+'\n  if (ctx.zxRibbonFont && markPatch.eastAsiaFont) markPatch.fontAscii = markPatch.eastAsiaFont')
+      source=replace(source,patch,patch+'\n  if (ctx.zxRibbonFont && markPatch.eastAsiaFont) markPatch.fontAscii = markPatch.eastAsiaFont')
+      const commit='  if (tr.steps.length > 0) {\n    // intent record'
+      return replace(source,commit,`  // A formatting-only batch must not change the text of any block.
+  if (planned.every(([op]) => ${JSON.stringify([...formatOps])}.includes(op.op))) {
+    const before=editor.state.doc
+    if (tr.doc.childCount!==before.childCount || tr.doc.content.content.some((node,i)=>node.textContent!==before.child(i).textContent))
+      return failure('排版操作会改变文字，整批未执行。')
+  }
+`+commit)
     }
     if (file.endsWith('/apps/docs/src/renderer/components/ribbon-tabs.tsx'))return source.replaceAll('GenOffice Docs','智询文档')
     if (file.endsWith('/apps/docs/src/renderer/i18n/app/zh.ts'))return source.replaceAll('Genspark 账号','智询账号').replaceAll('登录 Genspark','登录智询')

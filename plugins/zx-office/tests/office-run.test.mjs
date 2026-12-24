@@ -62,7 +62,9 @@ test('a template can combine with manual guidance once, with no instruction body
   try{
     const access=new OfficeSkillAccess(async()=>[])
     const read=async name=>name===names[0]?'参考体例':'不改数字'
-    const query='请审阅'
+    await access.prepare('请审阅',[names[0]],active,read)
+    assert.deepEqual(access.begin('docs','请审阅').offer(tools('draft_minutes','fill_assessment')),[])
+    const query='请起草会议纪要'
     assert.equal(await access.prepare(query,[names[0],names[0],'审阅修改'],active,read),query)
     const run=access.begin('docs',query)
     assert.equal(run.system.match(/参考体例/g).length,1)
@@ -83,7 +85,9 @@ test('template dependencies cannot reach another template, unknown skills or a d
   await access.prepare('校对',[names[0]],'committee-minutes',async()=>'参考体例')
   assert.deepEqual(access.catalog.map(x=>x[1]),['审阅修改','公文校核'])
   await access.prepare('不要使用技能',[names[0],'审阅修改'],'committee-minutes',noWrite)
-  assert.equal(access.begin('docs','检查').system,'')
+  const inspect=access.begin('docs','检查')
+  assert.ok(inspect.readOnly)
+  assert.doesNotMatch(inspect.system,/参考体例|审阅修改|公文校核/)
   assert.equal(access.systemPrompt,'')
 })
 test('manual guidance revoked or changed between plan and execution prevents dispatch',async()=>{
@@ -128,7 +132,7 @@ test('a harmless read or a failed edit cannot substantiate a write or disk claim
   const run=new OfficeRun({...deps},'修改')
   run.record({mutated:false})
   run.record({isError:true,mutated:true})
-  assert.match(run.finish('已修改文档','done'),/没有收到/)
+  assert.match(run.finish('已修改文档','done'),/未能确认/)
   const edited=new OfficeRun({...deps},'修改')
   edited.record({mutated:true})
   assert.match(edited.finish('已保存文件','done'),/确认保存状态/)
@@ -236,7 +240,7 @@ test('attachment permissions and receipts cannot be expanded by a generic edit o
   assert.equal(merge.hasSourceReceipt,true)
   merge.record({isError:true,zxSourceReceipt:'重复调用。'})
   assert.equal(merge.finish('已保存','done'),'新增一张，尚未保存。')
-  assert.match(inspect.finish('已导入','done'),/没有收到/)
+  assert.match(inspect.finish('已导入','done'),/未修改/)
 })
 
 test('report requests cannot grant direct edits, merge or a different report',()=>{

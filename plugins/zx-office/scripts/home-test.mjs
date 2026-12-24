@@ -155,7 +155,11 @@ try {
       }
     })
   }
-  if(process.argv.includes('--word-font')){
+  if(process.argv.includes('--office-authority')){
+    await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
+    const {verifyAuthority}=await import('../tests/office-authority-ui.mjs')
+    await verifyAuthority(page)
+  }else if(process.argv.includes('--word-font')){
     const {verifyWordFont}=await import('./selection-font-test.mjs')
     await verifyWordFont(page,out)
   }else if(process.argv.includes('--word-picker')){
