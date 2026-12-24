@@ -67,7 +67,24 @@ export async function verifyWordManuscript({page,source,files,out,selectText,rep
   const corrected='会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
-  const original=await editor.innerText()
+  // Markup view contains both sides of a replacement. Compare the two
+  // readings without accepting the pending change in the editor.
+  const reading=hide=>editor.evaluate((el,hide)=>{
+    const blocks=[]
+    el.editor.state.doc.descendants(node=>{
+      if(!node.isTextblock)return
+      let text=''
+      node.forEach(run=>{if(!run.marks.some(m=>m.type.name===hide))text+=run.textContent})
+      blocks.push(text)
+      return false
+    })
+    return blocks.join('\n')
+  },hide)
+  const original=await reading('del')
+  const checkRevision=async()=>{
+    assert.equal(await reading('del'),expected)
+    assert.equal(await reading('ins'),original)
+  }
   assert.equal(original.split(sentence).length,3)
   const expected=original.replace(before+sentence,before+corrected)
   assert.notEqual(expected,original)
@@ -79,7 +96,7 @@ export async function verifyWordManuscript({page,source,files,out,selectText,rep
     await frame.locator('.zx-ask-group').getByText('核对依据').click()
     await card.waitFor()
     await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
-    assert.equal(await editor.innerText(),original)
+    assert.equal(await reading('del'),original)
     console.log('Manuscript status',await card.locator('strong').innerText())
     if(text!==sentence){
       assert.equal(await card.getByText('采用').count(),0)
@@ -87,19 +104,19 @@ export async function verifyWordManuscript({page,source,files,out,selectText,rep
     }
   }
   await card.getByText('采用').click()
-  assert.equal(await editor.innerText(),expected)
+  await checkRevision()
   await page.keyboard.press('Control+z')
-  assert.equal(await editor.innerText(),original)
+  assert.equal(await reading('del'),original)
   await page.keyboard.press('Control+y')
-  assert.equal(await editor.innerText(),expected)
+  await checkRevision()
   const saved=join(out,'manuscript-'+randomUUID()+'.docx')
   await Promise.all([fileAction(page)('另存为'),nativePicker(saved)])
   await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
   const sha=await digest(saved)
   await goHome(page)
   await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(saved)])
-  await editor.getByText(corrected,{exact:false}).first().waitFor()
-  assert.equal(await editor.innerText(),expected)
+  await editor.locator('.doc-ins').first().waitFor()
+  await checkRevision()
   assert.equal(await digest(saved),sha)
   console.log('PASS manuscript, mixed styles protected, second occurrence only, undo, redo, reopen',basename(saved),sha)
 }

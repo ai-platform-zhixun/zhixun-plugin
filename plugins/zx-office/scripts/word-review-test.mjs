@@ -10,7 +10,16 @@ import {version} from './version.mjs'
 // Synthetic text only. Exercise employee phrasing through the live chat composer.
 async function verifyEditFlow({editor,dock,frame,save,wait}){
   const track=dock.locator('.ai-track-btn')
-  const composer=dock.locator('textarea').first()
+  await editor.evaluate(()=>{
+    window.flowEvents=[]
+    window.desktop.onAiStream(({type,toolCall,stopReason})=>{
+      if(['tool-call','done','error'].includes(type))window.flowEvents.push(toolCall?.name??stopReason??type)
+    })
+    window.addEventListener('zx-office-receipt',({detail:{calls,changes,errors}})=>{
+      window.flowEvents.push({calls,changes,errors})
+    })
+  })
+  const composer=dock.locator('textarea:visible').first()
   async function write(name,task,paragraphs,tracked=false){
     if(await track.getAttribute('aria-pressed')==='true')await track.click()
     await editor.focus()
@@ -18,6 +27,7 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
       const {state,view}=el.editor
       const {schema}=state
       const blocks=paragraphs.map(parts=>schema.nodes.docParagraph.create(null,parts.map((text,i)=>{
+        if(parts.length===1)return schema.text(text)
         const font=i?'仿宋':'黑体'
         const style=schema.marks.docTextStyle.create({font,eastAsiaFont:font,sizeHalfPoints:32})
         return schema.text(text,i?[style]:[style,schema.marks.bold.create()])
@@ -25,7 +35,12 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
       view.dispatch(state.tr.replaceWith(0,state.doc.content.size,blocks))
     },paragraphs)
     if(tracked)await track.click()
-    await editor.evaluate(el=>el.editor.commands.setTextSelection({from:1,to:el.editor.state.doc.content.size-1}))
+    await editor.evaluate((el,middle)=>{
+      const doc=el.editor.state.doc
+      const from=middle?doc.firstChild.nodeSize+1:1
+      const to=middle?doc.content.size-doc.lastChild.nodeSize-1:doc.content.size-1
+      el.editor.commands.setTextSelection({from,to})
+    },name==='handover')
     await frame.getByLabel('本次参考范围').waitFor()
     await wait(500)
     const before=await editor.evaluate(el=>el.editor.state.doc.textContent)
@@ -34,6 +49,7 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
     await composer.press('Enter')
     await dock.locator('.ai-msg-user').nth(n).waitFor({timeout:15000})
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:240000})
+    console.log('Selection outcome',name,JSON.stringify(await editor.evaluate(()=>window.flowEvents.splice(0))))
     await wait(500)
     const result=await editor.evaluate(el=>{
       const doc=el.editor.state.doc
@@ -44,14 +60,44 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
         text+=node.text
         fonts.add(node.marks.find(m=>m.type.name==='docTextStyle')?.attrs.eastAsiaFont)
       })
-      return {text,fonts:[...fonts],paragraphs:doc.childCount}
+      const blocks=[]
+      doc.forEach(b=>{
+        if(b.attrs.blockRevision?.kind==='del')return
+        let visible=''
+        b.forEach(run=>{if(!run.marks.some(m=>m.type.name==='del'))visible+=run.textContent})
+        if(visible||!b.textContent)blocks.push({type:b.type.name,text:visible})
+      })
+      return {text,fonts:[...fonts],blocks}
     })
     console.log(name,JSON.stringify(result),(await dock.innerText()).slice(-150))
     assert.notEqual(result.text,before)
-    assert.match(await dock.innerText(),/已修改选区/)
-    if(name==='numbered')assert.match(result.text,/一、.+二、/s)
-    if(name==='merged')assert.equal(result.paragraphs,1)
-    if(tracked){
+    assert.match(await dock.locator('.ai-msg-assistant').last().innerText(),/已修改选区/)
+    const blocks=result.blocks
+    if(name==='numbered'){
+      assert.equal(blocks.length,2)
+      assert.match(blocks[0].text,/^一、.+/)
+      assert.match(blocks[1].text,/^二、.+/)
+    }
+    if(name==='merged')assert.equal(blocks.length,1)
+    if(name==='handover'){
+      assert.equal(blocks.length,5)
+      assert.equal(blocks[0].text,paragraphs[0][0])
+      assert.equal(blocks[4].text,paragraphs[2][0])
+      assert.deepEqual(blocks.slice(1,4).map(b=>b.text.slice(0,3)),['（一）','（二）','（三）'])
+      assert.match(result.text,/1\.25/)
+      assert.match(result.text,/12月18日/)
+    }
+    if(name==='brief'){
+      assert.equal(blocks[0].type,'docHeading')
+      assert.equal(blocks.length,3)
+      assert.match(blocks[1].text,/附件一、二、三/)
+      assert.match(blocks[2].text,/3\.5/)
+    }
+    if(name==='checklist'){
+      assert.deepEqual(blocks.map(b=>b.type),['docListItem','docListItem','docListItem'])
+      assert.ok(blocks.every(b=>!/^[-•●]/.test(b.text)))
+    }
+    if(name==='mixed'){
       assert.match(result.text,/周五(?![之以]?[前后])/)
       assert.ok(result.fonts.includes('仿宋')&&result.fonts.includes('黑体'))
       assert.ok(await editor.locator('.doc-ins,.doc-del').count())
@@ -59,9 +105,21 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
     await save(name)
     console.log('PASS',name)
   }
+  if(process.argv.includes('--word-structure')){
+    await write('handover','交接会上要逐条确认。把选中这段拆成三条，用（一）（二）（三）编号，保留版本号和日期，不加标题。',[
+      ['值班交接记录'],['先核对客户端版本为 1.25，再核对备份记录，最后于12月18日移交登记表。'],['记录人另行签字。']
+    ],process.argv.includes('--track-structure'))
+    await write('brief','改成一份简报，首行单独用一级标题“费用核对简报”，下面两个自然段。第一段原样保留“附件一、二、三”，第二段说明差额。不编号。',[
+      ['本次核对的材料为附件一、二、三。'],['台账与汇总表相差3.5万元，差额待核实。']
+    ])
+    await write('checklist','把交接事项整理成三个项目符号列表项，每项只写一个动作，不要标题或总结。',[
+      ['核对收件清单，扫描入库凭证，归还档案原件。']
+    ])
+    return
+  }
   const items=[['数据核对。','请各部门对目前已经收集到的数据逐项开展核对工作，确保数据核对工作按时完成。'],['结果反馈。','请在周五之前把核对的结果反馈给项目组，以便项目组汇总核对结果。']]
-  await write('numbered','现在写的太复杂了，能概括一些么？按照一、二、这种模式改下',items)
-  await write('merged','合成一段',items)
+  await write('numbered','现在写的太复杂了，能概括一些么？按照一、二、这种模式改下',items,process.argv.includes('--track-structure'))
+  await write('merged','合成一段',items,process.argv.includes('--track-structure'))
   await write('mixed','润色选中的内容，使表达更清晰流畅',[['工作安排：','请各部门对相关数据认真地进行核对，并于周五将核对的结果进行上报。']],true)
 }
 
