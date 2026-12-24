@@ -1,4 +1,105 @@
 .zx-hr [data-wk] {
+  & .hw-toast {
+    position: static;
+    margin: 4px 0 12px;
+    justify-content: space-between;
+  }
+  & .ai-input-footer .px-model {
+    min-width: 0;
+    flex: 1;
+    max-width: 80%;
+    background: var(--surface);
+    color: var(--ink);
+    border: 0;
+    border-radius: 7px;
+    padding: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    margin-left: auto;
+    text-overflow: ellipsis;
+  }
+  & .ai-input-footer span[title] {
+    max-width: 27%;
+  }
+  & .ai-input-footer .px-model:hover {
+    background: var(--raised);
+  }
+  & .ai-input-footer .ai-send-btn {
+    margin-left: 0;
+  }
+  & .px-source,
+  & .px-gen {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  & .px-source {
+    margin-top: 12px;
+    color: var(--secondary);
+    font-size: 14px;
+  }
+  & .px-source details[open] {
+    width: 100%;
+  }
+  & .px-source summary {
+    cursor: pointer;
+    color: var(--blueText);
+    font-weight: 600;
+  }
+  & .px-source button,
+  & .px-gen,
+  & .px-retry {
+    border: 1px solid var(--tintBorder);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--blueText);
+    padding: 7px 12px;
+    font-weight: 600;
+  }
+  & .px-source button:hover,
+  & .px-gen:hover,
+  & .px-retry:hover {
+    border-color: var(--blue);
+  }
+  & .px-source span {
+    padding: 4px 9px;
+    border-radius: 5px;
+    background: var(--surface);
+  }
+  & .px-result > p {
+    margin-top: 7px;
+    max-width: 86em;
+    white-space: pre-line;
+  }
+  & .px-result > p b {
+    color: var(--blueText);
+  }
+  & .hw-ai {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  & .hw-ai > div {
+    min-width: min(100%, 340px);
+  }
+  & .hw-chat p {
+    white-space: pre-line;
+  }
+  & .hw-chat [aria-busy='true'] {
+    color: var(--blueText);
+  }
+  & .hw-chat [aria-busy='true']::before {
+    content: '';
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    margin-right: 8px;
+    border: 2px solid var(--tintBorder);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: hr-spin 1s linear infinite;
+  }
+
   & .hr-back:has(span) {
     width: auto;
     display: flex;
@@ -602,5 +703,11 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 24px;
+  }
+}
+
+@keyframes hr-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

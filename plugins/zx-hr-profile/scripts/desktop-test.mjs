@@ -33,6 +33,11 @@ const env = Object.fromEntries(
     ([key]) => !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key),
   ),
 )
+const live = process.env.HR_LIVE === '1'
+if (live) {
+  assert.ok(process.env.MIMO_API_KEY, 'Missing development key')
+  env.MIMO_API_KEY = process.env.MIMO_API_KEY
+}
 const profile = await mkdtemp(join(dir, 'dce-preview-acceptance-hr-'))
 let runner,
   desktop,
@@ -151,6 +156,11 @@ try {
   await page.locator('[data-sidebar-collapsed][style*="--dsh-windows-sidebar-width"]').first().waitFor()
   const btn = (name) => desk.getByRole('button', { name, exact: true })
   const click = async (name) => btn(name).click()
+  const selectLocal=async()=>{
+    const picker=desk.locator('select.px-model:visible,button.px-model:enabled:visible')
+    await picker.first().waitFor({timeout:22000})
+    if(await desk.locator('select.px-model:visible').count())await desk.locator('select.px-model:visible').selectOption('')
+  }
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
@@ -185,6 +195,25 @@ try {
         await button('返回首页').click()
         await click(label)
         console.log('PASS',theme,'tree, roster, heatmap, person and return')
+        if(live && theme==='light'){
+          const models=desk.getByRole('combobox',{name:'选择画像模型'})
+          await models.waitFor({timeout:25000})
+          const opts=await models.locator('option').evaluateAll(items=>items.map(i=>i.value))
+          const choose=async model=>models.selectOption(JSON.stringify(['mimo-token-plan',model]))
+          assert.ok(opts.includes(JSON.stringify(['mimo-token-plan','mimo-v2.6-pro'])))
+          await choose('mimo-v2.6-pro')
+          await choose('mimo-v2.6-flash')
+          await click('AI 生成画像')
+          await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor({timeout:165000})
+          assert.equal(await desk.locator('.px-result').count(),1,await desk.locator('.hw-chat strong').innerText())
+          assert.match(await desk.locator('.px-result').getAttribute('data-generated'),/mimo-v2.6-flash/i)
+          await capture('Desktop-实机模型')
+          await click('应用到画布')
+          assert.ok(await desk.locator('[data-card]').count())
+          await click('恢复默认')
+          console.log('PASS integrated desktop model, evidence and render')
+        }
+        await selectLocal()
         await verifyWeKnora({page,desk,click,btn,capture,theme})
         continue
       }
@@ -198,6 +227,7 @@ try {
       const employee=btn('切换员工')
       await employee.waitFor({timeout:22000})
       assert.ok((await desk.locator('.px-id').innerText()).includes(code))
+      await selectLocal()
       await verifyWeKnora({page,desk,click,btn,capture,theme,employeeOnly:true})
       const seen=new Set()
       for(const [i,key] of sections.entries()){

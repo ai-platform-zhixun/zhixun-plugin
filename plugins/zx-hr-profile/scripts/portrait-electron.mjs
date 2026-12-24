@@ -10,7 +10,7 @@ import { verifyWeKnora } from './weknora-desktop.mjs'
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))
 const out = process.env.HR_EVIDENCE
-let app, release, page, api
+let app, release, page, api, live
 try {
   if (out) await mkdir(out, { recursive: true })
   const env = Object.fromEntries(
@@ -59,15 +59,19 @@ try {
     write: false,
     define: { 'process.env.NODE_ENV': '"production"' },
   })
+  if (process.env.HR_LIVE === '1') live = await (await import('./live-model.mjs')).liveHost(process.env.HR_CHECKOUT)
   apply({
-    get: () => ({
-      fetch: {
-        register: (r) => {
-          api = r
-          return async () => {}
-        },
-      },
-    }),
+    get: (k) =>
+      k !== 'connection'
+        ? live?.get(k)
+        : {
+            fetch: {
+              register: (r) => {
+                api = r
+                return async () => {}
+              },
+            },
+          },
     effect: (f) => {
       release = f()
     },
@@ -122,7 +126,69 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_REGRESSION) {
+  if (live) {
+    page.setDefaultTimeout(165000)
+    const picker = desk.getByRole('combobox', { name: '选择画像模型' })
+    const done = async (n, label) => {
+      await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+      assert.equal(await desk.locator('.px-result').count(), 1, await desk.locator('.hw-chat strong').innerText())
+      assert.equal(live.routes.length, n)
+      assert.match(await desk.locator('.px-result').getAttribute('data-generated'), new RegExp(live.routes.at(-1), 'i'))
+      await shots(label)
+    }
+    await picker.waitFor()
+    if (!process.env.HR_EMPLOYEE_ONLY) {
+      await ask('请分析当前组织的人员配置，给出两条建议')
+      await done(2, 'AI-组织分析')
+      await click('应用到画布')
+      assert.ok(await desk.locator('[data-card]').count())
+      await capture('AI-应用到画布')
+      await click('恢复默认')
+    }
+    await click('进入组织结构')
+    await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
+    await desk.locator('.px-kpis').waitFor()
+    await click('组织结构')
+    await desk.locator('[data-member]').first().click()
+    await desk.locator('.px-id').waitFor()
+    const baseline = live.routes.length
+    if (!process.env.HR_FLASH_ONLY) {
+      await picker.selectOption({ label: 'MiMo-V2.6-Pro' })
+      await click('关键历练')
+      await click('AI 总结')
+      await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+      assert.equal(live.routes.at(-1), 'mimo-v2.6-pro')
+      if (await desk.locator('.px-result').count()) await done(baseline + 1, 'AI-历练分析')
+      else {
+        await capture('异常-模型停止')
+        console.log('Pro unavailable', await desk.locator('.hw-chat strong').innerText())
+        if (!process.env.HR_VERIFY_RECOVERY) throw Error('Pro did not complete')
+      }
+      await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
+      assert.equal(await desk.locator('.px-result').count(), 0)
+      await click('概览')
+    }
+    const flashStart = live.routes.length
+    await click('AI 生成画像')
+    const checkFlash = async (start, steps, label) => {
+      await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+      if (!(await desk.locator('.px-result').count()) && process.env.HR_VERIFY_RECOVERY) {
+        console.log('retry', label, await desk.locator('.hw-chat strong').innerText())
+        await capture('异常-' + label)
+        start = live.routes.length
+        await click('重新生成')
+      }
+      await done(start + steps, label)
+    }
+    await checkFlash(flashStart, 1, 'AI-员工分析')
+    await click('返回交易部')
+    await click('工时投入')
+    await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
+    const start = live.routes.length
+    await ask('结合人员配置和工时，部门工作饱和度怎么样？')
+    await checkFlash(start, 2, 'AI-部门工时')
+    console.log('PASS live requests', live.routes)
+  } else if (process.env.HR_REGRESSION) {
     await verifyWeKnora({ desk, page, btn, click, capture, theme: 'dark' })
   } else {
     await shots('01-组织概览')
@@ -175,8 +241,8 @@ try {
     await desk.locator('[data-member]').first().waitFor()
     const size = await desk.locator('[data-member]').count()
     assert.ok(size > 0 && size < 14)
-    assert.match(await desk.locator('.wk-scope').first().innerText(),new RegExp(size+' 人'))
-    console.log('PASS department filter and roster count',size)
+    assert.match(await desk.locator('.wk-scope').first().innerText(), new RegExp(size + ' 人'))
+    console.log('PASS department filter and roster count', size)
   }
 } catch (e) {
   if (out && page) await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
@@ -188,6 +254,7 @@ try {
       .catch(() => {})
     await app?.close()
     await release?.()
+    await live?.dispose()
   } finally {
     await rm(folder, { force: true, recursive: true, maxRetries: 4 })
   }

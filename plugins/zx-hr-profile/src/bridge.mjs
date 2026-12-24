@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
   const source = (
-    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-015.py'), 'utf8')
+    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-016.py'), 'utf8')
   ).replaceAll('\r\n', '\n')
   if (createHash('sha256').update(source).digest('hex') !== __HR_ADAPTER__) throw Error('adapter')
   const output = await new Promise((resolve, reject) => {
@@ -35,6 +35,7 @@ export async function query(request, signal) {
   })
   const value = JSON.parse(output)
   if (
+    value.edition !== 'simulation' ||
     value.version !== 'P1-20261219.1' ||
     value.date !== '2026-12-19' ||
     JSON.stringify(value.path) !== JSON.stringify(request.path ?? []) ||
@@ -42,4 +43,9 @@ export async function query(request, signal) {
   )
     throw Error('version')
   return value
+}
+
+export function readGuide(id) {
+  if (!['hr-organization', 'hr-employee', 'hr-workload'].includes(id)) throw Error('skill')
+  return readFile(new URL('../skills/' + id + '/SKILL.md', import.meta.url), 'utf8')
 }

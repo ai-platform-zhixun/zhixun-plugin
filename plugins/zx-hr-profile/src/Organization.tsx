@@ -16,7 +16,9 @@ import {
   type Mode,
   type Plan,
 } from './studio'
-import { modelPlan, localAlias, safeWords } from './canvas'
+import { localAlias } from './canvas'
+import { ModelPicker, Generated, useModels } from './ModelPicker'
+import type { Result } from './generation'
 import { currentGrid, mode, modes, insight, sheet, peers, type Data } from './analysis'
 import {
   kindOf,
@@ -57,7 +59,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     list = tabs[kind],
     all = forKind(kind)
   const storage =
-    'zx-hr-profile:plans:' + x.version + ':' + (x.scope ?? scope.path.join('.') + '-' + scope.tags.join('.'))
+    'zx-hr-profile:plans:simulation:' + x.version + ':' + (x.scope ?? scope.path.join('.') + '-' + scope.tags.join('.'))
   const [board, plain] = useState(false),
     [rail, show] = useState(true)
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
@@ -71,8 +73,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const [draft, edit] = useState(''),
     [q, say] = useState(''),
     [response, answer] = useState<string[]>()
-  const [busy, waiting] = useState(false),
-    [model, byModel] = useState(false)
+  const [busy, waiting] = useState(false)
   const [view, setView] = useState('')
   const [subject, mention] = useState('')
   const [reportType, write] = useState('')
@@ -186,10 +187,119 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   useEffect(() => {
     chat.current?.scrollTo(0, 0)
   }, [q, active, busy])
+  const { selected, choices: directory } = useModels()
+  const [generated, renderResult] = useState<Result>()
+  const [failed, setFailed] = useState(false)
+  const [applied, applyDone] = useState(false)
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (!busy) return
+    const started = Date.now()
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [busy, q])
+  useEffect(() => {
+    clear()
+  }, [selected?.provider, selected?.model])
+  const draftReport = generated
+    ? [
+        generated.title,
+        generated.analysis,
+        generated.advice,
+        '依据 · ' +
+          generated.sources.map((k) => catalog[k].title).join('、') +
+          ' · ' +
+          x.date +
+          ' · ' +
+          selected?.label,
+      ]
+    : analysis
+  function usePlan(result: Result) {
+    const next: Plan = { ...standard(kind, tab), topic: true, order: result.cards.map((c) => c.id) }
+    for (const c of result.cards) {
+      if (c.mode === 'ring' && currentGrid(x, c.id, next).rows.reduce((s, r) => s + Number(r[1]), 0) !== x.count)
+        return notify('分类不完整，请改用表格')
+      next.mode[c.id] = c.mode
+    }
+    update(next)
+    applyDone(true)
+    focus(undefined)
+    setArea('')
+    main.current?.scrollTo(0, 0)
+  }
+  async function generate(text: string, ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order)) {
+    stop()
+    show(true)
+    say(text)
+    focus(undefined)
+    answer(undefined)
+    main.current?.scrollTo(0, 0)
+    if (!selected) {
+      answer([
+        directory?.length ? '请在输入框下方选择模型' : '暂无可用模型，请检查桌面模型设置',
+        '当前可查看本地统计。',
+      ])
+      return
+    }
+    const c = new AbortController()
+    cancel.current = c
+    setSeconds(0)
+    waiting(true)
+    try {
+      const r = await fetch('api/zx-hr-profile/v1', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        signal: c.signal,
+        body: JSON.stringify({
+          op: 'generate',
+          provider: selected.provider,
+          model: selected.model,
+          scope: emp ? { employee: scope.employee } : scope,
+          tab,
+          focus: ids,
+          question: text,
+        }),
+      })
+      const v = await r.json()
+      if (c.signal.aborted) return
+      if (!r.ok) {
+        const messages: Record<string, string> = {
+          terms: '请明确要分析的画像指标',
+          model: '当前模型不可用，请刷新模型目录',
+          plan: '模型选择了不可用的图表',
+          format: '模型返回的分析或引用不完整',
+          numbers: '模型回答中有数字无法从数据核对',
+          incomplete: '模型提前停止',
+          scope: '数据范围发生变化，请刷新画像',
+        }
+        setFailed(true)
+        answer([
+          messages[v?.error] ?? (r.status === 429 ? '分析请求较多，请稍后重试' : '生成失败，请检查模型和数据连接'),
+          '已保留当前画布。',
+        ])
+        return
+      }
+      const result: Result = v
+      renderResult(result)
+      answer([result.title, result.analysis + '\n\n' + result.advice])
+      if (/面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
+        write(/面谈/.test(text) ? '员工面谈提纲' : '分析报告')
+    } catch {
+      if (!c.signal.aborted) {
+        setFailed(true)
+        answer(['未能连接画像服务', '请检查客户端连接后重试。'])
+      }
+    } finally {
+      if (!c.signal.aborted) waiting(false)
+    }
+  }
   function stop() {
     cancel.current?.abort()
     waiting(false)
-    byModel(false)
+    renderResult(undefined)
+    setFailed(false)
+    applyDone(false)
     popup('')
     notify('')
     write('')
@@ -327,7 +437,6 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     const value = opts.selected ? [opts.selected, d.basis] : info
     update(next, JSON.stringify(p) !== JSON.stringify(next))
     feedback(question, value, id)
-    byModel(!!opts.ai)
   }
   function chart(id: Key, m: Mode) {
     route(id, catalog[id].title + ' · ' + styles[m], m)
@@ -350,6 +459,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   }
   function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读') {
     clear()
+    if (selected && (op === '解读' || op === '建议')) {
+      void generate(area.name + ' · ' + op, area.ids)
+      setArea(area.name)
+      return
+    }
     const next = op === '明细' ? tableArea(p, area) : p
     if (op === '明细' && area.ids.some((id) => mode(p, id) !== 'table')) update(next)
     const facts = areaFacts(x, next, area)
@@ -376,12 +490,14 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     )
   }
   function runAction(a: Action) {
+    if (selected) return void generate(a.label + ' · ' + catalog[a.id].title, [a.id])
     if (a.id === 'start') clocks(a.label)
     else route(a.id, a.label, a.mode, { part: a.part })
     setView(a.label)
   }
   function toolAction(t: string) {
     stop()
+    if (selected) return void generate(t)
     if (t === 'AI 建议' && inHours && department && !active && !area) return feedback(t, [loadNote, limit])
     if (t === 'AI 总结') {
       feedback(t, summaryText)
@@ -420,9 +536,18 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     if (!text) return
     if (value === draft) edit('')
     stop()
+    if (!directory) {
+      edit(text)
+      return notify('正在读取模型目录，请稍后发送')
+    }
     if (/薪酬|工资|去年|上个月|上周|明年.*工时|任免|淘汰|名单|辞退|删除全部|不要|取消/.test(text))
       return notify('当前数据与操作范围不支持此请求')
     if (!emp && /组织架构|组织图|部门成员/.test(text)) return goto(1)
+    const localCommand =
+      /^(撤销|恢复默认|还原画布|保存|收藏|删除|移除|置顶|筛选|单列布局|双列布局|改成单列|换成|改成|切换到|把.*(?:换成|改成)|按人员看|查看.*明细|增加|追加|再加|添加|保留)/.test(
+        text,
+      ) || list.includes(text)
+    if (selected && !localCommand) return generate(text)
     const intent = loadIntent(text)
     if (!emp && intent) return workQuestion(text, intent)
     if (!emp && department && inHours && !active && /^(换成|改成|切换到)(日班|人员)?热力图/.test(text))
@@ -510,40 +635,22 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         text,
       )
     ) {
-      const c = new AbortController()
-      cancel.current = c
-      waiting(true)
-      say(text)
-      answer(undefined)
       const known = ['education', 'ages', 'status', 'moves', 'coverage', 'outputs', 'hours', 'start', 'end', 'compare']
       const current = known.includes(target) ? (target as Parameters<typeof localAlias>[1]) : undefined
       const alias = localAlias(text, current)
-      try {
-        const r = await fetch('api/zx-hr-profile/v1', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ current: current ?? null, words: safeWords(text) }),
-          signal: c.signal,
-        })
-        const plan = r.ok ? modelPlan(await r.text()) : r.status === 409 ? alias : undefined
-        if (!c.signal.aborted && plan && (!alias || alias.id === plan.id))
-          return route(
-            plan.id,
-            text,
-            plan.op === 'read' || plan.op === 'sort' || plan.op === 'reset' ? undefined : plan.op,
-            { ai: r.ok, sort: plan.op === 'sort' },
-          )
-      } catch {
-      } finally {
-        if (!c.signal.aborted) waiting(false)
-      }
-      if (!c.signal.aborted) notify('暂未识别，可从当前图表选择展示方式')
-      return
+      if (alias)
+        return route(
+          alias.id,
+          text,
+          alias.op === 'sort' || alias.op === 'read' || alias.op === 'reset' ? undefined : alias.op,
+          { sort: alias.op === 'sort' },
+        )
+      return notify('请选择当前画像中的图表')
     }
     if (!op && !sort && !matched && !/解读|分析|占比|最多|最少|最早|最晚|变化/.test(text)) {
       const idx = list.findIndex((t) => text.includes(t))
       if (idx >= 0) return goto(idx)
-      return notify('请选择当前画像中的维度或图表')
+      return generate(text)
     }
     route(id, text, op, { append, sort })
   }
@@ -659,9 +766,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           : route(id, '查看' + sheet(x, id)[part].name, undefined, { part })
       }
       onSelect={(value) =>
-        route(id, value ? '查看' + catalog[id].title + '选中项' : '解读' + catalog[id].title, undefined, {
-          selected: value,
-        })
+        selected && !value
+          ? void generate('解读' + catalog[id].title, [id])
+          : route(id, value ? '查看' + catalog[id].title + '选中项' : '解读' + catalog[id].title, undefined, {
+              selected: value,
+            })
       }
       manage={() => openCard(id)}
       drill={(i) => {
@@ -674,7 +783,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     ? '专题分析'
     : JSON.stringify(p) !== JSON.stringify(standard(kind, tab))
       ? '自定义画像'
-      : 'AI 总结'
+      : '数据概况'
   return (
     <section data-hours="" data-wk="" className="hr-container">
       <header className="hr-ribbon">
@@ -716,7 +825,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   智询
                 </button>
                 {tool('AI 总结', 'report', () => toolAction('AI 总结'))}
-                {inHours && department && tool('AI 人员工时', 'people', () => workQuestion('查看人员工时', 'all'))}
+                {inHours &&
+                  department &&
+                  tool('AI 人员工时', 'people', () =>
+                    selected
+                      ? void generate('分析人员工时差异', ['weekly', 'hours'])
+                      : workQuestion('查看人员工时', 'all'),
+                  )}
                 {tools.map((item) => tool(item.label, item.icon, () => runAction(item), view === item.label))}
                 {tool('AI 建议', 'check', () => toolAction('AI 建议'))}
                 {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
@@ -760,19 +875,43 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   <p>{q}</p>
                   <b>
                     <img src={brand} width={22} alt="" />
-                    智询{model ? ' · 模型理解' : ''}
+                    智询{busy || generated || failed ? ' · ' + selected?.label : ' · 本地统计'}
                     {active ? ' · ' + def.title : area ? ' · ' + area.name : ''}
                   </b>
-                  <strong>{busy ? '正在理解问题…' : response?.[0]}</strong>
-                  <p>{response?.[1]}</p>
-                  <h4>继续追问</h4>
+                  <strong aria-busy={busy}>{busy ? '正在分析画像 · ' + seconds + ' 秒' : response?.[0]}</strong>
+                  {busy && (
+                    <button
+                      type="button"
+                      className="px-retry"
+                      onClick={() => {
+                        stop()
+                        answer(['已取消生成'])
+                      }}
+                    >
+                      停止生成
+                    </button>
+                  )}
+                  {failed && (
+                    <button type="button" className="px-retry" onClick={() => void generate(q)}>
+                      重新生成
+                    </button>
+                  )}
+                  <p>{generated ? '分析依据和建议已显示在画布中。' : response?.[1]}</p>
+                  {!busy && <h4>继续追问</h4>}
                 </div>
               ) : (
                 <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : (area?.name ?? currentTab)}</h3>
               )}
               <div className="hw-suggestions">
                 {chips.map(([t, fn]) => (
-                  <button key={t} onClick={fn}>
+                  <button
+                    key={t}
+                    onClick={
+                      selected && !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
+                        ? () => void ask(t)
+                        : fn
+                    }
+                  >
                     {t}
                   </button>
                 ))}
@@ -782,7 +921,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               className="ai-input-box"
               onSubmit={(e) => {
                 e.preventDefault()
-                ask()
+                if (!busy) void ask()
               }}
             >
               <textarea
@@ -795,14 +934,15 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
-                    ask()
+                    if (!busy) void ask()
                   }
                 }}
               />
               <div className="ai-input-footer">
                 <I k={emp ? 'user' : 'org'} s={16} />
-                <span>{name}</span>
-                <button type="submit" className="ai-send-btn" aria-label="提问" disabled={!draft.trim()}>
+                <span title={name}>{name}</span>
+                <ModelPicker reset={clear} />
+                <button type="submit" className="ai-send-btn" aria-label="提问" disabled={busy || !draft.trim()}>
                   <I k="send" />
                 </button>
               </div>
@@ -1024,14 +1164,14 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     <h3>{reportType}</h3>
                     <button
                       className="hw-read"
-                      onClick={() => download(reportType + '.txt', [groupText, ...analysis].join('\n'))}
+                      onClick={() => download(reportType + '.txt', [groupText, ...draftReport].join('\n'))}
                     >
                       导出报告
                     </button>
                     <button onClick={() => write('')}>关闭报告</button>
                   </header>
                   <article>
-                    {analysis.map((s, i) => (
+                    {draftReport.map((s, i) => (
                       <p key={i}>{s}</p>
                     ))}
                   </article>
@@ -1039,14 +1179,43 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               )}
               {!board && (
                 <section className="hw-ai">
-                  <div>
-                    <strong>
-                      <I k="spark" />
-                      {title}
-                    </strong>
-                    <h2>{summaryText[0]}</h2>
-                    <p>{summaryText[1]}</p>
-                  </div>
+                  {generated && selected ? (
+                    <Generated
+                      x={x}
+                      result={generated}
+                      label={selected.label}
+                      applied={applied}
+                      apply={() => usePlan(generated)}
+                    />
+                  ) : (
+                    <>
+                      <div>
+                        <strong>
+                          <I k="graph" />
+                          {title}
+                        </strong>
+                        <h2>{summaryText[0]}</h2>
+                        <p>{summaryText[1]}</p>
+                      </div>
+                      <button
+                        className="px-gen"
+                        onClick={() =>
+                          void generate(
+                            '生成' + (overview ? heading : currentTab + '画像'),
+                            home
+                              ? emp
+                                ? ['service', 'experience', 'cert', 'results', 'duty']
+                                : ['status', 'moves', 'coverage', 'weekly']
+                              : p.order,
+                          )
+                        }
+                        disabled={busy}
+                      >
+                        <I k="spark" s={17} />
+                        {busy ? '分析中' : 'AI 生成画像'}
+                      </button>
+                    </>
+                  )}
                 </section>
               )}
               {home ? (
@@ -1054,7 +1223,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   {...{ x, enter, goto, board }}
                   explain={(text, lines) => {
                     clear()
-                    feedback(text, lines)
+                    if (selected) void generate(text, groups(kind)[list.indexOf(text.slice(2)) - 1] ?? p.order)
+                    else feedback(text, lines)
                   }}
                 />
               ) : (
@@ -1088,7 +1258,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                               明细
                             </button>
                           </div>
-                          <div className="wk-brief">{current ? stats.detail : stats.brief}</div>
+                          <div className="wk-brief">
+                            {current && generated ? generated.analysis : current ? stats.detail : stats.brief}
+                          </div>
                           {current && (
                             <div className="wk-reason">
                               <p>
@@ -1097,7 +1269,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                               </p>
                               <p>
                                 <b>建议核查</b>
-                                {stats.advice}
+                                {generated?.advice ?? stats.advice}
                               </p>
                             </div>
                           )}

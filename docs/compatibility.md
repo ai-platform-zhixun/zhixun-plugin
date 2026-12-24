@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.16 | 模型切换、按证据生成、应用分析画布 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/generation.md) |
 | zx-hr-profile | 0.1.15 | 概览、组织图、部门名册与逐人工时 | 不涉及 | 0.3.0-rc.2 | 独立 Electron 双主题，本机虚拟数据，未发布 | [P15、K197、H091](../plugins/zx-hr-profile/docs/portrait.md) |
 | zx-hr-profile | 0.1.14 | 九维专属工具栏、分区解读与对话换图 | 不涉及 | 0.3.0-rc.2 | Windows 开发预览，综合包验收见桌面台账，未发布 | [P15、K197](../plugins/zx-hr-profile/docs/regions.md) |
 | zx-hr-profile | 0.1.13 | 九维智能画布、员工查找、交集和专题复算 | 不涉及 | 0.3.0-rc.2 | Windows 虚拟快照，综合包验收见桌面台账，未发布 | [P15、H091](../plugins/zx-hr-profile/docs/studio.md) |

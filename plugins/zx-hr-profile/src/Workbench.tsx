@@ -1,3 +1,4 @@
+import {ModelProvider} from './ModelPicker'
 import { ScopePage } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
@@ -594,7 +595,7 @@ export function Workbench({ exit }: { exit: () => void }) {
   return (
     <div className="zx-hr" data-dark={dark}>
       {active ? (
-        <ScopePage person={active === '员工'} back={() => open(null)} />
+        <ModelProvider><ScopePage person={active === '员工'} back={() => open(null)} /></ModelProvider>
       ) : (
         <>
           <button className="hr-exit" aria-label="返回主会话" onClick={exit}>

@@ -59,7 +59,7 @@ async function verifyRegions({ desk, btn, click, capture, theme }, kind) {
     await current(id, m, part)
     if (id === 'duty' && (await card(id).locator('.hw-plot').count()))
       assert.equal(await card(id).locator('.hw-plot').getAttribute('data-visual'), 'end')
-    if (id === 'rotation') assert.match(await desk.locator('.hw-chat strong').innerText(), /135.*822.*687/)
+    if (id === 'rotation') assert.match(await desk.locator('.hw-chat strong').innerText(), /135.*789.*654/)
     const peers = async () =>
       desk
         .locator('[data-card]')
@@ -184,7 +184,7 @@ export async function verifyWeKnora({ page, desk, click, btn, capture, theme, em
     await click(key)
     assert.equal(await btn(key).getAttribute('aria-pressed'), 'true')
   }
-  assert.match(await desk.locator('.hw-stats').innerText(), /39.76/)
+  assert.match(await desk.locator('.hw-stats').innerText(), /40.4/)
   assert.match(await desk.locator('.hw-stats').innerText(), /1531/)
   assert.equal(await desk.locator('.wk-log tbody tr').count(), 11)
   await shot('01')
@@ -234,7 +234,7 @@ export async function verifyWeKnora({ page, desk, click, btn, capture, theme, em
   }
   assert.equal(groups.size, 14)
   await ask('未来和累计轮岗计划差多少？')
-  assert.match(await desk.locator('.hw-chat strong').innerText(), /135.*822/)
+  assert.match(await desk.locator('.hw-chat strong').innerText(), /135.*789/)
   await ask('我想重点看看各部门之间的工时差异')
   await ask('把部门对比改成热力图，按星期一到星期五展示')
   await mode('compare', 'heat')
@@ -276,7 +276,7 @@ export async function verifyWeKnora({ page, desk, click, btn, capture, theme, em
   await open(/^交易部/)
   assert.match(await desk.locator('.hw-stats').innerText(), /14/)
   await click('工时投入')
-  assert.match(await desk.locator('.hw-stats').innerText(), /39.59/)
+  assert.match(await desk.locator('.hw-stats').innerText(), /40.39/)
   await shot('交易部')
   await click('我的专题')
   assert.equal(await desk.locator('.hw-topic').count(), 0)

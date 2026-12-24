@@ -1,0 +1,139 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Selection, Result } from './generation'
+import { catalog, styles, standard } from './studio'
+import { insight, type Data } from './analysis'
+import { I } from './Charts'
+const id = (m: Selection) => JSON.stringify([m.provider, m.model])
+function useDirectory() {
+  const [choices, set] = useState<Selection[]>(),
+    [picked, choose] = useState<string>(),
+    [attempt, refresh] = useState(0)
+  useEffect(() => {
+    const c = new AbortController()
+    const timer = setTimeout(() => c.abort(), 12000)
+    let alive = true
+    fetch('api/zx-hr-profile/v1', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op: 'models' }),
+      signal: c.signal,
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((v) => {
+        if (alive) set(Array.isArray(v) ? v : [])
+      })
+      .catch(() => {
+        if (alive) set([])
+      })
+      .finally(() => clearTimeout(timer))
+    return () => {
+      alive = false
+      c.abort()
+      clearTimeout(timer)
+    }
+  }, [attempt])
+  const selected = choices?.find((m) => (picked === undefined ? m.primary : id(m) === picked))
+  return {
+    choices,
+    selected,
+    choose,
+    reload: () => {
+      set(undefined)
+      refresh((n) => n + 1)
+    },
+  }
+}
+const Models = createContext<ReturnType<typeof useDirectory> | null>(null)
+export function ModelProvider({ children }: { children: ReactNode }) {
+  const value = useDirectory()
+  return <Models.Provider value={value}>{children}</Models.Provider>
+}
+export const useModels = () => useContext(Models)!
+export function ModelPicker({ reset }: { reset: () => void }) {
+  const { choices, selected, choose, reload } = useModels()
+  if (!choices?.length)
+    return (
+      <button type="button" className="px-model" disabled={!choices} onClick={reload}>
+        {choices ? '无可用模型 · 重试' : '读取模型中'}
+      </button>
+    )
+  return (
+    <select
+      className="px-model"
+      aria-label="选择画像模型"
+      title={selected?.group ?? '请选择模型'}
+      value={selected ? id(selected) : ''}
+      onChange={(e) => {
+        reset()
+        if (e.target.value === 'reload') reload()
+        else choose(e.target.value)
+      }}
+    >
+      <option value="">本地统计</option>
+      {choices.map((m) => (
+        <option key={id(m)} value={id(m)}>
+          {m.label}
+          {choices.some((n) => n.label === m.label && n.provider !== m.provider) ? ' · ' + m.group : ''}
+        </option>
+      ))}
+      <option value="reload">刷新模型目录</option>
+    </select>
+  )
+}
+export function Generated({
+  result,
+  label,
+  apply,
+  applied,
+  x,
+}: {
+  x: Data
+  result: Result
+  label: string
+  apply: () => void
+  applied: boolean
+}) {
+  return (
+    <div className="px-result" data-generated={label}>
+      <strong>
+        <I k="spark" />
+        AI 解读 · {label}
+      </strong>
+      <h2>{result.title}</h2>
+      <p>{result.analysis}</p>
+      <p>
+        <b>建议核查　</b>
+        {result.advice}
+      </p>
+      <div className="px-source">
+        <details>
+          <summary>查看依据 · {result.sources.length} 项</summary>
+          <p>问题要点　{result.terms.join('、')}</p>
+          {result.sources.map((k) => (
+            <p key={k}>
+              <b>{catalog[k].title}　</b>
+              {insight(x, k, standard(x.person ? 'person' : 'org', catalog[k].tab))[0]}　{catalog[k].basis}
+            </p>
+          ))}
+          <p>
+            分析方法　
+            {result.skills
+              .map((k) =>
+                k === 'hr-employee' ? '员工经历与成果' : k === 'hr-workload' ? '工时与考勤' : '组织与人员配置',
+              )
+              .join('、')}
+          </p>
+        </details>
+        <button disabled={applied} onClick={apply}>
+          {applied ? '已应用到画布' : '应用到画布'}
+        </button>
+        {result.cards.map((c) => (
+          <span key={c.id}>
+            {catalog[c.id].title} · {styles[c.mode]}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}

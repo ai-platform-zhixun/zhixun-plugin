@@ -3,7 +3,7 @@ import sys, json, http.client
 from contextlib import closing
 sys.path.insert(0, "/srv/hr")
 from server import AUTH
-from query_hr import connect
+from query_hr import connect, use_edition
 def call(method,params,idx=1):
     c=http.client.HTTPConnection("127.0.0.1",8098,timeout=8)
     msg=dict(jsonrpc="2.0",method=method,params=params)
@@ -15,13 +15,15 @@ def call(method,params,idx=1):
     raw=res.read(2097152)
     c.close()
     if idx:return json.loads(raw)["result"]
-info=call("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"zx-hr-profile","version":"0.1.15"}})
+info=call("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"zx-hr-profile","version":"0.1.16"}})
 if info["serverInfo"]["name"]!="hr-stats": raise ValueError("service")
 call("notifications/initialized",{},None)
 def data(topic,name="hr_portrait",**args):
-    result=call("tools/call",{"name":name,"arguments":dict(topic=topic,**args)},2)
+    result=call("tools/call",{"name":name,"arguments":dict(topic=topic,edition="拟真版",**args)},2)
     if result.get("isError"):raise ValueError(topic)
-    return json.loads(result["content"][0]["text"])
+    value=json.loads(result["content"][0]["text"])
+    if value.get("数据版本")!="拟真版":raise ValueError("edition")
+    return value
 
 def check(r):
     if r["版本"]!="P1-20261219.1" or r["基准日"]!="2026-12-19":raise ValueError("version")
@@ -45,7 +47,7 @@ import hashlib, base64
 request=json.loads(base64.b64decode(INPUT))
 path=request.get("path",[])
 tags=[TAGS[i] for i in request.get("tags",[])]
-out=dict(version="P1-20261219.1",date="2026-12-19",path=path,tags=request.get("tags",[]))
+out=dict(edition="simulation",version="P1-20261219.1",date="2026-12-19",path=path,tags=request.get("tags",[]))
 if ASOF!=date(2026,12,19):raise ValueError("date")
 def clean(v):
     if isinstance(v,Decimal):return float(v)
@@ -150,9 +152,9 @@ def company(cur):
         reports=a["关联研究文稿份数"],tasks=a["任务登记条数"],
         hours=w["平均周工时"],weeks=w["有效人周"],end=w["平均下班时间"],punches=w["有效打卡条数"],
         trips=w["年内已完成出差次数"],leave=w["人均休假天数"],days=ds,org=[s,p,a,h])
-with closing(connect()) as db,db,db.cursor() as cur:
+with use_edition("拟真版"),closing(connect()) as db,db,db.cursor() as cur:
     cur.execute("SELECT current_user,current_setting('transaction_read_only'),current_database()")
-    if cur.fetchone()!=("hr_core_ro","on","hr_core_20261219"):raise ValueError("role")
+    if cur.fetchone()!=("hr_core_ro","on","hr_sim_20261219"):raise ValueError("role")
     if "path" in request:company(cur)
     else:person(cur)
 print(json.dumps(out,ensure_ascii=True,allow_nan=False,default=clean))

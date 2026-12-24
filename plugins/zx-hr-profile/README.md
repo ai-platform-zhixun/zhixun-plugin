@@ -1,5 +1,7 @@
 # 人力画像工作台
 
+[模型生成画像](docs/generation.md) · 0.1.16。Windows 开发快照仅接入拟真版。单独校验并安装 hr-studio-016.py。选择宿主模型生成分析，验证通过后可应用图表。仅当前工作台使用所选模型，无模型可切换本地统计。前版模型输入及数据连接说明仅适用于对应旧版本。
+
 [组织与工时场景](docs/portrait.md) · P15 / K197 / H091。本机虚拟开发环境单独安装 scripts/hr-source.py 到用户目录 .zhixun/hr-20261219/hr-studio-015.py 并核对摘要。旧插件仍使用 013。设置 HR_ELECTRON 为本机桌面项目的 Electron 可执行文件，构建后执行 node scripts/portrait-electron.mjs 验证下钻、热力图、双主题和返回。仅在本机保留验收图。
 
 公共插件 `zx-hr-profile` 0.1.15，面向智询 Windows 桌面 DSH 0.3.0-rc.2。独立注册主面板，使用 DSH 的 React、layout、slots 和可选 worktableDrawer。左下角完整抽屉入口配合桌面 0.1.15 抽屉候选使用。未注册抽屉目录时保留原生侧栏入口。插件停用释放样式、入口和事件监听，不绑定主会话。
