@@ -1,5 +1,6 @@
+import { prompts, fields, offered } from './dimensions'
 import { QueryView } from './QueryView'
-import { charts, validSpec, compute, type Spec } from './explore'
+import { charts, validSpec, compute, specTitle, type Spec } from './explore'
 import { useState, useEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
@@ -31,6 +32,7 @@ import {
   read,
   describe,
   report,
+  queryReport,
   download,
   exportChart,
   topic,
@@ -68,7 +70,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
   const [recent, track] = useState<Saved[]>([])
   const [history, remember] = useState<Plan[]>([])
-  const [saved, shelve] = useState(() => read(storage, kind))
+  const methodStorage = 'zx-hr-profile:methods:simulation:v1:' + kind
+  const [saved, shelve] = useState(() => [...read(storage, kind), ...read(methodStorage, kind).filter((s) => s.method)])
   const [menu, popup] = useState(''),
     [msg, notify] = useState('')
   const [filter, choose] = useState(scope.tags)
@@ -99,7 +102,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const department = !emp && scope.path.length === 2
   const inHours = hours && !p.topic
   const workTab = emp ? tab === 5 : hours
-  const roster = useRoster(x, department && (structure || hours))
+  const roster = useRoster(x, department && (structure || hours || !!p.queries?.some((s) => s.by === 'member')))
   const [workView, present] = useState<WorkView>('all')
   const load = workload(roster.list ?? [])
   const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(3)) + ' 小时'
@@ -205,10 +208,24 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   useEffect(() => {
     clear()
   }, [selected?.provider, selected?.model])
+  const [pickedQuery, pickQuery] = useState(0)
+  const [proof, showProof] = useState<Key>()
+  const [comparison, showComparison] = useState(false)
   const autoTimer = useRef<ReturnType<typeof setTimeout>>()
+  const summariesByArea = useRef(new Map<string, Result>())
+  const areaKey = (zone: string) => JSON.stringify([storage, x.date, selected?.provider, selected?.model, tab, zone])
   const summarized = useRef(new Map<string, Result>())
   useEffect(() => {
-    if (board || !selected || !workTab || p.topic || p.queries?.length || !x.days.length) return
+    if (!seed || !selected || board || seed.tab !== tab) return
+    const timer = setTimeout(
+      () => void generate(seed.queries?.length ? '重新解读专题' : 'AI 总结', seed.order, seed.queries ?? []),
+      450,
+    )
+    return () => clearTimeout(timer)
+  }, [seed])
+  useEffect(() => {
+    if (board || !selected || overview || seed === p || p.topic || p.queries?.length || (workTab && !x.days.length))
+      return
     const key = [storage, x.date, tab, selected.provider, selected.model].join('/')
     const cached = summarized.current.get(key)
     if (cached) {
@@ -218,12 +235,12 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       return
     }
     autoTimer.current = setTimeout(() => {
-      void generate('AI 总结', workSources(), [], key)
+      void generate('AI 总结', workTab ? workSources() : p.order, [], key)
     }, 800)
     return () => clearTimeout(autoTimer.current)
     // Polling replaces the snapshot object every minute without changing its immutable edition.
   }, [workTab, board, tab, selected?.provider, selected?.model, storage, x.date])
-  const draftReport = generated
+  const narrative = generated
     ? [
         generated.title,
         generated.analysis,
@@ -239,33 +256,114 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           selected?.label,
       ]
     : analysis
-  const previews = applied ? [] : (generated?.queries ?? [])
+  const explaining =
+    q === '解读当前图表' || q === '重新解读专题' || /^AI (?:总结|归纳|建议|分析|对比|报告)$/.test(q) || !!reportType
+  const previews = applied || explaining ? [] : (generated?.queries ?? [])
   const bound = p.queries ?? []
+  const current = previews.length ? previews : bound
+  const selectedQuery = current[pickedQuery] ?? current[0]
+  const reportSpecs = reportType && generated?.queries?.length ? generated.queries : [...previews, ...bound]
+  const draftReport = [
+    name + ' · ' + (reportType || '画像分析') + ' · ' + x.date,
+    ...narrative,
+    ...queryReport(x, reportSpecs, roster.list),
+  ]
+  const querySource = (spec: Spec) =>
+    spec.by === 'field'
+      ? fields[spec.metric].id
+      : emp
+        ? 'duty'
+        : spec.by === 'member'
+          ? 'weekly'
+          : spec.by === 'peer'
+            ? 'compare'
+            : spec.metric === 'start' || spec.metric === 'end'
+              ? spec.metric
+              : 'hours'
+  function evidenceFor(id: Key) {
+    showProof(proof === id ? undefined : id)
+  }
+  function drawQueries(items: Spec[], preview: boolean, ids?: Key[]) {
+    const cards = items.map((spec, i) => {
+      const id = querySource(spec)
+      if (ids ? !ids.includes(id) : !preview && showAreas && p.order.includes(id) && !p.topic) return null
+      return (
+        <QueryView
+          key={i}
+          spec={spec}
+          x={x}
+          preview={preview}
+          members={roster.list}
+          selected={current === items && pickedQuery === i}
+          onFocus={() => {
+            if (current === items) pickQuery(i)
+          }}
+          onRead={() => {
+            if (preview) return evidenceFor(id)
+            if (selected) void generate('解读当前图表', [id], [spec])
+            else notify('请在智询下方选择模型')
+          }}
+          change={(v) => changeQuery(i, preview, v)}
+          remove={() => changeQuery(i, preview)}
+        />
+      )
+    })
+    return cards.some(Boolean) ? <div className={'qx-results' + (p.single ? ' single' : '')}>{cards}</div> : null
+  }
+  function addMetric(spec: Spec) {
+    if (bound.length >= 6) return notify('请先移除不需要的分析图')
+    try {
+      compute(x, spec, roster.list)
+    } catch {
+      return notify('当前范围没有足够记录')
+    }
+    clear()
+    update({ ...p, queries: [spec, ...bound] })
+    main.current?.scrollTo(0, 0)
+  }
   function changeQuery(i: number, preview: boolean, v?: Spec) {
     const items = [...(preview ? previews : bound)]
     if (v) items[i] = v
     else items.splice(i, 1)
     if (preview && generated) {
-      if (items.length) renderResult({ ...generated, queries: items })
+      if (items.length && v && v.chart !== previews[i].chart) renderResult({ ...generated, queries: items })
+      else if (items.length) void generate('重新组织图表', items.map(querySource), items)
       else clear()
     } else {
       clear()
       update({ ...p, queries: items })
     }
   }
-  function usePlan(result: Result) {
+  function usePlan(result: Result, mode: 'add' | 'local' | 'topic' = 'add') {
+    const source = result.queries?.map(querySource) ?? result.cards.map((c) => c.id)
+    const distinct = [...new Set(source)]
+    const cross = distinct.some((id) => catalog[id].tab !== tab) && !overview
+    if (mode === 'local' && distinct.some((id) => !p.order.includes(id)))
+      return notify('当前区域不含该指标，请选择追加或专题')
     if (result.queries?.length) {
-      if (bound.length + result.queries.length > 6) return notify('已达到六张分析图，请先移除不需要的图')
+      const retained =
+        mode === 'topic' ? [] : mode === 'local' ? bound.filter((s) => !distinct.includes(querySource(s))) : bound
+      if (retained.length + result.queries.length > 6) return notify('已达到六张分析图，请先移除不需要的图')
       try {
         for (const spec of result.queries) compute(x, spec, roster.list)
       } catch {
         return notify('当前范围的有效记录不足，无法应用')
       }
-      update({ ...p, queries: [...result.queries, ...bound] })
+      const queries = [...result.queries, ...retained]
+      if (mode === 'topic') update({ ...standard(kind, tab), order: distinct, topic: true, queries })
+      else update({ ...p, topic: p.topic || cross, queries })
+      showComparison(false)
+      pickQuery(0)
+      if (mode === 'local')
+        requestAnimationFrame(() =>
+          main.current?.querySelector('[data-source="' + distinct[0] + '"]')?.scrollIntoView({ block: 'nearest' }),
+        )
       applyDone(true)
       return
     }
-    const next: Plan = { ...standard(kind, tab), topic: true, order: result.cards.map((c) => c.id) }
+    const next: Plan =
+      mode === 'local' ? { ...p, mode: { ...p.mode } } : { ...standard(kind, tab), topic: true, order: distinct }
+    showComparison(false)
     for (const c of result.cards) {
       if (c.mode === 'ring' && currentGrid(x, c.id, next).rows.reduce((s, r) => s + Number(r[1]), 0) !== x.count)
         return notify('分类不完整，请改用表格')
@@ -282,7 +380,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   async function generate(
     text: string,
     ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order),
-    prior = workTab ? (previews.length ? previews : bound) : [],
+    prior = current,
     automatic = '',
   ) {
     retryPrior.current = prior
@@ -343,6 +441,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       }
       const result: Result = v
       if (automatic) summarized.current.set(automatic, result)
+      const zone = zones.find((z) => text === z.name + ' · 解读' || text === z.name + ' · 建议')
+      if (zone && result.sources.every((id) => zone.ids.includes(id)))
+        summariesByArea.current.set(areaKey(zone.name), result)
       renderResult(result)
       answer([result.title, result.analysis + '\n\n' + result.advice])
       if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
@@ -368,6 +469,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     write('')
     setView('')
     setArea('')
+    showComparison(false)
+    showProof(undefined)
+    pickQuery(0)
   }
   function clear() {
     stop()
@@ -423,8 +527,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   }
   function save(items: Saved[]) {
     try {
-      localStorage.setItem(storage, JSON.stringify(items))
-      shelve(items)
+      const methods = items.filter((v) => v.method).slice(0, 24)
+      const topics = items.filter((v) => !v.method).slice(0, 24)
+      localStorage.setItem(methodStorage, JSON.stringify(methods))
+      localStorage.setItem(storage, JSON.stringify(topics))
+      shelve([...methods, ...topics])
       return true
     } catch {
       notify('本机无法保存，请检查存储空间')
@@ -432,7 +539,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     }
   }
   function record(method = false) {
-    const items = [{ plan: p, date: Date.now(), method, star: method }, ...saved].slice(0, 24)
+    const items = [{ plan: p, date: Date.now(), method, star: method }, ...saved]
     if (previews.length) return notify('请先将分析结果应用到画布')
     if (save(items)) {
       popup('')
@@ -442,7 +549,12 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   function replay(v: Saved) {
     const checked = restore(v.plan, kind)
     if (!checked) return
-    if (v.method) return rerun(checked)
+    if (v.method) {
+      if (checked.queries?.some((s) => (s.by === 'member' && !department) || (s.by === 'peer' && department)))
+        return notify('此分析方法需要不同层级的组织')
+      clear()
+      return rerun(checked)
+    }
     replace(checked, '打开已保存画像')
   }
   function route(
@@ -524,7 +636,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读') {
     clear()
     if (selected && (op === '解读' || op === '建议')) {
-      void generate(area.name + ' · ' + op, area.ids)
+      void generate(area.name + ' · ' + op, area.ids, [])
       setArea(area.name)
       return
     }
@@ -583,6 +695,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   }
   function toolAction(t: string) {
     stop()
+    if (selected && t === 'AI 总结' && !workTab) return void generate(t, p.order)
     if (selected && workTab && t === 'AI 总结') return void generate(t, workSources())
     if (selected) return void generate(t)
     if (t === 'AI 建议' && inHours && department && !active && !area) return feedback(t, [loadNote, limit])
@@ -626,15 +739,20 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     const swap = text.match(
       /^(?:(?:把)?(?:这张图|上图|刚才的图))?(?:再)?(?:换成|改成|切换到|改为)(条形图|柱状图|热力图|折线图|表格)[。！]?$/,
     )
-    if (workTab && series.length && !active && !area && swap) {
+    if (series.length && !active && !area && swap) {
       const chart = (Object.keys(charts) as Spec['chart'][]).find((k) => charts[k] === swap[1]) ?? 'bar'
-      const spec = { ...series[0], chart }
+      const spec = { ...selectedQuery, chart }
       if (!validSpec(spec) || (chart === 'line' && spec.limit === 1))
         return notify('折线图需要按时间顺序排列的多个数据点')
-      changeQuery(0, !!previews.length, spec)
+      changeQuery(series.indexOf(selectedQuery), !!previews.length, spec)
       return notify('已切换为' + charts[chart] + '，统计范围保持不变')
     }
-    const prior = workTab ? series : []
+    const prior = selectedQuery && /这张|该图|这个|上图|刚才|按同样/.test(text) ? [selectedQuery] : series
+    if (series.length && /^(?:按数值|按人数|按结果)?(降序|升序)(?:排列|排序)?$/.test(text)) {
+      const next = { ...selectedQuery, order: text.includes('降序') ? 'desc' : 'asc' } as Spec
+      if (!validSpec(next)) return notify('折线图需保留时间顺序，请先更换图形')
+      return changeQuery(series.indexOf(selectedQuery), !!previews.length, next)
+    }
     if (previews.length && text === '应用到画布' && generated) return usePlan(generated)
     if (previews.length && /^(保存|收藏)/.test(text)) return notify('请先将分析结果应用到画布')
     stop()
@@ -649,9 +767,10 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       /^(撤销|恢复默认|还原画布|保存|收藏|删除|移除|置顶|筛选|单列布局|双列布局|改成单列|换成|改成|切换到|把.*(?:换成|改成)|按人员看|查看.*明细|增加|追加|再加|添加|保留)/.test(
         text,
       ) || list.includes(text)
-    if (selected && workTab && (!localCommand || /^(增加|追加|再加|添加|保留)/.test(text)))
-      return generate(text, undefined, prior)
-    if (selected && !localCommand) return generate(text)
+    if (selected && /^(AI)?(生成)?(领导汇报材料|汇报材料|分析报告|报告|员工面谈提纲|面谈提纲)$/.test(text))
+      return generate(text.includes('面谈') ? '员工面谈提纲' : 'AI 报告', undefined, prior)
+    if (selected && (!localCommand || /^(增加|追加|再加|添加|保留)/.test(text))) return generate(text, undefined, prior)
+
     const intent = loadIntent(text)
     if (!emp && intent) return workQuestion(text, intent)
     if (!emp && department && inHours && !active && /^(换成|改成|切换到)(日班|人员)?热力图/.test(text))
@@ -808,6 +927,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     if (!emp && p.order.includes('compare')) chip('按星期比较工时', () => chart('compare', 'heat'))
     chip('哪些数据还需要核查？', () => toolAction('AI 建议'))
     chip('生成分析报告', () => toolAction('AI 报告'))
+  } else if (selected && prompts[kind][tab]?.length) {
+    for (const text of prompts[kind][tab]) chip(text)
+    if (current.length) chip('换成表格')
   } else if (workTab && selected) {
     chip('哪几天工时增加最多？', () => void generate('按日工时较上一记录日增量最大的前3天，用条形图'))
     chip('按星期对比上下班时间', () => void generate('按星期分别对比上班和下班时间，用热力图'))
@@ -1042,7 +1164,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   <button
                     key={t}
                     onClick={
-                      selected && !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
+                      selected &&
+                      (area || active) &&
+                      !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
                         ? () => void ask(t)
                         : fn
                     }
@@ -1191,13 +1315,18 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                           </button>
                         ))}
                   </>
-                ) : menu === 'topics' ? (
+                ) : menu === 'topics' || menu === 'methods' ? (
                   <>
-                    <b>我的专题</b>
-                    {saved.length === 0
-                      ? '当前范围还没有专题'
+                    <b>{menu === 'methods' ? '分析方法' : '我的专题'}</b>
+                    {menuButton(menu === 'methods' ? '返回我的专题' : '分析方法', () =>
+                      popup(menu === 'methods' ? 'topics' : 'methods'),
+                    )}
+                    {saved.filter((s) => s.method === (menu === 'methods')).length === 0
+                      ? menu === 'methods'
+                        ? '还没有保存的分析方法'
+                        : '当前范围还没有专题'
                       : saved
-                          .slice()
+                          .filter((s) => s.method === (menu === 'methods'))
                           .sort((a, b) => Number(b.star) - Number(a.star))
                           .map((s, i) => (
                             <div key={i} className="wk-saved">
@@ -1229,6 +1358,24 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                         ),
                       )}
                   </>
+                ) : menu === 'metrics' ? (
+                  <>
+                    <b>按指标增加分析</b>
+                    {offered(x)
+                      .filter((f) => overview || p.topic || f.tab === tab)
+                      .map((f) =>
+                        menuButton(f.name, () =>
+                          addMetric({
+                            by: 'field',
+                            metric: f.metric,
+                            calc: 'value',
+                            order: 'natural',
+                            limit: 0,
+                            chart: f.timeline && f.count > 1 ? 'line' : 'bar',
+                          }),
+                        ),
+                      )}
+                  </>
                 ) : menu === 'visual' ? (
                   <>
                     <b>{def.title}</b>
@@ -1238,8 +1385,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                 ) : menu === 'more' ? (
                   <>
                     <b>分析与成果</b>
+                    {selected && menuButton('AI 分析', () => toolAction('AI 分析'))}
+                    {selected && menuButton('AI 对比', () => toolAction('AI 对比'))}
                     {menuButton('AI 建议', () => toolAction('AI 建议'))}
                     {tab !== list.length - 1 && menuButton('AI 报告', () => toolAction('AI 报告'))}
+                    {(!workTab || p.topic) && menuButton('按指标增加分析', () => popup('metrics'))}
                     {menuButton('调整画布', () => popup('actions'))}
                     {menuButton('专项分析', () => popup('special'))}
                     {tab !== list.length - 1 && menuButton('AI 归纳', () => toolAction('AI 归纳'))}
@@ -1249,6 +1399,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                       )}
                     {menuButton('保存当前画像', () => record())}
                     {menuButton('保存分析方法', () => record(true))}
+                    {menuButton('复用分析方法', () => popup('methods'))}
                     {emp && menuButton('员工面谈提纲', () => toolAction('员工面谈提纲'))}
                     {menuButton('查看分析历史', () => popup('history'))}
                   </>
@@ -1325,7 +1476,17 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                       x={x}
                       result={generated}
                       label={selected.label}
-                      summaryOnly={workTab && q === 'AI 总结'}
+                      summaryOnly={explaining}
+                      compare={() => showComparison(!comparison)}
+                      local={
+                        (generated.queries?.map(querySource) ?? generated.cards.map((c) => c.id)).every((id) =>
+                          p.order.includes(id),
+                        )
+                          ? () => usePlan(generated, 'local')
+                          : undefined
+                      }
+                      topic={previews.length ? () => usePlan(generated, 'topic') : undefined}
+                      evidenceFor={evidenceFor}
                       applied={applied}
                       apply={() => usePlan(generated)}
                     />
@@ -1362,25 +1523,64 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   )}
                 </section>
               )}
-              {!board &&
-                workTab &&
-                [previews, bound].map((list, j) =>
-                  list.length ? (
-                    <div key={j} className="qx-results">
-                      {list.map((spec, i) => (
-                        <QueryView
-                          key={i}
-                          spec={spec}
-                          x={x}
-                          preview={!j}
-                          members={roster.list}
-                          change={(v) => changeQuery(i, !j, v)}
-                          remove={() => changeQuery(i, !j)}
-                        />
+              {!board && generated && comparison && !applied && (
+                <div className="dx-compare">
+                  <div>
+                    <strong>当前画布</strong>
+                    <p>{describe(p)}</p>
+                  </div>
+                  <div>
+                    <strong>本次方案</strong>
+                    <p>
+                      {previews.length
+                        ? previews.map((s) => specTitle(s) + ' · ' + charts[s.chart]).join('、')
+                        : generated.cards.map((c) => catalog[c.id].title + ' · ' + styles[c.mode]).join('、')}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {!board && proof && generated && (
+                <section className="dx-proof">
+                  <header>
+                    <strong>{catalog[proof].title} · 数据依据</strong>
+                    <button onClick={() => showProof(undefined)}>关闭</button>
+                  </header>
+                  <p>
+                    {x.date}　{catalog[proof].basis}
+                  </p>
+                  {generated.queries
+                    ? queryReport(
+                        x,
+                        generated.queries.filter((s) => querySource(s) === proof),
+                        roster.list,
+                      ).map((s, i) => <p key={i}>{s}</p>)
+                    : sheet(x, proof).map((g) => (
+                        <details open key={g.name}>
+                          <summary>{g.name}</summary>
+                          <table>
+                            <thead>
+                              <tr>
+                                {g.cols.map((c) => (
+                                  <th key={c}>{c}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {g.rows.map((r, i) => (
+                                <tr key={i}>
+                                  {r.map((v, j) => (
+                                    <td key={j}>{v ?? '—'}</td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </details>
                       ))}
-                    </div>
-                  ) : null,
-                )}
+                </section>
+              )}
+              {!board && drawQueries(previews, true)}
+              {!board && drawQueries(bound, false)}
               {home && emp && !board ? (
                 <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
               ) : home ? (
@@ -1405,6 +1605,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     zones.map((zone) => {
                       const stats = areaFacts(x, p, zone)
                       const current = zone.name === area?.name
+                      const remembered = summariesByArea.current.get(areaKey(zone.name))
                       return (
                         <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
                           <div className="wk-region-head">
@@ -1424,7 +1625,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                             </button>
                           </div>
                           <div className="wk-brief">
-                            {current && generated ? generated.analysis : current ? stats.detail : stats.brief}
+                            {current && generated
+                              ? generated.analysis
+                              : current
+                                ? stats.detail
+                                : (remembered?.analysis ?? stats.brief)}
                           </div>
                           {current && (
                             <div className="wk-reason">
@@ -1438,6 +1643,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                               </p>
                             </div>
                           )}
+                          {!p.topic && drawQueries(bound, false, zone.ids)}
                           <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
                             {zone.ids.map(card)}
                           </div>

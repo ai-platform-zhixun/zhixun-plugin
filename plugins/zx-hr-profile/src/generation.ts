@@ -1,3 +1,4 @@
+import { offered } from './dimensions.ts'
 import { respectRequest, available, compute, expose, validSet, type Spec } from './explore.ts'
 import { readGuide } from './bridge.mjs'
 import { catalog, forKind, tabs, requestOK, allowed, type Key, type Mode } from './studio.ts'
@@ -70,7 +71,7 @@ export function validGeneration(v: unknown): v is Task {
     return false
   const kind = 'employee' in t.scope ? 'person' : 'org'
   return (
-    (t.prior === undefined || (t.tab === (kind === 'person' ? 5 : 4) && validSet(t.prior, kind === 'person'))) &&
+    (t.prior === undefined || validSet(t.prior, kind === 'person')) &&
     [t.question, t.provider, t.model].every((s) => typeof s === 'string' && s.trim() && s.length <= 240) &&
     Number.isInteger(t.tab) &&
     !!tabs[kind][t.tab] &&
@@ -80,7 +81,7 @@ export function validGeneration(v: unknown): v is Task {
   )
 }
 const vocabulary =
-  /工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|记录日|前一个|前一|上一|逐日|按日|按周|按星期|星期|周几|周一|周五|工作日|周末|均值|均线|平均|日均|人均|中位数|差值|基准|偏离|增幅|增量|增加|减少|最多|最少|最大|最小|从高到低|降序|升序|排序|排名|前三|前五|前十|热图|柱状图|改为|改成|同样|上图|再加|一起|分别|波动|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360|前(?:50|[1-4]\d|[1-9])(?!\d)/g
+  /统计|各有|份数|数量|文稿|类别|登记录入|对照|重新组织图表|重新解读专题|司龄|整月|现岗|主档|字段|待补充|入司|登记|资格类别|撤销|颁发|任职类型|任职段|异动原因|记录数|差额|相差|在册|占比|覆盖率|比例|按类型|等级|性别|年龄段|专业|学历|学位|职级|类别|分年|按年|年度|按月|年限|考核|分项|本年|关联|排序|跨维度|前三|前五|月份|当前图表|报告|工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|记录日|前一个|前一|上一|逐日|按日|按周|按星期|星期|周几|周一|周五|工作日|周末|均值|均线|平均|日均|人均|中位数|差值|基准|偏离|增幅|增量|增加|减少|最多|最少|最大|最小|从高到低|降序|升序|排序|排名|前三|前五|前十|热图|柱状图|改为|改成|同样|上图|再加|一起|分别|波动|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360|前(?:50|[1-4]\d|[1-9])(?!\d)/g
 const numbers = (s: string) => s.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []
 export async function generate(
   ctx: Host,
@@ -158,29 +159,95 @@ export async function generate(
     roster = result.roster
   }
   if (onWork && kind === 'org' && x.path.length === 2) await members()
-  const options = onWork ? available(x, roster) : []
-  const planner =
-    '你是人力画像分析规划员。只输出 JSON。按问题选择只读分析，不编造数据。' +
-    (onWork
-      ? '优先按实际可用字段生成 {"queries":[{"by":"day","metric":"hours","calc":"delta","order":"desc","limit":3,"chart":"bar"}]}。示例仅说明格式，按意图自主设计1至3个查询。by和metric只能取可用组合，day记录日，weekday按星期等权平均，member本部门员工周工时，peer下属组织人均周工时。hours工时，start上班，end下班，n记录人数。calc选择value原值、delta相对上一有效记录日增量(仅day)、medianGap与中位数之差、meanGap与均值之差。order为natural自然顺序、desc降序、asc升序。limit默认0表示全部，前几项为1至50。chart为bar、heat、table或line，line仅可用于自然顺序的day或weekday。只问上班时间用start，只问下班时间用end，要求上下班都分析时分开两个查询。时间走势、变化默认用value展示实际时刻，只有明确要求与上一记录日相减才用delta。只生成指定指标，不搭配无关指标。保留用户要求的图形和排序，追问沿用上图口径。缺少相应数据时不套用示例，改用已有卡片说明限制。饱和度和跨维度问题用已有卡片。'
-      : '') +
-    '已有卡片格式 {"cards":[{"id":"status","mode":"table"}]}。选1至5张不重复的卡，优先当前维度，严格使用目录的英文id与mode。人员配置问题只选status、moves、rotation、retirement。工时饱和度需同时看周工时与人员状态。'
+  const timeOnly =
+    /工时|工作时长|上班|下班|作息|记录日|按星期/.test(t.question) &&
+    !/结合|跨维度|人员配置|在岗人数|资格|测评|异动|关联分析/.test(t.question)
+  const fields = timeOnly ? [] : offered(x)
+  const options = x.days ? available(x, roster) : []
+  const reuse =
+    t.prior?.length &&
+    /^(AI (?:总结|分析|对比|归纳|建议|报告|面谈建议)|解读当前图表|员工面谈提纲|重新解读专题|重新组织图表)$/.test(
+      t.question,
+    )
+  const fieldGuide = fields.length
+    ? '也可以按指标表选择 {"queries":[{"by":"field","metric":"指标英文名","calc":"value","order":"natural","limit":0,"chart":"bar"}]}。数值分析、比例、排序、统计、对比、换图优先生成queries。每项必须有6个键。share仅限标记为可除以在册的指标，不先截断分母。delta与line仅限按年序列，line要求natural。时间差用serviceGap，累计和未来轮岗差额用rotationGap。材料本年resultsYear和累计results分开。跨维度选择不同来源。指标表没有该数据时不得改用近似指标。'
+    : ''
+  const explicit =
+    fields.length > 0 &&
+    !/饱和|原因分析|面谈|报告|总结|建议|跨维度|解读|结合|核查|工时|作息|上班|下班|出差|休假/.test(t.question) &&
+    /统计|按年|分年|对比|比较|差额|相差|条形图|柱状图|折线图|热力图|表格|占比|比例|覆盖率|排序|最多|前[一二三四五六七八九十0-9]|待补充|各有多少|均值|中位数/.test(
+      t.question,
+    )
+  const required =
+    kind === 'org' &&
+    /资格/.test(t.question) &&
+    /测评/.test(t.question) &&
+    /覆盖率/.test(t.question) &&
+    !/类别|按年|分年|各年/.test(t.question)
+      ? 'coverage'
+      : kind === 'org' &&
+          /轮岗/.test(t.question) &&
+          /未来/.test(t.question) &&
+          /累计/.test(t.question) &&
+          /差/.test(t.question)
+        ? 'rotationGap'
+        : kind === 'person' && /司龄/.test(t.question) && /现岗/.test(t.question)
+          ? /相差|差额|差多少/.test(t.question)
+            ? 'serviceGap'
+            : 'service'
+          : undefined
+  if (explicit && required && !fields.some((f) => f.metric === required)) throw Error('insufficient')
+  const planner = explicit
+    ? '你负责为分析画布规划查询。只返回一个JSON对象，格式为 {"queries":[{"by":"field","metric":"替换为可用指标英文名","calc":"value","order":"natural","limit":0,"chart":"bar"}]}。按用户要求选择一至三个指标。每个查询只输出这六个字段。by必须是字符串field，metric必须从指标表的英文键中直接复制，不能写中文名称或当前卡片名。问题明确要求差额时使用差额指标。比较两个时期时分别选取两项。calc为value原值、meanGap与均值差、medianGap与中位数差、share在册占比（须支持）、delta按年相邻差（须按年）。order为natural、asc或desc。limit默认0，前几名用1到50。chart取bar、table、heat或line，只有按年且自然顺序可选line。无匹配字段时返回空queries。'
+    : '你是人力画像分析规划员。只输出 JSON。按问题选择只读分析，不编造数据。' +
+      fieldGuide +
+      (options.length || fields.length
+        ? '工时问题可按实际可用字段生成 {"queries":[{"by":"day","metric":"hours","calc":"delta","order":"desc","limit":3,"chart":"bar"}]}。示例仅说明格式，按意图自主设计1至3个查询。by和metric只能取可用组合，day记录日，weekday按星期等权平均，member本部门员工周工时，peer下属组织人均周工时。hours工时，start上班，end下班，n记录人数。calc选择value原值、delta相对上一有效记录日增量(仅day)、medianGap与中位数之差、meanGap与均值之差。order为natural自然顺序、desc降序、asc升序。limit默认0表示全部，前几项为1至50。chart为bar、heat、table或line，line仅可用于自然顺序的day或weekday。只问上班时间用start，只问下班时间用end，要求上下班都分析时分开两个查询。时间走势、变化默认用value展示实际时刻，只有明确要求与上一记录日相减才用delta。只生成指定指标，不搭配无关指标。保留用户要求的图形和排序，追问沿用上图口径。缺少相应数据时不套用示例，改用已有卡片说明限制。任务量与排班不足，饱和度问题用已有卡片核实。'
+        : '') +
+      '已有卡片格式 {"cards":[{"id":"status","mode":"table"}]}。选1至5张不重复的卡，优先当前维度，严格使用目录的英文id与mode。人员配置问题只选status、moves、rotation、retirement。工时饱和度需同时看周工时与人员状态。'
   const direct =
-    /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议)$/.test(t.question) && focus.length > 0 && focus.length <= 5
-  const plan = direct
-    ? { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
-    : await call(planner, {
-        ...intent,
-        ...(onWork ? { 可用组合: options, 上图: t.prior } : {}),
-        目录: ids.map((id) => [id, catalog[id].title, catalog[id].modes]),
-      })
+    /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议|建议|分析|归纳)$| · (?:解读|建议)$/.test(t.question) &&
+    focus.length > 0 &&
+    focus.length <= 5
+  const candidates = fields.filter((f) => !required || f.metric === required)
+  const planInput = {
+    ...intent,
+    当前卡片: explicit ? undefined : focus,
+    可用组合: explicit ? undefined : options,
+    上图: t.prior,
+    指标表: candidates.length
+      ? Object.fromEntries(
+          candidates.map((f) => [
+            f.metric,
+            { 含义: f.name, 可选share: f.share, 按年: f.timeline, 维度: tabs[kind][f.tab] },
+          ]),
+        )
+      : undefined,
+    目录: explicit ? undefined : ids.map((id) => [id, catalog[id].title, catalog[id].modes]),
+  }
+  async function planQuery() {
+    if (reuse) return { queries: t.prior }
+    if (direct) return { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
+    if (!explicit) return call(planner, planInput)
+    for (const addition of ['', '上次查询未通过校验，仅从给出的指标表选键。没有可用组合则返回空数组。']) {
+      const p = await call(planner + addition, planInput)
+      const values: Spec[] | undefined = p?.queries
+      if (!values || !validSet(values, kind === 'person') || values.length > 3 || p.cards?.length) continue
+      if (!values.length) throw Error('insufficient')
+      if (values.every((q) => q.by === 'field' && candidates.some((f) => f.metric === q.metric))) return p
+    }
+    throw Error('plan')
+  }
+  const plan = await planQuery()
   let queries: Spec[] | undefined = plan?.queries
   if (
     queries !== undefined &&
-    (!onWork || !validSet(queries, kind === 'person') || !queries.length || queries.length > 3 || plan.cards?.length)
+    (!validSet(queries, kind === 'person') || !queries.length || (!reuse && queries.length > 3) || plan.cards?.length)
   )
     throw Error('plan')
-  if (queries) queries = respectRequest(t.question, queries)
+
+  if (queries && !reuse) queries = respectRequest(t.question, queries)
+  if (queries?.some((q) => q.by === 'member') && !roster && kind === 'org' && x.path.length === 2) await members()
   const calculated = queries?.map((s) => compute(x, s, roster))
   const cards: Card[] = queries ? [] : plan?.cards
   if (
@@ -195,7 +262,7 @@ export async function generate(
   const hours = selected.some((k) =>
     ['weekly', 'hours', 'start', 'end', 'compare', 'duty', 'trip', 'travel'].includes(k),
   )
-  if (!onWork && hours && kind === 'org' && x.path.length === 2) await members()
+  if (!roster && !onWork && hours && kind === 'org' && x.path.length === 2) await members()
   const skills = [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
   const guide = await Promise.all(skills.map((id) => readGuide(id)))
   const facts = {
@@ -223,7 +290,14 @@ export async function generate(
     ? '只解读本次计算的结果。图表已经在本机计算、排序和展示，无需重复制图。就分布或差异给出明确观察，成员统计仅解读人数、基准和范围，不要求姓名或逐人记录。时刻使用提供的时分，差值可为负。sources只能从这些英文键选择：' +
       selected.join(',')
     : ''
-  const prompt = system + instruction + guard
+  const prompt =
+    system +
+    instruction +
+    '本次sources只能使用' +
+    selected.join(',') +
+    '。' +
+    guard +
+    (queries ? '分享比例的分母为全部在册。匿名分组只能引用顺序与统计数，不能猜测分类。对比不同单位时分别陈述。' : '')
   const summarize = async (correction: string) => {
     const draft = await call(prompt + correction, { ...intent, ...facts })
     const values = [draft?.title, draft?.analysis, draft?.advice]
@@ -261,7 +335,8 @@ export async function generate(
     return { draft, sources }
   }
   const { draft, sources } = await summarize('').catch((e: unknown) => {
-    if (!queries || !(e instanceof Error) || !['format', 'numbers'].includes(e.message)) throw e
+    if ((!queries && t.question !== 'AI 总结') || !(e instanceof Error) || !['format', 'numbers'].includes(e.message))
+      throw e
     return summarize(
       '重新根据证据生成。只陈述一项已算出的汇总事实，避免数字。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )

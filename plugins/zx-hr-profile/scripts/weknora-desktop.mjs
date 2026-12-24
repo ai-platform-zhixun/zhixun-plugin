@@ -249,6 +249,7 @@ export async function verifyWeKnora({ page, desk, click, btn, capture, theme, em
   await click('更多')
   await click('保存分析方法')
   await click('我的专题')
+  await click('分析方法')
   await desk.locator('.hw-topic').filter({ hasText: '重新执行' }).first().click()
   await org.waitFor({ timeout: 22000 })
   await mode('compare', 'box')

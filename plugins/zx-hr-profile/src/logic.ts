@@ -1,4 +1,4 @@
-import { specTitle } from './explore.ts'
+import { specTitle, compute, type Spec } from './explore.ts'
 import { catalog, groups, standard, tabs, styles, restore, type Key, type Plan, type Kind } from './studio.ts'
 import { insight, fmt, peers, mode, currentGrid, type Data } from './analysis.ts'
 export const kindOf = (x: Data): Kind => (x.person ? 'person' : 'org')
@@ -178,9 +178,36 @@ export function download(title: string, content: string, type = 'text/plain') {
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 15000)
 }
+export function queryReport(x: Data, specs: Spec[], roster?: import('./portrait').Member[]) {
+  return specs.flatMap((spec) => {
+    try {
+      const r = compute(x, spec, roster)
+      const fmtValue = (v: number) =>
+        r.time && spec.calc === 'value'
+          ? String(Math.floor(Math.round(v) / 60)).padStart(2, '0') + ':' + String(Math.round(v) % 60).padStart(2, '0')
+          : v + r.unit
+      return [
+        '',
+        r.title + ' · ' + r.note,
+        ...r.rows.map(
+          (row) =>
+            row.label +
+            '　' +
+            fmtValue(row.value) +
+            (row.base == null ? '' : '　原值 ' + row.raw + '　' + (row.previous ?? '基准') + ' ' + row.base),
+        ),
+      ]
+    } catch {
+      return [specTitle(spec) + ' · 当前范围没有足够的可比记录']
+    }
+  })
+}
 export function exportChart(x: Data, id: Key, p: Plan, container: HTMLElement) {
   const node = container.querySelector<HTMLElement>('[data-card="' + id + '"]')
   if (!node) return
+  exportNode(node, catalog[id].title + '-' + x.date)
+}
+export function exportNode(node: HTMLElement, filename: string) {
   const clone = node.cloneNode(true) as HTMLElement
   const elements = [node, ...node.querySelectorAll('*')]
   ;[clone, ...clone.querySelectorAll('*')].forEach((el, i) => {
@@ -191,12 +218,26 @@ export function exportChart(x: Data, id: Key, p: Plan, container: HTMLElement) {
       .join(';')
     el.setAttribute('style', css)
   })
-  clone.querySelectorAll('.wk-controls,header>button:last-child:not(:first-child)').forEach((n) => n.remove())
-  const width = node.offsetWidth,
-    height = node.offsetHeight
+  clone
+    .querySelectorAll(
+      '.wk-controls,header>button:last-child:not(:first-child),.qx-actions,.qx-head button,.qx-head select,details:not([open])',
+    )
+    .forEach((n) => n.remove())
+  const width = node.offsetWidth
+  let height = node.offsetHeight
+  for (const area of node.querySelectorAll<HTMLElement>('.qx-scroll')) {
+    const diff = area.scrollHeight - area.clientHeight
+    if (diff > 0) height += diff
+  }
+  clone.style.height = height + 'px'
+  for (const area of clone.querySelectorAll<HTMLElement>('.qx-scroll')) {
+    area.style.height = 'auto'
+    area.style.maxHeight = 'none'
+    area.style.overflow = 'visible'
+  }
   const body = new XMLSerializer().serializeToString(clone)
   download(
-    catalog[id].title + '-' + x.date + '.svg',
+    filename + '.svg',
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
       width +
       '" height="' +

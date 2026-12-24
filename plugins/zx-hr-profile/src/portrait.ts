@@ -12,6 +12,7 @@ export function workload<T extends { hours: number | null }>(rows: T[]) {
   const n = valid.length
   const median = n ? (valid[Math.floor((n - 1) / 2)].hours! + valid[Math.floor(n / 2)].hours!) / 2 : null
   return {
+    mean: n ? valid.reduce((sum, r) => sum + r.hours!, 0) / n : null,
     median,
     valid,
     sorted: [...valid, ...rows.filter((r) => r.hours == null || !Number.isFinite(r.hours))],

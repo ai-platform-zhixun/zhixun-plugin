@@ -21,6 +21,7 @@ export type Grid = { name: string; cols: string[]; rows: V[][]; unit: string }
 export const fmt = (n: V | undefined, u = '') => (n == null ? '—' : n + u)
 export const clock = (n: number | null) =>
   n == null ? '—' : String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
+export const identityFields='姓名 工号 单位 部门 登记岗位 职级 周岁 最高学历 最高学位'
 export function sheet(x: Data, id: Key): Grid[] {
   const grids: Grid[] = []
   const add = (name: string, cols: string[], rows: V[][], unit = '') => grids.push({ name, cols, rows, unit })
@@ -52,7 +53,7 @@ export function sheet(x: Data, id: Key): Grid[] {
     const { 基本信息: b, 关键历练: h, 能力素质: c, 成就信息: t, 工作投入: w } = x.person
     switch (id) {
       case 'identity':
-        entries(b, '姓名 工号 单位 部门 登记岗位 职级 周岁 最高学历 最高学位', '主档')
+        entries(b, identityFields, '主档')
         break
       case 'service':
         pairs(

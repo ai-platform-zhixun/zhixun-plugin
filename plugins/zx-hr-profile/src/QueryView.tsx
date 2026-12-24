@@ -1,6 +1,8 @@
-import { charts, compute, validSpec, type Spec, type Exploration } from './explore'
+import { charts, compute, specTitle, validSpec, type Spec, type Exploration } from './explore'
 import { clock, type Data } from './analysis'
 import type { Member } from './portrait'
+import { useRef } from 'react'
+import { exportNode } from './logic'
 import { I } from './Charts'
 
 function Plot({ r }: { r: Exploration }) {
@@ -11,9 +13,13 @@ function Plot({ r }: { r: Exploration }) {
   const first = Math.min(0, lo),
     range = Math.max(hi, 0) - first || 1
   const fmt = (v: number, raw = false) =>
-    time && (s.calc === 'value' || raw)
-      ? clock(Math.round(v))
-      : (s.calc !== 'value' && !raw && v > 0 ? '+' : '') + v + ' ' + unit
+    s.calc === 'share'
+      ? raw
+        ? v + ' 人'
+        : v + '%'
+      : time && (s.calc === 'value' || raw)
+        ? clock(Math.round(v))
+        : (s.calc !== 'value' && !raw && v > 0 ? '+' : '') + v + ' ' + unit
   const hint = (d: (typeof rows)[number]) =>
     [d.label, fmt(d.raw, true), d.base != null ? (d.previous ?? '基准') + ' ' + fmt(d.base, true) : '', fmt(d.value)]
       .filter(Boolean)
@@ -24,14 +30,14 @@ function Plot({ r }: { r: Exploration }) {
         <thead>
           <tr>
             <th>项目</th>
-            <th>原值</th>
+            <th>{s.calc === 'share' ? '人数' : '原值'}</th>
             {s.calc !== 'value' && (
               <>
-                <th>比较基准</th>
-                <th>变化</th>
+                <th>{s.calc === 'share' ? '在册人数' : '比较基准'}</th>
+                <th>{s.calc === 'share' ? '占比' : '变化'}</th>
               </>
             )}
-            <th>{s.by === 'weekday' ? '记录日数' : s.by === 'day' ? '记录人数' : '有效人周'}</th>
+            {s.by !== 'field' && <th>{s.by === 'weekday' ? '记录日数' : s.by === 'day' ? '记录人数' : '有效人周'}</th>}
           </tr>
         </thead>
         <tbody>
@@ -47,7 +53,7 @@ function Plot({ r }: { r: Exploration }) {
                   <td>{fmt(d.value)}</td>
                 </>
               )}
-              <td>{d.n}</td>
+              {s.by !== 'field' && <td>{d.n}</td>}
             </tr>
           ))}
         </tbody>
@@ -149,6 +155,9 @@ export function QueryView({
   change,
   remove,
   preview,
+  onRead,
+  selected,
+  onFocus,
 }: {
   spec: Spec
   x: Data
@@ -156,7 +165,11 @@ export function QueryView({
   change: (spec: Spec) => void
   remove: () => void
   preview: boolean
+  onRead: () => void
+  selected: boolean
+  onFocus: () => void
 }) {
+  const article = useRef<HTMLElement>(null)
   let result: Exploration | undefined
   try {
     result = compute(x, spec, members)
@@ -164,10 +177,26 @@ export function QueryView({
     result = undefined
   }
   return (
-    <article className="qx-view" data-query={spec.by} data-chart={spec.chart} data-preview={preview}>
+    <article
+      ref={article}
+      className="qx-view"
+      data-active={selected}
+      onPointerDown={onFocus}
+      onFocus={onFocus}
+      data-source={result?.id}
+      data-query={spec.by}
+      data-chart={spec.chart}
+      data-preview={preview}
+    >
       <div className="qx-head">
         <I k="graph" s={18} />
-        <strong>{result?.title ?? '工时分析'}</strong>
+        <strong>{result?.title ?? specTitle(spec)}</strong>
+        {result && (
+          <button className="hw-read" aria-label={(preview ? '依据' : '解读') + result.title} onClick={onRead}>
+            <I k="spark" s={16} />
+            {preview ? '依据' : '解读'}
+          </button>
+        )}
         {result && (
           <select
             aria-label="分析图形"
@@ -183,6 +212,15 @@ export function QueryView({
               ))}
           </select>
         )}
+        {result && (
+          <button
+            aria-label="导出分析图"
+            title="导出分析图"
+            onClick={() => article.current && exportNode(article.current, result.title + '-' + x.date)}
+          >
+            <I k="save" s={16} />
+          </button>
+        )}
         <button aria-label="移除此分析" onClick={remove}>
           <I k="x" s={17} />
         </button>
@@ -194,6 +232,61 @@ export function QueryView({
             　·　显示 {result.rows.length} 项
           </div>
           <Plot r={result} />
+          {!preview && (
+            <div className="qx-actions">
+              <select
+                aria-label="计算方式"
+                value={spec.calc}
+                onChange={(e) => change({ ...spec, calc: e.target.value } as Spec)}
+              >
+                {Object.entries({
+                  value: '原始值',
+                  share: '在册占比',
+                  delta: '相邻记录差值',
+                  meanGap: '与均值之差',
+                  medianGap: '与中位数之差',
+                })
+                  .filter(
+                    ([calc]) =>
+                      validSpec({ ...spec, calc }) &&
+                      (calc === 'value' ||
+                        calc === 'share' ||
+                        result.total > (calc === 'delta' && spec.chart === 'line' ? 2 : 1)),
+                  )
+                  .map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+              </select>
+              <select
+                aria-label="排序方式"
+                value={spec.order}
+                onChange={(e) => change({ ...spec, order: e.target.value } as Spec)}
+              >
+                {Object.entries({ natural: '原始顺序', desc: '从高到低', asc: '从低到高' })
+                  .filter(([order]) => validSpec({ ...spec, order }))
+                  .map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+              </select>
+              <select
+                aria-label="显示数量"
+                value={spec.limit}
+                onChange={(e) => change({ ...spec, limit: Number(e.target.value) })}
+              >
+                {[...new Set([0, 3, 5, 10, spec.limit])]
+                  .filter((n) => n === 0 || n === spec.limit || n <= result.total)
+                  .map((n) => (
+                    <option key={n} value={n}>
+                      {n ? '前 ' + n + ' 项' : '全部记录'}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
         </>
       ) : (
         <p>{spec.by === 'member' && !members ? '等待部门记录' : '当前范围的有效记录不足，请切换分析范围。'}</p>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Selection, Result } from './generation'
-import { catalog, styles, standard } from './studio'
+import { catalog, styles, standard, type Key } from './studio'
 import { insight, type Data } from './analysis'
 import { evidence } from './evidence'
 import { specTitle } from './explore'
@@ -89,6 +89,10 @@ export function Generated({
   apply,
   applied,
   summaryOnly,
+  compare,
+  local,
+  topic,
+  evidenceFor,
   x,
 }: {
   x: Data
@@ -96,6 +100,10 @@ export function Generated({
   label: string
   apply: () => void
   summaryOnly?: boolean
+  compare: () => void
+  local?: () => void
+  topic?: () => void
+  evidenceFor: (id: Key) => void
   applied: boolean
 }) {
   return (
@@ -141,6 +149,11 @@ export function Generated({
       <div className="px-source">
         <details>
           <summary>查看依据 · {result.sources.length} 项</summary>
+          {result.sources.map((id) => (
+            <button key={id} onClick={() => evidenceFor(id)}>
+              {catalog[id].title}明细
+            </button>
+          ))}
           <p>问题要点　{result.terms.join('、')}</p>
           {result.queries
             ? result.queries.map((spec, i) => <p key={i}>{specTitle(spec)} · 图下可展开数据明细</p>)
@@ -163,6 +176,13 @@ export function Generated({
           <button disabled={applied} onClick={apply}>
             {applied ? '已应用到画布' : '应用到画布'}
           </button>
+        )}
+        {!summaryOnly && !applied && (
+          <>
+            <button onClick={compare}>对比前后</button>
+            {local && <button onClick={local}>仅更新本区</button>}
+            {topic && <button onClick={topic}>生成专题</button>}
+          </>
         )}
         {!summaryOnly &&
           result.cards.map((c) => (

@@ -552,6 +552,27 @@ export function Effort({
           ))}
         </div>
       </div>
+      <div className="dx-load">
+        <span>
+          有效记录{' '}
+          <b>
+            {w.valid.length} / {list.length} 人
+          </b>
+        </span>
+        <span>
+          人均 <b>{time(w.mean)}</b>
+        </span>
+        <span>
+          最低 <b>{time(w.valid.at(-1)?.hours ?? null)}</b>
+        </span>
+        <span>
+          最高 <b>{time(w.valid[0]?.hours ?? null)}</b>
+        </span>
+        <details>
+          <summary>饱和度依据</summary>
+          仅有一个完整周的登记工时。需核对同周排班、休假、出差和任务量，才能判断饱和度。缺失记录不计入均值和分组。
+        </details>
+      </div>
       <div className="px-distribution" data-heat={heat}>
         <div>
           <span>员工</span>

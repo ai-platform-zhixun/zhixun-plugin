@@ -126,13 +126,151 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_THROTTLE === '1') {
+  if (process.env.HR_OUTPUT) {
+    assert.ok(!live)
+    await page.evaluate(() => {
+      window.files = []
+      const original = URL.createObjectURL.bind(URL),
+        blobs = new Map()
+      URL.createObjectURL = (b) => {
+        const url = original(b)
+        blobs.set(url, b)
+        return url
+      }
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) window.files.push(blobs.get(this.href).text())
+      }
+    })
+    await click('组织结构')
+    await click('更多')
+    await click('按指标增加分析')
+    await click('学历人数')
+    const chart = desk.locator('.qx-view[data-source=education]')
+    await chart.locator('select[aria-label=计算方式]').selectOption('share')
+    assert.match(await chart.innerText(), /%/)
+    await click('导出分析图')
+    await click('更多')
+    await click('AI 报告')
+    assert.match(await desk.locator('.wk-document').innerText(), /学历人数[\s\S]*%/)
+    await click('导出报告')
+    const [svg, txt] = await page.evaluate(() => Promise.all(window.files))
+    assert.match(svg, /<svg[\s\S]*学历人数/)
+    assert.match(txt, /学历人数[\s\S]*%/)
+    await click('关闭报告')
+    await click('更多')
+    await click('保存分析方法')
+    await click('恢复默认')
+    await click('我的专题')
+    await click('分析方法')
+    await desk.locator('.hw-topic').filter({ hasText: '重新执行' }).first().click()
+    await chart.waitFor()
+    assert.match(await chart.innerText(), /%/)
+    await shots('重算学历占比')
+    console.log('PASS computed SVG and TXT, stored method replay')
+  } else if (process.env.HR_DIMENSIONS) {
+    const employee = process.env.HR_DIMENSIONS === 'person'
+    if (employee) {
+      await click('进入组织结构')
+      await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
+      await desk.locator('.px-kpis').waitFor({ timeout: 23000 })
+      await click('组织结构')
+      await desk.locator('[data-member]').first().click({ timeout: 23000 })
+      await desk.locator('.px-id').waitFor({ timeout: 23000 })
+    }
+    assert.ok(live)
+    page.setDefaultTimeout(165000)
+    const picker = desk.getByRole('combobox', { name: '选择画像模型' })
+    await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
+    const items = employee
+      ? [
+          ['基本信息', '比较司龄和现岗的整月数，用条形图', 'service'],
+          ['关键历练', '按任职类型统计任职段数量，用条形图', 'history'],
+          ['能力素质', '按资格等级统计记录数，用表格', 'cert'],
+          ['成就信息', '对比本年关联签报和研究文稿份数，用条形图', 'results'],
+          ['工作投入', '按日比较工时与均值之差，用条形图', 'duty'],
+        ]
+      : [
+          ['组织结构', '各学历占在册人数的比例，按降序画条形图', 'education'],
+          ['人员配置', '累计与未来轮岗计划人数相差多少？用表格', 'rotation'],
+          ['组织能力', '资格和测评覆盖率对比，用条形图', 'coverage'],
+        ]
+    let errors = 0
+    for (const [tab, text, id] of items) {
+      if (process.env.HR_ONLY && !process.env.HR_ONLY.includes(tab)) continue
+      await click(tab)
+      const done = desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first()
+      if (!process.env.HR_SKIP_SUMMARY) {
+        await done.waitFor()
+        if (!(await desk.locator('.px-result').count()) && (await btn('重新生成').count())) {
+          console.log('retry summary', tab, await desk.locator('.hw-chat strong').innerText())
+          await click('重新生成')
+          await done.waitFor()
+        }
+        assert.equal(await desk.locator('.px-result').count(), 1, tab + ' default summary')
+        console.log(tab, 'default summary verified')
+      }
+      await ask(text)
+      await done.waitFor()
+      const output = desk.locator('.qx-view[data-preview=true][data-source="' + id + '"]').first()
+      if (!(await output.count()) && (await btn('重新生成').count())) {
+        console.log('retry', tab, await desk.locator('.hw-chat strong').innerText())
+        await click('重新生成')
+        await done.waitFor()
+      }
+      await shots(tab)
+      if (!(await output.count())) {
+        errors++
+        console.log('FAIL', tab, await desk.locator('.hw-chat strong').innerText())
+        continue
+      }
+      console.log('PASS real model', tab, await output.locator('strong').first().innerText())
+      await click('对比前后')
+      await desk.locator('.dx-compare').waitFor({ timeout: 5000 })
+      if (await btn('仅更新本区').count()) await click('仅更新本区')
+      else await click('应用到画布')
+      const applied = desk.locator('.qx-view[data-preview=false][data-source="' + id + '"]').first()
+      await applied.waitFor({ timeout: 6000 })
+      await applied.locator('select[aria-label=分析图形]').selectOption('table')
+      await applied.locator('table').waitFor({ timeout: 3000 })
+      await click('撤销')
+      await click('恢复默认')
+    }
+    assert.equal(errors, 0)
+    if (!employee && process.env.HR_CROSS) {
+      await click('人员配置')
+      await ask('按岗位和人员状态分别比较在册占比，画两张条形图')
+      const ready = desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first()
+      await ready.waitFor()
+      const pair = desk.locator('.qx-view[data-preview=true]')
+      if (!(await pair.count()) && (await btn('重新生成').count())) {
+        await click('重新生成')
+        await ready.waitFor()
+      }
+      await shots('跨维度对比')
+      const sources = (await pair.evaluateAll((elements) => elements.map((e) => e.dataset.source))).sort()
+      assert.deepEqual(sources, ['posts', 'status'])
+      await click('生成专题')
+      assert.equal(await desk.locator('.qx-view[data-preview=false]').count(), 2)
+      await click('更多')
+      await click('保存分析方法')
+      await click('恢复默认')
+      await click('更多')
+      await click('复用分析方法')
+      await desk.locator('.hw-topic').filter({ hasText: '重新执行' }).first().click()
+      await desk.locator('.qx-view[data-preview=false]').first().waitFor()
+      await ready.waitFor()
+      assert.equal(await desk.locator('.px-result').count(), 1)
+      assert.equal(await desk.locator('.qx-view[data-preview=false]').count(), 2)
+      await shots('专题重算')
+      console.log('PASS cross-dimension model plan, topic and rerun')
+    }
+  } else if (process.env.HR_THROTTLE === '1') {
     assert.ok(!live)
     page.setDefaultTimeout(24000)
     for (const theme of ['浅色', '深色']) {
       await page.evaluate((b) => document.body.toggleAttribute('data-ds-dark-theme', b), theme === '深色')
       await click('进入组织结构')
-      await desk.locator('[data-dept]').filter({hasText:'交易部'}).first().click()
+      await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
       await click('工时投入')
       await desk.locator('[data-hours-member]').first().waitFor()
       await click('日班热力图')
@@ -150,15 +288,15 @@ try {
             window.throttledReads++
             return Response.json(null, { status: 429 })
           }
-          return window.originalReader(url,opt)
+          return window.originalReader(url, opt)
         }
       })
-      await page.getByRole('button', { name:'组织画像', exact:true }).click()
+      await page.getByRole('button', { name: '组织画像', exact: true }).click()
       await desk.locator('.px-kpis').waitFor()
-      assert.equal(await page.evaluate(()=>window.throttledReads),2)
-      assert.equal(await btn('重新连接').count(),0)
-      await capture('集团重入-'+theme)
-      console.log('PASS',theme,'group re-entry after two controlled HTTP 429 responses without manual retry')
+      assert.equal(await page.evaluate(() => window.throttledReads), 2)
+      assert.equal(await btn('重新连接').count(), 0)
+      await capture('集团重入-' + theme)
+      console.log('PASS', theme, 'group re-entry after two controlled HTTP 429 responses without manual retry')
     }
   } else if (process.env.HR_EXPLORE === '1') {
     assert.ok(live)

@@ -239,3 +239,60 @@ test('member summaries use calculated distribution, keep individual rows local a
   assert.equal(data.低于基准人数, 2)
   assert.doesNotMatch(JSON.stringify(calls), /内部人员/)
 })
+
+test('a non-hour question can cross dimensions, recompute and replay on a new snapshot without raw labels', async () => {
+  const calls = []
+  const make = (metric) => ({ by: 'field', metric, calc: 'share', order: 'desc', limit: 0, chart: 'bar' })
+  const queries = [make('jobs'), make('status')]
+  const result = { ...answer, analysis: '在岗占比80%', sources: ['status', 'posts'] }
+  const snapshot = { ...(await query()), org: [{ 岗位人数前十: { 内部岗位甲: 5 } }, {}, {}, {}], days: [] }
+  const run = (question, seq, prior) =>
+    generate(
+      host(calls, seq),
+      { ...task, question, ...(prior ? { prior } : {}) },
+      new AbortController().signal,
+      async () => snapshot,
+    )
+  const r = await run('按岗位和人员状态分别比较在册占比', [{ queries }, result])
+  assert.deepEqual(r.queries, queries)
+  assert.match(JSON.stringify(calls[1]), /80/)
+  assert.doesNotMatch(JSON.stringify(calls), /内部岗位甲|保密单位/)
+  await run('AI 报告', [result], r.queries)
+  assert.equal(calls.length, 3)
+  await assert.rejects(run('人员状态占比', [{ queries: [make('service')] }]))
+})
+
+test('an explicit comparison cannot be answered with a static plan that omits the difference', async () => {
+  const data = { ...(await query()), org: [{}, { 快照次日至次年末计划轮岗人数: 2, 截至次年末计划轮岗人数: 7 }, {}, {}] }
+  const calls = []
+  const input = { ...task, focus: ['rotation'], question: '累计与未来轮岗计划人数相差多少？用表格' }
+  const q = { by: 'field', metric: 'rotationGap', calc: 'value', order: 'natural', limit: 0, chart: 'bar' }
+  const r = await generate(
+    host(calls, [{ queries: [q] }, { ...answer, title: '计划差额', analysis: '相差 5 人', sources: ['rotation'] }]),
+    input,
+    new AbortController().signal,
+    async () => data,
+  )
+  assert.equal(r.queries[0].chart, 'table')
+  assert.match(JSON.stringify(calls[1]), /累计与未来差额/)
+  assert.doesNotMatch(calls[0].system, /"cards"/)
+})
+test('retry an invalid field selection without exposing the rejected content', async () => {
+  const calls = []
+  const q = { by: 'field', metric: 'coverage', calc: 'value', order: 'natural', limit: 0, chart: 'bar' }
+  const data = { ...(await query()), qualified: 5, reviews: 7, org: [{}, {}, { 资格与360交集: 2 }, {}] }
+  const input = { ...task, focus: ['coverage'], question: '资格和测评覆盖率对比，用条形图' }
+  const r = await generate(
+    host(calls, [
+      { queries: [{ ...q, metric: 'invalidKey' }] },
+      { queries: [q] },
+      { ...answer, title: '资格覆盖', analysis: '登记情况', sources: ['coverage'] },
+    ]),
+    input,
+    new AbortController().signal,
+    async () => data,
+  )
+  assert.equal(r.queries[0].metric, 'coverage')
+  assert.equal(r.queries[0].calc, 'share')
+  assert.doesNotMatch(JSON.stringify(calls[1]), /invalidKey/)
+})

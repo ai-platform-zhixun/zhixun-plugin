@@ -421,7 +421,13 @@ export function restore(p: Plan, k: Kind): Plan | undefined {
     !p ||
     !Number.isInteger(p.tab) ||
     !tabs[k][p.tab] ||
-    (p.queries !== undefined && (p.tab !== (k === 'org' ? 4 : 5) || !validSet(p.queries, k === 'person'))) ||
+    (p.queries !== undefined &&
+      (!validSet(p.queries, k === 'person') ||
+        (!p.topic &&
+          p.tab !== 0 &&
+          p.tab !== tabs[k].length - 1 &&
+          p.tab !== (k === 'org' ? 4 : 5) &&
+          p.queries.some((s) => s.by !== 'field')))) ||
     !Array.isArray(p.order) ||
     !p.order.length ||
     p.order.some((id) => !valid(id)) ||
