@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { Workbench } from './Workbench'
 import home from './home.css'
+import workspace from './workspace.css'
 import views from './views.css'
 export const name = 'zx-hr-profile'
 export const inject = ['slots', 'layout']
@@ -32,7 +33,7 @@ export function apply(ctx: Client) {
   ctx.effect(() => {
     const node = document.createElement('style')
     node.dataset.plugin = name
-    node.textContent = home + '\n' + views
+    node.textContent = home + '\n' + views + '\n' + workspace
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

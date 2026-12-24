@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react'
 import {
+  employeeDetails,
   weekly,
   weeks,
   days,
@@ -11,6 +12,11 @@ import {
   type Metric,
 } from './model'
 const paths: Record<string, string> = {
+  report: 'M18 9V4H4v16h8M8 8h6m-6 4h4m-4 4h2M18 11q1 5 5 5-4 1-5 6-1-5-5-6 4 0 5-5Z',
+  trend: 'M3 18l6-7 4 4 8-10M14 5h7v7',
+  compare: 'M12 3v18M3 6h6v12H3zM15 10h6v8h-6z',
+  closePane: 'M2 4h20v16H2zM8 4v16m7-11-3 3 3 3m-3-3h7',
+  newChat: 'M14 17h-3l-5 4v-4H3V4h17v8m-2 2v8m-4-4h8',
   overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   tree: 'M9 3h6v6H9zM2 15h6v6H2zM16 15h6v6h-6zM12 9v3m-7 3v-3h14v3',
   medal: 'M7 3l5 8 5-8m-15 0 6 10m14-10-6 10M18 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
@@ -217,9 +223,7 @@ export function Plot({ emp, count }: { emp: boolean; count: number }) {
                   fill="var(--surface)"
                   strokeWidth="2.5"
                 >
-                  <title>
-                    {weeks.slice(-count)[i]} · {n} 小时
-                  </title>
+                  <title>{weeks.slice(-count)[i] + ' · ' + n + ' 小时'}</title>
                 </circle>
               ))}
             </g>
@@ -336,7 +340,7 @@ export function Contrast({ count, emp = false }: { count: number; emp?: boolean 
 }
 export function Career() {
   return (
-    <Box name="关键历练" icon="work" sub="2 个部门　·　1 次借调　·　1 次晋升" cls="steps">
+    <Box name="关键历练" icon="work" sub="2 个部门　·　1 次借调　·　1 次晋升" cls="hr-steps">
       <div className="years">
         {[
           ['2021.09', '入职业务部'],
@@ -413,16 +417,7 @@ export function Outcomes() {
 export function Info() {
   return (
     <Box name="基本信息" icon="user" cls="hr-info">
-      {[
-        ['所在部门', '运营支持部'],
-        ['所在团队', '交付组'],
-        ['岗位序列', '专业技术'],
-        ['最高学历', '硕士'],
-        ['所学专业', '信息管理'],
-        ['入职时间', '2021 年 9 月'],
-        ['转岗时间', '2024 年 9 月'],
-        ['上次晋升', '2025 年 6 月'],
-      ].map(([k, v]) => (
+      {[['所在部门', '运营支持部'], ['所在团队', '交付组'], ...employeeDetails].map(([k, v]) => (
         <div className="kv" key={k}>
           <span>{k}</span>
           <b>{v}</b>

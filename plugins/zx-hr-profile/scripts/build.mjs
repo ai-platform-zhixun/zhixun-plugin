@@ -17,7 +17,7 @@ await build({
   jsx: 'automatic',
   target: 'chrome86',
   external: ['react', 'react/jsx-runtime'],
-  loader: { '.css': 'text' },
+  loader: { '.css': 'text', '.png':'dataurl' },
   banner: {
     js:
       'window.__ModuleLoader__.load({id:' +

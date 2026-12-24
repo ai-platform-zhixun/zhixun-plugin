@@ -1,3 +1,4 @@
+import brand from './brand.png'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Home } from './Home'
 import {
@@ -15,6 +16,8 @@ import {
   Tiles,
 } from './Charts'
 import {
+  manager,
+  employeeDetails,
   samples,
   dimensions,
   prompts,
@@ -216,76 +219,167 @@ function Content({ view, kind, count, ai }: { view: View; kind: Kind; count: num
       )
   }
 }
-function Identity({ emp }: { emp: boolean }) {
+
+function Identity({ emp, board }: { emp: boolean; board: boolean }) {
+  const fields = emp
+    ? [
+        ['所在部门', '运营支持部'],
+        ['直属上级', manager],
+        ['所在团队', '交付组'],
+        ['现任职级', '专业四级'],
+        ['集团工龄', '5 年 3 个月'],
+        ['现岗年限', '2 年 3 个月'],
+        ...(board ? employeeDetails : []),
+      ]
+    : [
+        ['上级组织', '业务中心'],
+        ['部门负责人', manager],
+        ['在册人数', '24 人'],
+        ['下设团队', '2 个'],
+        ['交付组', '11 人'],
+        ['运行组', '13 人'],
+      ]
   return (
-    <div className="identity">
+    <section className="identity" aria-label="对象资料">
       <div className="who">
-        <div className="avatar">{emp ? '林' : <I k="org" s={31} />}</div>
+        <div className="avatar">
+          {emp ? (
+            <svg role="img" aria-label="林澈头像" viewBox="0 0 96 96">
+              <path fill="#bcd6f8" d="M0 0h96v96H0z" />
+              <path fill="#eab590" d="M37 50h22v24H37z" />
+              <path
+                fill="#ffd6b8"
+                d="M28 31c0-26 40-26 40 0v11c5-4 6 8-1 8-1 8-12 15-19 15S30 58 29 50c-7-2-6-14-1-8z"
+              />
+              <path
+                fill="#233956"
+                d="M28 44c-7-21 0-32 16-34q15-3 20 7 10 4 4 27l-5-14-6-6q-6 9-23 9l-3 12z"
+              />
+              <path
+                stroke="#603d32"
+                strokeWidth="2.2"
+                d="M39 41v2m18-2v2m-13 11q4 2 8 0"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path fill="#25497d" d="M5 96q3-21 31-26l12 5 12-5q28 5 31 26z" />
+              <path fill="#fff" d="M34 68l14 7 14-7-7 28H41z" />
+              <path fill="#4076c1" d="M43 78l5-3 5 3-3 5 3 13H43l3-13z" />
+            </svg>
+          ) : (
+            <I k="org" s={44} />
+          )}
+        </div>
         <div>
-          <h2>{emp ? '林澈' : '运营支持部'}</h2>
-          <p>{emp ? '运营支持部 · 业务分析师' : '业务中心'}</p>
+          <h2>{emp ? samples.员工.name : samples.组织.name}</h2>
+          {emp && <p>业务分析师</p>}
         </div>
       </div>
-      {(emp
-        ? [
-            ['现任职级', '专业四级'],
-            ['集团工龄', '5 年 3 个月'],
-            ['现岗年限', '2 年 3 个月'],
-          ]
-        : [
-            ['在册人数', '24 人'],
-            ['下设团队', '2 个'],
-            ['工时记录完整', '22 人'],
-          ]
-      ).map(([k, v]) => (
-        <div className="kv" key={k}>
-          <span>{k}</span>
-          <b>{v}</b>
-        </div>
-      ))}
-    </div>
+      <div className="hr-facts">
+        {fields.map(([key, value]) => (
+          <div className="kv" key={key}>
+            <span>{key}</span>
+            <b>{value}</b>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
-function Assistant({ kind, show, selected }: { kind: Kind; selected: View; show: (v: View) => void }) {
-  const [draft, edit] = useState(''),
-    [error, warn] = useState('')
+function Assistant({ kind, hide, show }: { kind: Kind; hide: () => void; show: (v: View) => void }) {
+  const [draft, edit] = useState('')
+  const [error, warn] = useState('')
+  const [turns, setTurns] = useState<{ question: string; view: View }[]>([])
+  const history = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (history.current) history.current.scrollTop = history.current.scrollHeight
+  }, [turns])
   function ask(text: string) {
-    const v = matchQuestion(kind, text)
-    if (!v) {
-      warn('暂未匹配到画像维度，请换个问法或选择常用问题。')
+    const question = text.trim()
+    if (!question) return
+    const view = matchQuestion(kind, question)
+    if (!view) {
+      warn('未找到对应维度，请换个问法。')
       return
     }
+    setTurns((items) => [...items, { question, view }])
     warn('')
     edit('')
-    show(v)
+    show(view)
   }
   return (
-    <section className="hr-questions">
-      <h2>
-        <I k="sparkle" />
-        画像助手
-      </h2>
-      {dimensions[kind].map((d) => {
-        const q = prompts[d][0]
-        return (
-          <button key={d} type="button" className={selected === d ? 'chosen' : ''} onClick={() => ask(q)}>
-            {q}
-            <I k="right" s={16} />
+    <>
+      <div className="ai-panel-header">
+        <div className="ai-panel-title">
+          <img width={20} src={brand} alt="" />
+          智询
+        </div>
+        <div className="ai-panel-header-actions">
+          <button
+            className="ai-header-btn"
+            aria-label="新建对话"
+            title="新建对话"
+            onClick={() => {
+              setTurns([])
+              warn('')
+              edit('')
+              input.current?.focus()
+            }}
+          >
+            <I k="newChat" s={16} />
           </button>
-        )
-      })}
+          <button className="ai-header-btn" aria-label="收起智询" title="收起智询" onClick={hide}>
+            <I k="closePane" s={16} />
+          </button>
+        </div>
+      </div>
+      <div className="hr-chat" ref={history}>
+        {turns.length === 0 ? (
+          <div className="ai-chat-empty">
+            <div className="ai-chat-empty-title">让 AI 帮你读懂{kind}画像</div>
+            <div className="ai-chat-empty-body">
+              {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
+            </div>
+            <div className="ai-starter-list">
+              {dimensions[kind].map((d) => (
+                <button className="ai-starter" key={d} onClick={() => ask(prompts[d][0])}>
+                  {prompts[d][0]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div role="log">
+            {turns.map(({ question, view }, index) => (
+              <div key={index} className="hr-turn">
+                <p>{question}</p>
+                <strong>{summary(view, kind)[0]}</strong>
+                <p>{summary(view, kind)[1]}</p>
+                <button onClick={() => show(view)}>
+                  查看{view}
+                  <I k="right" s={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
       <form
+        className="ai-input-box"
         onSubmit={(e) => {
           e.preventDefault()
           ask(draft)
         }}
       >
         <textarea
+          ref={input}
           aria-label="输入画像问题"
-          placeholder="输入画像问题"
-          value={draft}
+          rows={2}
+          placeholder={'输入你想了解的' + kind + '画像问题'}
           maxLength={240}
+          value={draft}
           onChange={(e) => {
             edit(e.target.value)
             warn('')
@@ -297,142 +391,191 @@ function Assistant({ kind, show, selected }: { kind: Kind; selected: View; show:
             }
           }}
         />
-        <button type="submit" disabled={!draft.trim()} aria-label="提问">
-          <I k="send" />
-        </button>
+        <div className="ai-input-footer">
+          <I k={kind === '员工' ? 'user' : 'org'} s={16} />
+          {samples[kind].name}
+          <button className="ai-send-btn" type="submit" aria-label="提问" disabled={!draft.trim()}>
+            <I k="send" s={23} />
+          </button>
+        </div>
       </form>
-    </section>
+    </>
   )
 }
-const modes = ['AI 画像', 'AI 趋势', 'AI 对比', '传统看板'] as const
-type Mode = (typeof modes)[number]
-
-function Portrait({ kind, back, change }: { kind: Kind; back: () => void; change: (k: Kind) => void }) {
-  const [mode, setMode] = useState<Mode>('AI 画像')
+type Mode = 'AI 总结' | 'AI 趋势' | 'AI 对比' | '维度'
+type PortraitProps = {
+  kind: Kind
+  board: boolean
+  setBoard: (b: boolean) => void
+  back: () => void
+  change: (k: Kind) => void
+}
+export function Portrait({ kind, board, setBoard, back, change }: PortraitProps) {
+  const [mode, setMode] = useState<Mode>('AI 总结')
   const [view, setView] = useState<View>('全部信息')
   const [rail, toggle] = useState(true)
   const [count, period] = useState(8)
   const emp = kind === '员工'
-  const scoped = mode === 'AI 趋势' || mode === 'AI 对比'
-  const selected = scoped ? (emp ? '工作投入' : '工时投入') : view
-  const ai = mode !== '传统看板'
+  const ai = !board
+  const scoped = ai && (mode === 'AI 趋势' || mode === 'AI 对比')
+  const selected = board ? '全部信息' : view
   const [title, detail] = summary(selected, kind)
   const options: View[] = ['全部信息', ...dimensions[kind]]
   const canvas = useRef<HTMLElement>(null)
   function closeOverlay() {
-    const shell = canvas.current?.closest('.hr-container')
-    if (shell && shell.clientWidth <= 880) toggle(false)
+    if ((canvas.current?.closest('.hr-container')?.clientWidth ?? 0) <= 920) toggle(false)
   }
   useEffect(closeOverlay, [])
-  function show(v: View, fromQuestion = false) {
+  function show(v: View, action: Mode = v === '全部信息' ? 'AI 总结' : '维度') {
     closeOverlay()
+    setBoard(false)
     setView(v)
-    if (scoped || fromQuestion) setMode('AI 画像')
+    setMode(action)
     if (canvas.current) canvas.current.scrollTop = 0
   }
-  function choose(next: Mode) {
-    closeOverlay()
-    if (!emp && (mode === '传统看板') !== (next === '传统看板'))
-      toggle(next !== '传统看板' && (canvas.current?.closest('.hr-container')?.clientWidth ?? 0) > 880)
-    setMode(next)
-    if (canvas.current) canvas.current.scrollTop = 0
-  }
+  const commands: [string, string, View, Mode][] = [
+    ['AI 总结', 'report', '全部信息', 'AI 总结'],
+    ['AI 趋势', 'trend', emp ? '工作投入' : '工时投入', 'AI 趋势'],
+    ['AI 对比', 'compare', emp ? '工作投入' : '工时投入', 'AI 对比'],
+    emp ? ['AI 历练梳理', 'work', '关键历练', '维度'] : ['AI 结构分析', 'tree', '组织结构', '维度'],
+    emp ? ['AI 成果盘点', 'medal', '成就信息', '维度'] : ['AI 人员盘点', 'people', '人员配置', '维度'],
+    ['AI 能力分析', 'sparkle', emp ? '能力素质' : '组织能力', '维度'],
+  ]
   return (
     <section className="hr-container">
       <header className="hr-ribbon">
-        <button className="hr-back" aria-label="返回首页" title="返回首页" onClick={back}>
-          <I k="back" />
-        </button>
-        <h1>{kind}画像</h1>
-        <div className="hr-switch">
-          <I k={emp ? 'user' : 'org'} s={18} />
-          <select aria-label="切换画像" value={kind} onChange={(e) => change(e.target.value as Kind)}>
-            {(['组织', '员工'] as const).map((k) => (
-              <option key={k} value={k}>
-                {samples[k].name}
-              </option>
-            ))}
-          </select>
-          <I k="arrow" s={16} />
-        </div>
-        <nav aria-label="画像功能">
-          <button
-            className="hr-zx"
-            aria-expanded={rail}
-            aria-controls="hr-inspector"
-            onClick={() => toggle(!rail)}
-          >
-            <I k="sparkle" s={19} />
-            智询
+        <div className="ribbon-tabs">
+          <button className="hr-back" aria-label="返回首页" title="返回首页" onClick={back}>
+            <I k="back" s={18} />
           </button>
-          {modes.map((n) => (
-            <button key={n} aria-pressed={n === mode} onClick={() => choose(n)}>
-              {n}
+          {(['员工', '组织'] as const).map((k) => (
+            <button
+              key={k}
+              className={'ribbon-tab ' + (kind === k ? 'ribbon-tab-file' : '')}
+              aria-pressed={kind === k}
+              onClick={() => change(k)}
+            >
+              {k}画像
             </button>
           ))}
-        </nav>
-        <div className="hr-period">
-          <span className="hr-date">
-            <I k="calendar" s={16} />
-            2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
-          </span>
-          <div className="seg" aria-label="工时范围">
-            {[4, 8].map((i) => (
-              <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
-                {i === 4 ? '近四周' : '近八周'}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-      <div className={rail ? 'hr-stage' : 'hr-wide'}>
-        <aside id="hr-inspector" className="hr-rail" hidden={!rail}>
-          <Identity emp={emp} />
-          {!ai && emp ? <Info /> : <Assistant kind={kind} selected={selected} show={(v) => show(v, true)} />}
-        </aside>
-        <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
           <nav className="hr-dimensions" aria-label="画像维度">
             {options.map((d) => (
-              <button key={d} aria-pressed={d === selected} onClick={() => show(d)}>
+              <button
+                key={d}
+                className={'ribbon-tab' + (ai && selected === d ? ' active' : '')}
+                aria-pressed={ai && selected === d}
+                onClick={() => show(d)}
+              >
                 {d}
               </button>
             ))}
+            <button
+              className={'ribbon-tab hr-board' + (board ? ' active' : '')}
+              aria-pressed={board}
+              onClick={() => {
+                setBoard(true)
+                if (canvas.current) canvas.current.scrollTop = 0
+              }}
+            >
+              传统看板
+            </button>
           </nav>
-          <article className="hr-body" data-overview={!ai && selected === '全部信息'} aria-live="polite">
-            {ai && (
-              <Summary
-                milestones={emp && selected === '全部信息'}
-                title={
-                  mode === 'AI 对比'
-                    ? emp
-                      ? '个人周工时比部门均值少 1 小时'
-                      : '交付组比运行组每周人均多 4.4 小时'
-                    : mode === 'AI 趋势'
+          <div className="hr-period">
+            <span className="hr-date">
+              <I k="calendar" s={15} />
+              2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
+            </span>
+            <div className="seg" aria-label="工时范围">
+              {[4, 8].map((i) => (
+                <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
+                  {i === 4 ? '近四周' : '近八周'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {ai && (
+          <nav className="ribbon-body" aria-label="画像功能">
+            <div className="ribbon-group">
+              <div className="ribbon-group-items">
+                <button
+                  className={'rb-big ai-entry' + (rail ? ' active' : '')}
+                  aria-expanded={rail}
+                  aria-controls="hr-inspector"
+                  onClick={() => toggle(!rail)}
+                >
+                  <span className="rb-big-icon">
+                    <img src={brand} width={24} alt="" />
+                  </span>
+                  智询
+                </button>
+                {commands.map(([name, icon, target, action]) => {
+                  const active = action === mode && selected === target
+                  return (
+                    <button
+                      key={name}
+                      className={'rb-big ai-entry' + (active && mode !== 'AI 总结' ? ' active' : '')}
+                      aria-pressed={active}
+                      onClick={() => show(target, action)}
+                    >
+                      <span className="rb-big-icon">
+                        <I k={icon} s={22} />
+                      </span>
+                      {name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </nav>
+        )}
+      </header>
+      <div className="hr-stage">
+        {ai && (
+          <aside id="hr-inspector" className="ai-panel hr-rail" hidden={!rail}>
+            <Assistant kind={kind} hide={() => toggle(false)} show={show} />
+          </aside>
+        )}
+        <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
+          {(ai || emp) && <Identity emp={emp} board={board} />}
+          <div className="hr-canvas">
+            <article className="hr-body" data-overview={board} aria-live="polite">
+              {ai && (
+                <Summary
+                  milestones={emp && selected === '全部信息'}
+                  title={
+                    mode === 'AI 对比'
                       ? emp
-                        ? '最近一周回落至 39 小时'
-                        : '交付组周工时在 11 月 30 日当周达到峰值'
-                      : title
-                }
-                detail={detail}
-                delta={selected === '工时投入' ? weekly : selected === '工作投入' ? person : undefined}
-              />
-            )}
-            {scoped ? (
-              <>
-                {mode === 'AI 对比' && <Contrast count={count} emp={emp} />}
-                <Plot emp={emp} count={count} />
-                {mode === 'AI 趋势' && !emp && <Cal count={count} />}
-              </>
-            ) : (
-              <Content view={view} kind={kind} ai={ai} count={count} />
-            )}
-          </article>
+                        ? '个人周工时比部门均值少 1 小时'
+                        : '交付组比运行组每周人均多 4.4 小时'
+                      : mode === 'AI 趋势'
+                        ? emp
+                          ? '最近一周回落至 39 小时'
+                          : '交付组周工时在 11 月 30 日当周达到峰值'
+                        : title
+                  }
+                  detail={detail}
+                  delta={selected === '工时投入' ? weekly : selected === '工作投入' ? person : undefined}
+                />
+              )}
+              {scoped ? (
+                <>
+                  {mode === 'AI 对比' && <Contrast count={count} emp={emp} />}
+                  <Plot emp={emp} count={count} />
+                  {mode === 'AI 趋势' && !emp && <Cal count={count} />}
+                </>
+              ) : (
+                <Content view={selected} kind={kind} ai={ai} count={count} />
+              )}
+            </article>
+          </div>
         </main>
       </div>
     </section>
   )
 }
 export function Workbench({ exit }: { exit: () => void }) {
+  const [board, setBoard] = useState(false)
   const [active, open] = useState<Kind | null>(null)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
   const [dark, setDark] = useState(theme)
@@ -444,7 +587,17 @@ export function Workbench({ exit }: { exit: () => void }) {
   return (
     <div className="zx-hr" data-dark={dark}>
       {active ? (
-        <Portrait key={active} kind={active} back={() => open(null)} change={open} />
+        <Portrait
+          key={active}
+          kind={active}
+          board={board}
+          setBoard={setBoard}
+          back={() => {
+            setBoard(false)
+            open(null)
+          }}
+          change={open}
+        />
       ) : (
         <>
           <button className="hr-exit" aria-label="返回主会话" onClick={exit}>

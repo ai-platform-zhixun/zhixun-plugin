@@ -137,3 +137,33 @@ test('profile canvas uses the approved dual-theme layout', () => {
   for (const name of ['hr-dimensions', 'hr-milestones', 'hr-rise']) assert.ok(code.includes(name), name)
   assert.ok(!code.includes('hr-tools'))
 })
+
+test('Word navigation keeps the dashboard outside the AI ribbon and conversation', async () => {
+  const { buildSync } = await import('esbuild')
+  const code = buildSync({
+    entryPoints: ['src/Workbench.tsx'],
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    external: ['react', 'react/jsx-runtime'],
+    jsx: 'automatic',
+    loader: { '.png': 'dataurl' },
+    write: false,
+  }).outputFiles[0].text
+  const module = { exports: {} }
+  runInNewContext(code, { module, require: createRequire(import.meta.url) })
+  for (const kind of Object.keys(dimensions)) {
+    for (const board of [false, true]) {
+      const html = renderToStaticMarkup(createElement(module.exports.Portrait, { kind, board }))
+      assert.ok(html.indexOf('员工画像') < html.indexOf('组织画像'))
+      for (const label of [...dimensions[kind], '传统看板']) assert.ok(html.includes(label))
+      assert.match(html, /data-visual/)
+      if (board) assert.doesNotMatch(html, /AI |智询|textarea|ribbon-body|ai-panel/)
+      else {
+        assert.match(html, /ribbon-body[^]*?智询[^]*?AI 总结[^]*?ai-input-box[^]*?identity[^]*?hr-body/)
+        for (const dim of dimensions[kind]) assert.ok(html.includes(prompts[dim][0]))
+        if (kind === '员工') assert.match(html, /直属上级/)
+      }
+    }
+  }
+})

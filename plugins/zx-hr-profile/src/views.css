@@ -95,9 +95,6 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.zx-hr .hr-container {
-  padding: 22px 24px 26px;
-}
 .zx-hr .vw-gallery-shell[data-preview-theme='light'] {
   background: #f8faf9;
 }
@@ -107,7 +104,6 @@
 .zx-hr .hr-exit,
 .zx-hr .seg,
 .zx-hr .hr-date,
-.zx-hr .hr-questions h2,
 .zx-hr .hr-aicolor,
 .zx-hr .who,
 .zx-hr .kv,
@@ -129,53 +125,14 @@
   background: var(--canvas);
 }
 
-.zx-hr .seg,
-.zx-hr .hr-date {
-  background: var(--tile);
-  border: 1px solid var(--grid);
-  border-radius: 10px;
-  padding: 0 13px;
-  height: 39px;
-}
-
-.zx-hr .hr-date {
-  margin-left: auto;
-  color: var(--secondary);
-  font-size: 15px;
-}
-.zx-hr .seg {
-  gap: 2px;
-  padding: 3px;
-  background: var(--raised);
-  width: fit-content;
-}
-.zx-hr .seg button {
-  padding: 3px 14px;
-  border-radius: 7px;
-  font-size: 15px;
-  color: var(--secondary);
-}
-.zx-hr .seg button[aria-pressed='true'] {
-  background: white;
-  color: #195ecc;
-  box-shadow: 0 1px 3px #0002;
-  font-weight: 600;
-}
-.zx-hr .hr-stage,
 .zx-hr .hr-grid,
 .zx-hr .hr-tiles,
-.zx-hr .hr-body,
-.zx-hr .hr-content,
-.zx-hr .hr-rail {
+.zx-hr .hr-body {
   display: grid;
   gap: var(--space);
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-}
-.zx-hr .hr-stage {
-  grid-template-columns: clamp(274px, 22cqw, 326px) minmax(0, 1fr);
-  gap: 22px;
 }
 .zx-hr .hr-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -190,12 +147,6 @@
   grid-template-columns: 0.86fr 1.25fr 1fr;
 }
 
-.zx-hr .hr-rail {
-  grid-template-rows: auto 1fr;
-  align-content: stretch;
-}
-.zx-hr .hr-rail > div,
-.zx-hr .hr-questions,
 .zx-hr .hr-card,
 .zx-hr .hr-tile,
 .zx-hr .hr-summary {
@@ -206,30 +157,10 @@
   min-width: 0;
   box-shadow: 0 2px 5px #0a235008;
 }
-.zx-hr .who {
-  gap: 16px;
-  padding: 4px 0 20px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--grid);
-}
-.zx-hr .who h2 {
-  font-size: 22px;
-}
 .zx-hr .who p,
 .zx-hr .kv span {
   color: var(--secondary);
   font-size: 15px;
-}
-.zx-hr .avatar {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 15px;
-  background: var(--tint);
-  color: var(--blueText);
-  font-size: 26px;
-  flex: none;
 }
 .zx-hr .kv {
   justify-content: space-between;
@@ -238,72 +169,12 @@
 .zx-hr .kv b {
   font-weight: 500;
 }
-.zx-hr .hr-questions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 22px 18px;
-  min-height: 496px;
-}
-.zx-hr .hr-questions h2,
 .zx-hr .hr-card h3 {
   font-size: 19px;
   font-weight: 600;
 }
-.zx-hr .hr-questions h2 {
-  margin-bottom: 10px;
-}
-.zx-hr .hr-questions h2 svg,
 .zx-hr .hr-aicolor {
   color: var(--blueText);
-}
-.zx-hr .hr-questions > button {
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  text-align: left;
-  background: var(--raised);
-  padding: 14px 12px;
-  font-size: 15px;
-  border: 1px solid transparent;
-}
-.zx-hr .hr-questions > button.chosen,
-.zx-hr .hr-questions > button:hover {
-  background: var(--tint);
-  color: var(--blueText);
-  border-color: var(--tintBorder);
-}
-.zx-hr .hr-questions form {
-  position: relative;
-  margin-top: auto;
-}
-.zx-hr .hr-questions textarea {
-  display: block;
-  resize: none;
-  background: var(--canvas);
-  border: 1px solid var(--grid);
-  border-radius: 12px;
-  padding: 14px 14px 42px;
-  width: 100%;
-  height: 116px;
-}
-.zx-hr .hr-questions form button {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  color: white;
-  background: #2e70df;
-  border-radius: 50%;
-}
-.zx-hr .hr-questions p {
-  font-size: 15px;
-  color: var(--secondary);
 }
 .zx-hr .hr-summary {
   padding: 22px 26px;
@@ -388,12 +259,17 @@
   gap: 8px;
   margin-bottom: 6px;
 }
+.zx-hr .hr-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  column-gap: 32px;
+}
+.zx-hr .hr-info h3 {
+  grid-column: 1/-1;
+}
 .zx-hr .hr-info .kv {
   border-top: 1px solid var(--grid);
   padding-top: 13px;
-}
-.zx-hr .hr-rail .hr-info {
-  justify-content: space-between;
 }
 .zx-hr .bar,
 .zx-hr .values > div,
@@ -734,195 +610,6 @@
 .zx-hr .deliverables em {
   margin-left: auto;
 }
-@container hr (max-width:1320px) {
-  .zx-hr .hr-container {
-    --space: 12px;
-    padding: 16px;
-  }
-  .zx-hr .hr-stage {
-    gap: 14px;
-  }
-  .zx-hr .hr-card {
-    padding: 15px;
-  }
-
-  .zx-hr .hr-tile {
-    padding: 8px;
-  }
-  .zx-hr .hr-tile span {
-    font-size: 15px;
-  }
-  .zx-hr .hr-tile b {
-    font-size: 24px;
-  }
-  .zx-hr .hr-questions {
-    padding: 16px;
-  }
-  .zx-hr .hr-delta {
-    min-width: 215px;
-    padding-left: 12px;
-  }
-  .zx-hr .hr-delta b {
-    font-size: 20px;
-  }
-
-  .zx-hr .hr-date,
-  .zx-hr .seg button {
-    font-size: 14px;
-    padding-inline: 10px;
-  }
-}
-@container hr (max-width:1190px) {
-  .zx-hr .overview {
-    grid-template-columns: 1fr 1fr;
-  }
-  .zx-hr .overview .hr-tiles {
-    grid-column: 1/-1;
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .zx-hr .four {
-    grid-template-columns: 1fr 1fr;
-  }
-  .zx-hr .chartpair {
-    grid-template-columns: 1fr;
-  }
-  .zx-hr .hr-stage .hr-tiles {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .zx-hr .hr-stage .hr-tiles:has(> :only-child) {
-    grid-template-columns: 1fr;
-  }
-  .zx-hr .hr-delta {
-    display: none;
-  }
-  .zx-hr .hr-date {
-    order: 3;
-    margin-left: 0;
-  }
-
-  .zx-hr .hr-stage .hr-grid {
-    grid-template-columns: 1fr;
-  }
-}
-@container hr (max-width:1010px) {
-  .zx-hr .hr-stage {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .zx-hr .hr-rail {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-    grid-template-rows: auto;
-  }
-  .zx-hr .hr-rail .hr-info {
-    display: none;
-  }
-  .zx-hr .hr-rail .identity:only-child {
-    grid-column: 1/-1;
-  }
-  .zx-hr .hr-questions {
-    min-height: 0;
-    gap: 6px;
-  }
-  .zx-hr .hr-questions h2 {
-    margin: 0;
-    font-size: 17px;
-  }
-  .zx-hr .hr-questions > button {
-    padding: 5px 10px;
-  }
-  .zx-hr .hr-questions textarea {
-    height: 62px;
-    padding: 10px 48px 8px 10px;
-  }
-  .zx-hr .hr-rail .identity {
-    align-self: start;
-  }
-  .zx-hr .hr-questions form {
-    margin: 4px 0 0;
-  }
-
-  .zx-hr .hr-wide .overview {
-    grid-template-columns: 1fr;
-  }
-}
-@container hr (max-width:740px) {
-  .zx-hr .hr-grid,
-  .zx-hr .hr-rail,
-  .zx-hr .overview,
-  .zx-hr .four {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .zx-hr .hr-container {
-    padding: 12px;
-  }
-
-  .zx-hr .hr-rail .identity {
-    padding: 12px 16px;
-  }
-  .zx-hr .who {
-    margin-bottom: 4px;
-    padding-bottom: 8px;
-  }
-  .zx-hr .kv {
-    margin-top: 8px;
-  }
-  .zx-hr .hr-date {
-    font-size: 14px;
-  }
-
-  .zx-hr .hr-summary {
-    padding: 16px;
-  }
-  .zx-hr .hr-wide .overview .hr-tiles,
-  .zx-hr .hr-tiles {
-    grid-template-columns: 1fr 1fr;
-  }
-  .zx-hr .hr-tile small {
-    font-size: 13px;
-  }
-  .zx-hr .hr-card h3 {
-    font-size: 17px;
-  }
-  .zx-hr .hr-card .hr-sub {
-    font-size: 13px;
-  }
-
-  .zx-hr .hr-rail .identity {
-    grid-column: 1/-1;
-  }
-}
-@container card (max-width:770px) {
-  .zx-hr .deliverables {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .zx-hr .deliverables > div + div {
-    border: 0;
-    padding-left: 0;
-  }
-  .zx-hr .compare {
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px;
-    font-size: 14px;
-  }
-  .zx-hr .compare svg {
-    grid-column: 1/-1;
-    grid-row: 2;
-    padding: 0;
-  }
-  .zx-hr .compare em {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .zx-hr .compare strong {
-    text-align: right;
-  }
-  .zx-hr .years {
-    font-size: 14px;
-  }
-  .zx-hr .years em {
-    line-height: 24px;
-  }
-}
 @container card (max-width:450px) {
   .zx-hr .ringrow {
     gap: 12px;
@@ -958,7 +645,7 @@
     align-items: center;
     gap: 10px;
   }
-  .zx-hr .years > div:before {
+  .zx-hr .years > div:not(:last-child):before {
     display: none;
   }
   .zx-hr .deliverables em {
@@ -978,208 +665,6 @@
   }
 }
 
-/* Keep the desktop commands and the report navigation in separate rows. */
-.zx-hr .hr-container {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  padding: clamp(12px, 1.6cqw, 26px);
-  gap: clamp(14px, 1.6cqw, 24px);
-  overflow: hidden;
-  --space: clamp(12px, 1cqw, 16px);
-}
-.zx-hr .hr-ribbon,
-.zx-hr .hr-ribbon nav,
-.zx-hr .hr-ribbon button,
-.zx-hr .hr-switch,
-.zx-hr .hr-period,
-.zx-hr .hr-dimensions {
-  display: flex;
-  align-items: center;
-}
-.zx-hr .hr-ribbon {
-  flex-wrap: wrap;
-  gap: clamp(10px, 1.25cqw, 20px);
-  min-width: 0;
-}
-.zx-hr .hr-ribbon h1 {
-  font-size: clamp(24px, 2.05cqw, 32px);
-  font-weight: 550;
-  line-height: 1.3;
-  letter-spacing: -0.03em;
-}
-.zx-hr .hr-back {
-  color: var(--secondary);
-  padding: 6px;
-  border-radius: 7px;
-  margin-right: -8px;
-}
-.zx-hr .hr-ribbon nav,
-.zx-hr .hr-period .seg,
-.zx-hr .hr-switch,
-.zx-hr .hr-date {
-  border: 1px solid var(--grid);
-  border-radius: 10px;
-  height: 40px;
-}
-.zx-hr .hr-ribbon nav,
-.zx-hr .hr-period .seg {
-  background: var(--raised);
-  gap: 2px;
-  padding: 4px;
-}
-.zx-hr .hr-ribbon nav button,
-.zx-hr .hr-period .seg button {
-  font-size: 15px;
-  border-radius: 6px;
-  white-space: nowrap;
-  gap: 5px;
-  padding: 0 clamp(8px, 0.85cqw, 14px);
-  height: 100%;
-  color: var(--secondary);
-}
-.zx-hr .hr-ribbon button[aria-pressed='true'] {
-  background: #fff;
-  color: #155cc8;
-  font-weight: 600;
-  box-shadow: 0 1px 4px #17223714;
-}
-.zx-hr[data-dark='true'] .hr-ribbon button[aria-pressed='true'] {
-  color: #16171a;
-}
-.zx-hr .hr-ribbon .hr-zx[aria-expanded='true'] {
-  color: var(--blueText);
-  font-weight: 600;
-}
-.zx-hr .hr-switch {
-  position: relative;
-  background: var(--tile);
-}
-.zx-hr .hr-switch select {
-  appearance: none;
-  cursor: pointer;
-  background: transparent;
-  color: inherit;
-  border: 0;
-  font: inherit;
-  font-size: 15px;
-  padding: 4px 29px 4px 34px;
-  border-radius: 6px;
-  field-sizing: content;
-}
-.zx-hr .hr-switch select:focus-visible {
-  outline: 2px solid var(--blue);
-}
-.zx-hr .hr-switch option {
-  color: var(--ink);
-  background: var(--surface);
-}
-.zx-hr .hr-switch svg {
-  position: absolute;
-  left: 9px;
-  pointer-events: none;
-  color: var(--secondary);
-}
-.zx-hr .hr-switch svg:last-child {
-  left: auto;
-  right: 9px;
-}
-.zx-hr .hr-period {
-  margin-left: auto;
-  gap: 12px;
-}
-.zx-hr .hr-date {
-  padding-inline: 12px;
-  color: var(--ink);
-  gap: 8px;
-  order: 0;
-}
-.zx-hr .hr-stage,
-.zx-hr .hr-wide {
-  display: grid;
-  min-height: 0;
-  grid-template-columns: clamp(278px, 21.6cqw, 355px) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: clamp(15px, 1.5cqw, 24px);
-  position: relative;
-}
-.zx-hr .hr-wide {
-  grid-template-columns: minmax(0, 1fr);
-}
-.zx-hr .hr-rail[hidden] {
-  display: none;
-}
-.zx-hr .hr-rail {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(min-content, 1fr);
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.zx-hr .hr-rail .hr-info {
-  display: flex;
-}
-.zx-hr .hr-questions {
-  min-height: 0;
-  gap: clamp(8px, 0.9cqw, 14px);
-  padding: clamp(14px, 1.4cqw, 22px);
-}
-.zx-hr .hr-questions h2 {
-  margin-bottom: 6px;
-}
-.zx-hr .hr-questions > button {
-  padding: 12px 11px;
-}
-.zx-hr .hr-questions form {
-  margin-top: auto;
-}
-.zx-hr .hr-content {
-  display: block;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  container: profile-canvas / inline-size;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-}
-.zx-hr .hr-dimensions {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--canvas);
-  gap: clamp(16px, 2cqw, 34px);
-  border-bottom: 1px solid var(--grid);
-  flex-wrap: wrap;
-}
-.zx-hr .hr-dimensions button {
-  padding: 6px 4px 12px;
-  font-size: clamp(16px, 1.2cqw, 19px);
-  color: var(--secondary);
-  position: relative;
-}
-.zx-hr .hr-dimensions button[aria-pressed='true'] {
-  font-weight: 600;
-  color: var(--blueText);
-}
-.zx-hr[data-dark='true'] .hr-dimensions button[aria-pressed='true'] {
-  color: var(--ink);
-}
-.zx-hr .hr-dimensions button[aria-pressed='true']:after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--blue);
-}
-.zx-hr .hr-dimensions button:hover:not(:disabled) {
-  box-shadow: none;
-  color: var(--blueText);
-}
-.zx-hr .hr-body {
-  margin-top: var(--space);
-}
 .zx-hr .hr-summary {
   background: linear-gradient(108deg, var(--tint), color-mix(in srgb, var(--tint) 55%, var(--surface)));
   padding: clamp(17px, 1.6cqw, 26px) clamp(19px, 2cqw, 32px);
@@ -1312,9 +797,6 @@
     font-size: 22px;
     margin: 0;
   }
-  .zx-hr .hr-dimensions {
-    gap: 12px;
-  }
 }
 @container profile-canvas (max-width:685px) {
   .zx-hr .hr-body .hr-grid {
@@ -1323,44 +805,7 @@
   .zx-hr .hr-body .overview .hr-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .zx-hr .hr-dimensions {
-    gap: 6px;
-  }
-  .zx-hr .hr-dimensions button {
-    font-size: 15px;
-  }
 }
-@container hr (max-width:1160px) {
-  .zx-hr .hr-date {
-    display: none;
-  }
-}
-@container hr (max-width:880px) {
-  .zx-hr .hr-rail {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: min(325px, 94%);
-    z-index: 3;
-    background: var(--canvas);
-    box-shadow: 5px 0 15px #0002;
-    gap: 10px;
-  }
-  .zx-hr .hr-stage {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .zx-hr .hr-ribbon nav {
-    order: 4;
-    max-width: 100%;
-    overflow: auto;
-  }
-  .zx-hr .hr-ribbon nav button {
-    padding-inline: 9px;
-  }
-  .zx-hr .hr-dimensions {
-    gap: 8px;
-  }
-}
-
 .zx-hr .hr-body[data-overview='true'] .hr-tile {
   min-height: 90px;
   padding-block: 4px;
@@ -1391,17 +836,9 @@
   text-wrap: pretty;
 }
 
-.zx-hr .hr-questions > button:not(.chosen):hover {
-  color: var(--blueText);
-}
 .zx-hr .hr-body .compare {
   padding-block: 6px;
 }
-.zx-hr .hr-content,
-.zx-hr .hr-rail {
-  scrollbar-color: var(--grid) transparent;
-}
-
 .zx-hr .hr-grid:has(.bars) .plot {
   min-height: 260px;
 }
