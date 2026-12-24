@@ -75,3 +75,14 @@ test('explicit chart and requested fields constrain a model plan without adding 
   assert.throws(() => respectRequest('按星期上下班时间', [base]))
   assert.throws(() => respectRequest('按日工时增加最多的前3天', [{ ...spec, calc: 'value' }]))
 })
+
+test('clock trends keep actual clock times unless a difference is requested', async () => {
+  const { respectRequest } = await import('../src/explore.ts')
+  const q = { ...spec, metric: 'end', order: 'natural', limit: 0, chart: 'line' }
+  const actual = respectRequest('按日显示下班时间变化，用折线图', [q])[0]
+  assert.equal(actual.calc, 'value')
+  assert.equal(respectRequest('下班时间较上一记录日变化，用折线图', [q])[0].calc, 'delta')
+  const facts = expose(compute(x, { ...actual, metric: 'start' }))
+  assert.match(JSON.stringify(facts), /08:20/)
+  assert.doesNotMatch(JSON.stringify(facts), /500|510/)
+})

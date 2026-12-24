@@ -145,26 +145,44 @@ export type Exploration = ReturnType<typeof compute>
 // Neither organization labels nor employee identifiers belong in model evidence.
 export function expose(r: Exploration) {
   const values = r.rows.map((row) => row.value)
-  return {
+  const common = {
     指标: r.title,
     口径: r.note,
-    单位: r.unit,
     有效组数: r.total,
     展示组数: r.rows.length,
-    ...(r.time && r.spec.calc === 'value'
-      ? {
-          对应时刻: r.rows.map(
-            (d) =>
-              String(Math.floor(Math.round(d.value) / 60)).padStart(2, '0') +
-              ':' +
-              String(Math.round(d.value) % 60).padStart(2, '0'),
-          ),
-        }
-      : {}),
+    排列: r.spec.order === 'desc' ? '降序' : r.spec.order === 'asc' ? '升序' : '自然顺序',
+  }
+  if (r.time && r.spec.calc === 'value') {
+    return {
+      ...common,
+      项目_对应时刻_样本: r.rows
+        .slice(0, 50)
+        .map((d) => [
+          d.label,
+          String(Math.floor(Math.round(d.value) / 60)).padStart(2, '0') +
+            ':' +
+            String(Math.round(d.value) % 60).padStart(2, '0'),
+          d.n,
+        ]),
+    }
+  }
+  return {
+    ...common,
+    单位: r.unit,
     最高: Math.max(...values),
     最低: Math.min(...values),
     ...(r.spec.by === 'member'
-      ? { 中位参考: r.spec.calc === 'medianGap' ? r.rows[0].base : null }
+      ? {
+          处理情况: '已逐人计算并按要求排序，以下为当前展示范围内的统计。',
+          ...(r.rows[0].base != null
+            ? {
+                比较基准小时: r.rows[0].base,
+                高于基准人数: values.filter((v) => v > 0).length,
+                等于基准人数: values.filter((v) => v === 0).length,
+                低于基准人数: values.filter((v) => v < 0).length,
+              }
+            : {}),
+        }
       : {
           项目_原值_基准_结果_样本: r.rows
             .slice(0, 50)
@@ -195,6 +213,15 @@ export function respectRequest(text: string, plan: Spec[]): Spec[] {
     const result = { ...r, chart: forms.length === 1 ? forms[0] : r.chart, limit: count ? Number(count[1]) : r.limit }
     if (/降序|从高到低|增加最多|增量最大/.test(text)) result.order = 'desc'
     if (/升序|从低到高/.test(text)) result.order = 'asc'
+    // A clock trend plots times. Only an explicit comparison should plot differences.
+    if (
+      /上班|下班/.test(text) &&
+      !/较前|较上|前一个|上一记录|前一记录|变化量|增量|差值|相差|差异|基准|提前|推迟|均值之差|中位数|偏离|分钟|比上/.test(text)
+    ) {
+      result.calc = 'value'
+      if (/按日|每日|逐日|走势|趋势/.test(text) && !/星期|按周/.test(text)) result.by = 'day'
+      if (result.chart === 'line') result.order = 'natural'
+    }
     if (!validSpec(result)) throw Error('plan')
     return result
   })

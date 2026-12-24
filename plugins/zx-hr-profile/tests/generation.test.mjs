@@ -217,3 +217,25 @@ test('hours questions use a model-selected calculation and send its result for i
     ),
   )
 })
+
+test('member summaries use calculated distribution, keep individual rows local and correct unsupported refusals', async () => {
+  const calls = []
+  const scope = { path: [1, 1], tags: [] }
+  const input = { ...task, scope, tab: 4, focus: ['weekly'], question: '员工周工时与中位数之差，按降序画条形图' }
+  const roster = [39, 40, 42, 47].map((hours) => ({ name: '内部人员', hours }))
+  const snapshot = { ...(await query()), ...scope, count: 4, days: [] }
+  const member = { by: 'member', metric: 'hours', calc: 'medianGap', order: 'desc', limit: 0, chart: 'bar' }
+  const bad = { ...answer, title: '缺少逐人工时中位数', analysis: '缺少明细，无法排序', sources: ['weekly'] }
+  const good = { ...bad, title: '周工时差异', analysis: '高于中位数的有2人' }
+  const result = await generate(
+    host(calls, [{ queries: [member] }, bad, good]),
+    input,
+    new AbortController().signal,
+    async (s) => (s.roster ? { roster } : snapshot),
+  )
+  assert.equal(result.title, good.title)
+  const data = JSON.parse(calls[1].messages[0].content[0].text).证据.weekly.数据[0]
+  assert.equal(data.高于基准人数, 2)
+  assert.equal(data.低于基准人数, 2)
+  assert.doesNotMatch(JSON.stringify(calls), /内部人员/)
+})

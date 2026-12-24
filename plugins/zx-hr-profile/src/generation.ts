@@ -1,4 +1,4 @@
-import { respectRequest,available, compute, expose, validSet, type Spec } from './explore.ts'
+import { respectRequest, available, compute, expose, validSet, type Spec } from './explore.ts'
 import { readGuide } from './bridge.mjs'
 import { catalog, forKind, tabs, requestOK, allowed, type Key, type Mode } from './studio.ts'
 import { evidence } from './evidence.ts'
@@ -162,7 +162,7 @@ export async function generate(
   const planner =
     '你是人力画像分析规划员。只输出 JSON。按问题选择只读分析，不编造数据。' +
     (onWork
-      ? '优先按实际可用字段生成 {"queries":[{"by":"day","metric":"hours","calc":"delta","order":"desc","limit":3,"chart":"bar"}]}。示例仅说明格式，按意图自主设计1至3个查询。by和metric只能取可用组合，day记录日，weekday按星期等权平均，member本部门员工周工时，peer下属组织人均周工时。hours工时，start上班，end下班，n记录人数。calc选择value原值、delta相对上一有效记录日增量(仅day)、medianGap与中位数之差、meanGap与均值之差。order为natural自然顺序、desc降序、asc升序。limit默认0表示全部，前几项为1至50。chart为bar、heat、table或line，line仅可用于自然顺序的day或weekday。对上下班时间必须分别使用start和end。只生成指定指标，不搭配无关指标。保留用户要求的图形和排序，追问沿用上图口径。缺少相应数据时不套用示例，改用已有卡片说明限制。饱和度和跨维度问题用已有卡片。'
+      ? '优先按实际可用字段生成 {"queries":[{"by":"day","metric":"hours","calc":"delta","order":"desc","limit":3,"chart":"bar"}]}。示例仅说明格式，按意图自主设计1至3个查询。by和metric只能取可用组合，day记录日，weekday按星期等权平均，member本部门员工周工时，peer下属组织人均周工时。hours工时，start上班，end下班，n记录人数。calc选择value原值、delta相对上一有效记录日增量(仅day)、medianGap与中位数之差、meanGap与均值之差。order为natural自然顺序、desc降序、asc升序。limit默认0表示全部，前几项为1至50。chart为bar、heat、table或line，line仅可用于自然顺序的day或weekday。只问上班时间用start，只问下班时间用end，要求上下班都分析时分开两个查询。时间走势、变化默认用value展示实际时刻，只有明确要求与上一记录日相减才用delta。只生成指定指标，不搭配无关指标。保留用户要求的图形和排序，追问沿用上图口径。缺少相应数据时不套用示例，改用已有卡片说明限制。饱和度和跨维度问题用已有卡片。'
       : '') +
     '已有卡片格式 {"cards":[{"id":"status","mode":"table"}]}。选1至5张不重复的卡，优先当前维度，严格使用目录的英文id与mode。人员配置问题只选status、moves、rotation、retirement。工时饱和度需同时看周工时与人员状态。'
   const direct =
@@ -180,7 +180,7 @@ export async function generate(
     (!onWork || !validSet(queries, kind === 'person') || !queries.length || queries.length > 3 || plan.cards?.length)
   )
     throw Error('plan')
-  if(queries)queries=respectRequest(t.question,queries)
+  if (queries) queries = respectRequest(t.question, queries)
   const calculated = queries?.map((s) => compute(x, s, roster))
   const cards: Card[] = queries ? [] : plan?.cards
   if (
@@ -219,39 +219,53 @@ export async function generate(
   const instruction = full
     ? '另在同一JSON对象中必须提供strength和development两个对象，各为 {"text":"一句话","id":"一个实际引用的指标英文id"}。两项id均须包含在sources中。strength写一条有直接证据的经历特点或已有积累，不能据记录数推定能力高低。development用开放式问题核实一项发展需求，不能把无记录当缺点。每项只使用自己id下的事实，勿重复正文，避免数字。'
     : ''
-  const draft = await call(
-    system +
-      instruction +
-      (queries
-        ? '只解读本次计算的结果。上班下班时间原值仅引用对应时刻，不要显示自午夜起的分钟数，也勿自行换算。差值可为负数。结果按当前次序排列，说明对应记录日或分组，引用证据对象的英文键。没有姓名不能推断身份。'
-        : ''),
-    { ...intent, ...facts },
-  )
-  const values = [draft?.title, draft?.analysis, draft?.advice]
-  const sources: Key[] = draft?.sources
-  if (
-    values.some((s) => typeof s !== 'string' || !s.trim() || s.length > 1600 || /[<>]/.test(s)) ||
-    !Array.isArray(sources) ||
-    !sources.length ||
-    sources.some((id) => !selected.includes(id))
-  )
-    throw Error('format')
-  if (full)
-    for (const item of [draft.strength, draft.development]) {
-      if (
-        !item ||
-        typeof item.text !== 'string' ||
-        !item.text.trim() ||
-        item.text.length > 240 ||
-        /[<>]/.test(item.text) ||
-        !sources.includes(item.id)
+  const guard = queries
+    ? '只解读本次计算的结果。图表已经在本机计算、排序和展示，无需重复制图。就分布或差异给出明确观察，成员统计仅解读人数、基准和范围，不要求姓名或逐人记录。时刻使用提供的时分，差值可为负。sources只能从这些英文键选择：' +
+      selected.join(',')
+    : ''
+  const prompt = system + instruction + guard
+  const summarize = async (correction: string) => {
+    const draft = await call(prompt + correction, { ...intent, ...facts })
+    const values = [draft?.title, draft?.analysis, draft?.advice]
+    const sources: Key[] = draft?.sources
+    if (
+      values.some((s) => typeof s !== 'string' || !s.trim() || s.length > 1600 || /[<>]/.test(s)) ||
+      !Array.isArray(sources) ||
+      !sources.length ||
+      sources.some((id) => !selected.includes(id))
+    )
+      throw Error('format')
+    if (full)
+      for (const item of [draft.strength, draft.development]) {
+        if (
+          !item ||
+          typeof item.text !== 'string' ||
+          !item.text.trim() ||
+          item.text.length > 240 ||
+          /[<>]/.test(item.text) ||
+          !sources.includes(item.id)
+        )
+          throw Error('format')
+        const known = numbers(JSON.stringify(facts.证据[item.id].数据))
+        if (numbers(item.text).some((n) => !known.includes(n))) throw Error('numbers')
+      }
+    const known = numbers(JSON.stringify(facts))
+    if (numbers(values.join(' ')).some((n) => !known.includes(n))) throw Error('numbers')
+    if (
+      queries?.some((q) => q.by === 'member') &&
+      /(?:缺少|缺失|未提供|没有|不含|无)[^。，]{0,12}(?:数据|逐人|明细|中位数|名单|姓名|个人记录)|无法[^。，]{0,10}(?:计算|排名|排序|展示|绘制|比较|对比)/.test(
+        values.join(' '),
       )
-        throw Error('format')
-      const known = numbers(JSON.stringify(facts.证据[item.id].数据))
-      if (numbers(item.text).some((n) => !known.includes(n))) throw Error('numbers')
-    }
-  const known = numbers(JSON.stringify(facts))
-  if (numbers(values.join(' ')).some((n) => !known.includes(n))) throw Error('numbers')
+    )
+      throw Error('format')
+    return { draft, sources }
+  }
+  const { draft, sources } = await summarize('').catch((e: unknown) => {
+    if (!queries || !(e instanceof Error) || !['format', 'numbers'].includes(e.message)) throw e
+    return summarize(
+      '重新根据证据生成。只陈述一项已算出的汇总事实，避免数字。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
+    )
+  })
   return {
     ...(full
       ? {
