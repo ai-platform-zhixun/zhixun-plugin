@@ -87,6 +87,8 @@ def person(cur):
       FROM profile_v1.history WHERE emp=%s AND (starts IS NULL OR starts<=%s)
       ORDER BY starts DESC NULLS LAST,ends DESC,post''',(ASOF,code,ASOF))
     result=records["成就信息"]
+    result["任务角色"]=select(cur,'''SELECT responsibility_role AS 角色,count(distinct task_name) AS 件数
+        FROM profile_v1.sim_tasks WHERE emp=%s AND assigned_date<=%s GROUP BY 1''',(code,ASOF.isoformat()))
     result["奖惩明细"]=select(cur,'''SELECT "发生日期" AS 日期,"记录类型" AS 类型,
       "撤销标记" AS 撤销,"记录名称" AS 名称,"记录等级" AS 等级
       FROM hr.t12 WHERE "工号"=%s AND ("发生日期" IS NULL OR "发生日期"<=%s)
@@ -142,6 +144,45 @@ def compare(cur,unit,items):
         g.update(count=r[1],box=r[4],present=r[5],trips=r[6],leave=r[7],qualified=r[8],reviews=r[9],
                  start=clock(r[11]),dailyEnd=clock(r[12]),weekdays=list(r[13:]))
         if tags:g.update(hours=r[2],weeks=r[3],end=clock(r[12]))
+def board(cur, staff, unit, dept):
+    # Keep the historical series at its registered scope. Never join current employees to past headcounts.
+    from collections import Counter, defaultdict
+    def buckets(rows, key):
+        return dict(Counter(v[key] or "未登记" for v in rows).most_common())
+    def bands(values, cut, titles):
+        counts = Counter(sum(v >= t for t in cut) for v in values if v is not None)
+        return {label: counts[i] for i, label in enumerate(titles)}
+    def tenure(rows):
+        return bands([(ASOF-v["dept_start"]).days/365.2425 for v in rows if v["dept_start"] and v["dept_start"]<=ASOF],
+                     [1,3,5,10], ["不足1年","1–3年","3–5年","5–10年","10年以上"])
+    def rotation(rows, year):
+        return sum(1 for v in rows if v["rotation_due"] and v["rotation_due"].year<=year)
+    members=[v["emp"] for v in staff]
+    b=dict(origin=dict(Counter("未登记" if not v["birthplace"] else "大连" if "大连" in v["birthplace"]
+            else "东北其他" if v["birthplace"].startswith(("辽宁","黑龙江","吉林")) else "其他地区" for v in staff)),
+        service=tenure(staff), age=bands([v["years"] for v in staff],[36,41,46,51,56],
+            ["≤35岁","36–40","41–45","46–50","51–55","≥56岁"]),
+        retiring=sum(1 for v in staff if v["retirement"] and ASOF<v["retirement"]<=date(ASOF.year,12,31)))
+    if not unit and not tags:
+        b["annual"]=select(cur,'''SELECT "年度" AS year, "单位" AS label, "年末在册人数" AS size,
+            "新入职人数" AS hires, "完整度" AS quality FROM hr.t05 WHERE "层级"='一级单位'
+            AND "年度" BETWEEN %s AND %s ORDER BY 1,2''',(ASOF.year-5, ASOF.year-1))
+    if dept:
+        b["tasks"]=select(cur,'''SELECT task_name AS title,count(distinct emp) AS n
+            FROM profile_v1.sim_tasks WHERE emp=ANY(%s) AND assigned_date BETWEEN %s AND %s
+            AND task_name IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 4''',(members, ASOF.replace(month=1,day=1).isoformat(),ASOF.isoformat()))
+    else:
+        groups=defaultdict(list)
+        for v in staff:groups[v["dept" if unit else "unit"]].append(v)
+        b["groups"]={}
+        for label,rows in groups.items():
+            if not label:continue
+            age=[v["years"] for v in rows if v["years"] is not None]
+            b["groups"][label]=dict(status=buckets(rows,"work_status"),majors=buckets(rows,"major"),
+                grades=buckets(rows,"grade_group"),service=tenure(rows),current=rotation(rows,ASOF.year),
+                next=rotation(rows,ASOF.year+1),ages=[min(age),round(sum(age)/len(age),1),max(age)] if age else [None]*3)
+    out["board"]=b
+
 def company(cur):
     units=groups()
     unit=units[path[0]]["label"] if path else ""
@@ -161,6 +202,10 @@ def company(cur):
           WHERE emp=ANY(%s) AND work_day BETWEEN '2026-12-07' AND '2026-12-11'
           AND hours BETWEEN 0 AND 24 GROUP BY emp,work_day""",(list(rows),))
         for e,d,h in cur.fetchall():rows[e]["daily"][d.day-7]=round(h,2)
+        cur.execute('''SELECT "工号","考核年度",string_agg(distinct "考核等级",'、' order by "考核等级")
+          FROM hr.t07 WHERE "工号"=ANY(%s) AND "考核年度" BETWEEN %s AND %s AND ("考核日期" IS NULL OR "考核日期"<=%s)
+          GROUP BY 1,2''',(list(rows),ASOF.year-3,ASOF.year-1,ASOF))
+        for e,year,grade in cur.fetchall():rows[e].setdefault("grades",{})[str(year)]=grade
         out.update(roster=list(rows.values()),unit=unit,dept=dept)
         return
     r=check(data("综合画像",unit=unit,department=dept))
@@ -173,6 +218,7 @@ def company(cur):
     if not tags and n!=r["匹配数"]:raise ValueError("roster")
     if not path and tags and data("画像标签",tags=tags)["匹配人数"]!=n:raise ValueError("cohort")
     s,p,a,h=[organization(cur,staff,k)[k] for k in COMPANY]
+    board(cur,staff,unit,dept)
     w=workload(staff)
     ds=days(cur,[x["emp"] for x in staff])
     if not path and not tags:

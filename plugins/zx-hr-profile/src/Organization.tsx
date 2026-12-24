@@ -1,3 +1,6 @@
+import { linked, attention } from './leadership'
+import { PeerWork } from './PeerWork'
+import { ClassicBoard } from './ClassicBoard'
 import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields, offered } from './dimensions'
 import { QueryView } from './QueryView'
@@ -46,6 +49,8 @@ import { Tile } from './Tile'
 import type { Scope } from './Scope'
 
 type Props = {
+  board: boolean
+  plain: (value: boolean) => void
   openEmployee: (code: string) => void
   origin?: string
   x: Data
@@ -58,7 +63,21 @@ type Props = {
   tab: number
   nav: (i: number) => void
 }
-export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun, openEmployee, origin }: Props) {
+export function Studio({
+  x,
+  board,
+  plain,
+  scope,
+  select,
+  back,
+  refresh,
+  tab,
+  nav,
+  seed,
+  rerun,
+  openEmployee,
+  origin,
+}: Props) {
   const kind = kindOf(x),
     emp = kind === 'person',
     name = who(x),
@@ -66,7 +85,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     all = forKind(kind)
   const storage =
     'zx-hr-profile:plans:simulation:' + x.version + ':' + (x.scope ?? scope.path.join('.') + '-' + scope.tags.join('.'))
-  const [board, plain] = useState(false),
+  const [boardPage, setBoardPage] = useState(0),
     [rail, show] = useState(true)
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
   const [recent, track] = useState<Saved[]>([])
@@ -90,7 +109,14 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
   const tools = actions(kind, tab)
   const showAreas = !board && (tab !== 0 || p.topic)
-  const zones = showAreas ? areas(kind, p) : []
+  const [links, link] = useState<Key[]>([])
+  const zones = showAreas
+    ? areas(kind, p)
+        .map((z) =>
+          !emp && scope.path.length === 2 && !p.topic ? { ...z, ids: z.ids.filter((id) => id !== 'compare') } : z,
+        )
+        .filter((z) => z.ids.length)
+    : []
   const [selectedArea, setArea] = useState('')
   const area = zones.find((z) => z.name === selectedArea)
   const target = active ?? area?.ids[0] ?? p.order[0],
@@ -251,7 +277,16 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const [proof, showProof] = useState<Key>()
   const [comparison, showComparison] = useState(false)
   const summariesByArea = useRef(new Map<string, Result>())
-  const areaKey = (zone: string) => JSON.stringify([storage, x.date, selected?.provider, selected?.model, tab, zone])
+  const areaKey = (zone: string) =>
+    JSON.stringify([
+      storage,
+      x.date,
+      selected?.provider,
+      selected?.model,
+      tab,
+      zone,
+      zones.find((z) => z.name === zone)?.ids.map((id) => [id, p.part[id] ?? 0]),
+    ])
   useEffect(() => {
     if (!seed || !selected || board || seed.tab !== tab) return
     const timer = setTimeout(
@@ -405,7 +440,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     say(text)
     focus(undefined)
     answer(undefined)
-    main.current?.scrollTo(0, 0)
+    if (
+      !text.startsWith('调整当前图表 · ') &&
+      !zones.some((z) => text === z.name + ' · 解读' || text === z.name + ' · 建议')
+    )
+      main.current?.scrollTo(0, 0)
     if (!selected) {
       answer([
         directory?.length ? '请在输入框下方选择模型' : '暂无可用模型，请检查桌面模型设置',
@@ -464,8 +503,29 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       const zone = zones.find((z) => text === z.name + ' · 解读' || text === z.name + ' · 建议')
       if (zone && result.sources.every((id) => zone.ids.includes(id)))
         summariesByArea.current.set(areaKey(zone.name), result)
-      renderResult(result)
-      answer([result.title, result.analysis + '\n\n' + result.advice])
+      if (zone)
+        requestAnimationFrame(() =>
+          main.current?.querySelector('[data-area="' + zone.name + '"] .ot-note')?.scrollIntoView({ block: 'nearest' }),
+        )
+      if (text.startsWith('调整当前图表 · ') && ids.length === 1) {
+        const id = ids[0],
+          choice = result.cards[0]
+        if (choice?.id !== id || result.cards.length !== 1 || !modes(id, p.part[id]).includes(choice.mode)) {
+          answer(['当前图表不支持该展示方式', '保留原图，可从卡片上切换其他形式。'])
+          return
+        }
+        if (choice.mode === 'ring' && currentGrid(x, id, p).rows.reduce((s, r) => s + Number(r[1]), 0) !== x.count) {
+          answer(['分类未覆盖全部在册人员，已保留原图。'])
+          return
+        }
+        update({ ...p, mode: { ...p.mode, [id]: choice.mode } })
+        focus(id)
+        applyDone(true)
+        requestAnimationFrame(() =>
+          main.current?.querySelector('[data-card="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
+        )
+      } else renderResult(result)
+      answer([result.title, [result.analysis, result.advice].filter(Boolean).join('\n\n')])
       if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
         write(/面谈/.test(text) ? '员工面谈提纲' : '分析报告')
     } catch {
@@ -673,6 +733,11 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读') {
     clear()
     if (op === '解读' || op === '建议') {
+      if (op === '解读' && summariesByArea.current.has(areaKey(area.name))) {
+        setArea(area.name)
+        main.current?.querySelector('[data-area="' + area.name + '"] .ot-note')?.scrollIntoView({ block: 'nearest' })
+        return
+      }
       void generate(area.name + ' · ' + op, area.ids, [])
       if (selected) setArea(area.name)
       return
@@ -1030,6 +1095,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               selected: value,
             })
       }
+      linked={links.includes(id)}
+      onLink={() => (links.length >= 5 && !links.includes(id) ? notify('最多联动五张图表') : link(linked(links, id)))}
+      modify={(value) => void generate('调整当前图表 · ' + catalog[id].title + ' · ' + value, [id], [])}
       manage={() => openCard(id)}
       drill={(i) => {
         if (i >= 0) select({ ...scope, path: a == null ? [i] : [a, i] })
@@ -1053,6 +1121,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         aria-pressed={board}
         onClick={() => {
           clear()
+          popup('')
+          main.current?.scrollTo(0, 0)
+          link([])
           plain(!board)
         }}
       >
@@ -1494,6 +1565,24 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               {groupText}　·　{x.count} 人
             </div>
           )}
+          {!board && links.length > 0 && (
+            <div className="ot-link">
+              <I k="link" s={15} />
+              联动
+              {links.map((id) => (
+                <button key={id} onClick={() => link(linked(links, id))}>
+                  {catalog[id].title} ×
+                </button>
+              ))}
+              <button
+                disabled={links.length < 2 || busy}
+                onClick={() => void generate('跨维度综合分析 · 解读', links, [])}
+              >
+                联合分析
+              </button>
+              <button onClick={() => link([])}>清空</button>
+            </div>
+          )}
           {msg && (
             <div className="hw-toast" role="status">
               {msg}
@@ -1502,7 +1591,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               </button>
             </div>
           )}
-          {!emp && x.path.length > 0 && (
+          {!(board && home) && !emp && x.path.length > 0 && (
             <div className="px-path">
               <button onClick={() => enter([])}>集团整体</button>
               <I k="right" s={14} />
@@ -1515,256 +1604,270 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               )}
             </div>
           )}
-          <div className={emp ? 'px-person' : 'px-page'}>
-            {emp && (
+          {board && home && (
+            <ClassicBoard
+              {...{
+                x,
+                enter,
+                goto,
+                page: boardPage,
+                setPage: setBoardPage,
+                employee: openEmployee,
+                members: roster.list,
+                placeholder: roster.placeholder,
+              }}
+            />
+          )}
+          {!(board && home) && (
+            <div className={emp ? 'px-person' : 'px-page'}>
+              {emp && (
+                <div className="hw-body">
+                  <Identity {...{ x, goto, origin, back }} />
+                </div>
+              )}
               <div className="hw-body">
-                <Identity {...{ x, goto, origin, back }} />
-              </div>
-            )}
-            <div className="hw-body">
-              {!board && reportType && (
-                <section className="wk-document">
-                  <header>
-                    <h3>{reportType}</h3>
-                    <button
-                      className="hw-read"
-                      onClick={() => download(reportType + '.txt', [groupText, ...draftReport].join('\n'))}
-                    >
-                      导出报告
-                    </button>
-                    <button onClick={() => write('')}>关闭报告</button>
-                  </header>
-                  <article>
-                    {draftReport.map((s, i) => (
-                      <p key={i}>{s}</p>
-                    ))}
-                  </article>
-                </section>
-              )}
-              {!board && busy && (
-                <div className="iq-running" data-query-stage={stage}>
-                  <div className="iq-progress">
-                    <i />
-                    {stage}
-                  </div>
-                  <span>{liveCopy?.title || q}</span>
-                  <span>{liveCharts.length ? liveCharts.length + ' 张分析图' : 'WeKnora · ' + x.date}</span>
-                </div>
-              )}
-              {!board && busy && liveCharts.length > 0 && drawQueries(liveCharts, true)}
-              {!board && !busy && (!emp || !home || (generated && selected)) && (
-                <section className="hw-ai">
-                  {generated && selected ? (
-                    <Generated
-                      x={x}
-                      result={generated}
-                      label={selected.label}
-                      summaryOnly={explaining}
-                      compare={() => showComparison(!comparison)}
-                      local={
-                        (generated.queries?.map(querySource) ?? generated.cards.map((c) => c.id)).every((id) =>
-                          p.order.includes(id),
-                        )
-                          ? () => usePlan(generated, 'local')
-                          : undefined
-                      }
-                      topic={previews.length ? () => usePlan(generated, 'topic') : undefined}
-                      evidenceFor={evidenceFor}
-                      applied={applied}
-                      apply={() => usePlan(generated)}
-                    />
-                  ) : (
-                    <>
-                      <div className="vp-brief" aria-label={title}>
-                        <h2>
-                          {title !== '数据概况' && <strong>{title}　</strong>}
-                          {summaryText[0]}
-                        </h2>
-                        <p>{summaryText[1]}</p>
-                      </div>
-                      <button className="px-gen vp-action" onClick={() => toolAction('AI 建议')} disabled={busy}>
-                        <I k="spark" />
-                        管理建议
-                      </button>
+                {!board && reportType && (
+                  <section className="wk-document">
+                    <header>
+                      <h3>{reportType}</h3>
                       <button
-                        className="px-gen"
-                        onClick={() =>
-                          void generate(
-                            '生成' + (overview ? heading : currentTab + '画像'),
-                            workTab
-                              ? workSources()
-                              : home
-                                ? emp
-                                  ? ['service', 'experience', 'cert', 'results', 'duty']
-                                  : ['status', 'rotation', 'retirement', 'coverage', 'weekly']
-                                : p.order,
-                          )
-                        }
-                        disabled={busy}
+                        className="hw-read"
+                        onClick={() => download(reportType + '.txt', [groupText, ...draftReport].join('\n'))}
                       >
-                        <I k="spark" s={17} />
-                        {busy ? '分析中' : 'AI 生成画像'}
+                        导出报告
                       </button>
-                    </>
-                  )}
-                </section>
-              )}
-              {!board && generated && comparison && !applied && (
-                <div className="dx-compare">
-                  <div>
-                    <strong>当前画布</strong>
-                    <p>{describe(p)}</p>
+                      <button onClick={() => write('')}>关闭报告</button>
+                    </header>
+                    <article>
+                      {draftReport.map((s, i) => (
+                        <p key={i}>{s}</p>
+                      ))}
+                    </article>
+                  </section>
+                )}
+                {!board && busy && (
+                  <div className="iq-running" data-query-stage={stage}>
+                    <div className="iq-progress">
+                      <i />
+                      {stage}
+                    </div>
+                    <span>{liveCopy?.title || q}</span>
+                    <span>{liveCharts.length ? liveCharts.length + ' 张分析图' : 'WeKnora · ' + x.date}</span>
                   </div>
-                  <div>
-                    <strong>本次方案</strong>
+                )}
+                {!board && busy && liveCharts.length > 0 && drawQueries(liveCharts, true)}
+                {!board && !busy && !(area && generated) && (!emp || !home || (generated && selected)) && (
+                  <section className="hw-ai">
+                    {generated && selected ? (
+                      <Generated
+                        x={x}
+                        result={generated}
+                        label={selected.label}
+                        summaryOnly={explaining}
+                        compare={() => showComparison(!comparison)}
+                        local={
+                          (generated.queries?.map(querySource) ?? generated.cards.map((c) => c.id)).every((id) =>
+                            p.order.includes(id),
+                          )
+                            ? () => usePlan(generated, 'local')
+                            : undefined
+                        }
+                        topic={previews.length ? () => usePlan(generated, 'topic') : undefined}
+                        evidenceFor={evidenceFor}
+                        applied={applied}
+                        apply={() => usePlan(generated)}
+                      />
+                    ) : (
+                      <>
+                        <div className="vp-brief" aria-label={title}>
+                          <h2>
+                            {title !== '数据概况' && <strong>{title}　</strong>}
+                            {summaryText[0]}
+                          </h2>
+                          <p>{summaryText[1]}</p>
+                        </div>
+                        <button className="px-gen vp-action" onClick={() => toolAction('AI 建议')} disabled={busy}>
+                          <I k="spark" />
+                          管理建议
+                        </button>
+                        <button
+                          className="px-gen"
+                          onClick={() =>
+                            void generate(
+                              '生成' + (overview ? heading : currentTab + '画像'),
+                              workTab
+                                ? workSources()
+                                : home
+                                  ? emp
+                                    ? ['service', 'experience', 'cert', 'results', 'duty']
+                                    : ['status', 'rotation', 'retirement', 'coverage', 'weekly']
+                                  : p.order,
+                            )
+                          }
+                          disabled={busy}
+                        >
+                          <I k="spark" s={17} />
+                          {busy ? '分析中' : 'AI 生成画像'}
+                        </button>
+                      </>
+                    )}
+                  </section>
+                )}
+                {!board && generated && comparison && !applied && (
+                  <div className="dx-compare">
+                    <div>
+                      <strong>当前画布</strong>
+                      <p>{describe(p)}</p>
+                    </div>
+                    <div>
+                      <strong>本次方案</strong>
+                      <p>
+                        {previews.length
+                          ? previews.map((s) => specTitle(s) + ' · ' + charts[s.chart]).join('、')
+                          : generated.cards.map((c) => catalog[c.id].title + ' · ' + styles[c.mode]).join('、')}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {!board && proof && generated && (
+                  <section className="dx-proof">
+                    <header>
+                      <strong>{catalog[proof].title} · 数据依据</strong>
+                      <button onClick={() => showProof(undefined)}>关闭</button>
+                    </header>
                     <p>
-                      {previews.length
-                        ? previews.map((s) => specTitle(s) + ' · ' + charts[s.chart]).join('、')
-                        : generated.cards.map((c) => catalog[c.id].title + ' · ' + styles[c.mode]).join('、')}
+                      {x.date}　{catalog[proof].basis}
                     </p>
-                  </div>
-                </div>
-              )}
-              {!board && proof && generated && (
-                <section className="dx-proof">
-                  <header>
-                    <strong>{catalog[proof].title} · 数据依据</strong>
-                    <button onClick={() => showProof(undefined)}>关闭</button>
-                  </header>
-                  <p>
-                    {x.date}　{catalog[proof].basis}
-                  </p>
-                  {generated.queries
-                    ? queryReport(
-                        x,
-                        generated.queries.filter((s) => querySource(s) === proof),
-                        roster.list,
-                      ).map((s, i) => <p key={i}>{s}</p>)
-                    : sheet(x, proof).map((g) => (
-                        <details open key={g.name}>
-                          <summary>{g.name}</summary>
+                    {generated.queries
+                      ? queryReport(
+                          x,
+                          generated.queries.filter((s) => querySource(s) === proof),
+                          roster.list,
+                        ).map((s, i) => <p key={i}>{s}</p>)
+                      : sheet(x, proof).map((g) => (
+                          <details open key={g.name}>
+                            <summary>{g.name}</summary>
+                            <table>
+                              <thead>
+                                <tr>
+                                  {g.cols.map((c) => (
+                                    <th key={c}>{c}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {g.rows.map((r, i) => (
+                                  <tr key={i}>
+                                    {r.map((v, j) => (
+                                      <td key={j}>{v ?? '—'}</td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </details>
+                        ))}
+                  </section>
+                )}
+                {!board && drawQueries(previews, true)}
+                {!board && drawQueries(bound, false)}
+                {home && emp ? (
+                  <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
+                ) : home ? (
+                  <Dash
+                    {...{ x, enter, goto, board }}
+                    explain={(text, _, focus) => {
+                      clear()
+                      void generate(text, focus ?? groups(kind)[list.indexOf(text.slice(2, 6)) - 1] ?? p.order)
+                    }}
+                  />
+                ) : (
+                  <>
+                    {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
+                    {!structure && <Stats items={metrics(x, shown)} />}
+                    {inHours && !department && <PeerWork x={x} enter={(path) => select({ ...scope, path })} />}
+                    {inHours && department && (
+                      <Effort roster={roster} employee={openEmployee} view={workView} change={present} />
+                    )}
+                    {board || !showAreas ? (
+                      <div className={'wk-grid' + (shown.single ? ' single' : '')}>
+                        {shown.order.filter((id) => !department || id !== 'compare').map(card)}
+                      </div>
+                    ) : (
+                      zones.map((zone) => {
+                        const stats = areaFacts(x, p, zone)
+                        const current = zone.name === area?.name
+                        const remembered = summariesByArea.current.get(areaKey(zone.name))
+                        return (
+                          <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
+                            <div className="wk-region-head">
+                              <h3>{zone.name}</h3>
+                              <button
+                                aria-label={zone.name + ' 综合分析'}
+                                aria-pressed={current}
+                                onClick={() => (current ? clear() : analyseArea(zone))}
+                              >
+                                <I k="spark" s={16} />
+                                {current ? '收起' : '综合分析'}
+                                <I k={current ? 'up' : 'arrow'} s={14} />
+                              </button>
+                              <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
+                                <I k="table" s={15} />
+                                明细
+                              </button>
+                            </div>
+                            {!p.topic && drawQueries(bound, false, zone.ids)}
+                            <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
+                              {zone.ids.map(card)}
+                            </div>
+                            <div className="ot-note">
+                              <I k={remembered ? 'spark' : 'pin'} s={16} />
+                              <div>
+                                <b>{remembered?.title ?? '管理关注'}</b>
+                                <span>{remembered?.analysis ?? stats.brief}</span>
+                                <p>{remembered?.advice ?? attention(zone, x, stats.advice)}</p>
+                                {current && (
+                                  <details>
+                                    <summary>统计依据</summary>
+                                    {stats.basis}
+                                  </details>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                    {hours && !p.topic && (
+                      <details className="wk-log">
+                        <summary>逐日明细 · {x.days.length} 个记录日</summary>
+                        <div className="wk-scroll">
                           <table>
                             <thead>
                               <tr>
-                                {g.cols.map((c) => (
+                                {currentGrid(x, 'hours', shown).cols.map((c) => (
                                   <th key={c}>{c}</th>
                                 ))}
                               </tr>
                             </thead>
                             <tbody>
-                              {g.rows.map((r, i) => (
+                              {currentGrid(x, 'hours', shown).rows.map((r, i) => (
                                 <tr key={i}>
                                   {r.map((v, j) => (
-                                    <td key={j}>{v ?? '—'}</td>
+                                    <td key={j}>{v}</td>
                                   ))}
                                 </tr>
                               ))}
                             </tbody>
                           </table>
-                        </details>
-                      ))}
-                </section>
-              )}
-              {!board && drawQueries(previews, true)}
-              {!board && drawQueries(bound, false)}
-              {home && emp && !board ? (
-                <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
-              ) : home ? (
-                <Dash
-                  {...{ x, enter, goto, board }}
-                  explain={(text, _, focus) => {
-                    clear()
-                    void generate(text, focus ?? groups(kind)[list.indexOf(text.slice(2, 6)) - 1] ?? p.order)
-                  }}
-                />
-              ) : (
-                <>
-                  {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
-                  <Stats items={metrics(x, shown)} />
-                  {inHours && department && (
-                    <Effort roster={roster} employee={openEmployee} view={workView} change={present} />
-                  )}
-                  {board || !showAreas ? (
-                    <div className={'wk-grid' + (shown.single ? ' single' : '')}>{shown.order.map(card)}</div>
-                  ) : (
-                    zones.map((zone) => {
-                      const stats = areaFacts(x, p, zone)
-                      const current = zone.name === area?.name
-                      const remembered = summariesByArea.current.get(areaKey(zone.name))
-                      return (
-                        <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
-                          <div className="wk-region-head">
-                            <h3>{zone.name}</h3>
-                            <button
-                              aria-label={zone.name + ' AI 解读'}
-                              aria-pressed={current}
-                              onClick={() => (current ? clear() : analyseArea(zone))}
-                            >
-                              <I k="spark" s={16} />
-                              AI 解读
-                              <I k={current ? 'up' : 'arrow'} s={14} />
-                            </button>
-                            <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
-                              <I k="table" s={15} />
-                              明细
-                            </button>
-                          </div>
-                          <div className="wk-brief">
-                            {current && remembered
-                              ? remembered.analysis
-                              : current
-                                ? stats.detail
-                                : (remembered?.analysis ?? stats.brief)}
-                          </div>
-                          {current && remembered && (
-                            <div className="wk-reason">
-                              <p>
-                                <b>统计依据</b>
-                                {stats.basis}
-                              </p>
-                              <p>
-                                <b>管理建议</b>
-                                {remembered.advice}
-                              </p>
-                            </div>
-                          )}
-                          {!p.topic && drawQueries(bound, false, zone.ids)}
-                          <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
-                            {zone.ids.map(card)}
-                          </div>
                         </div>
-                      )
-                    })
-                  )}
-                  {hours && !p.topic && (
-                    <details className="wk-log">
-                      <summary>逐日明细 · {x.days.length} 个记录日</summary>
-                      <div className="wk-scroll">
-                        <table>
-                          <thead>
-                            <tr>
-                              {currentGrid(x, 'hours', shown).cols.map((c) => (
-                                <th key={c}>{c}</th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {currentGrid(x, 'hours', shown).rows.map((r, i) => (
-                              <tr key={i}>
-                                {r.map((v, j) => (
-                                  <td key={j}>{v}</td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </details>
-                  )}
-                </>
-              )}
+                      </details>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </main>
       </div>
     </section>

@@ -315,3 +315,21 @@ test('retry an invalid field selection without exposing the rejected content', a
   assert.equal(r.queries[0].calc, 'share')
   assert.doesNotMatch(JSON.stringify(calls[1]), /invalidKey/)
 })
+
+test('卡片修改只允许当前卡片合法样式，跨维度分析只读入选指标', async () => {
+  const calls = []
+  const edit = { ...task, question: '调整当前图表 · 人员状态 · 改成柱状图' }
+  const good = await generate(host(calls, [{ mode: 'column' }, answer]), edit, new AbortController().signal, query)
+  assert.deepEqual(good.cards, [{ id: 'status', mode: 'column' }])
+  await assert.rejects(generate(host([], [{ mode: 'timeline' }]), edit, new AbortController().signal, query), /plan/)
+  const cross = await generate(
+    host([], [answer]),
+    { ...task, question: '跨维度综合分析 · 解读', focus: ['status', 'ages'] },
+    new AbortController().signal,
+    async () => ({ ...(await query()), ages: { 未登记: 10 } }),
+  )
+  assert.deepEqual(
+    cross.cards.map((c) => c.id),
+    ['status', 'ages'],
+  )
+})

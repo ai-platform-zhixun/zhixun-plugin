@@ -251,6 +251,9 @@ export function Tile({
   onPart,
   onSelect,
   manage,
+  linked,
+  onLink,
+  modify,
   drill,
 }: {
   x: Data
@@ -262,9 +265,14 @@ export function Tile({
   onMode: (m: Mode) => void
   onPart: (n: number) => void
   onSelect: (value?: string) => void
+  linked: boolean
+  onLink: () => void
+  modify: (value: string) => void
   manage: () => void
   drill: (i: number) => void
 }) {
+  const [editing, open] = useState(false)
+  const [instruction, change] = useState('')
   const def = catalog[id],
     title = def.title,
     m = mode(p, id),
@@ -310,7 +318,7 @@ export function Tile({
                         (
                           {
                             table: 'table',
-                            bar: 'chart',
+                            bar: 'compare',
                             column: 'chart',
                             matrix: 'grid',
                             band: 'clock',
@@ -329,9 +337,17 @@ export function Tile({
                 </button>
               ))}
             </div>
-            <button className="hw-read" aria-label={title + ' AI 解读'} onClick={() => onSelect()}>
-              <I k="spark" s={16} />
-              AI 解读
+            <button title="加入联动分析" aria-pressed={linked} aria-label={title + ' 加入联动分析'} onClick={onLink}>
+              <I k={linked ? 'check' : 'link'} s={15} />
+            </button>
+            <button
+              className="hw-read"
+              aria-expanded={editing}
+              aria-label={title + ' AI 修改'}
+              onClick={() => open(!editing)}
+            >
+              <I k="spark" s={15} />
+              修改
             </button>
             <button onClick={manage} aria-label={title + ' 操作'}>
               <I k="dots" s={17} />
@@ -339,6 +355,38 @@ export function Tile({
           </div>
         )}
       </header>
+      {!board && editing && (
+        <form
+          className="ot-edit"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!instruction.trim()) return
+            modify(instruction.trim())
+            open(false)
+          }}
+        >
+          <input
+            autoFocus
+            maxLength={140}
+            value={instruction}
+            aria-label={title + ' 调整要求'}
+            placeholder={'希望怎样展示' + title + '？'}
+            onChange={(e) => change(e.target.value)}
+          />
+          <button type="submit" disabled={!instruction.trim()}>
+            调整
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              open(false)
+              onSelect()
+            }}
+          >
+            分析此图
+          </button>
+        </form>
+      )}
       {data.length > 1 && (
         <div className="wk-parts">
           {data.map((v, i) => (

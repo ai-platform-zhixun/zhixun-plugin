@@ -15,7 +15,13 @@ export type Peer = Snapshot['units'][number] & {
   reviews: number
   present: number
 }
-export type Data = Snapshot & { org?: Domain[]; person?: Record<string, Domain>; scope?: string; tags: number[] }
+export type Data = Snapshot & {
+  board?: import('./leadership').BoardFacts
+  org?: Domain[]
+  person?: Record<string, Domain>
+  scope?: string
+  tags: number[]
+}
 export const peers = (x: Data) => (x.path.length ? x.depts : x.units) as Peer[]
 export type Grid = { name: string; cols: string[]; rows: V[][]; unit: string }
 export const fmt = (n: V | undefined, u = '') => (n == null ? '—' : n + u)

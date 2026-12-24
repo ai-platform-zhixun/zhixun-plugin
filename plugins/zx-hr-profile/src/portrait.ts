@@ -1,4 +1,6 @@
 export type Member = {
+  grades?: Record<string, string | null>
+  photo?: string
   code: string
   name: string
   post: string | null

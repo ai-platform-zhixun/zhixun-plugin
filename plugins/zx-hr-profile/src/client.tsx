@@ -1,3 +1,4 @@
+import boards from './boards.css'
 import layout from './layout.css'
 import density from './insights.css'
 import portrait from './portrait.css'
@@ -54,7 +55,11 @@ export function apply(ctx: Client) {
       '\n' +
       portrait +
       '\n' +
-      density + '\n' + layout
+      density +
+      '\n' +
+      layout +
+      '\n' +
+      boards
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

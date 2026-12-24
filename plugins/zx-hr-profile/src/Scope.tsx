@@ -114,14 +114,17 @@ export function ScopePage({
   back,
   initial,
   origin,
+  traditional = false,
 }: {
   person: boolean
   back: () => void
+  traditional?: boolean
   initial?: Scope
   origin?: string
 }) {
   const pool = useSnapshots()
   const [scope, change] = useState<Scope>(initial ?? { path: [], tags: [] })
+  const [board, plain] = useState(traditional)
   const [child, visit] = useState<Scope>()
   const [reload, retry] = useState(0)
   const [seed, prime] = useState<Plan>()
@@ -191,13 +194,14 @@ export function ScopePage({
         <div style={{ display: child ? 'none' : 'contents' }}>
           <Studio
             key={JSON.stringify(scope)}
-            {...{ x: data, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
+            {...{ x: data, board, plain, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
             openEmployee={(employee) => visit({ path: [], tags: [], employee })}
           />
         </div>
         {child && (
           <ScopePage
             person
+            traditional={board}
             initial={child}
             back={() => visit(undefined)}
             origin={String(data.depts[scope.path[1]]?.label ?? '组织画像')}

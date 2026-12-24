@@ -4,7 +4,7 @@ import { partialText, type Progress } from './stream.ts'
 import { offered } from './dimensions.ts'
 import { respectRequest, available, compute, expose, validSet, type Spec } from './explore.ts'
 import { readGuide } from './bridge.mjs'
-import { catalog, forKind, tabs, requestOK, allowed, type Key, type Mode } from './studio.ts'
+import { styles, catalog, forKind, tabs, requestOK, allowed, type Key, type Mode } from './studio.ts'
 import { evidence } from './evidence.ts'
 import type { Data } from './analysis.ts'
 import type { Member } from './portrait.ts'
@@ -254,7 +254,20 @@ export async function generate(
       : undefined,
     目录: explicit ? undefined : ids.map((id) => [id, catalog[id].title, catalog[id].modes]),
   }
+  const editCard = t.question.startsWith('调整当前图表 · ')
   async function planQuery() {
+    if (editCard) {
+      if (focus.length !== 1 || t.prior?.length) throw Error('plan')
+      const id = focus[0]
+      const options = catalog[id].modes
+      const choice = await call(
+        '仅选择当前卡片的展示方式。优先用户明确指定的方式，取所给模式英文值之一。只输出 {"mode":"所选模式"}。',
+        { ...intent, 卡片: catalog[id].title, 模式: Object.fromEntries(options.map((k) => [k, styles[k]])) },
+      )
+      if (!choice || !options.includes(choice.mode)) throw Error('plan')
+      const exact = options.find((k) => t.question.trim().endsWith(styles[k]))
+      return { cards: [{ id, mode: exact ?? choice.mode }] }
+    }
     if (reuse) return { queries: t.prior }
     if (direct) return { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
     if (
@@ -341,6 +354,19 @@ export async function generate(
     new Set(cards.map((c) => c.id)).size !== cards.length
   )
     throw Error('plan')
+  // A local display edit consumes a validated chart plan, never an unrelated narrative.
+  if (editCard) {
+    const [{ id, mode }] = cards
+    return {
+      title: catalog[id].title + ' · ' + styles[mode],
+      analysis: '只调整当前卡片，保留原统计范围。',
+      advice: '',
+      sources: [id],
+      cards,
+      skills: [],
+      terms,
+    }
+  }
   const selected = calculated ? [...new Set(calculated.map((c) => c.id))] : cards.map((c) => c.id)
   const hours = selected.some((k) =>
     ['weekly', 'hours', 'start', 'end', 'compare', 'duty', 'trip', 'travel'].includes(k),
@@ -360,6 +386,12 @@ export async function generate(
   }
   const system =
     '你是集团人力资源专家，向集团领导提供决策支持。' +
+    (t.question.startsWith('跨维度综合分析')
+      ? '先指明各组选中指标能共同回答什么，逐组引用证据。仅有汇总不能推断某一类员工的表现或相关性。'
+      : '') +
+    (t.question.endsWith(' · 解读')
+      ? '围绕这组材料回答一个管理问题，先说明可能影响哪项业务或交接，再结合可比数据解释，给出负责人可以马上执行的一步。不同期间不能推导因果，不逐图复述。'
+      : '') +
     (adviceOnly
       ? '用户要求管理行动。标题直接写建议，先回答如何做。分析只用关键事实解释决策，建议给出谁来牵头、实施动作和如何判断效果，勿以补录或核对数据作为主要建议。'
       : '') +
@@ -439,7 +471,11 @@ export async function generate(
     return { draft, sources }
   }
   const { draft, sources } = await summarize('').catch((e: unknown) => {
-    if ((!queries && !adviceOnly && t.question !== 'AI 总结') || !(e instanceof Error) || !['format', 'numbers'].includes(e.message))
+    if (
+      (!queries && !adviceOnly && t.question !== 'AI 总结' && !t.question.endsWith(' · 解读')) ||
+      !(e instanceof Error) ||
+      !['format', 'numbers'].includes(e.message)
+    )
       throw e
     return summarize(
       '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
