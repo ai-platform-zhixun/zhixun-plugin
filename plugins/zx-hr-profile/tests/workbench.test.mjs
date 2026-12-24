@@ -204,3 +204,35 @@ test('each dimension offers its own analysis and supporting visual', async () =>
     assert.equal(groups.size, sections.length)
   }
 })
+
+test('assistant suggestions follow the canvas and open the same evidence as the ribbon', async () => {
+  const { questionsFor, resolveQuestion, toolsFor } = await import('../src/model.ts')
+  for (const [kind, dims] of Object.entries(dimensions)) {
+    const overview = questionsFor(kind, '全部信息')
+    assert.deepEqual(
+      overview.map((item) => item.view),
+      dims,
+    )
+    const seen = new Set()
+    for (const view of dims) {
+      const list = questionsFor(kind, view)
+      assert.equal(list.length, 3)
+      assert.deepEqual(
+        list.map((item) => item.focus),
+        toolsFor(kind, view).map((item) => item.focus),
+      )
+      for (const item of list) {
+        assert.equal(item.view, view)
+        assert.ok(!seen.has(item.question))
+        seen.add(item.question)
+        assert.deepEqual(resolveQuestion(kind, item.question), item)
+        assert.equal(resolveQuestion(kind, item.question.replace('？', ''))?.focus, item.focus)
+      }
+    }
+  }
+  const org = questionsFor('组织', '工时投入')
+  assert.ok(org.every(({ question }) => question.includes('工时')))
+  assert.equal(org[1].focus.visual, 'trend')
+  assert.equal(org[2].focus.visual, 'comparison')
+  assert.equal(resolveQuestion('组织', '天气'), undefined)
+})

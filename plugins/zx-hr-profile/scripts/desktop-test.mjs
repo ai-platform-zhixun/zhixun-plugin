@@ -9,7 +9,7 @@ import { realpath, mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { resolve, dirname, basename, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
-import { dimensions, names, prompts } from '../src/model.ts'
+import { dimensions, names, prompts, questionsFor } from '../src/model.ts'
 
 assert.equal(process.platform, 'win32')
 const [checkout, input, expected] = process.argv.slice(2)
@@ -243,10 +243,23 @@ try {
       assert.equal(await btn(sections.at(-1)).getAttribute('aria-pressed'), 'true')
       await click('全部信息')
       for (const dim of sections) {
+        await click('全部信息')
         await click(prompts[dim][0])
         await desk.locator('.hr-turn').waitFor()
         assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
+        const suggestions = desk.locator('.ai-starter')
+        const list = questionsFor(kind, dim)
+        assert.deepEqual(
+          await suggestions.allTextContents(),
+          list.slice(1).map((item) => item.question),
+        )
+        await click(list[1].question)
+        assert.equal(await desk.locator('.hr-summary h2').innerText(), list[1].focus.title)
         await click('新建对话')
+        assert.deepEqual(
+          await suggestions.allTextContents(),
+          list.map((item) => item.question),
+        )
       }
       const input = desk.getByRole('textbox', { name: '输入画像问题' })
       await input.fill('天气')

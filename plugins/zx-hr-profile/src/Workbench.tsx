@@ -24,9 +24,10 @@ import {
   type Focus,
   samples,
   dimensions,
-  prompts,
+  questionsFor,
+  type ProfileQuestion,
   summary,
-  matchQuestion,
+  resolveQuestion,
   staff,
   jobs,
   status,
@@ -437,30 +438,51 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
     </section>
   )
 }
-function Assistant({ kind, hide, show }: { kind: Kind; hide: () => void; show: (v: View) => void }) {
+function Assistant({
+  kind,
+  view,
+  board,
+  open,
+  hide,
+  show,
+}: {
+  kind: Kind
+  view: View
+  board: boolean
+  open: boolean
+  hide: () => void
+  show: (view: View, focus?: Focus) => void
+}) {
   const [draft, edit] = useState('')
   const [error, warn] = useState('')
-  const [turns, setTurns] = useState<{ question: string; view: View }[]>([])
+  const [turns, setTurns] = useState<ProfileQuestion[]>([])
   const history = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    if (history.current) history.current.scrollTop = history.current.scrollHeight
-  }, [turns])
-  function ask(text: string) {
-    const question = text.trim()
-    if (!question) return
-    const view = matchQuestion(kind, question)
-    if (!view) {
+    const chat = history.current
+    if (chat) chat.scrollTop = turns.length ? chat.scrollHeight : 0
+  }, [turns, view, board, open])
+  if (board) return null
+  const overview = view === '全部信息'
+  const last = turns[turns.length - 1]
+  const questions = questionsFor(kind, view).filter(({ question }) => overview || question !== last?.question)
+  function ask(item: ProfileQuestion) {
+    setTurns((items) => [...items, item])
+    warn('')
+    show(item.view, item.focus)
+  }
+  function submit() {
+    if (!draft.trim()) return
+    const item = resolveQuestion(kind, draft)
+    if (!item) {
       warn('未找到对应维度，请换个问法。')
       return
     }
-    setTurns((items) => [...items, { question, view }])
-    warn('')
     edit('')
-    show(view)
+    ask(item)
   }
   return (
-    <>
+    <aside id="hr-inspector" className="ai-panel hr-rail" hidden={!open}>
       <div className="ai-panel-header">
         <div className="ai-panel-title">
           <img width={20} src={brand} alt="" />
@@ -488,47 +510,54 @@ function Assistant({ kind, hide, show }: { kind: Kind; hide: () => void; show: (
       <div className="hr-chat" ref={history}>
         {turns.length === 0 ? (
           <div className="ai-chat-empty">
-            <div className="ai-chat-empty-title">让 AI 帮你读懂{kind}画像</div>
-            <div className="ai-chat-empty-body">
-              {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
+            <div className="ai-chat-empty-title">
+              {overview ? '让 AI 帮你读懂' + kind + '画像' : '让 AI 帮你分析' + view}
             </div>
-            <div className="ai-starter-list">
-              {dimensions[kind].map((d) => (
-                <button className="ai-starter" key={d} onClick={() => ask(prompts[d][0])}>
-                  {prompts[d][0]}
-                </button>
-              ))}
-            </div>
+            {overview && (
+              <div className="ai-chat-empty-body">
+                {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
+              </div>
+            )}
           </div>
         ) : (
           <div role="log">
-            {turns.map(({ question, view }, index) => (
-              <div key={index} className="hr-turn">
-                <p>{question}</p>
-                <strong>{summary(view, kind)[0]}</strong>
-                <p>{summary(view, kind)[1]}</p>
-                <button onClick={() => show(view)}>
-                  查看{view}
-                  <I k="right" s={14} />
-                </button>
-              </div>
-            ))}
+            {turns.map(({ question, view: target, focus }, index) => {
+              const [title, detail] = focus ? [focus.title, focus.detail] : summary(target, kind)
+              return (
+                <div key={index} className="hr-turn">
+                  <p>{question}</p>
+                  <strong>{title}</strong>
+                  <p>{detail}</p>
+                  <button onClick={() => show(target, focus)}>
+                    查看{target}
+                    <I k="right" s={14} />
+                  </button>
+                </div>
+              )
+            })}
           </div>
         )}
+        <div className="ai-starter-list" role="group" aria-label={view + '常用问题'}>
+          {questions.map((item) => (
+            <button className="ai-starter" key={item.question} onClick={() => ask(item)}>
+              {item.question}
+            </button>
+          ))}
+        </div>
       </div>
       {error && <p role="alert">{error}</p>}
       <form
         className="ai-input-box"
         onSubmit={(e) => {
           e.preventDefault()
-          ask(draft)
+          submit()
         }}
       >
         <textarea
           ref={input}
           aria-label="输入画像问题"
           rows={2}
-          placeholder={'输入你想了解的' + kind + '画像问题'}
+          placeholder={overview ? '输入你想了解的' + kind + '画像问题' : '询问' + view + '相关问题'}
           maxLength={240}
           value={draft}
           onChange={(e) => {
@@ -538,7 +567,7 @@ function Assistant({ kind, hide, show }: { kind: Kind; hide: () => void; show: (
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              ask(draft)
+              submit()
             }
           }}
         />
@@ -550,7 +579,7 @@ function Assistant({ kind, hide, show }: { kind: Kind; hide: () => void; show: (
           </button>
         </div>
       </form>
-    </>
+    </aside>
   )
 }
 type PortraitProps = {
@@ -632,11 +661,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
         )}
       </header>
       <div className="hr-stage">
-        {ai && (
-          <aside id="hr-inspector" className="ai-panel hr-rail" hidden={!rail}>
-            <Assistant kind={kind} hide={() => toggle(false)} show={show} />
-          </aside>
-        )}
+        <Assistant kind={kind} view={view} board={board} open={rail} hide={() => toggle(false)} show={show} />
         <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
           {(ai || emp) && <Identity emp={emp} board={board} />}
           <div className="hr-canvas">
