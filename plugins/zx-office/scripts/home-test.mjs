@@ -90,7 +90,7 @@ try {
         return ()=>{}
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text','.png':'dataurl'},write:false})
-  const sessionTest=['--word-minutes-scope','--font-guard','--word-layout','--repair-receipt'].some(flag=>process.argv.includes(flag))
+  const sessionTest=['--word-font','--word-minutes-scope','--font-guard','--word-layout','--repair-receipt'].some(flag=>process.argv.includes(flag))
   const cold=process.argv.includes('--cold-recent')
   await installOfficeLookup(page,join(temp,'engine'),url,cold)
   await page.evaluate(([tasks,sessions])=>{
@@ -110,6 +110,19 @@ try {
     for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
   }
   await verifyHome()
+  if(process.argv.includes('--word-picker')){
+    process.env.ZX_VERIFY_PICKER='1'
+    const target=join(out,'picker-'+randomUUID()+'.docx')
+    await app.evaluate(({BrowserWindow})=>{
+      const win=BrowserWindow.getAllWindows()[0]
+      win.show()
+      win.focus()
+    })
+    await Promise.all([click('打开本地文件'),nativePicker(target,true)])
+    await page.getByRole('button',{name:'打开本地文件',disabled:false}).waitFor()
+    console.log('PASS picker owner, initial stacking, release and cancellation')
+    delete process.env.ZX_VERIFY_PICKER
+  }
   if(evidence||process.argv.includes('--committee')||process.argv.includes('--open-source-review')){
     const {officeSkills}=await import('../src/office-skills.ts')
     await page.exposeFunction('fixtureSkill',name=>officeSkills({},undefined,'docs',name))
@@ -142,7 +155,12 @@ try {
       }
     })
   }
-  if(cold){
+  if(process.argv.includes('--word-font')){
+    const {verifyWordFont}=await import('./selection-font-test.mjs')
+    await verifyWordFont(page,out)
+  }else if(process.argv.includes('--word-picker')){
+    await verifyHome()
+  }else if(cold){
     const row=page.locator('.zx-docs .zx-file').filter({hasText:'contract.docx'})
     await row.waitFor({timeout:4000})
     assert.equal(await page.locator('iframe.zx-office-frame').count(),0)

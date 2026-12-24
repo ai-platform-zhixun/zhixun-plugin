@@ -12,7 +12,7 @@ export const wordSample=process.env.ZX_OFFICE_WORD_SAMPLE||fileURLToPath(new URL
 export const kwSource=file=>join(kw,file)
 
 // Only full host acceptance uses a checkout. No host code is loaded at build time.
-export const desktopUrl=new URL('../../../../zhixun-desktop/',import.meta.url)
+export const desktopUrl=new URL('zhixun-desktop-rebuild/',devUrl)
 export const desktopPath=fileURLToPath(desktopUrl)
 export const desktopFile=path=>new URL(path,desktopUrl)
 

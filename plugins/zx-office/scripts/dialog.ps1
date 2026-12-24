@@ -41,27 +41,58 @@ if ($OwnerPid) {
   })
 }
 if($processes.Count -ne 1){throw 'Expected exactly one zx-office editor process'}
-$condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$processes[0].ProcessId)
 $scope = [System.Windows.Automation.TreeScope]
-$root = [System.Windows.Automation.AutomationElement]::RootElement
-for ($i=0;$i -lt 32;$i++) {
-  $dlg = @($root.FindAll($scope::Children,$condition) | Where-Object { $_.Current.ClassName -eq '#32770' -and $_.Current.IsEnabled })
-  if($dlg.Count -eq 1 -and !$dlg[0].Current.IsOffscreen -and $dlg[0].Current.Name) {break}
-  Start-Sleep -Milliseconds 250
-}
-if($dlg.Count -ne 1 -or $dlg[0].Current.IsOffscreen -or !$dlg[0].Current.Name){throw 'No unique visible native dialog'}
-Start-Sleep -Milliseconds 1500
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 public static class OfficeDialog {
+ delegate bool Visitor(IntPtr h,IntPtr p);
+ [DllImport("user32.dll")] static extern bool EnumWindows(Visitor cb, IntPtr p);
+ [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr hwnd, out int pid);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder s,int n);
+ public static IntPtr[] OwnedDialogs(int target) {
+   var dialogs=new System.Collections.Generic.List<IntPtr>();
+   EnumWindows((h,p)=>{
+     int id;
+     GetWindowThreadProcessId(h,out id);
+     if(id!=target || !IsWindowVisible(h))return true;
+     var s=new System.Text.StringBuilder(64);
+     GetClassName(h,s,64);
+     if(s.ToString()=="#32770")dialogs.Add(h);
+     return true;
+   },IntPtr.Zero);
+   return dialogs.ToArray();
+ }
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+ [DllImport("user32.dll")] public static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+ [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr parent,int id);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg, IntPtr wp,string text);
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,int msg,IntPtr wp,IntPtr lp);
 }
 "@
+for ($i=0;$i -lt 32;$i++) {
+  # A modal with a visible owner is nested in the automation tree.
+  $dlg = @([OfficeDialog]::OwnedDialogs([int]$processes[0].ProcessId) | ForEach-Object {
+    [System.Windows.Automation.AutomationElement]::FromHandle($_)
+  } | Where-Object { $_.Current.IsEnabled })
+  if($dlg.Count -eq 1 -and !$dlg[0].Current.IsOffscreen -and $dlg[0].Current.Name) {break}
+  Start-Sleep -Milliseconds 250
+}
+if($dlg.Count -ne 1 -or $dlg[0].Current.IsOffscreen -or !$dlg[0].Current.Name){throw 'No unique visible native dialog'}
 $hwnd=[IntPtr]$dlg[0].Current.NativeWindowHandle
+if($env:ZX_VERIFY_PICKER -eq '1'){
+  $owner=[OfficeDialog]::GetAncestor($hwnd,3)
+  $visible=$owner -ne $hwnd -and [OfficeDialog]::IsWindowVisible($owner)
+  $front=[OfficeDialog]::GetForegroundWindow() -eq $hwnd
+  $top=([OfficeDialog]::GetWindowLongPtr($hwnd,-20).ToInt64() -band 8) -ne 0
+  Write-Output "Picker foreground=$front topmost=$top visibleOwner=$visible"
+  if(!$visible -or !$top){throw 'Native picker did not open above the workbench'}
+  Start-Sleep -Milliseconds 2800
+  if(([OfficeDialog]::GetWindowLongPtr($hwnd,-20).ToInt64() -band 8) -ne 0){throw 'Native picker stayed pinned'}
+}else{Start-Sleep -Milliseconds 1500}
 if($Cancel){
   if(-not [OfficeDialog]::PostMessage($hwnd,273,[IntPtr]2,[IntPtr]::Zero)){throw 'Cancel failed'}
   exit 0

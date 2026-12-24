@@ -14,6 +14,7 @@ import {withWordStart} from './word-start.mjs'
 import { withHistory } from './history.mjs'
 import {withDisk} from './disk.mjs'
 import { withProofing } from './proofing.mjs'
+import { withWordFont } from './word-font.mjs'
 import { protectWriting } from './writing.mjs'
 import {withOfficeRun} from './office-run.mjs'
 import { withOfficeSkills } from './office-skills.mjs'
@@ -124,6 +125,12 @@ const adapter = {
       source = protectedSource
     }
     source = withTurnReview(file, source, replace)
+    if(file.endsWith('/apps/docs/src/renderer/ai/ops.ts')){
+      // Match Ribbon.setFont for mixed CJK and Latin text. Ordinary model ops
+      // still patch only their own script slot.
+      const patch='  const matched = matchTarget(tr.doc, targetOf(op), sel)\n  const boolKeys = present(op, Object.keys(BOOL_MARK_TYPES))\n  const markPatch = buildTextMarkPatch(op)'
+      return replace(source,patch,patch+'\n  if (ctx.zxRibbonFont && markPatch.eastAsiaFont) markPatch.fontAscii = markPatch.eastAsiaFont')
+    }
     if (file.endsWith('/apps/docs/src/renderer/components/ribbon-tabs.tsx'))return source.replaceAll('GenOffice Docs','智询文档')
     if (file.endsWith('/apps/docs/src/renderer/i18n/app/zh.ts'))return source.replaceAll('Genspark 账号','智询账号').replaceAll('登录 Genspark','登录智询')
     if (file.endsWith('/apps/docs/src/renderer/ai/revision-author.ts')) {
@@ -167,6 +174,7 @@ const adapter = {
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       source=withOfficeSkills(file,withWordSessions(withMindMap(source,replace),replace),replace)
       source=withProofing(file,source,replace)
+      source=withWordFont(source,replace)
       const pick='    const result=await window.desktop.pickAttachments()'
       source=replace(source,pick,`    if(zxAssist.browser){
       if(zxAssist.enabled)zxAssist.pickLocal()

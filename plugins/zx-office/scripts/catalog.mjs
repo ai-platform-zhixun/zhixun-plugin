@@ -7,6 +7,31 @@ export function withCatalog(file,source,replace){
     change('function webDispatchTab():','export function webDispatchTab():')
   }
   if(file.endsWith('/apps/docs/src/main/docs-main.ts')){
+    const open='  return showOpenDialogWithMemory(dialog, dialogParent(event), options)'
+    change(open,`  const parent = dialogParent(event)
+  if (process.platform !== 'win32' || process.env.ZX_DESKTOP_PICKER !== '1' || parent?.isVisible())
+    return showOpenDialogWithMemory(dialog, parent, options)
+  // The web-only shell is hidden. Give the native modal a foreground owner
+  // without exposing the engine shell or pinning the desktop above other apps.
+  const owner = new BrowserWindow({
+    width: 1, height: 1, frame: false, show: false, opacity: 0,
+    skipTaskbar: true, focusable: true, alwaysOnTop: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+  })
+  // Drop the temporary topmost flag once the system has created its dialog.
+  const release = setTimeout(() => {
+    if (!owner.isDestroyed()) owner.setAlwaysOnTop(false)
+  }, 2500)
+  try {
+    owner.show()
+    owner.moveTop()
+    owner.focus()
+    await new Promise<void>(resolve => setImmediate(resolve))
+    return await showOpenDialogWithMemory(dialog, owner, options)
+  } finally {
+    clearTimeout(release)
+    if (!owner.isDestroyed()) owner.destroy()
+  }`)
     const startAsk=source.indexOf('  const options = {',source.indexOf('async function maybeRecoverDocBytes('))
     const endAsk=source.indexOf('  if (r.response === 0)',startAsk)
     if(startAsk<0||endAsk<0)throw Error('Missing Word recovery dialog hook')

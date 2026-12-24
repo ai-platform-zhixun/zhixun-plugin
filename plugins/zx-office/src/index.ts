@@ -88,7 +88,7 @@ export class OfficeService {
     const runtimeRoot=this.electron?join(process.env.ZX_TEST_DESKTOP_MANIFEST ?? process.execPath,'..','.desktop-build/targets/win-x64'):join(process.execPath,'..','resources')
     env.ZX_OFFICE_PYTHON=process.env.ZX_OFFICE_PYTHON ?? join(runtimeRoot,'runtime','primary-runtime','dependencies','python','python.exe')
     Object.assign(env, { ZX_WORD_EVIDENCE:url.searchParams.get('zxEvidence')??'0', ZX_OFFICE_VERSION:OFFICE_VERSION, GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
-      GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
+      GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin, ZX_DESKTOP_PICKER:'1',
       ZX_MODEL_PORT:String(bridge.port), ZX_MODEL_SECRET:bridge.secret, ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0', ZX_UNIFIED_WORD:this.host?'1':'0' })
     if(this.electron && process.env.ZX_TEST_DESKTOP_MANIFEST)env.ZX_TEST_DESKTOP_MANIFEST=process.env.ZX_TEST_DESKTOP_MANIFEST
     let child: ChildProcess
