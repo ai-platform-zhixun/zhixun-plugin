@@ -49,6 +49,18 @@ try {
  }}
  window.fetch=async(url,opt)=>{
  if(url!=='api/zx-hr-profile/v1')throw Error('unknown request')
+ if(opt.headers?.Accept==='application/x-ndjson'){
+   const id=crypto.randomUUID()
+   const stream=new ReadableStream({
+     start(c){
+      window[id]=c
+      window.liveProfile(id,opt.body).catch(e=>c.error(e)).finally(()=>delete window[id])
+      opt.signal?.addEventListener('abort',()=>window.stopProfile(id),{once:true})
+     },
+     cancel(){return window.stopProfile(id)}
+   })
+   return new Response(stream,{headers:{'content-type':opt.headers.Accept}})
+ }
  const data=await window.readProfile(opt.body)
  return new Response(data.text,{status:data.status})
  }
@@ -90,6 +102,30 @@ try {
     )
     return { text: await r.text(), status: r.status }
   })
+  const streams = new Map()
+  await page.exposeFunction('stopProfile', (id) => streams.get(id)?.abort())
+  await page.exposeFunction('liveProfile', async (id, body) => {
+    const c = new AbortController()
+    streams.set(id, c)
+    try {
+      const response = await api.fetch(
+        new Request('http://localhost' + api.path, {
+          method: 'POST',
+          signal: c.signal,
+          headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+          body,
+        }),
+      )
+      assert.equal(response.status, 200)
+      for await (const data of response.body) {
+        if (c.signal.aborted) break
+        await page.evaluate(([id, bytes]) => window[id]?.enqueue(Uint8Array.from(bytes)), [id, [...data]])
+      }
+      if (!c.signal.aborted) await page.evaluate((id) => window[id]?.close(), id)
+    } finally {
+      streams.delete(id)
+    }
+  })
   await page.addScriptTag({ content: outputFiles[0].text })
   await page.addScriptTag({ content: await readFile(resolve('dist/client.js'), 'utf8') })
   const desk = page.locator('.hr-container:visible')
@@ -99,7 +135,7 @@ try {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
     )
-    await page.waitForTimeout(350)
+    if (label !== '流式解读') await page.waitForTimeout(350)
     assert.ok(await desk.locator('main').evaluate((e) => e.scrollWidth <= e.clientWidth + 2), label)
     if (out) {
       const payload = await app.evaluate(async ({ BrowserWindow }) =>
@@ -126,7 +162,51 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_OUTPUT) {
+  if (process.env.HR_STREAM) {
+    page.setDefaultTimeout(165000)
+    const picker = desk.getByRole('combobox', { name: '选择画像模型' })
+    await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
+    await click('工时投入')
+    await desk.evaluate((e) => {
+      window.hrTrace = { sizes: [] }
+      new MutationObserver(() => {
+        const n = e.querySelector('[data-live-answer]')?.textContent?.length
+        if (n && n !== window.hrTrace.sizes.at(-1)) window.hrTrace.sizes.push(n)
+      }).observe(e, { subtree: true, childList: true, characterData: true })
+    })
+    await ask('按日比较工时与均值之差，用折线图')
+    await desk
+      .locator('.qx-view[data-computing=true],.hw-chat .px-retry:not(:has-text("停止生成")),.px-result')
+      .first()
+      .waitFor()
+    assert.ok(
+      await desk.locator('.qx-view[data-computing=true]').count(),
+      await desk.locator('.hw-chat strong').innerText(),
+    )
+    await capture('查数绘图')
+    await desk.locator('.iq-stream,.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+    await capture('流式解读')
+    await desk.locator('.px-result').first().waitFor()
+    const trace = await page.evaluate(() => window.hrTrace)
+    assert.ok(trace.sizes.length >= 2, JSON.stringify(trace))
+    console.log('PASS live DOM updates', trace.sizes.length)
+    await shots('分析结果')
+    await click('应用到画布')
+    await desk.locator('.qx-view[data-preview=false]').first().waitFor()
+    await ask('按星期分别对比上班和下班时间，用热力图')
+    await desk
+      .locator('.qx-view[data-computing=true],.hw-chat .px-retry:not(:has-text("停止生成")),.px-result')
+      .first()
+      .waitFor()
+    assert.ok(
+      await desk.locator('.qx-view[data-computing=true]').count(),
+      await desk.locator('.hw-chat strong').innerText(),
+    )
+    await click('停止生成')
+    assert.equal(await desk.locator('.iq-stream,.iq-running,[data-computing=true]').count(), 0)
+    assert.equal(await desk.locator('.qx-view[data-preview=false]').count(), 1)
+    console.log('PASS cancellation retains applied chart')
+  } else if (process.env.HR_OUTPUT) {
     assert.ok(!live)
     await page.evaluate(() => {
       window.files = []

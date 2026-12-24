@@ -1,0 +1,689 @@
+/* Match the desktop context overview's type, rhythm and native layers. */
+.zx-hr[data-dark='true'] [data-wk] {
+  --iq-back: #151517;
+  --iq-face: #222225;
+  --iq-raised: #2c2c30;
+  --iq-border: #3d3e43;
+  --iq-main: #f4f5f7;
+  --iq-muted: #b4b7be;
+  --blue: #5598ff;
+  --blueText: #8ebaff;
+  --jadeText: #43cdb6;
+}
+.zx-hr .hr-container[data-wk] {
+  --canvas: var(--iq-back, #f6f7f9);
+  --surface: var(--dsw-alias-bg-layer-1, var(--iq-face, #fff));
+  --raised: var(--dsw-alias-bg-layer-2, var(--iq-raised, #f3f5f8));
+  --grid: var(--dsw-alias-border-l2, var(--iq-border, #dfe2e8));
+  --entry: var(--surface);
+  --ink: var(--dsw-alias-label-primary, var(--iq-main, #1e232b));
+  --secondary: var(--dsw-alias-label-secondary, var(--iq-muted, #606873));
+  --tint: color-mix(in srgb, var(--blue) 9%, var(--surface));
+  --tintBorder: color-mix(in srgb, var(--blue) 24%, var(--grid));
+  font:
+    13px/1.5 'Segoe UI',
+    'Microsoft YaHei UI',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  & button,
+  & select {
+    font-size: 13px;
+  }
+  & button svg:not(.no-size),
+  & .hw-body :is(h3, header, strong) > svg {
+    width: 16px;
+    height: 16px;
+  }
+  & .hr-ribbon.qx-ribbon {
+    padding: 5px 10px;
+    gap: 8px;
+    min-height: 42px;
+    background: var(--surface);
+  }
+  & .qx-ribbon button,
+  & .qx-ribbon .ribbon-tabs button {
+    font-size: 13px;
+    padding: 0 8px;
+    height: 30px;
+    gap: 5px;
+  }
+  & .qx-ribbon .qx-utils {
+    gap: 1px;
+  }
+  & .qx-date span {
+    font-size: 12px;
+  }
+  & .hr-content {
+    padding: 0 12px 14px;
+  }
+  & .hr-content .hw-top {
+    min-height: 48px;
+    gap: 4px 12px;
+    padding: 7px 0 8px;
+  }
+  & .hw-org > button,
+  & .hw-top .wk-filter {
+    height: 29px;
+    padding: 0 8px;
+    gap: 4px;
+    border-radius: 6px;
+  }
+  & .hw-org span {
+    max-width: 145px;
+  }
+  & .hw-tabs {
+    gap: 15px;
+  }
+  & .hw-tabs button {
+    height: 30px;
+    font-size: 13px;
+    border-bottom-width: 2px;
+  }
+  & .hw-topics {
+    gap: 4px;
+  }
+  & .hw-topics button {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  & :is(.wk-pop, .hw-top .wk-pop) button {
+    font-size: 13px;
+  }
+  & .ai-panel.hr-rail {
+    width: clamp(264px, 21vw, 304px);
+    max-width: 42vw;
+    flex: none;
+  }
+  & .ai-panel-header {
+    height: 45px;
+    padding: 0 12px;
+  }
+  & .ai-panel-title {
+    font-size: 15px;
+    gap: 6px;
+  }
+  & .hr-chat {
+    padding: 14px 12px;
+  }
+  & .hw-empty {
+    margin: 16px 0;
+    font-size: 15px;
+    text-align: left;
+  }
+  & .hw-suggestions {
+    gap: 7px;
+    align-items: flex-start;
+  }
+  & .hw-suggestions button {
+    font-size: 13px;
+    min-height: 30px;
+    padding: 5px 11px;
+    text-align: left;
+    line-height: 1.45;
+    border-radius: 16px;
+  }
+  & .ai-input-box {
+    border-radius: 10px;
+    margin: 9px;
+  }
+  & .ai-input-box textarea {
+    padding: 0 10px;
+    font-size: 13px;
+    margin: 10px 0 3px;
+    line-height: 1.6;
+    min-height: 46px;
+  }
+  & .ai-input-footer {
+    padding: 5px 8px 8px;
+    min-height: 38px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  & .ai-input-footer span {
+    max-width: 32%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .ai-input-footer .px-model {
+    font-size: 12px;
+    min-width: 0;
+    max-width: 52%;
+  }
+  & .ai-send-btn {
+    width: 29px;
+    height: 29px;
+  }
+  & .hw-chat {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  & .hw-chat > p:first-child {
+    font-size: 13px;
+    line-height: 1.55;
+    font-weight: 500;
+    border: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    padding: 9px 11px;
+    margin: 0 -3px 15px;
+  }
+  & .hw-chat b {
+    font-size: 13px;
+    gap: 6px;
+  }
+  & .hw-chat strong {
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 9px 0 5px;
+    color: var(--ink);
+  }
+  & .hw-chat p {
+    line-height: 1.65;
+  }
+  & .hw-chat [aria-busy='true']::before {
+    display: none;
+  }
+  & .hw-chat h4 {
+    padding-top: 10px;
+    margin: 14px 0 8px;
+  }
+  & .iq-answer,
+  & .iq-stream {
+    white-space: pre-line;
+  }
+  & .iq-stream::after {
+    content: '';
+    display: inline-block;
+    height: 1em;
+    width: 2px;
+    background: var(--blue);
+    vertical-align: text-bottom;
+  }
+  & .hw-chat :is(.iq-answer, .iq-stream) p {
+    border-left: 2px solid var(--grid);
+    padding: 2px 0 2px 9px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  & .qx-view[data-computing='true'] .qx-head span {
+    margin-left: auto;
+    color: var(--secondary);
+  }
+  & .hr-content .wk-log summary {
+    font-size: 13px;
+  }
+  & .hr-content .hw-body :is(.wk-tile, .wk-grid) .wk-pad .wk-item {
+    font-size: 13px;
+  }
+  & .hr-content .hw-body .wk-tile .wk-pad .wk-item :is(span, b) {
+    font-size: 13px;
+  }
+  & .hr-content .hw-body .wk-tile .wk-pad .wk-item b {
+    font-weight: 550;
+  }
+  & :is(.iq-answer, .iq-stream) p {
+    margin: 7px 0;
+    color: var(--secondary);
+  }
+  & .iq-answer button {
+    color: var(--blueText);
+    font-size: 12px;
+  }
+  & .iq-progress {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--blueText);
+  }
+  & .hw-chat .iq-progress {
+    margin: 8px 0;
+  }
+  & .iq-progress i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--tintBorder);
+    border-top-color: var(--blue);
+    animation: hr-spin 0.85s linear infinite;
+  }
+  & .iq-running {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--grid);
+    background: var(--surface);
+  }
+  & .iq-running span:first-of-type {
+    flex: 1;
+    min-width: 0;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  & .iq-running span:last-child {
+    color: var(--secondary);
+    font-size: 12px;
+  }
+  & :is(.hw-body, .px-dash, .wk-grid, .hw-stats, .qx-results, .px-person, .es-layout) {
+    gap: 10px;
+  }
+  & .hw-body :is(section, details, .qx-view) {
+    border-radius: 8px;
+  }
+  & .hw-body section.hw-ai {
+    padding: 10px 13px;
+    min-height: 0;
+    background: var(--surface);
+    border-color: var(--grid);
+    gap: 12px;
+  }
+  & .hw-body .hw-ai h2 {
+    font-size: 16px;
+    line-height: 1.45;
+    margin: 3px 0;
+    font-weight: 620;
+  }
+  & .hw-body .hw-ai :is(p, strong) {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+  }
+  & .hw-body .hw-ai p {
+    color: var(--secondary);
+  }
+  & .hw-ai .px-result {
+    gap: 4px;
+  }
+  & .hw-ai .px-source {
+    margin-top: 7px;
+    gap: 6px;
+  }
+  & .hw-ai .px-source :is(button, summary),
+  & .hw-ai .px-gen,
+  & .px-retry {
+    font-size: 12px;
+    border-radius: 5px;
+    padding: 4px 8px;
+    min-height: 26px;
+  }
+  & .hw-body :is(h3, .px-heading > button:first-child, .wk-region-head h3) {
+    font-size: 15px;
+    font-weight: 620;
+  }
+  & .hw-body :is(.wk-region-head button, .px-heading .px-ai, .hw-read) {
+    font-size: 12px;
+    gap: 4px;
+    padding: 3px 6px;
+  }
+  & .hw-body .px-heading .px-ai {
+    background: none;
+  }
+  & .px-kpis {
+    padding: 10px 0;
+  }
+  & .px-kpis button {
+    padding: 0 12%;
+    gap: 2px;
+  }
+  & .px-kpis strong,
+  & .hw-stats b {
+    font-size: 21px;
+    line-height: 1.3;
+  }
+  & .hw-stats section {
+    min-height: 74px;
+    padding: 6px 8px;
+  }
+  & .hw-stats span:first-child,
+  & .px-kpis span {
+    font-size: 13px;
+  }
+  & .hw-stats span:last-child {
+    font-size: 12px;
+  }
+  & :is(.px-tile, .px-load, .px-tree) {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  & .px-tile p,
+  & .wk-brief {
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--secondary);
+  }
+  & .wk-brief {
+    margin: 1px 0 7px;
+  }
+  & .wk-region {
+    padding: 1px 0 3px;
+  }
+  & .hw-body header {
+    min-height: 37px;
+    padding: 5px 11px;
+  }
+  & .hw-body header > span,
+  & .hw-body summary,
+  & .hw-body :is(td, th) {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  & .hw-body .wk-pad,
+  & .hw-body .hw-plot {
+    padding: 6px 12px 10px;
+  }
+  & .wk-grid .wk-tile .wk-measures {
+    gap: 6px;
+    padding: 6px 11px 11px;
+    grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  }
+  & .wk-grid .wk-tile .wk-measures button {
+    font-size: 13px;
+    padding: 6px 9px;
+    gap: 3px;
+    min-height: 53px;
+  }
+  & .wk-grid .wk-tile .wk-measures strong,
+  & .px-measures strong,
+  & .px-rings strong {
+    font-size: 18px;
+  }
+  & .px-measures div {
+    padding: 10px 4px;
+    gap: 3px;
+  }
+  & .px-measures span,
+  & .px-rings span {
+    font-size: 13px;
+  }
+  & .px-rings > div > div {
+    width: 80px;
+    height: 80px;
+  }
+  & .px-rings b {
+    font-size: 14px;
+  }
+  & .px-bars button,
+  & .wk-item,
+  & .wk-row {
+    font-size: 13px;
+  }
+  & .px-bars i,
+  & .wk-track,
+  & .qx-row > div {
+    height: 6px;
+    border-radius: 2px;
+  }
+  & .px-visual {
+    padding: 2px 0;
+  }
+  & .px-person .px-id {
+    padding: 13px;
+  }
+  & .px-id h2 {
+    font-size: 19px;
+  }
+  & .px-id dl > div {
+    font-size: 13px;
+    padding: 6px 0;
+  }
+  & .px-id :is(dd, dt, p) {
+    font-size: 13px;
+  }
+  & .px-monogram {
+    width: 54px;
+    height: 54px;
+    font-size: 21px;
+  }
+  & .hw-body .es-layout :is(h3, h4),
+  & .es-layout article header strong {
+    font-size: 15px;
+  }
+  & .hw-body .es-layout :is(p, li, small, button) {
+    font-size: 13px;
+  }
+  & .qx-view {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  & .qx-view[data-preview='true'] {
+    border-color: var(--grid);
+  }
+  & .qx-view[data-active='true'] {
+    border-color: var(--tintBorder);
+  }
+  & .qx-head {
+    gap: 6px;
+  }
+  & .qx-head strong {
+    font-size: 14px;
+  }
+  & .qx-head :is(select, button, span),
+  & .qx-actions select {
+    font-size: 12px;
+  }
+  & .qx-note {
+    font-size: 12px;
+    margin: 5px 0 8px;
+    color: var(--secondary);
+  }
+  & .qx-row {
+    gap: 10px;
+    padding: 5px 0;
+  }
+  & .qx-row i {
+    border-radius: 2px;
+  }
+  & .qx-heat {
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+    gap: 4px;
+  }
+  & .qx-heat > div {
+    font-size: 12px;
+    border-radius: 5px;
+    padding: 6px 2px;
+  }
+  & .qx-heat b {
+    font-size: 14px;
+  }
+  & .iq-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-bottom: 7px;
+    color: var(--secondary);
+    font-size: 12px;
+  }
+  & .iq-legend i {
+    height: 7px;
+    width: 68px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--blue) 7%, var(--surface)),
+      color-mix(in srgb, var(--blue) 40%, var(--surface))
+    );
+  }
+  & .iq-trend {
+    font-size: 12px;
+    color: var(--secondary);
+    min-width: 0;
+  }
+  & .iq-caption,
+  & .iq-series,
+  & .iq-axis {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & .iq-caption strong {
+    font-size: 13px;
+    color: var(--ink);
+  }
+  & .iq-series > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-self: stretch;
+    padding-block: 4px;
+  }
+  & .iq-series svg {
+    display: block;
+    cursor: crosshair;
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 110px;
+  }
+  & .qx-view .iq-series svg {
+    height: clamp(128px, 16vh, 184px);
+  }
+  & .iq-axis {
+    justify-content: space-between;
+    padding-left: 64px;
+  }
+  & .px-path {
+    padding-bottom: 7px;
+  }
+  & .dx-load {
+    font-size: 13px;
+  }
+}
+@media (max-width: 1240px) {
+  .zx-hr .hr-container[data-wk] .qx-ribbon button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .zx-hr .hr-container[data-wk] .hw-tabs {
+    gap: 10px;
+  }
+}
+.zx-hr .vw-gallery-welcome {
+  max-width: 1120px;
+  gap: clamp(24px, 4vw, 58px);
+  & .vw-welcome-intro h1 {
+    font-size: clamp(36px, 3.6vw, 52px);
+  }
+  & .vw-welcome-intro > p {
+    font-size: 15px;
+    margin: 13px 0 24px;
+  }
+  & .vw-welcome-actions {
+    gap: 10px;
+  }
+  & .vw-welcome-action {
+    padding: 14px 16px;
+    min-height: 78px;
+    border-radius: 10px;
+    gap: 12px;
+  }
+  & .vw-welcome-action-icon {
+    width: 39px;
+    height: 39px;
+  }
+  & .vw-welcome-action strong {
+    font-size: 18px;
+  }
+  & .vw-welcome-action small {
+    font-size: 13px;
+  }
+  & .vw-welcome-dashboard {
+    padding: 21px;
+    gap: 13px;
+    border-radius: 12px;
+  }
+  & .titleRow h2 {
+    font-size: 24px;
+  }
+  & .answer {
+    padding-top: 10px;
+  }
+  & .answer :is(p, .eyebrow),
+  & .ph span,
+  & .datum,
+  & .legend > div {
+    font-size: 13px;
+  }
+  & .part {
+    height: auto;
+    min-height: 155px;
+    padding: 12px;
+    border-radius: 8px;
+  }
+  & .ph h3 {
+    font-size: 15px;
+  }
+  & .legend {
+    gap: 9px;
+  }
+}
+
+.zx-hr .hr-container[data-wk] {
+  & .iq-breakdowns {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  & .iq-breakdowns section {
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  & .iq-breakdowns .iq-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 7px;
+    gap: 5px;
+  }
+  & .iq-title svg {
+    color: var(--secondary);
+  }
+  & .iq-list {
+    display: grid;
+    gap: 5px;
+    max-height: 144px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  & .iq-list > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    position: relative;
+    border-radius: 5px;
+    background: var(--raised);
+    padding: 5px 8px;
+    overflow: hidden;
+  }
+  & .iq-list span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .iq-list b {
+    flex: none;
+    font-weight: 500;
+  }
+  & .iq-list i {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 7px;
+    border-radius: 2px;
+  }
+  & .iq-list em {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    opacity: 0.8;
+  }
+}
+@container pxview (max-width:870px) {
+  .zx-hr .hr-container[data-wk] .iq-breakdowns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

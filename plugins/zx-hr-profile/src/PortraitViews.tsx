@@ -1,3 +1,5 @@
+import { fieldRows, type Metric } from './dimensions'
+import { Trend } from './Trend'
 import { useState, useEffect, type ReactNode } from 'react'
 import { I } from './Charts'
 import { request } from './Scope'
@@ -63,35 +65,12 @@ export function useRoster(x: Data, enabled: boolean) {
 }
 
 export function Timeline({ x }: { x: Data }) {
-  const values = x.days.map((d) => d.hours)
-  if (values.length < 2) return <span>可用记录不足两天</span>
-  const min = Math.min(...values),
-    delta = Math.max(...values) - min
-  const points = values.map((v, i) => [
-    6 + (i * 308) / (values.length - 1),
-    66 - (delta ? (v - min) / delta : 0.5) * 54,
-  ])
-  const path = points.map(([a, b]) => a + ',' + b).join(' ')
   return (
-    <div className="px-line">
-      <svg viewBox="0 0 320 78" role="img" aria-label="日班人均工时">
-        {[14, 39, 64].map((i) => (
-          <path key={i} d={'M6 ' + i + 'h308'} stroke="var(--grid)" strokeDasharray="5 4" />
-        ))}
-        <polygon points={'6,76 ' + path + ' 314,76'} fill="var(--blue)" opacity=".11" />
-        <polyline points={path} stroke="var(--blue)" strokeWidth="2.5" strokeLinejoin="round" fill="none" />
-        {points.map(([a, b], i) => (
-          <circle key={i} cx={a} cy={b} r={3.4} fill="var(--blue)">
-            <title>
-              {x.days[i].date}　{values[i]} 小时
-            </title>
-          </circle>
-        ))}
-      </svg>
-      <div>
-        <span>{x.days[0].date.slice(5)}</span>日班人均工时 · 小时<span>{x.days.at(-1)!.date.slice(5)}</span>
-      </div>
-    </div>
+    <Trend
+      title="日班人均工时"
+      points={x.days.map((d) => ({ label: d.date.slice(5), value: d.hours }))}
+      format={(v) => v.toFixed(2) + ' 小时'}
+    />
   )
 }
 function Units({ x, enter }: { x: Data; enter: Enter }) {
@@ -137,6 +116,46 @@ function Measures({ items }: { items: [string, unknown][] }) {
     </div>
   )
 }
+function Breakdowns({ x, goto }: { x: Data; goto: (t: number) => void }) {
+  const items: [Metric, string, number, string][] = [
+    ['schooling', '学历构成', 1, 'layers'],
+    ['postYears', '现岗年限', 1, 'clock'],
+    ['retirement', '预计退休', 2, 'people'],
+    ['certificates', '资格类别', 3, 'spark'],
+  ]
+  return (
+    <div className="iq-breakdowns">
+      {items.map(([metric, title, tab, icon]) => {
+        const values = fieldRows(x, metric)
+        if (!values.length) return null
+        if (metric !== 'postYears') values.sort((a, b) => b.raw - a.raw)
+        const max = Math.max(1, ...values.map((v) => v.raw))
+        return (
+          <section key={metric}>
+            <button type="button" className="iq-title" aria-label={'查看' + title} onClick={() => goto(tab)}>
+              <I k={icon} />
+              {title}
+              <I k="right" s={14} />
+            </button>
+            <div className="iq-list">
+              {values.map(({ label, raw }, j) => (
+                <div key={label} title={label + ' · ' + raw + ' 人'}>
+                  <span>
+                    <i style={{ background: colors[j % colors.length] }} />
+                    {label}
+                  </span>
+                  <b>{raw} 人</b>
+                  <em style={{ width: (raw * 100) / max + '%', background: colors[j % colors.length] }} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
 export function Dash({
   x,
   enter,
@@ -335,6 +354,7 @@ export function Dash({
           <Timeline x={x} />,
         )}
       </div>
+      <Breakdowns x={x} goto={goto} />
     </>
   )
 }

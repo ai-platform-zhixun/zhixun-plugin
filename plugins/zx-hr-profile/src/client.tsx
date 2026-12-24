@@ -1,3 +1,4 @@
+import density from './insights.css'
 import portrait from './portrait.css'
 import weknora from './weknora.css'
 import report from './report.css'
@@ -38,16 +39,28 @@ export function apply(ctx: Client) {
     const node = document.createElement('style')
     node.dataset.plugin = name
     node.textContent =
-      home + '\n' + views + '\n' + workspace + '\n' + report + '\n' + hours + '\n' + weknora + '\n' + portrait
+      home +
+      '\n' +
+      views +
+      '\n' +
+      workspace +
+      '\n' +
+      report +
+      '\n' +
+      hours +
+      '\n' +
+      weknora +
+      '\n' +
+      portrait +
+      '\n' +
+      density
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')
   ctx.effect(
     () =>
       ctx.slots.inject('main', () =>
-        ctx.slots.register({ name: 'main', key: name }, () => (
-          <Workbench exit={() => ctx.layout.selectPanel(null)} />
-        )),
+        ctx.slots.register({ name: 'main', key: name }, () => <Workbench exit={() => ctx.layout.selectPanel(null)} />),
       ),
     '人力画像主面板',
   )

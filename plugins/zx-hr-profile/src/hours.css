@@ -201,7 +201,7 @@
     padding: 0 3px;
     overflow-wrap: anywhere;
   }
-  & .hw-chat p:first-child {
+  & .hw-chat > p:first-child {
     background: var(--tint);
     border: 1px solid var(--tintBorder);
     padding: 12px 13px;

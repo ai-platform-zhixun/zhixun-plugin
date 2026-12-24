@@ -1,3 +1,4 @@
+import { Trend } from './Trend'
 import { charts, compute, specTitle, validSpec, type Spec, type Exploration } from './explore'
 import { clock, type Data } from './analysis'
 import type { Member } from './portrait'
@@ -60,66 +61,41 @@ function Plot({ r }: { r: Exploration }) {
       </table>
     </div>
   )
-  const pts = values.map((v, i) => [
-    12 + (596 * i) / Math.max(1, values.length - 1),
-    118 - 100 * (hi === lo ? 0.5 : (v - lo) / (hi - lo)),
-  ])
-  const top = rows[values.indexOf(hi)]
+  const intensity = (v: number) =>
+    lo < 0 ? Math.abs(v) / Math.max(Math.abs(lo), Math.abs(hi)) : hi === lo ? 0.45 : (v - lo) / (hi - lo)
   return (
     <>
       {s.chart === 'table' ? (
         detail
       ) : s.chart === 'line' ? (
-        <div className="qx-line">
-          <div>
-            <b>{fmt(hi)}</b>
-            <span>最高 · {top.label}</span>
-          </div>
-          <svg viewBox="0 0 620 132" role="img" aria-label={r.title}>
-            {[18, 68, 118].map((y) => (
-              <path key={y} d={'M12 ' + y + 'H608'} stroke="var(--grid)" strokeDasharray="4 4" />
-            ))}
-            {hi > 0 && lo < 0 && (
-              <path d={'M12 ' + (118 + (100 * lo) / (hi - lo)) + 'H608'} stroke="var(--secondary)" />
-            )}
-            <polyline
-              points={pts.map((v) => v.join(',')).join(' ')}
-              fill="none"
-              stroke="var(--blue)"
-              strokeWidth="2.5"
-            />
-            {pts.map(([cx, cy], i) => (
-              <circle key={i} cx={cx} cy={cy} r={4.5} fill="var(--blue)" stroke="var(--surface)" strokeWidth="2">
-                <title>{hint(rows[i])}</title>
-              </circle>
-            ))}
-          </svg>
-          <div>
-            <span>{rows[0].label}</span>
-            <span>最低 {fmt(lo)}</span>
-            <span>{rows.at(-1)!.label}</span>
-          </div>
-        </div>
+        <Trend title={r.title} points={rows.map((d) => ({ value: d.value, label: d.label }))} format={(v) => fmt(v)} />
       ) : s.chart === 'heat' ? (
-        <div className="qx-heat">
-          {rows.map((d, i) => (
-            <div
-              key={i}
-              title={hint(d)}
-              style={{
-                background:
-                  'color-mix(in srgb,' +
-                  (d.value < 0 ? 'var(--jadeText)' : 'var(--blue)') +
-                  ' ' +
-                  (7 + (28 * Math.abs(d.value)) / Math.max(0.01, Math.abs(lo), Math.abs(hi))) +
-                  '%,var(--surface))',
-              }}
-            >
-              {d.label}
-              <b>{fmt(d.value)}</b>
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="iq-legend">
+            <span>低 {fmt(lo)}</span>
+            <i />
+            <span>高 {fmt(hi)}</span>
+          </div>
+          <div className="qx-heat">
+            {rows.map((d, i) => (
+              <div
+                key={i}
+                title={hint(d)}
+                style={{
+                  background:
+                    'color-mix(in srgb,' +
+                    (d.value < 0 ? 'var(--jadeText)' : 'var(--blue)') +
+                    ' ' +
+                    (7 + intensity(d.value) * 33) +
+                    '%,var(--surface))',
+                }}
+              >
+                {d.label}
+                <b>{fmt(d.value)}</b>
+              </div>
+            ))}
+          </div>
+        </>
       ) : (
         <div className="qx-scroll">
           {rows.map((d, i) => (
@@ -155,6 +131,7 @@ export function QueryView({
   change,
   remove,
   preview,
+  computing,
   onRead,
   selected,
   onFocus,
@@ -165,6 +142,7 @@ export function QueryView({
   change: (spec: Spec) => void
   remove: () => void
   preview: boolean
+  computing?: boolean
   onRead: () => void
   selected: boolean
   onFocus: () => void
@@ -187,43 +165,50 @@ export function QueryView({
       data-query={spec.by}
       data-chart={spec.chart}
       data-preview={preview}
+      data-computing={!!computing}
     >
       <div className="qx-head">
         <I k="graph" s={18} />
         <strong>{result?.title ?? specTitle(spec)}</strong>
-        {result && (
-          <button className="hw-read" aria-label={(preview ? '依据' : '解读') + result.title} onClick={onRead}>
-            <I k="spark" s={16} />
-            {preview ? '依据' : '解读'}
-          </button>
+        {computing ? (
+          <span>已复算</span>
+        ) : (
+          <>
+            {result && (
+              <button className="hw-read" aria-label={(preview ? '依据' : '解读') + result.title} onClick={onRead}>
+                <I k="spark" s={16} />
+                {preview ? '依据' : '解读'}
+              </button>
+            )}
+            {result && (
+              <select
+                aria-label="分析图形"
+                value={spec.chart}
+                onChange={(e) => change({ ...spec, chart: e.target.value as Spec['chart'] })}
+              >
+                {Object.entries(charts)
+                  .filter(([chart]) => validSpec({ ...spec, chart }) && (chart !== 'line' || result.rows.length > 1))
+                  .map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+              </select>
+            )}
+            {result && (
+              <button
+                aria-label="导出分析图"
+                title="导出分析图"
+                onClick={() => article.current && exportNode(article.current, result.title + '-' + x.date)}
+              >
+                <I k="save" s={16} />
+              </button>
+            )}
+            <button aria-label="移除此分析" onClick={remove}>
+              <I k="x" s={17} />
+            </button>
+          </>
         )}
-        {result && (
-          <select
-            aria-label="分析图形"
-            value={spec.chart}
-            onChange={(e) => change({ ...spec, chart: e.target.value as Spec['chart'] })}
-          >
-            {Object.entries(charts)
-              .filter(([chart]) => validSpec({ ...spec, chart }) && (chart !== 'line' || result.rows.length > 1))
-              .map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-          </select>
-        )}
-        {result && (
-          <button
-            aria-label="导出分析图"
-            title="导出分析图"
-            onClick={() => article.current && exportNode(article.current, result.title + '-' + x.date)}
-          >
-            <I k="save" s={16} />
-          </button>
-        )}
-        <button aria-label="移除此分析" onClick={remove}>
-          <I k="x" s={17} />
-        </button>
       </div>
       {result ? (
         <>

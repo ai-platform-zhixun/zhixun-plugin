@@ -1,3 +1,4 @@
+import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields, offered } from './dimensions'
 import { QueryView } from './QueryView'
 import { charts, validSpec, compute, specTitle, type Spec } from './explore'
@@ -199,6 +200,28 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const [failed, setFailed] = useState(false)
   const [applied, applyDone] = useState(false)
   const [seconds, setSeconds] = useState(0)
+  const [liveCopy, streamCopy] = useState<Copy>()
+  const [stage, setStage] = useState('正在查询 WeKnora')
+  const [liveCharts, setLiveCharts] = useState<Spec[]>([])
+  function updateStream(event: Progress) {
+    if (event.kind === 'text') {
+      streamCopy(event)
+      return
+    }
+    if (event.kind === 'chart') {
+      setLiveCharts(event.queries)
+      return
+    }
+    if (event.kind === 'retry') streamCopy(undefined)
+    setStage(
+      {
+        lookup: '正在查询 WeKnora',
+        planning: '正在选择指标和图表',
+        writing: '正在生成解读',
+        retry: '正在重新核对依据',
+      }[event.kind],
+    )
+  }
   useEffect(() => {
     if (!busy) return
     const started = Date.now()
@@ -293,6 +316,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           spec={spec}
           x={x}
           preview={preview}
+          computing={busy && items === liveCharts}
           members={roster.list}
           selected={current === items && pickedQuery === i}
           onFocus={() => {
@@ -406,7 +430,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       const r = await fetch('api/zx-hr-profile/v1', {
         method: 'POST',
         cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: media },
         signal: c.signal,
         body: JSON.stringify({
           op: 'generate',
@@ -419,10 +443,16 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           ...(prior.length ? { prior } : {}),
         }),
       })
-      const v = await r.json()
+      const v =
+        r.ok && r.headers.get('content-type')?.includes(media)
+          ? await readAnswer(r, (event) => {
+              if (!c.signal.aborted) updateStream(event)
+            })
+          : await r.json()
       if (c.signal.aborted) return
-      if (!r.ok) {
+      if (!r.ok || v?.error) {
         const messages: Record<string, string> = {
+          source: 'WeKnora 数据暂不可用，请稍后重试',
           terms: '请明确要分析的画像指标',
           model: '当前模型不可用，请刷新模型目录',
           plan: '模型选择了不可用的图表',
@@ -454,11 +484,18 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         answer(['未能连接画像服务', '请检查客户端连接后重试。'])
       }
     } finally {
-      if (!c.signal.aborted) waiting(false)
+      if (!c.signal.aborted) {
+        waiting(false)
+        streamCopy(undefined)
+        setLiveCharts([])
+      }
     }
   }
   function stop() {
     clearTimeout(autoTimer.current)
+    setStage('正在查询 WeKnora')
+    streamCopy(undefined)
+    setLiveCharts([])
     cancel.current?.abort()
     waiting(false)
     renderResult(undefined)
@@ -1094,7 +1131,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
             onClick={refresh}
           >
             <I k="restore" s={16} />
-            <span>{x.date}</span>
+            <span>WeKnora　{x.date}</span>
           </button>
         </div>
       </header>
@@ -1131,7 +1168,19 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     智询{busy || generated || failed ? ' · ' + selected?.label : ' · 本地统计'}
                     {active ? ' · ' + def.title : area ? ' · ' + area.name : ''}
                   </b>
-                  <strong aria-busy={busy}>{busy ? '正在分析画像 · ' + seconds + ' 秒' : response?.[0]}</strong>
+                  {busy && (
+                    <div className="iq-progress" role="status">
+                      <i />
+                      {stage} · {seconds} 秒
+                    </div>
+                  )}
+                  <strong aria-busy={busy}>{busy ? liveCopy?.title : response?.[0]}</strong>
+                  {busy && liveCopy && (
+                    <div className="iq-stream" data-live-answer="">
+                      {liveCopy.analysis}
+                      {liveCopy.advice && <p>{liveCopy.advice}</p>}
+                    </div>
+                  )}
                   {busy && (
                     <button
                       type="button"
@@ -1153,28 +1202,47 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                       重新生成
                     </button>
                   )}
-                  <p>{generated ? '分析依据和建议已显示在画布中。' : response?.[1]}</p>
+                  {!busy &&
+                    (generated ? (
+                      <div className="iq-answer">
+                        {generated.analysis}
+                        <p>{generated.advice}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            evidenceFor(generated.sources[0])
+                            main.current?.scrollTo(0, 0)
+                          }}
+                        >
+                          WeKnora · 查看依据
+                        </button>
+                      </div>
+                    ) : (
+                      <p>{response?.[1]}</p>
+                    ))}
                   {!busy && <h4>继续追问</h4>}
                 </div>
               ) : (
                 <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : (area?.name ?? currentTab)}</h3>
               )}
-              <div className="hw-suggestions">
-                {chips.map(([t, fn]) => (
-                  <button
-                    key={t}
-                    onClick={
-                      selected &&
-                      (area || active) &&
-                      !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
-                        ? () => void ask(t)
-                        : fn
-                    }
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
+              {!busy && (
+                <div className="hw-suggestions">
+                  {chips.map(([t, fn]) => (
+                    <button
+                      key={t}
+                      onClick={
+                        selected &&
+                        (area || active) &&
+                        !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
+                          ? () => void ask(t)
+                          : fn
+                      }
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <form
               className="ai-input-box"
@@ -1469,7 +1537,18 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   </article>
                 </section>
               )}
-              {!board && (!emp || !home || (generated && selected)) && (
+              {!board && busy && (
+                <div className="iq-running" data-query-stage={stage}>
+                  <div className="iq-progress">
+                    <i />
+                    {stage}
+                  </div>
+                  <span>{liveCopy?.title || q}</span>
+                  <span>{liveCharts.length ? liveCharts.length + ' 张分析图' : 'WeKnora · ' + x.date}</span>
+                </div>
+              )}
+              {!board && busy && liveCharts.length > 0 && drawQueries(liveCharts, true)}
+              {!board && !busy && (!emp || !home || (generated && selected)) && (
                 <section className="hw-ai">
                   {generated && selected ? (
                     <Generated

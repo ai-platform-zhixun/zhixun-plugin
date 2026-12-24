@@ -1,3 +1,4 @@
+import { streamResponse, media, failure } from './stream.ts'
 import { models, generate, validGeneration } from './generation.ts'
 import { requestOK } from './studio.ts'
 import { query } from './bridge.mjs'
@@ -49,21 +50,19 @@ export function apply(ctx: Context) {
         if (validGeneration(body)) {
           if (pending >= 3) return json(null, 429)
           pending++
+          const signal = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(155000)])
+          if (request.headers.get('accept') === media)
+            return streamResponse(
+              (s, send) => generate(ctx, body, s, query, send),
+              signal,
+              () => {
+                pending--
+              },
+            )
           try {
-            const signal = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(155000)])
             return json(await generate(ctx, body, signal, query))
           } catch (e) {
-            const code = e instanceof Error ? e.message : ''
-            return json(
-              {
-                error: ['insufficient', 'scope', 'model', 'numbers', 'terms', 'plan', 'incomplete', 'format'].includes(
-                  code,
-                )
-                  ? code
-                  : 'unavailable',
-              },
-              503,
-            )
+            return json({ error: failure(e) }, 503)
           } finally {
             pending--
           }

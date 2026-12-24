@@ -1,3 +1,4 @@
+import { partialText, type Progress } from './stream.ts'
 import { offered } from './dimensions.ts'
 import { respectRequest, available, compute, expose, validSet, type Spec } from './explore.ts'
 import { readGuide } from './bridge.mjs'
@@ -88,6 +89,7 @@ export async function generate(
   t: Task,
   signal: AbortSignal,
   query: (r: Record<string, unknown>, s: AbortSignal) => Promise<unknown>,
+  send?: (event: Progress) => void,
 ): Promise<Result> {
   signal.throwIfAborted()
   if (!validGeneration(t)) throw Error('request')
@@ -106,7 +108,8 @@ export async function generate(
     当前卡片: focus,
     用户意图按原顺序: terms,
   }
-  async function call(system: string, input: object) {
+  async function call(system: string, input: object, known?: Set<number>) {
+    let previous = ''
     signal.throwIfAborted()
     let raw = '',
       done = false
@@ -128,6 +131,14 @@ export async function generate(
         raw += part.block.text ?? ''
       if (part.type === 'finish') done = part.reason?.kind === 'stop'
       if (raw.length > 9000) throw Error('length')
+      if (known && send && part.type === 'text-delta') {
+        const copy = partialText(raw, known)
+        const next = JSON.stringify(copy)
+        if (previous !== next && (copy.title || copy.analysis || copy.advice)) {
+          previous = next
+          send({ kind: 'text', ...copy })
+        }
+      }
     }
     signal.throwIfAborted()
     if (!done) throw Error('incomplete')
@@ -137,7 +148,11 @@ export async function generate(
       throw Error('format')
     }
   }
-  const x = (await query(scope, signal)) as Data & { edition: string }
+  send?.({ kind: 'lookup' })
+  const x = (await query(scope, signal).catch((e) => {
+    signal.throwIfAborted()
+    throw Error('source')
+  })) as Data & { edition: string }
   if (
     x.edition !== 'simulation' ||
     x.version !== 'P1-20261219.1' ||
@@ -228,6 +243,59 @@ export async function generate(
   async function planQuery() {
     if (reuse) return { queries: t.prior }
     if (direct) return { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
+    if (
+      timeOnly &&
+      /折线图|条形图|柱状图|热力图|表格|均值之差|中位数之差|前一个记录日/.test(t.question) &&
+      !/饱和|排班|任务|建议|解释原因/.test(t.question)
+    ) {
+      const by = /按星期|星期几/.test(t.question)
+        ? 'weekday'
+        : /按日|逐日|每日|前一个记录日/.test(t.question)
+          ? 'day'
+          : undefined
+      const calc =
+        /中位数/.test(t.question) && /差|偏离/.test(t.question)
+          ? 'medianGap'
+          : /均值/.test(t.question) && /差|偏离/.test(t.question)
+            ? 'meanGap'
+            : /增量|较前一|较上一|增加最多/.test(t.question)
+              ? 'delta'
+              : undefined
+      const allowedSeries = options.filter(
+        (o) =>
+          (!by || o.by === by) &&
+          (!/工时/.test(t.question) || /上班|下班|打卡人数/.test(t.question) || o.metric === 'hours'),
+      )
+      if (!allowedSeries.length) throw Error('insufficient')
+      const guide =
+        '只返回 JSON 对象 {"queries":[{"by":"day","metric":"hours","calc":"value","order":"natural","limit":0,"chart":"bar"}]}。每个查询仅有六项，每项都必填。只用可用组合中的 by 和 metric。day 逐日，weekday 按星期，member 成员，peer 组织。hours 工时，start 上班，end 下班，n 记录人数。上下班两个指标分别生成。calc 用 value 原值，meanGap 与均值之差，medianGap 与中位数之差，delta 较前一记录日变化。order 取 natural、desc 或 asc。limit是整数，默认0。chart 取 line、bar、heat 或 table。折线必须 natural。'
+      for (const hint of ['', '上次没有通过校验。遵守指定分组、计算方式和实际可用组合。']) {
+        const p = await call(guide + hint, {
+          ...intent,
+          当前卡片: undefined,
+          可用组合: allowedSeries,
+          指定分组: by,
+          指定计算: calc,
+          上图: t.prior,
+        })
+        const values: Spec[] | undefined = p?.queries
+        if (!values || !validSet(values, kind === 'person') || !values.length || values.length > 3 || p.cards?.length)
+          continue
+        if (
+          !values.every(
+            (q) => (!calc || calc === q.calc) && allowedSeries.some((o) => o.metric === q.metric && o.by === q.by),
+          )
+        )
+          continue
+        try {
+          respectRequest(t.question, values)
+          return p
+        } catch {
+          continue
+        }
+      }
+      throw Error('plan')
+    }
     if (!explicit) return call(planner, planInput)
     for (const addition of ['', '上次查询未通过校验，仅从给出的指标表选键。没有可用组合则返回空数组。']) {
       const p = await call(planner + addition, planInput)
@@ -238,6 +306,7 @@ export async function generate(
     }
     throw Error('plan')
   }
+  if (!reuse && !direct) send?.({ kind: 'planning' })
   const plan = await planQuery()
   let queries: Spec[] | undefined = plan?.queries
   if (
@@ -298,8 +367,15 @@ export async function generate(
     '。' +
     guard +
     (queries ? '分享比例的分母为全部在册。匿名分组只能引用顺序与统计数，不能猜测分类。对比不同单位时分别陈述。' : '')
+  if (queries?.length && !reuse) send?.({ kind: 'chart', queries })
+  const checkedNumbers = new Set(numbers(JSON.stringify(facts)))
   const summarize = async (correction: string) => {
-    const draft = await call(prompt + correction, { ...intent, ...facts })
+    send?.({ kind: correction ? 'retry' : 'writing' })
+    const draft = await call(
+      prompt + correction + '请依次先写title、analysis、advice三个字符串，再写来源和其余字段。',
+      { ...intent, ...facts },
+      checkedNumbers,
+    )
     const values = [draft?.title, draft?.analysis, draft?.advice]
     const sources: Key[] = draft?.sources
     if (

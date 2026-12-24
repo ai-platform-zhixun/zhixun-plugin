@@ -266,10 +266,26 @@ try {
           await waitForResult()
           await capture('Desktop-工时自动解读')
           const input=screen.getByRole('textbox',{name:'输入画像问题'})
+          await input.evaluate(input=>{
+            const root=input.closest('.hr-container')
+            const trace={sizes:[],chart:false,lookup:false}
+            const observer=new MutationObserver(()=>{
+              if(root.querySelector('[data-query-stage*="WeKnora"]'))trace.lookup=true
+              if(root.querySelector('.qx-view[data-computing=true]'))trace.chart=true
+              const size=root.querySelector('[data-live-answer]')?.textContent?.length
+              if(size&&size!==trace.sizes.at(-1))trace.sizes.push(size)
+            })
+            observer.observe(root,{childList:true,subtree:true,characterData:true})
+            window.profileTrace={observer,trace}
+          })
           await input.fill('每日工时较前一个记录日增加最多的前3天，用条形图展示')
           await input.press('Enter')
           await input.evaluate(e=>{if(e.value)throw Error('question not submitted')})
           await waitForResult()
+          const trace=await input.evaluate(()=>{const {trace,observer}=window.profileTrace;observer.disconnect();delete window.profileTrace;return trace})
+          console.log('Desktop query trace',JSON.stringify(trace))
+          assert.ok(trace.lookup && trace.chart && trace.sizes.length>=2,'Expected WeKnora, computed chart and incremental answer')
+          console.log('PASS integrated WeKnora streaming answer')
           const query=screen.locator('.qx-view[data-query=day]').first()
           await query.waitFor({timeout:6000})
           const daily=await screen.locator('.wk-log tbody tr').evaluateAll(rows=>rows.map(row=>Number(row.cells[2].textContent)))

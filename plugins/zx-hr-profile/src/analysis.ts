@@ -21,7 +21,7 @@ export type Grid = { name: string; cols: string[]; rows: V[][]; unit: string }
 export const fmt = (n: V | undefined, u = '') => (n == null ? '—' : n + u)
 export const clock = (n: number | null) =>
   n == null ? '—' : String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
-export const identityFields='姓名 工号 单位 部门 登记岗位 职级 周岁 最高学历 最高学位'
+export const identityFields = '姓名 工号 单位 部门 登记岗位 职级 周岁 最高学历 最高学位'
 export function sheet(x: Data, id: Key): Grid[] {
   const grids: Grid[] = []
   const add = (name: string, cols: string[], rows: V[][], unit = '') => grids.push({ name, cols, rows, unit })
@@ -56,11 +56,7 @@ export function sheet(x: Data, id: Key): Grid[] {
         entries(b, identityFields, '主档')
         break
       case 'service':
-        pairs(
-          '整月',
-          { 司龄: read(b, '司龄整月'), 现岗: read(b, '现岗整月'), 现职级: read(b, '现职级整月') },
-          ' 个月',
-        )
+        pairs('整月', { 司龄: read(b, '司龄整月'), 现岗: read(b, '现岗整月'), 现职级: read(b, '现职级整月') }, ' 个月')
         entries(b, '参加工作日期 加入公司日期', '日期')
         break
       case 'school':
@@ -157,6 +153,12 @@ export function sheet(x: Data, id: Key): Grid[] {
       case 'coverage':
         pairs('人数', { 有资格登记: x.qualified, 同时有360测评: read(a, '资格与360交集') })
         detail(a, '资格类别', '类型 人数 记录数')
+        for (const row of grids[1].rows) {
+          const group = row[0]
+          if (group === 'OCCUPATION') row[0] = '职业资格'
+          if (group === 'OTHER_CERT') row[0] = '其他证书'
+          if (group === 'LANGUAGE') row[0] = '语言类'
+        }
         break
       case 'reviews':
         add(
@@ -355,10 +357,7 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
   }
   if (id === 'duty' && (i === 2 || i === 3)) return answerFor(x, i === 2 ? 'start' : 'end', q)
   if (id === 'reviews' && i)
-    return [
-      '考核登记 ' + g.rows.length + ' 组，按年度和等级列示',
-      show(first) + '。同年不同等级不合并为最终结论。',
-    ]
+    return ['考核登记 ' + g.rows.length + ' 组，按年度和等级列示', show(first) + '。同年不同等级不合并为最终结论。']
   if (id === 'coverage' && i)
     return ['登记资格共 ' + g.rows.length + ' 类' + (top ? '，' + top[0] + ' ' + top[1] + ' 人' : ''), d.basis]
   if (id === 'grades') {
@@ -403,10 +402,8 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
       id === 'duty' ? (/下班/.test(q) ? 'end' : /上班/.test(q) ? 'start' : 'hours') : (id as 'hours'),
       q,
     )
-  if (!i && (id === 'education' || id === 'ages' || id === 'status' || id === 'outputs'))
-    return answerFor(x, id, q)
-  if (id === 'identity')
-    return [[b!.姓名, b!.单位, b!.部门, b!.登记岗位, b!.职级].filter(Boolean).join(' · '), d.basis]
+  if (!i && (id === 'education' || id === 'ages' || id === 'status' || id === 'outputs')) return answerFor(x, id, q)
+  if (id === 'identity') return [[b!.姓名, b!.单位, b!.部门, b!.登记岗位, b!.职级].filter(Boolean).join(' · '), d.basis]
   if (id === 'service' && !i && b!.司龄整月 != null && b!.现岗整月 != null)
     return ['司龄与现岗相差 ' + Math.abs(Number(b!.司龄整月) - Number(b!.现岗整月)) + ' 个月', d.basis]
   if (id === 'history')
