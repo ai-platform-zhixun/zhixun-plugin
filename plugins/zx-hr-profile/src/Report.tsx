@@ -478,8 +478,16 @@ function Evidence({ dim, focus }: { dim: Dimension; focus?: Focus['visual'] }) {
   }
 }
 
-type ReportProps = { kind: Kind; view: View; board: boolean; focus?: Focus; show: (view: View) => void }
-export function Report({ kind, view, board, focus, show }: ReportProps) {
+type ReportProps = {
+  reading?: Dimension | null
+  onReading: (dim: Dimension | null) => void
+  kind: Kind
+  view: View
+  board: boolean
+  focus?: Focus
+  show: (view: View) => void
+}
+export function Report({ kind, view, board, focus, show, reading, onReading }: ReportProps) {
   const overview = view === '概览'
   const full = view === '全部信息'
   const sections = dimensions[kind]
@@ -487,7 +495,7 @@ export function Report({ kind, view, board, focus, show }: ReportProps) {
     <article className="hr-body" data-overview={board} aria-live="polite" key={view + String(board)}>
       {!board && (overview || full) && <Insight label="AI 总述" lines={summary(view, kind)} />}
       {overview ? (
-        <Overview kind={kind} show={show} icons={icons} />
+        <Overview kind={kind} show={show} icons={icons} opened={reading ?? null} setOpened={onReading} />
       ) : (
         (full ? sections : [view]).map((dim) => (
           <section key={dim} className="hr-section" aria-label={dim}>

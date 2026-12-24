@@ -21,6 +21,7 @@ import {
   status,
   type Kind,
   type View,
+  type Dimension,
 } from './model'
 function ProfileBackdrop() {
   return (
@@ -176,7 +177,45 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
     </section>
   )
 }
-function Assistant({
+function LinkedReading({ dim, kind, show }: { dim: Dimension; kind: Kind; show: (dim: Dimension) => void }) {
+  const [headline, detail] = summary(dim, kind)
+  const [cursor, advance] = useState(0)
+  const complete = cursor >= detail.length
+  // Reveal the local result. Skip animation for reduced motion and cancel on navigation.
+  useEffect(() => {
+    if (complete) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      advance(detail.length)
+      return
+    }
+    const start = performance.now()
+    let frame: number
+    function reveal(now: number) {
+      const next = Math.min(detail.length, Math.ceil(Math.max(0, now - start) / 28))
+      advance(next)
+      if (next < detail.length) frame = requestAnimationFrame(reveal)
+    }
+    frame = requestAnimationFrame(reveal)
+    return () => cancelAnimationFrame(frame)
+  }, [complete, detail])
+  return (
+    <section className="hr-linked" aria-label={dim + '解读'} aria-busy={!complete}>
+      <div>
+        <I k="sparkle" s={19} />
+        {dim}解读{!complete && <button onClick={() => advance(detail.length)}>全部显示</button>}
+      </div>
+      <strong>{headline}</strong>
+      <p>{detail.slice(0, cursor)}</p>
+      <button onClick={() => show(dim)}>
+        查看{dim}
+        <I k="right" s={15} />
+      </button>
+    </section>
+  )
+}
+export function Assistant({
+  reading,
+  clearReading,
   kind,
   view,
   board,
@@ -189,6 +228,8 @@ function Assistant({
   board: boolean
   open: boolean
   hide: () => void
+  reading: Dimension | null
+  clearReading: () => void
   show: (view: View, focus?: Focus) => void
 }) {
   const [draft, edit] = useState('')
@@ -198,12 +239,20 @@ function Assistant({
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const chat = history.current
-    if (chat) chat.scrollTop = turns.length ? chat.scrollHeight : 0
-  }, [turns, view, board, open])
+    if (chat)
+      chat.scrollTop = reading
+        ? (chat.querySelector<HTMLElement>('.hr-linked')?.offsetTop ?? 0)
+        : turns.length
+          ? chat.scrollHeight
+          : 0
+  }, [turns, view, board, open, reading])
   if (board) return null
-  const overview = view === '全部信息' || view === '概览'
+  const subject = reading ?? view
+  const overview = subject === '全部信息' || subject === '概览'
   const last = turns[turns.length - 1]
-  const questions = questionsFor(kind, view).filter(({ question }) => overview || question !== last?.question)
+  const questions = questionsFor(kind, subject).filter(
+    ({ question }) => reading || overview || question !== last?.question,
+  )
   function ask(item: ProfileQuestion) {
     setTurns((items) => [...items, item])
     warn('')
@@ -232,6 +281,7 @@ function Assistant({
             aria-label="新建对话"
             title="新建对话"
             onClick={() => {
+              clearReading()
               setTurns([])
               warn('')
               edit('')
@@ -247,16 +297,18 @@ function Assistant({
       </div>
       <div className="hr-chat" ref={history}>
         {turns.length === 0 ? (
-          <div className="ai-chat-empty">
-            <div className="ai-chat-empty-title">
-              {overview ? '让 AI 帮你读懂' + kind + '画像' : '让 AI 帮你分析' + view}
-            </div>
-            {overview && (
-              <div className="ai-chat-empty-body">
-                {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
+          reading ? null : (
+            <div className="ai-chat-empty">
+              <div className="ai-chat-empty-title">
+                {overview ? '让 AI 帮你读懂' + kind + '画像' : '让 AI 帮你分析' + view}
               </div>
-            )}
-          </div>
+              {overview && (
+                <div className="ai-chat-empty-body">
+                  {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
+                </div>
+              )}
+            </div>
+          )
         ) : (
           <div role="log">
             {turns.map(({ question, view: target, focus }, index) => {
@@ -275,7 +327,8 @@ function Assistant({
             })}
           </div>
         )}
-        <div className="ai-starter-list" role="group" aria-label={view + '常用问题'}>
+        {reading && <LinkedReading key={reading} dim={reading} kind={kind} show={show} />}
+        <div className="ai-starter-list" role="group" aria-label={subject + '常用问题'}>
           {questions.map((item) => (
             <button className="ai-starter" key={item.question} onClick={() => ask(item)}>
               {item.question}
@@ -295,7 +348,7 @@ function Assistant({
           ref={input}
           aria-label="输入画像问题"
           rows={2}
-          placeholder={overview ? '输入你想了解的' + kind + '画像问题' : '询问' + view + '相关问题'}
+          placeholder={overview ? '输入你想了解的' + kind + '画像问题' : '询问' + subject + '相关问题'}
           maxLength={240}
           value={draft}
           onChange={(e) => {
@@ -329,6 +382,11 @@ type PortraitProps = {
 export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   const [{ view, focus }, select] = useState<{ view: View; focus?: Focus }>({ view: '概览' })
   const [rail, toggle] = useState(true)
+  const [reading, setReading] = useState<Dimension | null>(null)
+  function read(dim: Dimension | null) {
+    setReading(dim)
+    if (dim) toggle(true)
+  }
 
   const emp = kind === '员工'
   const ai = !board
@@ -343,10 +401,12 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   useEffect(closeOverlay, [])
   function show(next: View, tool?: Focus) {
     closeOverlay()
+    setReading(null)
     select({ view: next, focus: tool })
     if (canvas.current) canvas.current.scrollTop = 0
   }
   function switchBoard() {
+    setReading(null)
     setBoard(!board)
     if (canvas.current) canvas.current.scrollTop = 0
   }
@@ -399,7 +459,16 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
         )}
       </header>
       <div className="hr-stage">
-        <Assistant kind={kind} view={view} board={board} open={rail} hide={() => toggle(false)} show={show} />
+        <Assistant
+          reading={reading}
+          clearReading={() => setReading(null)}
+          kind={kind}
+          view={view}
+          board={board}
+          open={rail}
+          hide={() => toggle(false)}
+          show={show}
+        />
         <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
           {(ai || emp) && <Identity emp={emp} board={board} />}
           <div className="hr-canvas">
@@ -417,7 +486,15 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
                 ))}
               </nav>
             )}
-            <Report kind={kind} view={selected} board={board} focus={ai ? focus : undefined} show={show} />
+            <Report
+              reading={reading}
+              onReading={read}
+              kind={kind}
+              view={selected}
+              board={board}
+              focus={ai ? focus : undefined}
+              show={show}
+            />
           </div>
         </main>
       </div>

@@ -148,6 +148,21 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
   const module = { exports: {} }
   runInNewContext(code, { module, require: createRequire(import.meta.url) })
   for (const kind of Object.keys(dimensions)) {
+    for (const dim of dimensions[kind]) {
+      const reading = renderToStaticMarkup(
+        createElement(module.exports.Assistant, {
+          kind,
+          view: '概览',
+          reading: dim,
+          open: true,
+          board: false,
+        }),
+      )
+      assert.ok(reading.includes(dim + '解读'), dim)
+      assert.ok(reading.includes('全部显示'))
+      assert.ok(reading.includes(dim + '常用问题'))
+      assert.ok(!reading.includes('hr-turn'))
+    }
     for (const board of [false, true]) {
       const html = renderToStaticMarkup(createElement(module.exports.Portrait, { kind, board }))
       const tabs = html.match(/<div class="ribbon-tabs">([^]*?)<\/div>/)?.[1]

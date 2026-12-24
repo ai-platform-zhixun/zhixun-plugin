@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef } from 'react'
 import { daily, stats } from './attendance'
 import { I, Distribution } from './Charts'
 import {
@@ -235,12 +235,15 @@ export function Overview({
   kind,
   show,
   icons,
+  opened,
+  setOpened,
 }: {
   kind: Kind
   show: (dim: Dimension) => void
   icons: Record<Dimension, string>
+  opened: Dimension | null
+  setOpened: (dim: Dimension | null) => void
 }) {
-  const [opened, setOpened] = useState<Dimension | null>(null)
   const group = useId()
   return (
     <div className="hr-overview">
