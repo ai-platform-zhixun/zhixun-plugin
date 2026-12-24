@@ -146,7 +146,7 @@ export function Ring({ items, title }: { items: Row[]; title: string }) {
     </Box>
   )
 }
-export function Plot({ emp, count }: { emp: boolean; count: number }) {
+export function Plot({ emp, count, children }: { emp: boolean; count: number; children: ReactNode }) {
   const a = (emp ? mine : delivery).slice(-count),
     b = (emp ? weekly : ops).slice(-count),
     hi = emp ? 44 : 48,
@@ -256,6 +256,7 @@ export function Plot({ emp, count }: { emp: boolean; count: number }) {
         {count === 8 && <span>前四周</span>}
         <span>近四周</span>
       </div>
+      {children}
     </Box>
   )
 }

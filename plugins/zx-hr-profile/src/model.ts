@@ -131,3 +131,190 @@ export const employmentDates = [
 ] as const
 
 export const employeeDetails = [positionTrack, ...education, ...employmentDates] as const
+
+// Each focused analysis points to the record or chart that supports its summary.
+export type Focus = {
+  visual:
+    | 'team'
+    | 'changes'
+    | 'positions'
+    | 'attendance'
+    | 'experience'
+    | 'backup'
+    | 'info'
+    | 'career'
+    | 'evidence'
+    | 'outcomes'
+    | 'trend'
+    | 'comparison'
+  title: string
+  detail: string
+}
+export type ProfileTool = { name: string; icon: string; view: View; focus?: Focus }
+function analysis(name: string, icon: string, visual: Focus['visual'], title: string, detail: string) {
+  return { name, icon, focus: { visual, title, detail } }
+}
+const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
+  组织结构: [
+    analysis(
+      'AI 团队对比',
+      'tree',
+      'team',
+      '运行组比交付组多 2 人',
+      '运行组 13 人，占 54.2%。交付组 11 人，占 45.8%。',
+    ),
+    analysis(
+      'AI 变动梳理',
+      'trend',
+      'changes',
+      '本年新入职 3 人，轮岗调入 2 人',
+      '另有 1 人职级晋升。晋升属于职级变化，不能计入新增人数。',
+    ),
+  ],
+  人员配置: [
+    analysis(
+      'AI 岗位分布',
+      'people',
+      'positions',
+      '技术支持岗位占比最高，为 37.5%',
+      '技术支持 9 人，业务分析 8 人，运行保障 7 人。人数最多和最少的岗位相差 2 人。',
+    ),
+    analysis(
+      'AI 在岗分析',
+      'user',
+      'attendance',
+      '当前在岗率为 87.5%',
+      '24 名在册员工中有 21 人在岗，另外 2 人出差、1 人休假。',
+    ),
+  ],
+  组织能力: [
+    analysis(
+      'AI 经验分布',
+      'layers',
+      'experience',
+      '接口联调有 5 人具备经验',
+      '验收核对、运行值班、应急切换分别有 4 人、3 人、1 人具备经验。同一人可能参与多项工作。',
+    ),
+    analysis(
+      'AI 备份核查',
+      'sparkle',
+      'backup',
+      '应急切换只有 1 人有记录',
+      '建议先核实替补人员的演练记录。现有记录无法确认是否已安排替补。',
+    ),
+  ],
+  工时投入: [
+    analysis(
+      'AI 趋势',
+      'trend',
+      'trend',
+      '交付组周工时在 11 月 30 日当周达到峰值',
+      '交付组当周人均 46.6 小时，随后两周回落至 44.4 小时。运行组近四周稳定在 40 小时。',
+    ),
+    analysis(
+      'AI 对比',
+      'compare',
+      'comparison',
+      '交付组比运行组每周人均多 4.4 小时',
+      '近四周交付组人均周工时为 44.4 小时，运行组为 40 小时。比较范围为连续八周记录完整的 22 人。',
+    ),
+  ],
+  基本信息: [
+    analysis(
+      'AI 任职梳理',
+      'work',
+      'career',
+      '2024 年 9 月正式转入交付组',
+      '林澈此前在业务部任职，2024 年 3 月借调运营支持部，2025 年 6 月晋升专业四级。',
+    ),
+    analysis(
+      'AI 教育背景',
+      'degree',
+      'info',
+      '最高学历为硕士，专业为信息管理',
+      '目前在运营支持部交付组任业务分析师，属于专业技术序列。',
+    ),
+  ],
+  关键历练: [
+    analysis(
+      'AI 岗位变化',
+      'trend',
+      'career',
+      '从业务部转入运营支持部',
+      '2024 年 3 月借调，9 月正式转入交付组，工作内容从需求核对扩展到联调和验收。',
+    ),
+    analysis(
+      'AI 项目经历',
+      'work',
+      'outcomes',
+      '今年牵头两项上线工作',
+      '3 月负责结算改造的接口联调，6 月负责对账升级的验收核对。',
+    ),
+  ],
+  能力素质: [
+    analysis(
+      'AI 项目依据',
+      'report',
+      'evidence',
+      '联调与验收有 6 份相关材料',
+      '结算接口联调记录 4 份，对账升级验收报告 2 份。材料数量用于核对经历。',
+    ),
+    analysis(
+      'AI 能力应用',
+      'layers',
+      'outcomes',
+      '联调和验收分别用于两项上线工作',
+      '结算改造涉及接口联调，对账升级涉及验收核对。可结合项目交付情况进一步核实。',
+    ),
+  ],
+  成就信息: [
+    analysis(
+      'AI 成果梳理',
+      'report',
+      'outcomes',
+      '今年牵头 2 项工作，参与 4 项',
+      '两项牵头工作分别在 3 月和 6 月上线，涉及结算改造与对账升级。',
+    ),
+    analysis(
+      'AI 奖项回顾',
+      'medal',
+      'outcomes',
+      '近三年获得 2 项个人奖、1 项团队奖',
+      '2024 和 2025 年获得服务保障奖，2026 年随团队获得优秀项目奖。',
+    ),
+  ],
+  工作投入: [
+    analysis(
+      'AI 趋势',
+      'trend',
+      'trend',
+      '最近一周回落至 39 小时',
+      '近四周依次为 40、43、42、39 小时。最近一周比前一周减少 3 小时。',
+    ),
+    analysis(
+      'AI 对比',
+      'compare',
+      'comparison',
+      '个人周工时比部门均值少 1 小时',
+      '近四周个人平均每周工作 41 小时，部门为 42 小时。前四周两者均为 40 小时。',
+    ),
+  ],
+}
+export function toolsFor(kind: Kind, view: View): ProfileTool[] {
+  const summaryTool = { name: 'AI 总结', icon: 'report', view }
+  if (view !== '全部信息') return [summaryTool, ...actions[view].map((tool) => ({ ...tool, view }))]
+  const hours: Dimension = kind === '员工' ? '工作投入' : '工时投入'
+  const links: ProfileTool[] =
+    kind === '员工'
+      ? [
+          { name: 'AI 历练梳理', icon: 'work', view: '关键历练' },
+          { name: 'AI 成果盘点', icon: 'medal', view: '成就信息' },
+          { name: 'AI 能力分析', icon: 'sparkle', view: '能力素质' },
+        ]
+      : [
+          { name: 'AI 结构分析', icon: 'tree', view: '组织结构' },
+          { name: 'AI 人员盘点', icon: 'people', view: '人员配置' },
+          { name: 'AI 能力分析', icon: 'sparkle', view: '组织能力' },
+        ]
+  return [summaryTool, ...actions[hours].map((tool) => ({ ...tool, view: hours })), ...links]
+}

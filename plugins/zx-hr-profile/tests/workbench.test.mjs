@@ -155,8 +155,16 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
   for (const kind of Object.keys(dimensions)) {
     for (const board of [false, true]) {
       const html = renderToStaticMarkup(createElement(module.exports.Portrait, { kind, board }))
-      assert.ok(html.indexOf('员工画像') < html.indexOf('组织画像'))
-      for (const label of [...dimensions[kind], '传统看板']) assert.ok(html.includes(label))
+      const tabs = html.match(/<div class="ribbon-tabs">([^]*?)<\/div>/)?.[1]
+      assert.ok(tabs)
+      assert.match(tabs, /传统看板/)
+      assert.doesNotMatch(tabs, /员工画像|组织画像|全部信息|hr-dimensions|hr-period/)
+      if (board) assert.doesNotMatch(html, /hr-dimensions/)
+      else {
+        const nav = html.match(/class="hr-canvas"><nav class="hr-dimensions"([^]*?)<\/nav>/)?.[1]
+        assert.ok(nav)
+        for (const label of ['全部信息', ...dimensions[kind]]) assert.ok(nav.includes(label))
+      }
       assert.match(html, /data-visual/)
       const identity = html.match(/<section class="identity"[^]*?<\/section>/)?.[0]
       if (kind === '员工' || !board) {
@@ -176,5 +184,23 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
         if (kind === '员工') assert.match(html, /直属上级/)
       }
     }
+  }
+})
+
+test('each dimension offers its own analysis and supporting visual', async () => {
+  const { toolsFor } = await import('../src/model.ts')
+  for (const [kind, sections] of Object.entries(dimensions)) {
+    const groups = new Set()
+    for (const dimension of sections) {
+      const tools = toolsFor(kind, dimension)
+      assert.equal(tools[0].name, 'AI 总结')
+      assert.ok(tools.length >= 3)
+      groups.add(tools.map((t) => t.name).join('/'))
+      for (const tool of tools.slice(1)) {
+        assert.equal(tool.view, dimension)
+        assert.ok(tool.focus?.visual && tool.focus.title && tool.focus.detail)
+      }
+    }
+    assert.equal(groups.size, sections.length)
   }
 })
