@@ -145,3 +145,43 @@ test('reject different edition, changed scope and missing measurements before ge
     assert.equal(calls.length, 0)
   }
 })
+
+test('employee overview checks each generated observation against its selected source', async () => {
+  const scope = { employee: 'X-PRIVATE' }
+  const staff = {
+    ...(await query()),
+    person: {
+      基本信息: { 工号: scope.employee },
+      关键历练: { 任职详情: [{ 岗位: '某内部岗位', 开始: '2019-01-01', 任职类型: '主要任职' }] },
+      成就信息: { 任务登记: [{ 任务名称: '保密材料', 状态: '已完成' }] },
+      能力素质: {},
+    },
+  }
+  const calls = []
+  const data = {
+    title: '任职与任务',
+    analysis: '跨阶段观察',
+    advice: '核实具体分工',
+    sources: ['experience', 'results'],
+    strength: { text: '有已完成任务登记', id: 'results' },
+    development: { text: '岗位要求如何变化？', id: 'experience' },
+  }
+  const run = (value) =>
+    generate(
+      host(calls, [value]),
+      {
+        ...task,
+        scope,
+        tab: 0,
+        question: '生成员工画像',
+        focus: ['service', 'experience', 'cert', 'results', 'grades'],
+      },
+      new AbortController().signal,
+      async () => staff,
+    )
+  const r = await run(data)
+  assert.deepEqual(r.strength, data.strength)
+  assert.doesNotMatch(JSON.stringify(calls), /X-PRIVATE|保密材料|某内部岗位/)
+  await assert.rejects(run({ ...data, development: { text: '需要核实', id: 'duty' } }), /format/)
+  await assert.rejects(run({ ...data, strength: { text: '登记 89765 次', id: 'results' } }), /numbers/)
+})

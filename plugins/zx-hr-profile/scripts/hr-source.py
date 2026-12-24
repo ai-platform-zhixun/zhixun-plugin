@@ -15,7 +15,7 @@ def call(method,params,idx=1):
     raw=res.read(2097152)
     c.close()
     if idx:return json.loads(raw)["result"]
-info=call("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"zx-hr-profile","version":"0.1.16"}})
+info=call("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"zx-hr-profile","version":"0.1.17"}})
 if info["serverInfo"]["name"]!="hr-stats": raise ValueError("service")
 call("notifications/initialized",{},None)
 def data(topic,name="hr_portrait",**args):
@@ -79,6 +79,41 @@ def person(cur):
         records.update(individual(cur,s,d))
     if records["基本信息"]["工号"]!=code:raise ValueError("employee")
     records["基本信息"].update(单位=s["unit"],部门=s["dept"])
+    career=records["关键历练"]
+    career["任职详情"]=select(cur,'''SELECT CASE scope WHEN 'PRE_ENTRY' THEN '入职前'
+      WHEN 'EXTERNAL_SECONDMENT' THEN '外派' ELSE assignment END AS 任职类型,
+      employer AS 单位,department AS 部门,post AS 岗位,starts AS 开始,
+      least(ends,%s) AS 计至,change_type AS 变动
+      FROM profile_v1.history WHERE emp=%s AND (starts IS NULL OR starts<=%s)
+      ORDER BY starts DESC NULLS LAST,ends DESC,post''',(ASOF,code,ASOF))
+    result=records["成就信息"]
+    result["奖惩明细"]=select(cur,'''SELECT "发生日期" AS 日期,"记录类型" AS 类型,
+      "撤销标记" AS 撤销,"记录名称" AS 名称,"记录等级" AS 等级
+      FROM hr.t12 WHERE "工号"=%s AND ("发生日期" IS NULL OR "发生日期"<=%s)
+      ORDER BY 1 DESC NULLS LAST,row_no''',(code,ASOF))
+    result["年度材料"]=select(cur,'''SELECT extract(year FROM document_date)::int AS 年度,
+      count(DISTINCT doc) filter(where origin='E9') AS 签报,
+      count(DISTINCT doc) filter(where origin='MKPAAS') AS 研究文稿
+      FROM profile_v1.documents WHERE emp=%s AND document_date<=%s GROUP BY 1 ORDER BY 1 DESC''',(code,ASOF))
+    records["能力素质"]["测评指标"]=select(cur,'''SELECT period_start AS 起始,period_end AS 截至,
+      dimension AS 分项,indicator AS 指标,round(avg(score)::numeric,2) AS 均分,count(score) AS 条数
+      FROM profile_v1.assessment WHERE emp=%s AND kind='360测评' AND score IS NOT NULL
+      AND (assessment_date IS NULL OR assessment_date<=%s) GROUP BY 1,2,3,4
+      ORDER BY 1 DESC NULLS LAST,2 DESC NULLS LAST,3,4''',(code,ASOF))
+    if s["unit"] and s["dept"]:
+        team=select(cur,'''SELECT count(*) AS 在册,count(*) filter(where work_status='在岗') AS 在岗,
+          count(*) filter(where joined_company BETWEEN date '2026-01-01' AND %s) AS 年内入司
+          FROM profile_v1.display_facts WHERE active AND unit=%s AND dept=%s''',(ASOF,s["unit"],s["dept"]))[0]
+        for label,column in [('年龄','band'),('司龄','tenure_band'),('职级','grade')]:
+            team[label]=select(cur,'SELECT '+column+''' AS 名称,count(*) AS 人数 FROM profile_v1.display_facts
+              WHERE active AND unit=%s AND dept=%s GROUP BY 1 ORDER BY 2 DESC,1''',(s["unit"],s["dept"]))
+        records["所在团队"]=team
+    result["同名事项"]=select(cur,'''SELECT m.task_name AS 事项,f.unit AS 单位,f.dept AS 部门
+      FROM profile_v1.sim_tasks m JOIN profile_v1.sim_tasks a USING(task_name)
+      JOIN profile_v1.display_facts f ON f.emp=a.emp AND f.active
+      WHERE m.emp=%s AND a.emp<>m.emp AND m.assigned_date<=%s AND a.assigned_date<=%s
+      AND f.dept IS NOT NULL AND (f.unit,f.dept) IS DISTINCT FROM (%s,%s)
+      GROUP BY 1,2,3 ORDER BY 1,2,3''',(code,ASOF.isoformat(),ASOF.isoformat(),s["unit"],s["dept"]))
     out.update(person=records,days=days(cur,[code]),scope=hashlib.sha256(code.encode()).hexdigest())
 def compare(cur,unit,items):
     # Weekly quartiles use valid person-weeks, weekdays use day-shift records.

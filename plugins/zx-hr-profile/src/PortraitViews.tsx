@@ -62,7 +62,7 @@ export function useRoster(x: Data, enabled: boolean) {
   }
 }
 
-function Timeline({ x }: { x: Data }) {
+export function Timeline({ x }: { x: Data }) {
   const values = x.days.map((d) => d.hours)
   if (values.length < 2) return <span>可用记录不足两天</span>
   const min = Math.min(...values),

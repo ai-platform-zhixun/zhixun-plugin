@@ -10,7 +10,10 @@ type Directory = { default?: Target; groups: { id: string; name: string; models:
 export type Selection = Target & { label: string; group: string; primary: boolean }
 type Task = Target & { op: 'generate'; scope: Record<string, unknown>; question: string; tab: number; focus: Key[] }
 type Card = { id: Key; mode: Mode }
+type Observation = { text: string; id: Key }
 export type Result = {
+  strength?: Observation
+  development?: Observation
   title: string
   analysis: string
   advice: string
@@ -67,7 +70,7 @@ export function validGeneration(v: unknown): v is Task {
   )
 }
 const vocabulary =
-  /工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|中位数|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360/g
+  /工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|中位数|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360/g
 const numbers = (s: string) => s.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []
 export async function generate(
   ctx: Host,
@@ -123,7 +126,8 @@ export async function generate(
       throw Error('format')
     }
   }
-  const direct = /^生成.{1,12}画像$|^AI 总结$/.test(t.question) && focus.length > 0 && focus.length <= 5
+  const direct =
+    /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议)$/.test(t.question) && focus.length > 0 && focus.length <= 5
   const plan = direct
     ? { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
     : await call(
@@ -172,7 +176,15 @@ export async function generate(
   const system =
     guide.join('\n') +
     '\n仅输出JSON对象 {"title":"直接回答的短标题","analysis":"用中文根据证据回答当前问题","advice":"可执行的核查建议","sources":["实际引用的工具英文id"]}。标题不超过24字，正文只写一个最有价值的发现和一条证据，限90字；建议限60字，按用户要求给出核查动作。用简洁自然的中文。不复述输入、匿名编号或整列数据，不把匿名化当作数据缺失，不用Markdown。报告或面谈提纲可以展开至450字。仅使用证据中已有的原始数字，不自行计算、不换算日期、不列数字序号、不预测、不编造。数据不足时直接说明。'
-  const draft = await call(system, { ...intent, ...facts })
+  const full =
+    kind === 'person' &&
+    t.question === '生成员工画像' &&
+    selected.includes('results') &&
+    selected.includes('experience')
+  const instruction = full
+    ? '另在同一JSON对象中必须提供strength和development两个对象，各为 {"text":"一句话","id":"一个实际引用的指标英文id"}。两项id均须包含在sources中。strength写一条有直接证据的经历特点或已有积累，不能据记录数推定能力高低。development用开放式问题核实一项发展需求，不能把无记录当缺点。每项只使用自己id下的事实，勿重复正文，避免数字。'
+    : ''
+  const draft = await call(system + instruction, { ...intent, ...facts })
   const values = [draft?.title, draft?.analysis, draft?.advice]
   const sources: Key[] = draft?.sources
   if (
@@ -182,9 +194,29 @@ export async function generate(
     sources.some((id) => !selected.includes(id))
   )
     throw Error('format')
+  if (full)
+    for (const item of [draft.strength, draft.development]) {
+      if (
+        !item ||
+        typeof item.text !== 'string' ||
+        !item.text.trim() ||
+        item.text.length > 240 ||
+        /[<>]/.test(item.text) ||
+        !sources.includes(item.id)
+      )
+        throw Error('format')
+      const known = numbers(JSON.stringify(facts.证据[item.id].数据))
+      if (numbers(item.text).some((n) => !known.includes(n))) throw Error('numbers')
+    }
   const known = numbers(JSON.stringify(facts))
   if (numbers(values.join(' ')).some((n) => !known.includes(n))) throw Error('numbers')
   return {
+    ...(full
+      ? {
+          strength: { text: draft.strength.text, id: draft.strength.id },
+          development: { text: draft.development.text, id: draft.development.id },
+        }
+      : {}),
     title: draft.title,
     analysis: draft.analysis,
     advice: draft.advice,

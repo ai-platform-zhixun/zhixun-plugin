@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Selection, Result } from './generation'
 import { catalog, styles, standard } from './studio'
 import { insight, type Data } from './analysis'
+import { evidence } from './evidence'
 import { I } from './Charts'
 const id = (m: Selection) => JSON.stringify([m.provider, m.model])
 function useDirectory() {
@@ -102,6 +103,34 @@ export function Generated({
       </strong>
       <h2>{result.title}</h2>
       <p>{result.analysis}</p>
+      {(
+        [
+          ['经历优势', result.strength],
+          ['发展待核实', result.development],
+        ] as const
+      ).map(
+        ([label, item]) =>
+          item && (
+            <details className="es-observation" key={label}>
+              <summary>
+                <b>{label}</b>　{item.text}
+                <span>查看依据</span>
+              </summary>
+              <div>
+                {catalog[item.id].title}　
+                {Object.entries(evidence(x, item.id).数据 ?? {})
+                  .filter(([, v]) => v != null && (!Array.isArray(v) || v.length))
+                  .map(
+                    ([k, v]) =>
+                      k.replaceAll('_', ' · ') +
+                      ' ' +
+                      (Array.isArray(v) ? v.filter((n) => n != null).join('、') : String(v)),
+                  )
+                  .join('　')}
+              </div>
+            </details>
+          ),
+      )}
       <p>
         <b>建议核查　</b>
         {result.advice}

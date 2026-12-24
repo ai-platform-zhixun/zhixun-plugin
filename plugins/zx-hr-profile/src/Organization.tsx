@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
+import { EmployeeOverview } from './EmployeeOverview'
 import { Stats } from './SourceCharts'
 import {
   catalog,
@@ -205,6 +206,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     ? [
         generated.title,
         generated.analysis,
+        ...(generated.strength && generated.development
+          ? ['经历优势　' + generated.strength.text, '发展待核实　' + generated.development.text]
+          : []),
         generated.advice,
         '依据 · ' +
           generated.sources.map((k) => catalog[k].title).join('、') +
@@ -227,7 +231,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     setArea('')
     main.current?.scrollTo(0, 0)
   }
+  const retryFocus = useRef<Key[]>([])
   async function generate(text: string, ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order)) {
+    retryFocus.current = ids
     stop()
     show(true)
     say(text)
@@ -283,7 +289,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       const result: Result = v
       renderResult(result)
       answer([result.title, result.analysis + '\n\n' + result.advice])
-      if (/面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
+      if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
         write(/面谈/.test(text) ? '员工面谈提纲' : '分析报告')
     } catch {
       if (!c.signal.aborted) {
@@ -682,7 +688,15 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     chip('结合其他维度分析', () => compare('结合其他维度分析'))
     chip('根据结果提出建议', () => toolAction('AI 建议'))
   } else if (tab === 0) {
-    if (emp) for (const id of p.order) chip(catalog[id].ask, () => route(id, catalog[id].ask))
+    if (emp && home) {
+      chip(
+        '概括这位员工的主要经历',
+        () => void generate('生成员工画像', ['service', 'experience', 'cert', 'results', 'grades']),
+      )
+      chip('有哪些关键岗位变化？', () => void generate('AI 轨迹洞察', ['history', 'changes', 'service']))
+      chip('梳理历年考核与奖励', () => void generate('梳理历年考核与奖励', ['grades', 'rewards']))
+      chip('结合工作成果准备面谈问题', () => void generate('AI 面谈建议', ['results', 'experience', 'cert']))
+    } else if (emp) for (const id of p.order) chip(catalog[id].ask, () => route(id, catalog[id].ask))
     else
       for (const t of [
         '展示组织架构',
@@ -892,7 +906,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     </button>
                   )}
                   {failed && (
-                    <button type="button" className="px-retry" onClick={() => void generate(q)}>
+                    <button type="button" className="px-retry" onClick={() => void generate(q, retryFocus.current)}>
                       重新生成
                     </button>
                   )}
@@ -1177,7 +1191,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   </article>
                 </section>
               )}
-              {!board && (
+              {!board && (!emp || !home || (generated && selected)) && (
                 <section className="hw-ai">
                   {generated && selected ? (
                     <Generated
@@ -1218,7 +1232,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   )}
                 </section>
               )}
-              {home ? (
+              {home && emp && !board ? (
+                <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
+              ) : home ? (
                 <Dash
                   {...{ x, enter, goto, board }}
                   explain={(text, lines) => {

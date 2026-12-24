@@ -1,3 +1,4 @@
+import { story } from './employeeStory.ts'
 import { sheet, peers, type Data } from './analysis.ts'
 import { catalog, type Key } from './studio.ts'
 import { workload, type Member } from './portrait.ts'
@@ -99,6 +100,11 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'history':
       case 'changes':
         return {
+          主职起始年_最近五段: story(x)
+            .roles.slice(0, 5)
+            .map((r) =>
+              typeof r.开始 === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.开始) ? Number(r.开始.slice(0, 4)) : null,
+            ),
           主职岗位数: number(p?.关键历练.内部主任职不同岗位名称数),
           晋升事件数: number(p?.关键历练.晋升事件数),
           轮岗事件数: number(p?.关键历练.轮岗事件数),
@@ -108,11 +114,15 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
         return { 资格登记条数: number(p?.能力素质.资格登记条数) }
       case 'school':
       case 'assessment':
-      case 'grades':
-      case 'rewards':
         return { 可见条目数: grid().length }
+      case 'grades':
+        return { 有考核记录的年度数: story(x).annual.length }
+      case 'rewards':
+        return { 有日期且未撤销奖励条数: story(x).awards.length }
       case 'results':
         return {
+          任务登记数: story(x).tasks.length,
+          已完成任务数: story(x).tasks.filter((r) => r.状态 === '已完成').length,
           关联签报份数: number(p?.成就信息.关联签报份数),
           关联研究文稿份数: number(p?.成就信息.关联研究文稿份数),
         }
