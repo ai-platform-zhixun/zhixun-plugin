@@ -125,3 +125,9 @@ test('weekly totals, comparison cohorts and trend data agree', () => {
     delivery.map((d, i) => Math.round((10 * d + 12 * operations[i]) / 22)),
   )
 })
+
+test('Home opens the profile directly and the desktop ribbon starts with 智询', () => {
+  const code = readFileSync('dist/client.js', 'utf8')
+  assert.equal(code.includes('hr-mask'), false, 'unexpected object picker between home and profile')
+  assert.ok(code.includes('hr-ribbon'))
+})

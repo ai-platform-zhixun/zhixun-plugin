@@ -266,7 +266,7 @@ function Assistant({ kind, show }: { kind: Kind; show: (v: View) => void }) {
     <section className="hr-questions">
       <h2>
         <I k="sparkle" />
-        画像助手
+        常用问题
       </h2>
       {dimensions[kind].map((d) => {
         const q = prompts[d][0]
@@ -307,176 +307,163 @@ function Assistant({ kind, show }: { kind: Kind; show: (v: View) => void }) {
     </section>
   )
 }
-function Portrait({ kind, back, choose }: { kind: Kind; back: () => void; choose: () => void }) {
-  const [ai, mode] = useState(true),
-    [view, setView] = useState<View>('全部信息'),
-    [count, period] = useState(8)
+const modes = ['AI 画像', 'AI 趋势', 'AI 对比', '传统看板'] as const
+type Mode = (typeof modes)[number]
+const glyphs: Record<View, string> = {
+  全部信息: 'overview',
+  组织结构: 'tree',
+  人员配置: 'people',
+  组织能力: 'layers',
+  工时投入: 'clock',
+  基本信息: 'user',
+  关键历练: 'work',
+  能力素质: 'layers',
+  成就信息: 'medal',
+  工作投入: 'clock',
+}
+
+function Portrait({ kind, back, change }: { kind: Kind; back: () => void; change: (k: Kind) => void }) {
+  const [mode, setMode] = useState<Mode>('AI 画像')
+  const [view, setView] = useState<View>('全部信息')
+  const [rail, toggle] = useState(true)
+  const [count, period] = useState(8)
   const emp = kind === '员工'
-  const content = useRef<HTMLDivElement>(null)
-  const [title, detail] = summary(view, kind)
-  const show = (v: View) => {
-    setView(v)
-    content.current?.scrollIntoView({ block: 'nearest' })
-  }
+  const scoped = mode === 'AI 趋势' || mode === 'AI 对比'
+  const selected = scoped ? (emp ? '工作投入' : '工时投入') : view
+  const ai = mode !== '传统看板'
+  const [title, detail] = summary(selected, kind)
   const options: View[] = ['全部信息', ...dimensions[kind]]
+  const canvas = useRef<HTMLElement>(null)
+  function closeOverlay() {
+    const shell = canvas.current?.closest('.hr-container')
+    if (shell && shell.clientWidth <= 880) toggle(false)
+  }
+  useEffect(closeOverlay, [])
+  function show(v: View, fromQuestion = false) {
+    closeOverlay()
+    setView(v)
+    if (scoped || fromQuestion) setMode('AI 画像')
+    if (canvas.current) canvas.current.scrollTop = 0
+  }
+  function choose(next: Mode) {
+    closeOverlay()
+    setMode(next)
+    if (canvas.current) canvas.current.scrollTop = 0
+  }
   return (
     <section className="hr-container">
-      <header className="hr-top">
-        <button aria-label="返回首页" title="返回首页" className="hr-icon" onClick={back}>
-          <I k="back" />
-        </button>
-        <h1>{kind}画像</h1>
-        <button className="hr-pick" onClick={choose}>
-          <I k={emp ? 'user' : 'org'} />
-          {samples[kind].name}
-          <I k="arrow" s={16} />
-        </button>
-        <div className="seg">
-          {['传统看板', 'AI 画像'].map((n, i) => (
-            <button key={n} aria-pressed={ai === Boolean(i)} onClick={() => mode(Boolean(i))}>
-              {n}
+      <header className="hr-ribbon">
+        <div className="hr-command">
+          <button className="hr-back" aria-label="返回首页" title="返回首页" onClick={back}>
+            <I k="back" />
+          </button>
+          <nav aria-label="画像功能">
+            <button
+              className="hr-zx"
+              aria-expanded={rail}
+              aria-controls="hr-inspector"
+              onClick={() => toggle(!rail)}
+            >
+              <I k="sparkle" s={19} />
+              智询
             </button>
-          ))}
+            {modes.map((n) => (
+              <button key={n} aria-pressed={n === mode} onClick={() => choose(n)}>
+                {n}
+              </button>
+            ))}
+          </nav>
+          <div className="hr-switch">
+            <I k={emp ? 'user' : 'org'} s={18} />
+            <select aria-label="切换画像" value={kind} onChange={(e) => change(e.target.value as Kind)}>
+              {(['组织', '员工'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {k}画像　{samples[k].name}
+                </option>
+              ))}
+            </select>
+            <I k="arrow" s={16} />
+          </div>
         </div>
-        <span className="hr-date">
-          <I k="calendar" />
-          2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
-        </span>
-        <div className="seg" aria-label="工时范围">
-          {[4, 8].map((i) => (
-            <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
-              {i === 4 ? '近四周' : '近八周'}
-            </button>
-          ))}
-        </div>
-      </header>
-      <div className={ai || emp ? 'hr-stage' : 'hr-wide'}>
-        {(ai || emp) && (
-          <aside className="hr-rail">
-            <Identity emp={emp} />
-            {ai ? <Assistant kind={kind} show={show} /> : <Info />}
-          </aside>
-        )}
-        <main className="hr-content">
+        <div className="hr-tools">
           <nav aria-label="画像维度">
             {options.map((d) => (
-              <button key={d} aria-pressed={d === view} onClick={() => setView(d)}>
+              <button key={d} aria-pressed={d === selected} onClick={() => show(d)}>
+                <I k={glyphs[d]} s={23} />
                 {d}
               </button>
             ))}
           </nav>
-          <div ref={content} className="hr-body" aria-live="polite">
+          <div className="hr-period">
+            <span className="hr-date">
+              <I k="calendar" s={16} />
+              2026 年{count === 8 ? ' 10 月 26 日' : ' 11 月 23 日'}至 12 月 20 日
+            </span>
+            <div className="seg" aria-label="工时范围">
+              {[4, 8].map((i) => (
+                <button key={i} aria-pressed={i === count} onClick={() => period(i)}>
+                  {i === 4 ? '近四周' : '近八周'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </header>
+      <div className={rail ? 'hr-stage' : 'hr-wide'}>
+        <aside id="hr-inspector" className="hr-rail" hidden={!rail}>
+          <Identity emp={emp} />
+          <Assistant kind={kind} show={(v) => show(v, true)} />
+        </aside>
+        <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
+          <article className="hr-body" aria-live="polite">
+            <h1>
+              {samples[kind].name}
+              <span>
+                {scoped
+                  ? mode === 'AI 趋势'
+                    ? '工时趋势'
+                    : '工时对比'
+                  : selected === '全部信息'
+                    ? kind + '全景画像'
+                    : selected}
+              </span>
+            </h1>
             {ai && (
               <Summary
-                title={title}
+                title={
+                  mode === 'AI 对比'
+                    ? emp
+                      ? '个人周工时比部门均值少 1 小时'
+                      : '交付组比运行组每周人均多 4.4 小时'
+                    : mode === 'AI 趋势'
+                      ? emp
+                        ? '最近一周回落至 39 小时'
+                        : '交付组周工时在 11 月 30 日当周达到峰值'
+                      : title
+                }
                 detail={detail}
-                delta={view === '工时投入' ? weekly : view === '工作投入' ? person : undefined}
+                delta={selected === '工时投入' ? weekly : selected === '工作投入' ? person : undefined}
               />
             )}
-            <Content view={view} kind={kind} ai={ai} count={count} />
-          </div>
+            {scoped ? (
+              <>
+                {mode === 'AI 对比' && <Contrast count={count} emp={emp} />}
+                <Plot emp={emp} count={count} />
+                {mode === 'AI 趋势' && !emp && <Cal count={count} />}
+              </>
+            ) : (
+              <Content view={view} kind={kind} ai={ai} count={count} />
+            )}
+          </article>
         </main>
       </div>
     </section>
   )
 }
-function Picker({
-  initial,
-  choose,
-  cancel,
-}: {
-  initial: Kind
-  choose: (kind: Kind) => void
-  cancel: () => void
-}) {
-  const [kind, set] = useState(initial),
-    [query, search] = useState('')
-  const row = samples[kind]
-  return (
-    <div
-      className="hr-mask"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) cancel()
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="选择画像对象"
-        className="hr-picker"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') cancel()
-          if (e.key === 'Tab') {
-            const focusable = e.currentTarget.querySelectorAll<HTMLElement>('button,input')
-            const first = focusable[0],
-              last = focusable[focusable.length - 1]
-            if (e.shiftKey && e.target === first) {
-              e.preventDefault()
-              last.focus()
-            } else if (!e.shiftKey && e.target === last) {
-              e.preventDefault()
-              first.focus()
-            }
-          }
-        }}
-      >
-        <header>
-          <h2>选择画像对象</h2>
-          <button onClick={cancel} aria-label="关闭">
-            ×
-          </button>
-        </header>
-        <div className="seg">
-          {(['组织', '员工'] as const).map((k) => (
-            <button
-              key={k}
-              aria-pressed={k === kind}
-              onClick={() => {
-                set(k)
-                search('')
-              }}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-        <input
-          autoFocus
-          value={query}
-          placeholder={'搜索' + kind + '名称'}
-          aria-label={'搜索' + kind}
-          onChange={(e) => search(e.target.value)}
-        />
-        {(row.name + row.description).includes(query.trim()) ? (
-          <button className="hr-result" aria-label={row.name} onClick={() => choose(kind)}>
-            <I k={kind === '组织' ? 'org' : 'user'} />
-            <span>
-              {row.name}
-              <small>{row.description}</small>
-            </span>
-            <I k="right" />
-          </button>
-        ) : (
-          <p role="status">没有匹配的{kind}，请修改搜索内容。</p>
-        )}
-      </div>
-    </div>
-  )
-}
 export function Workbench({ exit }: { exit: () => void }) {
-  const [active, open] = useState<Kind | null>(null),
-    [picker, pick] = useState<Kind | null>(null)
+  const [active, open] = useState<Kind | null>(null)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
   const [dark, setDark] = useState(theme)
-  const lastFocus = useRef<HTMLElement | null>(null)
-  const request = (k: Kind) => {
-    lastFocus.current = document.activeElement as HTMLElement
-    pick(k)
-  }
-  const cancel = () => {
-    pick(null)
-    lastFocus.current?.focus()
-  }
   useEffect(() => {
     const obs = new MutationObserver(() => setDark(theme()))
     obs.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
@@ -485,25 +472,15 @@ export function Workbench({ exit }: { exit: () => void }) {
   return (
     <div className="zx-hr" data-dark={dark}>
       {active ? (
-        <Portrait key={active} kind={active} back={() => open(null)} choose={() => request(active)} />
+        <Portrait key={active} kind={active} back={() => open(null)} change={open} />
       ) : (
         <>
           <button className="hr-exit" aria-label="返回主会话" onClick={exit}>
             <I k="back" s={17} />
             返回主会话
           </button>
-          <Home start={request} dark={dark} />
+          <Home start={open} dark={dark} />
         </>
-      )}
-      {picker && (
-        <Picker
-          initial={picker}
-          cancel={cancel}
-          choose={(kind) => {
-            open(kind)
-            pick(null)
-          }}
-        />
       )}
     </div>
   )

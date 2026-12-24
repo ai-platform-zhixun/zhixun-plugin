@@ -72,7 +72,13 @@ try {
   })
   runner.stderr.on('data', (data) => {
     if (String(data).includes('已有预览在运行')) console.error('已有预览在运行')
-    if (/^Error:/m.test(String(data))) console.error(String(data).split('\n').find(line => line.startsWith('Error:'))?.replace(/\?.*$/, ''))
+    if (/^Error:/m.test(String(data)))
+      console.error(
+        String(data)
+          .split('\n')
+          .find((line) => line.startsWith('Error:'))
+          ?.replace(/\?.*$/, ''),
+      )
   })
   for (let i = 0; i < 200; i++) {
     assert.ok(runner.exitCode === null, 'Desktop exited before startup')
@@ -93,16 +99,17 @@ try {
   for (let i = 0; i < 120; i++) {
     assert.equal(runner.exitCode, null)
     const targets = await fetch(address + '/json/list').then((r) => r.json())
-    if (skipped && targets.some(t => t.url.startsWith('dsh-app://app/'))) break
-    const welcome = targets.find(t => t.type === 'page' && t.url.includes('/welcome.html'))
+    if (skipped && targets.some((t) => t.url.startsWith('dsh-app://app/'))) break
+    const welcome = targets.find((t) => t.type === 'page' && t.url.includes('/welcome.html'))
     if (welcome && !skipped) {
       const socket = new WebSocket(welcome.webSocketDebuggerUrl)
       const signal = AbortSignal.timeout(8000)
       try {
-        await once(socket, 'open', {signal})
-        const expression = "window.dshWelcome?.previewSkip === true && !!document.querySelector('#preview-skip')?.offsetWidth && (document.querySelector('#preview-skip').click(), true)"
-        const reply = once(socket, 'message', {signal})
-        socket.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression}}))
+        await once(socket, 'open', { signal })
+        const expression =
+          "window.dshWelcome?.previewSkip === true && !!document.querySelector('#preview-skip')?.offsetWidth && (document.querySelector('#preview-skip').click(), true)"
+        const reply = once(socket, 'message', { signal })
+        socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression } }))
         skipped = JSON.parse((await reply)[0].data).result?.result?.value === true
       } finally {
         socket.close()
@@ -157,7 +164,29 @@ try {
       assert.equal(await desk.locator('.titleRow span').count(), 0)
       await capture('Desktop-' + theme + kind + '首页')
       await click(label)
-      await click(names[kind])
+      await desk.getByRole('main', { name: label }).waitFor()
+      assert.equal(await desk.getByRole('dialog').count(), 0)
+      assert.ok((await desk.locator('h1').innerText()).includes(names[kind]))
+      const features = desk.getByRole('navigation', { name: '画像功能' })
+      assert.equal(await features.getByRole('button').first().innerText(), '智询')
+      assert.equal(await btn('全部信息').getAttribute('aria-pressed'), 'true')
+      await click('智询')
+      assert.equal(await desk.locator('.hr-rail').isVisible(), false)
+      await click('智询')
+      await desk.locator('.hr-rail').waitFor()
+      for (const action of ['AI 趋势', 'AI 对比']) {
+        await click(action)
+        assert.equal(await btn(action).getAttribute('aria-pressed'), 'true')
+        assert.equal(
+          await btn(kind === '组织' ? '工时投入' : '工作投入').getAttribute('aria-pressed'),
+          'true',
+        )
+        await desk.locator('.hr-card.plot').waitFor()
+        if (action === 'AI 对比') assert.equal(await desk.locator('.compare').count(), 2)
+        await capture('Desktop-' + theme + kind + action)
+      }
+      await click('AI 画像')
+      assert.equal(await btn('全部信息').getAttribute('aria-pressed'), 'true')
       for (const mode of ['AI 画像', '传统看板']) {
         await click(mode)
         for (const dim of ['全部信息', ...sections]) {
@@ -166,7 +195,7 @@ try {
           assert.equal(await desk.locator('.hr-summary').count(), Number(mode === 'AI 画像'))
           assert.ok(await desk.locator('.hr-content [data-visual]').count(), dim)
           const bad = await desk
-            .locator('.hr-container,.hr-content,.hr-card,.hr-grid,.hr-top,.hr-summary')
+            .locator('.hr-container,.hr-content,.hr-card,.hr-grid,.hr-ribbon,.hr-tools,.hr-summary')
             .evaluateAll((items) =>
               items.filter((el) => el.scrollWidth > el.clientWidth + 2).map((el) => el.className),
             )
@@ -189,6 +218,30 @@ try {
       assert.equal(await btn(kind === '组织' ? '工时投入' : '成就信息').getAttribute('aria-pressed'), 'true')
       await click('近四周')
       assert.match(await desk.locator('.hr-date').innerText(), /11 月 23 日/)
+      await input.fill('保留在当前对象')
+      const other = kind === '组织' ? '员工' : '组织'
+      await desk.getByRole('combobox', { name: '切换画像' }).selectOption(other)
+      await desk.getByRole('main', { name: other + '画像' }).waitFor()
+      assert.equal(await input.inputValue(), '')
+      assert.equal(await btn('全部信息').getAttribute('aria-pressed'), 'true')
+      const session = await page.context().newCDPSession(page)
+      try {
+        await session.send('Emulation.setDeviceMetricsOverride', {
+          width: 1024,
+          height: 800,
+          deviceScaleFactor: 1,
+          mobile: false,
+        })
+        await desk.locator('.hr-content').waitFor()
+        await capture('Desktop-' + theme + other + '1024')
+        assert.equal(
+          await desk.locator('.hr-content').evaluate((el) => el.scrollWidth > el.clientWidth + 2),
+          false,
+        )
+      } finally {
+        await session.send('Emulation.clearDeviceMetricsOverride')
+        await session.detach()
+      }
       await click('返回首页')
       console.log('PASS', theme, label, 'both modes', sections.join(' '), 'questions, range')
     }

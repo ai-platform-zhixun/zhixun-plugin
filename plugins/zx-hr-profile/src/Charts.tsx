@@ -11,6 +11,9 @@ import {
   type Metric,
 } from './model'
 const paths: Record<string, string> = {
+  overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  tree: 'M9 3h6v6H9zM2 15h6v6H2zM16 15h6v6h-6zM12 9v3m-7 3v-3h14v3',
+  medal: 'M7 3l5 8 5-8m-15 0 6 10m14-10-6 10M18 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
   sparkle: 'M10 5Q12 12 19 14Q12 15 10 22Q8 15 2 14Q8 12 10 5ZM19 1v7m-3.5-3.5h7',
   clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 3',
   send: 'M12 20V4m-7 7 7-7 7 7',
@@ -308,19 +311,24 @@ function Spark({ a, sec }: { a: number[]; sec: boolean }) {
     </svg>
   )
 }
-export function Contrast({ count }: { count: number }) {
+export function Contrast({ count, emp = false }: { count: number; emp?: boolean }) {
   return (
-    <Box name="组间工时对比" icon="people" sub="前四周 → 近四周" cls="contrast">
-      {['交付组', '运行组'].map((g, i) => (
+    <Box
+      name={emp ? '本人和部门周工时对比' : '组间工时对比'}
+      icon="people"
+      sub="前四周 → 近四周"
+      cls="contrast"
+    >
+      {(emp ? ['林澈', '部门均值'] : ['交付组', '运行组']).map((g, i) => (
         <div className="compare" key={g}>
           <b>
             <i style={{ background: i ? 'var(--jade)' : 'var(--blue)' }} />
             {g}
           </b>
-          <span>{i ? 12 : 10} 人</span>
-          <Spark a={(i ? ops : delivery).slice(-count)} sec={Boolean(i)} />
-          <span>40 小时</span>→<strong>{i ? '40' : '44.4'} 小时</strong>
-          <em>{i ? '持平' : '+11.0%'}</em>
+          <span>{emp ? (i ? '22 人' : '本人') : (i ? 12 : 10) + ' 人'}</span>
+          <Spark a={(emp ? (i ? weekly : mine) : i ? ops : delivery).slice(-count)} sec={Boolean(i)} />
+          <span>40 小时</span>→<strong>{emp ? (i ? 42 : 41) : i ? '40' : '44.4'} 小时</strong>
+          <em>{emp ? (i ? '+5.0%' : '+2.5%') : i ? '持平' : '+11.0%'}</em>
         </div>
       ))}
     </Box>
