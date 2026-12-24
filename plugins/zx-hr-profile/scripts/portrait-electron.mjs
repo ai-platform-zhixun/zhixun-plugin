@@ -126,7 +126,60 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (live) {
+  if (process.env.HR_TEST_RETRY === '1') {
+    assert.ok(!live, 'Controlled responses require an isolated offline run')
+    await page.evaluate(() => {
+      const original = window.fetch
+      window.retryCalls = []
+      window.fetch = async (url, opt) => {
+        const t = JSON.parse(opt.body)
+        if (t.op === 'models')
+          return Response.json([{ provider: 'isolated', model: 'test', primary: true, label: 'Isolated' }])
+        if (t.op !== 'generate') return original(url, opt)
+        window.retryCalls.push(t)
+        if (window.retryCalls.length % 2 === 1) return Response.json({ error: 'format' }, { status: 422 })
+        return Response.json({
+          title: '复核登记',
+          analysis: '查看当前记录',
+          advice: '请核对登记日期',
+          terms: ['分析'],
+          sources: t.focus,
+          skills: [],
+          cards: t.focus.map((id) => ({ id, mode: 'table' })),
+        })
+      }
+    })
+    await desk.locator('.px-model').first().waitFor()
+    await desk
+      .locator('.px-model')
+      .first()
+      .evaluate((e) =>
+        e.tagName === 'SELECT'
+          ? ((e.value = 'reload'), e.dispatchEvent(new Event('change', { bubbles: true })))
+          : e.click(),
+      )
+    await desk.locator('select.px-model').waitFor()
+    const retry = async (label, base) => {
+      await click(label)
+      await btn('重新生成').waitFor()
+      assert.ok(await desk.locator(base).count())
+      assert.equal(await desk.locator('.px-result').count(), 0)
+      await click('重新生成')
+      await desk.locator('.px-result').waitFor()
+      const attempts = await page.evaluate(() => window.retryCalls.slice(-2))
+      assert.equal(attempts.length, 2)
+      assert.deepEqual(attempts[0], attempts[1])
+      console.log('PASS controlled failure and retry', label, attempts[0].focus.join(','))
+    }
+    await retry('AI 生成画像', '.px-kpis')
+    await click('进入组织结构')
+    await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
+    await desk.locator('.px-kpis').waitFor()
+    await click('组织结构')
+    await desk.locator('[data-member]').first().click()
+    await desk.locator('.es-topics').waitFor()
+    await retry('AI 轨迹洞察', '.es-topics')
+  } else if (live) {
     page.setDefaultTimeout(165000)
     const picker = desk.getByRole('combobox', { name: '选择画像模型' })
     const done = async (n, label) => {

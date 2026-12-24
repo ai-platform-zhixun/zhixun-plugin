@@ -228,6 +228,13 @@ try {
           await choose('mimo-v2.6-flash')
           await click('AI 生成画像')
           await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor({timeout:165000})
+          if (!(await desk.locator('.px-result').count())) {
+            console.log('organization retry',await desk.locator('.hw-chat strong').innerText())
+            assert.ok(await desk.locator('.px-kpis').count())
+            await capture('Desktop-组织生成待重试')
+            await click('重新生成')
+            await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor({timeout:165000})
+          }
           assert.equal(await desk.locator('.px-result').count(),1,await desk.locator('.hw-chat strong').innerText())
           assert.match(await desk.locator('.px-result').getAttribute('data-generated'),/mimo-v2.6-flash/i)
           await capture('Desktop-实机模型')
