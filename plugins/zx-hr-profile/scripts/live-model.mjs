@@ -21,6 +21,7 @@ export async function liveHost(checkout) {
     await ctx.plugin(runtime)
     await ctx.plugin(adapter, { providers: { [provider]: profile } })
     const routes = []
+    const checks = []
     const host = {
       get(k) {
         if (k === 'llm')
@@ -28,6 +29,11 @@ export async function liveHost(checkout) {
             resolveCallConfig: (route) => ctx.llm.resolveCallConfig(route),
             async *stream(options) {
               routes.push(options.model)
+              const prompt = options.system ?? ''
+              checks.push({
+                role: prompt.includes('集团人力资源专家') && prompt.includes('证据边界'),
+                advice: prompt.includes('验收信号'),
+              })
               const start = Date.now()
               for await (const part of ctx.llm.stream(options)) {
                 if (part.type === 'finish')
@@ -45,6 +51,7 @@ export async function liveHost(checkout) {
           }
       },
       routes,
+      checks,
       dispose: () => ctx.fiber.dispose(),
     }
     return host

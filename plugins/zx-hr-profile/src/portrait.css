@@ -1273,10 +1273,9 @@
     gap: 2px;
   }
 }
-@container pxview (min-width:1180px) {
+@container pxview (min-width:820px) {
   .zx-hr
     [data-wk]
-    .wk-region
     .wk-grid:not(.single):has([data-card='hours'][data-mode='line'])
     > .wk-tile:is(
       [data-card='weekly'][data-mode='metrics'],

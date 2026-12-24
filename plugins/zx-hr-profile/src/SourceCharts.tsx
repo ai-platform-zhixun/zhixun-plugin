@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { I } from './Charts'
 import { clock } from './attendance'
 import type { Point } from './source'
@@ -18,6 +18,16 @@ export function Trend({
   heat: boolean
 }) {
   const id = 'wk' + useId().replaceAll(':', '')
+  const host = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(600)
+  const hasValues = days.some((d) => d[field] != null)
+  useEffect(() => {
+    const box = host.current
+    if (!box) return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(312, Math.floor(entry.contentRect.width))))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [heat, hasValues])
   const series = days.flatMap((d) => {
     const n = d[field]
     return n === null ? [] : [{ d, n }]
@@ -69,15 +79,22 @@ export function Trend({
     )
   const top = field === 'hours' ? Math.ceil(high * 20) / 20 : high + 1
   const step =
-    field === 'hours'
-      ? Math.max(0.01, Math.ceil((top - low) * 25) / 100)
-      : Math.max(1, Math.ceil((top - low) / 4))
-  const x = (i: number) => 70 + (i * 770) / Math.max(1, days.length - 1)
-  const y = (n: number) => 30 + ((top - n) * 36) / step
+    field === 'hours' ? Math.max(0.01, Math.ceil((top - low) * 25) / 100) : Math.max(1, Math.ceil((top - low) / 4))
+  const x = (i: number) => 46 + (i * (width - 70)) / Math.max(1, days.length - 1)
+  const stepX = Math.ceil((days.length * 40) / (width - 70))
+  const firstHigh = days.findIndex((d) => d[field] === high)
+  const firstLow = days.findIndex((d) => d[field] === low)
+  const y = (n: number) => 23 + ((top - n) * 26) / step
   const color = field === 'end' ? 'var(--jade)' : 'var(--blue)'
   return (
-    <div className="hw-plot" data-visual={field}>
-      <svg width="100%" viewBox="0 0 880 211" style={{ minWidth: 560, display: 'block' }}>
+    <div ref={host} className="hw-plot" data-visual={field}>
+      <svg
+        width="100%"
+        viewBox={'0 0 ' + width + ' 158'}
+        height="158"
+        preserveAspectRatio="none"
+        style={{ display: 'block', height: 158 }}
+      >
         <defs>
           <linearGradient id={id} x2="0" y2="1">
             <stop stopColor={color} stopOpacity=".22" />
@@ -87,14 +104,14 @@ export function Trend({
         {[0, 1, 2, 3, 4].map((i) => (
           <g key={i}>
             <line
-              x1="70"
-              x2="840"
-              y1={30 + i * 36}
-              y2={30 + i * 36}
+              x1="41"
+              x2={width - 12}
+              y1={23 + i * 26}
+              y2={23 + i * 26}
               stroke="var(--grid)"
               strokeDasharray="5 4"
             />
-            <text textAnchor="end" x={58} y={35 + i * 36}>
+            <text textAnchor="end" x={36} y={27 + i * 26}>
               {format(top - step * i)}
             </text>
           </g>
@@ -103,7 +120,11 @@ export function Trend({
           const n = d[field],
             prev = days[i - 1]?.[field]
           if (n === null) return null
-          const show = selected ? selected === d : n === high || n === low || i === days.length - 1
+          const show = selected
+            ? selected === d
+            : i === firstHigh ||
+              (i === firstLow && Math.abs(firstHigh - firstLow) >= stepX) ||
+              (i === days.length - 1 && days.length - 1 - Math.max(firstLow, firstHigh) >= stepX)
           return (
             <g
               key={d.date}
@@ -121,33 +142,23 @@ export function Trend({
               {prev != null && (
                 <>
                   <polygon
-                    points={[
-                      x(i - 1) + ',174',
-                      x(i - 1) + ',' + y(prev),
-                      x(i) + ',' + y(n),
-                      x(i) + ',174',
-                    ].join(' ')}
+                    points={[x(i - 1) + ',127', x(i - 1) + ',' + y(prev), x(i) + ',' + y(n), x(i) + ',127'].join(' ')}
                     fill={'url(#' + id + ')'}
                   />
                   <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(n)} stroke={color} strokeWidth={3} />
                 </>
               )}
-              <circle
-                cx={x(i)}
-                cy={y(n)}
-                r={show ? 5 : 3.5}
-                stroke={color}
-                strokeWidth={2.5}
-                fill="var(--surface)"
-              />
+              <circle cx={x(i)} cy={y(n)} r={show ? 4 : 3} stroke={color} strokeWidth={2} fill="var(--surface)" />
               {show && (
-                <text x={x(i)} y={y(n) - 12} fontWeight="650" style={{ fill: color }} textAnchor="middle">
+                <text x={x(i)} y={y(n) - 10} fontWeight="650" style={{ fill: color }} textAnchor="middle">
                   {format(n)}
                 </text>
               )}
-              <text textAnchor="middle" x={x(i)} y={199}>
-                {day(d)}
-              </text>
+              {(days.length - 1 - i) % stepX === 0 && (
+                <text textAnchor="middle" x={x(i)} y={149}>
+                  {day(d)}
+                </text>
+              )}
               <rect x={x(i) - 13} y={y(n) - 13} width="26" height="26" fill="transparent" />
             </g>
           )

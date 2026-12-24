@@ -43,6 +43,25 @@ const query = async () => ({
   tags: [],
   status: { 在岗: 8, 保密单位: 2 },
 })
+test('management advice retains the HR role through one evidence correction and blocks a second mismatch', async () => {
+  const calls = []
+  const bad = { ...answer, analysis: '在岗 999 人' }
+  const good = { ...answer, advice: '由主管确认交接岗位并安排备份，下次排班检查是否仍有空档。' }
+  const request = { ...task, question: 'AI 建议' }
+  const events = []
+  const result = await generate(host(calls, [bad, good]), request, new AbortController().signal, query, (e) =>
+    events.push(e),
+  )
+  assert.equal(result.advice, good.advice)
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every((c) => c.system.includes('集团人力资源专家') && c.system.includes('验收信号')))
+  assert.ok(events.some((e) => e.kind === 'retry'))
+  assert.doesNotMatch(JSON.stringify(events), /999/)
+  const rejected = []
+  await assert.rejects(generate(host(rejected, [bad, bad]), request, new AbortController().signal, query), /numbers/)
+  assert.equal(rejected.length, 2)
+})
+
 test('catalog strips secrets, validates scope and model choice', async () => {
   const ctx = host([], [])
   assert.doesNotMatch(JSON.stringify(await models(ctx)), /SECRET/)

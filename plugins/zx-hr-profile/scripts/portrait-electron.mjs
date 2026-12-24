@@ -169,7 +169,73 @@ try {
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_LAYOUT === 'employee') {
+  if (process.env.HR_LAYOUT === 'management' && live) {
+    page.setDefaultTimeout(165000)
+    await desk.getByRole('combobox', { name: '选择画像模型' }).selectOption({ label: 'MiMo-V2.6-Flash' })
+    await click('工时投入')
+    assert.equal(live.routes.length, 0)
+    await click('管理建议')
+    await desk.locator('.vp-advice,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+    assert.ok(live.checks.length && live.checks.every((c) => c.role && c.advice))
+    assert.ok(await desk.locator('.vp-advice p').count(), await desk.locator('.hw-chat strong').innerText())
+    assert.doesNotMatch(await desk.locator('.hr-chat').innerText(), /mimo/i)
+    console.log('PASS selected model uses HR policy on management action', live.checks)
+    await shots('工时管理建议')
+  } else if (process.env.HR_LAYOUT === 'density') {
+    for (const [w, h] of [
+      [1280, 820],
+      [1440, 900],
+    ]) {
+      await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h])
+      await shots('概览-' + w)
+      const frame = await desk.locator('.vp-panel,.vp-kpis button').evaluateAll((nodes) =>
+        nodes.map((el) => {
+          const rect = el.getBoundingClientRect()
+          return [
+            Math.round(rect.top),
+            Math.round(rect.bottom),
+            Math.round(rect.right),
+            el.clientWidth,
+            el.scrollWidth,
+            innerHeight,
+            innerWidth,
+          ]
+        }),
+      )
+      console.log(
+        w,
+        frame.length,
+        'visible',
+        frame.filter(([, bottom, right, , , height, width]) => bottom <= height && right <= width).length,
+        'fold',
+        frame.at(-1),
+      )
+      assert.equal(frame.length, 14)
+      assert.ok(
+        frame.every(([, bottom, right, cw, sw, height, width]) => bottom <= height && right <= width && sw <= cw + 1),
+      )
+      assert.equal(
+        await desk
+          .locator('.vp-pie canvas')
+          .evaluateAll((nodes) => nodes.filter((n) => n.clientWidth === n.clientHeight && n.clientWidth >= 80).length),
+        2,
+      )
+    }
+    await click('传统看板')
+    await shots('看板')
+    await click('显示资格与测评')
+    assert.equal(await desk.locator('.vp-matrix button').count(), 4)
+    await capture('测评')
+    await click('传统看板')
+    await click('工时投入')
+    await shots('工时')
+    assert.ok(!(await page.evaluate(() => window.profileReads)).includes('generate'))
+    if (!live) {
+      await click('管理建议')
+      await desk.locator('.hw-chat strong').filter({ hasText: /模型/ }).waitFor()
+      assert.equal(await desk.locator('.vp-advice').count(), 0)
+    }
+  } else if (process.env.HR_LAYOUT === 'employee') {
     await click('进入组织结构')
     await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
     await desk.locator('.vp-kpis').waitFor({ timeout: 22000 })
@@ -237,6 +303,9 @@ try {
       }
       assert.equal(await desk.locator('.past-turn').count(), 1)
       assert.doesNotMatch(await desk.locator('.hr-chat').innerText(), /mimo/i)
+      assert.ok(live.checks.length >= 2 && live.checks.every((c) => c.role))
+      assert.ok(live.checks.filter((c) => c.advice).length >= 2)
+      console.log('PASS model system instructions', live.checks)
       await shots('连续对话')
       await click('新建对话')
       assert.equal(await desk.locator('.hw-chat').count(), 0)

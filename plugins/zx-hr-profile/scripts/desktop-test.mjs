@@ -185,9 +185,11 @@ try {
       await page.evaluate(v=>document.body.toggleAttribute('data-ds-dark-theme',v),dark)
       await wait(360)
       await assertRing()
-      assert.equal(await screen.locator('.vp-matrix button').count(),4)
+      assert.ok(await screen.locator('.vp-heat button').count()>0)
       await capture('Desktop-看板-'+(dark?'深色':'浅色'))
     }
+    await click('显示资格与测评')
+    assert.equal(await screen.locator('.vp-matrix button').count(),4)
     await click('传统看板')
     await click('组织结构')
     await screen.locator('[data-dept]').first().waitFor({timeout:23000})

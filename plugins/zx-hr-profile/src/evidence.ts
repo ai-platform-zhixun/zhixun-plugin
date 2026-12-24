@@ -1,5 +1,5 @@
 import { story } from './employeeStory.ts'
-import { sheet, peers, type Data } from './analysis.ts'
+import { clock, sheet, peers, type Data } from './analysis.ts'
 import { catalog, type Key } from './studio.ts'
 import { workload, type Member } from './portrait.ts'
 
@@ -24,8 +24,8 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       /^2026-12-\d\d$/.test(d.date) ? d.date : null,
       number(d.n),
       number(d.hours),
-      number(d.start),
-      number(d.end),
+      d.start == null ? null : clock(d.start),
+      d.end == null ? null : clock(d.end),
     ])
   const facts = () => {
     switch (id) {
@@ -59,6 +59,9 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
         return x.path.length === 2
           ? { 本部门周人均小时: number(x.hours), 同级数据: '未授权跨部门取数' }
           : {
+              工作日工时热图按行_周一至周五日班人均小时: peers(x)
+                .filter((g) => g.count && g.weekdays?.some((v) => v != null && Number.isFinite(v)))
+                .map((g) => g.weekdays.slice(0, 5).map(number)),
               下级组织按画布顺序_人数_有效人周_人均小时: peers(x).map((g) => [
                 number(g.count),
                 number(g.weeks),
@@ -86,7 +89,7 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
                 最低小时: number(w.valid.at(-1)?.hours),
               }
             : {}),
-          ...(id === 'weekly' ? {} : { 日期_人数_人均小时_上班分钟_下班分钟: daily() }),
+          ...(id === 'weekly' ? {} : { 日期_人数_人均小时_上班时刻_下班时刻: daily() }),
         }
       }
       case 'identity':

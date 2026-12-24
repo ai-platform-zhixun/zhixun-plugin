@@ -1,4 +1,5 @@
-import { GroupBoard } from './GroupBoard'
+import type { Key } from './studio'
+import { GroupBoard, short } from './GroupBoard'
 import { Trend } from './Trend'
 import { useState, useEffect, type ReactNode } from 'react'
 import { I } from './Charts'
@@ -12,12 +13,6 @@ type Visit = (code: string) => void
 const number = (v: unknown) => (v == null ? '—' : String(v))
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) + '%' : '—')
 const time = (n: number | null) => (n == null ? '—' : Number(n.toFixed(3)) + ' 小时')
-const short = (name: string | null) =>
-  name
-    ?.replace('北京大商所期货与期权研究中心有限公司', '研究中心')
-    .replace('大连商品交易所行政服务有限责任公司', '行政服务公司')
-    .replace('大连飞创信息技术有限公司', '飞创公司')
-    .replace('大商所飞泰测试技术有限公司', '飞泰公司') ?? '未登记'
 const colors = ['var(--blue)', 'var(--jade)', '#9481ea', '#e79a30', '#38aecc']
 export function useRoster(x: Data, enabled: boolean) {
   const pool = useSnapshots()
@@ -97,7 +92,7 @@ export function Dash({
   x: Data
   enter: Enter
   goto: (t: number) => void
-  explain: (q: string, s: string[]) => void
+  explain: (q: string, s: string[], focus?: Key[]) => void
   board: boolean
 }) {
   const [open, toggle] = useState('')

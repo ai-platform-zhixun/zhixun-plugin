@@ -142,10 +142,17 @@ export function Generated({
             </details>
           ),
       )}
-      <p>
-        <b>管理建议　</b>
-        {result.advice}
-      </p>
+      <div className="vp-advice" aria-label="管理建议">
+        <b>管理建议</b>
+        <div>
+          {result.advice
+            .split(/\n+|(?<=。)\s*(?=由|建议由|主管|人力资源部|部门负责人|直属主管|业务负责人|接收部门)/)
+            .filter(Boolean)
+            .map((step, i) => (
+              <p key={i}>{step}</p>
+            ))}
+        </div>
+      </div>
       <div className="px-source">
         <details>
           <summary>查看依据 · {result.sources.length} 项</summary>

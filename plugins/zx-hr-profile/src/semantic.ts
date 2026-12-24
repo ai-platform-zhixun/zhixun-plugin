@@ -1,3 +1,4 @@
+import { profileRole } from './profilePrompt.ts'
 import { fields, ids, labels, modelPlan, validWords, type Id } from './canvas.ts'
 
 type Chunk = {
@@ -30,7 +31,7 @@ export async function interpret(ctx: { get(k: string): unknown }, prompt: unknow
   for await (const part of llm.stream({
     model: target.model,
     provider: target.provider,
-    system,
+    system: profileRole + '\n' + system,
     signal: limit,
     maxTokens: 800,
     messages: [{ role: 'user', content: [{ type: 'text', text: JSON.stringify(prompt) }] }],

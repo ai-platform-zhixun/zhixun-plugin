@@ -82,9 +82,9 @@ function Plot({
                   {
                     type: 'bar',
                     barWidth: '52%',
-                    barMaxWidth: 50,
+                    barMaxWidth: 40,
                     itemStyle: { borderRadius: [4, 4, 0, 0] },
-                    label: { show: true, position: 'top', fontSize: 13, fontWeight: 600, color: ink },
+                    label: { show: true, position: 'top', fontSize: 12, fontWeight: 600, color: ink },
                     data,
                   },
                 ],
@@ -149,7 +149,7 @@ export function Composition({
           <button key={label} type="button" disabled={!select} onClick={() => select?.(i)}>
             <i style={{ background: palette[i % palette.length] }} />
             <span>{label}</span>
-            <span>{format(n)} 人</span>
+            <small>{format(n)} 人</small>
             {complete && <b>{((100 * n) / total).toFixed(1)}%</b>}
           </button>
         ))}

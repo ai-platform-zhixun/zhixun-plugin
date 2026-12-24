@@ -2,6 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readAnswer, partialText, streamResponse } from '../src/stream.ts'
 import { generate } from '../src/generation.ts'
+import { profileSystem } from '../src/profilePrompt.ts'
+import { tabs } from '../src/studio.ts'
+
+test('each of the nine dimensions has a role, a specific lens and advice rules including cross-dimension evidence', () => {
+  for (const kind of ['org', 'person']) {
+    for (const [index, label] of tabs[kind].entries()) {
+      const system = profileSystem(kind, index, '任务', [])
+      assert.match(system, /集团人力资源专家/)
+      assert.match(system, /验收信号/)
+      if (index && index < tabs[kind].length - 1) assert.ok(system.includes(label + '：'), label)
+    }
+  }
+  const work = profileSystem('org', 4, '任务', ['rotation', 'weekly'])
+  assert.match(work, /未来计划/)
+  assert.match(work, /饱和度/)
+  assert.doesNotMatch(work, /能力素质：/)
+})
 
 test('only partial visible fields leave the model response, with complete escapes and verified numbers', () => {
   const known = new Set([14, 3.5])
@@ -86,7 +103,11 @@ test('WeKnora lookup precedes plan, calculated chart and genuine partial text be
           }
         : {
             resolveCallConfig: async () => {},
-            async *stream() {
+            async *stream({ system }) {
+              assert.match(system, /集团人力资源专家/)
+              assert.match(system, /证据边界/)
+              if (calls) assert.match(system, /验收信号/)
+              else assert.doesNotMatch(system, /验收信号/)
               if (!calls++)
                 yield {
                   type: 'text-delta',
@@ -200,6 +221,9 @@ test('management follow-up about a rotation plan reuses the focused source witho
               calls++
               assert.match(system, /集团人力资源专家/)
               assert.match(system, /导师带教/)
+              assert.match(system, /未来计划/)
+              assert.match(system, /验收信号/)
+              assert.doesNotMatch(system, /建议限60字/)
               yield {
                 type: 'text-delta',
                 index: 0,

@@ -1,4 +1,27 @@
 import test from 'node:test'
+import { standard } from '../src/studio.ts'
+import { mode } from '../src/analysis.ts'
+import { evidence } from '../src/evidence.ts'
+
+test('heat map insight is based on the visible days without transmitting names or other departments', () => {
+  const units = [{ label: 'confidential', count: 5, weekdays: [8.67, 8.69, null, 8.71, 8.68] }]
+  const x = { path: [], units }
+  const data = evidence(x, 'compare').数据
+  assert.deepEqual(data.工作日工时热图按行_周一至周五日班人均小时, [units[0].weekdays])
+  assert.doesNotMatch(JSON.stringify(data), /confidential/)
+  assert.equal(evidence({ ...x, path: [0, 1] }, 'compare').数据.工作日工时热图按行_周一至周五日班人均小时, undefined)
+})
+
+test('workday charts use the same time axis and a user override stays local', () => {
+  const plan = standard('org', 4)
+  for (const id of ['hours', 'start', 'end']) {
+    assert.ok(plan.order.includes(id))
+    assert.equal(mode(plan, id), 'line')
+  }
+  plan.mode.hours = 'band'
+  assert.equal(mode(plan, 'hours'), 'band')
+  assert.equal(mode(plan, 'start'), 'line')
+})
 import assert from 'node:assert/strict'
 import { SnapshotPool, coverageMatrix, businessText } from '../src/display.ts'
 test('same scope deduplicates, paths and tags are isolated and refresh invalidates', async () => {

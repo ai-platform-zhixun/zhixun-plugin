@@ -39,7 +39,7 @@ import {
   topic,
   type Saved,
 } from './logic'
-import { actions, areas, areaFacts, guidance, partFor, resolveCard, tableArea, type Action, type Area } from './regions'
+import { actions, areas, areaFacts, partFor, resolveCard, tableArea, type Action, type Area } from './regions'
 import { Dash, Identity, Effort, Tree, useRoster } from './PortraitViews'
 import { loadIntent, workload, type WorkView } from './portrait'
 import { Tile } from './Tile'
@@ -123,7 +123,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
             (x.status.休假 ?? 0) +
             ' 人。未来三年预计退休 ' +
             (x.retire ?? '—') +
-            ' 人，可结合轮岗计划核对交接安排。',
+            ' 人。',
         ]
       : home && x.person
         ? [
@@ -140,7 +140,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           ? [
               name + ' · ' + x.count + ' 人',
               department
-                ? '可按姓名或岗位定位员工，查看个人履历、成果与工作投入。'
+                ? '按姓名或岗位查找员工，查看履历、成果与工作投入。'
                 : '按在册人数查看组织分布。点击名称进入画像，展开下级查看部门。',
             ]
           : inHours && department && roster.list
@@ -672,18 +672,16 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   }
   function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读') {
     clear()
-    if (selected && (op === '解读' || op === '建议')) {
+    if (op === '解读' || op === '建议') {
       void generate(area.name + ' · ' + op, area.ids, [])
-      setArea(area.name)
+      if (selected) setArea(area.name)
       return
     }
     const next = op === '明细' ? tableArea(p, area) : p
     if (op === '明细' && area.ids.some((id) => mode(p, id) !== 'table')) update(next)
     const facts = areaFacts(x, next, area)
     setArea(area.name)
-    const note = op === '建议' ? facts.advice : op === '明细' ? '已将本区切换为表格。其他区域保持原样。' : facts.basis
-    if (op === '明细' || op === '依据') notify(note)
-    else feedback(area.name + ' · ' + op, [facts.detail, note])
+    notify(op === '明细' ? '已将本区切换为表格。其他区域保持原样。' : facts.basis)
     requestAnimationFrame(() =>
       main.current?.querySelector('[data-area="' + area.name + '"]')?.scrollIntoView({ block: 'start' }),
     )
@@ -733,41 +731,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   }
   function toolAction(t: string) {
     stop()
-    if (selected && t === 'AI 总结' && !workTab) return void generate(t, p.order)
-    if (selected && workTab && t === 'AI 总结') return void generate(t, workSources())
-    if (selected) return void generate(t)
-    if (t === 'AI 建议' && inHours && department && !active && !area) return feedback(t, [loadNote, limit])
-    if (t === 'AI 总结') {
-      feedback(t, summaryText)
-      return
-    }
-    if (t === 'AI 可视化') {
-      popup('visual')
-      return
-    }
-    if (t === 'AI 报告' || t === '员工面谈提纲') {
-      write(t)
-      main.current?.scrollTo(0, 0)
-      return
-    }
-    if (area && t === 'AI 建议') return analyseArea(area, '建议')
-    const items = active ? [target] : (area?.ids ?? p.order)
-    const facts = items.map((id) => insight(x, id, p)[0])
-    if (t === 'AI 建议')
-      feedback(
-        t,
-        [
-          facts[0],
-          items
-            .slice(0, 3)
-            .map((id) => guidance(x, p, id))
-            .join(''),
-        ],
-        active,
-      )
-    else if (t === 'AI 归纳') feedback(t, [facts[0], facts.slice(1, 4).join('。') || def.basis], active)
-    else feedback(t, [facts[0], insight(x, target, p)[1] + ' ' + def.check], target)
-    setView(t)
+    if (!selected && t === 'AI 可视化') return popup('visual')
+    if (t === 'AI 总结') return void generate(t, workTab ? workSources() : p.order)
+    if (t === 'AI 建议' && home && !emp && !active && !generated)
+      return void generate(t, ['status', 'rotation', 'retirement', 'coverage', 'weekly'])
+    if (t === 'AI 建议' && area && !active) return analyseArea(area, '建议')
+    if (t === 'AI 建议' && workTab && !active && !generated) return void generate(t, workSources())
+    return void generate(t)
   }
   async function ask(value = draft) {
     const text = value.trim().replace(/\s+/g, '')
@@ -799,6 +769,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     }
     if (/薪酬|工资|去年|上个月|上周|明年.*工时|任免|淘汰|名单|辞退|删除全部|不要|取消/.test(text))
       return notify('当前数据与操作范围不支持此请求')
+    if (/建议|怎么安排|如何安排|怎么办|面谈|培养|排班|交接/.test(text)) return generate(value.trim(), undefined, prior)
     if (!emp && /组织架构|组织图|部门成员/.test(text)) return goto(1)
     const localCommand =
       /^(撤销|恢复默认|还原画布|保存|收藏|删除|移除|置顶|筛选|单列布局|双列布局|改成单列|换成|改成|切换到|把.*(?:换成|改成)|按人员看|查看.*明细|增加|追加|再加|添加|保留)/.test(
@@ -927,7 +898,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   if (area) {
     chip('查看本区统计依据', () => analyseArea(area, '依据'))
     chip('查看本区数据明细', () => analyseArea(area, '明细'))
-    chip('本区有哪些需要核查？', () => analyseArea(area, '建议'))
+    chip('本区有哪些管理建议？', () => analyseArea(area, '建议'))
     for (const id of area.ids) chip(catalog[id].ask, () => route(id, catalog[id].ask))
   } else if (active) {
     chip(def.ask, () => route(active, def.ask))
@@ -957,7 +928,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     else
       for (const t of [
         '展示组织架构',
-        '硕士及以上有多少人？',
+        '如何安排轮岗和岗位交接？',
         '目前有多少人在岗？',
         '多少人登记了专业资格？',
         '上下班时间有什么变化？',
@@ -965,7 +936,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         chip(t)
   } else if (p.topic) {
     if (!emp && p.order.includes('compare')) chip('按星期比较工时', () => chart('compare', 'heat'))
-    chip('哪些数据还需要核查？', () => toolAction('AI 建议'))
+    chip('有哪些行动建议？', () => toolAction('AI 建议'))
     chip('生成分析报告', () => toolAction('AI 报告'))
   } else if (selected && prompts[kind][tab]?.length) {
     for (const text of prompts[kind][tab]) chip(text)
@@ -1053,7 +1024,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           : route(id, '查看' + sheet(x, id)[part].name, undefined, { part })
       }
       onSelect={(value) =>
-        selected && !value
+        !value
           ? void generate('解读' + catalog[id].title, [id])
           : route(id, value ? '查看' + catalog[id].title + '选中项' : '解读' + catalog[id].title, undefined, {
               selected: value,
@@ -1071,73 +1042,81 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     : JSON.stringify(p) !== JSON.stringify(standard(kind, tab))
       ? '自定义画像'
       : '数据概况'
+  const switcher = (
+    <div className="ribbon-tabs">
+      <button className="hr-back" aria-label={origin ? '返回' + origin : '返回首页'} onClick={back}>
+        <I k="back" />
+        {origin && <span>返回{origin}</span>}
+      </button>
+      <button
+        className="hr-board"
+        aria-pressed={board}
+        onClick={() => {
+          clear()
+          plain(!board)
+        }}
+      >
+        传统看板
+        <span />
+      </button>
+    </div>
+  )
+  const dateButton = (
+    <button
+      className="qx-date"
+      aria-label={'WeKnora ' + x.date + ' 刷新'}
+      title={'WeKnora · ' + x.date + ' · 刷新'}
+      onClick={refresh}
+    >
+      <I k="restore" s={16} />
+      <span>WeKnora　{x.date}</span>
+    </button>
+  )
   return (
     <section data-hours="" data-wk="" data-board={board} className="hr-container">
-      <header className="hr-ribbon qx-ribbon">
-        <div className="ribbon-tabs">
-          <button className="hr-back" aria-label={origin ? '返回' + origin : '返回首页'} onClick={back}>
-            <I k="back" />
-            {origin && <span>返回{origin}</span>}
-          </button>
-          <button
-            className="hr-board"
-            aria-pressed={board}
-            onClick={() => {
-              clear()
-              plain(!board)
-            }}
-          >
-            传统看板
-            <span />
-          </button>
-        </div>
-        {!board && (
-          <nav className="qx-tools" aria-label={list[tab] + '分析工具'}>
-            <button className={'ai-entry' + (rail ? ' active' : '')} aria-expanded={rail} onClick={() => show(!rail)}>
-              <img src={brand} width={20} alt="" />
-              智询
-            </button>
-            {tool('AI 总结', 'spark', () => toolAction('AI 总结'))}
-            {tab === list.length - 1 ? (
-              <>
-                {tool('AI 归纳', 'layers', () => toolAction('AI 归纳'))}
-                {tool('跨维度分析', 'compare', () =>
-                  selected ? void generate('跨维度综合分析') : compare('跨维度分析'),
-                )}
-                {tool('AI 报告', 'report', () => toolAction('AI 报告'))}
-              </>
-            ) : (
-              tools.map((item) =>
-                department && item.id === 'compare'
-                  ? tool('AI 人员工时', 'people', () =>
-                      selected
-                        ? void generate('员工周工时与中位数之差，按降序画条形图', ['weekly', 'hours'])
-                        : workQuestion('查看人员工时', 'all'),
-                    )
-                  : tool(item.label, item.icon, () => runAction(item), view === item.label),
-              )
-            )}
-          </nav>
-        )}
-        <div className="qx-utils">
+      {!board && (
+        <header className="hr-ribbon qx-ribbon">
+          {switcher}
           {!board && (
-            <>
-              {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
-              {tool('保存专题', 'save', () => (previews.length ? notify('请先将分析结果应用到画布') : record()))}
-              {tool('更多', 'dots', () => toggle('more'), menu === 'more')}
-            </>
+            <nav className="qx-tools" aria-label={list[tab] + '分析工具'}>
+              <button className={'ai-entry' + (rail ? ' active' : '')} aria-expanded={rail} onClick={() => show(!rail)}>
+                <img src={brand} width={20} alt="" />
+                智询
+              </button>
+              {tool('AI 总结', 'spark', () => toolAction('AI 总结'))}
+              {tab === list.length - 1 ? (
+                <>
+                  {tool('AI 归纳', 'layers', () => toolAction('AI 归纳'))}
+                  {tool('跨维度分析', 'compare', () =>
+                    selected ? void generate('跨维度综合分析') : compare('跨维度分析'),
+                  )}
+                  {tool('AI 报告', 'report', () => toolAction('AI 报告'))}
+                </>
+              ) : (
+                tools.map((item) =>
+                  department && item.id === 'compare'
+                    ? tool('AI 人员工时', 'people', () =>
+                        selected
+                          ? void generate('员工周工时与中位数之差，按降序画条形图', ['weekly', 'hours'])
+                          : workQuestion('查看人员工时', 'all'),
+                      )
+                    : tool(item.label, item.icon, () => runAction(item), view === item.label),
+                )
+              )}
+            </nav>
           )}
-          <button
-            className="qx-date"
-            aria-label={'WeKnora ' + x.date + ' 刷新'}
-            title={'WeKnora · ' + x.date + ' · 刷新'}
-            onClick={refresh}
-          >
-            <I k="restore" s={16} />
-            <span>WeKnora　{x.date}</span>
-          </button>
-        </div>
-      </header>
+          <div className="qx-utils">
+            {!board && (
+              <>
+                {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
+                {tool('保存专题', 'save', () => (previews.length ? notify('请先将分析结果应用到画布') : record()))}
+                {tool('更多', 'dots', () => toggle('more'), menu === 'more')}
+              </>
+            )}
+            {dateButton}
+          </div>
+        </header>
+      )}
       <div className="hr-stage">
         {!board && rail && (
           <aside className="ai-panel hr-rail">
@@ -1301,6 +1280,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         )}
         <main className="hr-content" ref={main} aria-label={heading}>
           <div className="hw-top">
+            {board && switcher}
             <div className="hw-org">
               <button
                 aria-label={emp ? '切换员工' : '选择组织'}
@@ -1331,6 +1311,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                 </button>
               ))}
             </nav>
+            {board && dateButton}
             {!board && (
               <div className="hw-topics">
                 <button onClick={undo} disabled={!history.length}>
@@ -1594,14 +1575,17 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     />
                   ) : (
                     <>
-                      <div>
-                        <strong>
-                          <I k="graph" />
-                          {title}
-                        </strong>
-                        <h2>{summaryText[0]}</h2>
+                      <div className="vp-brief" aria-label={title}>
+                        <h2>
+                          {title !== '数据概况' && <strong>{title}　</strong>}
+                          {summaryText[0]}
+                        </h2>
                         <p>{summaryText[1]}</p>
                       </div>
+                      <button className="px-gen vp-action" onClick={() => toolAction('AI 建议')} disabled={busy}>
+                        <I k="spark" />
+                        管理建议
+                      </button>
                       <button
                         className="px-gen"
                         onClick={() =>
@@ -1612,7 +1596,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                               : home
                                 ? emp
                                   ? ['service', 'experience', 'cert', 'results', 'duty']
-                                  : ['status', 'moves', 'coverage', 'weekly']
+                                  : ['status', 'rotation', 'retirement', 'coverage', 'weekly']
                                 : p.order,
                           )
                         }
@@ -1688,10 +1672,9 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
               ) : home ? (
                 <Dash
                   {...{ x, enter, goto, board }}
-                  explain={(text, lines) => {
+                  explain={(text, _, focus) => {
                     clear()
-                    if (selected) void generate(text, groups(kind)[list.indexOf(text.slice(2, 6)) - 1] ?? p.order)
-                    else feedback(text, lines)
+                    void generate(text, focus ?? groups(kind)[list.indexOf(text.slice(2, 6)) - 1] ?? p.order)
                   }}
                 />
               ) : (
@@ -1727,13 +1710,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                             </button>
                           </div>
                           <div className="wk-brief">
-                            {current && generated
-                              ? generated.analysis
+                            {current && remembered
+                              ? remembered.analysis
                               : current
                                 ? stats.detail
                                 : (remembered?.analysis ?? stats.brief)}
                           </div>
-                          {current && (
+                          {current && remembered && (
                             <div className="wk-reason">
                               <p>
                                 <b>统计依据</b>
@@ -1741,7 +1724,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                               </p>
                               <p>
                                 <b>管理建议</b>
-                                {generated?.advice ?? stats.advice}
+                                {remembered.advice}
                               </p>
                             </div>
                           )}

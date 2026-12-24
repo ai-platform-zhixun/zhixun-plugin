@@ -40,7 +40,7 @@ const typeMap: Record<string, Mode[]> = {
   age: ['column', 'bar', 'ring', 'table'],
   composition: ['ring', 'bar', 'table'],
   cross: ['matrix', 'bar', 'table'],
-  schedule: ['band', 'line', 'table'],
+  schedule: ['line', 'band', 'table'],
   duration: ['line', 'heat', 'band', 'table'],
   b: ['bar', 'table'],
   r: ['bar', 'ring', 'table'],
@@ -379,7 +379,7 @@ export const suggest = (id: Key) => [
   catalog[id].ask,
   '解读' + catalog[id].title,
   '查看' + catalog[id].title + '明细',
-  '根据' + catalog[id].title + '提出核查建议',
+  '根据' + catalog[id].title + '提出管理建议',
 ]
 export const allowed = (id: Key, m: Mode) => Object.hasOwn(catalog, id) && catalog[id].modes.includes(m)
 export function requestOK(body: Record<string, unknown>) {
@@ -421,8 +421,22 @@ export function standard(kind: Kind, tab: number): Plan {
         : contents.map((group) => group[0])
       : (contents[tab - 1] ?? contents.flat())
   if (kind === 'org' && order.includes('hours'))
-    order.push(...(tab ? (['travel', 'compare'] as Key[]) : (['compare'] as Key[])))
-  return { tab, order, mode: {}, part: {}, sort: [], topic: false, single: false }
+    order.push(
+      ...(tab === 4
+        ? (['start', 'end', 'travel', 'compare'] as Key[])
+        : tab
+          ? (['travel', 'compare'] as Key[])
+          : (['compare'] as Key[])),
+    )
+  return {
+    tab,
+    order,
+    mode: {},
+    part: {},
+    sort: [],
+    topic: false,
+    single: false,
+  }
 }
 export function restore(p: Plan, k: Kind): Plan | undefined {
   const valid = (id: Key) => forKind(k).includes(id)
