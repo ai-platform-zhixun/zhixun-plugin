@@ -77,8 +77,9 @@ function Finder({ choose }: { choose: (code: string) => void }) {
     </div>
   )
 }
-export function ScopePage({ person, back }: { person: boolean; back: () => void }) {
-  const [scope, change] = useState<Scope>({ path: [], tags: [] })
+export function ScopePage({ person, back, initial, origin }: { person: boolean; back: () => void; initial?:Scope; origin?:string }) {
+  const [scope, change] = useState<Scope>(initial ?? { path: [], tags: [] })
+  const [child, visit] = useState<Scope>()
   const [reload, retry] = useState(0)
   const [seed, prime] = useState<Plan>()
   const [tab, nav] = useState(0)
@@ -106,7 +107,7 @@ export function ScopePage({ person, back }: { person: boolean; back: () => void 
   }
   const searching = person && !scope.employee
   useEffect(() => {
-    if (searching) return
+    if (searching || child) return
     const c = new AbortController()
     const body = person ? { employee: scope.employee } : scope
     let pending = false
@@ -143,16 +144,22 @@ export function ScopePage({ person, back }: { person: boolean; back: () => void 
       clearInterval(t)
       c.abort()
     }
-  }, [scope, reload, person, searching])
+  }, [scope, reload, person, searching, child])
   if (!searching && data && (person || data.count > 0))
     return (
-      <Studio key={JSON.stringify(scope)} {...{ x: data, back, scope, select, refresh, tab, nav, seed, rerun }} />
+      <>
+        <div style={{display:child?'none':'contents'}}>
+          <Studio key={JSON.stringify(scope)} {...{ x: data, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
+            openEmployee={(employee)=>visit({path:[],tags:[],employee})} />
+        </div>
+        {child && <ScopePage person initial={child} back={()=>visit(undefined)} origin={String(data.depts[scope.path[1]]?.label ?? '组织画像')}/>}
+      </>
     )
   return (
     <section className="hr-container" data-hours="" data-wk="">
       <div className="ribbon-tabs">
         <button aria-label="返回首页" onClick={back}>
-          ←　返回首页
+          ←　返回{origin??"首页"}
         </button>
       </div>
       {searching ? (

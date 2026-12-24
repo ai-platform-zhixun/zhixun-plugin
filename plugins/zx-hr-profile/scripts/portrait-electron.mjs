@@ -1,0 +1,131 @@
+// Run the compiled standalone plugin in the checkout's Electron, with isolated storage.
+import { _electron as electron } from 'playwright-core'
+import { build } from 'esbuild'
+import { mkdtemp, writeFile, rm, mkdir, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join,resolve } from 'node:path'
+import assert from 'node:assert/strict'
+import { apply } from '../dist/index.js'
+import { verifyWeKnora } from './weknora-desktop.mjs'
+
+const folder=await mkdtemp(join(tmpdir(),'portrait-electron-'))
+const out=process.env.HR_EVIDENCE
+let app,release,page,api
+try{
+ if(out)await mkdir(out,{recursive:true})
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(k)))
+ const file=join(folder,'host.cjs')
+ await writeFile(file,`
+ const {app,BrowserWindow}=require('electron')
+ app.disableHardwareAcceleration()
+ app.setPath('userData',__dirname)
+ let win
+ app.whenReady().then(async()=>{
+ win=new BrowserWindow({show:false,width:1720,height:1080,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}})
+ win.setMenu(null)
+ await win.loadFile(__dirname+'/surface.html')
+ })
+ `)
+ await writeFile(join(folder,'surface.html'),'<style>body{margin:0;height:100vh}</style><body></body>')
+ const {outputFiles}=await build({stdin:{contents:`
+ import React from 'react'
+ import {createRoot} from 'react-dom/client'
+ import * as jsx from 'react/jsx-runtime'
+ window.__ModuleLoader__={load({factory}){
+ const plugin=factory(k=>({'react':React,'react/jsx-runtime':jsx})[k])
+ plugin.apply({effect:f=>f(),get:()=>undefined,on:()=>()=>{},slots:{inject:(name,f)=>f(),register:(o,C)=>{
+ if(o.name==='main'){const root=document.createElement('div');root.style.height='100%';document.body.append(root);createRoot(root).render(React.createElement(C))}
+ return ()=>{}
+ }},layout:{selectPanel:()=>{}}})
+ }}
+ window.fetch=async(url,opt)=>{
+ if(url!=='api/zx-hr-profile/v1')throw Error('unknown request')
+ const data=await window.readProfile(opt.body)
+ return new Response(data.text,{status:data.status})
+ }
+ `,resolveDir:process.cwd()},bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'}})
+ apply({get:()=>({fetch:{register:r=>{api=r;return async()=>{}}}}),effect:f=>{release=f()}})
+ app=await electron.launch({executablePath:process.env.HR_ELECTRON,args:[file],env,timeout:15000})
+ page=await app.firstWindow()
+ page.on('pageerror',e=>console.error(e.message.slice(0,220)))
+ await page.waitForLoadState()
+ await page.exposeFunction('readProfile',async body=>{
+ const r=await api.fetch(new Request('http://localhost'+api.path,{method:'POST',headers:{'Content-Type':'application/json'},body}))
+ return {text:await r.text(),status:r.status}
+ })
+ await page.addScriptTag({content:outputFiles[0].text})
+ await page.addScriptTag({content:await readFile(resolve('dist/client.js'),'utf8')})
+ const desk=page.locator('.hr-container:visible')
+ const btn=name=>desk.getByRole('button',{name,exact:true})
+ const click=async name=>btn(name).click()
+ const capture=async label=>{
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))
+ await page.waitForTimeout(350)
+ assert.ok(await desk.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth+2),label)
+ if(out){
+ const payload=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage(undefined,{stayHidden:true})).toPNG().toString('base64'))
+ assert.ok(payload.length>10000)
+ await writeFile(join(out,label+'.png'),Buffer.from(payload,'base64'))
+ }
+ console.log('PASS',label)
+ }
+ page.setDefaultTimeout(13000)
+ const ask=async q=>{const t=desk.locator('textarea');await t.fill(q);await t.press('Enter')}
+ const shots=async label=>{
+ for(const theme of ['浅色','深色']){
+ await page.evaluate(b=>document.body.toggleAttribute('data-ds-dark-theme',b),theme==='深色')
+ await capture(label+'-'+theme)
+ }}
+ await page.getByRole('button',{name:'组织画像',exact:true}).click()
+ await desk.locator('.px-kpis').waitFor()
+ if(process.env.HR_REGRESSION){
+ await verifyWeKnora({desk,page,btn,click,capture,theme:'dark'})
+ }else{
+ await shots('01-组织概览')
+ await click('进入组织结构')
+ const dept=desk.locator('[data-dept]').filter({hasText:'交易部'}).first()
+ await dept.waitFor()
+ await shots('02-组织结构')
+ await dept.click()
+ await desk.locator('.px-kpis').waitFor()
+ await click('组织结构')
+ await desk.locator('[data-member]').first().waitFor()
+ assert.equal(await desk.locator('[data-member]').count(),14)
+ await shots('03-部门成员')
+ const m=desk.locator('[data-member]').first(),name=await m.locator('strong').innerText()
+ await m.click()
+ await desk.locator('.px-id').waitFor()
+ assert.equal(await desk.locator('.px-id h2').innerText(),name)
+ await shots('04-员工画像')
+ await click('关键历练')
+ await desk.locator('.px-id').waitFor()
+ await click('返回交易部')
+ await click('工时投入')
+ await desk.locator('[data-hours-member]').first().waitFor()
+ await shots('05-工时投入')
+ await ask('哪些员工周工时较长？')
+ assert.ok(await desk.locator('[data-hours-member]').count()===7)
+ await ask('按人员看工时热力图')
+ await desk.locator('[data-heat=true]').waitFor()
+ await shots('06-工时热力图')
+ await desk.locator('[data-hours-member]').first().click()
+ await desk.locator('.px-id').waitFor()
+ await click('返回交易部')
+ await desk.locator('[data-heat=true]').waitFor()
+ await ask('部门工作饱和度怎么样？')
+ assert.match(await desk.locator('.hw-chat strong').innerText(),/无法判断/)
+ await click('传统看板')
+ assert.equal(await desk.locator('textarea,.px-ai,.hw-ai').count(),0)
+ await click('传统看板')
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1280,820))
+ await click('概览')
+ await capture('窄窗-概览')
+ await click('组织结构')
+ await capture('窄窗-组织结构')
+ }
+} catch(e){
+ if(out&&page)await page.screenshot({path:join(out,'diagnostic.png')}).catch(()=>{})
+ throw e
+}finally{
+ try{await app?.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().forEach(w=>w.destroy())).catch(()=>{});await app?.close();await release?.()}finally{await rm(folder,{force:true,recursive:true,maxRetries:4})}
+}

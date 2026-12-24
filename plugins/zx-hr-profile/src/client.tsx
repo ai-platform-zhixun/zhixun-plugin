@@ -1,3 +1,4 @@
+import portrait from './portrait.css'
 import weknora from './weknora.css'
 import report from './report.css'
 import hours from './hours.css'
@@ -37,7 +38,7 @@ export function apply(ctx: Client) {
     const node = document.createElement('style')
     node.dataset.plugin = name
     node.textContent =
-      home + '\n' + views + '\n' + workspace + '\n' + report + '\n' + hours + '\n' + weknora
+      home + '\n' + views + '\n' + workspace + '\n' + report + '\n' + hours + '\n' + weknora + '\n' + portrait
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

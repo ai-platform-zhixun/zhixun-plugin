@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
   const source = (
-    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-013.py'), 'utf8')
+    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-015.py'), 'utf8')
   ).replaceAll('\r\n', '\n')
   if (createHash('sha256').update(source).digest('hex') !== __HR_ADAPTER__) throw Error('adapter')
   const output = await new Promise((resolve, reject) => {

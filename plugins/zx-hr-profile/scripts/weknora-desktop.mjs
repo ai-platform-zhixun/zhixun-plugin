@@ -126,7 +126,8 @@ export async function verifyWeKnora({ page, desk, click, btn, capture, theme, em
   }
   await org.waitFor({ timeout: 22000 })
   assert.match(await desk.innerText(), /1532 人/)
-  assert.equal(await desk.locator('.wk-cross tbody tr').count(), 5)
+  assert.equal(await desk.locator('.px-bars button').count(),5)
+  assert.equal(await desk.locator('.px-tile').count(),4)
   await shot('集团')
   await verifyRegions({ desk, btn, click, capture, theme }, 'org')
   const card = (id) => desk.locator('[data-card="' + id + '"]')

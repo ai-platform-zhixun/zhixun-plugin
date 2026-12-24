@@ -386,7 +386,7 @@ export function requestOK(body: Record<string, unknown>) {
     return false
   return (
     n === 1 ||
-    (n === 2 &&
+    ((n === 2 || (n === 3 && body.roster === true && body.path.length === 2)) &&
       Array.isArray(body.tags) &&
       body.tags.length <= tags.length &&
       body.tags.every((i) => Number.isInteger(i) && i >= 0 && i < tags.length) &&

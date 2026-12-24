@@ -42,10 +42,14 @@ import {
   type Action,
   type Area,
 } from './regions'
+import { Dash, Identity, Effort, Tree, useRoster } from './PortraitViews'
+import { loadIntent, workload, type WorkView } from './portrait'
 import { Tile } from './Tile'
 import type { Scope } from './Scope'
 
 type Props = {
+  openEmployee:(code:string)=>void
+  origin?:string
   x: Data
   back: () => void
   scope: Scope
@@ -56,7 +60,7 @@ type Props = {
   tab: number
   nav: (i: number) => void
 }
-export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun }: Props) {
+export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun, openEmployee, origin }: Props) {
   const kind = kindOf(x),
     emp = kind === 'person',
     name = who(x),
@@ -96,7 +100,44 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     choices = modes(target, p.part[target])
   const overview = tab === 0 || tab === list.length - 1
   const hours = !emp && tab === 4
-  const summaryText = summary(x, p)
+  const home=tab===0 && !p.topic && JSON.stringify(p)===JSON.stringify(standard(kind,0))
+  const structure=!emp&&tab===1&&!p.topic
+  const department=!emp&&scope.path.length===2
+  const inHours=hours&&!p.topic
+  const roster=useRoster(x,department&&(structure||inHours))
+  const [workView,present]=useState<WorkView>('all')
+  const load=workload(roster.list??[])
+  const medianText=load.median==null?'暂无有效周记录':'周工时中位数 '+Number(load.median.toFixed(3))+' 小时'
+  const limit='缺少任务预计工时和可用工时，无法判断工作饱和度。'
+  const spanText=load.valid.length>1?'本周记录相差 '+Number((load.valid[0].hours!-load.valid.at(-1)!.hours!).toFixed(2))+' 小时。':''
+  const loadNote=spanText+'请结合排班和休假核查，仅有一个完整周。'
+  const summaryText = home&&!emp?
+    [name+'在册 '+x.count+' 人，在岗率 '+((x.status.在岗??0)*100/x.count).toFixed(1)+'%',
+     '出差 '+(x.status.出差??0)+' 人，休假 '+(x.status.休假??0)+' 人。未来三年预计退休 '+(x.retire??'—')+' 人，可结合轮岗计划核对交接安排。']:
+    home&&x.person?[name+' · '+(x.person.基本信息.登记岗位??'岗位未登记'),
+    '历任 '+(x.person.关键历练.内部主任职不同岗位名称数??'—')+' 个主职岗位，登记专业资格 '+(x.person.能力素质.资格登记条数??'—')+' 条。最近完整周工时 '+(x.person.工作投入.完整周合计小时??'—')+' 小时。']:
+    structure?[name+' · '+x.count+' 人',department?'可按姓名或岗位定位员工，查看个人履历、成果与工作投入。':'按在册人数查看组织分布。点击名称进入画像，展开下级查看部门。']:
+    inHours&&department&&roster.list?[medianText+'，'+load.high.length+' 人高于中位数，'+load.low.length+' 人低于中位数',loadNote]:
+    summary(x, p)
+  function enter(path:number[]){
+    if(path.join()===x.path.join())return goto(0)
+    nav(0)
+    select({ ...scope,path })
+  }
+  function workQuestion(text:string,action:ReturnType<typeof loadIntent>){
+    clear()
+    if(!department){
+      nav(1)
+      feedback(text,['请先从组织架构选择部门，查看该部门的人员工时。',limit])
+      return
+    }
+    if(plans[4]?.topic) update(standard(kind,4))
+    else nav(4)
+    present(!action||action==='capacity'?'all':action)
+    feedback(text,[action==='capacity'?limit:action==='heat'?'已切换到 12 月 7 日至 11 日的日班记录。':
+       action==='high'?'已筛选周工时高于中位数的员工。':action==='low'?'已筛选周工时低于中位数的员工。':'已按周工时从长到短展示。',
+       roster.list?medianText+'，共 '+load.valid.length+' 人有完整周记录。工时差异需结合排班、休假和任务安排核实。':'按当前部门和筛选人群核对有效周记录。'])
+  }
   const groupText = scope.tags.map((i) => tags[i]).join(' ∩ ')
   const analysis = report(x, p, reportType === '员工面谈提纲')
   const a = x.path[0]
@@ -135,6 +176,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
   }
   function goto(t: number) {
     clear()
+    if (t !== tab) present('all')
     nav(t)
     main.current?.scrollTo(0, 0)
   }
@@ -174,6 +216,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     notify('已撤销上一步')
   }
   function reset() {
+    present('all')
     replace(standard(kind, tab), '恢复默认画像')
   }
   function save(items: Saved[]) {
@@ -208,7 +251,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     stop()
     const d = catalog[id]
     let next = p
-    if (!p.order.includes(id) || (tab === 0 && !opts.selected && !opts.append && !op)) {
+    if (!p.order.includes(id) || (tab === 0 && !opts.selected && !opts.append && (home || !op))) {
       const t = opts.append || p.topic ? tab : d.tab
       next = plans[t] ?? standard(kind, t)
       if (!next.order.includes(id)) next = { ...next, order: next.order.concat(id) }
@@ -311,6 +354,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
   }
   function toolAction(t: string) {
     stop()
+    if(t==='AI 建议'&&inHours&&department&&!active&&!area) return feedback(t,[loadNote,limit])
     if (t === 'AI 总结') {
       feedback(t, summaryText)
       return
@@ -350,6 +394,10 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     stop()
     if (/薪酬|工资|去年|上个月|上周|明年.*工时|任免|淘汰|名单|辞退|删除全部|不要|取消/.test(text))
       return notify('当前数据与操作范围不支持此请求')
+    if(!emp&&/组织架构|组织图|部门成员/.test(text))return goto(1)
+    const intent=loadIntent(text)
+    if(!emp && intent)return workQuestion(text,intent)
+    if(!emp&&department&&inHours&&!active&&/^(换成|改成|切换到)(日班|人员)?热力图/.test(text))return workQuestion(text,'heat')
     const named = zones.find((z) => text.includes(z.name))
     if (showAreas && ((named && /^(总结|解读|分析|核查)|区域/.test(text)) || /本区|这个区域|该区域/.test(text))) {
       const z = named ?? area ?? zones.find((z) => active && z.ids.includes(active))
@@ -519,6 +567,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     if (emp) for (const id of p.order) chip(catalog[id].ask, () => route(id, catalog[id].ask))
     else
       for (const t of [
+        '展示组织架构',
         '硕士及以上有多少人？',
         '目前有多少人在岗？',
         '多少人登记了专业资格？',
@@ -530,6 +579,12 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     chip('哪些数据还需要核查？', () => toolAction('AI 建议'))
     chip('生成分析报告', () => toolAction('AI 报告'))
   } else if (hours) {
+    if(department){
+      chip('哪些员工周工时较长？')
+      chip('哪些员工周工时较短？')
+      chip('按人员看工时热力图')
+      chip('部门工作饱和度怎么样？')
+    }else chip('查看组织架构')
     chip('哪一天的工时最长？')
     chip('上下班时间有什么变化？')
     chip('结合人员配置比较工时')
@@ -538,7 +593,10 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     chip('归纳各维度的主要发现', () => toolAction('AI 归纳'))
     chip('生成汇报材料')
     chip(emp ? '生成员工面谈提纲' : '同时有资格登记和360测评的有多少人？')
-  } else for (const id of groups(kind)[tab - 1]) chip(catalog[id].ask, () => route(id, catalog[id].ask))
+  } else {
+    if(structure)chip(department?'查看部门成员':'展示组织架构')
+    for (const id of groups(kind)[tab - 1]) chip(catalog[id].ask, () => route(id, catalog[id].ask))
+  }
   const tool = (title: string, k: string, fn: () => void, on = false) => (
     <button key={title} className={'rb-big hw-tool' + (on ? ' active' : '')} onClick={fn}>
       <span className="rb-big-icon">
@@ -610,8 +668,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
     <section data-hours="" data-wk="" className="hr-container">
       <header className="hr-ribbon">
         <div className="ribbon-tabs">
-          <button className="hr-back" aria-label="返回首页" onClick={back}>
-            <I k="back" />
+          <button className="hr-back" aria-label={origin?'返回'+origin:'返回首页'} onClick={back}>
+            <I k="back" />{origin&&<span>返回{origin}</span>}
           </button>
           <button
             className="hr-board"
@@ -646,6 +704,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                   智询
                 </button>
                 {tool('AI 总结', 'report', () => toolAction('AI 总结'))}
+                {inHours&&department&&tool('AI 人员工时','people',()=>workQuestion('查看人员工时','all'))}
                 {tools.map((item) => tool(item.label, item.icon, () => runAction(item), view === item.label))}
                 {tool('AI 建议', 'check', () => toolAction('AI 建议'))}
                 {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
@@ -929,6 +988,13 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
               </button>
             </div>
           )}
+          {!emp && x.path.length>0&& <div className="px-path">
+            <button onClick={()=>enter([])}>集团整体</button><I k="right" s={14}/>
+            <button onClick={()=>enter([x.path[0]])}>{x.units[x.path[0]].label}</button>
+            {department&&<><I k="right" s={14}/><strong>{name}</strong></>}
+          </div>}
+          <div className={emp?'px-person':'px-page'}>
+          {emp&&<div className="hw-body"><Identity {...{x,goto,origin,back}}/></div>}
           <div className="hw-body">
             {!board && reportType && (
               <section className="wk-document">
@@ -961,23 +1027,10 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                 </div>
               </section>
             )}
-            {emp && (
-              <section className="wk-id">
-                <b>{name.slice(-1)}</b>
-                <h3>{name}</h3>
-                <span>
-                  {[
-                    x.person!.基本信息.工号,
-                    x.person!.基本信息.单位,
-                    x.person!.基本信息.部门,
-                    x.person!.基本信息.登记岗位,
-                  ]
-                    .filter(Boolean)
-                    .join('　')}
-                </span>
-              </section>
-            )}
+            {home?<Dash {...{x,enter,goto,board}} explain={(text,lines)=>{clear();feedback(text,lines)}}/>:<>
+            {structure&&<Tree {...{x,enter,roster}} employee={openEmployee}/>}
             <Stats items={metrics(x, shown)} />
+            {inHours&&department&&<Effort roster={roster} employee={openEmployee} view={workView} change={present}/>}
             {board || !showAreas ? (
               <div className={'wk-grid' + (shown.single ? ' single' : '')}>{shown.order.map(card)}</div>
             ) : (
@@ -1047,7 +1100,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun 
                 </div>
               </details>
             )}
-          </div>
+            </>}
+          </div></div>
         </main>
       </div>
     </section>

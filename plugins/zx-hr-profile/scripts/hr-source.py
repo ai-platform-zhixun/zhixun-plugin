@@ -15,7 +15,7 @@ def call(method,params,idx=1):
     raw=res.read(2097152)
     c.close()
     if idx:return json.loads(raw)["result"]
-info=call("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"zx-hr-profile","version":"0.1.13"}})
+info=call("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"zx-hr-profile","version":"0.1.15"}})
 if info["serverInfo"]["name"]!="hr-stats": raise ValueError("service")
 call("notifications/initialized",{},None)
 def data(topic,name="hr_portrait",**args):
@@ -112,6 +112,20 @@ def company(cur):
     depts=groups(unit) if unit else []
     dept=depts[path[1]]["label"] if len(path)==2 else ""
     if len(path)==2 and not dept:raise ValueError("department")
+    if request.get("roster") is True:
+        if not unit or not dept:raise ValueError("scope")
+        cur.execute("""SELECT emp,"姓名",post,work_status,
+          CASE WHEN weeks=1 THEN total_hours END
+          FROM profile_v1.display_facts JOIN hr.people ON emp="工号"
+          WHERE active AND unit=%s AND dept=%s AND tags @> %s::text[] ORDER BY emp""",(unit,dept,tags))
+        rows={e:dict(code=e,name=name,post=post,status=status,hours=h,daily=[None]*5)
+              for e,name,post,status,h in cur.fetchall()}
+        cur.execute("""SELECT emp,work_day,avg(hours) FROM profile_v1.display_days
+          WHERE emp=ANY(%s) AND work_day BETWEEN '2026-12-07' AND '2026-12-11'
+          AND hours BETWEEN 0 AND 24 GROUP BY emp,work_day""",(list(rows),))
+        for e,d,h in cur.fetchall():rows[e]["daily"][d.day-7]=round(h,2)
+        out.update(roster=list(rows.values()),unit=unit,dept=dept)
+        return
     r=check(data("综合画像",unit=unit,department=dept))
     staff=select(cur,"""SELECT * FROM profile_v1.display_facts WHERE active AND (%s='' OR unit=%s)
                   AND (%s='' OR dept=%s) AND tags @> %s::text[] ORDER BY emp""",(unit,unit,dept,dept,tags))
