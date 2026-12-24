@@ -1,4 +1,3 @@
-import { useSnapshot } from './source'
 import { useState, type ReactNode } from 'react'
 import { type Kind } from './model'
 import { daily, stats } from './attendance'
@@ -233,28 +232,32 @@ function Preview({ emp }: { emp: boolean }) {
         <p>按姓名或工号查找员工，查看任职与教育背景。</p>
       </div>
       <div className="quads">
-        {[
-          ['关键历练', '任职时间轴', '岗位异动'],
-          ['能力素质', '资格登记', '测评分项'],
-          ['成就信息', '年度考核', '成果与奖惩'],
-          ['工作投入', '工时与作息', '出差休假'],
-        ].map(([name, a, b]) => (
-          <Rows
-            key={name}
-            name={name}
-            note=""
-            data={[
-              [a, ''],
-              [b, ''],
-            ]}
-          />
-        ))}
+        <Career />
+        <Rows
+          name="能力素质"
+          note="资格登记"
+          data={[
+            ['项目管理', '2 项'],
+            ['金融业务', '1 项'],
+            ['外语', '1 项'],
+          ]}
+        />
+        <Rows
+          name="成就信息"
+          note="工作成果"
+          bars
+          data={[
+            ['牵头任务', '6 项', 100],
+            ['研究报告', '4 份', 67],
+            ['参与任务', '3 项', 50],
+          ]}
+        />
+        <Hours emp />
       </div>
     </section>
   )
 }
 export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boolean }) {
-  const { data: x, failed } = useSnapshot([], true)
   const [kind, preview] = useState<Kind>('组织')
   return (
     <div className="vw-gallery-shell" data-preview-theme={dark ? 'dark' : 'light'}>
@@ -285,58 +288,40 @@ export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boole
                 </div>
                 <div className="answer">
                   <div className="eyebrow">
-                    <I k="ai" size={20} />
-                    WeKnora · 集团整体
+                    <I k="ai" />
+                    团队概况
                   </div>
                   <p>
-                    {x ? (
-                      <>
-                        {x.count} 人在册，{x.status['在岗'] ?? 0} 人在岗。
-                        <br />
-                        本期有 {x.weeks} 个有效人周，人均周工时 {x.hours ?? '—'} 小时。
-                      </>
-                    ) : failed ? (
-                      '暂时无法读取组织数据'
-                    ) : (
-                      '正在读取组织数据'
-                    )}
+                    两个团队共 24 人，运行组比交付组多 2 人。
+                    <br />
+                    技术支持岗位人数最多，具备应急切换经验的有 1 人。
                   </p>
                 </div>
-                {x && (
-                  <div className="quads">
-                    <Rows
-                      name="组织结构"
-                      note="在册"
-                      data={Object.entries(x.education)
-                        .slice(0, 4)
-                        .map(([k, v]) => [k, v + ' 人', (v * 100) / x.count])}
-                      bars
-                    />
-                    <Rows
-                      name="人员配置"
-                      note="当前"
-                      data={Object.entries(x.status).map(([k, v]) => [k, v + ' 人'])}
-                    />
-                    <Rows
-                      name="组织能力"
-                      note=""
-                      data={[
-                        ['有资格登记', x.qualified + ' 人'],
-                        ['360 测评', x.reviews + ' 人'],
-                        ['研究文稿', x.reports + ' 份'],
-                      ]}
-                    />
-                    <Rows
-                      name="工时投入"
-                      note=""
-                      data={[
-                        ['人均周工时', (x.hours ?? '—') + ' 小时'],
-                        ['平均下班', x.end ?? '—'],
-                        ['年内出差', (x.trips ?? '—') + ' 次'],
-                      ]}
-                    />
-                  </div>
-                )}
+                <div className="quads">
+                  <Mix />
+                  <Rows
+                    name="人员配置"
+                    note="岗位分布"
+                    bars
+                    data={[
+                      ['技术支持', '9 人', 100],
+                      ['业务分析', '8 人', 89],
+                      ['运行保障', '7 人', 78],
+                    ]}
+                  />
+                  <Rows
+                    name="组织能力"
+                    note="有经验人数"
+                    bars
+                    data={[
+                      ['接口联调', '5 人', 100],
+                      ['验收核对', '4 人', 80],
+                      ['运行值班', '3 人', 60],
+                      ['应急切换', '1 人', 20],
+                    ]}
+                  />
+                  <Hours emp={false} />
+                </div>
               </section>
             )}
           </div>

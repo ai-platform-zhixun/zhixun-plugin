@@ -110,7 +110,7 @@ export function Generated({
     <div className="px-result" data-generated={label}>
       <strong>
         <I k="spark" />
-        AI 解读 · {label}
+        AI 解读
       </strong>
       <h2>{result.title}</h2>
       <p>{result.analysis}</p>
@@ -143,7 +143,7 @@ export function Generated({
           ),
       )}
       <p>
-        <b>建议核查　</b>
+        <b>管理建议　</b>
         {result.advice}
       </p>
       <div className="px-source">

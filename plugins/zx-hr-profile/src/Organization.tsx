@@ -103,7 +103,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const department = !emp && scope.path.length === 2
   const inHours = hours && !p.topic
   const workTab = emp ? tab === 5 : hours
-  const roster = useRoster(x, department && (structure || hours || !!p.queries?.some((s) => s.by === 'member')))
+  const roster = useRoster(x, department)
   const [workView, present] = useState<WorkView>('all')
   const load = workload(roster.list ?? [])
   const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(3)) + ' 小时'
@@ -192,9 +192,21 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       document.removeEventListener('keydown', esc)
     }
   }, [])
+  const [turns, rememberTurns] = useState<{ question: string; lines: string[] }[]>([])
+  const following = useRef(true)
+  const last = useRef<string[]>()
   useEffect(() => {
-    chat.current?.scrollTo(0, 0)
-  }, [q, active, busy])
+    if (!q || !response || last.current === response) return
+    last.current = response
+    rememberTurns((rows) => [
+      ...(rows.at(-1)?.question === q ? rows.slice(0, -1) : rows).slice(-39),
+      { question: q, lines: response },
+    ])
+  }, [q, response])
+  const priorTurns = q && response && turns.at(-1)?.lines === response ? turns.slice(0, -1) : turns
+  useEffect(() => {
+    following.current = true
+  }, [q])
   const { selected, choices: directory } = useModels()
   const [generated, renderResult] = useState<Result>()
   const [failed, setFailed] = useState(false)
@@ -203,6 +215,10 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const [liveCopy, streamCopy] = useState<Copy>()
   const [stage, setStage] = useState('正在查询 WeKnora')
   const [liveCharts, setLiveCharts] = useState<Spec[]>([])
+  useEffect(() => {
+    const node = chat.current
+    if (node && following.current && q) node.scrollTop = node.scrollHeight
+  }, [liveCopy, turns, busy, q, rail])
   function updateStream(event: Progress) {
     if (event.kind === 'text') {
       streamCopy(event)
@@ -234,10 +250,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
   const [pickedQuery, pickQuery] = useState(0)
   const [proof, showProof] = useState<Key>()
   const [comparison, showComparison] = useState(false)
-  const autoTimer = useRef<ReturnType<typeof setTimeout>>()
   const summariesByArea = useRef(new Map<string, Result>())
   const areaKey = (zone: string) => JSON.stringify([storage, x.date, selected?.provider, selected?.model, tab, zone])
-  const summarized = useRef(new Map<string, Result>())
   useEffect(() => {
     if (!seed || !selected || board || seed.tab !== tab) return
     const timer = setTimeout(
@@ -246,23 +260,6 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     )
     return () => clearTimeout(timer)
   }, [seed])
-  useEffect(() => {
-    if (board || !selected || overview || seed === p || p.topic || p.queries?.length || (workTab && !x.days.length))
-      return
-    const key = [storage, x.date, tab, selected.provider, selected.model].join('/')
-    const cached = summarized.current.get(key)
-    if (cached) {
-      renderResult(cached)
-      say('AI 总结')
-      answer([cached.title, cached.analysis])
-      return
-    }
-    autoTimer.current = setTimeout(() => {
-      void generate('AI 总结', workTab ? workSources() : p.order, [], key)
-    }, 800)
-    return () => clearTimeout(autoTimer.current)
-    // Polling replaces the snapshot object every minute without changing its immutable edition.
-  }, [workTab, board, tab, selected?.provider, selected?.model, storage, x.date])
   const narrative = generated
     ? [
         generated.title,
@@ -271,12 +268,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
           ? ['经历优势　' + generated.strength.text, '发展待核实　' + generated.development.text]
           : []),
         generated.advice,
-        '依据 · ' +
-          generated.sources.map((k) => catalog[k].title).join('、') +
-          ' · ' +
-          x.date +
-          ' · ' +
-          selected?.label,
+        '依据 · ' + generated.sources.map((k) => catalog[k].title).join('、') + ' · ' + x.date,
       ]
     : analysis
   const explaining =
@@ -405,16 +397,15 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     text: string,
     ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order),
     prior = current,
-    automatic = '',
   ) {
     retryPrior.current = prior
     retryFocus.current = ids
     stop()
-    if (!automatic) show(true)
+    show(true)
     say(text)
     focus(undefined)
     answer(undefined)
-    if (!automatic) main.current?.scrollTo(0, 0)
+    main.current?.scrollTo(0, 0)
     if (!selected) {
       answer([
         directory?.length ? '请在输入框下方选择模型' : '暂无可用模型，请检查桌面模型设置',
@@ -470,7 +461,6 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         return
       }
       const result: Result = v
-      if (automatic) summarized.current.set(automatic, result)
       const zone = zones.find((z) => text === z.name + ' · 解读' || text === z.name + ' · 建议')
       if (zone && result.sources.every((id) => zone.ids.includes(id)))
         summariesByArea.current.set(areaKey(zone.name), result)
@@ -492,7 +482,6 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     }
   }
   function stop() {
-    clearTimeout(autoTimer.current)
     setStage('正在查询 WeKnora')
     streamCopy(undefined)
     setLiveCharts([])
@@ -540,7 +529,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     answer(lines)
     show(true)
     requestAnimationFrame(() => {
-      chat.current?.scrollTo(0, 0)
+      following.current = true
       if (id) main.current?.querySelector('[data-card="' + id + '"]')?.scrollIntoView({ block: 'nearest' })
       else main.current?.scrollTo(0, 0)
     })
@@ -649,6 +638,17 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     const info = insight(x, id, next, context)
     const value = opts.selected ? [opts.selected, d.basis] : info
     update(next, JSON.stringify(p) !== JSON.stringify(next))
+    if (
+      opts.selected ||
+      question.startsWith(d.title + ' ·') ||
+      (question.startsWith('查看') && opts.part !== undefined)
+    ) {
+      focus(id)
+      say('')
+      answer(undefined)
+      if (opts.selected) notify(opts.selected)
+      return
+    }
     feedback(question, value, id)
   }
   function chart(id: Key, m: Mode) {
@@ -682,7 +682,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     const facts = areaFacts(x, next, area)
     setArea(area.name)
     const note = op === '建议' ? facts.advice : op === '明细' ? '已将本区切换为表格。其他区域保持原样。' : facts.basis
-    feedback(area.name + ' · ' + op, [facts.detail, note])
+    if (op === '明细' || op === '依据') notify(note)
+    else feedback(area.name + ' · ' + op, [facts.detail, note])
     requestAnimationFrame(() =>
       main.current?.querySelector('[data-area="' + area.name + '"]')?.scrollIntoView({ block: 'start' }),
     )
@@ -792,7 +793,6 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
     }
     if (previews.length && text === '应用到画布' && generated) return usePlan(generated)
     if (previews.length && /^(保存|收藏)/.test(text)) return notify('请先将分析结果应用到画布')
-    stop()
     if (!directory) {
       edit(text)
       return notify('正在读取模型目录，请稍后发送')
@@ -806,7 +806,8 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       ) || list.includes(text)
     if (selected && /^(AI)?(生成)?(领导汇报材料|汇报材料|分析报告|报告|员工面谈提纲|面谈提纲)$/.test(text))
       return generate(text.includes('面谈') ? '员工面谈提纲' : 'AI 报告', undefined, prior)
-    if (selected && (!localCommand || /^(增加|追加|再加|添加|保留)/.test(text))) return generate(text, undefined, prior)
+    if (selected && (!localCommand || /^(增加|追加|再加|添加|保留)/.test(text)))
+      return generate(value.trim(), undefined, prior)
 
     const intent = loadIntent(text)
     if (!emp && intent) return workQuestion(text, intent)
@@ -871,21 +872,23 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
         ? 'table'
         : /环图|环形|饼图/.test(text)
           ? 'ring'
-          : /条形|柱状/.test(text)
-            ? 'bar'
-            : /箱线/.test(text)
-              ? 'box'
-              : /折线|趋势|走势/.test(instruction) && !/热力|热图/.test(instruction)
-                ? 'line'
-                : /热力|热图|按星期/.test(text)
-                  ? 'heat'
-                  : /指标卡/.test(text)
-                    ? 'metrics'
-                    : /清单/.test(text)
-                      ? 'list'
-                      : /时间轴/.test(text)
-                        ? 'timeline'
-                        : undefined
+          : /柱状/.test(text) && modes(id).includes('column')
+            ? 'column'
+            : /条形|柱状/.test(text)
+              ? 'bar'
+              : /箱线/.test(text)
+                ? 'box'
+                : /折线|趋势|走势/.test(instruction) && !/热力|热图/.test(instruction)
+                  ? 'line'
+                  : /热力|热图|按星期/.test(text)
+                    ? 'heat'
+                    : /指标卡/.test(text)
+                      ? 'metrics'
+                      : /清单/.test(text)
+                        ? 'list'
+                        : /时间轴/.test(text)
+                          ? 'timeline'
+                          : undefined
     const append = /追加|加一|增加|添加|保留/.test(text)
     const sort = /排序|降序|从多到少/.test(text)
     if (
@@ -1069,7 +1072,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
       ? '自定义画像'
       : '数据概况'
   return (
-    <section data-hours="" data-wk="" className="hr-container">
+    <section data-hours="" data-wk="" data-board={board} className="hr-container">
       <header className="hr-ribbon qx-ribbon">
         <div className="ribbon-tabs">
           <button className="hr-back" aria-label={origin ? '返回' + origin : '返回首页'} onClick={back}>
@@ -1149,6 +1152,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   aria-label="新建对话"
                   onClick={() => {
                     clear()
+                    rememberTurns([])
                     edit('')
                   }}
                 >
@@ -1159,14 +1163,32 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                 </button>
               </div>
             </div>
-            <div className="hr-chat" ref={chat}>
+            <div
+              className="hr-chat"
+              data-conversation={!!q || !!turns.length}
+              ref={chat}
+              onScroll={(e) => {
+                const el = e.currentTarget
+                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+              }}
+            >
+              {priorTurns.map((turn, i) => (
+                <div className="hw-chat past-turn" key={i}>
+                  <p>{turn.question}</p>
+                  <b>
+                    <img src={brand} width={20} alt="" />
+                    智询
+                  </b>
+                  <div className="past-title">{turn.lines[0]}</div>
+                  <div className="past-body">{turn.lines.slice(1).join('\n')}</div>
+                </div>
+              ))}
               {q ? (
                 <div className="hw-chat" role="log">
                   <p>{q}</p>
                   <b>
                     <img src={brand} width={22} alt="" />
-                    智询{busy || generated || failed ? ' · ' + selected?.label : ' · 本地统计'}
-                    {active ? ' · ' + def.title : area ? ' · ' + area.name : ''}
+                    智询
                   </b>
                   {busy && (
                     <div className="iq-progress" role="status">
@@ -1220,14 +1242,15 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                     ) : (
                       <p>{response?.[1]}</p>
                     ))}
-                  {!busy && <h4>继续追问</h4>}
                 </div>
               ) : (
-                <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : (area?.name ?? currentTab)}</h3>
+                !turns.length && (
+                  <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : (area?.name ?? currentTab)}</h3>
+                )
               )}
               {!busy && (
                 <div className="hw-suggestions">
-                  {chips.map(([t, fn]) => (
+                  {chips.slice(0, q ? 3 : 5).map(([t, fn]) => (
                     <button
                       key={t}
                       onClick={
@@ -1253,7 +1276,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
             >
               <textarea
                 aria-label="输入画像问题"
-                placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab)) + '相关问题'}
+                placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab)) + '，或描述想看的图表'}
                 rows={2}
                 maxLength={240}
                 value={draft}
@@ -1667,7 +1690,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                   {...{ x, enter, goto, board }}
                   explain={(text, lines) => {
                     clear()
-                    if (selected) void generate(text, groups(kind)[list.indexOf(text.slice(2)) - 1] ?? p.order)
+                    if (selected) void generate(text, groups(kind)[list.indexOf(text.slice(2, 6)) - 1] ?? p.order)
                     else feedback(text, lines)
                   }}
                 />
@@ -1717,7 +1740,7 @@ export function Studio({ x, scope, select, back, refresh, tab, nav, seed, rerun,
                                 {stats.basis}
                               </p>
                               <p>
-                                <b>建议核查</b>
+                                <b>管理建议</b>
                                 {generated?.advice ?? stats.advice}
                               </p>
                             </div>

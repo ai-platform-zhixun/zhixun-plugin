@@ -1,3 +1,4 @@
+import layout from './layout.css'
 import density from './insights.css'
 import portrait from './portrait.css'
 import weknora from './weknora.css'
@@ -53,7 +54,7 @@ export function apply(ctx: Client) {
       '\n' +
       portrait +
       '\n' +
-      density
+      density + '\n' + layout
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

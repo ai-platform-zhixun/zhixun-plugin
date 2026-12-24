@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { SnapshotPool } from './display'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import type { Plan } from './studio'
 import { readSnapshot } from './read-snapshot'
@@ -19,6 +20,34 @@ export async function request(body: unknown, signal: AbortSignal) {
   const data = await r.json()
   if (data.version !== 'P1-20261219.1' || data.date !== '2026-12-19') throw Error('快照不匹配')
   return data
+}
+const poolContext = createContext<SnapshotPool<Awaited<ReturnType<typeof request>>> | null>(null)
+export function useSnapshots() {
+  const pool = useContext(poolContext)
+  if (!pool) throw Error('Missing portrait scope')
+  return pool
+}
+function warmBranch(pool: ReturnType<typeof useSnapshots>, x: Data) {
+  if (!x.org || x.path.length || !x.count) return
+  const branch = x.units.findIndex((g) => g.label === '集团本部' && g.count > 0)
+  if (branch >= 0) void pool.get({ path: [branch], tags: x.tags }).catch(() => {})
+}
+export function SnapshotProvider({ children }: { children: ReactNode }) {
+  const [pool] = useState(() => new SnapshotPool(request))
+  useEffect(() => {
+    let active = true
+    void pool
+      .get({ path: [], tags: [] })
+      .then((x) => {
+        if (active) warmBranch(pool, x)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      pool.reset()
+    }
+  }, [pool])
+  return <poolContext.Provider value={pool}>{children}</poolContext.Provider>
 }
 function Finder({ choose }: { choose: (code: string) => void }) {
   const [q, edit] = useState(''),
@@ -91,27 +120,30 @@ export function ScopePage({
   initial?: Scope
   origin?: string
 }) {
+  const pool = useSnapshots()
   const [scope, change] = useState<Scope>(initial ?? { path: [], tags: [] })
   const [child, visit] = useState<Scope>()
   const [reload, retry] = useState(0)
   const [seed, prime] = useState<Plan>()
   const [tab, nav] = useState(0)
-  const [data, set] = useState<Data>(),
+  const [data, set] = useState<Data | undefined>(() => (person ? undefined : pool.peek(scope))),
     [failed, fail] = useState(false)
   const select = (value: Scope) => {
     prime(undefined)
     if (person) nav(0)
-    set(undefined)
+    set(person ? undefined : pool.peek(value))
     fail(false)
     change(value)
   }
   const refresh = () => {
+    pool.reset()
     prime(undefined)
     set(undefined)
     fail(false)
     retry((i) => i + 1)
   }
   const rerun = (plan: Plan) => {
+    pool.reset()
     prime(plan)
     nav(plan.tab)
     set(undefined)
@@ -128,7 +160,7 @@ export function ScopePage({
       if (pending) return
       pending = true
       try {
-        const x = await request(body, c.signal)
+        const x = await (person ? request(body, c.signal) : pool.get(body))
         if (
           person
             ? x.person?.基本信息?.工号 !== scope.employee
@@ -137,6 +169,7 @@ export function ScopePage({
         )
           throw Error('scope')
         if (!c.signal.aborted) {
+          if (!person) warmBranch(pool, x)
           set(x)
           fail(false)
         }
@@ -150,13 +183,7 @@ export function ScopePage({
       }
     }
     read()
-    const t = setInterval(() => {
-      if (!document.hidden) read()
-    }, 60000)
-    return () => {
-      clearInterval(t)
-      c.abort()
-    }
+    return () => c.abort()
   }, [scope, reload, person, searching, child])
   if (!searching && data && (person || data.count > 0))
     return (

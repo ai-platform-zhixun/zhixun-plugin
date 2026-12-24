@@ -1,3 +1,4 @@
+import { businessText } from './display.ts'
 import { partialText, type Progress } from './stream.ts'
 import { offered } from './dimensions.ts'
 import { respectRequest, available, compute, expose, validSet, type Spec } from './explore.ts'
@@ -82,7 +83,7 @@ export function validGeneration(v: unknown): v is Task {
   )
 }
 const vocabulary =
-  /统计|各有|份数|数量|文稿|类别|登记录入|对照|重新组织图表|重新解读专题|司龄|整月|现岗|主档|字段|待补充|入司|登记|资格类别|撤销|颁发|任职类型|任职段|异动原因|记录数|差额|相差|在册|占比|覆盖率|比例|按类型|等级|性别|年龄段|专业|学历|学位|职级|类别|分年|按年|年度|按月|年限|考核|分项|本年|关联|排序|跨维度|前三|前五|月份|当前图表|报告|工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|记录日|前一个|前一|上一|逐日|按日|按周|按星期|星期|周几|周一|周五|工作日|周末|均值|均线|平均|日均|人均|中位数|差值|基准|偏离|增幅|增量|增加|减少|最多|最少|最大|最小|从高到低|降序|升序|排序|排名|前三|前五|前十|热图|柱状图|改为|改成|同样|上图|再加|一起|分别|波动|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360|前(?:50|[1-4]\d|[1-9])(?!\d)/g
+  /集团领导|管理层|业务主管|人力资源|人才培养|人员安排|培养|梯队|调配|交接|排班|建议|统计|各有|份数|数量|文稿|类别|登记录入|对照|重新组织图表|重新解读专题|司龄|整月|现岗|主档|字段|待补充|入司|登记|资格类别|撤销|颁发|任职类型|任职段|异动原因|记录数|差额|相差|在册|占比|覆盖率|比例|按类型|等级|性别|年龄段|专业|学历|学位|职级|类别|分年|按年|年度|按月|年限|考核|分项|本年|关联|排序|跨维度|前三|前五|月份|当前图表|报告|工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|记录日|前一个|前一|上一|逐日|按日|按周|按星期|星期|周几|周一|周五|工作日|周末|均值|均线|平均|日均|人均|中位数|差值|基准|偏离|增幅|增量|增加|减少|最多|最少|最大|最小|从高到低|降序|升序|排序|排名|前三|前五|前十|热图|柱状图|改为|改成|同样|上图|再加|一起|分别|波动|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360|前(?:50|[1-4]\d|[1-9])(?!\d)/g
 const numbers = (s: string) => s.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []
 export async function generate(
   ctx: Host,
@@ -102,6 +103,8 @@ export async function generate(
   const ids = forKind(kind)
   const terms = t.question.match(vocabulary)?.slice(0, 48) ?? []
   if (!terms.length) throw Error('terms')
+  const labels = Object.fromEntries(Object.entries(catalog).map(([id, card]) => [id, card.title]))
+  const human = (v: string) => businessText(v, labels)
   const intent = {
     画像: kind === 'person' ? '员工' : '组织',
     维度: tabs[kind][tab],
@@ -136,7 +139,7 @@ export async function generate(
         const next = JSON.stringify(copy)
         if (previous !== next && (copy.title || copy.analysis || copy.advice)) {
           previous = next
-          send({ kind: 'text', ...copy })
+          send({ kind: 'text', title: human(copy.title), analysis: human(copy.analysis), advice: human(copy.advice) })
         }
       }
     }
@@ -181,9 +184,13 @@ export async function generate(
   const options = x.days ? available(x, roster) : []
   const reuse =
     t.prior?.length &&
-    /^(AI (?:总结|分析|对比|归纳|建议|报告|面谈建议)|解读当前图表|员工面谈提纲|重新解读专题|重新组织图表)$/.test(
+    ((/^(?:据此|基于(?:以上|这个|这些|上述)|针对(?:这个|这些)|接下来|那|继续).*(?:建议|安排|培养|怎么办|如何|怎么)/.test(
       t.question,
-    )
+    ) &&
+      !/换|改成|跨维度|再加|结合/.test(t.question)) ||
+      /^(AI (?:总结|分析|对比|归纳|建议|报告|面谈建议)|解读当前图表|员工面谈提纲|重新解读专题|重新组织图表)$/.test(
+        t.question,
+      ))
   const fieldGuide = fields.length
     ? '也可以按指标表选择 {"queries":[{"by":"field","metric":"指标英文名","calc":"value","order":"natural","limit":0,"chart":"bar"}]}。数值分析、比例、排序、统计、对比、换图优先生成queries。每项必须有6个键。share仅限标记为可除以在册的指标，不先截断分母。delta与line仅限按年序列，line要求natural。时间差用serviceGap，累计和未来轮岗差额用rotationGap。材料本年resultsYear和累计results分开。跨维度选择不同来源。指标表没有该数据时不得改用近似指标。'
     : ''
@@ -220,8 +227,14 @@ export async function generate(
         ? '工时问题可按实际可用字段生成 {"queries":[{"by":"day","metric":"hours","calc":"delta","order":"desc","limit":3,"chart":"bar"}]}。示例仅说明格式，按意图自主设计1至3个查询。by和metric只能取可用组合，day记录日，weekday按星期等权平均，member本部门员工周工时，peer下属组织人均周工时。hours工时，start上班，end下班，n记录人数。calc选择value原值、delta相对上一有效记录日增量(仅day)、medianGap与中位数之差、meanGap与均值之差。order为natural自然顺序、desc降序、asc升序。limit默认0表示全部，前几项为1至50。chart为bar、heat、table或line，line仅可用于自然顺序的day或weekday。只问上班时间用start，只问下班时间用end，要求上下班都分析时分开两个查询。时间走势、变化默认用value展示实际时刻，只有明确要求与上一记录日相减才用delta。只生成指定指标，不搭配无关指标。保留用户要求的图形和排序，追问沿用上图口径。缺少相应数据时不套用示例，改用已有卡片说明限制。任务量与排班不足，饱和度问题用已有卡片核实。'
         : '') +
       '已有卡片格式 {"cards":[{"id":"status","mode":"table"}]}。选1至5张不重复的卡，优先当前维度，严格使用目录的英文id与mode。人员配置问题只选status、moves、rotation、retirement。工时饱和度需同时看周工时与人员状态。'
+  const adviceOnly =
+    /建议|如何安排|怎么安排|怎么办/.test(t.question) && !/图|表格|比较|对比|跨维|差额|排序|趋势/.test(t.question)
+  // A named topic takes precedence over a substring in its label (轮岗计划 vs 轮岗).
+  const remaining = ids.reduce((text, id) => text.replaceAll(catalog[id].title, ''), t.question)
+  const requestedCards = ids.filter((id) => t.question.includes(catalog[id].title) || catalog[id].match.test(remaining))
   const direct =
-    /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议|建议|分析|归纳)$| · (?:解读|建议)$/.test(t.question) &&
+    ((adviceOnly && requestedCards.length > 0 && requestedCards.every((id) => focus.includes(id))) ||
+      /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议|建议|分析|归纳)$| · (?:解读|建议)$/.test(t.question)) &&
     focus.length > 0 &&
     focus.length <= 5
   const candidates = fields.filter((f) => !required || f.metric === required)
@@ -345,8 +358,21 @@ export async function generate(
     ),
   }
   const system =
+    '你是集团人力资源专家，向集团领导提供决策支持。' +
+    (adviceOnly
+      ? '用户在追问管理行动。标题直接写建议，先回答如何做。分析只用关键事实解释决策，建议给出谁来牵头、实施动作和如何判断效果，勿以补录或核对数据作为主要建议。'
+      : '') +
+    (/培养|梯队|接班/.test(t.question)
+      ? '重点讨论轮岗学习目标、导师带教、接任准备或独立履职验证，选择与证据直接相关的行动。'
+      : '') +
+    (kind === 'person'
+      ? '站在员工发展和主管面谈角度，结合已有经历，给出具体的辅导或实践机会。'
+      : x.path.length === 2
+        ? '站在部门负责人角度，关注排班、任务分工和关键岗位备份。'
+        : '站在集团领导角度，关注人才梯队、资源调配、能力覆盖和交接连续性。') +
+    '先回答问题，再说明对管理的影响，给出责任角色和可执行动作。差异很小时说明是否值得调整，不必制造风险。资料不足时明确需要的业务信息。不要只建议核查数据，不依据工时判断绩效或直接作人事决定。英文来源键只写入sources与id，正文写中文业务名称。\n' +
     guide.join('\n') +
-    '\n仅输出JSON对象 {"title":"直接回答的短标题","analysis":"用中文根据证据回答当前问题","advice":"可执行的核查建议","sources":["实际引用的工具英文id"]}。标题不超过24字，正文只写一个最有价值的发现和一条证据，限90字；建议限60字，按用户要求给出核查动作。用简洁自然的中文。不复述输入、匿名编号或整列数据，不把匿名化当作数据缺失，不用Markdown。报告或面谈提纲可以展开至450字。仅使用证据中已有的原始数字，不自行计算、不换算日期、不列数字序号、不预测、不编造。数据不足时直接说明。'
+    '\n仅输出JSON对象 {"title":"直接回答的短标题","analysis":"用中文根据证据回答当前问题","advice":"具体的人力管理建议","sources":["实际引用的工具英文id"]}。标题不超过24字，正文只写一个最有价值的发现和一条证据，限90字；建议限60字，根据证据提出用人、培养或管理动作。用简洁自然的中文。不复述输入、匿名编号或整列数据，不把匿名化当作数据缺失，不用Markdown。报告或面谈提纲可以展开至450字。仅使用证据中已有的原始数字，不自行计算、不换算日期、不列数字序号、不预测、不编造。数据不足时直接说明。'
   const full =
     kind === 'person' &&
     t.question === '生成员工画像' &&
@@ -420,13 +446,13 @@ export async function generate(
   return {
     ...(full
       ? {
-          strength: { text: draft.strength.text, id: draft.strength.id },
-          development: { text: draft.development.text, id: draft.development.id },
+          strength: { text: human(draft.strength.text), id: draft.strength.id },
+          development: { text: human(draft.development.text), id: draft.development.id },
         }
       : {}),
-    title: draft.title,
-    analysis: draft.analysis,
-    advice: draft.advice,
+    title: human(draft.title),
+    analysis: human(draft.analysis),
+    advice: human(draft.advice),
     sources: [...new Set(sources)],
     ...(queries ? { queries } : {}),
     cards: cards.map(({ id, mode }) => ({ id, mode })),

@@ -168,3 +168,54 @@ test('time query rejects unrelated fields and replans a mean gap before renderin
   }
   assert.deepEqual((await generate(ctx, task, new AbortController().signal, async () => data)).queries, [q])
 })
+
+test('management follow-up about a rotation plan reuses the focused source without replanning moves', async () => {
+  const task = {
+    provider: 'local',
+    model: 'test',
+    op: 'generate',
+    scope: { path: [], tags: [] },
+    tab: 2,
+    focus: ['rotation'],
+    question: '结合轮岗计划给出人才培养建议',
+  }
+  const data = {
+    edition: 'simulation',
+    version: 'P1-20261219.1',
+    date: '2026-12-19',
+    ...task.scope,
+    count: 10,
+    org: [{}, { 快照次日至次年末计划轮岗人数: 3, 截至次年末计划轮岗人数: 6 }, {}, {}],
+  }
+  let calls = 0
+  const ctx = {
+    get: (k) =>
+      k === 'modelController'
+        ? {
+            catalog: async () => ({ groups: [{ id: 'local', name: 'Local', models: [{ id: 'test', name: 'Test' }] }] }),
+          }
+        : {
+            resolveCallConfig: async () => {},
+            async *stream({ system }) {
+              calls++
+              assert.match(system, /集团人力资源专家/)
+              assert.match(system, /导师带教/)
+              yield {
+                type: 'text-delta',
+                index: 0,
+                text: JSON.stringify({
+                  title: '轮岗带教',
+                  analysis: '根据rotation制定计划',
+                  advice: '由接收部门指定导师。',
+                  sources: ['rotation'],
+                }),
+              }
+              yield { type: 'finish', reason: { kind: 'stop' } }
+            },
+          },
+  }
+  const r = await generate(ctx, task, new AbortController().signal, async () => data)
+  assert.equal(calls, 1)
+  assert.equal(r.analysis, '根据轮岗计划制定计划')
+  assert.deepEqual(r.sources, ['rotation'])
+})

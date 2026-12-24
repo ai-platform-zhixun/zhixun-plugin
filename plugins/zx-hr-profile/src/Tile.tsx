@@ -1,3 +1,4 @@
+import { Columns, Composition, Coverage, WorkBand } from './Visuals'
 import { useState } from 'react'
 import { Trend, day, time } from './SourceCharts'
 import type { Point } from './source'
@@ -53,9 +54,7 @@ function Comparison({ x, m }: { x: Data; m: Mode }) {
                     {g.box && g.weeks >= 4 ? (
                       <div
                         className="wk-box"
-                        title={
-                          '最小、下四分位、中位、上四分位、最大 ' + g.box.map((n) => n.toFixed(2)).join(' / ')
-                        }
+                        title={'最小、下四分位、中位、上四分位、最大 ' + g.box.map((n) => n.toFixed(2)).join(' / ')}
                       >
                         <div
                           style={{
@@ -104,6 +103,13 @@ function Visual({
   const [picked, pick] = useState<Point>()
   const { rows, cols, unit } = g
   if (!rows.length) return <p className="wk-pad">暂无有效记录</p>
+  if (m === 'column')
+    return <Columns rows={rows.map(([k, v]) => [String(k), Number(v)])} select={(i) => select(text(rows[i]) + unit)} />
+  if (m === 'matrix')
+    return (
+      <Coverage x={x} select={(i) => select((i < 2 ? '有' : '无') + '资格登记，' + (i % 2 ? '无' : '有') + '测评')} />
+    )
+  if (m === 'band') return <WorkBand x={x} />
   if (id === 'compare' && (m === 'heat' || m === 'box')) return <Comparison x={x} m={m} />
   if (m === 'line' || m === 'heat')
     return (
@@ -173,13 +179,15 @@ function Visual({
       <div className={'wk-pad wk-records ' + m}>
         {rows.map((r, i) => (
           <button key={i} onClick={() => select(text(r))}>
-            <strong>{fmt(r[0])}</strong>
+            <strong>{id === 'school' ? fmt(r[4]) + ' — ' + fmt(r[5]) : fmt(r[0])}</strong>
             <span>
-              {r
-                .slice(1)
-                .map((v, j) => (v == null ? '' : cols[j + 1] + ' ' + v))
-                .filter(Boolean)
-                .join('　')}
+              {id === 'school'
+                ? r.slice(0, 4).filter(Boolean).join(' · ')
+                : r
+                    .slice(1)
+                    .map((v, j) => (v == null ? '' : cols[j + 1] + ' ' + v))
+                    .filter(Boolean)
+                    .join('　')}
             </span>
           </button>
         ))}
@@ -199,21 +207,17 @@ function Visual({
   const total = rows.reduce((s, r) => s + Number(r[1] ?? 0), 0)
   const max = Math.max(1, ...rows.map((r) => Number(r[1])))
   const ring = m === 'ring' && total === x.count && total > 0
-  let end = 0
-  const stops = rows
-    .map(([, n], i) => {
-      const start = end
-      end += (100 * Number(n)) / (total || 1)
-      return colors[i % 8] + ' ' + start + '% ' + end + '%'
-    })
-    .join(',')
+  if (ring)
+    return (
+      <Composition
+        rows={rows.map(([k, n]) => [String(k), Number(n)])}
+        total={total}
+        status={id === 'status'}
+        select={(i) => select(text(rows[i]) + unit)}
+      />
+    )
   return (
     <div className="wk-pad wk-values">
-      {ring && (
-        <div className="wk-donut" style={{ background: 'conic-gradient(' + stops + ')' }}>
-          <b>{total} 人</b>
-        </div>
-      )}
       <div className="wk-list">
         {rows.map((r, i) => (
           <button className="wk-item" key={i} onClick={() => select(text(r) + unit)}>
@@ -307,6 +311,9 @@ export function Tile({
                           {
                             table: 'table',
                             bar: 'chart',
+                            column: 'chart',
+                            matrix: 'grid',
+                            band: 'clock',
                             line: 'graph',
                             heat: 'grid',
                             box: 'compare',

@@ -21,6 +21,9 @@ export const tags = [
   '年内有已完成出差',
 ]
 export const styles = {
+  column: '柱状图',
+  matrix: '交叉矩阵',
+  band: '作息时间带',
   bar: '条形图',
   ring: '环形图',
   table: '表格',
@@ -33,6 +36,12 @@ export const styles = {
 }
 export type Mode = keyof typeof styles
 const typeMap: Record<string, Mode[]> = {
+  col: ['column', 'bar', 'table'],
+  age: ['column', 'bar', 'ring', 'table'],
+  composition: ['ring', 'bar', 'table'],
+  cross: ['matrix', 'bar', 'table'],
+  schedule: ['band', 'line', 'table'],
+  duration: ['line', 'heat', 'band', 'table'],
   b: ['bar', 'table'],
   r: ['bar', 'ring', 'table'],
   m: ['metrics', 'table'],
@@ -77,7 +86,7 @@ export const catalog = {
   retirement: card(
     2,
     '预计退休',
-    'b',
+    'col',
     /退休/,
     '未来三年哪年预计退休人数最多？',
     '截至 2029 年 12 月 19 日。',
@@ -105,7 +114,7 @@ export const catalog = {
   education: card(
     1,
     '学历结构',
-    'r',
+    'composition',
     /学历|硕士|本科|博士|学位|硕博/,
     '硕士及以上有多少人？',
     '按在册人数计算，学位另列。',
@@ -114,7 +123,7 @@ export const catalog = {
   ages: card(
     1,
     '年龄结构',
-    'r',
+    'age',
     /年龄|岁|中层/,
     '哪个年龄段人数最多？',
     '平均年龄仅计算有记录者。',
@@ -132,7 +141,7 @@ export const catalog = {
   tenure: card(
     1,
     '年限分布',
-    'r',
+    'age',
     /司龄|工龄|年限|现岗/,
     '司龄主要集中在哪一档？',
     '司龄从加入公司起算，现岗从连续任职起算。',
@@ -141,7 +150,7 @@ export const catalog = {
   status: card(
     2,
     '人员状态',
-    'r',
+    'composition',
     /在岗|人员状态|未打卡|抽调|目前.*出差|目前.*休假/,
     '目前有多少人在岗？',
     '当日状态互斥，抽调单列。',
@@ -150,7 +159,7 @@ export const catalog = {
   moves: card(
     2,
     '人员变动',
-    'b',
+    'col',
     /轮岗|入职|晋升|异动|人员变动/,
     '轮岗人数和事件数有什么区别？',
     '年内生效且当前在册。',
@@ -159,7 +168,7 @@ export const catalog = {
   coverage: card(
     3,
     '资格登记',
-    'b',
+    'cross',
     /资格|资质|持证/,
     '多少人登记了专业资格？',
     '同一人可有多条登记。',
@@ -196,7 +205,7 @@ export const catalog = {
   start: card(
     4,
     '每日平均上班时间',
-    's',
+    'schedule',
     /上班/,
     '哪天上班最早？',
     '仅统计有效上班记录。',
@@ -235,7 +244,7 @@ export const catalog = {
   hours: card(
     4,
     '每日人均工时',
-    'd',
+    'duration',
     /工时|工作时长|日班|打卡/,
     '哪一天的工时最长？',
     '日班记录按有记录人日统计。',
@@ -262,7 +271,7 @@ export const catalog = {
   school: card(
     -1,
     '教育与日期',
-    't',
+    'l',
     /教育|学校|专业|学历|学位|退休|计划轮岗|轮岗计划/,
     '有哪些教育经历？',
     '各段教育与计划日期分列。',
@@ -280,7 +289,7 @@ export const catalog = {
   changes: card(
     -2,
     '生效异动',
-    't',
+    'l',
     /异动|变动|转岗|转换/,
     '最近一次岗位异动是什么？',
     '按生效日倒序。',
@@ -352,7 +361,7 @@ export const catalog = {
   duty: card(
     -5,
     '工时与作息',
-    'd',
+    'duration',
     /工时|工作时长|打卡|上班|下班|作息/,
     '哪天登记工时最长？',
     '逐日首末卡与登记小时分列。',

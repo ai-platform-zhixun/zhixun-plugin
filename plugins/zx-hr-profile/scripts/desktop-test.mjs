@@ -167,7 +167,40 @@ try {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
-  for (const theme of ['light', 'dark']) {
+  if(process.env.HR_LAYOUT==='1'){
+    await desk.locator('.vw-welcome-dashboard .donut').waitFor()
+    await click('组织画像')
+    const screen=desk.locator('.hr-container:visible')
+    await screen.locator('.vp-kpis').waitFor({timeout:24000})
+    const assertRing=async()=>{
+      const rings=screen.locator('.vp-pie canvas')
+      await rings.first().waitFor()
+      assert.equal(await rings.count(),2)
+      assert.ok(await rings.evaluateAll(nodes=>nodes.every(n=>n.clientWidth>=80&&n.clientWidth===n.clientHeight)))
+    }
+    await assertRing()
+    await capture('Desktop-概览')
+    await click('传统看板')
+    for(const dark of [true,false]){
+      await page.evaluate(v=>document.body.toggleAttribute('data-ds-dark-theme',v),dark)
+      await wait(360)
+      await assertRing()
+      assert.equal(await screen.locator('.vp-matrix button').count(),4)
+      await capture('Desktop-看板-'+(dark?'深色':'浅色'))
+    }
+    await click('传统看板')
+    await click('组织结构')
+    await screen.locator('[data-dept]').first().waitFor({timeout:23000})
+    await click('组织能力')
+    await screen.locator('[data-card=coverage] .vp-matrix').waitFor()
+    await click('工时投入')
+    await click('每日人均工时 作息时间带')
+    await screen.locator('.vp-band').waitFor()
+    await wait(1200)
+    assert.equal(await screen.locator('.hw-chat,.px-result,.iq-running').count(),0)
+    console.log('PASS integrated charts, roster navigation, on-demand inference and themes')
+    await click('返回首页')
+  } else for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: theme })
     // The local profile may use a fixed app preference. Exercise the same renderer attribute used by RC2.
     await page.evaluate((dark) => document.body.toggleAttribute('data-ds-dark-theme', dark), theme === 'dark')
@@ -263,8 +296,9 @@ try {
             }
             assert.equal(await screen.locator('.px-result').count(),1,await screen.locator('.hw-chat strong').innerText())
           }
+          await click('AI 总结')
           await waitForResult()
-          await capture('Desktop-工时自动解读')
+          await capture('Desktop-工时主动解读')
           const input=screen.getByRole('textbox',{name:'输入画像问题'})
           await input.evaluate(input=>{
             const root=input.closest('.hr-container')

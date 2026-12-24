@@ -1,8 +1,8 @@
-import { fieldRows, type Metric } from './dimensions'
+import { GroupBoard } from './GroupBoard'
 import { Trend } from './Trend'
 import { useState, useEffect, type ReactNode } from 'react'
 import { I } from './Charts'
-import { request } from './Scope'
+import { useSnapshots } from './Scope'
 import { who } from './logic'
 import { type Data, fmt } from './analysis'
 import { workload, type Member, type WorkView } from './portrait'
@@ -20,6 +20,7 @@ const short = (name: string | null) =>
     .replace('大商所飞泰测试技术有限公司', '飞泰公司') ?? '未登记'
 const colors = ['var(--blue)', 'var(--jade)', '#9481ea', '#e79a30', '#38aecc']
 export function useRoster(x: Data, enabled: boolean) {
+  const pool = useSnapshots()
   const [list, set] = useState<Member[]>(),
     [error, fail] = useState(false),
     [counter, again] = useState(0)
@@ -30,7 +31,8 @@ export function useRoster(x: Data, enabled: boolean) {
     if (!enabled) return
     const cancel = new AbortController()
     fail(false)
-    request(JSON.parse(key), cancel.signal)
+    pool
+      .get(JSON.parse(key))
       .then((y) => {
         if (cancel.signal.aborted) return
         const rows: Member[] = y.roster
@@ -73,37 +75,6 @@ export function Timeline({ x }: { x: Data }) {
     />
   )
 }
-function Units({ x, enter }: { x: Data; enter: Enter }) {
-  const dept = x.path.length === 2
-  const items = dept
-    ? Object.entries(x.org![0].岗位人数前十 as Record<string, number>).map(([label, count]) => ({ label, count }))
-    : x.path.length
-      ? x.depts
-      : x.units
-  const max = Math.max(1, ...items.map((o) => o.count))
-  return (
-    <div className="px-bars">
-      {items
-        .map((r, i) => ({ r, i }))
-        .sort((a, b) => b.r.count - a.r.count)
-        .slice(0, 5)
-        .map(({ r, i }, j) => (
-          <button
-            key={i}
-            disabled={dept || !r.label || !r.count}
-            title={r.label ?? ''}
-            onClick={() => enter([...x.path, i])}
-          >
-            <span>{short(r.label)}</span>
-            <i>
-              <em style={{ width: (100 * r.count) / max + '%', background: colors[j] }} />
-            </i>
-            <b>{r.count} 人</b>
-          </button>
-        ))}
-    </div>
-  )
-}
 function Measures({ items }: { items: [string, unknown][] }) {
   return (
     <div className="px-measures">
@@ -116,46 +87,6 @@ function Measures({ items }: { items: [string, unknown][] }) {
     </div>
   )
 }
-function Breakdowns({ x, goto }: { x: Data; goto: (t: number) => void }) {
-  const items: [Metric, string, number, string][] = [
-    ['schooling', '学历构成', 1, 'layers'],
-    ['postYears', '现岗年限', 1, 'clock'],
-    ['retirement', '预计退休', 2, 'people'],
-    ['certificates', '资格类别', 3, 'spark'],
-  ]
-  return (
-    <div className="iq-breakdowns">
-      {items.map(([metric, title, tab, icon]) => {
-        const values = fieldRows(x, metric)
-        if (!values.length) return null
-        if (metric !== 'postYears') values.sort((a, b) => b.raw - a.raw)
-        const max = Math.max(1, ...values.map((v) => v.raw))
-        return (
-          <section key={metric}>
-            <button type="button" className="iq-title" aria-label={'查看' + title} onClick={() => goto(tab)}>
-              <I k={icon} />
-              {title}
-              <I k="right" s={14} />
-            </button>
-            <div className="iq-list">
-              {values.map(({ label, raw }, j) => (
-                <div key={label} title={label + ' · ' + raw + ' 人'}>
-                  <span>
-                    <i style={{ background: colors[j % colors.length] }} />
-                    {label}
-                  </span>
-                  <b>{raw} 人</b>
-                  <em style={{ width: (raw * 100) / max + '%', background: colors[j % colors.length] }} />
-                </div>
-              ))}
-            </div>
-          </section>
-        )
-      })}
-    </div>
-  )
-}
-
 export function Dash({
   x,
   enter,
@@ -268,97 +199,8 @@ export function Dash({
       </div>
     )
   }
-  const p = x.org![1],
-    a = x.org![2]
-  const structure =
-    x.path.length === 2
-      ? '本部门在册 ' + x.count + ' 人，按登记岗位展示。'
-      : (x.path.length ? x.depts : x.units).filter((v) => v.count > 0 && v.label).length +
-        (x.path.length ? ' 个部门' : ' 个一级单位') +
-        '有在册人员。'
-  return (
-    <>
-      <section className="px-kpis">
-        {['在册', '在岗', '出差', '休假', '未打卡', '抽调'].map((k, i) => (
-          <button key={k} onClick={() => goto(2)}>
-            <span>
-              <i style={{ background: colors[i % 5] }} />
-              {k}
-              {i === 5 ? ' · 单列' : ''}
-            </span>
-            <strong>{number(i === 0 ? x.count : i === 5 ? p.当前抽调人数 : (x.status[k] ?? 0))}</strong>
-          </button>
-        ))}
-      </section>
-      <div className="px-dash">
-        {card(
-          1,
-          'tree',
-          '组织结构',
-          structure,
-          '平均年龄 ' + number(x.age) + ' 岁，硕士及以上 ' + x.masters + ' 人。进入组织结构可展开下级或查找部门成员。',
-          <Units x={x} enter={enter} />,
-        )}
-        {card(
-          2,
-          'people',
-          '人员配置',
-          '未来至次年末有 ' + number(p.快照次日至次年末计划轮岗人数) + ' 人计划轮岗。',
-          '截至次年末累计计划轮岗 ' +
-            number(p.截至次年末计划轮岗人数) +
-            ' 人，包含既往计划。未来三年预计退休 ' +
-            number(x.retire) +
-            ' 人。',
-          <Measures
-            items={[
-              ['年内入职在册', x.hired],
-              ['年内轮岗', x.transfers],
-              ['年内晋升', x.promotions],
-              ['三年内预计退休', x.retire],
-            ]}
-          />,
-        )}
-        {card(
-          3,
-          'layers',
-          '组织能力',
-          '资格登记与 360 测评同时覆盖 ' + number(a.资格与360交集) + ' 人。',
-          '登记资格 ' + x.certificates + ' 条，任务登记 ' + x.tasks + ' 条。独立履职能力需结合任务角色核实。',
-          <div className="px-rings">
-            {[
-              ['资格登记', x.qualified],
-              ['360 测评', x.reviews],
-            ].map(([k, n], i) => (
-              <div key={k}>
-                <div
-                  style={{
-                    background: 'conic-gradient(' + colors[i] + ' ' + pct(Number(n), x.count) + ', var(--grid) 0)',
-                  }}
-                >
-                  <b>{pct(Number(n), x.count)}</b>
-                </div>
-                <span>
-                  {k}
-                  <strong>{n} 人</strong>
-                </span>
-              </div>
-            ))}
-          </div>,
-        )}
-        {card(
-          4,
-          'clock',
-          '工时投入',
-          '完整周人均 ' + number(x.hours) + ' 小时，平均下班 ' + number(x.end) + '。',
-          '12 月 7 日至 13 日共 ' + x.weeks + ' 个有效人周。进入部门可查看人员差异和日班记录。',
-          <Timeline x={x} />,
-        )}
-      </div>
-      <Breakdowns x={x} goto={goto} />
-    </>
-  )
+  return <GroupBoard x={x} goto={goto} board={board} ask={explain} />
 }
-
 export function Identity({
   x,
   goto,
@@ -419,7 +261,8 @@ export function Tree({
   const unit = x.path[0],
     dept = x.path[1]
   const [branch, expand] = useState(unit ?? x.units.findIndex((g) => g.label === '集团本部' && g.count > 0))
-  const [result, put] = useState<Data>(),
+  const pool = useSnapshots()
+  const [result, put] = useState<Data | undefined>(() => pool.peek({ path: [branch], tags: x.tags })),
     [failed, fail] = useState(false),
     [retry, again] = useState(0)
   const [search, filter] = useState('')
@@ -427,7 +270,8 @@ export function Tree({
     if (unit != null || branch < 0) return
     const c = new AbortController()
     fail(false)
-    request({ path: [branch], tags: x.tags }, c.signal)
+    pool
+      .get({ path: [branch], tags: x.tags })
       .then((y) => {
         if (c.signal.aborted) return
         if (

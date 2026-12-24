@@ -1,6 +1,6 @@
 {
   "name": "zx-hr-profile",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "description": "人力画像工作台 · 组织画像与员工画像",
   "type": "module",
   "license": "UNLICENSED",
@@ -43,11 +43,12 @@
     "react": "18.3.1 || ^19.0.0"
   },
   "devDependencies": {
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
     "@types/react": "18.3.27",
+    "echarts": "6.1.0",
     "esbuild": "0.25.12",
     "playwright-core": "1.56.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "typescript": "5.9.3"
   }
 }

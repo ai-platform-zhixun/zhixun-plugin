@@ -1,5 +1,5 @@
-import {ModelProvider} from './ModelPicker'
-import { ScopePage } from './Scope'
+import { ModelProvider } from './ModelPicker'
+import { ScopePage, SnapshotProvider } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
@@ -383,11 +383,7 @@ export function Assistant({
           aria-label="输入画像问题"
           rows={2}
           placeholder={
-            hours
-              ? hoursHint(hours)
-              : overview
-                ? '输入你想了解的' + kind + '画像问题'
-                : '询问' + subject + '相关问题'
+            hours ? hoursHint(hours) : overview ? '输入你想了解的' + kind + '画像问题' : '询问' + subject + '相关问题'
           }
           maxLength={240}
           value={draft}
@@ -593,18 +589,22 @@ export function Workbench({ exit }: { exit: () => void }) {
     return () => obs.disconnect()
   }, [])
   return (
-    <div className="zx-hr" data-dark={dark}>
-      {active ? (
-        <ModelProvider><ScopePage person={active === '员工'} back={() => open(null)} /></ModelProvider>
-      ) : (
-        <>
-          <button className="hr-exit" aria-label="返回主会话" onClick={exit}>
-            <I k="back" s={17} />
-            返回主会话
-          </button>
-          <Home start={open} dark={dark} />
-        </>
-      )}
-    </div>
+    <SnapshotProvider>
+      <div className="zx-hr" data-dark={dark}>
+        {active ? (
+          <ModelProvider>
+            <ScopePage person={active === '员工'} back={() => open(null)} />
+          </ModelProvider>
+        ) : (
+          <>
+            <button className="hr-exit" aria-label="返回主会话" onClick={exit}>
+              <I k="back" s={17} />
+              返回主会话
+            </button>
+            <Home start={open} dark={dark} />
+          </>
+        )}
+      </div>
+    </SnapshotProvider>
   )
 }

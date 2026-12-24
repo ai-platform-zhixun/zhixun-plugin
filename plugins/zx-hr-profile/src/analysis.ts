@@ -225,17 +225,21 @@ export function sheet(x: Data, id: Key): Grid[] {
   }
   return grids
 }
+import { intervalOrder } from './display.ts'
 export function currentGrid(x: Data, id: Key, p: Plan) {
   const variants = sheet(x, id)
   const g = variants[p.part[id] ?? 0] ?? variants[0]
+  if (['ages', 'tenure', 'retirement'].includes(id))
+    g.rows.sort((a, b) => intervalOrder(String(a[0])) - intervalOrder(String(b[0])))
   if (p.sort.includes(id)) g.rows.sort((a, b) => Number(b[1] ?? -1) - Number(a[1] ?? -1))
   return g
 }
 export function modes(id: Key, i = 0): Mode[] {
   if (i === 0) return catalog[id].modes
+  if (id === 'ages' || id === 'tenure') return ['column', 'bar', 'table']
   if (id === 'duty' && (i === 2 || i === 3)) return ['line', 'table']
   if (id === 'education' && i === 2) return ['bar', 'table']
-  if (['posts', 'ages', 'mix', 'tenure', 'education', 'moves'].includes(id)) return ['bar', 'table']
+  if (['posts', 'mix', 'education', 'moves'].includes(id)) return ['bar', 'table']
   return ['table', 'list']
 }
 export function mode(p: Plan, id: Key) {

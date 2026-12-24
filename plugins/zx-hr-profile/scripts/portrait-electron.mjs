@@ -47,7 +47,9 @@ try {
  return ()=>{}
  }},layout:{selectPanel:()=>{}}})
  }}
+ window.profileReads=[]
  window.fetch=async(url,opt)=>{
+ window.profileReads.push(JSON.parse(opt.body).op||opt.body)
  if(url!=='api/zx-hr-profile/v1')throw Error('unknown request')
  if(opt.headers?.Accept==='application/x-ndjson'){
    const id=crypto.randomUUID()
@@ -160,9 +162,86 @@ try {
       await capture(label + '-' + theme)
     }
   }
+  if (process.env.HR_LAYOUT) {
+    await page.locator('.vw-welcome-dashboard .donut').waitFor()
+    assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
+    if (out) await page.screenshot({ path: join(out, '首页.png') })
+  }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await desk.locator('.px-kpis').waitFor()
-  if (process.env.HR_STREAM) {
+  if (process.env.HR_LAYOUT === 'employee') {
+    await click('进入组织结构')
+    await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
+    await desk.locator('.vp-kpis').waitFor({ timeout: 22000 })
+    await click('组织结构')
+    await desk.locator('[data-member]').first().click({ timeout: 22000 })
+    await desk.locator('.px-id').waitFor()
+    await click('基本信息')
+    await desk.locator('[data-card=school][data-mode=timeline]').waitFor()
+    await capture('教育历程')
+    await click('关键历练')
+    await desk.locator('[data-card=changes][data-mode=timeline]').waitFor()
+    await capture('经历异动')
+    await click('返回交易部')
+    await desk.locator('[data-member]').first().waitFor()
+    assert.equal(await page.evaluate(() => window.profileReads.filter((t) => t.includes('roster')).length), 1)
+    assert.equal(await desk.locator('.hw-chat').count(), 0)
+    console.log('PASS employee timelines and one department roster read')
+  } else if (process.env.HR_LAYOUT) {
+    if (process.env.HR_LAYOUT !== 'chat') {
+      await shots('组织概览')
+      const rings = desk.locator('.vp-pie canvas')
+      assert.equal(await rings.count(), 2)
+      assert.ok(
+        await rings.evaluateAll((nodes) => nodes.every((n) => n.clientWidth > 80 && n.clientWidth === n.clientHeight)),
+      )
+      await click('传统看板')
+      await shots('传统看板')
+      await click('传统看板')
+      await click('进入组织结构')
+      await desk.locator('[data-dept]').first().waitFor()
+      await capture('组织结构')
+      await click('人员配置')
+      await click('组织能力')
+      await capture('能力矩阵')
+      await click('工时投入')
+      await capture('工时')
+      await click('组织结构')
+      await desk.locator('[data-dept]').first().waitFor()
+      const reads = await page.evaluate(() => window.profileReads)
+      console.log('reads', reads)
+      assert.equal(reads.filter((r) => r.includes('path')).length, 2)
+      assert.ok(!reads.includes('generate'))
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 820))
+      await click('概览')
+      await capture('窄窗')
+    }
+    if (live) {
+      page.setDefaultTimeout(165000)
+      await desk.getByRole('combobox', { name: '选择画像模型' }).selectOption({ label: 'MiMo-V2.6-Flash' })
+      await click('人员配置')
+      await page.waitForTimeout(1250)
+      assert.equal(await desk.locator('.hw-chat').count(), 0)
+      for (const q of ['未来和累计轮岗计划差多少？用表格', '结合轮岗计划给出人才培养建议']) {
+        await ask(q)
+        await desk.locator('.hw-chat[role=log]>p').first().filter({ hasText: q }).waitFor({ timeout: 5000 })
+        await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+        if (!(await desk.locator('.px-result').count())) await click('重新生成')
+        await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
+        assert.equal(
+          await desk.locator('.px-result').count(),
+          1,
+          await desk.locator('.hw-chat[role=log] strong').innerText(),
+        )
+        console.log('PASS model reply', q)
+      }
+      assert.equal(await desk.locator('.past-turn').count(), 1)
+      assert.doesNotMatch(await desk.locator('.hr-chat').innerText(), /mimo/i)
+      await shots('连续对话')
+      await click('新建对话')
+      assert.equal(await desk.locator('.hw-chat').count(), 0)
+    }
+  } else if (process.env.HR_STREAM) {
     page.setDefaultTimeout(165000)
     const picker = desk.getByRole('combobox', { name: '选择画像模型' })
     await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
@@ -280,14 +359,15 @@ try {
       await click(tab)
       const done = desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first()
       if (!process.env.HR_SKIP_SUMMARY) {
+        await click('AI 总结')
         await done.waitFor()
         if (!(await desk.locator('.px-result').count()) && (await btn('重新生成').count())) {
           console.log('retry summary', tab, await desk.locator('.hw-chat strong').innerText())
           await click('重新生成')
           await done.waitFor()
         }
-        assert.equal(await desk.locator('.px-result').count(), 1, tab + ' default summary')
-        console.log(tab, 'default summary verified')
+        assert.equal(await desk.locator('.px-result').count(), 1, tab + ' requested summary')
+        console.log(tab, 'requested summary verified')
       }
       await ask(text)
       await done.waitFor()
@@ -386,10 +466,11 @@ try {
     await click('工时投入')
     const toolbar = desk.locator('.qx-ribbon')
     assert.ok(await toolbar.evaluate((e) => e.offsetHeight <= 56 && e.scrollWidth <= e.clientWidth + 1))
+    await click('AI 总结')
     await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
     if (!(await desk.locator('.px-result').count())) await click('重新生成')
     await desk.locator('.px-result').waitFor()
-    console.log('PASS default AI work summary')
+    console.log('PASS on-demand AI work summary')
     await shots('01-默认工时')
     const initial = await desk.locator('[data-card]').count()
     const analyze = async (text, by) => {
