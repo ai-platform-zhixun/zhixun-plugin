@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react'
+import type { Data } from './analysis'
+import type { Plan } from './studio'
+import { Studio } from './Organization'
+type Match = { name: string; code: string; dept: string; unit: string; post: string }
+export type Scope = { path: number[]; tags: number[]; employee?: string }
+export async function request(body: unknown, signal: AbortSignal) {
+  const r = await fetch('api/zx-hr-profile/v1', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+    cache: 'no-store',
+  })
+  if (!r.ok) throw Error('读取失败')
+  const data = await r.json()
+  if (data.version !== 'P1-20261219.1' || data.date !== '2026-12-19') throw Error('快照不匹配')
+  return data
+}
+function Finder({ choose }: { choose: (code: string) => void }) {
+  const [q, edit] = useState(''),
+    [matches, set] = useState<Match[]>(),
+    [error, fail] = useState(false),
+    [retry, again] = useState(0)
+  useEffect(() => {
+    const c = new AbortController()
+    set(undefined)
+    fail(false)
+    const timer = setTimeout(
+      () =>
+        request({ find: q }, c.signal)
+          .then((v) => {
+            if (!c.signal.aborted) set(v.matches)
+          })
+          .catch(() => {
+            if (!c.signal.aborted) fail(true)
+          }),
+      220,
+    )
+    return () => {
+      clearTimeout(timer)
+      c.abort()
+    }
+  }, [q, retry])
+  return (
+    <div className="wk-find">
+      <h2>员工画像</h2>
+      <input
+        autoFocus
+        maxLength={40}
+        aria-label="搜索员工"
+        value={q}
+        placeholder="姓名或完整工号"
+        onChange={(e) => {
+          set(undefined)
+          edit(e.target.value)
+        }}
+      />
+      {error ? (
+        <button onClick={() => again((n) => n + 1)}>重新连接</button>
+      ) : !matches ? (
+        '正在查找员工'
+      ) : matches.length === 0 ? (
+        '没有匹配的在册员工'
+      ) : (
+        matches.map((r) => (
+          <button className="wk-person" key={r.code} onClick={() => choose(r.code)}>
+            <strong>
+              {r.name}　{r.code}
+            </strong>
+            <span>
+              {r.unit}　{r.dept}　{r.post}
+            </span>
+          </button>
+        ))
+      )}
+    </div>
+  )
+}
+export function ScopePage({ person, back }: { person: boolean; back: () => void }) {
+  const [scope, change] = useState<Scope>({ path: [], tags: [] })
+  const [reload, retry] = useState(0)
+  const [seed, prime] = useState<Plan>()
+  const [tab, nav] = useState(0)
+  const [data, set] = useState<Data>(),
+    [failed, fail] = useState(false)
+  const select = (value: Scope) => {
+    prime(undefined)
+    if (person) nav(0)
+    set(undefined)
+    fail(false)
+    change(value)
+  }
+  const refresh = () => {
+    prime(undefined)
+    set(undefined)
+    fail(false)
+    retry((i) => i + 1)
+  }
+  const rerun = (plan: Plan) => {
+    prime(plan)
+    nav(plan.tab)
+    set(undefined)
+    fail(false)
+    retry((n) => n + 1)
+  }
+  const searching = person && !scope.employee
+  useEffect(() => {
+    if (searching) return
+    const c = new AbortController()
+    const body = person ? { employee: scope.employee } : scope
+    let pending = false
+    const read = async () => {
+      if (pending) return
+      pending = true
+      try {
+        const x = await request(body, c.signal)
+        if (
+          person
+            ? x.person?.基本信息?.工号 !== scope.employee
+            : JSON.stringify(x.path) !== JSON.stringify(scope.path) ||
+              JSON.stringify(x.tags) !== JSON.stringify(scope.tags)
+        )
+          throw Error('scope')
+        if (!c.signal.aborted) {
+          set(x)
+          fail(false)
+        }
+      } catch {
+        if (!c.signal.aborted) {
+          set(undefined)
+          fail(true)
+        }
+      } finally {
+        pending = false
+      }
+    }
+    read()
+    const t = setInterval(() => {
+      if (!document.hidden) read()
+    }, 60000)
+    return () => {
+      clearInterval(t)
+      c.abort()
+    }
+  }, [scope, reload, person, searching])
+  if (!searching && data && (person || data.count > 0))
+    return (
+      <Studio key={JSON.stringify(scope)} {...{ x: data, back, scope, select, refresh, tab, nav, seed, rerun }} />
+    )
+  return (
+    <section className="hr-container" data-hours="" data-wk="">
+      <div className="ribbon-tabs">
+        <button aria-label="返回首页" onClick={back}>
+          ←　返回首页
+        </button>
+      </div>
+      {searching ? (
+        <Finder choose={(employee) => select({ ...scope, employee })} />
+      ) : (
+        <div className="wk-wait" role="status">
+          {failed ? (
+            <>
+              <b>暂时无法读取 WeKnora 人力数据</b>
+              <button onClick={refresh}>重新连接</button>
+            </>
+          ) : data ? (
+            '没有同时满足条件的在册人员'
+          ) : (
+            '正在读取画像'
+          )}
+          {(data || failed) && (
+            <button onClick={() => select({ path: [], tags: [] })}>
+              {person ? '重新选择员工' : '清除筛选并返回集团'}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

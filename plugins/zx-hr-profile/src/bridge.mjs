@@ -6,10 +6,10 @@ import { createHash } from 'node:crypto'
 
 // The desktop dev connector is separately installed for the current Windows user.
 // Never accept a binary, script, credential or arbitrary tool name from the panel.
-export async function query(path, signal) {
+export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
   const source = (
-    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-source.py'), 'utf8')
+    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-013.py'), 'utf8')
   ).replaceAll('\r\n', '\n')
   if (createHash('sha256').update(source).digest('hex') !== __HR_ADAPTER__) throw Error('adapter')
   const output = await new Promise((resolve, reject) => {
@@ -26,19 +26,19 @@ export async function query(path, signal) {
         'python3',
         '-IB',
         '-',
-        JSON.stringify(path),
       ],
       { windowsHide: true, timeout: 18000, maxBuffer: 512 * 1024, encoding: 'utf8', signal },
       (err, stdout) => (err ? reject(err) : resolve(stdout)),
     )
     child.stdin.on('error', reject)
-    child.stdin.end(source)
+    child.stdin.end("INPUT='" + Buffer.from(JSON.stringify(request)).toString('base64') + "'\n" + source)
   })
   const value = JSON.parse(output)
   if (
     value.version !== 'P1-20261219.1' ||
     value.date !== '2026-12-19' ||
-    JSON.stringify(value.path) !== JSON.stringify(path)
+    JSON.stringify(value.path) !== JSON.stringify(request.path ?? []) ||
+    JSON.stringify(value.tags) !== JSON.stringify(request.tags ?? [])
   )
     throw Error('version')
   return value

@@ -178,9 +178,7 @@ function Rows({
             {!bars && (
               <i
                 style={{
-                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][
-                    i
-                  ],
+                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
                 }}
               />
             )}
@@ -190,12 +188,7 @@ function Rows({
                 <b
                   style={{
                     width: c + '%',
-                    background: [
-                      '#89dfbc',
-                      '#8fb9f1',
-                      data.length === 4 ? '#b9abd9' : '#edc38a',
-                      '#edc38a',
-                    ][i],
+                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
                   }}
                 />
               </div>
@@ -230,79 +223,32 @@ function Preview({ emp }: { emp: boolean }) {
   return (
     <section className="vw-welcome-dashboard full">
       <div className="titleRow">
-        <h2>{emp ? '员工全景画像' : '组织全景画像'}</h2>
+        <h2>员工全景画像</h2>
       </div>
       <div className="answer">
         <div className="eyebrow">
-          <I k="ai" size={20} />
-          AI 综合分析
+          <I k="ai" />
+          基本信息
         </div>
-        <p>
-          {emp ? (
-            <>
-              入职 5 年，先后在业务部和运营支持部任职。
-              <br />
-              近两年考核均为优秀，近三年获奖 <b>3 次</b>。
-            </>
-          ) : (
-            <>
-              两个团队共 <b>24 人</b>，当前在岗 21 人。
-              <br />
-              <b>16 人</b>登记专业资格，20 人有测评记录。
-            </>
-          )}
-        </p>
+        <p>按姓名或工号查找员工，查看任职与教育背景。</p>
       </div>
       <div className="quads">
-        {emp ? (
-          <>
-            <Career />
-            <Rows
-              name="能力素质"
-              note="专业资格"
-              data={[
-                ['专业职称', '工程师'],
-                ['系统集成', '2023 年登记'],
-                ['数据分析', '2025 年登记'],
-              ]}
-            />
-            <Rows
-              name="成就信息"
-              note="今年"
-              data={[
-                ['研究文稿', '2 项', 50],
-                ['签报记录', '4 项', 100],
-                ['团队获奖', '1 项', 25],
-              ]}
-              bars
-            />
-          </>
-        ) : (
-          <>
-            <Mix />
-            <Rows
-              name="人员配置"
-              note="岗位分布"
-              data={[
-                ['技术支持', '9 人', 90],
-                ['业务分析', '8 人', 80],
-                ['运行保障', '7 人', 70],
-              ]}
-              bars
-            />
-            <Rows
-              name="组织能力"
-              note="资格登记"
-              data={[
-                ['系统集成', '8 人', 100],
-                ['数据分析', '6 人', 75],
-                ['信息安全', '5 人', 62.5],
-              ]}
-              bars
-            />
-          </>
-        )}
-        <Hours emp={emp} />
+        {[
+          ['关键历练', '任职时间轴', '岗位异动'],
+          ['能力素质', '资格登记', '测评分项'],
+          ['成就信息', '年度考核', '成果与奖惩'],
+          ['工作投入', '工时与作息', '出差休假'],
+        ].map(([name, a, b]) => (
+          <Rows
+            key={name}
+            name={name}
+            note=""
+            data={[
+              [a, ''],
+              [b, ''],
+            ]}
+          />
+        ))}
       </div>
     </section>
   )

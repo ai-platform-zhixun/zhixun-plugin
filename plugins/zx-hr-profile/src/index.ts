@@ -1,3 +1,4 @@
+import { requestOK } from './studio.ts'
 import { query } from './bridge.mjs'
 import { interpret, isPrompt } from './semantic.ts'
 export const name = 'zx-hr-profile'
@@ -49,19 +50,12 @@ export function apply(ctx: Context) {
             pending--
           }
         }
-        if (
-          !body ||
-          Object.keys(body).length !== 1 ||
-          !Array.isArray(body.path) ||
-          body.path.length > 2 ||
-          body.path.some((n: unknown) => typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= 512)
-        )
-          return json(null, 400)
+        if (!requestOK(body)) return json(null, 400)
         if (pending >= 3) return json(null, 429)
         pending++
         try {
           const signal = AbortSignal.any([lifetime.signal, request.signal])
-          return json(await query(body.path, signal))
+          return json(await query(body, signal))
         } catch {
           return json(null, 503)
         } finally {

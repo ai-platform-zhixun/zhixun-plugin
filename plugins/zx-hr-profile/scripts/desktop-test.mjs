@@ -170,191 +170,49 @@ try {
         await verifyWeKnora({page,desk,click,btn,capture,theme})
         continue
       }
-      await desk.getByRole('main', { name: label }).waitFor()
-      assert.equal(await desk.getByRole('dialog').count(), 0)
-      assert.equal(await desk.locator('.ribbon-tabs button').count(), 2)
-      assert.equal(await desk.locator('.hr-canvas .hr-dimensions button').count(), sections.length + 2)
-      assert.equal(await desk.locator('.who h2').innerText(), names[kind])
-      const identity = desk.locator('.identity')
-      await identity.waitFor()
-      assert.equal(await identity.locator('.hr-stat').count(), 2)
-      assert.ok(
-        await identity.evaluate((el) => {
-          const area = el.closest('.hr-content')
-          const padding = parseFloat(getComputedStyle(area).paddingTop)
-          if (area.clientWidth - 2 * padding <= 930)
-            return (
-              el.getBoundingClientRect().bottom <=
-              area.querySelector('.hr-canvas').getBoundingClientRect().top
-            )
-          const first = el.getBoundingClientRect()
-          area.scrollTop = area.scrollHeight
-          const offset = el.getBoundingClientRect().top - first.top
-          area.scrollTop = 0
-          return Math.abs(area.clientHeight - 2 * padding - first.height) < 2 && Math.abs(offset) < 2
-        }),
-        'profile fills the work area or sits above narrow charts',
-      )
-      const features = desk.getByRole('navigation', { name: '画像功能' })
-      assert.equal(await features.getByRole('button').first().innerText(), '智询')
-      assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
-      await click('智询')
-      assert.equal(await desk.locator('.hr-rail').isVisible(), false)
-      await click('智询')
-      await desk.locator('.hr-rail').waitFor()
-      for (const action of ['AI 趋势', 'AI 对比']) {
-        const org = kind === '组织'
-        const actionName = org ? (action === 'AI 趋势' ? 'AI 作息分析' : 'AI 工时对比') : action
-        await click(org && action === 'AI 对比' ? actionName : action)
-        assert.equal(await btn(actionName).getAttribute('aria-pressed'), 'true')
-        assert.equal(
-          await btn(kind === '组织' ? '工时投入' : '工作投入').getAttribute('aria-pressed'),
-          'true',
-        )
-        if (org) {
-          await desk.locator('.hw-groups').waitFor()
-          if (action === 'AI 趋势') assert.equal(await desk.locator('.hw-chart[data-extra=true]').count(), 2)
-          else assert.match(await desk.locator('.hw-ai h2').innerText(), /1\.2 小时/)
-          continue
-        }
-        await desk.locator('.hr-series').first().waitFor()
-        if (action === 'AI 对比') assert.equal(await desk.locator('.hr-series').count(), 2)
-        await capture('Desktop-' + theme + kind + action)
+      const picker=desk.getByRole('textbox',{name:'搜索员工'})
+      await picker.waitFor()
+      const matches=desk.locator('.wk-person')
+      await matches.first().waitFor({timeout:21000})
+      const code=(await matches.first().locator('strong').innerText()).split(/\s+/).at(-1)
+      await picker.fill(code)
+      await matches.first().click()
+      const employee=btn('切换员工')
+      await employee.waitFor({timeout:22000})
+      assert.ok((await desk.locator('.wk-id').innerText()).includes(code))
+      const seen=new Set()
+      for(const [i,key] of sections.entries()){
+       await click(key)
+       const tiles=desk.locator('[data-card]')
+       const count=await tiles.count()
+       assert.equal(count,[3,3,2,3,2][i])
+       const before=await desk.locator('.hw-suggestions').innerText()
+       assert.ok(!seen.has(before));seen.add(before)
+       for(let j=0;j<count;j++){
+        const tile=tiles.nth(j)
+        await tile.locator('.hw-read').click()
+        assert.equal(await tile.getAttribute('data-current'),'true')
+        assert.ok((await desk.locator('.hw-chat strong').innerText()).length)
+        await tile.locator('.wk-switch button[aria-pressed=false]').first().click()
+        await click('撤销')
+       }
+       if(key==='工作投入')await capture('Desktop-'+theme+'员工投入')
       }
-      await click('AI 总结')
-      for (const section of sections) {
-        await click('概览')
-        const toggle = btn(section + ' AI 解读')
-        const draft = desk.getByRole('textbox', { name: '输入画像问题' })
-        await draft.fill('保留这条草稿')
-        if (section === sections[0]) await click('智询')
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
-        await toggle.click()
-        assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
-        assert.equal(await desk.locator('.hr-reading').count(), 1)
-        const linked = desk.locator('.hr-linked')
-        await linked.waitFor()
-        assert.equal(await linked.getAttribute('aria-label'), section + '解读')
-        assert.deepEqual(
-          await desk.locator('.ai-starter').allTextContents(),
-          questionsFor(kind, section).map((q) => q.question),
-        )
-        if (section === sections.at(-1)) await capture('Desktop-' + theme + kind + '智询联动')
-        if (await btn('全部显示').isVisible()) await btn('全部显示').click()
-        await desk.locator('.hr-linked[aria-busy="false"]').waitFor()
-        assert.equal(await linked.locator('p').innerText(), await desk.locator('.hr-reading p').innerText())
-        assert.equal(await draft.inputValue(), '保留这条草稿')
-        assert.equal(await desk.locator('.hr-turn').count(), 0)
-        await toggle.click()
-        assert.equal(await desk.locator('.hr-reading,.hr-linked').count(), 0)
-        await toggle.press('Enter')
-        await click('查看' + section + '详情')
-        assert.equal(await btn(section).getAttribute('aria-pressed'), 'true')
-      }
-      for (const dim of ['概览', '全部信息', ...sections]) {
-        await click(dim)
-        assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
-        if (dim === '工时投入') {
-          await verifyHours({ page, desk, click, btn, capture, theme })
-          continue
-        }
-        assert.equal(await desk.locator('.hr-summary').count(), dim === '全部信息' ? sections.length + 1 : 1)
-        if (dim !== '全部信息' && dim !== '概览') {
-          const tools = features.getByRole('button')
-          assert.equal(await tools.count(), 4)
-          const original = await desk.locator('.hr-summary h2').innerText()
-          for (const index of [2, 3]) {
-            await tools.nth(index).click()
-            assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
-            assert.notEqual(await desk.locator('.hr-summary h2').innerText(), original)
-            await click('AI 总结')
-            assert.equal(await desk.locator('.hr-summary h2').innerText(), original)
-          }
-        }
-        assert.ok(await desk.locator('.hr-content [data-visual]').count(), dim)
-        const bad = await desk
-          .locator(
-            '.hr-dimensions,.hr-content,.hr-card,.hr-grid,.ribbon-tabs,.ribbon-body,.hr-summary,.identity,.hr-rail',
-          )
-          .evaluateAll((items) =>
-            items.filter((el) => el.scrollWidth > el.clientWidth + 2).map((el) => el.className),
-          )
-        assert.deepEqual(bad, [])
-        if (dim === '全部信息' || dim === '工时投入') await capture('Desktop-' + theme + kind + dim)
-      }
-      await click('传统看板')
-      assert.equal(await desk.locator('.ribbon-body,.ai-panel,.hr-summary,textarea').count(), 0)
-      assert.ok(await desk.locator('.hr-content [data-visual]').count())
-      await capture('Desktop-' + theme + kind + '传统看板')
-      await click('传统看板')
-      assert.equal(await btn(sections.at(-1)).getAttribute('aria-pressed'), 'true')
       await click('全部信息')
-      for (const dim of sections) {
-        await click('全部信息')
-        await click(prompts[dim][0])
-        if (dim === '工时投入') {
-          await desk.locator('.hw-suggestions').waitFor()
-          await click('部门上下班时间有什么变化？')
-          assert.equal(await desk.locator('.hw-chart[data-extra=true]').count(), 2)
-          await click('恢复默认')
-          await click('新建对话')
-          continue
-        }
-        await desk.locator('.hr-turn').waitFor()
-        assert.equal(await btn(dim).getAttribute('aria-pressed'), 'true')
-        const suggestions = desk.locator('.ai-starter')
-        const list = questionsFor(kind, dim)
-        assert.deepEqual(
-          await suggestions.allTextContents(),
-          list.slice(1).map((item) => item.question),
-        )
-        await click(list[1].question)
-        assert.equal(await desk.locator('.hr-summary h2').innerText(), list[1].focus.title)
-        await click('新建对话')
-        assert.deepEqual(
-          await suggestions.allTextContents(),
-          list.map((item) => item.question),
-        )
-      }
-      const input = desk.getByRole('textbox', { name: '输入画像问题' })
-      await input.fill('天气')
-      await input.press('Enter')
-      await desk.getByRole('alert').waitFor()
-      assert.equal(await input.inputValue(), '天气')
-      await input.fill(kind === '组织' ? '部门工作时长' : '获得哪些奖项')
-      await input.press('Enter')
-      assert.equal(await btn(kind === '组织' ? '工时投入' : '成就信息').getAttribute('aria-pressed'), 'true')
-      await click(kind === '组织' ? '工时投入' : '工作投入')
-      await desk.locator('.hr-log summary').click()
-      assert.equal(await desk.locator('.hr-log tbody tr').count(), 11)
-      await input.fill('保留在当前对象')
-      const other = kind === '组织' ? '员工' : '组织'
+      assert.equal(await desk.locator('[data-card]').count(),13)
+      await click('更多');await click('员工面谈提纲')
+      await desk.locator('.wk-document').waitFor()
+      await click('关闭报告')
+      await click('传统看板')
+      assert.equal(await desk.locator('textarea,.hw-read,.hw-ai,.hw-tool').count(),0)
+      await click('传统看板')
+      await employee.click()
+      await matches.nth(1).click()
+      await employee.waitFor({timeout:22000})
+      assert.ok(!(await desk.locator('.wk-id').innerText()).split(/\s+/).includes(code))
+      assert.equal(await desk.locator('.hw-chat').count(),0)
       await click('返回首页')
-      await click(other + '画像')
-      await desk.getByRole('main', { name: other + '画像' }).waitFor({timeout:22000})
-      assert.equal(await input.inputValue(), '')
-      assert.equal(await btn('概览').getAttribute('aria-pressed'), 'true')
-      const session = await page.context().newCDPSession(page)
-      try {
-        await session.send('Emulation.setDeviceMetricsOverride', {
-          width: 1024,
-          height: 800,
-          deviceScaleFactor: 1,
-          mobile: false,
-        })
-        await desk.locator('.hr-content').waitFor()
-        await capture('Desktop-' + theme + other + '1024')
-        assert.equal(
-          await desk.locator('.hr-content').evaluate((el) => el.scrollWidth > el.clientWidth + 2),
-          false,
-        )
-      } finally {
-        await session.send('Emulation.clearDeviceMetricsOverride')
-        await session.detach()
-      }
-      await click('返回首页')
-      console.log('PASS', theme, label, 'both modes', sections.join(' '), 'questions, range')
+      console.log('PASS',theme,'employee switch, five dimensions, thirteen groups, chart actions and interview')
     }
   }
   await click('返回主会话')

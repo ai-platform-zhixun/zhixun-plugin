@@ -1,4 +1,4 @@
-import { Organization } from './Organization'
+import { ScopePage } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
@@ -101,10 +101,7 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
                 fill="#ffd6b8"
                 d="M28 31c0-26 40-26 40 0v11c5-4 6 8-1 8-1 8-12 15-19 15S30 58 29 50c-7-2-6-14-1-8z"
               />
-              <path
-                fill="#233956"
-                d="M28 44c-7-21 0-32 16-34q15-3 20 7 10 4 4 27l-5-14-6-6q-6 9-23 9l-3 12z"
-              />
+              <path fill="#233956" d="M28 44c-7-21 0-32 16-34q15-3 20 7 10 4 4 27l-5-14-6-6q-6 9-23 9l-3 12z" />
               <path
                 stroke="#603d32"
                 strokeWidth="2.2"
@@ -129,11 +126,7 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
         {metrics.map(([label, value]) => (
           <div className="hr-stat" key={label}>
             <span>{label}</span>
-            <b>
-              {value
-                .split(/(\d+)/)
-                .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}
-            </b>
+            <b>{value.split(/(\d+)/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}</b>
           </div>
         ))}
       </div>
@@ -193,15 +186,7 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
     </section>
   )
 }
-function LinkedReading({
-  dim,
-  kind,
-  show,
-}: {
-  dim: Dimension
-  kind: Kind
-  show: (dim: Dimension) => void
-}) {
+function LinkedReading({ dim, kind, show }: { dim: Dimension; kind: Kind; show: (dim: Dimension) => void }) {
   const [headline, detail] = summary(dim, kind)
   const [cursor, advance] = useState(0)
   const complete = cursor >= detail.length
@@ -350,9 +335,7 @@ export function Assistant({
                   </div>
                   {overview && (
                     <div className="ai-chat-empty-body">
-                      {kind === '员工'
-                        ? '查看关键历练、项目成果与工作投入'
-                        : '了解团队构成、人员配置与工时变化'}
+                      {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
                     </div>
                   )}
                 </div>
@@ -460,8 +443,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   function show(next: View, tool?: Focus) {
     closeOverlay()
     setReading(null)
-    if (!emp && next === '工时投入' && tool)
-      h.run(tool.visual === 'comparison' ? 'weekly' : 'both', tool.title)
+    if (!emp && next === '工时投入' && tool) h.run(tool.visual === 'comparison' ? 'weekly' : 'both', tool.title)
     select({ view: next, focus: tool })
     if (canvas.current) canvas.current.scrollTop = 0
   }
@@ -611,19 +593,8 @@ export function Workbench({ exit }: { exit: () => void }) {
   }, [])
   return (
     <div className="zx-hr" data-dark={dark}>
-      {active === '组织' ? (
-        <Organization back={() => open(null)} />
-      ) : active ? (
-        <Portrait
-          key={active}
-          kind={active}
-          board={board}
-          setBoard={setBoard}
-          back={() => {
-            setBoard(false)
-            open(null)
-          }}
-        />
+      {active ? (
+        <ScopePage person={active === '员工'} back={() => open(null)} />
       ) : (
         <>
           <button className="hr-exit" aria-label="返回主会话" onClick={exit}>

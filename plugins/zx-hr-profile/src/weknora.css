@@ -73,5 +73,57 @@
  & .wk-switch button:hover{background:var(--tint);color:var(--blueText)}
 }
 @container profile-area (max-width: 860px){.zx-hr [data-wk] .wk-grid{grid-template-columns:1fr}}
+.zx-hr [data-wk]{
+ & .wk-find{width:min(760px,92%);min-height:0;overflow:auto;display:grid;gap:10px;margin:24px auto;padding:26px;border-radius:14px;background:var(--surface);border:1px solid var(--grid)}
+ & .wk-find input{font:inherit;color:var(--ink);background:var(--raised);border-radius:9px;border:1px solid var(--grid);padding:14px 16px}
+ & .wk-person,& .wk-saved .hw-topic{display:grid;justify-content:start;text-align:left;gap:6px;padding:12px;border-bottom:1px solid var(--grid)}
+ & .wk-person:hover,& .wk-saved:hover,& button.wk-item:hover{background:var(--tint)}
+ & .wk-person span,& .wk-scope,& .wk-saved span,& .wk-id span{color:var(--secondary)}
+ & .wk-tags{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+ & .wk-tags button{justify-content:start;padding:9px;border:1px solid var(--grid);border-radius:7px}
+ & .wk-saved{display:flex;gap:8px}
+ & .wk-saved .hw-topic{flex:1;white-space:normal}
+ & .wk-pop[data-place=topics]{width:min(490px,100%)}
+ & .wk-pop[data-place=filter]{width:min(480px,100%);max-height:68vh}
+ & .wk-id,& .wk-parts{display:flex;flex-wrap:wrap;gap:11px;align-items:center;padding:8px 17px}
+ & .wk-id b{font-size:23px;padding:10px 15px;background:var(--tint);color:var(--blueText);border-radius:50%}
+ & .wk-parts button{padding:6px 10px;border-radius:7px;color:var(--secondary)}
+ & .wk-parts button[aria-pressed=true]{background:var(--tint);color:var(--blueText)}
+ & .wk-grid.single{grid-template-columns:1fr}
+ & .wk-tile[data-wide=true]{grid-column:1/-1}
+ & .wk-tile header button:first-child{gap:7px}
+ & .wk-scope{padding:8px 18px 14px}
+ & .wk-scroll,& .wk-records,& .wk-list{max-height:410px;overflow:auto}
+ & .wk-scroll thead{position:sticky;top:0;z-index:1}
+ & button.wk-item{width:100%;justify-content:space-between;text-align:left;white-space:normal}
+ & .wk-item span:first-child{max-width:54%;overflow-wrap:anywhere}
+ & .wk-tile .wk-donut,& .wk-tile .wk-donut b,& .wk-switch .wk-circle{border-radius:50%!important}
+ & .wk-switch .wk-circle{display:block}
+ & .wk-measures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px;padding:14px 18px 20px}
+ & .wk-measures button{display:grid;text-align:left;justify-content:start;align-content:center;gap:6px;background:var(--raised);border-radius:8px;white-space:normal;padding:13px}
+ & .wk-measures strong{font-size:20px;overflow-wrap:anywhere}
+ & .wk-measures span{color:var(--secondary)}
+ & .wk-records button{display:flex;flex-wrap:wrap;justify-content:start;text-align:left;gap:12px;width:100%;padding:12px 6px;border-top:1px solid var(--grid);white-space:normal}
+ & .wk-records.timeline button{padding-left:16px;border-left:3px solid var(--blue)}
+ & .wk-records strong,& .wk-next b{color:var(--blueText)}
+ & .wk-tile .wk-insight{min-height:0;display:block;overflow-wrap:anywhere}
+ & .wk-document article{padding:0 20px 20px;line-height:1.85;overflow-wrap:anywhere}
+ & .wk-document article p:empty{margin-top:12px}
+ & .wk-next p{line-height:1.8;margin:6px 0}
+ & .wk-matrix b{display:block;padding:8px 10px;border-radius:5px}
+ & .wk-box{position:relative;min-width:200px;height:25px}
+ & .wk-box>*{position:absolute;background:var(--blue)}
+ & .wk-box div{top:12px;height:2px}
+ & .wk-box b{top:3px;height:19px;padding:0;background:var(--jade)}
+ & .wk-box i{height:25px;width:2px;background:var(--ink)}
+ & .wk-filter{display:flex;gap:5px;color:var(--blueText)}
+ & .hw-topics button:disabled{opacity:.5}
+ & .hw-chat p:first-child{margin-bottom:12px}
+ & .hw-chat strong{font-size:18px;margin:10px 0}
+ & .hw-chat h4{margin:10px 0;padding:10px 0 0}
+ & .hw-ai h2{overflow-wrap:anywhere}
+ & .wk-tile .wk-switch button{padding:0}
+ & .wk-tile .wk-controls{flex-wrap:wrap}
+}
 @media(max-width:1150px){.zx-hr [data-wk] .wk-grid{grid-template-columns:1fr}.zx-hr [data-wk] .hw-stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:930px){.zx-hr [data-wk] .hw-tabs{gap:10px}.zx-hr [data-wk] .hw-tabs button{font-size:14px}.zx-hr [data-wk] .wk-row{grid-template-columns:1fr 1fr auto}}
