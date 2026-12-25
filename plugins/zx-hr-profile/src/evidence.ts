@@ -8,6 +8,7 @@ import {
   annualGrades,
   monthFacts,
 } from './reading.ts'
+import { taskFacts } from './reading.ts'
 import { story } from './employeeStory.ts'
 import { clock, sheet, peers, type Data } from './analysis.ts'
 import { catalog, type Key } from './studio.ts'
@@ -49,7 +50,11 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
           上述两类交集人数: number(x.org?.[1]?.轮岗与预计退休交集),
         }
       case 'tenure':
-        return { 司龄人数: grouped(true), 司龄满五年且现岗不足三年人数: number(x.org?.[0]?.司龄满五年且现岗不足三年) }
+        return {
+          司龄人数: grouped(true),
+          现岗不足三年人数: number(x.org?.[0]?.现岗不足三年人数),
+          司龄满五年且现岗不足三年人数: number(x.org?.[0]?.司龄满五年且现岗不足三年),
+        }
       case 'moves':
       case 'ages':
         return { 分组人数: grouped(true) }
@@ -149,8 +154,7 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'results':
         return {
           ...projectFacts(x),
-          任务登记数: story(x).tasks.length,
-          已完成任务数: story(x).tasks.filter((r) => r.状态 === '已完成').length,
+          ...taskFacts(x),
           独立材料统计_无法归属项目或认定主笔: {
             签报份数: number(p?.成就信息.关联签报份数),
             研究文稿份数: number(p?.成就信息.关联研究文稿份数),

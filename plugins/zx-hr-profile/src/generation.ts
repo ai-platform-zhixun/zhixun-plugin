@@ -1,3 +1,4 @@
+import { methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
 import { profileSystem } from './profilePrompt.ts'
 import { businessText } from './display.ts'
 import { partialText, type Progress } from './stream.ts'
@@ -117,7 +118,7 @@ export async function generate(
   const careerTitle = (value: string) => /[零〇一二三四五六七八九十百两半\d]+(?:个|余|多)?(?:年|月)/.test(value)
   function invalidHeadline(title: string, keys: Key[]) {
     if (!reading) return false
-    if (kind === 'org') return /多数|少数|大部分|绝大|普遍/.test(title)
+    if (kind === 'org') return /过半|多数|少数|大部分|绝大|普遍/.test(title)
     return (
       keys.some((id) => ['history', 'changes', 'experience', 'identity', 'service'].includes(id)) && careerTitle(title)
     )
@@ -147,7 +148,11 @@ export async function generate(
       if (raw.length > 9000) throw Error('length')
       if (known && send && part.type === 'text-delta') {
         const copy = partialText(raw, known)
-        if (invalidHeadline(copy.title, evidenceKeys ?? [])) continue
+        if (
+          invalidHeadline(copy.title, evidenceKeys ?? []) ||
+          methods.some((method) => unsupportedClaim(method, copy.title + copy.analysis + copy.advice))
+        )
+          continue
         const next = JSON.stringify(copy)
         if (previous !== next && (copy.title || copy.analysis || copy.advice)) {
           previous = next
@@ -383,15 +388,24 @@ export async function generate(
     ['weekly', 'hours', 'start', 'end', 'compare', 'duty', 'trip', 'travel'].includes(k),
   )
   if (!roster && !onWork && hours && kind === 'org' && x.path.length === 2) await members()
-  const skills = [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
+  reading = !queries && !adviceOnly && /画像$|解读|AI (?:分析|轨迹洞察|总结|归纳)/.test(t.question)
+  const dimensionRead = reading && !['生成员工画像', '生成组织画像'].includes(t.question)
+  const methods = dimensionRead ? methodsFor(kind, selected) : []
+  const skills = methods.length
+    ? methods
+    : [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
+  const specific = methods.length === 1 && t.question === '生成' + tabs[kind][tab] + '画像' ? methods[0] : undefined
+  const evidenceIds = readingKeys(x, specific, selected)
   const guide = await Promise.all(skills.map((id) => readGuide(id)))
   const facts = {
     快照: x.date,
     在册人数: kind === 'org' ? x.count : undefined,
     证据: Object.fromEntries(
-      selected.map((k) => [
+      evidenceIds.map((k) => [
         k,
-        calculated ? { 数据: calculated.filter((r) => r.id === k).map(expose) } : evidence(x, k, roster),
+        calculated
+          ? { 数据: calculated.filter((r) => r.id === k).map(expose) }
+          : scopedFacts(specific, k, evidence(x, k, roster)),
       ]),
     ),
   }
@@ -433,41 +447,21 @@ export async function generate(
     ? '只解读本次计算的结果。图表已经在本机计算、排序和展示，无需重复制图。就分布或差异给出明确观察，成员统计仅解读人数、基准和范围，不要求姓名或逐人记录。时刻使用提供的时分，差值可为负。sources只能从这些英文键选择：' +
       selected.join(',')
     : ''
-  reading = !queries && !adviceOnly && /画像$|解读|AI (?:分析|轨迹洞察|总结|归纳)/.test(t.question)
-  const emphasis =
-    kind === 'org' && t.question === '生成' + tabs.org[tab] + '画像'
-      ? [
-          '',
-          '标题用确切人数描述交集，禁用多数、少数等概括，不要凭资历推断业务熟悉程度。只围绕公司经验和现岗经验的差别。结合分布和有明确交集的人数，用实际任务判断交接是否到位。不要复述匿名岗位分组，不要假设员工熟悉公司或尚在适应。',
-          '只围绕两项计划的时间与交集。分别说明谁需要先核对交接次序、何时核对。日期缺失不表示应当轮岗。',
-          '只看资格、历史测评与二者交集。说明为什么不能据此判断能独立完成某项工作的人数，给出能核实实际履职的一种工作样本。不要罗列签报或文稿。',
-          '仅使用完整月。写明月度覆盖人数有无变化，对照人均总量和每工作日的数据，解释总量变化对排班判断的影响。建议用相同口径检验，不复述周和打卡记录。',
-        ][tab]
-      : ''
-  const dimensionFocus =
-    kind === 'person' && tab > 0 && t.question === '生成' + tabs.person[tab] + '画像'
-      ? [
-          '',
-          '围绕当前任职阶段，只写一次职业路线。标题不写时间或年限。教育背景有直接关系才提。用现岗任务举例，不要写档案记录数。',
-          '',
-          '把近期培训内容与近期实践对照，只说有事实支持的联系。不要说持续、始终、能力已经提升，不能认定已经在项目应用。无需列学时。',
-          '选择近期具体项目说明参与了什么，区分完成任务与成果采用。考核变化与项目分开讲，不建立因果关系。',
-          '只分析完整月，聚焦项目投入与每工作日有效小时，提出一个能解释差异的任务安排问题。',
-        ][tab]
-      : ''
   const readingSystem = [
-    '本次是画像解读。你直接向主管介绍这个人或组织。用自然、具体、克制的中文。用一处鲜明特点串起事实，避免把数据库字段改写成长句。',
+    '本次是画像解读。你直接向主管介绍这个人或组织。用自然、具体、克制的中文。像一位熟悉工作的主管，先讲最值得注意的发现，再用两条彼此有关系的事实解释它。不要逐项报数。不要复述指令或解释分析方法。标题直说结论，不能只写领域名。涉及任职时标题不写任何时间。',
+    methods.length > 1 ? '按问题选一条主线，将各维度的证据串起来，给一条整体建议。不要逐个回答各技能的问题。' : '',
+    '只输出JSON对象 {"title":"一句话概括特点","analysis":"第一段事实，第二段解释","advice":"下一步观察","sources":["采用的数据键"]}。标题不超过24字。analysis只写两段，每段不超过70字，中间用JSON转义换行。第一段写关键事实，第二段必须解释对当前工作意味着什么，至少有一个判断不能靠照抄表格得到。写清判断依据，未证实的联系要用可能、待确认等表述。advice只写一个接续上文的观察重点，交代怎样看出效果，限50字。',
+    '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只讲可确认的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
+    '建议要让人拿起一个具体工作样本就能验证。禁止用“值得关注”“看是否见效”这类空话。正文加建议控制在200个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
     ...guide,
-    '只输出JSON对象 {"title":"一句话概括特点","analysis":"第一段事实，第二段解释","advice":"下一步观察","sources":["采用的数据键"]}。标题不超过24字。analysis只写两段，每段不超过70字，中间用JSON转义换行。第一段挑最能说明特点的事实，第二段结合一件具体工作或一项对照说清意义。advice只写一个接续上文的观察重点，交代怎样看出效果，限50字。',
-    '优先使用年而非月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只讲可确认的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
-    '正文加建议控制在190个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
   ].join('\n')
   const prompt =
     (reading ? readingSystem : system) +
-    (reading ? emphasis || dimensionFocus || narrative : '') +
+    (reading && !methods.length ? narrative : '') +
     instruction +
+    (specific ? '只分析选定的证据。忽略未纳入的卡片，不能推断其他记录为空。' : '') +
     '本次sources只能使用' +
-    selected.join(',') +
+    evidenceIds.join(',') +
     '。' +
     guard +
     (queries ? '分享比例的分母为全部在册。匿名分组只能引用顺序与统计数，不能猜测分类。对比不同单位时分别陈述。' : '')
@@ -477,9 +471,9 @@ export async function generate(
     send?.({ kind: correction ? 'retry' : 'writing' })
     const draft = await call(
       prompt + correction + '请依次先写title、analysis、advice三个字符串，再写来源和其余字段。',
-      { ...intent, ...facts },
+      { ...intent, 当前卡片: specific ? evidenceIds : focus, ...facts },
       checkedNumbers,
-      selected,
+      evidenceIds,
     )
     const values = [draft?.title, draft?.analysis, draft?.advice]
     const sources: Key[] = draft?.sources
@@ -487,7 +481,7 @@ export async function generate(
       values.some((s) => typeof s !== 'string' || !s.trim() || s.length > 1600 || /[<>]/.test(s)) ||
       !Array.isArray(sources) ||
       !sources.length ||
-      sources.some((id) => !selected.includes(id))
+      sources.some((id) => !evidenceIds.includes(id))
     )
       throw Error('format')
     if (
@@ -499,6 +493,7 @@ export async function generate(
       )
     )
       throw Error('format')
+    if (methods.some((method) => unsupportedClaim(method, values.join(' ')))) throw Error('format')
     if (invalidHeadline(draft.title, selected)) throw Error('format')
     if (full)
       for (const item of [draft.strength, draft.development]) {
@@ -531,7 +526,7 @@ export async function generate(
       throw e
     return summarize(
       reading
-        ? '上次未通过校验。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
+        ? '上次未通过校验。只说本人有记录的角色，不能声称已掌握方法、已经主导、可以交办或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
         : '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )
   })

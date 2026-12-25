@@ -145,7 +145,7 @@ test('department analysis queries only selected roster, transmits aggregates and
     },
   )
   assert.deepEqual(scopes, [scope, { ...scope, roster: true }])
-  assert.deepEqual(result.skills, ['hr-organization', 'hr-workload'])
+  assert.deepEqual(result.skills, ['hr-org-hours'])
   assert.doesNotMatch(JSON.stringify(calls), /员工甲|员工乙/)
   assert.match(JSON.stringify(calls), /中位小时/)
   assert.match(calls[0].system, /无法判断饱和度/)

@@ -66,7 +66,7 @@ def days(cur,ids):
 def snapshot(cur, identity, build):
     import os, stat, tempfile, time
     from pathlib import Path
-    folder=Path("/dev/shm/zx-hr-profile-030")
+    folder=Path("/dev/shm/zx-hr-profile-031")
     try:
         folder.mkdir(mode=0o700,exist_ok=True)
         st=folder.lstat()
@@ -189,6 +189,7 @@ def person(cur):
     result=records["成就信息"]
     result["项目经历"]=select(cur,'''SELECT project AS 项目,
       string_agg(DISTINCT role,'、' ORDER BY role) AS 角色,
+      (array_agg(result ORDER BY end_day DESC,start_day DESC,month DESC))[1] AS 阶段,
       min(start_day) AS 起始,max(end_day) AS 截至,round(sum(hours)::numeric,2) AS 小时
       FROM sim36.project_month WHERE emp=%s AND project_id IS NOT NULL
       AND start_day<=%s AND end_day<=%s
@@ -334,6 +335,15 @@ def company(cur):
         TAGS[7] in (v["tags"] or []) and v["rotation_due"] is not None and
         ASOF.isoformat()<str(v["rotation_due"])<=date(ASOF.year+1,12,31).isoformat()
         for v in staff)
+    s["现岗不足三年人数"]=sum(v["post_years"] is not None and 0<=v["post_years"]<3 for v in staff)
+    # Count people once in the filtered cohort. Registration does not establish individual ownership.
+    cur.execute("""SELECT DISTINCT emp FROM profile_v1.sim_tasks WHERE emp=ANY(%s)
+        AND assigned_date BETWEEN %s AND %s""",
+        ([v["emp"] for v in staff],ASOF.replace(month=1,day=1).isoformat(),ASOF.isoformat()))
+    assigned={row[0] for row in cur}
+    a["本年有任务登记人数"]=len(assigned)
+    a["资格与历史测评且本年有任务人数"]=sum(v["emp"] in assigned and
+        "有资格登记" in (v["tags"] or []) and "有360测评" in (v["tags"] or []) for v in staff)
     s["司龄满五年且现岗不足三年"]=sum(
         v["company_years"] is not None and v["company_years"]>=5 and
         v["post_years"] is not None and 0<=v["post_years"]<3 for v in staff)

@@ -201,7 +201,7 @@ try {
     console.log('PASS cached click to rows', Math.round(performance.now()-start), 'ms')
     assert.equal(await count(), 1)
     assert.equal(await loader.count(), 0)
-  } else if (process.env.HR_LAYOUT === 'reading' && live) {
+  } else if (['reading','methods'].includes(process.env.HR_LAYOUT) && live) {
     assert.ok(process.env.HR_SAMPLE && process.env.HR_DEPT)
     page.setDefaultTimeout(30000)
     await page.getByRole('button',{name:'员工画像',exact:true}).click()
@@ -211,6 +211,19 @@ try {
     await desk.locator('.px-id').waitFor()
     if (!(await desk.locator('.hr-rail').isVisible())) await desk.locator('.ai-entry').click()
     await desk.getByRole('combobox',{name:'选择画像模型'}).selectOption({label:'MiMo-V2.6-Flash'})
+    if (process.env.HR_LAYOUT === 'methods') {
+      for(const [dimension,method] of [['能力素质','学习与实际判断'],['成就信息','个人分工与成果采用']]){
+        await click(dimension)
+        await click('AI 生成画像')
+        const detail=desk.locator('.px-source details').filter({hasText:method})
+        await detail.waitFor({timeout:165000})
+        await detail.locator('summary').click()
+        await detail.locator('button').first().click()
+        await desk.locator('.dx-proof').waitFor()
+        await desk.locator('.dx-proof header button').click()
+        console.log('PASS live dimension, method, local evidence',dimension,method)
+      }
+    } else {
     await click('概括这位员工的主要经历')
     const links=desk.locator('.hr-proof-links button')
     await links.first().waitFor({timeout:155000})
@@ -223,6 +236,7 @@ try {
       await desk.locator('.dx-proof header button').click()
     }
     console.log('PASS live employee overview, cited sources and local drill-down',await links.count())
+    }
   } else if (process.env.HR_LAYOUT === 'directory') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     page.setDefaultTimeout(32000)

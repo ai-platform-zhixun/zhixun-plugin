@@ -1,3 +1,4 @@
+import { methodsFor } from '../src/methods.ts'
 import { apply } from '../dist/index.js'
 import { firstPage } from '../src/directory.ts'
 import { liveHost } from './live-model.mjs'
@@ -81,8 +82,9 @@ try {
         const result = await get(body)
         if (!result?.sources?.length) throw Error(result?.error || 'missing sources')
         assert.ok(result.sources.every((s) => body.focus.includes(s)))
-        const { title, analysis, advice, sources } = result
-        results[key] = { title, analysis, advice, sources }
+        const { title, analysis, advice, sources, skills } = result
+        if (body.tab > 0) assert.deepEqual(skills, methodsFor('employee' in body.scope ? 'person' : 'org', body.focus))
+        results[key] = { title, analysis, advice, sources, skills }
         console.log(key, title)
       } catch (e) {
         results[key] = { error: e.message }

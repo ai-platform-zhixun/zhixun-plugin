@@ -1,3 +1,4 @@
+import { methodLabel } from './methods.ts'
 import { setTimeout as pause } from 'node:timers/promises'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
@@ -33,7 +34,7 @@ export function connectorSession(signal, run = execFile) {
 // Never accept a binary, script, credential or arbitrary tool name from the panel.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
-  const source = (await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-030.py'), 'utf8')).replaceAll(
+  const source = (await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-031.py'), 'utf8')).replaceAll(
     '\r\n',
     '\n',
   )
@@ -86,6 +87,6 @@ export async function query(request, signal) {
 }
 
 export function readGuide(id) {
-  if (!['hr-organization', 'hr-employee', 'hr-workload'].includes(id)) throw Error('skill')
+  if (!methodLabel(id)) throw Error('skill')
   return readFile(new URL('../skills/' + id + '/SKILL.md', import.meta.url), 'utf8')
 }

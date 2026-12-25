@@ -3,6 +3,7 @@ import type { Selection, Result } from './generation'
 import { catalog, styles, standard, type Key } from './studio'
 import { insight, type Data } from './analysis'
 import { evidence } from './evidence'
+import { methodLabel } from './methods'
 import { proofLines } from './reading'
 import { specTitle } from './explore'
 import { I } from './Charts'
@@ -182,11 +183,7 @@ export function Generated({
               ))}
           <p>
             分析方法　
-            {result.skills
-              .map((k) =>
-                k === 'hr-employee' ? '员工经历与成果' : k === 'hr-workload' ? '工时与考勤' : '组织与人员配置',
-              )
-              .join('、')}
+            {result.skills.map((k) => methodLabel(k) ?? '画像分析').join('、')}
           </p>
         </details>
         {!summaryOnly && (

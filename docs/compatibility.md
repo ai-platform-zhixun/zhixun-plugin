@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.31 | 九维技能、任务分工与项目阶段、交叉人数和工作日校正 | 未验 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/methods-031.md) |
 | zx-hr-profile | 0.1.30 | 主职累计、项目与培训、九维证据解读， 桌面紧凑字号、首屏预取、智询加载、九维画像和传统看板 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/reading-030.md) |
 | zx-hr-profile | 0.1.22 | 九维计算、区域解读、方法重算与成果导出 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/dimension-exploration.md) |
 | zx-hr-profile | 0.1.21 | 工时动态计算、图形与单排工具栏 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/hour-exploration.md) |

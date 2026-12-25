@@ -8,7 +8,7 @@ const domains =
     ' ',
   )
 const topics =
-  '价格 报价 区域 价差 监测 样本 质量 基差 序列 调研 统计 方法 改进 供需 产业链 波动 持仓 流动性 合约 数据 分析 比较 研究 评估 复核 合同 规则 业务 流程 风险 核验 制度 财务 核算 系统 开发 上线 测试 设计 接口 回归 应急 安全 版本 运行 故障 咨询 活动 沟通 管理 协调 培训 设备 巡检 服务 采购 计划 报告 写作 撰写 需求 运维 交付 编辑 策划 会议 保障'.split(
+  '价格 报价 区域 价差 监测 样本 质量 基差 季节性 现货 上下游 产能 整理 序列 调研 统计 方法 改进 供需 产业链 波动 持仓 流动性 合约 数据 分析 比较 研究 评估 复核 合同 规则 业务 流程 风险 核验 制度 财务 核算 系统 开发 上线 测试 设计 接口 回归 应急 安全 版本 运行 故障 咨询 活动 沟通 管理 协调 培训 设备 巡检 服务 采购 计划 报告 写作 撰写 需求 运维 交付 编辑 策划 会议 保障'.split(
     ' ',
   )
 const roles =
@@ -106,6 +106,7 @@ export function projectFacts(x: Data) {
       角色: String(r.角色)
         .split('、')
         .filter((v) => roles.includes(v)),
+      最近阶段: allowed(r.阶段, ['启动准备', '阶段推进', '阶段交接', '项目收尾', '进行中']),
       投入小时: num(r.小时),
     })),
   }
@@ -131,6 +132,25 @@ export function learning(x: Data) {
       .slice(0, 6)
       .map((r) => ({ 月份: when(r.日期), 主题词: terms(r.技能, topics), 学时: num(r.学时) })),
     最近三项项目实践_不代表全部经历: projectFacts(x).最近项目按起始月?.slice(-3),
+  }
+}
+export function assignments(x: Data) {
+  return validRows(x, x.person?.成就信息?.任务登记, '分配日').sort((a, b) => day(b.分配日) - day(a.分配日))
+}
+export function taskFacts(x: Data) {
+  const list = assignments(x)
+  const complete = (r: (typeof list)[number]) =>
+    r.状态 === '已完成' && day(r.完成日) >= day(r.分配日) && day(r.完成日) <= day(x.date)
+  return {
+    任务登记数: list.length,
+    已完成任务数: list.filter(complete).length,
+    任务记录_未与项目关联: list.slice(0, 5).map((r) => ({
+      主题词: terms(r.任务名称, topics),
+      角色: allowed(r.角色, ['协调人', '经办人', '参与人', '协办人']),
+      分配月: when(r.分配日),
+      完成月: complete(r) ? when(r.完成日) : undefined,
+      核实状态: complete(r) ? '已完成' : '未确认完成',
+    })),
   }
 }
 export function annualGrades(list: (readonly [number, readonly string[]])[]) {
@@ -159,7 +179,13 @@ export function coverage(x: Data) {
   const a = num(x.qualified),
     b = num(x.reviews),
     both = num(x.org?.[2]?.资格与360交集)
-  const base = { 资格人数: a, 历史测评人数: b, 同时有360测评人数: both }
+  const base = {
+    资格人数: a,
+    历史测评人数: b,
+    同时有360测评人数: both,
+    本年有任务登记人数: num(x.org?.[2]?.本年有任务登记人数),
+    资格与历史测评且本年有任务人数: num(x.org?.[2]?.资格与历史测评且本年有任务人数),
+  }
   if (
     a === undefined ||
     b === undefined ||
@@ -190,6 +216,11 @@ export function proofLines(x: Data, id: Key): string[] {
     }
   }
 
+  if (id === 'results')
+    for (const r of assignments(x).slice(0, 5))
+      lines.push(join('单独登记的任务', r.任务名称, r.角色, r.分配日, day(r.完成日) <= day(x.date) ? r.完成日 : null))
+  if (id === 'tenure' && x.org?.[0]?.现岗不足三年人数 != null)
+    lines.push('现岗不足三年 ' + x.org[0].现岗不足三年人数 + ' 人')
   if (id === 'grades' && x.person)
     for (const r of rows(x.person.成就信息?.历年考核登记)) {
       if (typeof r.年度 === 'number' && r.年度 <= Number(x.date.slice(0, 4))) lines.push(join(r.年度, r.登记等级))
@@ -199,7 +230,7 @@ export function proofLines(x: Data, id: Key): string[] {
       lines.push(join('培训', r.日期, r.技能, r.学时 == null ? '' : r.学时 + ' 学时'))
   if (['experience', 'history', 'results', 'cert', 'assessment'].includes(id))
     for (const r of projects(x).slice(['cert', 'assessment'].includes(id) ? -3 : -12))
-      lines.push(join('项目', r.项目, r.角色, r.起始, r.截至, r.小时 == null ? '' : r.小时 + ' 小时'))
+      lines.push(join('项目', r.项目, r.角色, r.起始, r.截至, r.阶段, r.小时 == null ? '' : r.小时 + ' 小时'))
   if (['weekly', 'duty'].includes(id))
     for (const m of monthFacts(x))
       lines.push(
