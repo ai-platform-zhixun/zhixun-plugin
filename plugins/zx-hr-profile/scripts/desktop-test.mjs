@@ -194,10 +194,12 @@ try {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
-  if (process.env.HR_LAYOUT === 'entry') {
+  if (process.env.HR_LAYOUT === 'insight') {
+    await (await import('./insight-check.mjs')).checkInsights({page, desk:desk.locator('.hr-container:visible'), capture})
+  } else if (process.env.HR_LAYOUT === 'entry') {
     const first = performance.now()
     await click('组织画像')
-    const kpis = desk.locator('.px-kpis')
+    const kpis = desk.locator('.ix-kpi').first()
     const waiting = desk.locator('.hr-loading-page')
     const state = await waiting.evaluateAll(([el]) => el && {
       logo: !!el.querySelector('.hr-loading img'),
@@ -211,7 +213,7 @@ try {
     await kpis.waitFor()
     console.log('PASS desktop first group ms', Math.round(performance.now()-first))
     assert.equal(await waiting.count(), 0)
-    await capture('Desktop-集团概览')
+    await capture('Desktop-集团洞察')
     await click('返回首页')
     const next = performance.now()
     await click('组织画像')
@@ -335,6 +337,7 @@ try {
     await desk.locator('.vw-welcome-dashboard .donut').waitFor()
     await click('组织画像')
     const screen=desk.locator('.hr-container:visible')
+    await click('概览')
     await screen.locator('.vp-kpis').waitFor({timeout:24000})
     const assertRing=async()=>{
       const rings=screen.locator('.vp-pie canvas')

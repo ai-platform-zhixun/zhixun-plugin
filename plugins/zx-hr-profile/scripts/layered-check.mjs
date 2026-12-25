@@ -31,6 +31,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
       .first()
       .click()
   }
+  await desk.locator('nav.hw-tabs').getByText('概览', { exact:true }).click()
   if (process.env.HR_LAYOUT === 'reading-roles') {
     const title = emp ? '能力素质' : '工时投入'
     await desk.locator('nav.hw-tabs').getByText(title, { exact: true }).click()

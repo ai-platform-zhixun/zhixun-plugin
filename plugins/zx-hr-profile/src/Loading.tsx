@@ -1,9 +1,9 @@
 import { I } from './Charts'
 import brand from './brand.png'
 
-export function Loading({ inline = false }: { inline?: boolean }) {
+export function Loading({ inline = false, announce = true }: { inline?: boolean; announce?: boolean }) {
   return (
-    <span className="hr-loading" data-inline={inline} role="status">
+    <span className="hr-loading" data-inline={inline} role={announce ? 'status' : undefined}>
       <img src={brand} alt="" width={inline ? 22 : 54} height={inline ? 22 : 54} />
       <span>智能生成中……</span>
     </span>

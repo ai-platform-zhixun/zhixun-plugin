@@ -54,11 +54,16 @@ import { loadIntent, workload, type WorkView } from './portrait'
 import { Tile } from './Tile'
 import { snapshotAnswer } from './snapshot-answer'
 import { Layered,type RegionExtras } from './Layered'
+import { dimensionAnswer, dimensionQuestions, hasDimensionDemo } from './dimension-insights'
+import { generationDelay } from './insight-generation'
+import { Loading } from './Loading'
 import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
+import { InsightPage, type InsightState } from './InsightPage'
 
 type Props = {
+  insight: InsightState
   board: boolean
   plain: (value: boolean) => void
   openEmployee: (code: string) => void
@@ -74,6 +79,7 @@ type Props = {
   nav: (i: number) => void
 }
 export function Studio({
+  insight: insightState,
   x,
   board,
   plain,
@@ -105,6 +111,7 @@ export function Studio({
     [msg, notify] = useState('')
   const [filter, choose] = useState(scope.tags)
   const [active, focus] = useState<Key>()
+  const [evidenceTab, showEvidenceTab] = useState<number>()
   const [draft, edit] = useState(''),
     [q, say] = useState(''),
     [response, answer] = useState<string[]>()
@@ -115,6 +122,7 @@ export function Studio({
   const main = useRef<HTMLElement>(null),
     chat = useRef<HTMLDivElement>(null)
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
+  const dimensionDemo = !board && !p.topic && hasDimensionDemo(x,insightState.available,tab)
   const tools = actions(kind, tab)
   const showAreas = !board && (tab !== 0 || p.topic)
   const [links, link] = useState<Key[]>([])
@@ -148,7 +156,7 @@ export function Studio({
   const department = !emp && scope.path.length === 2
   const inHours = hours && !p.topic
   const workTab = emp ? tab === 5 : hours
-  const roster = useRoster(x, department)
+  const roster = useRoster(x, department && !insightState.active)
   const [workView, present] = useState<WorkView>('all')
   const load = workload(roster.list ?? [])
   const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(2)) + ' 小时'
@@ -266,7 +274,7 @@ export function Studio({
     resize.observe(el)
     if (el.firstElementChild) resize.observe(el.firstElementChild)
     return () => resize.disconnect()
-  }, [rail, board])
+  }, [rail, board, insightState.active])
   const { selected, choices: directory } = useModels()
   const [generated, renderResult] = useState<Result>()
   const [localTurn, setLocalTurn] = useState(false)
@@ -457,6 +465,7 @@ export function Studio({
     targets:Panel[]=[],
     retry = false,
   ) {
+    if (dimensionDemo) return askDimension(text)
     setLocalTurn(false)
     retrying.current = retry
     followLatest()
@@ -583,6 +592,24 @@ export function Studio({
       }
     }
   }
+  function askDimension(question: string) {
+    stop()
+    followLatest()
+    show(true)
+    retrying.current = false
+    setLocalTurn(true)
+    say(question)
+    answer(undefined)
+    waiting(true)
+    const task = new AbortController()
+    cancel.current = task
+    const timer = window.setTimeout(() => {
+      cancel.current = undefined
+      answer(dimensionAnswer(x, tab, question))
+      waiting(false)
+    }, generationDelay.question)
+    task.signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
+  }
   function stop() {
     setStage('正在查询 WeKnora')
     streamCopy(undefined)
@@ -607,8 +634,11 @@ export function Studio({
     focus(undefined)
     mention('')
   }
-  function goto(t: number) {
+  function goto(t: number, showEvidence = false) {
     clear()
+    showEvidenceTab(showEvidence ? t : undefined)
+    if (!board) insightState.setInsights(false)
+    popup('')
     if (t !== tab) present('all')
     nav(t)
     main.current?.scrollTo(0, 0)
@@ -852,6 +882,7 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text || busy) return
     if (value === draft) edit('')
+    if (dimensionDemo) return askDimension(value.trim())
     const localReply = chatReply(text, selected, !!directory)
     if (localReply) {
       // Conversation controls must not replace the analysis, selection, or preview on the canvas.
@@ -1031,7 +1062,9 @@ export function Studio({
       ask(text)
     },
   ) => chips.push([text, fn])
-  if (area) {
+  if (dimensionDemo) {
+    for (const text of dimensionQuestions(emp, tab)) chip(text)
+  } else if (area) {
     chip('查看本区统计依据', () => analyseArea(area, '依据'))
     chip('查看本区数据明细', () => analyseArea(area, '明细'))
     chip('本区有哪些管理建议？', () => analyseArea(area, '建议'))
@@ -1179,7 +1212,7 @@ export function Studio({
     run:(targets:Panel[],edit?:string)=>void generate(
       edit?'调整当前图表 · '+edit:'解读'+targets.map(v=>v.title).join('、').slice(0,220),[],[],targets)
   }
-  function drawZone(zone:typeof zones[number],extra?:RegionExtras){
+  function drawZone(zone:typeof zones[number],extra?:RegionExtras,insight?:React.ReactNode){
     const stats = areaFacts(x, p, zone)
     const peer = zone.ids.length===1 && zone.ids[0]==='compare' && mode(p,'compare')==='bar'
       ? peerSummary(peers(x),p.peerMetric??0) : undefined
@@ -1190,7 +1223,7 @@ export function Studio({
       <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
         <div className="wk-region-head">
           <h3>{zone.name}{extra&&extra.title!==zone.name&&<small> · {extra.title}</small>}</h3>
-          <button
+          {!insight && <button
             aria-label={zone.name + ' 综合分析'}
             aria-pressed={current}
             title={[...zone.ids.map(id=>catalog[id].title),...targets.map(t=>t.title)].join('、')}
@@ -1199,8 +1232,8 @@ export function Studio({
             <I k="spark" s={16} />
             {current ? '收起' : '综合分析'}
             <I k={current ? 'up' : 'arrow'} s={14} />
-          </button>
-          {remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议',targets)}>更新建议</button>}
+          </button>}
+          {!insight && remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议',targets)}>更新建议</button>}
           <button aria-label={zone.name + ' 查看明细'} onClick={() => {extra?.showDetail();analyseArea(zone, '明细')}}>
             <I k="table" s={15} />
             明细
@@ -1212,9 +1245,10 @@ export function Studio({
           {extra?.cards}
         </div>
         {extra?.detail}
-        <div className={extra?"ot-note ly-note":"ot-note"}>
+        {insight ?? <div className={extra?"ot-note ly-note":"ot-note"}>
           <I k={remembered ? 'spark' : 'pin'} s={16} />
           <div>
+            {layered && tab > 0 && <b className="ly-insight-label">智询洞察</b>}
             <b>{remembered?.title ?? peer?.question ?? questions[zone.ids[0]]}</b>
             <span>{remembered?.analysis ?? peer?.brief ?? stats.brief}</span>
             <p>{remembered?.advice ?? peer?.advice ?? attention(zone, x, stats.advice)}</p>
@@ -1234,7 +1268,7 @@ export function Studio({
               </details>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     )
   }
@@ -1275,14 +1309,14 @@ export function Studio({
       onClick={refresh}
     >
       <I k="restore" s={16} />
-      <span>WeKnora　{x.date}</span>
+      <span>{insightState.active ? '数据截至　' : 'WeKnora　'}{x.date}</span>
     </button>
   )
   return (
     <section data-hours="" data-wk="" data-board={board} className="hr-container">
       {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
       <div className="hr-stage">
-        {!board && rail && (
+        {!board && !insightState.active && rail && (
           <aside className="ai-panel hr-rail">
             <div className="ai-panel-header">
               <div className="ai-panel-title">
@@ -1316,7 +1350,7 @@ export function Studio({
               placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab))}
               tools={<div className="hr-chat-tools">
                 <span title={name}>{name}</span>
-                <ModelPicker reset={clear} />
+                {!dimensionDemo && <ModelPicker reset={clear} />}
               </div>}>
             <div className="hr-transcript">
             <div
@@ -1350,12 +1384,12 @@ export function Studio({
                     <img src={brand} width={22} alt="" />
                     智询
                   </b>
-                  {busy && !liveCopy && (
+                  {busy && !liveCopy && (dimensionDemo ? <Loading inline /> : (
                     <div className="iq-progress" role="status">
                       <i />
                       {stage} · {seconds} 秒
                     </div>
-                  )}
+                  ))}
                   {(busy || localTurn || !generated?.skills.length) && <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>}
                   {busy && liveCopy && (
                     <div className="iq-stream" data-live-answer="">
@@ -1395,7 +1429,7 @@ export function Studio({
                 </div>
               ) : (
                 !turns.length && (
-                  <h3 className="hw-empty">让 AI 帮你分析{active ? def.title : (area?.name ?? currentTab)}</h3>
+                  <h3 className="hw-empty">{dimensionDemo ? '追问' : '让 AI 帮你分析'}{active ? def.title : (area?.name ?? currentTab)}</h3>
                 )
               )}
               {!busy && (
@@ -1426,7 +1460,7 @@ export function Studio({
         <main className="hr-content" ref={main} aria-label={heading}>
           <div className="hw-top">
             {board && <div className="ribbon-tabs">{switcher}</div>}
-            {!board && !rail && (
+            {!board && !insightState.active && !rail && (
               <button type="button" aria-label="展开智询" title="展开智询" onClick={() => show(true)}>
                 <img src={brand} width={20} alt="" />
                 智询
@@ -1456,14 +1490,20 @@ export function Studio({
               </button>
             )}
             <nav className="hw-tabs">
+              {!board && insightState.available && <button aria-pressed={insightState.active} onClick={() => {
+                clear()
+                popup('')
+                insightState.setInsights(true)
+                main.current?.scrollTo(0, 0)
+              }}>智询洞察</button>}
               {list.map((v, i) => (
-                <button key={i} aria-pressed={tab === i} onClick={() => goto(i)}>
+                <button key={i} aria-pressed={!insightState.active && tab === i} onClick={() => goto(i)}>
                   {v}
                 </button>
               ))}
             </nav>
-            {board && dateButton}
-            {!board && (
+            {(board || insightState.active) && dateButton}
+            {!board && !insightState.active && (
               <div className="hw-topics">
                 <button onClick={undo} disabled={!history.length}>
                   撤销
@@ -1594,7 +1634,7 @@ export function Studio({
               {groupText}　·　{x.count} 人
             </div>
           )}
-          {!board && count > 0 && (
+          {!board && !insightState.active && count > 0 && (
             <div className="ot-link">
               <I k="link" s={15} />
               联动
@@ -1648,7 +1688,9 @@ export function Studio({
               }}
             />
           )}
-          {!(board && home) && (
+          {insightState.active ? (
+            <InsightPage {...{x, name, insight: insightState, goto}} enter={enter} />
+          ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (
                 <div className="hw-body">
@@ -1803,6 +1845,8 @@ export function Studio({
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
                 {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
+                  demo={dimensionDemo}
+                  showEvidence={evidenceTab === tab}
                   reset={()=>{clear();setPanels([]);link([])}}
                   actions={actionsForPanels}
                   overview={!home?undefined:supplements=>emp?

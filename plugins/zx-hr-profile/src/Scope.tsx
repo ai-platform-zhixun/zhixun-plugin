@@ -56,6 +56,10 @@ export function SnapshotProvider({ children, entry }: { children: ReactNode; ent
   }, [pool, entry])
   return <poolContext.Provider value={pool}>{children}</poolContext.Provider>
 }
+function demoRoster(page: import('./directory').DirectoryPage | undefined): string[] {
+  return page?.entries.slice(0, 3).map((row) => row.emp) ?? []
+}
+
 export function ScopePage({
   person,
   back,
@@ -76,6 +80,10 @@ export function ScopePage({
   const [reload, retry] = useState(0)
   const [seed, prime] = useState<Plan>()
   const [tab, nav] = useState(0)
+  // Insight is a separate destination. Saved plans still use overview = 0.
+  const [insights, setInsights] = useState(true)
+  const [topic, setTopic] = useState('全景')
+  const [demoEmployees, setDemoEmployees] = useState<string[]>(() => demoRoster(pool.peek(firstPage)))
   const cached = (s: Scope): Data | undefined => {
     if (!person) return pool.peek(s)
     const row = s.employee && pool.peek({ employee: s.employee })
@@ -99,6 +107,7 @@ export function ScopePage({
     retry((i) => i + 1)
   }
   const rerun = (plan: Plan) => {
+    setInsights(false)
     prime(plan)
     nav(plan.tab)
     set(undefined)
@@ -115,7 +124,10 @@ export function ScopePage({
       if (pending) return
       pending = true
       try {
-        const x = await pool.get(body)
+        const [x, directory] = await Promise.all([
+          pool.get(body),
+          person ? pool.get(firstPage).catch(() => undefined) : Promise.resolve(undefined),
+        ])
         if (
           person
             ? x.person?.基本信息?.工号 !== scope.employee
@@ -124,7 +136,8 @@ export function ScopePage({
         )
           throw Error('scope')
         if (!c.signal.aborted) {
-          if (!person) warmBranch(pool, x)
+          if (person) setDemoEmployees(demoRoster(directory))
+          else warmBranch(pool, x)
           set(x)
           fail(false)
         }
@@ -140,13 +153,23 @@ export function ScopePage({
     read()
     return () => c.abort()
   }, [scope, reload, person, searching, child])
-  if (!searching && data && (person || data.count > 0))
+  if (!searching && data && (person || data.count > 0)) {
+    const unit = person ? undefined : data.units[scope.path[0]]
+    const available = person
+      ? !!scope.employee && demoEmployees.includes(scope.employee)
+      : scope.path.length < 2 ||
+        (unit?.label === '集团本部' &&
+          data.depts
+            .flatMap((dept: Data['depts'][number], index: number) => (dept.label && dept.count > 0 ? [index] : []))
+            .slice(0, 3)
+            .includes(scope.path[1]))
     return (
       <>
         <div style={{ display: child ? 'none' : 'contents' }}>
           <Studio
             key={JSON.stringify(scope)}
             {...{ x: data, board, plain, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
+            insight={{ available, active: available && insights && !board, setInsights, topic, setTopic }}
             openEmployee={(employee) => visit({ path: [], tags: [], employee })}
           />
         </div>
@@ -161,6 +184,7 @@ export function ScopePage({
         )}
       </>
     )
+  }
   if (searching)
     return (
       <Register
@@ -194,9 +218,7 @@ export function ScopePage({
         ) : (
           '没有同时满足条件的在册人员'
         )}
-        <button onClick={() => select({ path: [], tags: [] })}>
-          {person ? '重新选择员工' : '清除筛选并返回集团'}
-        </button>
+        <button onClick={() => select({ path: [], tags: [] })}>{person ? '重新选择员工' : '清除筛选并返回集团'}</button>
       </div>
     </section>
   )

@@ -28,6 +28,7 @@ export async function checkRibbon({ page, app, desk, out }) {
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
   await bar.waitFor()
   await verify('组织')
+  await desk.locator('nav.hw-tabs').getByText('概览',{exact:true}).click()
   await desk.locator('textarea').fill('保留这段输入')
   const before = await page.evaluate(() => window.profileReads.length)
   for (const [width, dark] of [[1366, false], [360, false], [760, true]]) {

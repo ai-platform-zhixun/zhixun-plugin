@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
 // Inspect the same local build as the avatar regression without adding photos to ordinary packages.
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
-  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person'].includes(process.env.HR_LAYOUT))
+  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','dimension-insights'].includes(process.env.HR_LAYOUT))
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
@@ -220,9 +220,17 @@ try {
   }
   if (process.env.HR_LAYOUT === 'conversation') {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out})
+  } else if(process.env.HR_LAYOUT === 'insight'){
+    await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if(interactive){
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
-    await desk.locator('.ly').waitFor({timeout:45000})
+    await desk.locator('.ix').waitFor({timeout:45000})
+    if(process.argv.includes('--check-utilization-label')){
+      const item=desk.locator('.ix-summary li').filter({hasText:'集团折算工时饱和度为'})
+      await item.waitFor()
+      assert.match(await item.innerText(), /集团折算工时饱和度为 118\.5%/)
+      await capture('集团饱和度文案')
+    }
     if(!smoke){
       await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows()[0];win.center();win.show()})
       await page.waitForEvent('close',{timeout:0})
@@ -230,6 +238,8 @@ try {
     console.log('PASS interactive preview')
   } else if (['layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
     await (await import('./layered-check.mjs')).layeredCheck({page,app,desk,capture,shots})
+  } else if (process.env.HR_LAYOUT === 'dimension-insights') {
+    await (await import('./dimension-insight-check.mjs')).checkDimensionInsights({page,app,desk,capture})
   } else if (process.env.HR_LAYOUT === 'density') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 900))
     const heading = await page.locator('.vw-welcome-intro h1').evaluate(node => getComputedStyle(node).fontSize)
@@ -241,7 +251,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || ['conversation','layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'ribbon') {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })
@@ -265,13 +275,13 @@ try {
       await click('返回首页')
       await open()
     }
-    await desk.locator('.px-kpis').waitFor()
+    await desk.locator('.ix-kpi').first().waitFor()
     console.log('PASS click to group ms', Math.round(performance.now()-start))
     assert.equal(await pending.count(), 0)
     await click('返回首页')
     const second = performance.now()
     await open()
-    await desk.locator('.px-kpis').waitFor()
+    await desk.locator('.ix-kpi').first().waitFor()
     console.log('PASS re-entry ms', Math.round(performance.now()-second))
     assert.equal(await page.evaluate(() => window.profileReads.filter(x=>x.startsWith('{') && JSON.parse(x).path?.length===0).length), 1)
     console.log('PASS single group request')
@@ -414,6 +424,7 @@ try {
     }
   } else {
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
+  await click('概览')
   await desk.locator('.px-kpis').waitFor()
   if (process.env.HR_LAYOUT === 'group-note' && live) {
     page.setDefaultTimeout(170000)

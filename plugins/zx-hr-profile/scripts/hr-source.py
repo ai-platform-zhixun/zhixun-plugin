@@ -58,6 +58,7 @@ STAFF="""(SELECT x.emp,x.active,p.unit,p.dept,x.years,x.sex,x.edu,x.band,x.major
     JOIN (SELECT emp,sum(trips)::int trips,sum(leave_days) leave_days FROM hr_plus.monthly
           WHERE month BETWEEN '2026-01-01' AND '2026-12-19' GROUP BY emp) a USING(emp)
     WHERE x.active)"""
+BASE_STAFF=STAFF
 
 def groups(cur,unit=""):
     column="dept" if unit else "unit"
@@ -79,7 +80,7 @@ def snapshot(cur, identity, build):
     # A read never consults source timestamps. One explicit refresh publishes an entire generation.
     import os, stat, tempfile, fcntl
     from pathlib import Path
-    folder=Path("/dev/shm/zx-hr-profile-037-scope")
+    folder=Path("/dev/shm/zx-hr-profile-044")
     folder.mkdir(mode=0o700,exist_ok=True)
     st=folder.lstat()
     if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode & 0o077:
@@ -197,6 +198,98 @@ def recent_months(cur,members):
       AND month<date_trunc('month',%s::date) AND hours IS NOT NULL AND workdays>0
       GROUP BY month ORDER BY month''',(members,ASOF,ASOF))
 
+def insight_benchmarks(cur):
+    # Use single, non-overlapping current affiliations. The only cross-scope output is aggregated.
+    out["facts"]["insightOrgBenchmarks"]=select(cur,"""WITH people AS (
+        SELECT emp,unit,dept,edu,years,tags FROM """+BASE_STAFF+""" staff WHERE active
+    ), rotations AS (
+        SELECT DISTINCT emp FROM profile_v1.movement
+        WHERE reason='轮岗' AND event_day BETWEEN date '2026-01-01' AND %s
+    ), month AS (
+        SELECT emp,sum(hours) AS hours,sum(workdays) AS days FROM hr_plus.monthly
+        WHERE month=date_trunc('month',%s::date)-interval '1 month' AND hours>=0 AND workdays>0 GROUP BY emp
+    )
+    SELECT CASE WHEN grouping(p.unit)=1 THEN '集团' WHEN grouping(p.dept)=1 THEN '单位' ELSE '部门' END AS 层级,
+        p.unit AS 单位,p.dept AS 部门,count(*) AS 在册人数,
+        count(*) filter(where p.edu IN ('本科','硕士','博士')) AS 本科及以上,
+        count(*) filter(where p.years>=0 AND p.years<40) AS 四十岁以下,
+        count(*) filter(where p.years>=0) AS 年龄有效,
+        count(*) filter(where p.tags @> ARRAY['至明年底有轮岗计划']::text[]) AS 计划轮岗,
+        count(rotations.emp) AS 已轮岗,to_char(date_trunc('month',%s::date)-interval '1 month','YYYY-MM') AS 月份,
+        count(month.emp) AS 工时人数,round(sum(month.hours)::numeric,2) AS 工时,sum(month.days) AS 工作日
+    FROM people p LEFT JOIN rotations USING(emp) LEFT JOIN month USING(emp)
+    GROUP BY GROUPING SETS ((),(p.unit),(p.unit,p.dept))
+    HAVING count(*)>=10 AND (grouping(p.unit)=1 OR p.unit IS NOT NULL)
+        AND (grouping(p.dept)=1 OR p.dept IS NOT NULL) ORDER BY 1,2,3""",(ASOF,ASOF,ASOF))
+
+def employee_benchmarks(cur, code, staff):
+    if not staff["unit"] or not staff["dept"]:return
+    out["facts"]["insightEmployeeBenchmarks"]=select(cur,"""WITH valid AS (
+        SELECT m.emp,m.month,sum(m.hours) AS hours,sum(m.workdays) AS days
+        FROM hr_plus.monthly m JOIN hr_plus.people p USING(emp)
+        JOIN profile_v1.display_facts f USING(emp)
+        WHERE f.active AND p.unit=%s AND p.dept=%s AND m.emp<>%s
+          AND m.month>=date_trunc('month',%s::date)-interval '6 months'
+          AND m.month<date_trunc('month',%s::date) AND m.hours>=0 AND m.workdays>0
+        GROUP BY m.emp,m.month HAVING sum(m.workdays)>=10
+    )
+    SELECT to_char(month,'YYYY-MM') AS 月份,count(*) AS 参照人数,
+        round(percentile_cont(0.5) within group(order by hours*100/nullif(days*7,0))::numeric,4) AS 部门个人中位数
+    FROM valid GROUP BY month HAVING count(*)>=10 ORDER BY month""",
+        (staff["unit"],staff["dept"],code,ASOF,ASOF))
+
+def insight_workload(cur, ids, unit, dept):
+    facts=out["facts"]
+    if not ids or tags:return
+    if not dept:
+        # One authorized cohort, two complete months. Return aggregates only for cross-scope comparisons.
+        facts["insightPeers"]=select(cur,"""WITH scope AS (
+            SELECT m.emp,m.month,p.unit,p.dept,m.workdays,m.hours,m.trips
+            FROM hr_plus.monthly m JOIN hr_plus.people p USING(emp)
+            WHERE m.emp=ANY(%s) AND m.month>=date_trunc('month',%s::date)-interval '2 months'
+              AND m.month<date_trunc('month',%s::date)
+        )
+        SELECT to_char(month,'YYYY-MM') AS 月份,unit AS 单位,
+            CASE WHEN grouping(dept)=0 THEN dept END AS 部门,
+            count(distinct emp) AS 月记录人数,
+            count(distinct emp) filter(where workdays>0 AND hours>=0) AS 工时人数,
+            sum(workdays) filter(where workdays>0 AND hours>=0) AS 工作日,
+            round(sum(hours) filter(where workdays>0 AND hours>=0)::numeric,2) AS 工时,
+            count(distinct emp) filter(where trips>=0) AS 出差记录人数,
+            sum(trips) filter(where trips>=0) AS 出差次数
+        FROM scope GROUP BY GROUPING SETS ((month,unit),(month,unit,dept))
+        HAVING count(distinct emp)>=10 AND unit IS NOT NULL
+            AND (grouping(dept)=1 OR dept IS NOT NULL)
+        ORDER BY 1,2,3 NULLS FIRST""",(ids,ASOF,ASOF))
+    elif unit=="集团本部" and len(path)==2 and path[1]<3:
+        # Only the three selected department scopes return named cases. No group-wide name list.
+        facts["insightPeople"]=select(cur,"""WITH measured AS (
+            SELECT emp,month,sum(hours) AS hours,sum(workdays) AS days
+            FROM hr_plus.monthly
+            WHERE emp=ANY(%s) AND month>=date_trunc('month',%s::date)-interval '2 months'
+              AND month<date_trunc('month',%s::date) AND hours>=0 AND workdays>0
+            GROUP BY emp,month
+        ), latest AS (
+            SELECT * FROM measured WHERE month=date_trunc('month',%s::date)-interval '1 month'
+        ), reference AS (
+            SELECT sum(hours)*100/nullif(sum(days)*7,0) AS ratio,count(*) AS n FROM latest
+        ), eligible AS (
+            SELECT curr.emp,curr.month,curr.hours,curr.days,older.hours AS old_hours,
+                older.days AS old_days,reference.ratio,reference.n,
+                curr.hours*100/nullif(curr.days*7,0) AS current_ratio
+            FROM latest curr CROSS JOIN reference
+            LEFT JOIN measured older ON older.emp=curr.emp AND older.month=curr.month-interval '1 month'
+            WHERE reference.n>=10 AND curr.days>=10
+              AND curr.hours*100/nullif(curr.days*7,0)>=reference.ratio+8
+        )
+        SELECT to_char(month,'YYYY-MM') AS 月份,"姓名" AS 姓名,
+            round(hours::numeric,2) AS 工时,days AS 工作日,
+            round(ratio::numeric,4) AS 部门饱和度,n AS 部门记录人数,
+            round(old_hours::numeric,2) AS 上月工时,old_days AS 上月工作日
+        FROM eligible JOIN hr.people ON emp="工号"
+        WHERE "姓名" IS NOT NULL AND "姓名"<>''
+        ORDER BY current_ratio DESC,emp LIMIT 3""",(ids,ASOF,ASOF,ASOF))
+
 def extend(cur,ids,part,person_scope):
     if not part:cohort.extend(ids)
     facts={}
@@ -310,6 +403,7 @@ def extend(cur,ids,part,person_scope):
         round(sum(project_hours)::numeric,2) AS 项目,round(sum(study_hours)::numeric,2) AS 学习,
         round(sum(trip_hours)::numeric,2) AS 差旅,sum(annual) AS 年假,sum(trips) AS 出差次数,sum(leave_days) AS 休假,sum(projects) AS 项目人次,count(distinct emp) filter(where courses>0) AS 培训人数,
         count(distinct emp) filter(where projects>0) AS 项目人数,
+        count(distinct emp) filter(where courses>0 AND projects>0) AS 同月培训项目人数,
         count(*) filter(where hours>=8.4*workdays and workdays>0) AS 达标组
         FROM hr_plus.monthly WHERE emp=ANY(%s) AND hours IS NOT NULL AND workdays>0
         AND month between '2024-01-01' and '2026-12-19' """+
@@ -410,6 +504,7 @@ def person(cur):
     details=request.get("detail")
     extend(cur,[code],details,True)
     if details:return
+    employee_benchmarks(cur,code,s)
     records={}
     for d in PEOPLE:
         records.update(individual(cur,s,d))
@@ -580,6 +675,8 @@ def company(cur):
     details=request.get("detail")
     extend(cur,[v["emp"] for v in staff],details,False)
     if details:return
+    insight_workload(cur,[v["emp"] for v in staff],unit,dept)
+    if n and not tags:insight_benchmarks(cur)
     compare(cur,unit,depts if unit else units)
     out.update(units=units,depts=depts,count=n)
     if not n:return

@@ -34,7 +34,7 @@ export function connectorSession(signal, run = execFile) {
 // Never accept a binary, script, credential or arbitrary tool name from the panel.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
-  const source = (await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-037.py'), 'utf8')).replaceAll(
+  const source = (await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-044.py'), 'utf8')).replaceAll(
     '\r\n',
     '\n',
   )
