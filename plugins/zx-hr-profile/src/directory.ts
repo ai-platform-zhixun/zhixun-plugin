@@ -73,6 +73,17 @@ export const presets: Record<string, ViewPlan> = {
   },
 }
 export const initial = presets['在册人员']
+export const firstPage: PageQuery = {
+  op: 'directory',
+  segment: 0,
+  q: '',
+  unit: '',
+  dept: '',
+  tags: [],
+  sort: initial.sort,
+  desc: initial.desc,
+  page: 0,
+}
 function ordering(x: Omit<ViewPlan, 'columns'>) {
   return (
     typeof x.desc === 'boolean' &&

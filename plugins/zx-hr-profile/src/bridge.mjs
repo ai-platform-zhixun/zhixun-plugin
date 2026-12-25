@@ -5,6 +5,30 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 
+// The Windows validation distro can shut down within seconds of the last command.
+// Keep one empty stdin open for at most one snapshot lifetime. No HR data or polling.
+export function connectorSession(signal, run = execFile) {
+  let child
+  signal.addEventListener('abort', () => child?.stdin?.end(), { once: true })
+  return () => {
+    if (signal.aborted || child || process.platform !== 'win32') return
+    try {
+      const current = run(
+        join(process.env.SystemRoot, 'System32', 'wsl.exe'),
+        ['-d', 'Ubuntu-D-Validation', '--exec', '/usr/bin/timeout', '300', '/bin/cat'],
+        { windowsHide: true, timeout: 305000, maxBuffer: 4096 },
+        () => {
+          if (child === current) child = undefined
+        },
+      )
+      child = current
+      child.stdin?.on('error', () => {})
+    } catch {
+      // An unavailable idle session must never discard a successful read.
+    }
+  }
+}
+
 // The desktop dev connector is separately installed for the current Windows user.
 // Never accept a binary, script, credential or arbitrary tool name from the panel.
 export async function query(request, signal) {

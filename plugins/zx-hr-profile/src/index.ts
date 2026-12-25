@@ -2,7 +2,7 @@ import { validPage, isRosterTask, planRoster } from './register.ts'
 import { streamResponse, media, failure } from './stream.ts'
 import { models, generate, validGeneration } from './generation.ts'
 import { requestOK } from './studio.ts'
-import { query } from './bridge.mjs'
+import { connectorSession, query } from './bridge.mjs'
 import { interpret, isPrompt } from './semantic.ts'
 export const name = 'zx-hr-profile'
 export const inject = ['connection']
@@ -27,6 +27,7 @@ function json(body: unknown, status = 200) {
 export function apply(ctx: Context) {
   ctx.effect(() => {
     const lifetime = new AbortController()
+    const keepReady = connectorSession(lifetime.signal)
     let pending = 0
     const stop = ctx.get('connection').fetch.register({
       path: '/api/zx-hr-profile/v1',
@@ -56,7 +57,10 @@ export function apply(ctx: Context) {
           pending++
           try {
             const signal = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(90000)])
-            return json(isRosterTask(body) ? await planRoster(ctx, body, signal) : await query(read(), signal))
+            if (isRosterTask(body)) return json(await planRoster(ctx, body, signal))
+            const page = await query(read(), signal)
+            keepReady()
+            return json(page)
           } catch {
             return json(null, body.op === 'roster-plan' ? 422 : 503)
           } finally {

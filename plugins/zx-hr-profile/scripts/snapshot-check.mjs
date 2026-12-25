@@ -53,7 +53,11 @@ try {
     page: 0,
   }
   const list = await check('directory', req)
+  if (process.env.HR_IDLE_CHECK === '1') {
+    await new Promise((resolve) => setTimeout(resolve, 24000))
+  }
   const sample = await read({ ...req, page: 1 })
+  console.log('next page', sample.ms, 'ms, hit', sample.cacheHit)
   assert.ok(sample.cacheHit && sample.data.entries[0].emp !== list.entries[0].emp)
   const scoped = await read({ ...req, segment: 3 })
   assert.ok(

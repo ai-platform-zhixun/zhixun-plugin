@@ -14,6 +14,7 @@ import {
   type ViewPlan,
 } from './directory'
 import { tags } from './studio'
+import { Loading } from './Loading'
 import type { SnapshotPool } from './display'
 
 const all = Object.keys(fields) as Field[]
@@ -68,7 +69,8 @@ export function Register({ back, pool, detail }: Props) {
     page,
   }
   const key = JSON.stringify(req)
-  const current = result?.key === key ? result : undefined
+  const ready = pool.peek(req)
+  const current = result?.key === key ? result : ready ? { key, value: ready } : undefined
   const data = current?.value
   function basics(u: string, d: string): ViewPlan {
     if (!u) return initial
@@ -385,7 +387,7 @@ export function Register({ back, pool, detail }: Props) {
               </form>
               <div className="rg-examples">
                 {busy ? (
-                  <span role="status">正在生成列与筛选条件…</span>
+                  <Loading inline />
                 ) : message ? (
                   <span role="status">{message}</span>
                 ) : (
@@ -573,7 +575,7 @@ export function Register({ back, pool, detail }: Props) {
               ) : (
                 <div className="rg-blank" role="status">
                   {!current ? (
-                    '正在读取花名册'
+                    <Loading />
                   ) : !data ? (
                     <button onClick={refresh}>读取失败，重新连接</button>
                   ) : (

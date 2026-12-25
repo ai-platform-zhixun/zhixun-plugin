@@ -1,3 +1,4 @@
+import { Loading } from './Loading'
 import { Face } from './Face'
 import { Pager } from './ClassicBoard'
 import { layers, splitRows } from './leadership'
@@ -400,7 +401,7 @@ export function Tree({
         {failed ? (
           <button onClick={() => again((n) => n + 1)}>重新读取部门</button>
         ) : !depts ? (
-          '正在读取部门'
+          <Loading />
         ) : !visible.length && dept == null ? (
           '未找到匹配部门'
         ) : (

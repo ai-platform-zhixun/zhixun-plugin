@@ -1,3 +1,5 @@
+import { Loading } from './Loading'
+import { firstPage } from './directory'
 import { Register } from './RegisterView'
 import { SnapshotPool } from './display'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
@@ -37,6 +39,9 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const [pool] = useState(() => new SnapshotPool(request))
   useEffect(() => {
     let active = true
+    // Start only the first authorized page. Register joins the same pending read.
+    void pool.get(firstPage).catch(() => {})
+
     void pool
       .get({ path: [], tags: [] })
       .then((x) => {
@@ -154,10 +159,7 @@ export function ScopePage({
   if (searching)
     return (
       <Register
-        back={() => {
-          pool.reset()
-          back()
-        }}
+        back={back}
         pool={pool}
         detail={(employee, close) => (
           <ScopePage
@@ -186,7 +188,7 @@ export function ScopePage({
         ) : data ? (
           '没有同时满足条件的在册人员'
         ) : (
-          '正在读取画像'
+          <Loading />
         )}
         {(data || failed) && (
           <button onClick={() => select({ path: [], tags: [] })}>

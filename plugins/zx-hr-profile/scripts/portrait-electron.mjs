@@ -95,6 +95,8 @@ try {
   page.on('pageerror', (e) => console.error(e.message.slice(0, 220)))
   await page.waitForLoadState()
   await page.exposeFunction('readProfile', async (body) => {
+    if (process.env.HR_LAYOUT === 'loading' && JSON.parse(body).op === 'directory')
+      await new Promise((resolve) => setTimeout(resolve, 1400))
     const r = await api.fetch(
       new Request('http://localhost' + api.path, {
         method: 'POST',
@@ -167,7 +169,28 @@ try {
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
     if (out) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (process.env.HR_LAYOUT === 'directory') {
+  if (process.env.HR_LAYOUT === 'loading') {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
+    page.setDefaultTimeout(32000)
+    const count = () => page.evaluate(() => window.profileReads.filter(x => x === 'directory').length)
+    assert.equal(await count(), 1, 'directory warm-up before click')
+    await page.getByRole('button',{name:'员工画像',exact:true}).click()
+    const loader = desk.locator('.hr-loading')
+    await loader.waitFor()
+    assert.equal(await loader.innerText(), '智能生成中……')
+    assert.ok(await loader.locator('img').evaluate(img => img.naturalWidth > 0))
+    await shots('名册加载')
+    await desk.locator('.rg-person').first().waitFor()
+    assert.equal(await count(), 1)
+    assert.equal(await loader.count(), 0)
+    await click('返回首页')
+    const start = performance.now()
+    await page.getByRole('button',{name:'员工画像',exact:true}).click()
+    await desk.locator('.rg-person').first().waitFor()
+    console.log('PASS cached click to rows', Math.round(performance.now()-start), 'ms')
+    assert.equal(await count(), 1)
+    assert.equal(await loader.count(), 0)
+  } else if (process.env.HR_LAYOUT === 'directory') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     page.setDefaultTimeout(32000)
     await page.getByRole('button',{name:'员工画像',exact:true}).click()
