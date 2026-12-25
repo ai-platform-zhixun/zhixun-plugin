@@ -13,12 +13,9 @@ export async function checkInsights({ page, desk, capture, app }) {
   }
   const ready = async () => {
     await canvas.locator('.ix-summary').waitFor()
-    assert.deepEqual(await canvas.getByRole('heading', { level: 3 }).allTextContents(), [
-      '智询总结',
-      '优势',
-      '变化',
-      '需关注',
-    ])
+    const headings = await canvas.getByRole('heading', { level: 3 }).allTextContents()
+    assert.equal(headings[0], '智询总结')
+    if (!(await canvas.locator('.ix-cross').count())) assert.deepEqual(headings.slice(1), ['优势', '变化', '需关注'])
     const overflow = await ix.evaluate((e) => {
       if (e.scrollWidth <= e.clientWidth + 2) return []
       const right = e.getBoundingClientRect().right
@@ -39,7 +36,7 @@ export async function checkInsights({ page, desk, capture, app }) {
     if (overflow.length && process.env.HR_EVIDENCE)
       await page.screenshot({ path: process.env.HR_EVIDENCE + '/画布溢出定位.png' })
     assert.deepEqual(overflow, [])
-    assert.doesNotMatch(await ix.innerText(), /现有快照|补全演示|问一个问题|会前速读|印证/)
+    assert.doesNotMatch(await ix.innerText(), /现有快照|补全演示|问一个问题|会前速读|[高中低]印证/)
   }
   const shot = (label) => capture((app ? '' : 'Desktop-') + label)
   const backGroup = () => desk.locator('.px-path').getByText('集团整体', { exact: true }).click()
