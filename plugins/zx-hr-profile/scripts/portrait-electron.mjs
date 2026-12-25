@@ -225,6 +225,12 @@ try {
   } else if(interactive){
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
     await desk.locator('.ix').waitFor({timeout:45000})
+    if(process.argv.includes('--check-utilization-label')){
+      const item=desk.locator('.ix-summary li').filter({hasText:'集团折算工时饱和度为'})
+      await item.waitFor()
+      assert.match(await item.innerText(), /集团折算工时饱和度为 118\.5%/)
+      await capture('集团饱和度文案')
+    }
     if(!smoke){
       await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows()[0];win.center();win.show()})
       await page.waitForEvent('close',{timeout:0})

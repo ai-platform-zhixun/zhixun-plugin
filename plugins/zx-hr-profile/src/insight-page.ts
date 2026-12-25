@@ -818,7 +818,7 @@ function addOrganizationReading(
       const display = signals.byUnit.map((row) => unitName(row.unit) + ' ' + pct(row.ratio)).join('、')
       const desc =
         month +
-        '集团整体 ' +
+        '集团折算工时饱和度为 ' +
         pct(ref) +
         '，' +
         display +
