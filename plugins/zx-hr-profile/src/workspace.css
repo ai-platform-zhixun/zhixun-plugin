@@ -909,3 +909,35 @@
     animation: none;
   }
 }
+/* Word's tab row and command band. Keep canvas button density out of this band. */
+.zx-hr .hr-container[data-wk] .profile-ribbon {
+  & .ribbon-tabs {
+    height: auto;
+    padding: 5px 10px 0;
+  }
+  & [role='tablist'] {
+    display: flex;
+    gap: 2px;
+    margin-left: 8px;
+    padding-left: 8px;
+    border-left: 1px solid var(--grid);
+  }
+  & .ribbon-tab {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  & .ribbon-tab:hover {
+    background: none;
+    color: var(--word-blue);
+  }
+  & .ribbon-body {
+    padding-bottom: 6px;
+  }
+  & .rb-big {
+    gap: 4px;
+  }
+  & .rb-big-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+}

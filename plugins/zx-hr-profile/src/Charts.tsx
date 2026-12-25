@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import { careerSteps, employeeDetails, type Row, type Metric } from './model'
 const paths: Record<string, string> = {
+  tag: 'M3 3h9l9 9-9 9-9-9zM9 7.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0Z',
   dots: 'M4 12h1M11.5 12h1M19 12h1',
   save: 'M5 3h12l4 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8',
   add: 'M12 5v14M5 12h14M3 7V4a1 1 0 0 1 1-1h3m10 0h3a1 1 0 0 1 1 1v3m0 10v3a1 1 0 0 1-1 1h-3M7 21H4a1 1 0 0 1-1-1v-3',

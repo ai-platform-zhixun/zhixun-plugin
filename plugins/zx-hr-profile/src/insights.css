@@ -32,22 +32,6 @@
     width: 16px;
     height: 16px;
   }
-  & .hr-ribbon.qx-ribbon {
-    padding: 5px 10px;
-    gap: 8px;
-    min-height: 42px;
-    background: var(--surface);
-  }
-  & .qx-ribbon button,
-  & .qx-ribbon .ribbon-tabs button {
-    font-size: 12px;
-    padding: 0 8px;
-    height: 30px;
-    gap: 5px;
-  }
-  & .qx-ribbon .qx-utils {
-    gap: 1px;
-  }
   & .qx-date span {
     font-size: 12px;
   }
@@ -551,10 +535,6 @@
   }
 }
 @media (max-width: 1240px) {
-  .zx-hr .hr-container[data-wk] .qx-ribbon button {
-    padding-inline: 5px;
-    font-size: 12px;
-  }
   .zx-hr .hr-container[data-wk] .hw-tabs {
     gap: 10px;
   }

@@ -451,8 +451,8 @@ try {
           await click('恢复默认')
           console.log('PASS integrated desktop model, evidence and render')
           await click('工时投入')
-          const toolbar=screen.locator('.qx-ribbon')
-          assert.ok(await toolbar.evaluate(e=>e.offsetHeight<=56 && e.scrollWidth<=e.clientWidth+1))
+          const toolbar=screen.locator('.profile-ribbon [role=tabpanel]')
+          assert.ok(await toolbar.evaluate(e=>e.offsetHeight===80 && e.scrollWidth<=e.clientWidth+1))
           const waitForResult=async()=>{
             const result=screen.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first()
             await result.waitFor({timeout:165000})
@@ -463,10 +463,11 @@ try {
             }
             assert.equal(await screen.locator('.px-result').count(),1,await screen.locator('.hw-chat strong').innerText())
           }
-          await click('AI 总结')
+          const input=screen.getByRole('textbox',{name:'输入画像问题'})
+          await input.fill('AI 总结')
+          await input.press('Enter')
           await waitForResult()
           await capture('Desktop-工时主动解读')
-          const input=screen.getByRole('textbox',{name:'输入画像问题'})
           await input.evaluate(input=>{
             const root=input.closest('.hr-container')
             const trace={sizes:[],chart:false,lookup:false}
@@ -538,7 +539,9 @@ try {
       }
       await click('全部信息')
       assert.equal(await desk.locator('[data-card]').count(),13)
-      await click('更多');await click('员工面谈提纲')
+      const question=desk.getByRole('textbox',{name:'输入画像问题'})
+      await question.fill('员工面谈提纲')
+      await question.press('Enter')
       await desk.locator('.wk-document').waitFor()
       await click('关闭报告')
       await click('传统看板')

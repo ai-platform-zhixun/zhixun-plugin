@@ -1040,67 +1040,6 @@
 }
 
 .zx-hr [data-wk] {
-  & .hr-ribbon.qx-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    padding: 7px 16px;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  & .qx-ribbon .ribbon-tabs,
-  & .qx-tools,
-  & .qx-utils {
-    display: flex;
-    align-items: center;
-    flex: none;
-    gap: 3px;
-    height: auto;
-    padding: 0;
-  }
-  & .qx-ribbon .ribbon-tabs {
-    border-right: 1px solid var(--grid);
-    padding-right: 12px;
-  }
-  & .qx-ribbon button {
-    font-size: 13px;
-    line-height: 20px;
-    height: 34px;
-    padding: 0 10px;
-    gap: 6px;
-    border-radius: 6px;
-    font-weight: 500;
-    flex: none;
-  }
-  & .qx-ribbon .hr-back {
-    padding: 0 5px;
-  }
-  & .qx-ribbon .hr-board {
-    gap: 9px;
-  }
-  & .qx-ribbon .rb-big-icon {
-    display: inline-flex;
-    align-items: center;
-    color: var(--blueText);
-    height: 17px;
-  }
-  & .qx-ribbon .ai-entry {
-    padding: 0 11px 0 8px;
-    margin-right: 5px;
-    font-weight: 600;
-  }
-  & .qx-ribbon .ai-entry.active {
-    color: var(--blueText);
-    background: var(--tint);
-  }
-  & .qx-utils {
-    margin-left: auto;
-    color: var(--secondary);
-  }
-  & .qx-utils .rb-big-icon {
-    color: inherit;
-  }
   & .qx-date {
     border-left: 1px solid var(--grid);
     margin-left: 5px;
@@ -1233,34 +1172,6 @@
     color: var(--blueText);
   }
 }
-@media (max-width: 1210px) {
-  .zx-hr [data-wk] .qx-ribbon {
-    gap: 7px;
-    padding-inline: 8px;
-    & button {
-      padding-inline: 7px;
-    }
-    & .qx-date span,
-    & .qx-utils .hw-tool span:last-child {
-      display: none;
-    }
-  }
-}
-@media (max-width: 920px) {
-  .zx-hr [data-wk] .qx-ribbon {
-    & .qx-tools .rb-big-icon,
-    & .hr-back span {
-      display: none;
-    }
-    & .hr-board {
-      font-size: 13px;
-    }
-    & .qx-tools {
-      gap: 0;
-    }
-  }
-}
-
 .zx-hr [data-wk] .wk-grid > .wk-tile[data-card='weekly'] {
   grid-column: 1/-1;
 }

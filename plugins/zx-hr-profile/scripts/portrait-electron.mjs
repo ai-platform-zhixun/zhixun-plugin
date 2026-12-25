@@ -198,7 +198,7 @@ try {
   if (process.env.HR_LAYOUT) {
     await page.locator('.vw-welcome-dashboard .donut').waitFor()
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
-    if (out && process.env.HR_LAYOUT !== 'reading') await page.screenshot({ path: join(out, '首页.png') })
+    if (out && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
   if(interactive){
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
@@ -223,6 +223,8 @@ try {
   }
   if (interactive || ['layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
+  } else if (process.env.HR_LAYOUT === 'ribbon') {
+    await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })
   } else if (entryMode) {
     page.setDefaultTimeout(40000)
     const open = async () => page.getByRole('button', { name:'组织画像', exact:true }).click()
@@ -741,8 +743,7 @@ try {
     assert.match(svg, /<svg[\s\S]*学历人数/)
     assert.match(txt, /学历人数[\s\S]*%/)
     await click('关闭报告')
-    await click('更多')
-    await click('保存分析方法')
+    await ask('保存分析方法')
     await click('恢复默认')
     await click('我的专题')
     await click('分析方法')
@@ -785,7 +786,7 @@ try {
       await click(tab)
       const done = desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first()
       if (!process.env.HR_SKIP_SUMMARY) {
-        await click('AI 总结')
+        await ask('AI 总结')
         await done.waitFor()
         if (!(await desk.locator('.px-result').count()) && (await btn('重新生成').count())) {
           console.log('retry summary', tab, await desk.locator('.hw-chat strong').innerText())
@@ -837,11 +838,10 @@ try {
       assert.deepEqual(sources, ['posts', 'status'])
       await click('生成专题')
       assert.equal(await desk.locator('.qx-view[data-preview=false]').count(), 2)
-      await click('更多')
-      await click('保存分析方法')
+      await ask('保存分析方法')
       await click('恢复默认')
-      await click('更多')
-      await click('复用分析方法')
+      await click('我的专题')
+      await click('分析方法')
       await desk.locator('.hw-topic').filter({ hasText: '重新执行' }).first().click()
       await desk.locator('.qx-view[data-preview=false]').first().waitFor()
       await ready.waitFor()
@@ -891,9 +891,9 @@ try {
     const picker = desk.getByRole('combobox', { name: '选择画像模型' })
     await picker.selectOption({ label: 'MiMo-V2.6-Flash' })
     await click('工时投入')
-    const toolbar = desk.locator('.qx-ribbon')
-    assert.ok(await toolbar.evaluate((e) => e.offsetHeight <= 56 && e.scrollWidth <= e.clientWidth + 1))
-    await click('AI 总结')
+    const toolbar = desk.locator('.profile-ribbon [role=tabpanel]')
+    assert.ok(await toolbar.evaluate((e) => e.offsetHeight === 80 && e.scrollWidth <= e.clientWidth + 1))
+    await ask('AI 总结')
     await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
     if (!(await desk.locator('.px-result').count())) await click('重新生成')
     await desk.locator('.px-result').waitFor()
@@ -929,7 +929,7 @@ try {
     await shots('03-明细')
     await click('应用到画布')
     assert.equal(await desk.locator('[data-card]').count(), initial)
-    await click('保存专题')
+    await ask('保存专题')
     await click('恢复默认')
     assert.equal(await desk.locator('.qx-view').count(), 0)
     await click('我的专题')
@@ -1032,7 +1032,7 @@ try {
     if (!process.env.HR_FLASH_ONLY) {
       await picker.selectOption({ label: 'MiMo-V2.6-Pro' })
       await click('关键历练')
-      await click('AI 总结')
+      await ask('AI 总结')
       await desk.locator('.px-result,.hw-chat .px-retry:not(:has-text("停止生成"))').first().waitFor()
       assert.equal(live.routes.at(-1), 'mimo-v2.6-pro')
       if (await desk.locator('.px-result').count()) await done(baseline + 1, 'AI-历练分析')

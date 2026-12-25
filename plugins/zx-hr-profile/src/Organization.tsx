@@ -5,12 +5,13 @@ import { linked, attention } from './leadership'
 import { questions, peerSummary, titles } from './management'
 import { ClassicBoard, Grades } from './ClassicBoard'
 import { media, readAnswer, type Copy, type Progress } from './stream'
-import { prompts, fields, offered } from './dimensions'
+import { prompts, fields } from './dimensions'
 import { QueryView } from './QueryView'
 import { charts, validSpec, compute, specTitle, type Spec } from './explore'
 import { useState, useEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
+import { ProfileRibbon } from './ProfileRibbon'
 import { EmployeeOverview } from './EmployeeOverview'
 import { Stats } from './SourceCharts'
 import {
@@ -95,7 +96,6 @@ export function Studio({
   const [boardPage, setBoardPage] = useState(0),
     [rail, show] = useState(true)
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
-  const [recent, track] = useState<Saved[]>([])
   const [history, remember] = useState<Plan[]>([])
   const methodStorage = 'zx-hr-profile:methods:simulation:v1:' + kind
   const [saved, shelve] = useState(() => [...read(storage, kind), ...read(methodStorage, kind).filter((s) => s.method)])
@@ -107,7 +107,6 @@ export function Studio({
     [q, say] = useState(''),
     [response, answer] = useState<string[]>()
   const [busy, waiting] = useState(false)
-  const [view, setView] = useState('')
   const [subject, mention] = useState('')
   const [reportType, write] = useState('')
   const cancel = useRef<AbortController>()
@@ -378,17 +377,6 @@ export function Studio({
     })
     return cards.some(Boolean) ? <div className={'qx-results' + (p.single ? ' single' : '')}>{cards}</div> : null
   }
-  function addMetric(spec: Spec) {
-    if (bound.length >= 6) return notify('请先移除不需要的分析图')
-    try {
-      compute(x, spec, roster.list)
-    } catch {
-      return notify('当前范围没有足够记录')
-    }
-    clear()
-    update({ ...p, queries: [spec, ...bound] })
-    main.current?.scrollTo(0, 0)
-  }
   function changeQuery(i: number, preview: boolean, v?: Spec) {
     const items = [...(preview ? previews : bound)]
     if (v) items[i] = v
@@ -583,7 +571,6 @@ export function Studio({
     popup('')
     notify('')
     write('')
-    setView('')
     setArea('')
     showComparison(false)
     showProof(undefined)
@@ -606,10 +593,7 @@ export function Studio({
     popup(menu === s ? '' : s)
   }
   function update(next: Plan, keep = true) {
-    if (keep) {
-      remember((h) => [p, ...h].slice(0, 30))
-      track((h) => [{ plan: next, method: false, date: Date.now(), star: false }, ...h].slice(0, 30))
-    }
+    if (keep) remember((h) => [p, ...h].slice(0, 30))
     setPlans((old) => ({ ...old, [next.tab]: next }))
     nav(next.tab)
   }
@@ -820,7 +804,6 @@ export function Studio({
     if (selected) return void generate(a.label + ' · ' + catalog[a.id].title, [a.id])
     if (a.id === 'start') clocks(a.label)
     else route(a.id, a.label, a.mode, { part: a.part })
-    setView(a.label)
   }
   function workSources(): Key[] {
     return emp
@@ -831,7 +814,6 @@ export function Studio({
   }
   function toolAction(t: string) {
     stop()
-    if (!selected && t === 'AI 可视化') return popup('visual')
     if (t === 'AI 总结') return void generate(t, workTab ? workSources() : p.order)
     if (t === 'AI 建议' && home && !emp && !active && !generated)
       return void generate(t, ['status', 'rotation', 'retirement', 'coverage', 'weekly'])
@@ -1092,14 +1074,6 @@ export function Studio({
     if (structure) chip(department ? '查看部门成员' : '展示组织架构')
     for (const id of groups(kind)[tab - 1]) chip(catalog[id].ask, () => route(id, catalog[id].ask))
   }
-  const tool = (title: string, k: string, fn: () => void, on = false) => (
-    <button key={title} title={title} aria-label={title} className={'hw-tool' + (on ? ' active' : '')} onClick={fn}>
-      <span className="rb-big-icon">
-        <I k={k} s={17} />
-      </span>
-      <span>{title.replace(/^AI /, '')}</span>
-    </button>
-  )
   const toggleMode = (id: Key, m: Mode) => {
     if (board) setBoardParts((old) => ({ ...old, [id]: 0 }))
     else chart(id, m)
@@ -1232,7 +1206,7 @@ export function Studio({
       ? '自定义画像'
       : '数据概况'
   const switcher = (
-    <div className="ribbon-tabs">
+    <>
       <button className="hr-back" aria-label={origin ? '返回' + origin : '返回首页'} onClick={back}>
         <I k="back" />
         {origin && <span>返回{origin}</span>}
@@ -1252,7 +1226,7 @@ export function Studio({
         传统看板
         <span />
       </button>
-    </div>
+    </>
   )
   const dateButton = (
     <button
@@ -1267,49 +1241,7 @@ export function Studio({
   )
   return (
     <section data-hours="" data-wk="" data-board={board} className="hr-container">
-      {!board && (
-        <header className="hr-ribbon qx-ribbon">
-          {switcher}
-          {!board && (
-            <nav className="qx-tools" aria-label={list[tab] + '分析工具'}>
-              <button className={'ai-entry' + (rail ? ' active' : '')} aria-expanded={rail} onClick={() => show(!rail)}>
-                <img src={brand} width={20} alt="" />
-                智询
-              </button>
-              {tool('AI 总结', 'spark', () => toolAction('AI 总结'))}
-              {tab === list.length - 1 ? (
-                <>
-                  {tool('AI 归纳', 'layers', () => toolAction('AI 归纳'))}
-                  {tool('跨维度分析', 'compare', () =>
-                    selected ? void generate('跨维度综合分析') : compare('跨维度分析'),
-                  )}
-                  {tool('AI 报告', 'report', () => toolAction('AI 报告'))}
-                </>
-              ) : (
-                tools.map((item) =>
-                  department && item.id === 'compare'
-                    ? tool('AI 人员工时', 'people', () =>
-                        selected
-                          ? void generate('员工周工时与中位数之差，按降序画条形图', ['weekly', 'hours'])
-                          : workQuestion('查看人员工时', 'all'),
-                      )
-                    : tool(item.label, item.icon, () => runAction(item), view === item.label),
-                )
-              )}
-            </nav>
-          )}
-          <div className="qx-utils">
-            {!board && (
-              <>
-                {tool('AI 可视化', 'graph', () => toolAction('AI 可视化'))}
-                {tool('保存专题', 'save', () => (previews.length ? notify('请先将分析结果应用到画布') : record()))}
-                {tool('更多', 'dots', () => toggle('more'), menu === 'more')}
-              </>
-            )}
-            {dateButton}
-          </div>
-        </header>
-      )}
+      {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
       <div className="hr-stage">
         {!board && rail && (
           <aside className="ai-panel hr-rail">
@@ -1475,7 +1407,13 @@ export function Studio({
         )}
         <main className="hr-content" ref={main} aria-label={heading}>
           <div className="hw-top">
-            {board && switcher}
+            {board && <div className="ribbon-tabs">{switcher}</div>}
+            {!board && !rail && (
+              <button type="button" aria-label="展开智询" title="展开智询" onClick={() => show(true)}>
+                <img src={brand} width={20} alt="" />
+                智询
+              </button>
+            )}
             <div className="hw-org">
               <button
                 aria-label={emp ? '切换员工' : '选择组织'}
@@ -1574,17 +1512,6 @@ export function Studio({
                     {menuButton('应用筛选', () => select({ ...scope, tags: [...filter].sort((a, b) => a - b) }))}
                     {menuButton('清除筛选', () => select({ ...scope, tags: [] }))}
                   </>
-                ) : menu === 'history' ? (
-                  <>
-                    <b>本次分析历史</b>
-                    {recent.length === 0
-                      ? '暂无画布调整'
-                      : recent.map((s, i) => (
-                          <button key={i} onClick={() => replay(s)}>
-                            {new Date(s.date).toLocaleTimeString()}　{describe(s.plan)}
-                          </button>
-                        ))}
-                  </>
                 ) : menu === 'topics' || menu === 'methods' ? (
                   <>
                     <b>{menu === 'methods' ? '分析方法' : '我的专题'}</b>
@@ -1617,61 +1544,18 @@ export function Studio({
                             </div>
                           ))}
                   </>
-                ) : menu === 'special' || menu === 'add' ? (
+                ) : menu === 'add' ? (
                   <>
-                    <b>{menu === 'add' ? '增加分析内容' : '专项分析'}</b>
-                    {all
-                      .filter((k) => (menu === 'add' ? !p.order.includes(k) : overview || catalog[k].tab === tab))
-                      .map((k) =>
-                        menuButton(catalog[k].title, () =>
-                          route(k, catalog[k].ask, undefined, { append: menu === 'add' }),
-                        ),
-                      )}
-                  </>
-                ) : menu === 'metrics' ? (
-                  <>
-                    <b>按指标增加分析</b>
-                    {offered(x)
-                      .filter((f) => overview || p.topic || f.tab === tab)
-                      .map((f) =>
-                        menuButton(f.name, () =>
-                          addMetric({
-                            by: 'field',
-                            metric: f.metric,
-                            calc: 'value',
-                            order: 'natural',
-                            limit: 0,
-                            chart: f.timeline && f.count > 1 ? 'line' : 'bar',
-                          }),
-                        ),
-                      )}
+                    <b>增加分析内容</b>
+                    {all.filter((k) => !p.order.includes(k)).map((k) =>
+                      menuButton(catalog[k].title, () => route(k, catalog[k].ask, undefined, { append: true })),
+                    )}
                   </>
                 ) : menu === 'visual' ? (
                   <>
                     <b>{def.title}</b>
                     {choices.map((m) => menuButton(styles[m], () => chart(target, m)))}
                     {menuButton('导出当前图表', () => main.current && exportChart(x, target, p, main.current))}
-                  </>
-                ) : menu === 'more' ? (
-                  <>
-                    <b>分析与成果</b>
-                    {selected && menuButton('AI 分析', () => toolAction('AI 分析'))}
-                    {selected && menuButton('AI 对比', () => toolAction('AI 对比'))}
-                    {menuButton('AI 建议', () => toolAction('AI 建议'))}
-                    {tab !== list.length - 1 && menuButton('AI 报告', () => toolAction('AI 报告'))}
-                    {(!workTab || p.topic) && menuButton('按指标增加分析', () => popup('metrics'))}
-                    {menuButton('调整画布', () => popup('actions'))}
-                    {menuButton('专项分析', () => popup('special'))}
-                    {tab !== list.length - 1 && menuButton('AI 归纳', () => toolAction('AI 归纳'))}
-                    {tab !== list.length - 1 &&
-                      menuButton('跨维度分析', () =>
-                        selected ? void generate('跨维度综合分析') : compare('跨维度分析'),
-                      )}
-                    {menuButton('保存当前画像', () => record())}
-                    {menuButton('保存分析方法', () => record(true))}
-                    {menuButton('复用分析方法', () => popup('methods'))}
-                    {emp && menuButton('员工面谈提纲', () => toolAction('员工面谈提纲'))}
-                    {menuButton('查看分析历史', () => popup('history'))}
                   </>
                 ) : (
                   <>

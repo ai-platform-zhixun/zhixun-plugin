@@ -85,6 +85,9 @@
     font-weight: 650;
     padding: 4px 10px;
   }
+}
+/* Only the standalone hours view uses fixed command widths. */
+.zx-hr [data-hours]:not([data-wk]) {
   & .ribbon-body {
     padding: 1px 13px 6px;
     height: 70px;
@@ -140,6 +143,8 @@
   & .rb-big.active {
     background: var(--raised);
   }
+}
+.zx-hr [data-hours] {
   & .hw-tool.active,
   & .hw-read[aria-expanded='true'],
   & .hw-popup button[aria-pressed='true'] {
