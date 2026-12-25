@@ -82,11 +82,11 @@ try {
       yield {
         type: 'text-delta',
         text: JSON.stringify({
-          title: '检查依据',
-          analysis: audience ? '当前范围有登记。\n不同任务可能需要不同的复核方式。' : '核实当前记录。',
+          title: '当前岗位有参与项目的经历。',
+          analysis: '当前范围有任务分工记录。',
           advice: audience.startsWith('hr')
             ? '建议下次交接前安排跟岗练习，由主管反馈哪些步骤可以独立办理。'
-            : '建议下次交接前由主管安排试做，暂时保留复核。',
+            : '建议下次交接前由主管安排试做。',
           sources,
           strength: { id: sources[0], text: '有工作经历登记。' },
           development: { id: sources[0], text: '建议下次交付时了解需要哪些支持。' },
