@@ -1,5 +1,6 @@
 import { ConversationHost, type HostConversation } from './PortraitConversation'
 import chat from './chat.css'
+import insightPage from './insight-page.css'
 import layered from './layered.css'
 import network from './network.css'
 import register from './register.css'
@@ -66,7 +67,7 @@ export function apply(ctx: Client) {
       '\n' +
       layout +
       '\n' +
-      boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat
+      boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

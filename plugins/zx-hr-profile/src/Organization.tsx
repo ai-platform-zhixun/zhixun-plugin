@@ -57,8 +57,10 @@ import { Layered,type RegionExtras } from './Layered'
 import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
+import { InsightPage, type InsightState } from './InsightPage'
 
 type Props = {
+  insight: InsightState
   board: boolean
   plain: (value: boolean) => void
   openEmployee: (code: string) => void
@@ -74,6 +76,7 @@ type Props = {
   nav: (i: number) => void
 }
 export function Studio({
+  insight: insightState,
   x,
   board,
   plain,
@@ -148,7 +151,7 @@ export function Studio({
   const department = !emp && scope.path.length === 2
   const inHours = hours && !p.topic
   const workTab = emp ? tab === 5 : hours
-  const roster = useRoster(x, department)
+  const roster = useRoster(x, department && !insightState.active)
   const [workView, present] = useState<WorkView>('all')
   const load = workload(roster.list ?? [])
   const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(2)) + ' 小时'
@@ -266,7 +269,7 @@ export function Studio({
     resize.observe(el)
     if (el.firstElementChild) resize.observe(el.firstElementChild)
     return () => resize.disconnect()
-  }, [rail, board])
+  }, [rail, board, insightState.active])
   const { selected, choices: directory } = useModels()
   const [generated, renderResult] = useState<Result>()
   const [localTurn, setLocalTurn] = useState(false)
@@ -609,6 +612,8 @@ export function Studio({
   }
   function goto(t: number) {
     clear()
+    if (!board) insightState.setInsights(false)
+    popup('')
     if (t !== tab) present('all')
     nav(t)
     main.current?.scrollTo(0, 0)
@@ -1275,14 +1280,14 @@ export function Studio({
       onClick={refresh}
     >
       <I k="restore" s={16} />
-      <span>WeKnora　{x.date}</span>
+      <span>{insightState.active ? '数据截至　' : 'WeKnora　'}{x.date}</span>
     </button>
   )
   return (
     <section data-hours="" data-wk="" data-board={board} className="hr-container">
       {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
       <div className="hr-stage">
-        {!board && rail && (
+        {!board && !insightState.active && rail && (
           <aside className="ai-panel hr-rail">
             <div className="ai-panel-header">
               <div className="ai-panel-title">
@@ -1426,7 +1431,7 @@ export function Studio({
         <main className="hr-content" ref={main} aria-label={heading}>
           <div className="hw-top">
             {board && <div className="ribbon-tabs">{switcher}</div>}
-            {!board && !rail && (
+            {!board && !insightState.active && !rail && (
               <button type="button" aria-label="展开智询" title="展开智询" onClick={() => show(true)}>
                 <img src={brand} width={20} alt="" />
                 智询
@@ -1456,14 +1461,20 @@ export function Studio({
               </button>
             )}
             <nav className="hw-tabs">
+              {!board && <button aria-pressed={insightState.active} onClick={() => {
+                clear()
+                popup('')
+                insightState.setInsights(true)
+                main.current?.scrollTo(0, 0)
+              }}>智询洞察</button>}
               {list.map((v, i) => (
-                <button key={i} aria-pressed={tab === i} onClick={() => goto(i)}>
+                <button key={i} aria-pressed={!insightState.active && tab === i} onClick={() => goto(i)}>
                   {v}
                 </button>
               ))}
             </nav>
-            {board && dateButton}
-            {!board && (
+            {(board || insightState.active) && dateButton}
+            {!board && !insightState.active && (
               <div className="hw-topics">
                 <button onClick={undo} disabled={!history.length}>
                   撤销
@@ -1594,7 +1605,7 @@ export function Studio({
               {groupText}　·　{x.count} 人
             </div>
           )}
-          {!board && count > 0 && (
+          {!board && !insightState.active && count > 0 && (
             <div className="ot-link">
               <I k="link" s={15} />
               联动
@@ -1648,7 +1659,9 @@ export function Studio({
               }}
             />
           )}
-          {!(board && home) && (
+          {insightState.active ? (
+            <InsightPage {...{x, name, insight: insightState, goto}} enter={enter} />
+          ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (
                 <div className="hw-body">

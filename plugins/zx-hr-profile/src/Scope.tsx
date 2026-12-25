@@ -76,6 +76,9 @@ export function ScopePage({
   const [reload, retry] = useState(0)
   const [seed, prime] = useState<Plan>()
   const [tab, nav] = useState(0)
+  // Insight is a separate destination. Saved plans still use overview = 0.
+  const [insights, setInsights] = useState(true)
+  const [topic, setTopic] = useState('全景')
   const cached = (s: Scope): Data | undefined => {
     if (!person) return pool.peek(s)
     const row = s.employee && pool.peek({ employee: s.employee })
@@ -99,6 +102,7 @@ export function ScopePage({
     retry((i) => i + 1)
   }
   const rerun = (plan: Plan) => {
+    setInsights(false)
     prime(plan)
     nav(plan.tab)
     set(undefined)
@@ -147,6 +151,7 @@ export function ScopePage({
           <Studio
             key={JSON.stringify(scope)}
             {...{ x: data, board, plain, back, scope, select, refresh, tab, nav, seed, rerun, origin }}
+            insight={{ active: insights && !board, setInsights, topic, setTopic }}
             openEmployee={(employee) => visit({ path: [], tags: [], employee })}
           />
         </div>

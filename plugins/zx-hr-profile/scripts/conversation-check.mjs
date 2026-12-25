@@ -4,6 +4,7 @@ import { join } from 'node:path'
 export async function checkConversation({page, desk, out}) {
   page.setDefaultTimeout(8000)
   await page.getByRole('button', {name:'组织画像',exact:true}).click()
+  await desk.locator('nav.hw-tabs').getByText('概览',{exact:true}).click()
   const rail = desk.locator('.hr-rail:visible')
   const field = rail.getByLabel('输入画像问题')
   const log = rail.getByRole('log')
