@@ -57,11 +57,10 @@ export function ModelProvider({ children }: { children: ReactNode }) {
 export const useModels = () => useContext(Models)!
 export function ModelPicker({ reset }: { reset: () => void }) {
   const { choices, selected, choose, reload } = useModels()
-  if (!choices?.length)
+  if (choices && !choices.length) return <span className="px-model">本地统计</span>
+  if (!choices)
     return (
-      <button type="button" className="px-model" disabled={!choices} onClick={reload}>
-        {choices ? '无可用模型 · 重试' : '读取模型中'}
-      </button>
+      <span className="px-model">读取分析设置中</span>
     )
   return (
     <select

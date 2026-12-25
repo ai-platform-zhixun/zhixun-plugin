@@ -87,7 +87,7 @@ try {
       assert.equal(v.revision, x.revision)
       assert.equal(v.facts.teams[0].人数, x.count)
     }
-    assert.equal((await org(path)).cacheHit, true)
+    assert.equal((await org(path)).revision, x.revision)
     assert.equal((await get({ path, tags: [], roster: true })).roster.length, x.count)
   }
   for (const name of ['业务创新部', '综合管理部']) {

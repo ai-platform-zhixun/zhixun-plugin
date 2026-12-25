@@ -31,8 +31,8 @@ const { outputFiles } = await build({
         b.onLoad({ filter: /Scope\.tsx$/ }, async ({ path }) => ({
           loader: 'tsx',
           contents: (await readFile(path, 'utf8'))
-            .replace('暂时无法读取 WeKnora 人力数据', '本页未收录该样本，请从上方选择演示对象')
-            .replace('重新连接', '重新打开'),
+            .replace('无法读取本地人力数据文件', '本页未收录该样本，请从上方选择演示对象')
+            .replace('重新读取', '重新打开'),
         }))
         b.onLoad({ filter: /Layered\.tsx$/ }, async ({ path }) => ({
           loader: 'tsx',

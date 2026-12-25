@@ -1,6 +1,6 @@
 {
   "name": "zx-hr-profile",
-  "version": "0.1.48",
+  "version": "0.1.49",
   "description": "人力画像工作台 · 组织画像与员工画像",
   "type": "module",
   "license": "UNLICENSED",
@@ -18,6 +18,8 @@
   "files": [
     "dist",
     "skills",
+    "data/README.md",
+    "docs/local-data.md",
     "cordis.patch.yml",
     "README.md"
   ],

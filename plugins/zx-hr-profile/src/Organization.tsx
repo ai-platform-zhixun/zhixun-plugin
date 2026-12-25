@@ -282,7 +282,7 @@ export function Studio({
   const [applied, applyDone] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [liveCopy, streamCopy] = useState<Copy>()
-  const [stage, setStage] = useState('正在查询 WeKnora')
+  const [stage, setStage] = useState('正在读取本地数据')
   const [liveCharts, setLiveCharts] = useState<Spec[]>([])
   useLayoutEffect(() => {
     if (following.current && chat.current) chat.current.scrollTop = chat.current.scrollHeight
@@ -299,7 +299,7 @@ export function Studio({
     if (event.kind === 'retry') streamCopy(undefined)
     setStage(
       {
-        lookup: '正在查询 WeKnora',
+        lookup: '正在读取本地数据',
         planning: '正在选择指标和图表',
         writing: '正在生成解读',
         retry: '正在重新生成回答',
@@ -393,7 +393,7 @@ export function Studio({
           onRead={() => {
             if (preview) return evidenceFor(id)
             if (selected) void generate('解读当前图表', [id], [spec])
-            else notify('请在智询下方选择模型')
+            else notify('当前使用本地数据分析')
           }}
           change={(v) => changeQuery(i, preview, v)}
           remove={() => changeQuery(i, preview)}
@@ -484,7 +484,7 @@ export function Studio({
       main.current?.scrollTo(0, 0)
     if (!selected) {
       answer([
-        directory?.length ? '请在输入框下方选择模型' : '暂无可用模型，请检查桌面模型设置',
+        directory?.length ? '请在输入框下方选择模型' : '当前仅支持本地统计和规则解读',
         '当前可查看本地统计。',
       ])
       return
@@ -521,7 +521,7 @@ export function Studio({
       if (c.signal.aborted) return
       if (!r.ok || v?.error) {
         const messages: Record<string, string> = {
-          source: 'WeKnora 数据暂不可用，请稍后重试',
+          source: '本地人力数据文件暂不可用，请稍后重试',
           model: '当前模型不可用，请刷新模型目录',
           plan: '模型选择了不可用的图表',
           skill: '解读技能缺失或版本不匹配，请检查人力画像插件后重试',
@@ -537,7 +537,7 @@ export function Studio({
         }
         setFailed(true)
         answer([
-          messages[v?.error] ?? (r.status === 429 ? '分析请求较多，请稍后重试' : '生成失败，请检查模型和数据连接'),
+          messages[v?.error] ?? (r.status === 429 ? '分析请求较多，请稍后重试' : '生成失败，请检查本地数据文件'),
           '已保留当前画布。',
         ])
         return
@@ -611,7 +611,7 @@ export function Studio({
     task.signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
   }
   function stop() {
-    setStage('正在查询 WeKnora')
+    setStage('正在读取本地数据')
     streamCopy(undefined)
     setLiveCharts([])
     cancel.current?.abort()
@@ -926,7 +926,7 @@ export function Studio({
     if (previews.length && /^(保存|收藏)/.test(text)) return notify('请先将分析结果应用到画布')
     if (!directory) {
       edit(text)
-      return notify('正在读取模型目录，请稍后发送')
+      return notify('正在读取分析设置，请稍后发送')
     }
     if (/薪酬|工资|去年|上个月|上周|明年.*工时|任免|淘汰|名单|辞退|删除全部|不要|取消/.test(text))
       return notify('当前数据与操作范围不支持此请求')
@@ -1304,12 +1304,12 @@ export function Studio({
   const dateButton = (
     <button
       className="qx-date"
-      aria-label={'WeKnora ' + x.date + ' 刷新'}
-      title={'固定快照 · ' + x.date + ' · 点击手动重新抽取当前范围'}
+      aria-label={'本地数据 ' + x.date + ' 刷新'}
+      title={'本地文件 · ' + x.date + ' · 点击重新读取当前范围'}
       onClick={refresh}
     >
       <I k="restore" s={16} />
-      <span>{insightState.active ? '数据截至　' : 'WeKnora　'}{x.date}</span>
+      <span>{insightState.active ? '数据截至　' : '本地数据　'}{x.date}</span>
     </button>
   )
   return (
@@ -1724,7 +1724,7 @@ export function Studio({
                       {stage}
                     </div>
                     <span>{liveCopy?.title || q}</span>
-                    <span>{liveCharts.length ? liveCharts.length + ' 张分析图' : 'WeKnora · ' + x.date}</span>
+                    <span>{liveCharts.length ? liveCharts.length + ' 张分析图' : '本地数据 · ' + x.date}</span>
                   </div>
                 )}
                 {!board && busy && liveCharts.length > 0 && drawQueries(liveCharts, true)}

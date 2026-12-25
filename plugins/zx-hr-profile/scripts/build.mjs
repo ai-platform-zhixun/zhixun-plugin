@@ -9,6 +9,11 @@ const demo = process.argv[2] === '--demo-faces'
   : undefined
 const dist = demo?.dist ?? 'dist'
 const { name } = JSON.parse(await readFile('package.json', 'utf8'))
+const fileReader = (await Promise.all(
+  ['profile_metrics.py', 'profile_queries.py', 'read_profile.py'].map((file) =>
+    readFile(new URL('../runtime/' + file, import.meta.url), 'utf8'),
+  ),
+)).join('\n').replaceAll('\r\n', '\n')
 const digests = Object.fromEntries(
   await Promise.all(
     guideIds.map(async (id) => [
@@ -27,11 +32,7 @@ await build({
   bundle: true,
   define: {
     __HR_GUIDES__: JSON.stringify(digests),
-    __HR_ADAPTER__: JSON.stringify(
-      createHash('sha256')
-        .update((await readFile('scripts/hr-source.py', 'utf8')).replaceAll('\r\n', '\n'))
-        .digest('hex'),
-    ),
+    __HR_FILE_READER__: JSON.stringify(fileReader),
   },
   target: 'node24',
 })

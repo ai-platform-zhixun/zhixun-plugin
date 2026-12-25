@@ -1,84 +1,36 @@
 import { methodLabel, usesExamples } from './methods.ts'
-import { setTimeout as pause } from 'node:timers/promises'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { isAbsolute, join } from 'node:path'
 import { createHash } from 'node:crypto'
 
-// The Windows validation distro can shut down within seconds of the last command.
-// Keep one empty stdin open for at most one snapshot lifetime. No HR data or polling.
-export function connectorSession(signal, run = execFile) {
-  let child
-  signal.addEventListener('abort', () => child?.stdin?.end(), { once: true })
-  return () => {
-    if (signal.aborted || child || process.platform !== 'win32') return
-    try {
-      const current = run(
-        join(process.env.SystemRoot, 'System32', 'wsl.exe'),
-        ['-d', 'Ubuntu-D-Validation', '--exec', '/usr/bin/timeout', '300', '/bin/cat'],
-        { windowsHide: true, timeout: 305000, maxBuffer: 4096 },
-        () => {
-          if (child === current) child = undefined
-        },
-      )
-      child = current
-      child.stdin?.on('error', () => {})
-    } catch {
-      // An unavailable idle session must never discard a successful read.
-    }
-  }
-}
-
-// The desktop dev connector is separately installed for the current Windows user.
-// Never accept a binary, script, credential or arbitrary tool name from the panel.
+// Only the local host chooses the interpreter and data directory.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
-  const source = (await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-044.py'), 'utf8')).replaceAll(
-    '\r\n',
-    '\n',
-  )
-  if (createHash('sha256').update(source).digest('hex') !== __HR_ADAPTER__) throw Error('adapter')
-  const invoke = () =>
-    new Promise((resolve, reject) => {
-      const child = execFile(
-        join(process.env.SystemRoot, 'System32', 'wsl.exe'),
-        [
-          '-d',
-          'Ubuntu-D-Validation',
-          '--exec',
-          '/usr/bin/docker',
-          'exec',
-          '-i',
-          'ai-hr-weknora-hr-stats-1',
-          'python3',
-          '-IB',
-          '-',
-        ],
-        { windowsHide: true, timeout: 18000, maxBuffer: 512 * 1024, encoding: 'utf8', signal },
-        (err, stdout, stderr) => {
-          if (!err) return resolve(stdout)
-          // Startup failures alone may be retried. Never retry a denied or malformed response.
-          const starting =
-            /database system is starting up|ConnectionRefusedError|container .* is not running|Cannot connect to the Docker daemon/i.test(
-              stderr,
-            )
-          reject(new Error(starting ? 'starting' : 'connector'))
-        },
-      )
-      child.stdin.on('error', reject)
-      child.stdin.end("INPUT='" + Buffer.from(JSON.stringify(request)).toString('base64') + "'\n" + source)
-    })
-  const output = await invoke().catch(async (error) => {
-    if (error.message !== 'starting' || signal.aborted) throw error
-    await pause(1000, undefined, { signal })
-    return invoke()
+  signal.throwIfAborted()
+  const dir = process.env.ZHIXUN_HR_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url))
+  const executable = process.env.ZHIXUN_HR_PYTHON
+  if (!isAbsolute(dir) || (executable && !isAbsolute(executable))) throw Error('local configuration')
+  const file = join(dir, 'hr-profile.duckdb')
+  const input = Buffer.from(JSON.stringify(request)).toString('base64')
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PYTHON/i.test(key)))
+  const output = await new Promise((resolve, reject) => {
+    const child = execFile(
+      executable || 'python.exe',
+      ['-PB', '-X', 'utf8', '-', file],
+      { env, windowsHide: true, timeout: 18000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', signal },
+      (error, stdout) => error ? reject(Error('local data')) : resolve(stdout),
+    )
+    child.stdin.on('error', () => reject(Error('local data')))
+    child.stdin.end("INPUT='" + input + "'\n" + __HR_FILE_READER__, 'utf8')
   })
   const value = JSON.parse(output)
   if (
-    value.edition !== 'simulation' ||
+    !['simulation', 'local'].includes(value.edition) ||
     value.version !== 'P1-20261219.1' ||
     value.date !== '2026-12-19' ||
+    !/^[0-9a-f]{32}$/.test(value.revision) ||
     JSON.stringify(value.path) !== JSON.stringify(request.path ?? []) ||
     JSON.stringify(value.tags) !== JSON.stringify(request.tags ?? [])
   )

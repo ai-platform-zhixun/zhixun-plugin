@@ -1,5 +1,7 @@
 # 人力画像工作台
 
+0.1.49 使用 [本地数据文件](docs/local-data.md) 驱动花名册、组织和员工画像、九维明细及本地洞察。把兼容的 `hr-profile.duckdb` 放在插件的 `data` 子目录。其余文档记录旧候选的设计和验收。
+
 [员工与组织专项功能栏](docs/special-ribbon.md) · P15 / K197，11 个占位按钮，独立 Electron 验收。
 
 [男、女通用头像与部门照片](docs/portraits.md) · P15 / K197。花名册、员工画像和组织架构共用头像。普通构建不装演示素材。
@@ -50,12 +52,12 @@
 
 [组织子画布与智询](docs/canvas.md) · 支持图表按钮、问题胶囊和连续追问。数字仅来自本机。可选宿主模型只接收通用词和卡片标识。
 
-[WeKnora 连接方式、范围与验证](docs/weknora.md) · 组织首页、四维、六态和传统看板使用本机只读虚拟快照。点击组织名称，先选集团或一级单位，再选该单位下的统计部门。各维度可保存专题与分析方法。断开后不会用示例补齐。
+[本地数据接入与复验](docs/local-data.md) · 组织首页、四维、六态和传统看板使用同一个只读文件。点击组织名称，先选集团或一级单位，再选该单位下的统计部门。各维度可保存专题与分析方法。
 
 [九维智能画布](docs/studio.md)使用本机虚拟快照，支持按姓名或完整工号查找、14 项标签交集及专题复算。指标由本地计算，部分组织图表同义表达可选用受限模型识别。未面向员工发布。
 
 ## 本地构建和验证
 
-Node 24.9 及以上。项目内运行 `npm ci --offline` 准备已缓存依赖，`npm run typecheck`、`npm test` 验证，`npm run pack:release` 输出 `release/zx-hr-profile-0.1.15.tgz`。设置 HR_EVIDENCE 指向本地截图目录。Windows 候选包使用 `node scripts/desktop-test.mjs` 依次传入桌面仓根目录、安装包绝对路径及 SHA256。该脚本只连接本轮启动的 Electron 桌面窗口，不启动外部浏览器。正式预装清单不变。
+Node 24.9 及以上。项目内运行 `npm ci --offline` 准备已缓存依赖，`npm run typecheck`、`npm test` 验证，`npm run pack:release` 输出 `release/zx-hr-profile-0.1.49.tgz`。Windows 候选包使用 `node scripts/desktop-test.mjs` 依次传入桌面仓根目录、安装包绝对路径及 SHA256。使用此入口验收时，为隔离宿主设置 `ZHIXUN_HR_DATA_DIR`，指向本机拟真数据目录。
 
 [需求与实施计划](docs/plan.md)

@@ -21,7 +21,7 @@ export async function request(body: unknown, signal: AbortSignal, fresh = false)
   )
   if (!r.ok) throw Error('读取失败')
   const data = await r.json()
-  if (data.edition !== 'simulation' || data.version !== 'P1-20261219.1' || data.date !== '2026-12-19')
+  if (!['simulation', 'local'].includes(data.edition) || data.version !== 'P1-20261219.1' || data.date !== '2026-12-19')
     throw Error('快照不匹配')
   return data
 }
@@ -212,8 +212,8 @@ export function ScopePage({
       <div className="wk-wait" role="status">
         {failed ? (
           <>
-            <b>暂时无法读取 WeKnora 人力数据</b>
-            <button onClick={refresh}>重新连接</button>
+            <b>无法读取本地人力数据文件</b>
+            <button onClick={refresh}>重新读取</button>
           </>
         ) : (
           '没有同时满足条件的在册人员'

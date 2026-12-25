@@ -1,13 +1,14 @@
-import { validPage, isRosterTask, planRoster } from './register.ts'
-import { streamResponse, media, failure } from './stream.ts'
-import { models, generate, validGeneration } from './generation.ts'
+import { validPage } from './directory.ts'
+import { isRosterTask } from './register.ts'
+import { validGeneration } from './generation.ts'
+import { isPrompt } from './semantic.ts'
 import { requestOK } from './studio.ts'
-import { connectorSession, query } from './bridge.mjs'
-import { interpret, isPrompt } from './semantic.ts'
+import { query } from './bridge.mjs'
+
 export const name = 'zx-hr-profile'
 export const inject = ['connection']
+
 interface Context {
-  get(key: string): unknown
   get(key: 'connection'): {
     fetch: {
       register(config: {
@@ -24,10 +25,10 @@ interface Context {
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 }
+
 export function apply(ctx: Context) {
   ctx.effect(() => {
     const lifetime = new AbortController()
-    const keepReady = connectorSession(lifetime.signal)
     let pending = 0
     const stop = ctx.get('connection').fetch.register({
       path: '/api/zx-hr-profile/v1',
@@ -36,76 +37,20 @@ export function apply(ctx: Context) {
       async fetch(request) {
         if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') ?? '')) return json(null, 415)
         const raw = await request.text()
-        const body =
-          raw.length <= 4096
-            ? await Promise.resolve()
-                .then(() => JSON.parse(raw))
-                .catch(() => null)
-            : null
-        if (body?.op === 'models' && Object.keys(body).length === 1) {
-          try {
-            return json(await models(ctx))
-          } catch {
-            return json(null, 503)
-          }
-        }
-        const refresh = body?.refresh === true
-        if (refresh) delete body.refresh
-        const read = () => (refresh ? { ...body, _refresh: true } : body)
-        if (isRosterTask(body) || validPage(body)) {
-          if (pending >= 3) return json(null, 429)
-          pending++
-          try {
-            const signal = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(90000)])
-            if (isRosterTask(body)) return json(await planRoster(ctx, body, signal))
-            const page = await query(read(), signal)
-            keepReady()
-            return json(page)
-          } catch {
-            return json(null, body.op === 'roster-plan' ? 422 : 503)
-          } finally {
-            pending--
-          }
-        }
-        if (validGeneration(body)) {
-          if (pending >= 3) return json(null, 429)
-          pending++
-          const signal = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(155000)])
-          if (request.headers.get('accept') === media)
-            return streamResponse(
-              (s, send) => generate(ctx, body, s, query, send),
-              signal,
-              () => {
-                pending--
-              },
-            )
-          try {
-            return json(await generate(ctx, body, signal, query))
-          } catch (e) {
-            return json({ error: failure(e) }, 503)
-          } finally {
-            pending--
-          }
-        }
-        if (raw.length > 256) return json(null, 400)
-        if (isPrompt(body)) {
-          if (pending >= 3) return json(null, 429)
-          pending++
-          try {
-            const plan = await interpret(ctx, body, AbortSignal.any([lifetime.signal, request.signal]))
-            return plan ? json(plan) : json(null, plan === null ? 409 : 422)
-          } catch {
-            return json(null, 503)
-          } finally {
-            pending--
-          }
-        }
-        if (!requestOK(body)) return json(null, 400)
+        if (raw.length > 4096) return json(null, 400)
+        const body: Record<string, unknown> | null = await Promise.resolve()
+          .then(() => JSON.parse(raw))
+          .catch(() => null)
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(null, 400)
+        // The host's model registry and adapters are outside the local file boundary.
+        if (body.op === 'models' && Object.keys(body).length === 1) return json([])
+        if (validGeneration(body) || isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
+        if (body.refresh === true) delete body.refresh
+        if (!validPage(body) && (raw.length > 256 || !requestOK(body))) return json(null, 400)
         if (pending >= 3) return json(null, 429)
         pending++
         try {
-          const signal = AbortSignal.any([lifetime.signal, request.signal])
-          return json(await query(read(), signal))
+          return json(await query(body, AbortSignal.any([lifetime.signal, request.signal])))
         } catch {
           return json(null, 503)
         } finally {
@@ -117,5 +62,5 @@ export function apply(ctx: Context) {
       lifetime.abort()
       await stop()
     }
-  }, '人力画像 · WeKnora 只读统计')
+  }, '人力画像 · 本地文件只读统计')
 }

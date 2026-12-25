@@ -80,7 +80,7 @@ export function apply(ctx: Client) {
         </ConversationHost.Provider>
       )),
     )
-    // This connector is limited to the Windows desktop simulation. Do not wake it on Web.
+    // The local file reader runs in the Windows desktop host.
     const idle = /Windows/.test(navigator.userAgent) && /Electron\//.test(navigator.userAgent)
       ? window.requestIdleCallback(() => entry.prepare(), { timeout: 1800 })
       : undefined

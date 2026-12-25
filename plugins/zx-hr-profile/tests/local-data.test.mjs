@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { apply } from '../dist/index.js'
 function start() {
@@ -12,7 +12,8 @@ function start() {
     effect(fn) {
       stop = fn()
     },
-    get() {
+    get(key) {
+      assert.equal(key, 'connection')
       return {
         fetch: {
           register(r) {
@@ -35,7 +36,7 @@ function start() {
     )
   return { post, stop, closed: () => closed }
 }
-test('only fixed scoped requests, no credentials or unbounded MCP passthrough', async () => {
+test('the local route accepts fixed scopes and never opens the host model catalog', async () => {
   const s = start()
   for (const req of [
     null,
@@ -45,17 +46,19 @@ test('only fixed scoped requests, no credentials or unbounded MCP passthrough', 
     { path: [1, 2, 3] },
     { path: [], sql: 'x' },
     { path: [0.1] },
+    { path: [], file: 'outside.duckdb' },
+    { path: [], tags: [1, 1] },
   ]) {
     assert.equal((await s.post(req)).status, 400)
   }
+  assert.deepEqual(await (await s.post({ op: 'models' })).json(), [])
   await s.stop()
   assert.ok(s.closed())
 })
-test('missing or modified local connector fails closed without sending diagnostic data', async () => {
-  const key = process.platform === 'win32' ? 'USERPROFILE' : 'HOME'
+test('missing or corrupt local data returns no diagnostic payload and the route can retry', async () => {
+  const key = 'ZHIXUN_HR_DATA_DIR'
   const original = process.env[key]
   const home = await mkdtemp(join(tmpdir(), 'zx-hours-profile-'))
-  const folder = join(home, '.zhixun', 'hr-20261219')
   const api = start()
   try {
     process.env[key] = home
@@ -66,8 +69,7 @@ test('missing or modified local connector fails closed without sending diagnosti
       assert.equal(await result.text(), 'null')
     }
     await check()
-    await mkdir(folder, { recursive: true })
-    await writeFile(join(folder, 'hr-studio-044.py'), 'raise ValueError("Unexpected connector execution")')
+    await writeFile(join(home, 'hr-profile.duckdb'), 'Invalid DuckDB content')
     await check()
   } finally {
     await api.stop()
