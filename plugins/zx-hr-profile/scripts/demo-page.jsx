@@ -5,6 +5,8 @@ import { OverviewEntry } from '../src/overview-entry'
 import { ModelProvider } from '../src/ModelPicker'
 import { standard, styles } from '../src/studio'
 import { pageSkills } from '../src/methods'
+import { dimensionBrief } from '../src/dimension-brief'
+import { noAction } from '../src/reading-sections'
 import { media } from '../src/stream'
 import { employeePage, organizationPage } from './demo-content'
 
@@ -19,19 +21,12 @@ const reading = (body) => {
   const kind = body.scope.employee ? 'person' : 'org'
   const tab = body.tab >= (kind === 'org' ? 5 : 6) ? 0 : body.tab
   const base = sampleKey(body.scope)
-  const page = (body.scope.employee ? employeePage : organizationPage)(
-    samples[base + '/core'],
-    tab,
-    false,
-    body.audience?.startsWith('hr') ?? false,
-    {},
-  )
+  const copy = dimensionBrief(samples[base + '/core'], tab, body.audience?.startsWith('hr') ?? false)
   const keys = body.focus?.length ? body.focus : standard(kind, tab).order
   const mode = Object.keys(styles).find((k) => body.question.includes(styles[k])) ?? 'table'
   return {
-    title: page.title.slice(0, 38),
-    analysis: page.note.slice(0, 84),
-    advice: page.action.slice(0, 65),
+    ...copy,
+    advice: copy.advice || noAction,
     sources: keys,
     cards: keys.map((id) => ({ id, mode })),
     skills: pageSkills(kind, tab),

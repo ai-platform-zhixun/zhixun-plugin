@@ -336,7 +336,7 @@ export function EmployeeOverview({
           </Block>
         )}
         {!!same.length && (
-          <Block wide title="同名事项涉及部门" icon="link" action={<span>按任务名称匹配，协作关系待核实</span>}>
+          <Block wide title="同名事项涉及部门" icon="link" action={<span>任务同名不代表共同参与</span>}>
             <List items={same.map((r) => line(r.单位, r.事项, r.部门))} />
           </Block>
         )}

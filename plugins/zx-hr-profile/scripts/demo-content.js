@@ -1,67 +1,9 @@
 import { employeePage as person } from '../src/layered-employee'
 import { organizationPage as org } from '../src/layered-organization'
 import { chart, facts } from '../src/layered-model'
-const tips = [
-  [
-    '先从工作样本了解岗位匹配情况',
-    '结合近期项目和分工判断适合独立承担的环节。',
-    '安排一次岗位访谈，记录本人承担的步骤和需要的支持。',
-  ],
-  [
-    '当前岗位与部门经历要分开看',
-    '交接时优先明确现岗位的职责和授权边界。',
-    '对照任职起始日和岗位变化，确认现岗适应安排。',
-  ],
-  [
-    '跨领域经历可用于下一次协作',
-    '先安排一次跨部门需求澄清，由原负责人复核结果。',
-    '请本人复盘一次转岗前后的处理差异，确定下一次练习。',
-  ],
-  [
-    '技能登记还需要实际工作样本验证',
-    '下一次研究简报可先由本人完成样本筛选，再由主管复核。',
-    '用同一组材料做两次判断，记录第二次能否独立说明取舍。',
-  ],
-  [
-    '个人分工与集体成果需分别评价',
-    '评审时请本人说明具体贡献，区分参与和牵头。',
-    '将本人交付的材料同项目成果对照，保留明确的采用记录。',
-  ],
-  [
-    '出差和休假前先安排现场接手',
-    '对照日程为需要现场处置的事项安排替补。',
-    '排班前核对差旅与休假重叠日期，确认替补人选。',
-  ],
-]
-const team = [
-  ['人员配置先看关键岗位接续', '重点关注近期轮岗与退休安排重叠的岗位。', '按部门列出需要交接的职责和可接手人选。'],
-  [
-    '先明确分管与直接汇报关系',
-    '对跨团队事项明确一位牵头人和一位替补。',
-    '按单位与部门核对职责边界，记录兼岗和代管安排。',
-  ],
-  [
-    '交接节奏应结合人员变化安排',
-    '先为近期变动的关键岗位留出共同办理时间。',
-    '按季度排出轮岗交接顺序，记录独立办理情况。',
-  ],
-  [
-    '专业覆盖要结合实际任务判断',
-    '选一项有明确交付物的任务验证后备人员能否独立承担。',
-    '用培训后的独立实践记录验证技能应用，区分旁听与实际操作。',
-  ],
-  [
-    '排班前先区分工作日变化与每天投入',
-    '按同一期间比较部门日均投入，再决定是否临时调配。',
-    '把休假、差旅与交付节点对照，检查现场接手是否有空档。',
-  ],
-]
-function decorate(fn, tips, emp) {
+function decorate(fn, emp) {
   return (x, tab, full, hr, d) => {
     const p = fn(x, tab, full, hr, d)
-    const [title, leader, people] = tips[tab]
-    p.title = title
-    p.action = hr ? people : leader
     if (full) {
       const add = (name, ...items) => p.sections.find((s) => s.name === name)?.cards.push(...items)
       if (emp) {
@@ -128,12 +70,12 @@ function decorate(fn, tips, emp) {
         )
         add(
           '分管范围与部门组织网络',
-          facts('党支部与组织关系 · 演示字段', { 上级组织: '待核对', 所属支部: '未关联', 联系部门: '未关联' }),
+          facts('党支部与组织关系 · 演示字段', { 上级组织: '未登记', 所属支部: '未关联', 联系部门: '未关联' }),
         )
       }
     }
     return p
   }
 }
-export const employeePage = decorate(person, tips, true)
-export const organizationPage = decorate(org, team, false)
+export const employeePage = decorate(person, true)
+export const organizationPage = decorate(org, false)

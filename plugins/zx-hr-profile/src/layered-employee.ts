@@ -49,7 +49,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
   const practical = hr
     ? '请结合最近一次课程和同期任务，记录实际应用环节与下一次回访日期。'
     : '请选一项近期任务，了解本人承担的判断和最终交付。'
-  const contact = hr ? '可在下次面谈核对岗位支持需求，记录回访时间。' : '在下次工作回顾中了解过往经验在现岗的应用。'
+  const contact = hr ? '可以围绕当前岗位选择一项具体练习。' : '在下次工作回顾中了解过往经验在现岗的应用。'
   const position = core.position?.[0] ?? {}
   const skills = core.skills ?? []
   const skillTable = c('岗位专业技能及等级', skills, '类别 技能 等级 条数')
@@ -194,7 +194,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             ? [
                 s('职业发展全景', service, timeline, prizes, roleCounts, outcomes),
                 s('教育、能力与资格', learning, edu, credentials, training),
-                s('近三年项目与成果', work + '项目阶段与本人职责分别核对。', projectAxis, task),
+                s('近三年项目与成果', work + '项目进度和本人分工分开列出。', projectAxis, task),
                 s('时间安排与近期关怀', contact, travel, hour.current.cards[1], care),
               ]
             : []),
@@ -360,7 +360,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         sections: [
           s(
             '岗位技能与实践',
-            '专业技能按等级登记，项目记录可用于核实具体职责。',
+            '专业技能按等级列出，项目经历列明实际分工。',
             skillTable,
             outcomes,
             training,
@@ -372,7 +372,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             ? [
                 s(
                   '学习重心与进阶',
-                  '分数按原课程和级别核对。',
+                  '不同课程、不同级别的分数不直接比较。',
                   c('各主题累计学时', group(courses, '主题', '学时'), '分类 合计', 'bar'),
                   c(
                     '同一主题结课分数',
@@ -382,7 +382,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                 ),
                 s(
                   '课程与任务时间对照',
-                  '同月只说明时间重合，实际应用有待从任务样本确认。',
+                  '同月参加培训和项目，无法说明项目中用到了所学内容。',
                   c('学习与项目', d.practice ?? [], '日期 课程 同月项目 角色'),
                   task,
                 ),
@@ -426,8 +426,8 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         note:
           work +
           (hr
-            ? '任务与考核按实际年份核对，不能用后续项目解释既往考核。'
-            : '本年有 ' + tasks.length + ' 项任务记录了完成日期。请区分项目参与和成果采纳。'),
+            ? '当年考核反映当年的工作表现。'
+            : '本年有 ' + tasks.length + ' 项任务记录了完成日期。参与项目不代表成果已被采纳。'),
         action: practical,
         sections: [
           s(
@@ -459,7 +459,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                 ),
                 s(
                   '个人参与和集体成果',
-                  '关联文稿未标明研究报告类型或主笔。奖励需核对归属和撤销状态。',
+                  '关联文稿未标明研究报告类型或主笔。奖励已排除撤销记录，个人和集体奖励未分开。',
                   c('近三年奖惩 · 未撤销', recentAwards, '日期 类型 名称 等级'),
                   c('历年关联材料', rows(r.年度材料), '年度 签报 研究文稿', 'bar'),
                   c('个人与集体奖惩 · 按登记', rows(r.奖惩明细), '日期 类型 名称 等级 撤销'),

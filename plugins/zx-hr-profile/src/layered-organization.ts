@@ -130,10 +130,10 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
     ' 人既有培训又有项目记录。' +
     (hr ? '可按培训日期选取后续任务样本。' : '参与经历不能证明已能独立承担任务。')
   const continuity = hr
-    ? '按生效日期排序，核对交接双方和共同工作时间。'
-    : '先查看临近变动的岗位，确认是否有接替安排。'
+    ? '可以按离岗时间先后安排接手人跟岗。'
+    : '可以优先安排即将离岗人员的工作交接。'
   const teamsNote = '按当前单位与部门组合统计，历史工时追溯当前人员。'
-  const people = '在岗 ' + show(x.status.在岗) + ' 人，出差、休假与未打卡分开核对。抽调与当日状态可重叠。'
+  const people = '在岗 ' + show(x.status.在岗) + ' 人，出差、休假和未打卡分别统计。抽调与当日状态可重叠。'
   const gradeTable = c('部门详情', teams, '部门 人数 正副职 在岗 平均年龄 硕博 十年以上 培训 项目 上年考核')
   const tree = c('部门与个人网络', [], '组织', 'tree')
   const upcoming =
@@ -204,8 +204,8 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         lead: '知悉',
         note:
           structureNote +
-          (hr ? '正副职取当前部门登记关系，工作组按直属上级核对。' : '先看部门分布，再点选人员查看任职背景。'),
-        action: hr ? '核对实际管理角色和兼任授权。' : '确认跨部门协作的实际负责人。',
+          (hr ? '正副职取当前部门登记关系，工作组按直属上级划分。' : '先看部门分布，再点选人员查看任职背景。'),
+        action: hr ? '可以按所在部门和工作组安排协作。' : '跨部门协作可由牵头部门指定负责人。',
         sections: [
           s(
             '组织网络',
@@ -364,7 +364,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         },
         lead: '知悉',
         note: ability,
-        action: hr ? '选择一门近期课程，核对学员后续项目角色。' : '结合实际任务确认哪些工作已有可独立承担的人员。',
+        action: hr ? '可以结合近期项目安排学员练习。' : '可以按同类任务经历分工。',
         sections: [
           s(
             '专业基础与实践机会',
@@ -434,7 +434,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         lead: '知悉',
         note: hour.insight,
         action: hr
-          ? '按现场值守要求核对高峰日期的请假、差旅和代办人员。'
+          ? '现场值守可按请假和差旅时间安排替班。'
           : '对照部门日均与任务积压后再决定是否支援。',
         sections: [
           hour.current,

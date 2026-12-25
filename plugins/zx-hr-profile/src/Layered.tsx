@@ -4,8 +4,9 @@ import { Stats } from './SourceCharts'
 import type { Area } from './regions'
 import type { Mode } from './studio'
 import { panelFacts, panelModes, position, type Panel } from './panel-source'
-import { ReadingBody } from './ReadingBody'
-import { normalizeReading } from './reading-sections'
+import { ReadingBody, BriefBody } from './ReadingBody'
+import { dimensionBrief, suitableReading } from './dimension-brief'
+import { normalizeReading, isNoAction } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import { Viz } from './BoardViz'
@@ -14,7 +15,7 @@ import { useSnapshots, type Scope } from './Scope'
 import { methodLabel, pageSkills } from './methods'
 import { useModels } from './ModelPicker'
 import { readingKey, detailKeys, type Packet, type Row, type ReadingSession } from './layered-cache'
-import { show, type Chart, type Page, sectionPrompt } from './layered-model'
+import { show, type Chart, type Page } from './layered-model'
 import { employeePage } from './layered-employee'
 import { organizationPage } from './layered-organization'
 import { proofLines } from './reading'
@@ -148,7 +149,7 @@ function ChartView({
         />
       )}
       {!card.rows.length ? (
-        <p>当前范围暂无可核对记录</p>
+        <p>当前范围暂无记录</p>
       ) : table ? (
         <Table card={{ ...card, rows: ranked }} />
       ) : kind === 'timeline' ? (
@@ -238,7 +239,10 @@ function Reading({
     [status, msg] = useState('')
   const task = useRef<AbortController>()
   useEffect(() => () => task.current?.abort(), [modelKey])
-  const result = session.readings.get(modelKey)
+  const saved = session.readings.get(modelKey)
+  const result = saved && suitableReading(saved) ? saved : undefined
+  const briefing = dimensionBrief(x, tab, session.hr)
+  const followUp = result ? (isNoAction(result.advice) ? '' : result.advice) : briefing.advice
   const emp = !!x.person,
     kind = emp ? 'person' : 'org'
   const title = tab ? tabs[kind][tab] : emp ? '员工' : '组织'
@@ -293,7 +297,9 @@ function Reading({
         throw Error()
       if (c.signal.aborted) return
 
-      session.readings.set(modelKey, { ...v, ...normalizeReading(v, true) })
+      const copy = normalizeReading(v, true)
+      if (!suitableReading(copy)) return msg('模型未给出具体分析，已保留原解读。')
+      session.readings.set(modelKey, { ...v, ...copy })
       msg('')
     } catch {
       if (!c.signal.aborted) msg('生成失败，原内容已保留，可重试。')
@@ -305,20 +311,14 @@ function Reading({
     <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
         <span>
-          {result ? '智询专业解读 · 模型分析' : '数据摘要 · 未生成解读'}　{session.hr ? '人力' : '领导'}视角
+          {result ? '智询专业解读 · 模型分析' : '人力汇报 · 根据当前数据撰写'}　{session.hr ? '人力' : '领导'}视角
         </span>
         {result && <span>{result.skills.map(methodLabel).join(' · ')}</span>}
       </div>
       {result ? (
         <ReadingBody result={result} />
       ) : (
-        <>
-          <strong>
-            <span data-level={page.lead}>【{page.lead}】</span>
-            {page.title}
-          </strong>
-          <p>{page.note}</p>
-        </>
+        <BriefBody result={briefing} />
       )}
       <div className="ly-actions">
         <button disabled={status === '正在解读'} onClick={() => void generate()}>
@@ -363,7 +363,7 @@ function Reading({
         panel && (
           <Draft
             key={draftKey}
-            initial={session.drafts.get(draftKey) ?? (panel === 'task' ? result?.advice || page.action : '')}
+            initial={session.drafts.get(draftKey) ?? (panel === 'task' ? followUp : '')}
             change={(v) => session.drafts.set(draftKey, v)}
           />
         )
@@ -509,7 +509,6 @@ export function Layered({
       <>
         {' '}
         <span>{g.note}</span>
-        <p>{sectionPrompt(g.name, hr)}</p>
       </>
     )
     const tools = (
