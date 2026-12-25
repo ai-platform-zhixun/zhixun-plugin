@@ -12,7 +12,7 @@ import type { Data } from './analysis'
 import { Viz } from './BoardViz'
 import { catalog, standard, tabs, type Key } from './studio'
 import { useSnapshots, type Scope } from './Scope'
-import { methodLabel, pageSkills } from './methods'
+import { pageSkills } from './methods'
 import { useModels } from './ModelPicker'
 import { readingKey, detailKeys, type Packet, type Row, type ReadingSession } from './layered-cache'
 import { show, type Chart, type Page } from './layered-model'
@@ -309,12 +309,7 @@ function Reading({
   const draftKey = readingKey(id, panel)
   return (
     <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
-      <div className="ly-cap">
-        <span>
-          {result ? '智询专业解读 · 模型分析' : '人力汇报 · 根据当前数据撰写'}　{session.hr ? '人力' : '领导'}视角
-        </span>
-        {result && <span>{result.skills.map(methodLabel).join(' · ')}</span>}
-      </div>
+      <div className="ly-cap"><span className="ly-ai">AI</span></div>
       {result ? (
         <ReadingBody result={result} />
       ) : (

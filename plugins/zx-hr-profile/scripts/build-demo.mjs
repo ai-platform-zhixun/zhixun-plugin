@@ -37,7 +37,6 @@ const { outputFiles } = await build({
         b.onLoad({ filter: /Layered\.tsx$/ }, async ({ path }) => ({
           loader: 'tsx',
           contents: (await readFile(path, 'utf8'))
-            .replace('智询专业解读 · 模型分析', '智询专业解读 · 示例')
             .replace('固定快照 ·', '演示快照 ·'),
         }))
       },

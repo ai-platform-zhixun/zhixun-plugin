@@ -73,6 +73,17 @@
 
   --action: #006e64;
 }
+.zx-hr [data-wk] .ly .ly-reading .ly-ai {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--blueText);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+}
 .zx-hr [data-wk] .ly .ly-reading .ly-cap {
   color: var(--secondary);
   font-size: 12px;

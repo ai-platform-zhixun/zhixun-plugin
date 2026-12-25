@@ -34,6 +34,8 @@ try {
           await frame.locator('.ly-top').getByText(role, { exact: true }).click()
           const brief = frame.locator('.ly-reading .hr-reading-body')
           await brief.waitFor()
+          const caption = frame.locator('.ly-reading .ly-cap')
+          assert.equal(await caption.innerText(), 'AI')
           const original = await brief.innerText()
           assert.doesNotMatch(original, /核对|核实|待确认|复核|undefined|NaN|目前无需特别关注/)
           const labels = await brief.locator('b').allTextContents()
@@ -41,6 +43,7 @@ try {
           await frame.locator('.ly-actions button').first().click()
           await frame.locator('.ly-actions').getByText('重新解读', { exact: true }).waitFor()
           assert.equal(await brief.innerText(), original)
+          assert.equal(await caption.innerText(), 'AI')
         }
         assert.ok(await frame.locator('.wk-tile').count())
         if (mode === '全面' && ['能力素质', '人员配置'].includes(title)) {

@@ -39,7 +39,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
       await btn('智询专业解读').click()
       const box = frame.locator('.ly-reading')
       await box
-        .getByText(/模型分析|失败|校验|不可用|不一致/)
+        .getByText(/重新解读|失败|校验|不可用|不一致/)
         .first()
         .waitFor({ timeout: 165000 })
       assert.equal(await btn('重新解读').count(), 1, await box.innerText())
@@ -175,7 +175,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
       await frame.getByText('人力视角', { exact: true }).click()
       await frame.getByText('智询专业解读', { exact: true }).click()
       await frame
-        .getByText(/模型分析|生成失败/)
+        .getByText(/重新解读|生成失败/)
         .first()
         .waitFor()
       assert.equal(await frame.getByText('重新解读').count(), 1)
