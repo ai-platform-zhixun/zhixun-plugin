@@ -1,23 +1,38 @@
 import { methodLabel, usesExamples } from './methods.ts'
 import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
+
+async function localSource(env) {
+  const primary = env.DSH_PRIMARY_RUNTIME
+  const packaged = primary && isAbsolute(primary)
+    ? resolve(primary, '..', '..', 'zhixun-hr-profile', 'data')
+    : undefined
+  const bundled = packaged && await stat(packaged).then(s => s.isDirectory(), error => {
+    if (error.code !== 'ENOENT') throw error
+    return false
+  })
+  const fallback = env.ZHIXUN_HR_PREVIEW_FALLBACK === '1'
+  const dir = (!fallback && env.ZHIXUN_HR_DATA_DIR) ||
+    (bundled && packaged) || env.ZHIXUN_HR_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url))
+  const executable = (!fallback && env.ZHIXUN_HR_PYTHON) ||
+    (bundled && join(packaged, 'python', 'python.exe')) || env.ZHIXUN_HR_PYTHON
+  if (!isAbsolute(dir) || (executable && !isAbsolute(executable))) throw Error('local configuration')
+  return { file: join(dir, 'hr-profile.duckdb'), executable: executable || 'python.exe' }
+}
 
 // Only the local host chooses the interpreter and data directory.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
   signal.throwIfAborted()
-  const dir = process.env.ZHIXUN_HR_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url))
-  const executable = process.env.ZHIXUN_HR_PYTHON
-  if (!isAbsolute(dir) || (executable && !isAbsolute(executable))) throw Error('local configuration')
-  const file = join(dir, 'hr-profile.duckdb')
+  const { file, executable } = await localSource(process.env)
   const input = Buffer.from(JSON.stringify(request)).toString('base64')
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PYTHON/i.test(key)))
   const output = await new Promise((resolve, reject) => {
     const child = execFile(
-      executable || 'python.exe',
+      executable,
       ['-PB', '-X', 'utf8', '-', file],
       { env, windowsHide: true, timeout: 18000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', signal },
       (error, stdout) => error ? reject(Error('local data')) : resolve(stdout),
