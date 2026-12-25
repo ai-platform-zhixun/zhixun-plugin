@@ -4,23 +4,23 @@
   }
   & .px-person:has(.es-wrap) .px-id dl div {
     margin-top: 13px;
-    font-size: 14px;
+    font-size: 13px;
   }
   & .px-person:has(.es-wrap) .px-monogram {
     width: 64px;
     height: 64px;
-    font-size: 26px;
+    font-size: 20px;
     margin-bottom: 8px;
   }
   & .px-person:has(.es-wrap) .px-id h2 {
-    font-size: 21px;
+    font-size: 17px;
   }
   & .px-result details.es-observation {
     padding: 9px 0;
     border: none;
     border-bottom: 1px solid var(--tintBorder);
     background: transparent;
-    font-size: 15px;
+    font-size: 13px;
     line-height: 1.6;
     & summary {
       cursor: pointer;
@@ -30,7 +30,7 @@
       color: var(--blueText);
     }
     & span {
-      font-size: 14px;
+      font-size: 13px;
       margin-left: 10px;
     }
     & div {
@@ -49,7 +49,7 @@
     gap: 12px;
     color: var(--ink);
     line-height: 1.55;
-    font-size: 14px;
+    font-size: 13px;
     overflow-wrap: anywhere;
     & article {
       min-width: 0;
@@ -81,7 +81,7 @@
       margin-bottom: 12px;
     }
     & .es-head strong {
-      font-size: 17px;
+      font-size: 14px;
       font-weight: 650;
     }
     & .es-head svg,
@@ -99,7 +99,7 @@
     }
     & button,
     & select {
-      font-size: 14px;
+      font-size: 13px;
       line-height: 1.5;
     }
     & select {
@@ -114,7 +114,7 @@
       gap: 5px;
     }
     & .es-summary {
-      font-size: 16px;
+      font-size: 14px;
       line-height: 1.7;
       margin: 0 0 13px;
       font-weight: 550;
@@ -144,7 +144,7 @@
       justify-content: space-between;
       color: var(--blueText);
       margin-bottom: 4px;
-      font-size: 15px;
+      font-size: 13px;
     }
     & .es-topics button:nth-child(2) strong {
       color: var(--jadeText);
@@ -252,7 +252,7 @@
       border: 1px solid var(--grid);
     }
     & .es-grades b {
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 600;
     }
     & .es-grades div:last-child {
@@ -311,10 +311,10 @@
     & .es-topics strong {
       min-width: 99px;
       margin: 0;
-      font-size: 14px;
+      font-size: 13px;
     }
     & .es-summary {
-      font-size: 15px;
+      font-size: 13px;
     }
     & article {
       padding: 13px 14px;
@@ -340,7 +340,7 @@
     border: 0;
     border-radius: 7px;
     padding: 6px;
-    font-size: 14px;
+    font-size: 13px;
     cursor: pointer;
     margin-left: auto;
     text-overflow: ellipsis;
@@ -364,7 +364,7 @@
   & .px-source {
     margin-top: 12px;
     color: var(--secondary);
-    font-size: 14px;
+    font-size: 13px;
   }
   & .px-source details[open] {
     width: 100%;
@@ -485,7 +485,7 @@
     border-radius: 3px;
   }
   & .px-kpis strong {
-    font-size: 27px;
+    font-size: 21px;
     line-height: 1.25;
   }
   & .px-kpis button:first-child strong {
@@ -514,7 +514,7 @@
   }
   & .px-heading > button:first-child,
   & .px-heading h3 {
-    font-size: 19px;
+    font-size: 16px;
     font-weight: 650;
     margin: 0;
   }
@@ -524,13 +524,13 @@
   & .px-heading .px-ai {
     color: var(--blueText);
     background: var(--tint);
-    font-size: 14px;
+    font-size: 13px;
     padding: 5px 10px;
     border-radius: 7px;
     gap: 6px;
   }
   & .px-tile p {
-    font-size: 16px;
+    font-size: 14px;
     color: var(--secondary);
     margin: 0;
     line-height: 1.5;
@@ -555,7 +555,7 @@
     grid-template-columns: minmax(74px, 29%) 1fr 60px;
     align-items: center;
     gap: 12px;
-    font-size: 15px;
+    font-size: 13px;
     text-align: left;
   }
   & .px-bars button:disabled {
@@ -599,14 +599,14 @@
     gap: 6px;
   }
   & .px-measures strong {
-    font-size: 25px;
+    font-size: 20px;
     font-weight: 600;
   }
   & .px-measures span,
   & .px-rings span,
   & .px-line div,
   & .px-heading > span {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .px-rings,
@@ -630,11 +630,11 @@
     height: 76%;
     background: var(--surface);
     border-radius: 50%;
-    font-size: 17px;
+    font-size: 14px;
   }
   & .px-rings strong {
     color: var(--ink);
-    font-size: 21px;
+    font-size: 17px;
     display: block;
     margin-top: 4px;
   }
@@ -677,10 +677,10 @@
     gap: 10px;
     font-weight: 650;
     white-space: normal;
-    font-size: 17px;
+    font-size: 14px;
   }
   & .px-root strong {
-    font-size: 21px;
+    font-size: 17px;
   }
   & .px-units {
     display: grid;
@@ -774,7 +774,7 @@
     border: 1px solid var(--grid);
     border-radius: 6px;
     min-height: 46px;
-    font-size: 15px;
+    font-size: 13px;
   }
   & .px-leaves button:hover,
   & .px-people button:hover {
@@ -811,12 +811,12 @@
     width: 43px;
     height: 43px;
     flex: none;
-    font-size: 18px;
+    font-size: 15px;
   }
   & .px-people span {
     display: block;
     color: var(--secondary);
-    font-size: 14px;
+    font-size: 13px;
     white-space: normal;
   }
   & .px-people svg {
@@ -833,7 +833,7 @@
   }
   & .px-load .px-heading button {
     padding: 5px 10px;
-    font-size: 14px;
+    font-size: 13px;
     border-radius: 5px;
     color: var(--secondary);
   }
@@ -860,7 +860,7 @@
     text-align: left;
     height: 42px;
     padding: 0 10px;
-    font-size: 15px;
+    font-size: 13px;
     border-bottom: 1px solid var(--grid);
   }
   & .px-distribution[data-heat='true'] > * {
@@ -921,10 +921,10 @@
     display: grid;
     place-items: center;
     font-weight: 600;
-    font-size: 32px;
+    font-size: 23px;
   }
   & .px-id h2 {
-    font-size: 24px;
+    font-size: 19px;
     margin: 0;
   }
   & .px-id p {
@@ -948,7 +948,7 @@
     justify-content: space-between;
     gap: 10px;
     margin-top: 17px;
-    font-size: 15px;
+    font-size: 13px;
   }
   & .px-id dt {
     color: var(--secondary);
@@ -975,7 +975,7 @@
   }
   & .px-milestones span {
     color: var(--secondary);
-    font-size: 15px;
+    font-size: 13px;
     white-space: nowrap;
   }
 }
@@ -1064,7 +1064,7 @@
     padding-right: 12px;
   }
   & .qx-ribbon button {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 20px;
     height: 34px;
     padding: 0 10px;
@@ -1117,7 +1117,7 @@
     padding: 16px 20px;
     border-radius: 10px;
     border: 1px solid var(--grid);
-    font-size: 14px;
+    font-size: 13px;
   }
   & .qx-view[data-preview='true'] {
     border-color: var(--tintBorder);
@@ -1132,7 +1132,7 @@
     color: var(--blueText);
   }
   & .qx-head strong {
-    font-size: 17px;
+    font-size: 14px;
     margin-right: auto;
   }
   & .qx-head select {
@@ -1140,7 +1140,7 @@
     border: 1px solid var(--grid);
     border-radius: 6px;
     color: var(--ink);
-    font-size: 14px;
+    font-size: 13px;
     padding: 4px 6px;
   }
   & .qx-head button {
@@ -1159,7 +1159,7 @@
   }
   & .qx-scroll table {
     width: 100%;
-    font-size: 14px;
+    font-size: 13px;
   }
   & .qx-scroll :is(td, th) {
     white-space: nowrap;
@@ -1214,7 +1214,7 @@
     color: var(--secondary);
   }
   & .qx-line b {
-    font-size: 19px;
+    font-size: 16px;
     color: var(--blueText);
   }
   & .qx-line svg {
@@ -1253,7 +1253,7 @@
       display: none;
     }
     & .hr-board {
-      font-size: 14px;
+      font-size: 13px;
     }
     & .qx-tools {
       gap: 0;
@@ -1269,7 +1269,7 @@
   padding: 8px 16px 14px;
   & button {
     padding: 8px 12px;
-    font-size: 14px;
+    font-size: 13px;
     gap: 2px;
   }
 }
@@ -1333,7 +1333,7 @@
     border-radius: 10px;
     background: var(--surface);
     padding: 15px 18px;
-    font-size: 15px;
+    font-size: 13px;
     line-height: 1.6;
   }
   & .dx-compare > div:last-child {
@@ -1384,7 +1384,7 @@
   gap: 10px 22px;
   align-items: baseline;
   margin: 8px 0 14px;
-  font-size: 14px;
+  font-size: 13px;
 }
 .zx-hr [data-wk] .dx-load b {
   font-variant-numeric: tabular-nums;

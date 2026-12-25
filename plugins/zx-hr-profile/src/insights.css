@@ -21,13 +21,11 @@
   --tint: color-mix(in srgb, var(--blue) 9%, var(--surface));
   --tintBorder: color-mix(in srgb, var(--blue) 24%, var(--grid));
   font:
-    13px/1.5 'Segoe UI',
-    'Microsoft YaHei UI',
-    sans-serif;
+    12px/1.55 var(--dsw-font-family, 'Segoe UI', 'Microsoft YaHei UI', sans-serif);
   font-variant-numeric: tabular-nums;
   & button,
   & select {
-    font-size: 13px;
+    font-size: 12px;
   }
   & button svg:not(.no-size),
   & .hw-body :is(h3, header, strong) > svg {
@@ -42,7 +40,7 @@
   }
   & .qx-ribbon button,
   & .qx-ribbon .ribbon-tabs button {
-    font-size: 13px;
+    font-size: 12px;
     padding: 0 8px;
     height: 30px;
     gap: 5px;
@@ -76,7 +74,7 @@
   }
   & .hw-tabs button {
     height: 30px;
-    font-size: 13px;
+    font-size: 12px;
     border-bottom-width: 2px;
   }
   & .hw-topics {
@@ -87,7 +85,7 @@
     padding: 4px 6px;
   }
   & :is(.wk-pop, .hw-top .wk-pop) button {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .ai-panel.hr-rail {
     width: clamp(264px, 21vw, 304px);
@@ -99,15 +97,15 @@
     padding: 0 12px;
   }
   & .ai-panel-title {
-    font-size: 15px;
+    font-size: 13px;
     gap: 6px;
   }
   & .hr-chat {
-    padding: 14px 12px;
+    padding: 10px 12px;
   }
   & .hw-empty {
     margin: 16px 0;
-    font-size: 15px;
+    font-size: 13px;
     text-align: left;
   }
   & .hw-suggestions {
@@ -115,7 +113,7 @@
     align-items: flex-start;
   }
   & .hw-suggestions button {
-    font-size: 13px;
+    font-size: 12px;
     min-height: 30px;
     padding: 5px 11px;
     text-align: left;
@@ -128,7 +126,7 @@
   }
   & .ai-input-box textarea {
     padding: 0 10px;
-    font-size: 13px;
+    font-size: 12px;
     margin: 10px 0 3px;
     line-height: 1.6;
     min-height: 46px;
@@ -154,11 +152,11 @@
     height: 29px;
   }
   & .hw-chat {
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.7;
   }
   & .hw-chat > p:first-child {
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.55;
     font-weight: 500;
     border: 0;
@@ -168,11 +166,11 @@
     margin: 0 -3px 15px;
   }
   & .hw-chat b {
-    font-size: 13px;
+    font-size: 12px;
     gap: 6px;
   }
   & .hw-chat strong {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.6;
     margin: 9px 0 5px;
     color: var(--ink);
@@ -202,7 +200,7 @@
   & .hw-chat :is(.iq-answer, .iq-stream) p {
     border-left: 2px solid var(--grid);
     padding: 2px 0 2px 9px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 400;
   }
   & .qx-view[data-computing='true'] .qx-head span {
@@ -210,13 +208,13 @@
     color: var(--secondary);
   }
   & .hr-content .wk-log summary {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .hr-content .hw-body :is(.wk-tile, .wk-grid) .wk-pad .wk-item {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .hr-content .hw-body .wk-tile .wk-pad .wk-item :is(span, b) {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .hr-content .hw-body .wk-tile .wk-pad .wk-item b {
     font-weight: 550;
@@ -281,13 +279,13 @@
     gap: 12px;
   }
   & .hw-body .hw-ai h2 {
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.45;
     margin: 3px 0;
     font-weight: 620;
   }
   & .hw-body .hw-ai :is(p, strong) {
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.6;
     margin: 0;
   }
@@ -310,7 +308,7 @@
     min-height: 26px;
   }
   & .hw-body :is(h3, .px-heading > button:first-child, .wk-region-head h3) {
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 620;
   }
   & .hw-body :is(.wk-region-head button, .px-heading .px-ai, .hw-read) {
@@ -330,7 +328,7 @@
   }
   & .px-kpis strong,
   & .hw-stats b {
-    font-size: 21px;
+    font-size: 17px;
     line-height: 1.3;
   }
   & .hw-stats section {
@@ -339,7 +337,7 @@
   }
   & .hw-stats span:first-child,
   & .px-kpis span {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .hw-stats span:last-child {
     font-size: 12px;
@@ -350,7 +348,7 @@
   }
   & .px-tile p,
   & .wk-brief {
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.55;
     color: var(--secondary);
   }
@@ -367,7 +365,7 @@
   & .hw-body header > span,
   & .hw-body summary,
   & .hw-body :is(td, th) {
-    font-size: 13px;
+    font-size: 12px;
     padding: 6px 10px;
   }
   & .hw-body .wk-pad,
@@ -380,7 +378,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
   }
   & .wk-grid .wk-tile .wk-measures button {
-    font-size: 13px;
+    font-size: 12px;
     padding: 6px 9px;
     gap: 3px;
     min-height: 53px;
@@ -388,7 +386,7 @@
   & .wk-grid .wk-tile .wk-measures strong,
   & .px-measures strong,
   & .px-rings strong {
-    font-size: 18px;
+    font-size: 15px;
   }
   & .px-measures div {
     padding: 10px 4px;
@@ -396,19 +394,19 @@
   }
   & .px-measures span,
   & .px-rings span {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .px-rings > div > div {
     width: 80px;
     height: 80px;
   }
   & .px-rings b {
-    font-size: 14px;
+    font-size: 13px;
   }
   & .px-bars button,
   & .wk-item,
   & .wk-row {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .px-bars i,
   & .wk-track,
@@ -423,30 +421,30 @@
     padding: 13px;
   }
   & .px-id h2 {
-    font-size: 19px;
+    font-size: 16px;
   }
   & .px-id dl > div {
-    font-size: 13px;
+    font-size: 12px;
     padding: 6px 0;
   }
   & .px-id :is(dd, dt, p) {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .px-monogram {
     width: 54px;
     height: 54px;
-    font-size: 21px;
+    font-size: 17px;
   }
   & .hw-body .es-layout :is(h3, h4),
   & .es-layout article header strong {
-    font-size: 15px;
+    font-size: 13px;
   }
   & .hw-body .es-layout :is(p, li, small, button) {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .qx-view {
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: 12px;
   }
   & .qx-view[data-preview='true'] {
     border-color: var(--grid);
@@ -458,7 +456,7 @@
     gap: 6px;
   }
   & .qx-head strong {
-    font-size: 14px;
+    font-size: 13px;
   }
   & .qx-head :is(select, button, span),
   & .qx-actions select {
@@ -486,7 +484,7 @@
     padding: 6px 2px;
   }
   & .qx-heat b {
-    font-size: 14px;
+    font-size: 13px;
   }
   & .iq-legend {
     display: flex;
@@ -520,7 +518,7 @@
     gap: 8px;
   }
   & .iq-caption strong {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--ink);
   }
   & .iq-series > div {
@@ -549,7 +547,7 @@
     padding-bottom: 7px;
   }
   & .dx-load {
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 @media (max-width: 1240px) {
@@ -565,18 +563,18 @@
   max-width: 1120px;
   gap: clamp(24px, 4vw, 58px);
   & .vw-welcome-intro h1 {
-    font-size: clamp(36px, 3.6vw, 52px);
+    font-size: clamp(24px, 2.2vw, 30px);
   }
   & .vw-welcome-intro > p {
-    font-size: 15px;
+    font-size: 13px;
     margin: 13px 0 24px;
   }
   & .vw-welcome-actions {
     gap: 10px;
   }
   & .vw-welcome-action {
-    padding: 14px 16px;
-    min-height: 78px;
+    padding: 11px 14px;
+    min-height: 66px;
     border-radius: 10px;
     gap: 12px;
   }
@@ -585,18 +583,18 @@
     height: 39px;
   }
   & .vw-welcome-action strong {
-    font-size: 18px;
+    font-size: 15px;
   }
   & .vw-welcome-action small {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .vw-welcome-dashboard {
-    padding: 21px;
+    padding: 17px;
     gap: 13px;
     border-radius: 12px;
   }
   & .titleRow h2 {
-    font-size: 24px;
+    font-size: 19px;
   }
   & .answer {
     padding-top: 10px;
@@ -605,16 +603,16 @@
   & .ph span,
   & .datum,
   & .legend > div {
-    font-size: 13px;
+    font-size: 12px;
   }
   & .part {
     height: auto;
-    min-height: 155px;
+    min-height: 140px;
     padding: 12px;
     border-radius: 8px;
   }
   & .ph h3 {
-    font-size: 15px;
+    font-size: 13px;
   }
   & .legend {
     gap: 9px;
@@ -632,7 +630,7 @@
     min-width: 0;
   }
   & .iq-breakdowns .iq-title {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     margin-bottom: 7px;
     gap: 5px;

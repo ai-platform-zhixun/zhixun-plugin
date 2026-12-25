@@ -142,6 +142,16 @@ try {
   }
   assert.ok(page && skipped, 'Missing isolated local desktop workspace, preview entry clicked=' + skipped)
   page.setDefaultTimeout(8000)
+  if (process.env.HR_LAYOUT === 'directory') {
+    await capture('Desktop-主会话')
+    const sizes = await page.evaluate(() => {
+      const body = getComputedStyle(document.body)
+      return ['--dsh-content-font-size', '--dsh-ui-label', '--dsh-code-font-size', '--dsh-terminal-font-size']
+        .map(k => body.getPropertyValue(k).trim())
+    })
+    console.log('Desktop fonts', ...sizes)
+    assert.deepEqual(sizes, ['13px', '13px', '11px', '13px'])
+  }
   const drawer = page.locator('.dsh-wt_publishedDrawer')
   const entry = drawer.getByRole('button', { name: /人力画像工作台|People Insights/ })
   const toggle = drawer.locator('.dsh-wt_publishedToggle[aria-expanded="false"]')
@@ -175,12 +185,17 @@ try {
   console.log('PASS Windows RC2 drawer and main panel', expected)
   if (process.env.HR_LAYOUT === 'directory') {
     page.setDefaultTimeout(32000)
+    const title = desk.locator('.vw-welcome-intro h1')
+    await title.waitFor()
+    assert.ok(await title.evaluate(n => parseFloat(getComputedStyle(n).fontSize) <= 30))
+    await capture('Desktop-画像首页')
     const firstClick = performance.now()
     await click('员工画像')
     const screen = desk.locator('.register')
     const rows = screen.locator('.rg-person')
     await rows.first().waitFor()
     assert.equal(await rows.count(), 25)
+    assert.equal(await rows.first().locator('strong').evaluate(n => getComputedStyle(n).fontSize), '12px')
     console.log('First directory entry', Math.round(performance.now() - firstClick), 'ms')
     const metrics = screen.locator('.rg-metrics button')
     assert.equal(await metrics.count(), 5)

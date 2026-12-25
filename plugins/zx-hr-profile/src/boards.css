@@ -50,15 +50,15 @@
   }
 }
 .zx-hr .hr-container[data-wk] .bd {
-  --gap: clamp(6px, 0.86cqh, 12px);
+  --gap: clamp(6px, 0.8cqh, 10px);
   --plot: clamp(100px, 15.4cqh, 181px);
-  --fit: clamp(11px, 0.88cqw, 13px);
+  --fit: clamp(11px, 0.8cqw, 12px);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   min-width: 0;
   color: var(--bc-ink);
-  font-size: clamp(12px, 0.96cqw, 14px);
+  font-size: clamp(12px, 0.81cqw, 13px);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
   & * {
@@ -108,11 +108,11 @@
     flex-wrap: wrap;
   }
   & .bd-head strong {
-    font-size: clamp(17px, 1.45cqw, 22px);
+    font-size: clamp(14px, 1.22cqw, 18px);
     letter-spacing: 0.03em;
   }
   & .bd-head > b {
-    font-size: clamp(13px, 1.11cqw, 17px);
+    font-size: clamp(12px, 0.93cqw, 14px);
     padding-left: 12px;
     margin-left: 5px;
     border-left: 1px solid #9ac7f6;
@@ -231,7 +231,7 @@
     margin-left: 3px;
   }
   & .bd-large strong {
-    font-size: clamp(18px, 1.62cqw, 27px);
+    font-size: clamp(15px, 1.36cqw, 21px);
   }
   & .bd-large em {
     font-size: var(--fit);
@@ -287,7 +287,7 @@
     font-weight: 400;
   }
   & .bd-pager button {
-    font-size: 15px;
+    font-size: 13px;
     background: var(--bc-soft);
     padding: 0 6px;
     color: var(--bc-blue);
@@ -313,7 +313,7 @@
     inset: 0;
     display: grid;
     place-content: center;
-    font-size: clamp(12px, 1.06cqw, 17px);
+    font-size: clamp(12px, 0.89cqw, 14px);
     pointer-events: none;
   }
   & .bd-items {
@@ -452,7 +452,7 @@
     width: min(15cqh, 90%);
   }
   & .bd-clock strong {
-    font-size: clamp(21px, 2cqw, 33px);
+    font-size: clamp(17px, 1.68cqw, 24px);
     color: var(--bc-ink);
   }
   &[data-screen='department'] {
@@ -481,7 +481,7 @@
   flex: none;
   border-radius: 50%;
   background: linear-gradient(140deg, #539dfd, #1256bc);
-  font-size: 16px;
+  font-size: 14px;
   color: white;
   font-weight: 600;
 }
@@ -507,7 +507,7 @@
     width: clamp(64px, 10cqh, 110px);
     height: clamp(74px, 12cqh, 132px);
     border-radius: 10px;
-    font-size: 32px;
+    font-size: 23px;
     margin: 6px auto 2px;
   }
   & .bd-profile > strong {
@@ -694,7 +694,7 @@
     gap: 6px;
     padding: 7px 10px;
     color: var(--ink);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.4;
   }
   & .ot-root {
@@ -820,7 +820,7 @@
     z-index: 1;
   }
   & .ot .bd-pager button {
-    font-size: 16px;
+    font-size: 14px;
     padding: 0 7px;
     background: var(--raised);
   }
@@ -843,7 +843,7 @@
   }
   & .ot-row button b {
     color: var(--ink);
-    font-size: 14px;
+    font-size: 13px;
   }
   & .ot-team .ot-tier:last-child .bd-face {
     background: var(--raised);
@@ -884,7 +884,7 @@
     padding: 9px 12px;
     border-radius: 7px;
     background: color-mix(in srgb, var(--jade) 7%, var(--surface));
-    font-size: 13px;
+    font-size: 12px;
   }
   & .ot-note svg {
     color: var(--jadeText);
@@ -927,7 +927,7 @@
   & :is(.ot-link, .ot-tools, .ot-edit, .ot-peer) button,
   & .dx-load button {
     color: var(--blueText);
-    font-size: 13px;
+    font-size: 12px;
     border-radius: 5px;
     padding: 4px 7px;
   }
@@ -947,7 +947,7 @@
     padding: 10px 13px;
   }
   & .ot-work strong {
-    font-size: 15px;
+    font-size: 13px;
     margin-right: auto;
   }
   & .ot-peer {
@@ -1039,7 +1039,7 @@
     margin: 0 auto;
     width: 64px;
     height: 64px;
-    font-size: 25px;
+    font-size: 20px;
   }
   & .bd .bd-help {
     position: relative;

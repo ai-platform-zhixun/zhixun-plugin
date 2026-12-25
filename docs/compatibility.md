@@ -4,7 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| zx-hr-profile | 0.1.28 | 花名册首屏预取、智询加载控件、分维画像和传统看板 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/loading-028.md) |
+| zx-hr-profile | 0.1.29 | 桌面紧凑字号、首屏预取、智询加载、九维画像和传统看板 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/typography-029.md) |
 | zx-hr-profile | 0.1.22 | 九维计算、区域解读、方法重算与成果导出 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/dimension-exploration.md) |
 | zx-hr-profile | 0.1.21 | 工时动态计算、图形与单排工具栏 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/hour-exploration.md) |
 | zx-hr-profile | 0.1.17 | 员工概览、成长轨迹、分项解读与依据 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/employee-story.md) |

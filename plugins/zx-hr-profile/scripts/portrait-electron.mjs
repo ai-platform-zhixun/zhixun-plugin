@@ -169,6 +169,17 @@ try {
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
     if (out) await page.screenshot({ path: join(out, '首页.png') })
   }
+  if (process.env.HR_LAYOUT === 'density') {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 900))
+    const heading = await page.locator('.vw-welcome-intro h1').evaluate(node => getComputedStyle(node).fontSize)
+    console.log('Welcome heading', heading)
+    assert.equal(heading, '30px')
+    for (const theme of ['浅色','深色']) {
+      await page.evaluate((b) => document.body.toggleAttribute('data-ds-dark-theme', b), theme === '深色')
+      await page.waitForTimeout(180)
+      if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
+    }
+  }
   if (process.env.HR_LAYOUT === 'loading') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     page.setDefaultTimeout(32000)
@@ -199,6 +210,15 @@ try {
     await rows.first().waitFor()
     assert.equal(await rows.count(),25)
     await shots('员工花名册')
+    const size = await rows.first().evaluate(b => {
+      const tr = b.closest('tr')
+      const table = tr.closest('.rg-table')
+      return [getComputedStyle(b.querySelector('strong')).fontSize,
+        Math.floor((table.getBoundingClientRect().bottom - tr.getBoundingClientRect().top) / tr.getBoundingClientRect().height)]
+    })
+    console.log('Name size, visible rows', ...size)
+    assert.equal(size[0], '12px')
+    assert.ok(size[1] >= 12)
     await desk.locator('.rg-metrics button').nth(3).click()
     await rows.first().waitFor()
     assert.match(await desk.locator('thead').innerText(),/计划轮岗日/)
@@ -402,11 +422,11 @@ try {
         2,
       )
     }
-    await click('传统看板')
-    await shots('看板')
     await click('显示资格与测评')
     assert.equal(await desk.locator('.vp-matrix button').count(), 4)
     await capture('测评')
+    await click('传统看板')
+    await shots('看板')
     await click('传统看板')
     await click('工时投入')
     await shots('工时')

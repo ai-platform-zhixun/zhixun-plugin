@@ -23,7 +23,7 @@
   isolation: isolate;
   background: var(--canvas);
   color: var(--ink);
-  font: 16px/1.5 var(--dsw-font-family, 'Microsoft YaHei', sans-serif);
+  font: 14px/1.5 var(--dsw-font-family, 'Microsoft YaHei', sans-serif);
   font-variant-numeric: tabular-nums;
   text-align: left;
   overflow: hidden;
@@ -118,7 +118,7 @@
   top: 14px;
   left: 18px;
   color: var(--secondary);
-  font-size: 15px;
+  font-size: 13px;
   padding: 5px 9px;
   border-radius: 8px;
   z-index: 1;
@@ -160,7 +160,7 @@
 .zx-hr .who p,
 .zx-hr .kv span {
   color: var(--secondary);
-  font-size: 15px;
+  font-size: 13px;
 }
 .zx-hr .kv {
   justify-content: space-between;
@@ -170,7 +170,7 @@
   font-weight: 500;
 }
 .zx-hr .hr-card h3 {
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 600;
 }
 .zx-hr .hr-aicolor {
@@ -187,7 +187,7 @@
   border-color: var(--tintBorder);
 }
 .zx-hr .hr-summary h2 {
-  font-size: clamp(21px, 1.93cqw, 29px);
+  font-size: clamp(17px, 1.62cqw, 22px);
   line-height: 1.44;
   margin: 6px 0;
 }
@@ -204,7 +204,7 @@
 }
 .zx-hr .hr-delta b {
   display: block;
-  font-size: 24px;
+  font-size: 19px;
   color: var(--ink);
   font-weight: 600;
 }
@@ -233,12 +233,12 @@
   color: var(--secondary);
 }
 .zx-hr .hr-tile b {
-  font-size: 27px;
+  font-size: 21px;
   font-weight: 600;
 }
 .zx-hr .hr-tile small,
 .zx-hr .hr-sub {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
 }
 .zx-hr .hr-sub {
@@ -337,7 +337,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 21px;
+  font-size: 17px;
 }
 .zx-hr .values {
   flex: 1;
@@ -374,7 +374,7 @@
   align-items: center;
   font-weight: 400;
   color: var(--dim);
-  font-size: 15px;
+  font-size: 13px;
   gap: 7px;
 }
 .zx-hr .linekey i {
@@ -397,11 +397,11 @@
   max-height: 100%;
 }
 .zx-hr .trend text {
-  font-size: 15px;
+  font-size: 13px;
   fill: var(--secondary);
 }
 .zx-hr .trend .call text {
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 600;
   fill: var(--blueText);
 }
@@ -437,14 +437,14 @@
 }
 .zx-hr .mat span,
 .zx-hr .mat b {
-  font-size: 14px;
+  font-size: 13px;
   display: grid;
   place-items: center;
   color: var(--secondary);
   font-weight: 400;
 }
 .zx-hr .mat b {
-  font-size: 16px;
+  font-size: 14px;
   border-radius: 6px;
   color: var(--heatInk);
   font-weight: 500;
@@ -492,7 +492,7 @@
 .zx-hr .matkey {
   justify-content: flex-end;
   gap: 4px;
-  font-size: 14px;
+  font-size: 13px;
 }
 .zx-hr .matkey i {
   height: 13px;
@@ -599,7 +599,7 @@
   padding-left: 25px;
 }
 .zx-hr .deliverables h3 {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--secondary);
   font-weight: 400;
 }
@@ -616,10 +616,10 @@
   }
   .zx-hr .values > div {
     gap: 6px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .wheel b {
-    font-size: 16px;
+    font-size: 14px;
   }
   .zx-hr .mat {
     gap: 3px;
@@ -629,11 +629,11 @@
     font-size: 11px;
   }
   .zx-hr .mat b {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .proofRows > div {
     gap: 6px;
-    font-size: 14px;
+    font-size: 13px;
     grid-template-columns: 10px minmax(64px, 0.65fr) 1.5fr auto;
   }
   .zx-hr .years {
@@ -649,19 +649,19 @@
     display: none;
   }
   .zx-hr .deliverables em {
-    font-size: 14px;
-  }
-  .zx-hr .linekey {
     font-size: 13px;
   }
+  .zx-hr .linekey {
+    font-size: 12px;
+  }
   .zx-hr .trend text {
-    font-size: 19px;
+    font-size: 16px;
   }
   .zx-hr .plot .trend {
     height: 150px;
   }
   .zx-hr .compare span {
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 
@@ -676,7 +676,7 @@
 }
 .zx-hr .hr-summary p {
   color: var(--ink);
-  font-size: 16px;
+  font-size: 14px;
 }
 .zx-hr .hr-aicolor {
   font-weight: 600;
@@ -697,13 +697,13 @@
   color: var(--secondary);
 }
 .zx-hr .hr-delta b {
-  font-size: clamp(28px, 2.3cqw, 36px);
+  font-size: clamp(21px, 1.93cqw, 24px);
   color: var(--ink);
   margin-top: 4px;
   white-space: nowrap;
 }
 .zx-hr .hr-delta b span {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 500;
 }
 .zx-hr .hr-milestones time {
@@ -713,12 +713,12 @@
 }
 .zx-hr .hr-milestones b {
   display: block;
-  font-size: 20px;
+  font-size: 16px;
   color: var(--ink);
   margin: 3px 0;
 }
 .zx-hr .hr-tile small {
-  font-size: 14px;
+  font-size: 13px;
 }
 .zx-hr .hr-tile small[data-up='true'] {
   color: var(--blueText);
@@ -753,13 +753,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .zx-hr .hr-body .hr-summary h2 {
-    font-size: 21px;
+    font-size: 17px;
   }
   .zx-hr .hr-delta,
   .zx-hr .hr-milestones {
     min-width: 245px;
     padding-left: 14px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .hr-rise {
     width: 39px;
@@ -794,7 +794,7 @@
     gap: 8px;
   }
   .zx-hr .hr-delta b {
-    font-size: 22px;
+    font-size: 18px;
     margin: 0;
   }
 }

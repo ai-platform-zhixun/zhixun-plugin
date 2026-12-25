@@ -6,7 +6,7 @@
   padding: 0 15px 12px;
   background: var(--canvas);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12px;
   overflow: auto;
   & :is(header, nav, form, footer, .rg-tools, .rg-examples, .rg-tags, .rg-pop > div) {
     display: flex;
@@ -29,10 +29,10 @@
   }
   & header {
     min-height: 52px;
-    gap: 12px;
+    gap: 9px;
   }
   & h2 {
-    font-size: 19px;
+    font-size: 16px;
     letter-spacing: 0.4px;
     margin-right: 8px;
   }
@@ -70,7 +70,7 @@
     min-width: 160px;
     outline: none;
     color: var(--ink);
-    font-size: 14px;
+    font-size: 13px;
     padding: 5px;
   }
   & :is(input, select) {
@@ -88,7 +88,7 @@
     border: 1px solid var(--grid);
   }
   & .px-model {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--secondary);
     background: var(--surface);
     padding: 5px;
@@ -198,7 +198,7 @@
     border-collapse: separate;
     border-spacing: 0;
     color: inherit;
-    font-size: 13px;
+    font-size: 12px;
   }
   & tr {
     background: var(--surface);
@@ -299,10 +299,10 @@
   }
 }
 .zx-hr .hr-container.register {
-  gap: 12px;
+  gap: 9px;
   padding: 0 14px 14px;
   & header {
-    min-height: 48px;
+    min-height: 40px;
     gap: 9px;
     background: var(--surface);
     border-bottom: 1px solid var(--grid);
@@ -319,14 +319,14 @@
     min-height: 440px;
     display: grid;
     grid-template-columns: clamp(186px, 16cqw, 260px) minmax(0, 1fr);
-    gap: 12px;
+    gap: 9px;
   }
   & main {
     display: flex;
     min-width: 0;
     min-height: 0;
     flex-direction: column;
-    gap: 12px;
+    gap: 9px;
     overflow: auto;
   }
   & aside {
@@ -343,7 +343,7 @@
     align-items: center;
     gap: 9px;
     padding: 5px 9px 13px;
-    font-size: 14px;
+    font-size: 13px;
   }
   & aside h3 svg {
     color: var(--blueText);
@@ -351,7 +351,7 @@
   & aside button {
     justify-content: flex-start;
     gap: 7px;
-    padding: 9px 10px;
+    padding: 6px 9px;
     display: flex;
     width: 100%;
     margin: 2px 0;
@@ -393,7 +393,7 @@
   }
   & aside i {
     font-style: normal;
-    font-size: 18px;
+    font-size: 15px;
     width: 14px;
     color: var(--secondary);
     line-height: 16px;
@@ -408,7 +408,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 4px;
     text-align: left;
-    padding: 11px 14px;
+    padding: 8px 12px;
     background: var(--surface);
     border: 1px solid var(--grid);
     border-radius: 10px;
@@ -419,7 +419,7 @@
     font-weight: 500;
   }
   & .rg-metrics b {
-    font-size: 24px;
+    font-size: 19px;
     letter-spacing: -0.5px;
     line-height: 1.3;
   }
@@ -464,7 +464,7 @@
     padding: 0;
   }
   & .rg-tools {
-    padding: 10px 13px;
+    padding: 7px 10px;
   }
   & .rg-tools nav {
     background: transparent;
@@ -490,9 +490,9 @@
     gap: 10px;
   }
   & .rg-person i {
-    width: 30px;
-    height: 30px;
-    line-height: 30px;
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
   }
   & tbody tr:nth-child(3n + 2) i {
     color: var(--jadeText);
@@ -506,15 +506,16 @@
     text-align: left;
     display: flex;
     flex-direction: column;
-    font-size: 13px;
-    line-height: 1.45;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
   }
   & .rg-person small {
     padding-left: 0;
     font-size: 11px;
   }
   & td {
-    height: 48px;
+    height: 40px;
   }
   & th,
   & td {
@@ -587,7 +588,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   font-weight: 500;
   color: var(--ink);
@@ -603,7 +604,7 @@
 .zx-hr .hr-loading[data-inline='true'] {
   flex-direction: row;
   padding: 0;
-  font-size: 13px;
+  font-size: 12px;
   gap: 7px;
 }
 .zx-hr .hr-loading[data-inline='true'] img {

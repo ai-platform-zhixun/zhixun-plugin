@@ -47,7 +47,7 @@
   --bar: #a9c9fa;
   color: var(--ink);
   font:
-    16px/1.45 'Segoe UI',
+    14px/1.45 'Segoe UI',
     'Microsoft YaHei UI',
     'Microsoft YaHei',
     sans-serif;
@@ -81,7 +81,7 @@
     padding: 3px 13px 0;
   }
   & .hr-board {
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 650;
     padding: 4px 10px;
   }
@@ -102,7 +102,7 @@
   & .rb-big {
     width: 113px;
     height: 63px;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 500;
     padding: 5px 8px 4px;
     gap: 1px;
@@ -164,7 +164,7 @@
     border-color: var(--grid);
   }
   & .ai-panel-title {
-    font-size: 18px;
+    font-size: 15px;
     gap: 10px;
     color: inherit;
   }
@@ -175,7 +175,7 @@
     padding: 22px 17px;
   }
   & .hw-empty {
-    font-size: 20px;
+    font-size: 16px;
     text-align: center;
     margin: 34px 0 29px;
     font-weight: 650;
@@ -188,7 +188,7 @@
   }
   & .hw-suggestions button {
     border: 1px solid var(--grid);
-    font-size: 15.5px;
+    font-size: 14px;
     min-height: 42px;
     padding: 7px 18px;
     border-radius: 22px;
@@ -206,7 +206,7 @@
     border: 1px solid var(--tintBorder);
     padding: 12px 13px;
     border-radius: 11px;
-    font-size: 17px;
+    font-size: 14px;
     line-height: 27px;
     font-weight: 600;
     margin: 0 -3px 29px;
@@ -219,7 +219,7 @@
   }
   & .hw-chat strong {
     display: block;
-    font-size: 21px;
+    font-size: 17px;
     margin: 16px 0 14px;
     color: var(--blueText);
   }
@@ -234,7 +234,7 @@
   }
   & .hw-busy {
     gap: 3px;
-    font-size: 15px;
+    font-size: 13px;
     margin-top: 15px;
     color: var(--blueText);
   }
@@ -261,7 +261,7 @@
     margin: 14px 0 6px;
     width: 100%;
     padding: 0 15px;
-    font-size: 16px;
+    font-size: 14px;
     color: var(--ink);
   }
   & .ai-input-box textarea::placeholder {
@@ -270,7 +270,7 @@
   & .ai-input-footer {
     min-height: 56px;
     padding: 6px 14px 12px;
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .ai-send-btn {
@@ -324,7 +324,7 @@
     height: 46px;
     flex: none;
     padding: 3px 0 0;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
     border-radius: 0;
     border-bottom: 3px solid transparent;
@@ -338,7 +338,7 @@
     display: flex;
     align-items: center;
     gap: 13px;
-    font-size: 15.5px;
+    font-size: 14px;
   }
   & .hw-topics > button {
     color: var(--secondary);
@@ -366,7 +366,7 @@
     box-shadow: 0 6px 20px #0002;
     width: max-content;
     max-width: min(380px, 80vw);
-    font-size: 16px;
+    font-size: 14px;
   }
   & .hw-popup button {
     display: flex;
@@ -416,7 +416,7 @@
   & .hw-topic b {
     grid-column: 2/4;
     grid-row: 1;
-    font-size: 17px;
+    font-size: 14px;
     padding-right: 18px;
   }
   & .hw-topic svg:nth-child(3) {
@@ -424,7 +424,7 @@
     justify-self: end;
   }
   & .hw-topic span {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .hw-topic span:first-of-type {
@@ -503,11 +503,11 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
   }
   & .hw-ai h2 {
-    font-size: 23px;
+    font-size: 18px;
     line-height: 1.45;
     margin: 4px 0;
     font-weight: 650;
@@ -521,13 +521,13 @@
   }
   & .hw-delta b {
     display: block;
-    font-size: 25px;
+    font-size: 20px;
     color: var(--blueText);
     margin: 4px 0;
   }
   & .hw-delta span,
   & .hw-stats span {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .hw-stats {
@@ -547,13 +547,13 @@
     border-radius: 9px;
   }
   & .hw-stats span:first-child {
-    font-size: 16px;
-  }
-  & .hw-stats span:last-child {
     font-size: 14px;
   }
+  & .hw-stats span:last-child {
+    font-size: 13px;
+  }
   & .hw-stats b {
-    font-size: 29px;
+    font-size: 22px;
     line-height: 1.4;
     font-weight: 650;
   }
@@ -577,24 +577,24 @@
   }
   & .hw-body h3 {
     color: var(--ink);
-    font-size: 19px;
+    font-size: 16px;
     font-weight: 650;
   }
   & .hw-body header > span {
-    font-size: 15px;
+    font-size: 13px;
     margin-left: auto;
   }
   & .hw-read {
     margin-left: auto;
     color: var(--blueText);
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 500;
     padding: 5px 8px;
     border-radius: 7px;
     gap: 5px;
   }
   & .hw-topics .hw-read {
-    font-size: 16px;
+    font-size: 14px;
     gap: 9px;
   }
   & .hw-chart header > span {
@@ -629,7 +629,7 @@
   & .hw-plot text {
     text-anchor: middle;
     font:
-      14.5px 'Segoe UI',
+      13px 'Segoe UI',
       'Microsoft YaHei UI',
       sans-serif;
     fill: var(--secondary);
@@ -652,7 +652,7 @@
     min-height: 259px;
   }
   & .hw-groups > p {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
     margin: 0 20px 4px;
   }
@@ -688,7 +688,7 @@
     background: var(--jade);
   }
   & .hw-team span {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
     font-weight: 400;
     margin-left: 5px;
@@ -697,7 +697,7 @@
   & .hw-groups footer b,
   & .hw-trips b {
     margin-left: auto;
-    font-size: 18px;
+    font-size: 15px;
     color: var(--ink);
   }
   & .hw-meter {
@@ -732,7 +732,7 @@
     flex-direction: column;
     min-width: 0;
     gap: 5px;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 600;
   }
   & .hw-bars i {
@@ -745,7 +745,7 @@
     background: var(--blue);
   }
   & .hw-bars span {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--secondary);
     font-weight: 400;
   }
@@ -770,20 +770,20 @@
     gap: 7px;
     align-items: center;
     text-align: center;
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .hw-week {
     display: contents;
   }
   & .hw-week span {
-    font-size: 14px;
+    font-size: 13px;
   }
   & .hw-cells button,
   & .hw-cells b {
     height: 55px;
     border-radius: 6px;
-    font-size: 18px;
+    font-size: 15px;
     font-weight: 560;
     color: var(--ink);
   }
@@ -827,7 +827,7 @@
     align-items: center;
     gap: 3px;
     margin: 17px 0 0 6px;
-    font-size: 14px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .hw-key span {
@@ -855,14 +855,14 @@
   }
   & .hw-compare h3 {
     color: inherit;
-    font-size: 16px;
+    font-size: 14px;
   }
   & .hw-compare header span {
     margin-left: 14px;
     color: var(--secondary);
   }
   & .hw-compare h2 {
-    font-size: 21px;
+    font-size: 17px;
   }
   & .hw-compare > div {
     display: flex;
@@ -880,10 +880,10 @@
     display: block;
     color: var(--secondary);
     font-weight: 400;
-    font-size: 15px;
+    font-size: 13px;
   }
   & .hw-compare b {
-    font-size: 21px;
+    font-size: 17px;
     margin-right: 9%;
     color: var(--ink);
     white-space: nowrap;
@@ -905,7 +905,7 @@
   }
   & .hw-cross h2 {
     margin: 10px 0;
-    font-size: 25px;
+    font-size: 20px;
   }
   & .hw-double {
     grid-template-columns: 1fr 1fr;
@@ -936,11 +936,11 @@
     justify-content: center;
     background: var(--surface);
     border-radius: 50%;
-    font-size: 15px;
+    font-size: 13px;
     color: var(--secondary);
   }
   & .hw-ring b {
-    font-size: 25px;
+    font-size: 20px;
     color: var(--ink);
   }
   & .hw-ring + div {
@@ -951,7 +951,7 @@
     min-height: 60px;
   }
   & .hw-ring-row p span {
-    font-size: 17px;
+    font-size: 14px;
     font-weight: 400;
     margin: auto;
   }
@@ -959,7 +959,7 @@
     border-collapse: collapse;
     width: calc(100% - 38px);
     margin: 0 19px 8px;
-    font-size: 16px;
+    font-size: 14px;
     color: var(--ink);
   }
   & .hw-body :is(th, td) {
@@ -1155,7 +1155,7 @@
     max-width: 90%;
   }
   .zx-hr [data-hours] .hw-range {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr [data-hours] .hr-content {
     padding: 0 10px 14px;
