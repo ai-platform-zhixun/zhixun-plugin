@@ -1,20 +1,22 @@
-# P15 · K197 全员头像
+# P15 · K197 男、女通用头像与部门照片
 
-## 扩展范围与验收
-经确认，本轮把原先“其他人保留姓氏”改为全员头像。固定拟真范围 1,532 人，六张职业照与 1,526 个独立插画组合互斥。构建时仅在内存接收工号和发型、发色分组，按固定顺序分配造型，组内查重。客户端只保留数字键和造型编号。插画用固定矢量图形，禁止任意 HTML、远程图片和运行时请求。普通包仍无演示映射。先验证总数、同名、缺号、头像冲突、重复加载和源文件隔离，再实测两类头像跨入口，最后核对综合包后更新本机默认预览并保留上一版。
+## 需求与验收
 
-## 最初的六人范围（其余人员的规则由上节替代）
-本机拟真演示时，查看集团本部纪检办公室的花名册、员工画像和组织架构，六名员工各有一张头像。按登记工号逐人核对，换行、翻页、员工切换、下钻返回及双主题不能串图。员工传统看板沿用同一头像。其他人保留原照片或姓氏。无工号、没有图片和损坏时仍可打开画像。页面不增加说明、水印或控件。
+优先使用合法内嵌照片。集团本部纪检办公室六人保留指定职业照。没有照片或照片无法解码时，按登记性别显示男、女各一张通用图标。员工花名册、员工画像、传统看板、组织架构成员和已登记分管领导共用同一判定。不得凭姓名猜测或按列表顺序匹配。缺少映射显示原姓氏，切换、排序、翻页、下钻和重进不应串图。不增加标识、按钮、额外请求或模型调用。
 
-## 设计和实施
-员工使用层沿用 Face 和原有尺寸。专业层沿用名册 emp、基本信息工号和组织节点 code，严格按字符串取图。智能执行层不接触图片，治理层不变更 H089–H091、员工快照、请求和模型输入。仅本机显式构建独立演示包，嵌入六张缩略图。普通构建默认空表，避免把素材写入通用包。素材、映射、候选包和实测记录留在本机。撤回时使用无素材的普通构建。
+早期方案只给六人配图，后来试过每人独立插画。0.1.37-portraits.4 取代两个方案的无照片规则，取消个人造型分配、年龄分组和插画查重。照片优先级不变。
 
-先用合成工号验证同名、缺号、损坏、已有照片优先及默认构建隔离，再接入三处和传统看板。独立 Electron 验证后，另核对 RC2 综合包、抽屉入口和跨页面显示。未覆盖的生产授权、Web 和 Linux 不推定生效。
+## 实现与边界
 
-## 构建和复验
+员工使用层由 src/Face.tsx 和 src/Illustration.tsx 绘制。专业层按花名册 emp、基本信息工号、组织 code 对应。数据来自固定的 2026-12-19 拟真名册。六张 192 像素照片按工号匹配，图标表只有数字索引与两种取值。src/staff-styles.ts 的 staffKey 仅用于查找，不能充当匿名化或鉴权。构建时检查重复键、缺失工号、非法分组、照片超范围、重复照片及总数。图标表含六人的回退值。浏览器不加载外部文件，不写缓存，不改员工资料。智能执行层不接收图片或索引，治理层 H089–H091、既有只读权限及退出释放不变。
 
-Windows、Node 24.22.2、已有离线依赖及 Edge。普通包执行 `npm.cmd run build` 或 `npm.cmd run pack:release`。本机专用包执行 `node scripts/build.mjs --demo-faces "$env:HR_FACE_DIR" "$env:ZHIXUN_PLUGIN_ROOT"`，标准输入是本机只读拟真名册转换后的 JSON 数组，每行三个元素为原样字符串工号、发型组 0 或 1、发色组 0 或 1。2026-12-19 快照按登记性别分发型，55 岁起使用深灰色组。姓名、岗位和年龄不进入构建输入。目录只含六个以工号命名的正方形 PNG。仅本机内存缩放，禁止导入真实名册。目标为全新独立目录，清单、技能和 dist 写入其 plugins/zx-hr-profile，进入该目录执行 `npm.cmd pack --ignore-scripts --offline --pack-destination release`。普通 dist、预装清单和当前员工记录均不修改。
+这是独立 Windows 开发包，不依赖其他业务工作台。普通构建的两个映射均为空，旧版宿主不新增配置。素材、名册、验收图与包只留本机。名单变化重新核对并生成，切换普通构建可退出演示。生产环境仍需按实际授权数据重新设计，不能分发本机演示包。
 
-客户端 Face 按已有合法内嵌照片、本机职业照、Illustration、姓氏顺序选择。照片错误直接保留姓氏。插画查表只使用 staffKey 数字索引，不承担授权用途。表中无姓名、工号清单和原始照片。六张 192 像素职业照在独立包内按工号索引，演示包仅限本机。构建时缺号、键冲突、重复照片、名单数量不符和输出目录已存在均拒绝。固定名单按工号排序后分配唯一造型，换名单须重新验收。退出演示用无映射的普通包。
+## 构建与复验
 
-0.1.37-portraits.3 对应 037 连接器。Windows 验证 `npm.cmd run typecheck`、`npm.cmd test`、`node scripts/verify-evidence.mjs` 和 `node scripts/check-illustrations.mjs`。后者使用相同标准输入、HR_FACE_DIR 和 HR_FACE_PACKAGE（上面的独立插件目录）。134 项通过，32 张证据卡通过。两种构建的映射隔离，1,526 个插画渲染到直径 26 像素后逐一比较均不同。HR_LAYOUT 为 faces，HR_ELECTRON 指向本机 Electron。执行 `node scripts/portrait-electron.mjs` 核对六人逐张、交易部插画、两种主题、翻页返回、传统看板、组织下钻和损坏回退。整机以 `node scripts/desktop-test.mjs "$env:HR_CHECKOUT" "$env:HR_INSTALLER" "$env:HR_SHA256"` 单独复验，见桌面台账 portrait-faces.zh.md。没有逐一打开全部 1,532 人的三个页面，不涉及发布。
+在插件目录用 Node 24.22.2 和本机离线依赖。先执行 `npm.cmd run typecheck`、`npm.cmd test`、`node scripts/verify-evidence.mjs`。普通构建用 `npm.cmd run build`。本机演示构建使用已有 Edge 在离线页面将原图缩放至 192 像素。
+
+1. 设置 HR_FACE_DIR 为仅含六张工号命名 PNG 的本地目录，ZHIXUN_PLUGIN_ROOT 为独立输出根。将本机只读名册转换成二元数组的 JSON 数组，通过标准输入传给 `node scripts/build.mjs --demo-faces "$env:HR_FACE_DIR" "$env:ZHIXUN_PLUGIN_ROOT"`。每行只传字符串工号和分组，登记男为 0、女为 1，不接受未知值。仅限本次 1,532 人快照。拒绝覆盖已有输出。
+2. 设置 HR_FACE_PACKAGE 为输出根下的 plugins/zx-hr-profile，在其中执行 `npm.cmd pack --ignore-scripts --offline --pack-destination release`。从桌面目录用独立输出根生成综合预览清单，按 Windows 开发预览文档打包。
+3. 回到源码目录，以相同输入执行 `node scripts/check-illustrations.mjs`。检查普通包隔离、成品映射、六张缩略图、男 899 和女 627，以及两种图标在 26 像素圆形显示时可区分。设置 HR_LAYOUT 为 faces、HR_ELECTRON 为当前桌面 Electron、HR_EVIDENCE 为独立验收目录。运行 `node scripts/portrait-electron.mjs` 核对全部 62 页、两类头像跨页面、双主题、传统看板与损坏回退。
+4. 综合候选用 `node scripts/desktop-test.mjs "$env:HR_CHECKOUT" "$env:HR_INSTALLER" "$env:HR_SHA256"` 另验抽屉及头像。见桌面台账 portrait-faces.zh.md 和备份分支 backup/hr-staff-portraits-20261225。未逐一打开所有员工的个人页和组织节点，未验收 Web、Linux 和正式员工权限。

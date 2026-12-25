@@ -25,7 +25,7 @@ export async function checkFaces({ page, desk, capture, standalone = false }) {
   const rows = desk.locator('.rg-person')
   await rows.first().waitFor()
   const vectors = await rows.locator('.bd-face svg').evaluateAll(nodes => nodes.map(n => n.outerHTML))
-  assert.ok(vectors.length > 0 && new Set(vectors).size === vectors.length)
+  assert.equal(new Set(vectors).size, 2)
   assert.equal(vectors.length + await rows.locator('.bd-face img').count(), 25)
   await capture('全员花名册')
   await click('下一页')
@@ -33,6 +33,34 @@ export async function checkFaces({ page, desk, capture, standalone = false }) {
   await click('上一页')
   await rows.first().waitFor()
   assert.ok(await rows.locator('.bd-face svg').first().evaluate(el => el.outerHTML) === vectors[0])
+  if (standalone) {
+    const seen = new Set()
+    const counts = new Map()
+    for (let n = 1; n <= 62; n++) {
+      await desk.getByText(n + ' / 62', {exact:true}).waitFor()
+      const items = await rows.evaluateAll(buttons => buttons.map(b => [
+        b.querySelector('small').innerText,
+        b.querySelector('.bd-face svg')?.outerHTML,
+        b.querySelector('.bd-face img')?.getAttribute('src'),
+      ]))
+      assert.equal(items.length, n === 62 ? 7 : 25)
+      for (const [id, icon, src] of items) {
+        assert.ok(!seen.has(id))
+        seen.add(id)
+        if (codes.has(id)) assert.ok(src && src === faces[id])
+        else {
+          assert.ok(icon && !src)
+          counts.set(icon, (counts.get(icon) ?? 0) + 1)
+        }
+      }
+      if (n < 62) await click('下一页')
+    }
+    assert.equal(seen.size, 1532)
+    assert.deepEqual([...counts.values()].sort(), [627, 899])
+    console.log('PASS all 62 pages, 1532 distinct codes, 6 matched photos and 1526 shared icons')
+    await click('首页')
+    await desk.getByText('1 / 62', {exact:true}).waitFor()
+  }
   await desk.locator('aside button').filter({ hasText: '集团本部' }).click()
   await desk.locator('aside section button').filter({ hasText: '交易部' }).first().click()
   await rows.locator('svg').nth(13).waitFor()
@@ -115,6 +143,6 @@ export async function checkFaces({ page, desk, capture, standalone = false }) {
   const face = desk.locator('.px-id .bd-face')
   await face.locator('img').evaluate(el => { el.src = 'data:image/jpeg;base64,QQ==' })
   await face.locator('img').waitFor({ state: 'detached' })
-  assert.ok((await face.innerText()) === current.slice(0, 1))
-  console.log('PASS 6 distinct portraits across directory, profile and organization, classic board, return and broken image')
+  assert.ok(vectors.includes(await face.locator('svg').evaluate(el => el.outerHTML)))
+  console.log('PASS 6 portraits and two shared icons, directory, profile, organization, classic board, return and broken photo')
 }

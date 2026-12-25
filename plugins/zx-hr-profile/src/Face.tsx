@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Illustration } from './Illustration'
 import { staffKey } from './staff-styles'
-declare const __HR_STYLES__: Record<number, number>
+declare const __HR_STYLES__: Record<number, 0 | 1>
 const styles = typeof __HR_STYLES__ === 'undefined' ? {} : __HR_STYLES__
 declare const __HR_DEMO_FACES__: Record<string, string>
 const faces = typeof __HR_DEMO_FACES__ === 'undefined' ? {} : __HR_DEMO_FACES__
@@ -16,7 +16,7 @@ export function Face({ code, name, photo }: { code: unknown; name: string; photo
     <span className="bd-face">
       {src && src !== bad ? (
         <img alt="" src={src} onError={() => fail(src)} />
-      ) : (src === undefined && index !== undefined) ? (
+      ) : index !== undefined ? (
         <Illustration index={index} />
       ) : (
         name.slice(0, 1)

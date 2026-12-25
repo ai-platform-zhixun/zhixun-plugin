@@ -51,13 +51,13 @@ export async function prepareFaces(folder, output) {
   const rows = JSON.parse(input)
   assert.ok(Array.isArray(rows) && rows.length === 1532, 'Expected the verified demo cohort')
   const styles = staffStyles(rows, faces)
-  assert.equal(Object.keys(styles).length, 1526)
+  assert.equal(Object.keys(styles).length, 1532)
   const pkg = JSON.parse(await readFile('package.json', 'utf8'))
   const parent = resolve(output, 'plugins')
   await mkdir(parent, { recursive: true })
   const target = join(parent, pkg.name)
   await mkdir(target)
-  pkg.version += '-portraits.3'
+  pkg.version += '-portraits.4'
   await writeFile(join(target, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   for (const part of pkg.files.filter(f => f !== 'dist')) await cp(part, join(target, part), { recursive: true })
   await mkdir(join(target, 'release'))
