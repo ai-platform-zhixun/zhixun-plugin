@@ -11,3 +11,7 @@ H089、H091 · 沿用 Windows 本机固定只读身份、现有版本和范围�
 ## 复验
 
 Node 24.22.2。npm.cmd run typecheck、npm.cmd run pack:release、node --test tests/overview-entry.test.mjs tests/loading.test.mjs 通过。桌面验收与版本状态见桌面仓 docs/zhixun-alignment/portrait-035.zh.md。独立候选不等同于生产发布。
+
+## 加载回归
+
+独立 Windows Electron 运行 scripts/portrait-electron.mjs，HR_LAYOUT=entry-cold 时立即打开，entry-warm 等首次集团汇总完成后再进入，entry-wait 为请求注入 2100 毫秒延时检查两种主题的标识、居中、返回与重入。三者分别断言只有一次集团读取。loading 核对名册。上述测试使用隔离用户目录，不能把延时用例算作性能数据。成品以 HR_LAYOUT=entry 运行 scripts/desktop-test.mjs，记录真实点击到概览指标可见的时间，并检查无重复读取、返回工作台和主会话。新版本更换组件时保持入口与数据范围断言。

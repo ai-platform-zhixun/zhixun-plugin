@@ -43,7 +43,10 @@ try {
  window.__ModuleLoader__={load({factory}){
  const plugin=factory(k=>({'react':React,'react/jsx-runtime':jsx})[k])
  plugin.apply({effect:f=>f(),get:()=>undefined,on:()=>()=>{},slots:{inject:(name,f)=>f(),register:(o,C)=>{
- if(o.name==='main'){const root=document.createElement('div');root.style.height='100%';document.body.append(root);createRoot(root).render(React.createElement(C))}
+ if(o.name==='main'){
+   window.openPortrait=()=>{const root=document.createElement('div');root.style.height='100%';document.body.append(root);createRoot(root).render(React.createElement(C))}
+   if(!window.deferEntry)window.openPortrait()
+ }
  return ()=>{}
  }},layout:{selectPanel:()=>{}}})
  }}
@@ -64,6 +67,7 @@ try {
    return new Response(stream,{headers:{'content-type':opt.headers.Accept}})
  }
  const data=await window.readProfile(opt.body)
+ if(JSON.parse(opt.body).path?.length===0)window.groupReady=data.status
  return new Response(data.text,{status:data.status})
  }
  `,
@@ -95,6 +99,8 @@ try {
   page.on('pageerror', (e) => console.error(e.message.slice(0, 220)))
   await page.waitForLoadState()
   await page.exposeFunction('readProfile', async (body) => {
+    if (process.env.HR_LAYOUT === 'entry-wait' && JSON.parse(body).path?.length === 0)
+      await new Promise(resolve => setTimeout(resolve, 2100))
     if (process.env.HR_LAYOUT === 'loading' && JSON.parse(body).op === 'directory')
       await new Promise((resolve) => setTimeout(resolve, 1400))
     const r = await api.fetch(
@@ -130,8 +136,23 @@ try {
       streams.delete(id)
     }
   })
+  const entryMode = ['entry-warm', 'entry-wait', 'entry-cold'].includes(process.env.HR_LAYOUT)
+  if (entryMode) {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
+    await page.evaluate(() => { window.deferEntry = true })
+  }
   await page.addScriptTag({ content: outputFiles[0].text })
   await page.addScriptTag({ content: await readFile(resolve('dist/client.js'), 'utf8') })
+  if (entryMode) {
+    const start = performance.now()
+    if (process.env.HR_LAYOUT === 'entry-warm') {
+      await page.waitForFunction(() => window.groupReady, undefined, {timeout: 40000})
+      assert.equal(await page.evaluate(() => window.groupReady), 200)
+      assert.deepEqual(await page.evaluate(() => window.profileReads.map(x=>JSON.parse(x))), [{ path: [], tags: [] }])
+      console.log('PASS group only before mount, preparation ms', Math.round(performance.now()-start))
+    }
+    await page.evaluate(() => window.openPortrait())
+  }
   const desk = page.locator('.hr-container:visible')
   const btn = (name) => desk.getByRole('button', { name, exact: true })
   const click = async (name) => btn(name).click()
@@ -180,7 +201,37 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (process.env.HR_LAYOUT === 'loading') {
+  if (entryMode) {
+    page.setDefaultTimeout(40000)
+    const open = async () => page.getByRole('button', { name:'组织画像', exact:true }).click()
+    const start = performance.now()
+    await open()
+    const pending = page.locator('.hr-loading-page:visible .hr-loading')
+    if (process.env.HR_LAYOUT === 'entry-wait') {
+      await pending.waitFor()
+      assert.equal(await pending.innerText(), '智能生成中……')
+      assert.ok(await pending.locator('img').evaluate(img => img.naturalWidth > 0))
+      for (const label of ['浅色','深色']) {
+        await page.evaluate(b=>document.body.toggleAttribute('data-ds-dark-theme',b),label==='深色')
+        await page.waitForTimeout(340)
+        const box = await pending.boundingBox()
+        assert.ok(box && Math.abs(box.x+box.width/2-683)<5 && Math.abs(box.y+box.height/2-384)<5)
+        if(out) await page.screenshot({path:join(out,'画像等待-'+label+'.png')})
+      }
+      await click('返回首页')
+      await open()
+    }
+    await desk.locator('.px-kpis').waitFor()
+    console.log('PASS click to group ms', Math.round(performance.now()-start))
+    assert.equal(await pending.count(), 0)
+    await click('返回首页')
+    const second = performance.now()
+    await open()
+    await desk.locator('.px-kpis').waitFor()
+    console.log('PASS re-entry ms', Math.round(performance.now()-second))
+    assert.equal(await page.evaluate(() => window.profileReads.filter(x=>x.startsWith('{') && JSON.parse(x).path?.length===0).length), 1)
+    console.log('PASS single group request')
+  } else if (process.env.HR_LAYOUT === 'loading') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     page.setDefaultTimeout(32000)
     const count = () => page.evaluate(() => window.profileReads.filter(x => x === 'directory').length)

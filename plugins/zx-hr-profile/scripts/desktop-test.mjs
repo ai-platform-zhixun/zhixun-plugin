@@ -152,6 +152,17 @@ try {
     console.log('Desktop fonts', ...sizes)
     assert.deepEqual(sizes, ['13px', '13px', '11px', '13px'])
   }
+  let groupReads = 0
+  if (process.env.HR_LAYOUT === 'entry') {
+    page.setDefaultTimeout(40000)
+    page.on('request', req => {
+      if (!req.url().endsWith('api/zx-hr-profile/v1') || req.method() !== 'POST') return
+      const body = req.postDataJSON()
+      if (body.path?.length === 0 && !body.op) groupReads++
+    })
+    console.log('Desktop pre-open HR responses', await page.evaluate(() =>
+      performance.getEntriesByType('resource').filter(r => r.name.endsWith('api/zx-hr-profile/v1')).length))
+  }
   const drawer = page.locator('.dsh-wt_publishedDrawer')
   const entry = drawer.getByRole('button', { name: /人力画像工作台|People Insights/ })
   const toggle = drawer.locator('.dsh-wt_publishedToggle[aria-expanded="false"]')
@@ -183,7 +194,33 @@ try {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
-  if (process.env.HR_LAYOUT === 'directory') {
+  if (process.env.HR_LAYOUT === 'entry') {
+    const first = performance.now()
+    await click('组织画像')
+    const kpis = desk.locator('.px-kpis')
+    const waiting = desk.locator('.hr-loading-page')
+    const state = await waiting.evaluateAll(([el]) => el && {
+      logo: !!el.querySelector('.hr-loading img'),
+      text: el.querySelector('.hr-loading')?.textContent,
+    })
+    if (state) {
+      assert.ok(state.logo)
+      assert.equal(state.text, '智能生成中……')
+      console.log('PASS integrated branded loading')
+    }
+    await kpis.waitFor()
+    console.log('PASS desktop first group ms', Math.round(performance.now()-first))
+    assert.equal(await waiting.count(), 0)
+    await capture('Desktop-集团概览')
+    await click('返回首页')
+    const next = performance.now()
+    await click('组织画像')
+    await kpis.waitFor()
+    console.log('PASS desktop repeated group ms', Math.round(performance.now()-next))
+    assert.ok(groupReads <= 1)
+    assert.equal(await waiting.count(), 0)
+    await click('返回首页')
+  } else if (process.env.HR_LAYOUT === 'directory') {
     page.setDefaultTimeout(32000)
     const title = desk.locator('.vw-welcome-intro h1')
     await title.waitFor()
