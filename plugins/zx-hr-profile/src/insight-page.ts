@@ -262,6 +262,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
         )
       }
       show(r, [people])
+      if (h && peers) addOrganizationPosition(x, r, h, peers, topic)
       return r
     }
     const learning = x.facts?.learning?.[0]
@@ -1122,7 +1123,7 @@ function addOrganizationPosition(
     const cards = r.cards.filter((item) => item !== h.ratio)
     show(r, [h.ratio, ...cards])
   }
-  if (topic !== '全景' && topic !== '工作投入' && topic !== '近期变化') return
+  if (!['全景', '工作投入', '近期变化', '组织结构', '接续与备份'].includes(topic)) return
 
   const work = {
     ...h.ratio,
@@ -1203,6 +1204,18 @@ function addOrganizationPosition(
     ],
     1,
   )
+  if (topic === '组织结构') {
+    r.lines.push(educational, age)
+    show(r, [r.cards[0], structureBasis])
+    r.changes.push(finding(structureBasis, '学历与年龄的集团内位置', educational + age))
+    return
+  }
+  if (topic === '接续与备份') {
+    r.lines.unshift(rotation)
+    show(r, [rotationBasis, ...r.cards])
+    r.changes.push(finding(rotationBasis, '实际轮岗与集团计划对照', rotation))
+    return
+  }
   r.changes = [
     finding(work, '组织运行与内部位置', position),
     ...r.changes.filter((item) => !item.title.includes('单位之间的饱和度')),
