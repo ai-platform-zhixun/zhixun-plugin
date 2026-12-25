@@ -145,4 +145,8 @@ export async function checkFaces({ page, desk, capture, standalone = false }) {
   await face.locator('img').waitFor({ state: 'detached' })
   assert.ok(vectors.includes(await face.locator('svg').evaluate(el => el.outerHTML)))
   console.log('PASS 6 portraits and two shared icons, directory, profile, organization, classic board, return and broken photo')
+  if (!standalone) {
+    await desk.locator('.hr-back:visible').first().click()
+    await click('返回首页')
+  }
 }
