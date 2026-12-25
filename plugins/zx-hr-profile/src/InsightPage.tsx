@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
 import { I } from './Charts'
+import { Loading } from './Loading'
+import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
 import { PortraitConversation } from './PortraitConversation'
 import { canComplete, insightQuestions, insightReport, insightTopics, type Indicator } from './insight-page'
 
@@ -20,7 +22,85 @@ type Props = {
   goto: (i: number) => void
   enter: (path: number[]) => void
 }
-type Turn = { question: string; reply: string; topic: string; stopped?: boolean }
+type View = { topic: string; question?: string }
+type Job = { id: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean }
+type Turn = { view: View; question: string; reply: string; stopped?: boolean }
+
+function chartTopic(item: Indicator, person: boolean) {
+  if (/工时|饱和|投入/.test(item.title)) return '工作投入'
+  if (/出差|差旅/.test(item.title)) return person ? '工作投入' : '出差与调配'
+  if (/轮岗|退休/.test(item.title)) return person ? '岗位经历' : '接续与备份'
+  if (/分布|结构/.test(item.title)) return person ? undefined : '组织结构'
+  if (/考核|360/.test(item.title)) return person ? '考核与 360' : undefined
+  if (/岗位|现岗/.test(item.title)) return person ? '岗位经历' : undefined
+  if (/培训|课程/.test(item.title)) return '能力培养'
+}
+
+function QuestionChart({
+  plot,
+  drill,
+  showReading,
+}: {
+  plot: InsightPlot
+  drill: (path: number[]) => void
+  showReading: boolean
+}) {
+  const max = Math.max(1, plot.benchmark?.value ?? 0, ...plot.rows.flatMap((row) => [row.value, row.comparison ?? 0]))
+  const width = (n: number) => (100 * n) / max + '%'
+  const display = (n: number) =>
+    n.toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + (plot.unit === '%' ? '%' : ' ' + plot.unit)
+  return (
+    <section className="ix-question-chart" aria-label="问题生成图表">
+      <header>
+        <div>
+          <h4>{plot.title}</h4>
+          <p>{plot.period}</p>
+        </div>
+        {plot.benchmark && (
+          <span className="ix-benchmark">
+            {plot.benchmark.label} {display(plot.benchmark.value)}
+          </span>
+        )}
+      </header>
+      {plot.comparisonLabel && plot.rows.some((row) => row.comparison != null) && (
+        <p className="ix-key">
+          <span>本人</span>
+          <span>{plot.comparisonLabel}</span>
+        </p>
+      )}
+      <ul className="ix-bar-list">
+        {plot.rows.map((row, index) => (
+          <li key={index}>
+            <div className="ix-bar-name">
+              <strong>{row.label}</strong>
+              {row.detail && <small>{row.detail}</small>}
+            </div>
+            <div className="ix-bar-track" aria-hidden="true">
+              <i style={{ width: width(row.value) }} />
+              {row.comparison != null && <i className="ix-bar-baseline" style={{ width: width(row.comparison) }} />}
+              {plot.benchmark && <em style={{ left: width(plot.benchmark.value) }} />}
+            </div>
+            <div className="ix-bar-value">
+              <strong>{display(row.value)}</strong>
+              {row.comparison != null && <small>{display(row.comparison)}</small>}
+            </div>
+            {row.path && (
+              <button className="ix-text-button" aria-label={'下钻生成 ' + row.label} onClick={() => drill(row.path!)}>
+                下钻生成 <I k="right" s={12} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {showReading && (
+        <p className="ix-chart-reading">
+          <I k="report" s={16} />
+          <span>{plot.note}</span>
+        </p>
+      )}
+    </section>
+  )
+}
 
 function Trend({ values }: { values: number[] }) {
   const min = Math.min(...values),
@@ -130,11 +210,13 @@ function Evidence({
   scope,
   close,
   goto,
+  drill,
 }: {
   item: Indicator
   scope: string
   close: () => void
   goto: (n: number) => void
+  drill?: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -167,6 +249,7 @@ function Evidence({
         </div>
         <footer>
           <button onClick={close}>返回洞察</button>
+          {drill && <button onClick={drill}>下钻生成</button>}
           <button className="ix-primary" onClick={() => goto(item.tab)}>
             查看维度明细 <I k="right" />
           </button>
@@ -246,20 +329,30 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const person = !!x.person
   const full = canComplete(x)
   const topics = insightTopics(person)
-  const topic = topics.includes(insight.topic) ? insight.topic : '全景'
+  const setTopic = insight.setTopic
+  const initialTopic = topics.includes(insight.topic) ? insight.topic : '全景'
+  const [current, present] = useState<{ view: View; generation: number }>()
+  const [pending, schedule] = useState<Job | undefined>(() => ({
+    id: 1,
+    target: { topic: initialTopic },
+    reason: 'entry',
+    discuss: false,
+  }))
   const [item, open] = useState<Indicator>()
   const [panel, toggle] = useState(false)
   const [draft, edit] = useState('')
   const [past, save] = useState<Turn[]>([])
-  const [progress, update] = useState<Turn>()
-  const [stack, history] = useState<string[]>([])
+  const [stack, history] = useState<View[]>([])
   const [expanded, expand] = useState(false)
-  const [start, origin] = useState(topic)
-  const [preparing, prepare] = useState(true)
+  const id = useRef(1)
   const timer = useRef<number>()
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
+  const topic = current?.view.topic ?? initialTopic
   const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
+  const question = current?.view.question
+  const plot = useMemo(() => generateInsightPlot(x, name, topic, full, question), [x, name, topic, full, question])
+  const summary = question && plot ? [plot.note] : r.lines
   const suggested = person
     ? ['近期变化', '工作投入', '考核与 360', '重点工作', '岗位经历', '能力培养']
     : ['工作投入', '出差与调配', '近期变化', '组织结构', '接续与备份', '编制与缺口', '重点工作', '能力培养']
@@ -270,89 +363,141 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
     }
     return insightQuestions[t]
   }
+  const compareQuestion = person ? '我的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
   const showStructure = !person && (topic === '全景' || topic === '组织结构')
   const charts = showStructure ? r.charts.filter((chart) => !/分布|部门结构/.test(chart.title)).slice(0, 2) : r.charts
-  const asked = stack.length ? past.filter((t) => !t.stopped && t.topic === topic).at(-1) : undefined
   const scroll = () => top.current?.closest('.hr-content')?.scrollTo(0, 0)
+
   useEffect(() => {
-    const initial = window.setTimeout(() => prepare(false), 800)
-    return () => {
-      window.clearTimeout(initial)
-      window.clearInterval(timer.current)
-    }
-  }, [])
+    if (!pending) return
+    timer.current = window.setTimeout(() => {
+      if (id.current !== pending.id) return
+      const { target, previous, reason, discuss } = pending
+      if (
+        previous &&
+        reason !== 'entry' &&
+        reason !== 'regenerate' &&
+        (previous.topic !== target.topic || previous.question !== target.question)
+      ) {
+        history((list) => [...list.slice(-19), previous])
+      }
+      if (discuss && target.question) {
+        const result = insightReport(x, target.topic, full)
+        const figure = generateInsightPlot(x, name, target.topic, full, target.question)
+        const answer =
+          figure?.note ??
+          [result.lines[0], result.lines[1], result.watch[0]?.text]
+            .filter((line, index, list) => !!line && list.indexOf(line) === index)
+            .join('\n')
+        save((list) => [
+          ...list.slice(-19),
+          { view: target, question: target.question!, reply: answer || result.notice },
+        ])
+      }
+      present({ view: target, generation: pending.id })
+      setTopic(target.topic)
+      schedule(undefined)
+    }, generationDelay[pending.reason])
+    return () => window.clearTimeout(timer.current)
+  }, [pending, x, full, name, setTopic])
+
   useEffect(() => {
     const el = log.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [progress, past, panel])
-  function clear() {
-    window.clearInterval(timer.current)
-    update(undefined)
-    save([])
-    history([])
-    edit('')
+  }, [pending, past, panel])
+
+  function run(target: View, reason: GenerationReason, discuss = false) {
+    if (pending) return
+    schedule({ id: ++id.current, target, previous: current?.view, reason, discuss })
+    if (discuss) {
+      edit('')
+      toggle(true)
+    }
     open(undefined)
-    toggle(false)
-  }
-  function choose(t: string) {
-    clear()
-    origin(t)
-    insight.setTopic(t)
     scroll()
   }
+
   function stop() {
-    window.clearInterval(timer.current)
-    if (progress) save((list) => [...list, { ...progress, stopped: true }])
-    update(undefined)
+    if (!pending || pending.reason === 'entry') return
+    window.clearTimeout(timer.current)
+    ++id.current
+    if (pending.discuss && pending.target.question) {
+      const target = pending.target
+      save((list) => [...list.slice(-19), { view: target, question: target.question!, reply: '', stopped: true }])
+    }
+    schedule(undefined)
   }
+
+  function restore(view: View) {
+    window.clearTimeout(timer.current)
+    schedule(undefined)
+    present({ view, generation: ++id.current })
+    setTopic(view.topic)
+    open(undefined)
+    scroll()
+  }
+
+  function home() {
+    history([])
+    save([])
+    edit('')
+    toggle(false)
+    restore({ topic: '全景' })
+  }
+
+  function drillScope(path: number[], focus = '全景') {
+    if (pending || path.join() === x.path.join()) return
+    setTopic(focus)
+    enter(path)
+  }
+
+  function drill(item: Indicator) {
+    const destination = chartTopic(item, person)
+    if (destination) run({ topic: destination, question: '下钻分析' + item.title }, 'drill', panel)
+  }
+
   function ask(value: string) {
     const question = value.trim()
-    if (!question || preparing) return
-    stop()
-    toggle(true)
-    scroll()
-    edit('')
-    const preset = topics.find((t) => questionFor(t) === question)
-    const dest = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
-    if (!dest || /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)) {
+    if (!question || pending) return
+    const preset = question === compareQuestion ? '工作投入' : topics.find((t) => questionFor(t) === question)
+    const destination = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
+    if (!destination || /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)) {
+      edit('')
+      toggle(true)
       save((list) => [
-        ...list,
-        { question, topic: '', reply: '本页仅演示当前对象的固定问题。请点选下方问题，或切换关注主题。' },
+        ...list.slice(-19),
+        {
+          question,
+          reply: '这个问题暂未配置演示。可以选下面的问题生成洞察。',
+          view: { topic },
+        },
       ])
       return
     }
-    const next = insightReport(x, dest, full)
-    const answer = [next.notice, ...next.lines, next.watch[0]?.text].filter(Boolean).join('\n')
-    let at = 0
-    update({ question, topic: dest, reply: '' })
-    timer.current = window.setInterval(() => {
-      at += 5
-      if (at < answer.length) {
-        update({ question, topic: dest, reply: answer.slice(0, at) })
-        return
-      }
-      window.clearInterval(timer.current)
-      update(undefined)
-      save((list) => [...list.slice(-19), { question, topic: dest, reply: answer }])
-      history((list) => [...list.slice(-19), topic])
-      insight.setTopic(dest)
-      open(undefined)
-    }, 52)
+    run({ topic: destination, question }, 'question', true)
   }
-  const turns = progress ? [...past, progress] : past
+
+  const visibleQuestions = [
+    ...(x.path.length === 0 && question !== compareQuestion ? [compareQuestion] : []),
+    ...suggested.filter((t) => t !== topic).map(questionFor),
+  ]
   const prompts = (
     <div className="ix-prompts" aria-label="推荐问题">
-      {suggested
-        .filter((t) => t !== topic)
-        .map((t) => (
-          <button key={t} onClick={() => ask(questionFor(t))}>
-            {questionFor(t)} <I k="right" s={12} />
-          </button>
-        ))}
+      {visibleQuestions.map((question) => (
+        <button key={question} disabled={!!pending} onClick={() => ask(question)}>
+          {question} <I k="right" s={12} />
+        </button>
+      ))}
     </div>
   )
   return (
-    <div className="ix" ref={top} data-topic={topic}>
+    <div
+      className="ix"
+      ref={top}
+      data-topic={topic}
+      data-generating={pending?.reason}
+      data-generation={current?.generation}
+    >
       {panel && (
         <aside className="hr-rail ai-panel ix-chat">
           <header>
@@ -370,26 +515,35 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
             draft={draft}
             edit={edit}
             placeholder="输入当前画像的问题"
-            busy={!!progress}
+            busy={!!pending}
             submit={() => ask(draft)}
             cancel={stop}
-            tools={<span>固定问答</span>}
+            tools={<span>洞察画布</span>}
           >
             <div className="hr-transcript">
               <div className="hr-chat" ref={log} role="log">
                 <div className="hr-messages">
-                  {turns.map((v, j) => (
+                  {past.map((v, j) => (
                     <div key={j} className="hw-chat">
                       <p>{v.question}</p>
                       <b>智询</b>
-                      <p>{v.reply || (!v.stopped ? '正在核对当前范围' : '')}</p>
+                      {v.reply && <p>{v.reply}</p>}
                       {v.stopped && (
                         <small>
-                          已停止 <button onClick={() => ask(v.question)}>重试</button>
+                          已停止{' '}
+                          <button disabled={!!pending} onClick={() => run(v.view, 'question', true)}>
+                            重试
+                          </button>
                         </small>
                       )}
                     </div>
                   ))}
+                  {pending?.discuss && pending.target.question && (
+                    <div className="hw-chat">
+                      <p>{pending.target.question}</p>
+                      <Loading inline announce={false} />
+                    </div>
+                  )}
                   {prompts}
                 </div>
               </div>
@@ -414,174 +568,208 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
               {r.notice && <p>{r.notice}</p>}
             </div>
           </details>
+          {current && (
+            <button
+              className="ix-regenerate"
+              disabled={!!pending}
+              onClick={() => run(current.view, 'regenerate', panel && !!current.view.question)}
+            >
+              <I k="restore" s={15} /> 重新生成
+            </button>
+          )}
           {topic !== '全景' && (
-            <button onClick={() => choose('全景')}>
+            <button onClick={home}>
               <I k="back" />
               返回全景
             </button>
           )}
         </div>
-        {(progress || stack.length > 0) && (
-          <div className="ix-state" role="status">
+        {((pending && pending.reason !== 'entry') || stack.length > 0 || current?.view.question) && (
+          <div className="ix-state">
             <span>
-              {progress ? '上一步结果，正在更新 · ' + progress.question : '正在看 · ' + (asked?.question ?? topic)}
+              {pending ? (pending.target.question ?? pending.target.topic) : (current?.view.question ?? topic)}
             </span>
-            {progress ? (
+            {pending ? (
               <button onClick={stop}>停止</button>
             ) : (
-              <button
-                onClick={() => {
-                  history(stack.slice(0, -1))
-                  insight.setTopic(stack.at(-1)!)
-                }}
-              >
-                上一步
-              </button>
+              stack.length > 0 && (
+                <button
+                  onClick={() => {
+                    const previous = stack.at(-1)
+                    if (previous) restore(previous)
+                    history(stack.slice(0, -1))
+                  }}
+                >
+                  上一步
+                </button>
+              )
             )}
-            <button onClick={() => choose(start)}>回到本期洞察</button>
+            <button onClick={home}>回到本期洞察</button>
           </div>
         )}
-        {preparing ? (
-          <div className="ix-canvas ix-generating" role="status">
-            <span className="ix-loader" aria-hidden="true" />
-            <strong>智询正在生成洞察</strong>
-            <p>正在整理{name}的画像记录和本期变化</p>
+        {pending ? (
+          <div className="ix-canvas ix-generating">
+            <Loading />
           </div>
         ) : (
-          <div className="ix-result" aria-busy={!!progress} key={topic + full}>
-            <article className="ix-canvas" aria-label="智询洞察画布">
-              <section className="ix-summary">
-                <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
-                <ol>
-                  {r.lines.map((line, i) => (
-                    <li key={i}>
-                      <em>{i + 1}</em>
-                      <span>
-                        {line
-                          .split(/(\d[\d,.]*%?(?: 万)? ?(?:人|个|小时|分钟|个月|项|次|分|学时)|\d+\.\d+%)/g)
-                          .map((part, k) => (k % 2 ? <b key={k}>{part}</b> : part))}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                {r.notice && (
-                  <p className="ix-notice">
-                    <I k="report" s={16} />
-                    {r.notice}
-                  </p>
-                )}
-              </section>
-              <div className="ix-finds">
-                {[
-                  { name: '优势', icon: 'trend', items: r.pros },
-                  { name: '变化', icon: 'restore', items: r.changes },
-                  { name: '需关注', icon: 'pin', items: r.watch },
-                ].map((col, idx) => (
-                  <section key={col.name} data-watch={idx === 2} data-change={idx === 1}>
-                    <header>
-                      <h3>
-                        <I k={col.icon} s={18} />
-                        {col.name}
-                      </h3>
-                    </header>
-                    {!col.items.length && <p className="ix-empty">当前范围暂无足够的可核对记录。</p>}
-                    {col.items.map((m, j) => (
-                      <div key={j}>
-                        <b>{m.title}</b>
-                        <button onClick={() => open(m.basis)}>查看依据</button>
-                        <p>{m.text}</p>
-                      </div>
+          current && (
+            <div className="ix-result" key={current.generation}>
+              <article className="ix-canvas" aria-label="智询洞察画布">
+                <section className="ix-summary">
+                  <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
+                  <ol>
+                    {summary.map((line, i) => (
+                      <li key={i}>
+                        <em>{i + 1}</em>
+                        <span>
+                          {line
+                            .split(/(\d[\d,.]*%?(?: 万)? ?(?:人|个|小时|分钟|个月|项|次|分|学时)|\d+\.\d+%)/g)
+                            .map((part, k) => (k % 2 ? <b key={k}>{part}</b> : part))}
+                        </span>
+                      </li>
                     ))}
-                  </section>
-                ))}
-              </div>
-            </article>
-            {!panel && (
-              <section className="ix-follow">
-                <h3>继续追问</h3>
-                {prompts}
-              </section>
-            )}
-            {r.cards.length > 0 && (
-              <>
-                <h3 className="ix-section-title">重点关注</h3>
-                <div className="ix-grid" style={{ '--ix-count': r.cards.length } as CSSProperties}>
-                  {r.cards.map((c) => (
-                    <button key={c.title} className="ix-kpi" onClick={() => open(c)}>
-                      <span>
-                        {c.title} <I k="right" s={13} />
-                      </span>
-                      <strong data-long={c.value.length > 8}>
-                        {c.value}
-                        <small>{c.unit}</small>
-                      </strong>
-                      <small>{c.caption}</small>
-                      <Glyph item={c} />
+                  </ol>
+                  {r.notice && (
+                    <p className="ix-notice">
+                      <I k="report" s={16} />
+                      {r.notice}
+                    </p>
+                  )}
+                </section>
+                {plot && (
+                  <QuestionChart plot={plot} showReading={!question} drill={(path) => drillScope(path, '工作投入')} />
+                )}
+                <div className="ix-finds">
+                  {[
+                    { name: '优势', icon: 'trend', items: r.pros },
+                    { name: '变化', icon: 'restore', items: r.changes },
+                    { name: '需关注', icon: 'pin', items: r.watch },
+                  ].map((col, idx) => (
+                    <section key={col.name} data-watch={idx === 2} data-change={idx === 1}>
+                      <header>
+                        <h3>
+                          <I k={col.icon} s={18} />
+                          {col.name}
+                        </h3>
+                      </header>
+                      {!col.items.length && <p className="ix-empty">当前范围暂无足够的可核对记录。</p>}
+                      {col.items.map((m, j) => (
+                        <div key={j}>
+                          <b>{m.title}</b>
+                          <button onClick={() => open(m.basis)}>查看依据</button>
+                          <p>{m.text}</p>
+                        </div>
+                      ))}
+                    </section>
+                  ))}
+                </div>
+              </article>
+              {!panel && (
+                <section className="ix-follow">
+                  <h3>继续追问</h3>
+                  {prompts}
+                </section>
+              )}
+              {r.cards.length > 0 && (
+                <>
+                  <h3 className="ix-section-title">重点关注</h3>
+                  <div className="ix-grid" style={{ '--ix-count': r.cards.length } as CSSProperties}>
+                    {r.cards.map((c) => (
+                      <button key={c.title} className="ix-kpi" onClick={() => open(c)}>
+                        <span>
+                          {c.title} <I k="right" s={13} />
+                        </span>
+                        <strong data-long={c.value.length > 8}>
+                          {c.value}
+                          <small>{c.unit}</small>
+                        </strong>
+                        <small>{c.caption}</small>
+                        <Glyph item={c} />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {(showStructure || charts.length > 0) && (
+                <>
+                  <h3 className="ix-section-title">核心图表</h3>
+                  {showStructure && <Structure {...{ x, name, goto }} enter={drillScope} />}
+                  {charts.length > 0 && (
+                    <div className="ix-plots">
+                      {charts.map((c) => (
+                        <section key={c.title} className="ix-output">
+                          <Chart item={c} onOpen={() => open(c)} />
+                          {chartTopic(c, person) && (
+                            <button
+                              className="ix-text-button"
+                              aria-label={'下钻生成 ' + c.title}
+                              onClick={() => drill(c)}
+                            >
+                              <I k="spark" s={14} /> 下钻生成
+                            </button>
+                          )}
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+              {!person && !x.path.length && topic === '全景' && x.units.length > 0 && (
+                <section className="ix-units">
+                  <header>
+                    <h3>集团本部及各单位情况</h3>
+                    <button onClick={() => expand(!expanded)}>
+                      {expanded ? '收起明细' : '展开明细'}
+                      <I k="arrow" />
+                    </button>
+                  </header>
+                  <div>
+                    {(x.units as Peer[]).map((u, i) =>
+                      !u.label || !u.count || x.rollups?.some((v) => v.index === i) ? null : (
+                        <button key={i} onClick={() => drillScope([i])}>
+                          <b>{u.label}</b>
+                          <span>
+                            在册 {u.count} 人 {u.present != null && ' · 在岗 ' + u.present + ' 人'}
+                          </span>
+                          {expanded && <small>完整周人均 {u.hours == null ? '暂无记录' : u.hours + ' 小时'}</small>}
+                          <I k="right" />
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </section>
+              )}
+              <section className="ix-explore">
+                <h3>专题解读</h3>
+                <div className="ix-topics">
+                  {topics.map((t) => (
+                    <button key={t} aria-pressed={topic === t} onClick={() => run({ topic: t }, 'topic')}>
+                      {t}
                     </button>
                   ))}
                 </div>
-              </>
-            )}
-            {(showStructure || charts.length > 0) && (
-              <>
-                <h3 className="ix-section-title">核心图表</h3>
-                {showStructure && <Structure {...{ x, name, enter, goto }} />}
-                {charts.length > 0 && (
-                  <div className="ix-plots">
-                    {charts.map((c) => (
-                      <Chart key={c.title} item={c} onOpen={() => open(c)} />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-            {!person && !x.path.length && topic === '全景' && x.units.length > 0 && (
-              <section className="ix-units">
-                <header>
-                  <h3>集团本部及各单位情况</h3>
-                  <button onClick={() => expand(!expanded)}>
-                    {expanded ? '收起明细' : '展开明细'}
-                    <I k="arrow" />
-                  </button>
-                </header>
-                <div>
-                  {(x.units as Peer[]).map((u, i) =>
-                    !u.label || !u.count || x.rollups?.some((v) => v.index === i) ? null : (
-                      <button key={i} onClick={() => enter([i])}>
-                        <b>{u.label}</b>
-                        <span>
-                          在册 {u.count} 人 {u.present != null && ' · 在岗 ' + u.present + ' 人'}
-                        </span>
-                        {expanded && <small>完整周人均 {u.hours == null ? '暂无记录' : u.hours + ' 小时'}</small>}
-                        <I k="right" />
-                      </button>
-                    ),
-                  )}
-                </div>
               </section>
-            )}
-            <section className="ix-explore">
-              <h3>专题解读</h3>
-              <div className="ix-topics">
-                {topics.map((t) => (
-                  <button key={t} aria-pressed={topic === t} onClick={() => choose(t)}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </section>
-            <footer>
-              <button onClick={() => goto(0)}>
-                查看完整概览 <I k="right" />
-              </button>
-              <button onClick={() => goto(r.cards[0]?.tab ?? 1)}>
-                查看维度明细 <I k="right" />
-              </button>
-            </footer>
-          </div>
+              <footer>
+                <button onClick={() => goto(0)}>
+                  查看完整概览 <I k="right" />
+                </button>
+                <button onClick={() => goto(r.cards[0]?.tab ?? 1)}>
+                  查看维度明细 <I k="right" />
+                </button>
+              </footer>
+            </div>
+          )
         )}
       </div>
-      {item && <Evidence item={item} scope={name + ' · 截至 ' + x.date} close={() => open(undefined)} goto={goto} />}
+      {item && (
+        <Evidence
+          item={item}
+          scope={name + ' · 截至 ' + x.date}
+          close={() => open(undefined)}
+          goto={goto}
+          drill={chartTopic(item, person) ? () => drill(item) : undefined}
+        />
+      )}
     </div>
   )
 }

@@ -167,21 +167,140 @@
   & .ix-generating {
     display: grid;
     place-items: center;
-    align-content: center;
-    gap: 10px;
-    min-height: 230px;
-    color: var(--ix-violet);
+    min-height: 280px;
   }
-  & .ix-generating p {
+  & button.ix-regenerate {
+    padding: 5px 10px;
+    border: 1px solid var(--tintBorder);
+    background: var(--surface);
+    color: var(--blueText);
+    white-space: nowrap;
+  }
+  & button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  & button.ix-text-button {
+    color: var(--blueText);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  & .ix-output {
+    min-width: 0;
+  }
+  & .ix-output .ix-chart {
+    width: 100%;
+  }
+  & .ix-output > .ix-text-button {
+    margin: 6px 0 1px 8px;
+  }
+  & .ix-question-chart {
+    padding: 15px 16px;
+    margin-top: 14px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+  }
+  & .ix-question-chart h4 {
+    font-size: 15px;
+    margin: 0 0 3px;
+  }
+  & .ix-question-chart header p {
+    font-size: 12px;
     color: var(--secondary);
   }
-  & .ix-loader {
-    width: 25px;
-    height: 25px;
-    border-radius: 100%;
-    border: 2px solid var(--grid);
-    border-top-color: var(--ix-violet);
-    animation: zx-hr-insight-spin 0.8s linear infinite;
+  & .ix-benchmark {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--tint);
+    color: var(--blueText);
+    font-size: 12px;
+  }
+  & .ix-bar-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  & .ix-bar-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(70px, 1.8fr) auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 0;
+    border-top: 1px solid var(--grid);
+  }
+  & :is(.ix-bar-name, .ix-bar-value) {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  & .ix-bar-value {
+    min-width: 60px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  & .ix-bar-track {
+    position: relative;
+    display: grid;
+    gap: 3px;
+    background: var(--raised);
+    border-radius: 4px;
+    padding: 3px 0;
+  }
+  & .ix-bar-track i {
+    height: 7px;
+    border-radius: 3px;
+    background: var(--blue);
+  }
+  & .ix-bar-track i.ix-bar-baseline {
+    background: var(--ix-violet);
+    opacity: 0.54;
+  }
+  & .ix-bar-track em {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--ix-violet);
+  }
+  & .ix-question-chart .ix-key {
+    display: flex;
+    gap: 13px;
+    margin-top: 8px;
+    color: var(--secondary);
+    font-size: 12px;
+  }
+  & .ix-key span::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 2px;
+    background: var(--blue);
+  }
+  & .ix-key span + span::before {
+    background: var(--ix-violet);
+    opacity: 0.54;
+  }
+  & .ix-question-chart .ix-chart-reading {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 9px 11px;
+    margin-top: 5px;
+    border-radius: 7px;
+    background: var(--tint);
+    color: var(--ink);
+    line-height: 1.65;
+    font-size: 13px;
+  }
+  & .ix-chart-reading svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--blueText);
   }
   & .ix-follow {
     padding: 14px 0 3px;
@@ -644,6 +763,15 @@
 @container insight (max-width:1000px) {
   .zx-hr .hr-container[data-wk] .ix .ix-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container insight (max-width: 590px) {
+  .zx-hr .hr-container[data-wk] .ix .ix-bar-list li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .zx-hr .hr-container[data-wk] .ix .ix-bar-track {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 }
 @container insight (max-width:520px) {
