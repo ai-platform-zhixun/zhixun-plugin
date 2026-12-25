@@ -90,9 +90,11 @@ function ChartView({
   actions,
   detail,
   headcount,
+  orgHome,
   tab,
 }: {
   tab: number
+  orgHome: boolean
   headcount: number
   card: Chart
   goto: (i: number) => void
@@ -118,7 +120,10 @@ function ChartView({
   const content = ranked.slice(0, kind === 'bar' ? 12 : card.rows.length)
   const counts: [string, number][] =
     series.length === 1 && series[0] === '人数' && content.every((r) => typeof r.人数 === 'number' && r.人数 >= 0)
-      ? content.map((r) => [show(r[label]), Number(r.人数)])
+      ? content.map((r) => [
+          orgHome && card.title.startsWith('党群结构') ? show(r[label]).replace(/（含预备）$/, '') : show(r[label]),
+          Number(r.人数),
+        ])
       : []
   const composition =
     counts.length > 0 && counts.length <= 6 && /党群结构|性别分布|学历构成|民族|当日人员状态/.test(card.title)
@@ -134,6 +139,7 @@ function ChartView({
       <CardHeader
         {...{ m, options, local }}
         title={card.title}
+        onTitle={orgHome && card.jump ? () => goto(card.jump!) : undefined}
         linked={actions.links.some((p) => p.ref === item.ref)}
         onLink={() => actions.toggle(item)}
         onMode={(mode) => {
@@ -188,7 +194,12 @@ function ChartView({
           ))}
         </div>
       ) : composition && (kind === 'ring' || kind === 'bar') ? (
-        <Composition rows={counts} total={headcount} select={(i) => pick(i === selected ? undefined : i)} />
+        <Composition
+          status={orgHome && card.title === '当日人员状态'}
+          rows={counts}
+          total={headcount}
+          select={(i) => pick(i === selected ? undefined : i)}
+        />
       ) : kind === 'bar' && counts.length > 0 && counts.length <= 7 ? (
         <Columns rows={counts} select={(i) => pick(i === selected ? undefined : i)} />
       ) : (
@@ -215,7 +226,7 @@ function ChartView({
         </>
       )}
       {row && !table && <small>{card.cols.map((k) => k + ' ' + show(row[k])).join('　')}</small>}
-      {card.jump && card.jump !== tab && (
+      {!orgHome && card.jump && card.jump !== tab && (
         <button className="ly-enter" onClick={() => goto(card.jump!)}>
           查看维度 <I k="right" s={13} />
         </button>
@@ -232,6 +243,8 @@ export type RegionExtras = {
   detail: ReactNode
 }
 type Props = {
+  orgTitle: string
+  chooseOrg: () => void
   x: Data
   scope: Scope
   tab: number
@@ -330,7 +343,9 @@ function Reading({
   const draftKey = readingKey(id, panel)
   return (
     <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
-      <div className="ly-cap"><span className="ly-ai">AI</span></div>
+      <div className="ly-cap">
+        <span className="ly-ai">AI</span>
+      </div>
       {result ? <ReadingBody result={result} /> : <BriefBody result={briefing} />}
       <div className="ly-actions">
         <button disabled={status === '正在解读'} onClick={() => void generate()}>
@@ -423,6 +438,8 @@ function Draft({ initial, change }: { initial: string; change: (v: string) => vo
   )
 }
 export function Layered({
+  orgTitle,
+  chooseOrg,
   x,
   scope,
   tab,
@@ -489,7 +506,8 @@ export function Layered({
     历次教育: 'school',
     历年考核等级: 'grades',
   }
-  const homeCharts = emp ? ['专业资格'] : ['年龄分布', '当日人员状态', '学历构成', '未来三年预计退休']
+  const orgHome = !!overview && !emp
+  const homeCharts = emp ? ['专业资格'] : ['未来三年预计退休']
   const cardsForSection = page.sections.map((g, i) => {
     const group = zones.filter((z) => position(kind, tab, z.ids[0], ready) === i)
     const cards = [...g.cards, ...additions(g.name, ready, hr)].flatMap((c, j) => {
@@ -516,6 +534,7 @@ export function Layered({
       ) : (
         <ChartView
           tab={tab}
+          orgHome={orgHome}
           headcount={x.count}
           key={item.ref}
           card={c}
@@ -592,10 +611,23 @@ export function Layered({
     </div>
   )
   return (
-    <div className="ly" data-dimension={title} data-mode={full ? '全面' : '精简'}>
+    <div className={orgHome ? 'ly org-home' : 'ly'} data-dimension={title} data-mode={full ? '全面' : '精简'}>
       <div className="ly-top">
-        <h2>智询分析画布</h2>
-        <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
+        {orgHome ? (
+          <>
+            <h2>组织概览</h2>
+            <span className="org-scope">{orgTitle}</span>
+            <button className="org-switch" onClick={chooseOrg}>
+              选择组织
+            </button>
+            <span className="org-date">{x.date}</span>
+          </>
+        ) : (
+          <>
+            <h2>智询分析画布</h2>
+            <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
+          </>
+        )}
         <button
           className="vp-ask"
           onClick={(e) =>

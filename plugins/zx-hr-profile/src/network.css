@@ -67,7 +67,7 @@
     min-width: 0;
   }
   & .org-units {
-    max-width: 920px;
+    max-width: 1120px;
     margin: 0 auto;
   }
   & .org-units > div,
@@ -120,6 +120,8 @@
     justify-content: center;
   }
   & .org-units > div button {
+    white-space: normal;
+    overflow-wrap: anywhere;
     border: 1px solid var(--grid);
     padding: 4px 6px;
     border-radius: 6px;

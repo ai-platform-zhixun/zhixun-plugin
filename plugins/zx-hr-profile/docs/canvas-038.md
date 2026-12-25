@@ -19,7 +19,19 @@ H089/H090 的原 generate 增加可选 panels。每个引用由维度、详略�
 
 在已有离线依赖和 037 连接器的开发机，Node 24.22.2 下运行 npm.cmd run typecheck、npm.cmd test、npm.cmd run pack:release。设置 HR_SAMPLE、HR_DEPT 为拟真样本及对应部门，用 node scripts/verify-panels.mjs 检查拒绝路径、单图、换图与新旧联合取证。设置 HR_CHECKOUT、HR_ELECTRON 后分别以 HR_LAYOUT=layer-person、layer-org、tree 执行 node scripts/portrait-electron.mjs，核对 22 页、同区卡片、组织树与比较。真实模型验证另用 HR_LIVE=1 和 --live，仅限授权拟真样本。桌面主台账见 portrait-037.zh.md。
 
-## 按智询分析画布截图补全程序
+## 当前组织概览样板
+
+K197 在 1274c4a 基础上调整组织概览，以下旧首屏顺序由本节替代。验收以原程序为准。按九维 HTML 顺序显示五项指标、分层解读、原组织架构、人员规模与构成、人才与工作投入。补充党群、性别、学历、公司工龄、现部门任职年限、登记支部，保留原工作日工时与测评、异动、退休、轮岗及部门工时比较。全面版保留后续明细。本次只评审这一个概览。
+
+Organization.tsx 在两个入口传递同一个 PortraitViews.Tree，沿用 useRoster、useSnapshots、enter 和 openEmployee。全体成员与正副职切换、查找分支及姓名下钻保持一致。长单位名沿用 short，悬停可核对全名。GroupBoard 复用 WeekHeat 和原计划卡，Layered 使用 CardHeader、Composition、Columns 和 BoardViz。标题箭头进维度，星标解读。近六个完整月排除未结束月份。固定快照按原路径读取，未增加刷新、合数、权限或其他工作台依赖。明细失败时保留精简内容并提供重试。
+
+Windows 独立插件验证使用 Node 24、npm run typecheck、npm test、node scripts/build.mjs 和 HR_LAYOUT=layer-org 的 node scripts/portrait-electron.mjs。设置 HR_SAMPLE_OVERVIEW=1 和 HR_EVIDENCE 可仅复验样板。检查精简 12 张图卡、全面 30 张、两视角、树成员切换、数字和图表可见。常规组织流程另验部门比较、窄窗和固定缓存。未替换综合预览，未发布。
+
+### 头像复用
+
+K198 与组织结构页共用 Face。按 [原有头像方案](portraits.md) 以同一固定名册和本机头像映射生成独立包，指定 HR_FACE_PACKAGE 后，inspect、layer-org、layer-person 和 faces 读取该包。普通构建仍不带映射。身份匹配沿用工号。头像和名册禁止提交。验收时在组织概览查找纪检办公室，核对六张不同图片成功解码，同时核对其他部门的成员图标，避免只验证组件存在。
+
+## 历史布局记录
 
 以用户给出的工作台截图为准，82fe52f 的独立 HTML 不作为交付入口，保留并行调试脚本。交付物为人力画像插件程序。首屏顺序固定为 GroupBoard 的六项指标、年龄柱图与工作日热力图，人员状态与学历构成，异动、退休、轮岗和差旅四张小卡。概览解读和扩展分析在三排之后，画布顶部保留查看解读、精简、全面、领导和人力入口。各维度复用 Visuals 中的 Columns、Composition，原有多序列图使用 BoardViz。图卡的智询按钮、修改、联动、明细和原组织下钻保留。区间顺序使用 intervalOrder。
 

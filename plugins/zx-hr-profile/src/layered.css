@@ -426,3 +426,261 @@
 .zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section span:empty {
   display: none;
 }
+
+.zx-hr .hr-container[data-wk] .hw-body .ly.org-home {
+  & .ly-top {
+    margin: 0 0 9px;
+    gap: 9px;
+  }
+  & .ly-top h2 {
+    font-size: 18px;
+  }
+  & .ly-top .org-scope {
+    margin: 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--grid);
+    color: var(--ink);
+    font-size: 13px;
+  }
+  & .ly-top .org-date {
+    margin-left: auto;
+    margin-right: 4px;
+  }
+  & .ly-top .org-switch {
+    border: 1px solid var(--grid);
+    background: var(--surface);
+    color: var(--blueText);
+    padding: 3px 7px;
+  }
+  & .ly-switch button[aria-pressed='true'] {
+    color: white;
+    background: #126bd4;
+  }
+  & .org-summary {
+    gap: 9px;
+  }
+  & .org-numbers.px-kpis {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 9px 0;
+    gap: 0;
+    background: linear-gradient(110deg, #095bb5, #0785d7);
+    border-radius: 8px;
+    min-height: 0;
+    box-shadow: 0 3px 8px #00599113;
+  }
+  & .org-numbers.px-kpis button {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0 15px;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    background: transparent;
+    color: white;
+    min-height: 0;
+  }
+  & .org-numbers.px-kpis button + button {
+    border-left: 1px solid #ffffff54;
+  }
+  & .org-numbers.px-kpis button:hover {
+    background: #ffffff14;
+  }
+  & .org-numbers.px-kpis button span {
+    font-size: 12px;
+    color: white;
+  }
+  & .org-numbers.px-kpis button b {
+    color: white;
+    font-size: 19px;
+    line-height: 1.15;
+  }
+  & .ly-reading {
+    margin: 0;
+    background: color-mix(in srgb, var(--blueText) 8%, var(--surface));
+    border: 0;
+    border-left: 3px solid var(--blueText);
+    padding: 10px 13px;
+    border-radius: 6px;
+  }
+  & .ly-reading .ly-cap {
+    float: right;
+    margin: 0;
+  }
+  & .ly-reading .hr-reading-body p {
+    margin: 3px 0;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  & .ly-reading .hr-reading-body p:first-child {
+    font-weight: 650;
+    font-size: 14px;
+  }
+  & .ly-reading .ly-actions {
+    margin-top: 5px;
+    gap: 12px;
+  }
+  & .ly-reading .ly-actions button {
+    font-size: 12px;
+  }
+  & .wk-region-head {
+    display: flex;
+    gap: 10px;
+    min-height: 21px;
+    align-items: center;
+    margin: 0;
+  }
+  & .wk-region-head h3 {
+    margin-right: auto;
+    font-size: 14px;
+    border-left: 3px solid #1686ed;
+    padding-left: 7px;
+    line-height: 1.05;
+  }
+  & .wk-region-head button {
+    border: 0;
+    background: transparent;
+    color: var(--blueText);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+  & .org-compare {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  & .ly-section {
+    margin: 0;
+  }
+  & .ly-section .wk-region {
+    gap: 6px;
+  }
+  & .ly-section .wk-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  & .ly-section .wk-grid > .ly-card:not([data-wide='true']) {
+    grid-column: auto;
+  }
+  & .ly-section .wk-grid > .ly-card:only-child {
+    grid-column: 1/-1;
+  }
+  & .ly-section .ly-card {
+    position: relative;
+    gap: 3px;
+  }
+  & .ly-card .bd-chart {
+    width: 100%;
+    min-width: 0;
+  }
+  & .ly-card .bd-plot {
+    position: relative;
+    width: 100%;
+    height: 155px;
+    min-height: 145px;
+  }
+  & .ly-card .bd-plot > div {
+    position: absolute !important;
+    inset: 0;
+  }
+  & .ly-card header > button:first-child:hover h3 {
+    color: var(--blueText);
+  }
+  & .ly-section .ly-card > header {
+    flex-wrap: nowrap;
+    position: relative;
+    min-height: 23px;
+  }
+  & .ly-section .ly-card > header .wk-controls {
+    position: absolute;
+    z-index: 4;
+    top: 100%;
+    right: 0;
+    max-width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 6px;
+    box-shadow: 0 3px 10px #15315a20;
+    padding: 2px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  & .ly-section .ly-card > header:is(:hover, :focus-within) .wk-controls {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  & .ly-section .ly-card > header > button.vp-ask {
+    margin-left: auto;
+  }
+  & .ly-section .ly-card > header > button:first-child {
+    min-width: 0;
+  }
+  & .ly-section .ly-card > header h3 {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  & .ly-section .ly-card > header .wk-controls:has([aria-expanded='true']) {
+    display: none;
+  }
+  & .ly-section .ly-card .vp-list strong {
+    max-width: none;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  & .ly-section .ly-card .vp-key span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & .ly-section .vp-composition {
+    min-height: 140px;
+  }
+  & .ly-section .vp-columns {
+    height: 150px;
+    min-height: 130px;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    min-height: 23px;
+    padding: 3px;
+    gap: 5px;
+  }
+  & .ly-section .ot-note {
+    background: color-mix(in srgb, var(--blueText) 6%, var(--surface));
+    border-left: 2px solid var(--blueText);
+    padding: 6px 10px;
+  }
+  & .org-extra {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 9px;
+  }
+  & .org-extra .vp-third {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container vp (max-width:890px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly.org-home .org-summary {
+    & .ly-section .wk-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .org-extra {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .org-numbers.px-kpis button {
+      padding: 1px 7px;
+    }
+    & .org-numbers.px-kpis button b {
+      font-size: 15px;
+    }
+  }
+}
+@container vp (max-width:580px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly.org-home .org-summary .ly-section .wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

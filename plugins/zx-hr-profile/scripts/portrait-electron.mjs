@@ -7,7 +7,10 @@ import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
-const dist = process.env.HR_LAYOUT === 'faces' ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
+// Inspect the same local build as the avatar regression without adding photos to ordinary packages.
+const facePreview = process.env.HR_LAYOUT === 'faces' ||
+  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person'].includes(process.env.HR_LAYOUT))
+const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))

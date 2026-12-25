@@ -129,9 +129,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
     show(learning.两者) +
     ' 人既有培训又有项目记录。' +
     (hr ? '可按培训日期选取后续任务样本。' : '参与经历不能证明已能独立承担任务。')
-  const continuity = hr
-    ? '可以按离岗时间先后安排接手人跟岗。'
-    : '可以优先安排即将离岗人员的工作交接。'
+  const continuity = hr ? '可以按离岗时间先后安排接手人跟岗。' : '可以优先安排即将离岗人员的工作交接。'
   const teamsNote = '按当前单位与部门组合统计，历史工时追溯当前人员。'
   const people = '在岗 ' + show(x.status.在岗) + ' 人，出差、休假和未打卡分别统计。抽调与当日状态可重叠。'
   const gradeTable = c('部门详情', teams, '部门 人数 正副职 在岗 平均年龄 硕博 十年以上 培训 项目 上年考核')
@@ -150,19 +148,30 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         note: people + (hr ? staffing : hour.insight),
         action: continuity,
         sections: [
+          s('人员规模与构成', structureNote + ' 每人只计一种当日状态，抽调另计。', scale, age, status),
           s(
-            '人员规模与构成',
-            structureNote + ' 抽调与当日状态可重叠，党员含预备。',
-            scale,
-            age,
-            status,
+            '人才与工作投入',
+            ability,
+            practice,
+            c(
+              '有效工时 · 近六个完整月（小时）',
+              hour.recent.filter((r) => String(r.月份) < x.date.slice(0, 7)).slice(-6),
+              '月份 工时',
+              'bar',
+              4,
+            ),
+            away,
+          ),
+          s(
+            '人员背景与任职',
+            '党群结构与性别按当前在册口径展示，公司工龄和现部门任职年限分别计算。',
             party,
             gender,
-            service,
             education,
+            service,
+            deptYears,
             orgs,
           ),
-          s('人才与工作投入', ability, practice, hour.current.cards[0], away),
           ...(full
             ? [
                 s(
@@ -179,7 +188,6 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 s(
                   '人员背景',
                   '支部按集团登记列示，未提供人员与支部隶属关系。',
-                  deptYears,
                   sectors,
                   ...(core.branches ? [c('党支部名录', core.branches, '登记支部')] : []),
                 ),
@@ -433,9 +441,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         metrics: hour.metrics,
         lead: '知悉',
         note: hour.insight,
-        action: hr
-          ? '现场值守可按请假和差旅时间安排替班。'
-          : '对照部门日均与任务积压后再决定是否支援。',
+        action: hr ? '现场值守可按请假和差旅时间安排替班。' : '对照部门日均与任务积压后再决定是否支援。',
         sections: [
           hour.current,
           s('同级组织与部门工时比较', '完整周、月度和日班分开查看。仅有一个完整周，不据此判定工作负荷。', tree),

@@ -1134,6 +1134,7 @@ export function Studio({
       }}
     />
   )
+  const orgTree = !emp && (home || structure) ? <Tree key={x.scope} {...{x,enter,roster}} employee={openEmployee}/> : null
   const layered = !board && !p.topic && tab<list.length-1 && (tab!==0||home)
   const actionsForPanels={
     links:panels,modes:panelModes,toggle:togglePanel,change:changePanel,
@@ -1784,20 +1785,20 @@ export function Studio({
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
-                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
+                {layered ? <Layered key={tab} orgTitle={name} chooseOrg={()=>toggle("org")} {...{x,scope,tab,goto,refresh,zones,drawZone}}
                   reset={()=>{clear();setPanels([]);link([])}}
                   actions={actionsForPanels}
                   overview={!home?undefined:supplements=>emp?
                     <EmployeeOverview key={x.scope} {...{x,goto,busy,generate,supplements}}/>:
-                    <GroupBoard {...{x,goto,board,supplements}} ask={(text,_,focus)=>{
+                    <GroupBoard {...{x,goto,board,supplements,orgTree}} ask={(text,_,focus)=>{
                       clear()
                       void generate(text,focus??groups(kind)[list.indexOf(text.slice(2,6))-1]??p.order)
                     }}/>}
                   grades={department && tab===3 ? <Grades members={roster.list} employee={openEmployee} placeholder={roster.placeholder}/>:null}
-                  tree={structure?<Tree {...{x,enter,roster}} employee={openEmployee}/>:department&&hours?
+                  tree={structure?orgTree:department&&hours?
                     <Effort roster={roster} employee={openEmployee} view={workView} change={present}/>:null}/> :
                   <>
-                    {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
+                    {structure && orgTree}
                     {!structure && <Stats items={metrics(x, shown)} />}
                     {inHours && department && (
                       <Effort roster={roster} employee={openEmployee} view={workView} change={present} />

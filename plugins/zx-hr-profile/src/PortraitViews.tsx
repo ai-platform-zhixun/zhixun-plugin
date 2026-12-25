@@ -329,7 +329,7 @@ export function Tree({
         <div className="org-units">
           {units.map((u, i) => (
             <div key={u.i} data-chosen={u.i === branch}>
-              <button onClick={() => enter([u.i])}>
+              <button title={u.label ?? undefined} onClick={() => enter([u.i])}>
                 {short(u.label)} {unit == null && <b>{u.count}</b>}
               </button>
               {unit == null && (

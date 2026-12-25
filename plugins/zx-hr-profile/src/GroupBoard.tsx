@@ -18,6 +18,8 @@ export const short = (name: string | null) =>
     ?.replace('北京大商所期货与期权研究中心有限公司', '研究中心')
     .replace('大连商品交易所行政服务有限责任公司', '行政服务公司')
     .replace('大连飞创信息技术有限公司', '飞创公司')
+    .replace('大连期货大厦物业管理有限公司', '物业管理公司')
+    .replace('大连期货大厦商务运营管理有限公司', '商务运营公司')
     .replace('大商所飞泰测试技术有限公司', '飞泰公司') ?? '未登记'
 
 function WeekHeat({ rows, open }: { rows: Peer[]; open: () => void }) {
@@ -82,8 +84,10 @@ export function GroupBoard({
   board,
   ask,
   supplements,
+  orgTree,
 }: {
-  supplements?:ReactNode[]
+  orgTree?: ReactNode
+  supplements?: ReactNode[]
   x: Data
   goto: (t: number) => void
   board: boolean
@@ -121,7 +125,10 @@ export function GroupBoard({
     return (
       <section className={'vp-panel ' + cl}>
         <header>
-          <button onClick={() => goto(t)} aria-label={'进入' + (cl === 'vp-small' || name === '学历结构' ? name : tab)}>
+          <button
+            onClick={() => goto(t)}
+            aria-label={'进入' + (cl === 'vp-small' || name === '学历结构' ? name : tab)}
+          >
             <I k={icon} />
             {name}
           </button>
@@ -171,6 +178,91 @@ export function GroupBoard({
     .rows.slice()
     .sort((a, b) => intervalOrder(String(a[0])) - intervalOrder(String(b[0])))
     .map(([k, v]): [string, unknown, string] => [String(k), v, ' 人'])
+  const heat = matrix
+    ? panel(3, 'grid', '资格与测评', '按工号去重', <Coverage x={x} select={() => goto(3)} />, '', switchView)
+    : panel(
+        4,
+        'clock',
+        '工作日工时',
+        '日班人均工时',
+        <WeekHeat rows={units} open={() => goto(4)} />,
+        '',
+        switchView,
+      )
+  const changes = (
+    <div className="vp-row vp-third">
+      {panel(
+        2,
+        'people',
+        '人员异动',
+        '本年',
+        list(
+          [
+            ['新入职仍在册', x.hired, ' 人'],
+            ['轮岗', x.transfers, ' 人'],
+            ['晋升', x.promotions, ' 人'],
+          ],
+          1,
+        ),
+        'vp-small',
+      )}
+      {panel(2, 'clock', '预计退休', '未来三年 · ' + datum(x.retire), list(retire, 4), 'vp-small')}
+      {panel(2, 'compare', '轮岗计划', '至 2027 年底', list(rotation, 2), 'vp-small')}
+      {panel(
+        4,
+        'clock',
+        '工时与差旅',
+        '',
+        list(
+          [
+            ['平均下班', x.end, ''],
+            ['年内出差', x.trips, ' 次'],
+            ['年内人均休假', x.leave, ' 天'],
+          ],
+          3,
+        ),
+        'vp-small',
+      )}
+    </div>
+  )
+  if (supplements && orgTree) {
+    const [reading, ...sections] = supplements
+    const kpi: [string, number | undefined][] = [
+      ['在册人数', x.count],
+      ...['在岗', '出差', '休假', '未打卡'].map((label): [string, number | undefined] => [
+        label,
+        x.status[label] ?? 0,
+      ]),
+    ]
+    return (
+      <div className="vp-dashboard org-summary">
+        <div className="px-kpis org-numbers">
+          {kpi.map(([label, value], i) => (
+            <button key={label} onClick={() => goto(i === 0 ? 1 : 2)}>
+              <span>{label}</span>
+              <b>{datum(value, ' 人')}</b>
+            </button>
+          ))}
+        </div>
+        {reading}
+        {orgTree}
+        {sections.slice(0, 3)}
+        <section className="org-compare">
+          <div className="wk-region-head">
+            <h3>人员变化与部门投入</h3>
+            <button onClick={() => goto(4)}>
+              部门工时比较 <I k="right" s={13} />
+            </button>
+          </div>
+          <div className="org-extra">
+            {heat}
+            {changes}
+          </div>
+        </section>
+        {sections.slice(3)}
+      </div>
+    )
+  }
   return (
     <div className="vp-dashboard">
       <div className="vp-row vp-first">
@@ -190,17 +282,7 @@ export function GroupBoard({
           x.age == null ? '' : '平均 ' + x.age + ' 岁',
           <Columns rows={ages} select={() => goto(1)} />,
         )}
-        {matrix
-          ? panel(3, 'grid', '资格与测评', '按工号去重', <Coverage x={x} select={() => goto(3)} />, '', switchView)
-          : panel(
-              4,
-              'clock',
-              '工作日工时',
-              '日班人均工时',
-              <WeekHeat rows={units} open={() => goto(4)} />,
-              '',
-              switchView,
-            )}
+        {heat}
       </div>
       <div className="vp-row vp-second">
         {panel(
@@ -218,41 +300,7 @@ export function GroupBoard({
           <Composition rows={Object.entries(x.education)} total={x.count} select={() => goto(1)} />,
         )}
       </div>
-      <div className="vp-row vp-third">
-        {panel(
-          2,
-          'people',
-          '人员异动',
-          '本年',
-          list(
-            [
-              ['新入职仍在册', x.hired, ' 人'],
-              ['轮岗', x.transfers, ' 人'],
-              ['晋升', x.promotions, ' 人'],
-            ],
-            1,
-          ),
-          'vp-small',
-        )}
-        {panel(2, 'clock', '预计退休', '未来三年 · ' + datum(x.retire), list(retire, 4), 'vp-small')}
-        {panel(2, 'compare', '轮岗计划', '至 2027 年底', list(rotation, 2), 'vp-small')}
-        {panel(
-          4,
-          'clock',
-          '工时与差旅',
-          '',
-          list(
-            [
-              ['平均下班', x.end, ''],
-              ['年内出差', x.trips, ' 次'],
-              ['年内人均休假', x.leave, ' 天'],
-            ],
-            3,
-          ),
-          'vp-small',
-        )}
-      </div>
-      {supplements}
+      {changes}
     </div>
   )
 }
