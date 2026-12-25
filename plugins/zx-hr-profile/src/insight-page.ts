@@ -1,6 +1,7 @@
 import type { Data } from './analysis'
 import type { Row } from './layered-cache'
 import { readNamedWorkload, readPeerWorkload, utilization } from './insight-workload.ts'
+import { consecutiveReviews, employeeWorkPosition, organizationPosition, scriptedFeedback } from './insight-profile.ts'
 
 const organization = [
   '全景',
@@ -183,6 +184,11 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   const full = complete && canComplete(x)
   const h = hours(x)
   const p = x.person
+  const peers = !p && h && full ? organizationPosition(x, h.b.date) : undefined
+  if (h && peers) {
+    h.ratio.caption = '集团内' + peers.level + '中位数 ' + pct(peers.work)
+    h.ratio.details.push(...positionNotes(peers), '中位数按各可比较' + peers.level + '的同月折算值计算，各对象等权。')
+  }
   const work = topic === '工作投入'
   const general = topic === '全景' || topic === '近期变化'
   const study = topic === '能力培养'
@@ -615,6 +621,8 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       )
     }
   }
+  if (!p && h && peers) addOrganizationPosition(x, r, h, peers, topic)
+  if (p) addEmployeeProfile(x, r, topic, full)
   r.lines = r.lines.slice(0, 5)
   r.pros = r.pros.slice(0, 4)
   r.changes = r.changes.slice(0, 4)
@@ -1043,6 +1051,340 @@ function addEmployeeReading(x: Data, r: Insight, h: NonNullable<ReturnType<typeo
       )
     }
   }
+}
+
+const gap = (value: number, ref: number) => {
+  const difference = Number((Number(value.toFixed(1)) - Number(ref.toFixed(1))).toFixed(1))
+  return difference === 0
+    ? '接近'
+    : difference > 0
+      ? '高 ' + fmt(difference, 1) + ' 个百分点'
+      : '低 ' + fmt(-difference, 1) + ' 个百分点'
+}
+const against = (value: number, ref: number, source: string) => {
+  const difference = gap(value, ref)
+  return difference === '接近'
+    ? '与' + source + ' ' + pct(ref) + ' 接近'
+    : '比' + source + ' ' + pct(ref) + ' ' + difference
+}
+
+type Position = NonNullable<ReturnType<typeof organizationPosition>>
+function positionNotes(peers: Position) {
+  return [
+    '集团整体折算工时饱和度 ' + pct(peers.group.work) + '。',
+    peers.peers.length + ' 个同层' + peers.level + '的中位数 ' + pct(peers.work) + '。',
+    '当前范围 ' +
+      fmt(peers.current.workCount) +
+      ' 人有工时登记，' +
+      fmt(peers.current.hours, 2) +
+      ' 小时 / ' +
+      fmt(peers.current.days) +
+      ' 有效工作日，折算值 ' +
+      pct(peers.current.work) +
+      '。',
+  ]
+}
+
+function addOrganizationPosition(
+  x: Data,
+  r: Insight,
+  h: NonNullable<ReturnType<typeof hours>>,
+  peers: Position,
+  topic: string,
+) {
+  const isGroup = x.path.length === 0
+  const name = isGroup ? '集团' : x.path.length === 1 ? '本单位' : '本部门'
+  const reference = '集团内' + peers.level + '中位数'
+  const cur = peers.current
+  const group = peers.group
+  const month = Number(h.b.date.slice(5)) + ' 月'
+  const layout = [
+    '集团本部',
+    '大连飞创信息技术有限公司',
+    '大商所飞泰测试技术有限公司',
+    '大连商品交易所行政服务有限责任公司',
+  ]
+  const selectedUnits = layout.flatMap((unit) => {
+    const row = peers.units.find((item) => item.unit === unit)
+    return row ? [unitName(row.unit) + ' ' + pct(row.work)] : []
+  })
+  const position =
+    month +
+    name +
+    '折算工时饱和度为 ' +
+    pct(cur.work) +
+    '，' +
+    against(cur.work, peers.work, reference) +
+    (isGroup ? '。' : '，' + against(cur.work, group.work, '集团整体') + '。') +
+    (isGroup && selectedUnits.length ? '同月' + selectedUnits.join('、') + '。' : '')
+  if (topic === '工作投入') {
+    r.lines.unshift(position)
+    const cards = r.cards.filter((item) => item !== h.ratio)
+    show(r, [h.ratio, ...cards])
+  }
+  if (topic !== '全景' && topic !== '工作投入' && topic !== '近期变化') return
+
+  const work = {
+    ...h.ratio,
+    details: [
+      ...h.ratio.details,
+      ...peers.units.map(
+        (row) =>
+          unitName(row.unit) +
+          ' · ' +
+          pct(row.work) +
+          ' · ' +
+          fmt(row.hours, 2) +
+          ' 小时 / ' +
+          fmt(row.days) +
+          ' 有效工作日。',
+      ),
+    ],
+  }
+  const educational =
+    '本科及以上 ' +
+    fmt(cur.degrees) +
+    ' 人，占在册 ' +
+    pct(cur.edu) +
+    '，' +
+    against(cur.edu, isGroup ? peers.edu : group.edu, isGroup ? reference : '集团整体') +
+    '。'
+  const age =
+    cur.age === undefined || (isGroup ? peers.age : group.age) === undefined
+      ? '年龄资料暂不足以比较。'
+      : '40 岁以下 ' +
+        fmt(cur.young) +
+        ' 人，占年龄有效人员 ' +
+        pct(cur.age) +
+        '，' +
+        against(cur.age, (isGroup ? peers.age : group.age)!, isGroup ? reference : '集团整体') +
+        '。'
+  const rotation =
+    '年内已轮岗 ' +
+    fmt(cur.rotated) +
+    ' 人；从快照次日起至 2027 年底计划轮岗 ' +
+    fmt(cur.planned) +
+    ' 人，占在册 ' +
+    pct(cur.plan) +
+    '，' +
+    against(cur.plan, isGroup ? peers.plan : group.plan, isGroup ? reference : '集团整体') +
+    '。'
+  const rotationBasis = card(
+    '轮岗进展与计划',
+    String(cur.planned),
+    '人',
+    '至 2027 年底',
+    [
+      rotation,
+      '集团已轮岗 ' +
+        fmt(group.rotated) +
+        ' 人，占在册 ' +
+        pct((100 * group.rotated) / group.n) +
+        '；计划轮岗 ' +
+        fmt(group.planned) +
+        ' 人，占比 ' +
+        pct(group.plan) +
+        '。',
+      '实际人数与未来计划分别按人去重。本期各对象按当前在册归属。',
+    ],
+    2,
+  )
+  const structureBasis = card(
+    '学历与年龄结构',
+    pct(cur.edu),
+    '',
+    '当前在册',
+    [
+      educational,
+      age,
+      '集团本科及以上占在册 ' + pct(group.edu) + '。',
+      ...(group.age === undefined ? [] : ['集团 40 岁以下占年龄有效人员 ' + pct(group.age) + '。']),
+      '学历占比以当前在册为分母。年龄占比以年龄有效人数为分母。',
+    ],
+    1,
+  )
+  r.changes = [
+    finding(work, '组织运行与内部位置', position),
+    ...r.changes.filter((item) => !item.title.includes('单位之间的饱和度')),
+  ]
+  if (topic === '近期变化') {
+    r.lines = [position, rotation, ...r.lines.filter((line) => line !== h.text)]
+    return
+  }
+  if (topic !== '全景') return
+  show(r, [h.ratio, ...r.cards.filter((item) => item !== h.ratio)])
+  const present = x.status?.在岗
+  const oldChange = r.lines.find((line) => /总工时环比增加|有效工时.+累计工作日/.test(line)) ?? h.text
+  const movement =
+    num(h.b.trips) && num(h.a?.trips)
+      ? oldChange + month + '出差 ' + fmt(h.b.trips) + ' 次，上期 ' + fmt(h.a.trips) + ' 次。'
+      : oldChange
+  r.lines = [
+    name +
+      '在册 ' +
+      fmt(x.count) +
+      ' 人' +
+      (num(present) ? '，在岗率 ' + rate(present, x.count) : '') +
+      '。' +
+      educational,
+    age,
+    rotation,
+    position,
+    movement,
+  ]
+  r.changes = [
+    r.changes[0],
+    finding(rotationBasis, '轮岗执行与未来安排', rotation + '建议分开跟踪已完成事项和后续交接。'),
+    finding(structureBasis, '团队学历与年龄位置', educational + age),
+    ...r.changes.slice(1),
+  ]
+  if (!r.watch.some((f) => /交接|轮岗/.test(f.title)) && cur.planned > 0) {
+    r.watch.push(
+      finding(
+        rotationBasis,
+        '核对计划轮岗的岗位覆盖',
+        '到 2027 年底计划轮岗 ' + cur.planned + ' 人。建议按生效月份检查关键岗位的交接和备份。',
+      ),
+    )
+  }
+}
+
+function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
+  const overview = topic === '全景'
+  const review = topic === '考核与 360'
+  const work = topic === '工作投入'
+  if (!overview && !review && !work) return
+  const annual = consecutiveReviews(x)
+  const workload = employeeWorkPosition(x)
+  const annualLine =
+    annual &&
+    (annual.run.length >= 2
+      ? annual.run.at(-1)!.year +
+        '—' +
+        annual.latest +
+        ' 年连续 ' +
+        annual.run.length +
+        ' 年考核良好及以上' +
+        (annual.excellent >= 2 ? '，最近 ' + annual.excellent + ' 年均为优秀。' : '。')
+      : annual.latest +
+        ' 年考核为' +
+        annual.latestGrades +
+        '。' +
+        (annual.missing ? annual.missing + ' 年缺少同口径记录，按已登记年度解读。' : ''))
+  if ((overview || review) && annual && annualLine) {
+    const basis = card(
+      '历年正式考核',
+      annual.latestGrades,
+      '',
+      annual.latest + ' 年',
+      [
+        annualLine,
+        ...annual.run.map((row) => row.year + ' 年 · ' + row.grade),
+        '连续记录从最近可见完整年度向前逐年核对，缺年或同年度等级冲突时停止。',
+      ],
+      4,
+    )
+    if (annual.run.length >= 2)
+      r.pros.unshift(
+        finding(
+          basis,
+          annual.excellent >= 2
+            ? '连续 ' + annual.excellent + ' 年考核优秀'
+            : '连续 ' + annual.run.length + ' 年考核良好及以上',
+          annualLine + '面谈可结合具体项目核实稳定表现来自哪些工作。',
+        ),
+      )
+  }
+  let workLine: string | undefined
+  if (workload && (overview || work)) {
+    const current = workload.latest
+    const month = Number(current.month.slice(5)) + ' 月'
+    workLine =
+      month +
+      '本人折算工时饱和度 ' +
+      pct(current.work) +
+      '，' +
+      (current.ref
+        ? against(current.work, current.ref.median, '同部门其他员工中位数') + '。'
+        : '每日 7 小时为折算基准。') +
+      (workload.above >= 2
+        ? '连续 ' + workload.above + ' 个完整月高于同部门中位数。'
+        : workload.aboveStandard >= 3
+          ? '连续 ' + workload.aboveStandard + ' 个完整月高于每日 7 小时折算基准。'
+          : '')
+    const basis = card(
+      '本人投入与部门参照',
+      pct(current.work),
+      '',
+      current.month,
+      [
+        workLine,
+        ...workload.months.map(
+          (m) =>
+            m.month +
+            ' · ' +
+            fmt(m.hours, 2) +
+            ' 小时 / ' +
+            fmt(m.days) +
+            ' 工作日 · ' +
+            pct(m.work) +
+            (m.ref ? ' · 部门其他员工中位数 ' + pct(m.ref.median) + '（' + m.ref.n + ' 人）' : ''),
+        ),
+        '参照组与本人均至少有 10 个有效工作日，部门样本至少 10 人。参照组不含本人。',
+      ],
+      5,
+    )
+    r.changes.unshift(finding(basis, '工作投入在部门中的位置', workLine))
+    if (workload.above >= 3) {
+      r.watch.push(finding(basis, '投入连续高于部门中位数', workLine + '建议面谈时核对任务分配和备份安排。'))
+    }
+    if (work) {
+      r.lines.unshift(workLine)
+      show(r, [basis, ...r.cards])
+    }
+  }
+  let feedbackLine: string | undefined
+  const feedback = full && (overview || review) ? scriptedFeedback(x) : []
+  if (feedback.length) {
+    const source = card(
+      '本轮 360 分角色反馈',
+      String(feedback.reduce((n, row) => n + row.count, 0)),
+      '人',
+      '本机固定演示反馈 · 2026 年 12 月',
+      feedback.flatMap((row) => [
+        row.role + ' · ' + row.count + ' 人。肯定：' + row.strength + '。',
+        '建议：' + row.improvement + '。',
+      ]),
+      3,
+    )
+    const leading = feedback.filter((row) => row.role === '上级' || row.role === '下级')
+    feedbackLine = leading.map((row) => row.role + ' ' + row.count + ' 人肯定' + row.strength).join('；') + '。'
+    const strengths = feedback.map((row) => row.role + '反馈' + row.strength).join('；') + '。'
+    const development =
+      feedback
+        .slice(0, 2)
+        .map((row) => row.role + ' ' + row.count + ' 人的反馈建议' + row.improvement)
+        .join('；') + '。'
+    r.pros.unshift(finding(source, '360 认可的工作表现', strengths))
+    r.watch.unshift(finding(source, '360 提出的待发展事项', development))
+    if (review) {
+      const scores = r.lines.slice()
+      r.lines = [
+        ...(annualLine ? [annualLine] : []),
+        feedbackLine,
+        development,
+        ...scores.filter((line) => !/年度考核|本轮 360/.test(line)),
+      ]
+      r.notice = '本轮分角色反馈与历次测评分项分别查看。'
+      show(r, [source, ...r.cards])
+    }
+  }
+  if (!overview) return
+  const job = r.lines[0]
+  const project = r.lines.find((line) => line.startsWith('目前在《'))
+  const fallback = r.lines.find((line) => line.includes('有效工时'))
+  r.lines = [job, annualLine, workLine ?? fallback, project, feedbackLine].filter((line): line is string => !!line)
+  if (!annualLine && r.lines.length < 2) r.notice = '当前可见年度考核记录不足。'
 }
 
 function employeeReport(

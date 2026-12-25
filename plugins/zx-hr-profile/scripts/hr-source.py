@@ -58,6 +58,7 @@ STAFF="""(SELECT x.emp,x.active,p.unit,p.dept,x.years,x.sex,x.edu,x.band,x.major
     JOIN (SELECT emp,sum(trips)::int trips,sum(leave_days) leave_days FROM hr_plus.monthly
           WHERE month BETWEEN '2026-01-01' AND '2026-12-19' GROUP BY emp) a USING(emp)
     WHERE x.active)"""
+BASE_STAFF=STAFF
 
 def groups(cur,unit=""):
     column="dept" if unit else "unit"
@@ -79,7 +80,7 @@ def snapshot(cur, identity, build):
     # A read never consults source timestamps. One explicit refresh publishes an entire generation.
     import os, stat, tempfile, fcntl
     from pathlib import Path
-    folder=Path("/dev/shm/zx-hr-profile-043-v2")
+    folder=Path("/dev/shm/zx-hr-profile-044")
     folder.mkdir(mode=0o700,exist_ok=True)
     st=folder.lstat()
     if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode & 0o077:
@@ -196,6 +197,46 @@ def recent_months(cur,members):
       FROM hr_plus.monthly WHERE emp=ANY(%s) AND month>=date_trunc('month',%s::date)-interval '3 months'
       AND month<date_trunc('month',%s::date) AND hours IS NOT NULL AND workdays>0
       GROUP BY month ORDER BY month''',(members,ASOF,ASOF))
+
+def insight_benchmarks(cur):
+    # Use single, non-overlapping current affiliations. The only cross-scope output is aggregated.
+    out["facts"]["insightOrgBenchmarks"]=select(cur,"""WITH people AS (
+        SELECT emp,unit,dept,edu,years,tags FROM """+BASE_STAFF+""" staff WHERE active
+    ), rotations AS (
+        SELECT DISTINCT emp FROM profile_v1.movement
+        WHERE reason='轮岗' AND event_day BETWEEN date '2026-01-01' AND %s
+    ), month AS (
+        SELECT emp,sum(hours) AS hours,sum(workdays) AS days FROM hr_plus.monthly
+        WHERE month=date_trunc('month',%s::date)-interval '1 month' AND hours>=0 AND workdays>0 GROUP BY emp
+    )
+    SELECT CASE WHEN grouping(p.unit)=1 THEN '集团' WHEN grouping(p.dept)=1 THEN '单位' ELSE '部门' END AS 层级,
+        p.unit AS 单位,p.dept AS 部门,count(*) AS 在册人数,
+        count(*) filter(where p.edu IN ('本科','硕士','博士')) AS 本科及以上,
+        count(*) filter(where p.years>=0 AND p.years<40) AS 四十岁以下,
+        count(*) filter(where p.years>=0) AS 年龄有效,
+        count(*) filter(where p.tags @> ARRAY['至明年底有轮岗计划']::text[]) AS 计划轮岗,
+        count(rotations.emp) AS 已轮岗,to_char(date_trunc('month',%s::date)-interval '1 month','YYYY-MM') AS 月份,
+        count(month.emp) AS 工时人数,round(sum(month.hours)::numeric,2) AS 工时,sum(month.days) AS 工作日
+    FROM people p LEFT JOIN rotations USING(emp) LEFT JOIN month USING(emp)
+    GROUP BY GROUPING SETS ((),(p.unit),(p.unit,p.dept))
+    HAVING count(*)>=10 AND (grouping(p.unit)=1 OR p.unit IS NOT NULL)
+        AND (grouping(p.dept)=1 OR p.dept IS NOT NULL) ORDER BY 1,2,3""",(ASOF,ASOF,ASOF))
+
+def employee_benchmarks(cur, code, staff):
+    if not staff["unit"] or not staff["dept"]:return
+    out["facts"]["insightEmployeeBenchmarks"]=select(cur,"""WITH valid AS (
+        SELECT m.emp,m.month,sum(m.hours) AS hours,sum(m.workdays) AS days
+        FROM hr_plus.monthly m JOIN hr_plus.people p USING(emp)
+        JOIN profile_v1.display_facts f USING(emp)
+        WHERE f.active AND p.unit=%s AND p.dept=%s AND m.emp<>%s
+          AND m.month>=date_trunc('month',%s::date)-interval '6 months'
+          AND m.month<date_trunc('month',%s::date) AND m.hours>=0 AND m.workdays>0
+        GROUP BY m.emp,m.month HAVING sum(m.workdays)>=10
+    )
+    SELECT to_char(month,'YYYY-MM') AS 月份,count(*) AS 参照人数,
+        round(percentile_cont(0.5) within group(order by hours*100/nullif(days*7,0))::numeric,4) AS 部门个人中位数
+    FROM valid GROUP BY month HAVING count(*)>=10 ORDER BY month""",
+        (staff["unit"],staff["dept"],code,ASOF,ASOF))
 
 def insight_workload(cur, ids, unit, dept):
     facts=out["facts"]
@@ -463,6 +504,7 @@ def person(cur):
     details=request.get("detail")
     extend(cur,[code],details,True)
     if details:return
+    employee_benchmarks(cur,code,s)
     records={}
     for d in PEOPLE:
         records.update(individual(cur,s,d))
@@ -634,6 +676,7 @@ def company(cur):
     extend(cur,[v["emp"] for v in staff],details,False)
     if details:return
     insight_workload(cur,[v["emp"] for v in staff],unit,dept)
+    if n and not tags:insight_benchmarks(cur)
     compare(cur,unit,depts if unit else units)
     out.update(units=units,depts=depts,count=n)
     if not n:return
