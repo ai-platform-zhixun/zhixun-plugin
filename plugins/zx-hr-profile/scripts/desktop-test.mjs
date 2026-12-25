@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { realpath, mkdtemp, rm, mkdir } from 'node:fs/promises'
+import { access, realpath, mkdtemp, rm, mkdir, readFile } from 'node:fs/promises'
 import { resolve, dirname, basename, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { verifyWeKnora } from './weknora-desktop.mjs'
@@ -14,8 +14,11 @@ import { chromium } from 'playwright-core'
 import { dimensions, names, prompts, questionsFor } from '../src/model.ts'
 
 assert.equal(process.platform, 'win32')
-const [checkout, input, expected] = process.argv.slice(2)
+const [checkout, input, expected, mode, installed] = process.argv.slice(2)
 assert.ok(checkout && input && expected, 'Specify the RC2 checkout, installer and SHA256')
+assert.ok(mode === undefined || mode === '--bundled-local' || mode === '--bundled-installed', 'Unknown desktop acceptance mode')
+assert.equal(!!installed, mode === '--bundled-installed', 'Specify the installation directory only for --bundled-installed')
+const bundledLocal = mode !== undefined
 const root = await realpath(checkout),
   installer = await realpath(input)
 assert.equal(basename(installer), 'DCE SUPER HARNESS.exe')
@@ -34,11 +37,13 @@ const env = Object.fromEntries(
   ),
 )
 const live = process.env.HR_LIVE === '1'
+assert.ok(!bundledLocal || !live, 'The bundled data check runs without a model')
 if (live) {
   assert.ok(process.env.MIMO_API_KEY, 'Missing development key')
   env.MIMO_API_KEY = process.env.MIMO_API_KEY
 }
 const profile = await mkdtemp(join(dir, 'dce-preview-acceptance-hr-'))
+let bundledData, bundledDigest
 let runner,
   desktop,
   exited,
@@ -49,8 +54,50 @@ async function capture(label) {
   await mkdir(process.env.HR_EVIDENCE, { recursive: true })
   await page.screenshot({ path: join(process.env.HR_EVIDENCE, label + '.png'), animations: 'disabled' })
 }
+async function launchBundledInstaller() {
+  const windows = process.env.SystemRoot
+  assert.ok(windows, 'Windows system directory is required')
+  const system = join(windows, 'System32')
+  const home = join(profile, 'empty-home')
+  await mkdir(home)
+  const clean = { SystemRoot: windows, WINDIR: windows, Path: [system, windows].join(';'), USERPROFILE: home,
+    HOME: home, APPDATA: home, LOCALAPPDATA: home, TEMP: home, TMP: home,
+    PATHEXT: '.COM;.EXE;.BAT;.CMD', COMSPEC: join(system, 'cmd.exe') }
+  assert.throws(
+    () => execFileSync(join(system, 'where.exe'), ['python.exe'], { cwd: home, env: clean, windowsHide: true, stdio: 'pipe' }),
+    { status: 1 },
+  )
+  const program = installed ? await realpath(installed) : profile
+  await assert.rejects(access(join(program, 'local-data')), { code: 'ENOENT' })
+  if (!installed) {
+    const extractor = join(root, 'apps', 'desktop', '.desktop-build', 'preview-tools', 'win-x64', '7za.exe')
+    try {
+      execFileSync(extractor, ['x', '-y', '-bd', '-bb0', '-o' + profile, installer],
+        { timeout: 240000, windowsHide: true, stdio: 'pipe' })
+    } catch (error) {
+      if (error.status !== 1 || !String(error.stdout).includes('There are data after the end of archive')
+        || /\berror(?:s)?:/iu.test(String(error.stdout) + String(error.stderr))) throw error
+    }
+  }
+  const bundle = join(program, 'resources', 'zhixun-hr-profile')
+  const manifest = JSON.parse(await readFile(join(bundle, 'manifest.json'), 'utf8'))
+  bundledData = join(bundle, 'data', 'hr-profile.duckdb')
+  bundledDigest = createHash('sha256').update(await readFile(bundledData)).digest('hex')
+  assert.equal(bundledDigest, manifest.sha256)
+  const python = join(bundle, 'data', 'python', 'python.exe')
+  const versions = execFileSync(python, ['-IB', '-c', [
+    'import duckdb,json,pathlib,sys',
+    'assert pathlib.Path(duckdb.__file__).is_relative_to(pathlib.Path(sys.prefix))',
+    'print(json.dumps([sys.version.split()[0],duckdb.__version__]))',
+  ].join('\n')], { cwd: home, env: clean, windowsHide: true, encoding: 'utf8' })
+  assert.deepEqual(JSON.parse(versions), [manifest.python, manifest.duckdb])
+  console.log('PASS packaged Python and DuckDB with Windows-only PATH and a fresh profile')
+  return spawn(join(program, basename(installer)), [
+    '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port,
+  ], { cwd: program, env: clean, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+}
 try {
-  runner = spawn(
+  runner = bundledLocal ? await launchBundledInstaller() : spawn(
     process.execPath,
     [
       '--import',
@@ -98,16 +145,24 @@ try {
       break
     await wait(400)
   }
-  assert.ok(output.toLowerCase().includes(expected.toLowerCase()))
-  assert.match(output, /started with Electron PID/)
+  if (!bundledLocal) {
+    assert.ok(output.toLowerCase().includes(expected.toLowerCase()))
+    assert.match(output, /started with Electron PID/)
+  }
   console.log('PASS installer digest and isolated Electron startup')
   // The main Electron window stays blank until the local welcome action completes.
   let skipped = false
   for (let i = 0; i < 120; i++) {
     assert.equal(runner.exitCode, null)
     const targets = await fetch(address + '/json/list').then((r) => r.json())
-    if (skipped && targets.some((t) => t.url.startsWith('dsh-app://app/'))) break
     const welcome = targets.find((t) => t.type === 'page' && t.url.includes('/welcome.html'))
+    if (bundledLocal) {
+      assert.ok(!welcome, 'The local HR installer must enter the workspace without the sign-in screen')
+      if (targets.some((t) => t.url.startsWith('dsh-app://app/'))) {
+        skipped = true
+        break
+      }
+    } else if (skipped && targets.some((t) => t.url.startsWith('dsh-app://app/'))) break
     if (welcome && !skipped) {
       const socket = new WebSocket(welcome.webSocketDebuggerUrl)
       const signal = AbortSignal.timeout(8000)
@@ -125,7 +180,7 @@ try {
     await wait(300)
   }
   assert.ok(skipped, 'Local desktop preview entry unavailable')
-  console.log('PASS local preview entry')
+  console.log(bundledLocal ? 'PASS the standalone local workspace opens without sign-in' : 'PASS local preview entry')
   desktop = await chromium.connectOverCDP(address, { timeout: 30000 })
   for (let i = 0; i < 90 && !page; i++) {
     for (const target of desktop.contexts().flatMap((c) => c.pages())) {
@@ -224,7 +279,7 @@ try {
     await click('返回首页')
   } else if (process.env.HR_LAYOUT === 'faces') {
     await (await import('./check-faces.mjs')).checkFaces({page, desk, capture})
-  } else if (process.env.HR_LAYOUT === 'directory') {
+  } else if (process.env.HR_LAYOUT === 'directory' || bundledLocal) {
     page.setDefaultTimeout(32000)
     const title = desk.locator('.vw-welcome-intro h1')
     await title.waitFor()
@@ -268,6 +323,11 @@ try {
     assert.equal(await rows.count(), 25)
     await click('返回首页')
     console.log('PASS directory, pending rotations, department and employee roundtrip')
+    if (bundledLocal) {
+      await (await import('./insight-check.mjs')).checkInsights({page, desk:desk.locator('.hr-container:visible'), capture})
+      assert.equal(createHash('sha256').update(await readFile(bundledData)).digest('hex'), bundledDigest)
+      console.log('PASS the bundled data file remained unchanged')
+    }
   } else if (process.env.HR_LAYOUT === 'boards') {
     page.setDefaultTimeout(26000)
     await desk.locator('.vw-welcome-dashboard .donut').waitFor()
@@ -570,7 +630,15 @@ try {
   await capture('Desktop-failure').catch(() => {})
   throw error
 } finally {
-  if (runner && runner.exitCode === null) {
+  if (bundledLocal && runner && runner.exitCode === null) {
+    const session = await desktop?.newBrowserCDPSession().catch(() => undefined)
+    await session?.send('Browser.close').catch(() => {})
+    for (let i = 0; i < 45 && runner.exitCode === null; i++) await wait(200)
+    if (runner.exitCode === null) {
+      execFileSync(join(process.env.SystemRoot, 'System32', 'taskkill.exe'),
+        ['/PID', String(runner.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+    }
+  } else if (runner && runner.exitCode === null) {
     const pid = Number(/started with Electron PID (\d+)/.exec(output)?.[1])
     if (Number.isSafeInteger(pid)) {
       const guard =
