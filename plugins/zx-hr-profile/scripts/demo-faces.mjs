@@ -57,7 +57,7 @@ export async function prepareFaces(folder, output) {
   await mkdir(parent, { recursive: true })
   const target = join(parent, pkg.name)
   await mkdir(target)
-  pkg.version += '-portraits.4'
+  pkg.version += '-portraits.5'
   await writeFile(join(target, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   for (const part of pkg.files.filter(f => f !== 'dist')) await cp(part, join(target, part), { recursive: true })
   await mkdir(join(target, 'release'))

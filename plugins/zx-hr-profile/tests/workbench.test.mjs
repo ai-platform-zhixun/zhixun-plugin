@@ -153,7 +153,7 @@ function renderModule(entry) {
   return module
 }
 
-test('Profile ribbon shows only the checked actions, all disabled', () => {
+test('Profile ribbon shows only the checked actions, at normal brightness without an unavailable tooltip', () => {
   const { ProfileRibbon } = renderModule('src/ProfileRibbon.tsx').exports
   const cases = {
     员工: ['标签找人', '以岗找人', '以人找人', '以事找人', '人才对比', '绩效分析', '人才盘点'],
@@ -163,7 +163,8 @@ test('Profile ribbon shows only the checked actions, all disabled', () => {
     const html = renderToStaticMarkup(createElement(ProfileRibbon, { initial }))
     assert.deepEqual(Array.from(html.matchAll(/role="tab"[^>]*>([^<]+)/g), m => m[1]), Object.keys(cases))
     assert.deepEqual(Array.from(html.matchAll(/<\/span>([^<]+)<\/button>/g), m => m[1]), expected)
-    assert.equal((html.match(/ disabled=""/g) ?? []).length, expected.length)
+    assert.doesNotMatch(html, /disabled|暂未开放/)
+    assert.equal((html.match(/type="button" class="rb-big"/g) ?? []).length, expected.length)
   }
 })
 
