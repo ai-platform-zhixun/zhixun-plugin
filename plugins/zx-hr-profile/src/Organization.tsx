@@ -1785,7 +1785,7 @@ export function Studio({
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
-                {layered ? <Layered key={tab} orgTitle={name} chooseOrg={()=>toggle("org")} {...{x,scope,tab,goto,refresh,zones,drawZone}}
+                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
                   reset={()=>{clear();setPanels([]);link([])}}
                   actions={actionsForPanels}
                   overview={!home?undefined:supplements=>emp?

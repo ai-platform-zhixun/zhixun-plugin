@@ -90,7 +90,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         assert.equal(await frame.locator('.ly-note').count(), await frame.locator('.ly-section').count())
         assert.doesNotMatch(await frame.innerText(), /NaN|undefined|Infinity|\[object Object\]/)
       }
-      assert.equal(await frame.locator('.ly-top h2').innerText(), !emp && !i ? '组织概览' : '智询分析画布')
+      assert.equal(await frame.locator('.ly-top h2').innerText(), '智询分析画布')
       if (!emp && !i) {
         const network = frame.locator('.org-network')
         await network.locator('[data-member]').first().waitFor()
@@ -131,8 +131,15 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
             console.log('PASS overview staff icons and six distinct decoded photos')
           }
         }
-        assert.equal(await frame.locator('.org-numbers button').count(), 5)
-        assert.equal(await frame.locator('.org-numbers + .canvas-reading + .org-network').count(), 1)
+        assert.deepEqual(await frame.locator('.vp-kpis button > span').allTextContents(), [
+          '在册人数',
+          '在岗人数',
+          '出差人数',
+          '休假人数',
+          '人均周工时',
+          '有效人周',
+        ])
+        assert.equal(await frame.locator('.vp-kpis + .canvas-reading + .org-network').count(), 1)
         assert.deepEqual(
           await frame
             .locator('.ly-section .wk-region-head h3')
@@ -218,6 +225,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
             el.scrollTop = 0
           })
         await page.waitForTimeout(400)
+        if (mode === '精简') await capture('工作台组织概览')
         assert.ok(
           await frame
             .locator('.ly-section')

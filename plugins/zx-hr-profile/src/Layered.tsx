@@ -243,8 +243,6 @@ export type RegionExtras = {
   detail: ReactNode
 }
 type Props = {
-  orgTitle: string
-  chooseOrg: () => void
   x: Data
   scope: Scope
   tab: number
@@ -438,8 +436,6 @@ function Draft({ initial, change }: { initial: string; change: (v: string) => vo
   )
 }
 export function Layered({
-  orgTitle,
-  chooseOrg,
   x,
   scope,
   tab,
@@ -603,7 +599,7 @@ export function Layered({
     )
   })
   const reading = (
-    <div key="professional-reading" className="canvas-reading">
+    <div key="professional-reading" className="canvas-reading" role="region" aria-label={title + ' AI 解读'}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
         {...{ page, id, x, scope: base as Scope, tab, session, refresh }}
@@ -613,21 +609,8 @@ export function Layered({
   return (
     <div className={orgHome ? 'ly org-home' : 'ly'} data-dimension={title} data-mode={full ? '全面' : '精简'}>
       <div className="ly-top">
-        {orgHome ? (
-          <>
-            <h2>组织概览</h2>
-            <span className="org-scope">{orgTitle}</span>
-            <button className="org-switch" onClick={chooseOrg}>
-              选择组织
-            </button>
-            <span className="org-date">{x.date}</span>
-          </>
-        ) : (
-          <>
-            <h2>智询分析画布</h2>
-            <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
-          </>
-        )}
+        <h2>智询分析画布</h2>
+        <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
         <button
           className="vp-ask"
           onClick={(e) =>

@@ -225,25 +225,22 @@ export function GroupBoard({
       )}
     </div>
   )
+  const metrics = (
+    <div className="vp-kpis px-kpis">
+      {items.map(([key, val, note, tab]) => (
+        <button key={key} onClick={() => goto(tab)}>
+          <span>{key}</span>
+          <b>{datum(val, '')}</b>
+          <small>{note}</small>
+        </button>
+      ))}
+    </div>
+  )
   if (supplements && orgTree) {
     const [reading, ...sections] = supplements
-    const kpi: [string, number | undefined][] = [
-      ['在册人数', x.count],
-      ...['在岗', '出差', '休假', '未打卡'].map((label): [string, number | undefined] => [
-        label,
-        x.status[label] ?? 0,
-      ]),
-    ]
     return (
       <div className="vp-dashboard org-summary">
-        <div className="px-kpis org-numbers">
-          {kpi.map(([label, value], i) => (
-            <button key={label} onClick={() => goto(i === 0 ? 1 : 2)}>
-              <span>{label}</span>
-              <b>{datum(value, ' 人')}</b>
-            </button>
-          ))}
-        </div>
+        {metrics}
         {reading}
         {orgTree}
         {sections.slice(0, 3)}
@@ -266,15 +263,7 @@ export function GroupBoard({
   return (
     <div className="vp-dashboard">
       <div className="vp-row vp-first">
-        <div className="vp-kpis px-kpis">
-          {items.map(([key, val, note, tab]) => (
-            <button key={key} onClick={() => goto(tab)}>
-              <span>{key}</span>
-              <b>{datum(val, '')}</b>
-              <small>{note}</small>
-            </button>
-          ))}
-        </div>
+        {metrics}
         {panel(
           1,
           'chart',
