@@ -1,4 +1,4 @@
-import { methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
+import { employeeText, concurrentTraining, methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
 import { profileSystem } from './profilePrompt.ts'
 import { businessText } from './display.ts'
 import { partialText, type Progress } from './stream.ts'
@@ -114,7 +114,7 @@ export async function generate(
   const terms = t.question.match(vocabulary)?.slice(0, 48) ?? []
   if (!terms.length) throw Error('terms')
   const labels = Object.fromEntries(Object.entries(catalog).map(([id, card]) => [id, card.title]))
-  const human = (v: string) => businessText(v, labels)
+  const human = (v: string) => businessText(reading && kind === 'person' ? employeeText(v) : v, labels)
   const intent = {
     画像: kind === 'person' ? '员工' : '组织',
     维度: tabs[kind][tab],
@@ -162,7 +162,7 @@ export async function generate(
         const copy = partialText(raw, known)
         if (
           invalidHeadline(copy.title, evidenceKeys ?? []) ||
-          methods.some((method) => unsupportedClaim(method, copy.title + copy.analysis + copy.advice))
+          methods.some((method) => unsupportedClaim(method, copy.title + copy.analysis + copy.advice, sameMonth))
         )
           continue
         const next = JSON.stringify(copy)
@@ -404,6 +404,7 @@ export async function generate(
   reading = !queries && !adviceOnly && /画像$|解读|AI (?:分析|轨迹洞察|总结|归纳)/.test(t.question)
   const dimensionRead = reading && !['生成员工画像', '生成组织画像'].includes(t.question)
   const methods = dimensionRead ? methodsFor(kind, selected) : []
+  const sameMonth = methods.includes('hr-competency') && concurrentTraining(x)
   const skills = !reading
     ? []
     : methods.length
@@ -468,6 +469,10 @@ export async function generate(
     '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只讲可确认的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
     '建议要让人拿起一个具体工作样本就能验证。禁止用“值得关注”“看是否见效”这类空话。正文加建议控制在200个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
     ...guide,
+    sameMonth ? '培训与项目存在同月记录。只说同期或分别说清月份，严禁推断先后或应用关系。' : '',
+    methods.length
+      ? '以上案例全是虚构的。只借鉴推理过程和具体的写法，不能搬用标题、工作细节、数据或结论。下方用户消息的证据是唯一事实来源。从中挑出最有解释力的联系，写出适合这个对象的解读。直接说明特点和理由，判断条件用“如果”引出。建议必须能区分两种解释，不预设本人做过某项操作。不得出现案例标签。'
+      : '',
   ].join('\n')
   const prompt =
     (reading ? readingSystem : system) +
@@ -507,7 +512,7 @@ export async function generate(
       )
     )
       throw Error('format')
-    if (methods.some((method) => unsupportedClaim(method, values.join(' ')))) throw Error('format')
+    if (methods.some((method) => unsupportedClaim(method, values.join(' '), sameMonth))) throw Error('format')
     if (invalidHeadline(draft.title, selected)) throw Error('format')
     if (full)
       for (const item of [draft.strength, draft.development]) {

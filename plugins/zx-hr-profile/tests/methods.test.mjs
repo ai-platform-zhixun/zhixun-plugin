@@ -100,3 +100,59 @@ test('成就优先展示可核对分工，缺少工作样本时保留历史记�
   assert.equal(unsupportedClaim('hr-competency', '已经掌握本次培训内容。'), true)
   assert.equal(unsupportedClaim('hr-competency', '如果更换处理方法，结论还成立吗？'), false)
 })
+
+test('每个维度只装入自己的三份虚构案例，综合指南不混入案例', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const sets = []
+  for (const kind of ['org', 'person'])
+    for (const group of groups(kind)) {
+      const [id] = methodsFor(kind, group)
+      const guide = await readGuide(id)
+      const cases = await readFile(new URL('../skills/' + id + '/references/examples.md', import.meta.url), 'utf8')
+      assert.equal(guide.split(cases.replaceAll('\r\n', '\n')).length, 2)
+      assert.equal((guide.match(/^### /gm) || []).length, 3)
+      for (const line of ['情境', '解读', '核实']) assert.equal(guide.split('**' + line + '**').length, 4)
+      assert.doesNotMatch(cases, /李帅|商品一部|区域价差|hr-|[0-9]{4}-[0-9]{2}/)
+      sets.push(cases)
+    }
+  assert.equal(new Set(sets).size, 9)
+  for (const id of ['hr-employee', 'hr-organization', 'hr-workload'])
+    assert.doesNotMatch(await readGuide(id), /虚构案例/)
+})
+
+test('不把子集写成主体，不把标记完成或版本记录写成交付采用', async () => {
+  const { unsupportedClaim } = await import('../src/methods.ts')
+  assert.ok(unsupportedClaim('hr-structure', '新岗位多为资深员工'))
+  assert.ok(unsupportedClaim('hr-structure', '现岗较短的人以老员工为主'))
+  assert.ok(unsupportedClaim('hr-contribution', '任务标完说明有可确认的交付'))
+  assert.ok(unsupportedClaim('hr-contribution', '两个项目都由他做研究分析'))
+  assert.ok(unsupportedClaim('hr-contribution', '确认本人改动了哪一处方法'))
+  assert.ok(unsupportedClaim('hr-contribution', '版本记录就能判断产出被实际采用'))
+  assert.equal(unsupportedClaim('hr-contribution', '从版本记录确认分工，再查后来是否被实际采用。'), false)
+})
+test('成就解读优先给出工作内容和最近项目，避免用角色总量替代贡献', () => {
+  const raw = {
+    数据: {
+      项目记录总数: 3,
+      所列项目按角色: [{ 角色: '协调人' }],
+      最近项目按起始月: [1, 2, 3].map((n) => ({ 主题词: [String(n)], 投入小时: n })),
+      任务记录_未与项目关联: [{ 角色: '经办人' }],
+    },
+  }
+  const data = scopedFacts('hr-contribution', 'results', raw).数据
+  assert.deepEqual(
+    data.最近项目按起始月.map((x) => x.主题词),
+    [['2'], ['3']],
+  )
+  assert.deepEqual(data.任务记录_未与项目关联, raw.数据.任务记录_未与项目关联)
+  assert.equal(data.所列项目按角色, undefined)
+  assert.equal(raw.数据.最近项目按起始月.length, 3)
+})
+
+test('同月学习和实践不推断先后，不能把工作难题当作个人不足', async () => {
+  const { unsupportedClaim } = await import('../src/methods.ts')
+  assert.ok(unsupportedClaim('hr-competency', '专业复核中分不清尺度'))
+  assert.ok(unsupportedClaim('hr-competency', '参加培训，随后参与项目', true))
+  assert.ok(unsupportedClaim('hr-competency', '他学过某方法，随后参与项目', true))
+  assert.equal(unsupportedClaim('hr-competency', '同期培训涉及风险，如何区分例外与疏漏？'), false)
+})

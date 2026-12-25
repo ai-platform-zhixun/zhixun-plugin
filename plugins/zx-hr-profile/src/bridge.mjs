@@ -1,4 +1,4 @@
-import { methodLabel } from './methods.ts'
+import { methodLabel, usesExamples } from './methods.ts'
 import { setTimeout as pause } from 'node:timers/promises'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
@@ -88,12 +88,15 @@ export async function query(request, signal) {
 
 export function readGuide(id) {
   if (!methodLabel(id)) throw Error('skill')
-  return readFile(new URL('../skills/' + id + '/SKILL.md', import.meta.url), 'utf8')
-    .then((raw) => {
-      const guide = raw.replaceAll('\r\n', '\n')
-      const header = /^---\nname: ([a-z-]+)\ndescription: [^\n]+\n---\n([\s\S]+)$/.exec(guide)
+  const base = new URL('../skills/' + id + '/', import.meta.url)
+  const load = async (path) => (await readFile(new URL(path, base), 'utf8')).replaceAll('\r\n', '\n')
+  return Promise.all([load('SKILL.md'), usesExamples(id) ? load('references/examples.md') : undefined])
+    .then(([rules, examples]) => {
+      const header = /^---\nname: ([a-z-]+)\ndescription: [^\n]+\n---\n([\s\S]+)$/.exec(rules)
       if (header?.[1] !== id || !header[2].trim()) throw Error('skill')
-      // The build embeds the approved contents' digests. Source-mode tests also validate the header.
+      if (examples !== undefined && (examples.match(/^### /gm) ?? []).length !== 3) throw Error('skill')
+      const guide = examples === undefined ? rules : rules + '\n' + examples
+      // Digest both sources together so an example cannot be swapped independently.
       if (typeof __HR_GUIDES__ !== 'undefined' && __HR_GUIDES__[id] !== createHash('sha256').update(guide).digest('hex'))
         throw Error('skill')
       return guide

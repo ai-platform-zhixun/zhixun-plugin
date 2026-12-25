@@ -1,4 +1,4 @@
-import { assignments, monthFacts, projectFacts } from './reading.ts'
+import { assignments, learning, monthFacts, projectFacts } from './reading.ts'
 import type { Data } from './analysis.ts'
 import { catalog, type Key, type Kind } from './studio.ts'
 
@@ -21,6 +21,8 @@ const labels: Record<string, string> = {
   'hr-workload': '工时与考勤',
 }
 
+const dimensionIds = new Set<string>([...methods.person, ...methods.org])
+export const usesExamples = (id: string) => dimensionIds.has(id)
 export const guideIds = Object.freeze(Object.keys(labels))
 
 export function methodLabel(id: string) {
@@ -72,8 +74,14 @@ export function scopedFacts<T extends { 数据: unknown }>(method: string | unde
       }
   }
   if (method === 'hr-contribution' && id === 'results' && Array.isArray(data.最近项目按起始月)) {
-    const { 独立材料统计_无法归属项目或认定主笔, ...work } = data
-    return { ...raw, 数据: work }
+    const { 独立材料统计_无法归属项目或认定主笔, 所列项目按角色, 项目记录总数, 最近项目按起始月, ...work } = data
+    return {
+      ...raw,
+      数据: {
+        ...work,
+        最近项目按起始月: 最近项目按起始月.slice(-2).map(({ 投入小时, ...project }) => project),
+      },
+    }
   }
   if (method === 'hr-career' && Array.isArray(data.最近项目按起始月)) {
     const events = data.最近项目按起始月.map(({ 起始, 主题词, 角色 }) => ({ 起始, 主题词, 角色 }))
@@ -156,18 +164,42 @@ export function readingKeys(x: Data, method: string | undefined, selected: Key[]
   return selected
 }
 
+// The model sees no personal identity. Avoid guessing pronouns when referring to the employee.
+export function employeeText(value: string) {
+  return value.replace(
+    /(^|[，。：、；！？“\s]|请|让|如果|若|由|问|对|向|看|给|与|从|使|说明|表明|确认|核实|考察|判断|观察|帮助|支持|在)(?:他|她)(?!们)/g,
+    '$1该员工',
+  )
+}
+
+export function concurrentTraining(x: Data) {
+  const facts = learning(x)
+  return facts.最近培训.some((t) => t.月份 && facts.最近三项项目实践_不代表全部经历?.some((p) => p.起始 === t.月份))
+}
+
 // These claims require evidence that the simulation does not provide.
-export function unsupportedClaim(method: string | undefined, text: string) {
+export function unsupportedClaim(method: string | undefined, text: string, concurrent = false) {
+  if (
+    method === 'hr-competency' &&
+    (/分不清|把握不住|不会判断|缺乏判断|能力不足|判断力不足|未能掌握|不胜任/.test(text) ||
+      (concurrent &&
+        /(?:学习|学过|参加|培训|训练|项目|参与)[^。！？\n]{0,35}(?:随后|之后才|紧接着|培训后|学习后|训练后)/.test(
+          text,
+        )))
+  )
+    return true
   if (
     method === 'hr-structure' &&
-    /司龄(?:已|有|满|超过|达|不足|不满|至少|约|为)*[零一二三四五六七八九十两\d]+人|过半|一半|占半|大多|多数|少数|大部分|普遍|半数|[一二三四五六七八九十两]成/.test(
+    /司龄(?:已|有|满|超过|达|不足|不满|至少|约|为)*[零一二三四五六七八九十两\d]+人|多为|多是|以[^。！？\n]{1,16}为主|占主(?:体|导)|过半|一半|占半|大多|多数|少数|大部分|普遍|半数|[一二三四五六七八九十两]成/.test(
       text,
     )
   )
     return true
   if (
     method === 'hr-contribution' &&
-    /完成交付|已交付|独立任务|(?:本人|他|她)(?:所)?(?:修改|撰写|设计|提出)的|独自完成了|独立完成了/.test(text)
+    /都由(?:他|她|本人)做|(?:确认|看)(?:本人|他|她)改动了哪|可确认的交付|版本[^。！？\n]{0,24}(?:就能|即可|可判断)[^。！？\n]{0,12}(?<!否)被(?:实际)?采用|完成交付|已交付|独立任务|(?:本人|他|她)(?:所)?(?:修改|撰写|设计|提出)的|独自完成了|独立完成了/.test(
+      text,
+    )
   )
     return true
   if (method !== 'hr-competency' && method !== 'hr-contribution') return false

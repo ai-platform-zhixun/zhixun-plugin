@@ -37,6 +37,11 @@ try {
   const { apply } = await import(pathToFileURL(join(base, 'dist', 'index.js')).href)
   const docs = new Map()
   for (const [, , , id] of cases) docs.set(id, (await readFile(file(id), 'utf8')).replaceAll('\r\n', '\n'))
+  const examples = new Map()
+  for (const id of docs.keys()) {
+    const path = join(base, 'skills', id, 'references', 'examples.md')
+    examples.set(id, (await readFile(path, 'utf8')).replaceAll('\r\n', '\n'))
+  }
   if (useModel) live = await liveHost(HR_CHECKOUT)
   const model = live?.get('llm')
   const target = { provider: useModel ? 'mimo-token-plan' : 'local', model: useModel ? 'mimo-v2.6-flash' : 'stub' }
@@ -49,6 +54,10 @@ try {
       const names = Array.from(req.system.matchAll(/^name: (hr-[a-z-]+)$/gm), (m) => m[1])
       assert.deepEqual(names, expected)
       for (const id of expected) assert.equal(req.system.split(docs.get(id)).length, 2)
+      for (const [id, text] of examples) {
+        assert.equal(req.system.split(text).length - 1, expected.includes(id) ? 1 : 0)
+        assert.ok(!JSON.stringify(req.messages).includes('虚构案例'))
+      }
       if (model) {
         yield* model.stream(req)
         return
@@ -143,6 +152,10 @@ try {
     const path = file('hr-competency')
     expected = ['hr-competency']
     const before = calls
+    const exampleFile = join(base, 'skills', 'hr-competency', 'references', 'examples.md')
+    await writeFile(exampleFile, examples.get('hr-contribution'))
+    assert.deepEqual(await request(body), { error: 'skill' })
+    await writeFile(exampleFile, examples.get('hr-competency'))
     for (const content of [docs.get('hr-contribution'), docs.get('hr-competency') + 'unexpected', null]) {
       if (content === null) await rm(path)
       else await writeFile(path, content)
@@ -152,7 +165,9 @@ try {
     expected = []
     assert.deepEqual((await request({ ...body, question: 'AI 建议' })).skills, [])
     assert.equal(calls, before + 1)
-    console.log('PASS swapped, modified and missing guide blocked before inference. Advice independent.')
+    console.log(
+      'PASS swapped examples, swapped, modified and missing guide blocked before inference. Advice independent.',
+    )
   }
 } finally {
   try {

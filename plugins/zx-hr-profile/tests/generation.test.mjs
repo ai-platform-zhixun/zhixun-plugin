@@ -447,3 +447,28 @@ test('解读达到输出上限只重试一次，保留同一技能和证据，�
     }
   }
 })
+
+test('个人解读流式与最终结果统一使用中性称呼，保留其他、排他等词', async () => {
+  const events = []
+  const scope = { employee: 'X-PRIVATE' }
+  const result = await generate(
+    host(
+      [],
+      [
+        {
+          title: '工作经历',
+          analysis: '她有其他业务经历，他参与过排他条款审查。',
+          advice: '请她说明范围。',
+          sources: ['service'],
+        },
+      ],
+    ),
+    { ...task, scope, tab: 1, focus: ['service'], question: '生成基本信息画像' },
+    new AbortController().signal,
+    async () => ({ ...(await query()), person: { 基本信息: { 工号: scope.employee, 现岗整月: 45 } } }),
+    (e) => events.push(e),
+  )
+  assert.equal(result.advice, '请该员工说明范围。')
+  assert.equal(result.analysis, '该员工有其他业务经历，该员工参与过排他条款审查。')
+  assert.equal(events.find((e) => e.kind === 'text').advice, result.advice)
+})

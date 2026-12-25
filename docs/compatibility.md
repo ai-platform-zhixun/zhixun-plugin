@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.34 | 九维解读 27 组参考案例与包内校验 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/reading-examples.md) |
 | zx-hr-profile | 0.1.33 | 解读专用技能、包内校验与调用复验 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/skill-routing.md) |
 | zx-hr-profile | 0.1.31 | 九维技能、任务分工与项目阶段、交叉人数和工作日校正 | 未验 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/methods-031.md) |
 | zx-hr-profile | 0.1.30 | 主职累计、项目与培训、九维证据解读， 桌面紧凑字号、首屏预取、智询加载、九维画像和传统看板 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/reading-030.md) |
