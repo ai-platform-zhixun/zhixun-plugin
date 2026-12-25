@@ -69,27 +69,45 @@ function employee(x: Data, tab: number, hr: boolean) {
     .slice(0, 2)
   const past = history.map((r) => r.业务类别[0] + '约' + Math.round(r.约年!) + '年').join('、')
   if (tab === 0 && transfer) {
+    const fields = history.map((r) => r.业务类别[0])
+    const mixed = fields.length === 2 && String(current?.部门).includes('商品')
     return hr
       ? brief(
-          name + '的工作已从监测价差变化转向研究价差怎么算。',
-          '早期参与过' + monitoring.项目 + '，最近参与了' + research[0].项目 + '。',
-          '下一份研究简报可以让他独立写初稿，重点讲清价格变化对业务有什么影响。',
+          name + '过去做价格监测，近两项研究都围绕不同地区的价格差异展开。',
+          (past ? '此前从事' + past + '。' : '此前参与过' + monitoring.项目 + '。') +
+            '最近两项研究分别是' +
+            research[1].项目 +
+            '和' +
+            research[0].项目 +
+            '。',
+          '下一份调研报告可以由' + name + '主笔，重点看能否独立解释价格变化对业务的影响。',
         )
       : brief(
-          name + '做过市场监测，也参与过商品研究，可以帮忙分析各地价格为什么不同。',
-          '他先后参与过' + monitoring.项目 + '、' + research[1].项目 + '和' + research[0].项目 + '。',
-          '下次汇报区域行情时，可以让他讲清哪些差异来自市场，哪些与报价方式有关。',
+          mixed
+            ? name + '的经历横跨' + fields.join('、') + '和商品研究三个领域。'
+            : name + '既做过价格监测，也参与过地区间的价格比较研究。',
+          (mixed
+            ? '在' +
+              fields[0] +
+              '岗位累计约' +
+              Math.round(history[0].约年!) +
+              '年，在' +
+              fields[1] +
+              '岗位约' +
+              Math.round(history[1].约年!) +
+              '年。'
+            : '早期参与过' + monitoring.项目 + '。') + '近期参与了区域价差调研和统计方法研究。',
+          mixed && fields.includes('法律事务')
+            ? '涉及价格异常和交易规则的专题，可以考虑由' + name + '负责市场分析，和法律部门一起提出处理意见。'
+            : '下次出现地区间价格走势分化时，可以请' + name + '分析原因。',
         )
   }
   if (tab === 0 || tab === 1) {
     if (tenure && Number(b.司龄整月) >= 60 && Number(b.现岗整月) < 24)
       return hr
-        ? brief(
-            name + '已有多年公司经验，培养重点可以放在现岗位的专业工作上。',
-            tenure + (b.登记岗位 ? '现任' + b.登记岗位 + '。' : ''),
-          )
+        ? brief(name + '在公司资历较长，现岗位经验还在积累。', tenure + (b.登记岗位 ? '现任' + b.登记岗位 + '。' : ''))
         : brief(
-            name + '入职已有' + Math.floor(Number(b.司龄整月) / 12) + '年，在现岗位还不到两年。',
+            name + '在公司工作已满' + Math.floor(Number(b.司龄整月) / 12) + '年，现岗位任职还不到两年。',
             (b.登记岗位 ? '现任' + b.登记岗位 + '，' : '') + '到岗' + duration(Number(b.现岗整月)) + '。',
           )
     return brief(
@@ -103,22 +121,22 @@ function employee(x: Data, tab: number, hr: boolean) {
       transition &&
       current.开始 &&
       String(monitoring.起始) < String(current.开始) &&
-      String(research[0].起始) >= String(current.开始)
+      String(research[1].起始) >= String(current.开始) &&
+      /调研/.test(String(research[1].项目)) &&
+      /方法/.test(String(research[0].项目))
     )
       return hr
         ? brief(
-            name + '转岗后开始研究价差的计算方法，可以接着练习解释不同算法的影响。',
-            '转岗前参与过' + monitoring.项目 + '，转岗后参与了' + research[0].项目 + '。',
-            '可以让他选一组报价，分别用新旧方法算一遍，讲清两种结果为什么不同。',
+            name + '转岗后从参与价差调研，逐步深入到研究价差该怎么算。',
+            '早期参与过' + monitoring.项目 + '，转岗后先后参与了' + research[1].项目 + '和' + research[0].项目 + '。',
           )
         : brief(
-            name + '转到' + current.部门 + '后，过去做价格监测的经验仍有用武之地。',
-            (history.length === 2 ? '此前做过' + past + '。' : transition) +
-              '转岗后参与了' +
-              research[1].项目 +
-              '和' +
-              research[0].项目 +
-              '。',
+            name + '从监测价格变化转向研究价差成因，过去的分析经验与现岗衔接紧密。',
+            '过去参与过' +
+              monitoring.项目 +
+              '，' +
+              String(current.开始).slice(0, 4) +
+              '年转岗后，又参与了两项价差研究。',
           )
     if (transition)
       return brief(
@@ -134,23 +152,28 @@ function employee(x: Data, tab: number, hr: boolean) {
   if (tab === 3) {
     const quality = courses.find((r) => r.主题 === '样本质量评估')
     const method = research.find((r) => String(r.项目).includes('统计方法'))
-    if (hr && quality && method && courses.some((r) => r.主题 === '研究报告撰写'))
+    const mastered = new Set((x.facts?.skills ?? []).filter((r) => r.等级 === '掌握').map((r) => r.技能))
+    if (method && mastered.has('样本质量评估')) {
+      const writing = mastered.has('研究报告撰写')
+      if (hr && writing)
+        return brief(
+          name + '有数据分析和报告写作基础，下一步可重点培养独立研判行情的能力。',
+          '样本质量评估和研究报告撰写两项技能均达到“掌握”，也参与过' + method.项目 + '。',
+          '下一份报告可以请' + name + '先写出自己的判断，再说明哪些数据支持这一判断，哪些情况可能改变结论。',
+        )
       return brief(
-        name + '可以从挑选报价，进一步练习把选取理由写进报告。',
-        '他学过样本质量评估和研究报告撰写，也参与过' + method.项目 + '。',
-        '下次交报告时，可以请他用一段话说明，去掉几条异常报价后，结论有没有变化。',
+        name + '的专业优势在价格数据分析，尤其是判断各地报价能否直接比较。',
+        '样本质量评估已达到“掌握”，并参与过' + method.项目 + '。',
+        hr
+          ? '可以让' + name + '用同一组报价说明，剔除异常数据前后，研究结论有什么变化。'
+          : '两地报价差距突然扩大时，可以请' + name + '分析是行情变了，还是报价样本变了。',
       )
+    }
     if (quality && method)
-      return hr
-        ? brief(
-            name + '下一步可以练习独立判断哪些报价能放在一起比。',
-            '他学过样本质量评估，也参与过' + method.项目 + '。',
-            '可以给他一组不同地区的报价，让他挑出不能直接比较的几条，逐条讲清原因。',
-          )
-        : brief(
-            '比较各地价格前，可以让' + name + '先挑出能放在一起比的报价。',
-            '他参与过' + method.项目 + '，也学过怎样判断样本质量。',
-          )
+      return brief(
+        name + '接触过价差统计，也学过怎样判断报价是否有代表性。',
+        '参与过' + method.项目 + '，并完成了样本质量评估培训。',
+      )
     const skill = x.facts?.skills?.find((r) => r.技能 && r.等级)
     if (skill)
       return brief(
@@ -172,6 +195,46 @@ function employee(x: Data, tab: number, hr: boolean) {
       ),
       '完成日',
     )
+    const grades = byDate(
+      (x.facts?.annual ?? []).filter((r) => r.年度 && r.等级 && Number(r.年度) < Number(x.date.slice(0, 4))),
+      '年度',
+    )
+    const [latest, previous] = grades
+    if (latest?.等级 === '优秀' && previous?.等级 === '良好' && Number(latest.年度) === Number(previous.年度) + 1) {
+      let streak = 1
+      while (
+        grades[streak + 1]?.等级 === previous.等级 &&
+        Number(grades[streak + 1].年度) === Number(previous.年度) - streak
+      )
+        streak++
+      const improved = streak > 1 ? '连续' + streak + '年考核为良好后，' : ''
+      const years = streak > 1 ? grades[streak].年度 + '年至' + previous.年度 + '年' : previous.年度 + '年'
+      const scores =
+        typeof latest.分数 === 'number' && typeof previous.分数 === 'number'
+          ? '考核分数从' +
+            previous.年度 +
+            '年的' +
+            previous.分数 +
+            '分升至' +
+            latest.年度 +
+            '年的' +
+            latest.分数 +
+            '分。'
+          : ''
+      const currentTasks = done.filter((r) => String(r.完成日).startsWith(x.date.slice(0, 4)))
+      const own = currentTasks.find((r) => r.角色 === '经办人'),
+        coord = currentTasks.find((r) => r.角色 === '协调人')
+      if (hr && own && coord)
+        return brief(
+          name + '已有经办和协调经验，具备向项目负责人发展的基础。',
+          '本人经办了“' + own.任务名称 + '”，并协调完成了“' + coord.任务名称 + '”。',
+          '下一次同类任务可以由' + name + '安排分工、把握进度，并对最终成果负责。',
+        )
+      return brief(
+        name + improved + latest.年度 + '年' + (streak > 1 ? '获评优秀。' : '考核从良好升为优秀。'),
+        scores || years + '考核为良好，' + latest.年度 + '年为优秀。',
+      )
+    }
     const handled = done.find((r) => r.角色 === '经办人')
     const organized = done.find((r) => r.角色 === '协调人')
     if (handled && organized) {
@@ -179,11 +242,11 @@ function employee(x: Data, tab: number, hr: boolean) {
       if (/报价.*分析/.test(String(handled.任务名称)) && /样本.*整理/.test(String(organized.任务名称)))
         return hr
           ? brief(
-              name + '已有经办和协调经验，下一步可以练习带人完成一项分析。',
+              name + '既有独立经办经历，也有组织协调经历。',
               evidence,
               '下次做报价分析，可以让他给同事分配资料整理工作，再把各人的发现写成一份结论。',
             )
-          : brief(name + '既做过报价分析，也协调过资料整理，可以试着牵头一份行情简报。', evidence)
+          : brief(name + '完成的工作既涉及报价分析，也涉及组织整理研究资料。', evidence)
       return brief(
         name + '既亲自经办过任务，也做过协调工作。',
         evidence,
@@ -222,6 +285,35 @@ function worktime(x: Data, hr: boolean, name?: string) {
     const c = hoursComparison(x)
     if (!c) return unavailable
     const span = c.本月 + '月比' + c.上月 + '月'
+    // Match dates and headcounts before comparing the two monthly distributions.
+    const [earlier, later] = (x.months ?? [])
+      .filter((r) => typeof r.月份 === 'string' && /^\d{4}-\d{2}$/.test(r.月份) && r.月份 < x.date.slice(0, 7))
+      .slice(-2)
+      .map((r) => {
+        const month = x.facts?.months?.find((m) => m.月份 === r.月份 && m.人数 === r.记录人数)
+        if (
+          !month ||
+          typeof month.人数 !== 'number' ||
+          month.人数 <= 0 ||
+          typeof month.达标组 !== 'number' ||
+          month.达标组 < 0 ||
+          month.达标组 > month.人数
+        )
+          return
+        return { count: month.达标组, share: Math.round((1000 * month.达标组) / month.人数) / 10 }
+      })
+    if (hr && earlier && later && later.count > earlier.count && later.share > earlier.share)
+      return brief(
+        '日均工作至少8小时24分的员工从' + earlier.count + '人增加到' + later.count + '人。',
+        span +
+          '人均每天的工时' +
+          change(c.日均变化约分钟, '分钟') +
+          '，达到这一时长的员工占比从' +
+          earlier.share +
+          '%升至' +
+          later.share +
+          '%。',
+      )
     const daily = '人均每天的工时' + change(c.日均变化约分钟, '分钟')
     const total = c.总变化约万小时 ?? c.总小时变化约
     const totalText = '总工时' + change(total, c.总变化约万小时 ? '万小时' : '小时')
@@ -264,12 +356,18 @@ function worktime(x: Data, hr: boolean, name?: string) {
     typeof last.项目 === 'number' && typeof prev.项目 === 'number'
       ? '项目用时从' + prev.项目 + '小时变为' + last.项目 + '小时。'
       : ''
-  return hr
-    ? brief(
-        name + span + daily + '。',
-        '工作日从' + prev.工作日 + '天变为' + last.工作日 + '天，总工时' + change(total, '小时') + '。',
-      )
-    : brief(name + span + dayText + '，' + daily + '。', '总工时' + change(total, '小时') + '。' + project)
+  const dayEffect = (days * Number(prev.工时)) / Number(prev.工作日)
+  if (hr && total > 0 && typeof last.项目 === 'number' && typeof prev.项目 === 'number' && last.项目 < prev.项目)
+    return brief(
+      name + span + '总工时增加，花在项目上的时间反而少了。',
+      '总工时增加约' + total + '小时，项目用时减少了' + Math.round((prev.项目 - last.项目) * 10) / 10 + '小时。',
+    )
+  if (!hr && days > 0 && dayEffect > total / 2 && total >= dayEffect)
+    return brief(
+      name + span + '工时增加，主要因为多上了' + days + '天班。',
+      '总工时多了' + total + '小时，其中约' + Math.round(dayEffect * 10) / 10 + '小时来自工作日增加。' + daily + '。',
+    )
+  return brief(name + span + dayText + '，' + daily + '。', '总工时' + change(total, '小时') + '。' + project)
 }
 
 function organization(x: Data, tab: number, hr: boolean) {
@@ -288,7 +386,7 @@ function organization(x: Data, tab: number, hr: boolean) {
             '可以优先给这' + both + '人安排接手人，在轮岗前留出一段共同工作的时间。',
           )
         : brief(
-            '轮岗和预计退休名单里有' + both + '人重合，交接可以一起安排。',
+            '有' + both + '人同时列入轮岗和预计退休名单，交接时间可能比较紧。',
             '到' + next + '年底计划轮岗' + rotate + '人，未来三年预计退休' + x.retire + '人。',
             '建议在这' + both + '人轮岗前，先定下现有工作交给谁，避免同一项工作短期内反复转手。',
           )
@@ -301,13 +399,17 @@ function organization(x: Data, tab: number, hr: boolean) {
     ) {
       return hr
         ? brief(
-            '轮岗主要集中在' + next + '年，可以分批安排接岗人员跟岗。',
-            '到' + next + '年底计划轮岗的' + rotate + '人中，有' + future.人数 + '人安排在' + next + '年。',
+            x.count >= future.人数 && x.count / future.人数 >= 2
+              ? '明年平均每' + Math.round(x.count / future.人数) + '名在册员工中，约有1人计划轮岗。'
+              : '明年有' + future.人数 + '人计划轮岗。',
+            '目前在册' + x.count + '人，其中' + future.人数 + '人计划在' + next + '年轮岗。',
             '同一部门有多人轮岗时，可以先让接手人跟完一次完整的业务流程，再安排下一批。',
           )
         : brief(
-            '接下来计划轮岗的人员，主要集中在' + next + '年。',
-            '从现在到' + next + '年底，计划轮岗' + rotate + '人，其中' + future.人数 + '人在' + next + '年轮岗。',
+            '今年余下时间计划轮岗' + (rotate - future.人数) + '人，明年计划轮岗' + future.人数 + '人。',
+            x.count > 0
+              ? '明年计划轮岗人数占当前在册人数的' + Math.round((future.人数 * 1000) / x.count) / 10 + '%。'
+              : '到明年底共有' + rotate + '人计划轮岗。',
             '如果同一项业务有多人轮岗，建议错开离岗时间，给每批人留一位熟手。',
           )
     }
@@ -319,6 +421,23 @@ function organization(x: Data, tab: number, hr: boolean) {
     return brief('目前在册' + x.count + '人。', '暂时没有完整的轮岗和退休计划。')
   }
   if (tab === 1) {
+    const families = (facts.family ?? [])
+      .filter((r) => r.分类 && Number(r.人数) > 0)
+      .sort((a, b) => Number(b.人数) - Number(a.人数))
+    if (hr && families.length >= 2 && x.count > 0) {
+      const [first, second] = families
+      const n = Number(first.人数) + Number(second.人数)
+      if (n <= x.count)
+        return brief(
+          first.分类 +
+            '和' +
+            second.分类 +
+            '是人数最多的两类岗位，合计占' +
+            Math.round((n * 1000) / x.count) / 10 +
+            '%。',
+          first.分类 + '有' + first.人数 + '人，' + second.分类 + '有' + second.人数 + '人。',
+        )
+    }
     const units = (x.path.length === 0 ? x.units : x.path.length === 1 ? x.depts : [])
       .filter((r) => r.label && r.count > 0)
       .sort((a, b) => b.count - a.count)
@@ -327,7 +446,7 @@ function organization(x: Data, tab: number, hr: boolean) {
       const share = Math.round(((a.count + b.count) * 1000) / x.count) / 10
       return hr
         ? brief(
-            '按人数安排培训名额，前两个' + (x.path.length ? '部门' : '单位') + '合计约占' + share + '%。',
+            '人数最多的两个' + (x.path.length ? '部门' : '单位') + '合计占' + share + '%。',
             a.label + '有' + a.count + '人，' + b.label + '有' + b.count + '人，相差' + (a.count - b.count) + '人。',
           )
         : brief(
@@ -348,12 +467,26 @@ function organization(x: Data, tab: number, hr: boolean) {
       follow = facts.follow?.[0]
     if (hr && typeof follow?.九月培训 === 'number' && follow.九月培训 > 0 && typeof follow.新项目 === 'number')
       return brief(
-        '9月参训后，已有' + follow.新项目 + '人参加了新项目。',
+        '9月参训的员工中，已有' + Math.round((follow.新项目 * 100) / follow.九月培训) + '%在培训后参加了新项目。',
         '9月共有' +
           follow.九月培训 +
-          '人参训，统计的是每人培训后90天内开始的项目。' +
+          '人参训，已有' +
+          follow.新项目 +
+          '人在培训后90天内参与新项目。' +
           (Number(follow.已满观察期) < follow.九月培训 ? '部分人参训还不到90天。' : ''),
-        follow.新项目 ? '可以请项目负责人挑一个学员做过的例子，在下次培训时讲清哪一步用上了所学。' : '',
+        follow.新项目 ? '可以从已参加新项目的学员中选出实际用过所学方法的人，带着项目成果给下一期学员示范。' : '',
+      )
+    if (
+      !hr &&
+      typeof learning?.两者 === 'number' &&
+      learning.两者 >= x.count * 0.95 &&
+      x.count > 0 &&
+      learning.两者 <= x.count
+    )
+      return brief(
+        '几乎人人都有培训和项目经历，仅凭这两项很难选出项目负责人。',
+        '在册' + x.count + '人中，今年有' + learning.两者 + '人既参加过培训，也做过项目。',
+        '选负责人时，建议优先考虑在同类项目中带过团队、对最终成果负责的人。',
       )
     if (typeof learning?.两者 === 'number' && x.count > 0) {
       return brief(

@@ -1,11 +1,14 @@
 import { employeePage as person } from '../src/layered-employee'
 import { organizationPage as org } from '../src/layered-organization'
 import { chart, facts } from '../src/layered-model'
+import { additions } from '../src/profile-additions'
 function decorate(fn, emp) {
   return (x, tab, full, hr, d) => {
     const p = fn(x, tab, full, hr, d)
     if (full) {
-      const add = (name, ...items) => p.sections.find((s) => s.name === name)?.cards.push(...items)
+      // Keep only demo cards that the shared canvas does not supply itself.
+      const native = new Set(p.sections.flatMap(s => additions(s.name, full, hr).map(c => c.title)))
+      const add = (name, ...items) => p.sections.find((s) => s.name === name)?.cards.push(...items.filter(c => !native.has(c.title)))
       if (emp) {
         add(
           '职业发展全景',

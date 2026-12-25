@@ -65,3 +65,53 @@ test('跨月工时比较不受未结束月份影响，工作日与日均分别�
   person.facts.months[1].工作日 = 0
   assert.doesNotMatch(JSON.stringify(dimensionBrief(person, 5, true)), /NaN|Infinity|2天/)
 })
+
+test('总结说明专业判断和历年变化，练习与分工仅放在关注中', () => {
+  const x = {
+    date: '2026-12-19',
+    person: {
+      基本信息: { 姓名: '林岚' },
+      成就信息: {
+        项目经历: [{ 项目: '区域价差统计方法研究', 角色: '研究分析', 起始: '2025-08-01' }],
+      },
+    },
+    facts: {
+      annual: [
+        { 年度: 2023, 等级: '良好' },
+        { 年度: 2024, 等级: '良好' },
+        { 年度: 2025, 等级: '优秀' },
+      ],
+      courses: [{ 日期: '2025-01-01', 主题: '样本质量评估' }],
+      skills: [
+        { 技能: '样本质量评估', 等级: '掌握' },
+        { 技能: '研究报告撰写', 等级: '掌握' },
+      ],
+    },
+  }
+  const skill = dimensionBrief(x, 3, false)
+  assert.doesNotMatch(skill.title, /可以让|练习|先挑|下一步/)
+  assert.match(skill.title, /价格|价差|报价/)
+  assert.match(dimensionBrief(x, 4, false).title, /连续2年.*良好.*优秀/)
+  x.facts.annual[0].年度 = 2022
+  assert.doesNotMatch(dimensionBrief(x, 4, true).title, /连续2年/)
+})
+test('组织日均与达到时长的人数分别解读，不把长工时当加班', () => {
+  const x = {
+    date: '2026-12-19',
+    months: [
+      { 月份: '2026-10', 记录人数: 30, 人均有效小时: 160, 人均工作日: 20 },
+      { 月份: '2026-11', 记录人数: 30, 人均有效小时: 180, 人均工作日: 22 },
+    ],
+    facts: {
+      months: [
+        { 月份: '2026-10', 人数: 30, 工时: 4800, 工作日: 600, 达标组: 3 },
+        { 月份: '2026-11', 人数: 30, 工时: 5400, 工作日: 660, 达标组: 8 },
+      ],
+    },
+  }
+  const r = dimensionBrief(x, 4, true)
+  assert.match(r.title, /8小时24分.*3人.*8人/)
+  assert.doesNotMatch(JSON.stringify(r), /加班|缺人/)
+  x.facts.months[1].人数 = 20
+  assert.doesNotMatch(dimensionBrief(x, 4, true).title, /8小时24分/)
+})
