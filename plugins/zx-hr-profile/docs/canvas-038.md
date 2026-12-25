@@ -18,3 +18,9 @@
 H089/H090 的原 generate 增加可选 panels。每个引用由维度、详略、分区、图号组成，沿用当前范围、快照版本、模型、角色，联动总计最多五项。服务端按原范围重建数据，全面页重用同名分片，拒绝越界、版本不一致或无可核对证据。图表传给模型的分类只保留受控词汇，数值行最多取末十二行。涉及个人背景的表格在本机核对。HR 与领导视角只切换案例和解读，不扩大访问权限。H091、F303 的连接器、缓存、入口和开关保持不变。未改员工端默认安装包。
 
 在已有离线依赖和 037 连接器的开发机，Node 24.22.2 下运行 npm.cmd run typecheck、npm.cmd test、npm.cmd run pack:release。设置 HR_SAMPLE、HR_DEPT 为拟真样本及对应部门，用 node scripts/verify-panels.mjs 检查拒绝路径、单图、换图与新旧联合取证。设置 HR_CHECKOUT、HR_ELECTRON 后分别以 HR_LAYOUT=layer-person、layer-org、tree 执行 node scripts/portrait-electron.mjs，核对 22 页、同区卡片、组织树与比较。真实模型验证另用 HR_LIVE=1 和 --live，仅限授权拟真样本。桌面主台账见 portrait-037.zh.md。
+
+## 页面演示优先
+
+本轮按最新要求先验页面，暂停合数。基于 4c54674 和 5a28979 的原智询画布与功能栏，scripts/build-demo.mjs 单独生成可直接打开的本机 HTML，入口 scripts/demo-page.jsx，补充字段与角色示例见 scripts/demo-content.js。仅离线演示使用固定拟真样本，按需切换六个入口，示例解读不调用模型。浏览器限制外部连接。海外、家庭、重点任务、晋升条件、评价、成果应用和年假余额等演示项不作为业务结论。专项栏沿用原禁用状态。实际技能、数据权限和生产发布另验。未改 F303、H089 至 H091，Demo 不进入插件包或源码仓的样本目录。
+
+Node 24.22.2，复用已安装的 esbuild、React、playwright-core 和 Chrome，无新增包。在插件目录使用 node scripts/build-demo.mjs "$demo" "$preview" 从已交付的本机演示页重新生成另一份 HTML，其中 $demo、$preview 为输入和输出的绝对路径。用 node scripts/check-demo.mjs "$preview" 检验 22 页、双角色解读示例、组织切换与无网络请求。在 Windows 本机 Chrome 实测通过，记录在设计目录“验收-统一画布-038”。不要上传演示样本和验收截图。
