@@ -10,7 +10,7 @@ export function annualTotals(points: { year: number; size: number | null; hires:
   })
 }
 export function organizationPage(x: Data, tab: number, full: boolean, hr: boolean, d: Packet): Page {
-  const [structure, flow, cap, work] = x.org!,
+  const [structure, flow, cap] = x.org!,
     core = x.facts ?? {},
     hour = hours(x, d, hr)
   const count = x.count,
@@ -68,9 +68,47 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
     { 持有资格: x.qualified, 参加培训: learning.培训, 参与项目: learning.项目, 两者都有: learning.两者 },
     3,
   )
+  const summary = core.summary?.[0] ?? {}
+  const party = dist('党群结构 · 党员含预备', structure.党群分类)
+  const gender = dist('性别分布', structure.性别)
+  const sectors = c('职能板块', core.sector ?? [], '分类 人数', 'bar')
+  const families = c(
+    '业务序列人数与占比',
+    (core.family ?? []).map((r) => ({
+      ...r,
+      占比: count ? ((Number(r.人数) * 100) / count).toFixed(1) + '%' : null,
+    })),
+    '分类 人数 占比',
+  )
+  const orgs = f(
+    '组织与人员',
+    {
+      单位: summary.单位数,
+      部门: summary.部门数,
+      登记党支部: core.branches?.length,
+      当前抽调: summary.当前抽调,
+      党员含预备: summary.党员含预备,
+      党员占比:
+        count && summary.党员含预备 != null ? ((Number(summary.党员含预备) * 100) / count).toFixed(1) + '%' : null,
+    },
+    1,
+  )
+  const plans = c('未来安排 · 当年仅计快照后', core.future ?? [], '年度 事项 人数')
+  const changes = c('近五年人员变化 · 当前在册回溯', core.changes ?? [], '年度 事项 人数 次数')
+  const chain = c('分管与部门负责人', core.chain ?? [], '单位 部门 分管 总监 副总监 工作组 人数')
+  const talent = c('部门人才结构 · 年限为平均年数', d.teamsByRole ?? [], '部门 专业 学历 职级 人数 司龄 现部门年限')
+  const tasks = c('成员参与项目 · 按参与人数取前十二项', core.projects ?? [], '项目 进度 参与人数 分工 截至')
+  const deptYears = dist('现部门任职年限', x.board?.service)
   const away = f(
     '年度出勤与差旅',
-    { 已完成差旅: x.trips, 人均休假天: x.leave, 休假人数: work.休假有效人数 as number, 完整周人均小时: x.hours },
+    {
+      已完成差旅: x.trips,
+      人均休假天: x.leave,
+      休假合计天: core.year?.[0]?.休假,
+      已休人数: core.year?.[0]?.已休人数,
+      完整周人均小时: x.hours,
+      平均下班: x.end,
+    },
     4,
   )
   const structureNote =
@@ -107,12 +145,23 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
     case 0:
       return {
         title: org + '人员与当前工作安排',
-        metrics: { 在册人数: count, ...x.status },
+        metrics: { 在册人数: count, ...x.status, 当前抽调: summary.当前抽调, 党员含预备: summary.党员含预备 },
         lead: attention,
         note: people + (hr ? staffing : hour.insight),
         action: continuity,
         sections: [
-          s('人员规模与构成', structureNote, scale, age, status),
+          s(
+            '人员规模与构成',
+            structureNote + ' 抽调与当日状态可重叠，党员含预备。',
+            scale,
+            age,
+            status,
+            party,
+            gender,
+            service,
+            education,
+            orgs,
+          ),
           s('人才与工作投入', ability, practice, hour.current.cards[0], away),
           ...(full
             ? [
@@ -124,12 +173,20 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                     ? c('近五年新入职人数', annual.slice(-5), '年度 新增', 'bar', 2)
                     : f('当年新增', { 本年入职且当前在册: x.hired }, 2),
                   plan,
+                  changes,
+                  plans,
                 ),
-                s('人员背景', people, dist('性别分布', structure.性别), service, education),
-                s('专业与职级', '按原专业名称分组，职级单独统计。', majors, grades, sequence),
+                s(
+                  '人员背景',
+                  '支部按集团登记列示，未提供人员与支部隶属关系。',
+                  deptYears,
+                  sectors,
+                  ...(core.branches ? [c('党支部名录', core.branches, '登记支部')] : []),
+                ),
+                s('专业与职级', '按原专业名称分组，职级单独统计。', majors, grades, sequence, families),
                 s('履职与发展', continuity, assessment, training, retirement),
                 s('近期投入', hour.insight, hour.current.cards[1], hour.current.cards[2], away),
-                s('部门观察', teamsNote, gradeTable),
+                s('部门观察', teamsNote + ' 项目按成员参与统计，尚无部门牵头标识。', gradeTable, tasks),
               ]
             : []),
         ],
@@ -147,22 +204,43 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         lead: '知悉',
         note:
           structureNote +
-          (hr ? '正副职按岗位名称识别，兼任和实线汇报需另行登记。' : '先看部门分布，再点选人员查看任职背景。'),
+          (hr ? '正副职取当前部门登记关系，工作组按直属上级核对。' : '先看部门分布，再点选人员查看任职背景。'),
         action: hr ? '核对实际管理角色和兼任授权。' : '确认跨部门协作的实际负责人。',
         sections: [
-          s('组织网络', '按登记岗位分层，支持搜索、展开及进入个人画像。', tree),
+          s(
+            '组织网络',
+            '按单位和部门识别同名组织。点选人员可打开个人画像。',
+            tree,
+            ...(x.path.length === 2 ? [chain] : []),
+          ),
           s('人员分布', structureNote, scale, members),
           ...(full
             ? [
                 s(
                   '分管范围与部门组织网络',
-                  '目前无完整分管及直接上级数据，不能从部门人数推算管理跨度。',
+                  '分管和直属关系独立登记，空白表示未提供。直属人员单列。',
                   c('部门与负责人', teams, '部门 人数 正副职 在岗'),
-                  f('汇报关系', { 分管领导: '待登记', 工作组: '待登记', 直接下属人数分布: '缺少直属关系' }),
+                  ...(x.path.length === 2 ? [] : [chain]),
+                  sectors,
+                  c('工作组及汇报关系', d.reports ?? [], '单位 部门 工作组 直属上级 人数'),
                 ),
                 s(
                   '管理人数与规模变化',
-                  '仅为当前成员各月有工时记录人数，历史组织月末名册待接入。',
+                  '年度按当年登记的单位列示，月度按当前人员回看。缺少可比历史时仅列月度覆盖。',
+                  ...(annual.length
+                    ? [
+                        c(
+                          '五年末人数与入职 · 历史单位',
+                          (x.board?.annual ?? []).map((r) => ({
+                            年度: r.year,
+                            单位: r.label,
+                            人数: r.size,
+                            新增: r.hires,
+                          })),
+                          '年度 单位 人数 新增',
+                        ),
+                      ]
+                    : []),
                   c('近三年月度记录覆盖', hour.months, '月份 人数', 'line'),
                   c('部门负责人对比 · 人数较多的七个部门', teams.slice(0, 7), '部门 人数 正副职'),
                 ),
@@ -170,6 +248,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   '岗位与资历',
                   '司龄和现岗位起点不同。',
                   dist('岗位人数', structure.岗位人数前十),
+                  talent,
                   grades,
                   age,
                   service,
@@ -193,7 +272,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         note:
           staffing +
           (upcoming.length ? '未来一个月有 ' + upcoming.length + ' 组岗位安排。' : '') +
-          (hr ? continuity : '两类有重合，安排交接时按人去重。'),
+          (hr || !Number(flow.轮岗与预计退休交集) ? continuity : '两类有重合，安排交接时按人去重。'),
         action: continuity,
         sections: [
           s(
@@ -202,6 +281,9 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
             age,
             service,
             education,
+            party,
+            gender,
+            deptYears,
           ),
           s(
             '人员变化',
@@ -209,6 +291,8 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
             status,
             f('岗位异动', {
               新入职: x.hired,
+              当前抽调: summary.当前抽调,
+              有证提拔中层: flow.年内提拔中层有证人数 as number,
               年内轮岗人数: x.transfers,
               轮岗次数: flow.年内轮岗事件数 as number,
               晋升人数: x.promotions,
@@ -227,14 +311,15 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 ),
                 s(
                   '人员背景',
-                  '各项分别统计，不作个人评价。',
-                  dist('党群结构', structure.党群分类),
-                  dist('性别', structure.性别),
+                  '当前视图合并党群其他类别，民族未登记含其他。海外背景缺少统一分类。仅作构成统计。',
+                  sectors,
+                  families,
                   dist('民族', structure.民族分类),
                 ),
                 s(
                   '专业与地域',
-                  '负责人年龄按登记总监及副总监统计。',
+                  '中层按人员类别的中层登记统计，负责人按正副职关系另列。',
+                  c('中层登记年龄段', core.management ?? [], '年龄段 人数', 'bar'),
                   majors,
                   dist('出生地登记', x.board?.origin),
                   c('部门负责人年龄分布', core.leaders ?? [], '年龄段 人数', 'bar'),
@@ -242,7 +327,11 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 s(
                   '部门间的差异',
                   teamsNote,
-                  c('年龄与学历', teams, '部门 平均年龄 硕博 人数'),
+                  c(
+                    '各部门年龄范围 · 当前均龄 ' + show(x.age) + ' 岁',
+                    teams,
+                    '部门 最小年龄 平均年龄 最大年龄 硕博 人数',
+                  ),
                   c(
                     '公司工龄构成',
                     teams.map((v) => ({ ...v, 不足十年: Number(v.人数) - Number(v.十年以上) })),
@@ -252,11 +341,13 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 s(
                   '岗位变化与下一次交接',
                   staffing,
-                  c('年度岗位变动', d.moves ?? [], '年度 事项 次数'),
+                  changes,
+                  c('历年岗位变动', d.moves ?? [], '年度 事项 次数'),
+                  plans,
                   plan,
                   c('交接时间', d.plans ?? [], '岗位 计划轮岗 预计退休 人数'),
                 ),
-                s('部门人才结构', continuity, gradeTable),
+                s('部门人才结构', continuity + ' 晋升资格需另核适用岗位和政策。', gradeTable, talent),
               ]
             : []),
         ],
@@ -277,7 +368,9 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         sections: [
           s(
             '专业基础与实践机会',
-            ability,
+            ability + ' 成员参与的项目不能直接视为部门牵头。',
+            tasks,
+            f('专业技能登记', { 有记录人数: summary.技能人数, 技能条数: summary.技能条数 }),
             c('资格登记', rows(cap.资格类别), '类型 人数 记录数'),
             training,
             f('最近完整月参与情况', { 培训人数: hour.last.培训人数, 项目人数: hour.last.项目人数 }),
@@ -313,7 +406,13 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   c('历年考核人数', performance, '年度 登记等级 人数'),
                   c('测评与资格', rows(cap.测评登记), '类型 起始年 人数 记录数'),
                 ),
-                s('部门能力与考核', '上年考核为有等级记录人数。', gradeTable),
+                s(
+                  '部门能力与考核',
+                  '上年考核为有等级记录人数。评审和采用日期分列。',
+                  gradeTable,
+                  c('专业技能结构', core.skills ?? [], '类别 技能 等级 人数 条数'),
+                  c('项目评审及采用', core.projects ?? [], '项目 分工 评审 采用'),
+                ),
               ]
             : []),
         ],
@@ -343,7 +442,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
           s(
             '新增工时与人员分布',
             hour.insight,
-            c('总量变化拆解 · 小时', hour.bridge, '来源 小时', 'bar'),
+            c('总量变化拆解 · 约计小时', hour.bridge, '来源 小时', 'bar'),
             c('上月饱和度分布 · %', core.bands ?? [], '区间 人数', 'bar'),
             awayCard(),
           ),
@@ -357,7 +456,13 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   c('近三年明细', hour.months, '月份 人数 工作日 工时 日均 项目 学习 观察组'),
                 ),
                 s('部门比较', teamsNote, c('11 月部门工作投入', teams, '部门 人数 月工时 日均')),
-                s('休假与差旅', '按登记日期及审批记录汇总。', hour.away, awayCard()),
+                s(
+                  '休假与差旅',
+                  '扩展日程已含审批记录。请假按日、差旅按行程。',
+                  hour.away,
+                  awayCard(),
+                  c('按月假别', d.absence ?? [], '月份 假别 天数 来源'),
+                ),
                 s(
                   '哪些日期更需要安排现场接手',
                   '差旅仍属于工作。按行程与假单计算人次，非缺勤人数。',
@@ -370,13 +475,16 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 ),
                 s(
                   '年度出勤与差旅',
-                  '年度数按登记范围读取，不能推算全年出行规律。',
+                  '按当前成员回溯，12 月截至快照日。人次可跨项目重复。',
+                  c('月度工作与假勤', hour.months, '月份 工作日 年假 休假 出差次数 项目人次'),
                   awayCard(),
                   c('部门出勤对比', teams, '部门 人数 差旅次数 休假天数'),
                 ),
                 s(
                   '部门投入分布',
-                  teamsNote,
+                  teamsNote + ' 平均下班按 12 月 7 至 19 日有效打卡，时刻不代表绩效。',
+                  c('平均下班较晚的部门 · 前三', (d.closing ?? []).slice(0, 3), '单位 部门 平均下班 有效记录 人数'),
+                  c('全部部门下班对比', d.closing ?? [], '单位 部门 平均下班 有效记录 人数'),
                   c(
                     '部门详情',
                     [...teams].sort((a, b) => Number(b.日均) - Number(a.日均)),
@@ -388,7 +496,14 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         ],
       }
       function awayCard() {
-        return f('出勤与假勤', { 出差次数: x.trips, 人均休假天: x.leave, 休假人数: work.休假有效人数 as number })
+        return f('出勤与假勤', {
+          出差次数: x.trips,
+          人均休假天: x.leave,
+          休假合计天: core.year?.[0]?.休假,
+          已休人数: core.year?.[0]?.已休人数,
+          平均周工时: x.hours,
+          平均下班: x.end,
+        })
       }
     }
   }

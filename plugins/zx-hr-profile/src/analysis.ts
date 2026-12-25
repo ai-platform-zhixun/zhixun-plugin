@@ -16,6 +16,7 @@ export type Peer = Snapshot['units'][number] & {
   present: number
 }
 export type Data = Snapshot & import("./layered-cache").Extension & {
+  rollups?: {label:string;count:number;index:number}[]
   board?: import('./leadership').BoardFacts
   months?: RecordRow[]
   org?: Domain[]
@@ -186,6 +187,7 @@ export function sheet(x: Data, id: Key): Grid[] {
           '年内',
           {
             已完成出差: fmt(x.trips, ' 次'),
+            ...(x.facts?.year?.length ? { 休假合计:fmt(x.facts.year[0].休假, ' 天') } : {}),
             人均休假: fmt(x.leave, ' 天'),
             休假有效人数: fmt(read(h, '休假有效人数'), ' 人'),
           },

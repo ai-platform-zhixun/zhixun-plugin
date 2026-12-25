@@ -79,7 +79,13 @@ try {
     write: false,
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  if (process.env.HR_LIVE === '1') live = await (await import('./live-model.mjs')).liveHost(process.env.HR_CHECKOUT)
+  if (process.env.HR_LIVE === '1') {
+    try { live = await (await import('./live-model.mjs')).liveHost(process.env.HR_CHECKOUT) }
+    catch (error) {
+      if (!interactive) throw error
+      console.warn('Development model unavailable. Showing cached data only.')
+    }
+  }
   apply({
     get: (k) =>
       k !== 'connection'
@@ -200,7 +206,7 @@ try {
       await page.waitForEvent('close',{timeout:0})
     }
     console.log('PASS interactive preview')
-  } else if (['layer-person','layer-org'].includes(process.env.HR_LAYOUT)) {
+  } else if (['layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
     await (await import('./layered-check.mjs')).layeredCheck({page,app,desk,capture,shots})
   } else if (process.env.HR_LAYOUT === 'density') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 900))
@@ -213,7 +219,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || ['layer-person','layer-org'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || ['layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (entryMode) {
     page.setDefaultTimeout(40000)
@@ -460,8 +466,22 @@ try {
     await compare.locator('button[aria-pressed=true]').filter({hasText:'当日在岗率'}).waitFor()
     await desk.locator('[data-area="同级组织比较"] .ot-note').filter({hasText:'当日在岗率'}).waitFor()
     await click('组织结构')
+    await desk.getByLabel('搜索当前分支').fill('交易部')
     await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
     await desk.locator('.px-path').waitFor()
+    await click('组织能力')
+    const area=desk.locator('.ly[data-dimension="组织能力"]')
+    await area.getByRole('button',{name:'全面',exact:true}).click()
+    await area.locator('[data-employee]').first().waitFor()
+    await capture('部门考核矩阵')
+    await click('人员配置')
+    const team=desk.locator('.ly[data-dimension="人员配置"]')
+    await team.getByText('党群结构 · 党员含预备',{exact:false}).first().waitFor()
+    assert.match(await team.innerText(),/性别分布/)
+    await team.getByText('近五年人员变化 · 当前在册回溯',{exact:true}).waitFor()
+    assert.equal(await team.getByRole('combobox',{name:'近五年人员变化 · 当前在册回溯年度'}).count(),0)
+    assert.match(await team.innerText(),/当前在册 14 人/)
+    await capture('部门人员配置')
     await click('工时投入')
     await desk.locator('[data-hours-member]').first().waitFor()
     await click('高于中位数')
@@ -568,6 +588,7 @@ try {
     }
   } else if (process.env.HR_LAYOUT === 'employee') {
     await click('进入组织结构')
+    await desk.getByLabel('搜索当前分支').fill('交易部')
     await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
     await desk.locator('.vp-kpis').waitFor({ timeout: 22000 })
     await click('组织结构')
@@ -730,6 +751,7 @@ try {
     const employee = process.env.HR_DIMENSIONS === 'person'
     if (employee) {
       await click('进入组织结构')
+      await desk.getByLabel('搜索当前分支').fill('交易部')
       await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
       await desk.locator('.px-kpis').waitFor({ timeout: 23000 })
       await click('组织结构')
@@ -830,6 +852,7 @@ try {
     for (const theme of ['浅色', '深色']) {
       await page.evaluate((b) => document.body.toggleAttribute('data-ds-dark-theme', b), theme === '深色')
       await click('进入组织结构')
+      await desk.getByLabel('搜索当前分支').fill('交易部')
       await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
       await click('工时投入')
       await desk.locator('[data-hours-member]').first().waitFor()
@@ -968,6 +991,7 @@ try {
     }
     await retry('AI 生成画像', '.px-kpis')
     await click('进入组织结构')
+    await desk.getByLabel('搜索当前分支').fill('交易部')
     await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
     await desk.locator('.px-kpis').waitFor()
     await click('组织结构')
@@ -994,6 +1018,7 @@ try {
       await click('恢复默认')
     }
     await click('进入组织结构')
+    await desk.getByLabel('搜索当前分支').fill('交易部')
     await desk.locator('[data-dept]').filter({ hasText: '交易部' }).first().click()
     await desk.locator('.px-kpis').waitFor()
     await click('组织结构')

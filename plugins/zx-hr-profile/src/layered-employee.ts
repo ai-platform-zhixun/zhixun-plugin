@@ -50,9 +50,53 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     ? '请结合最近一次课程和同期任务，记录实际应用环节与下一次回访日期。'
     : '请选一项近期任务，了解本人承担的判断和最终交付。'
   const contact = hr ? '可在下次面谈核对岗位支持需求，记录回访时间。' : '在下次工作回顾中了解过往经验在现岗的应用。'
+  const position = core.position?.[0] ?? {}
+  const skills = core.skills ?? []
+  const skillTable = c('岗位专业技能及等级', skills, '类别 技能 等级 条数')
+  const evaluations = core.evaluation ?? []
+  const assessment = c('评价分项与变化', evaluations, '来源 起始 截至 分项 均分 等级 指标数')
+  const assignments = c('抽调与借调经历', core.secondments ?? [], '开始 结束 事项 部门')
+  const rolesCount = rows(r.任务角色)
+  const awards = rows(r.奖惩明细).filter((v) => v.撤销 === 'N')
+  const recentAwards = awards.filter((v) => v.日期 && Number(String(v.日期).slice(0, 4)) >= Number(year) - 2)
+  const roleCounts = f('任务分工 · 按登记角色', {
+    牵头: rolesCount.find((v) => v.角色 === '牵头人')?.件数 ?? '无明确标识',
+    参与: rolesCount.find((v) => v.角色 === '参与人')?.件数 ?? 0,
+    经办: rolesCount.find((v) => v.角色 === '经办人')?.件数 ?? 0,
+    协调: rolesCount.find((v) => v.角色 === '协调人')?.件数 ?? 0,
+    协办: rolesCount.find((v) => v.角色 === '协办人')?.件数 ?? 0,
+  })
+  const prizes = f('奖惩登记 · 排除撤销', {
+    累计奖励表彰: awards.filter((v) => v.类型 !== '惩戒').length,
+    累计惩戒: awards.filter((v) => v.类型 === '惩戒').length,
+    近三年奖励表彰: recentAwards.filter((v) => v.类型 !== '惩戒').length,
+    近三年惩戒: recentAwards.filter((v) => v.类型 === '惩戒').length,
+    个人与集体归属: '未明确区分',
+  })
+  const focus = f('任职与专业标签', {
+    性别: profile.性别,
+    政治面貌: profile.党群,
+    学历: b.最高学历,
+    业务序列: position.业务序列,
+    登记专长: position.登记专长,
+    技能等级: skills[0] ? [skills[0].技能, skills[0].等级].filter(Boolean).join(' · ') : null,
+  })
+  const outcomes = c('本年主要项目及成果', core.projects ?? [], '项目 分工 进度 评审 采用')
+  const quota = d.quota?.[0]?.参考额度
+  const used = core.year?.[0]?.年假
   const job = f(
     '当前任职',
-    { 单位: b.单位, 部门: b.部门, 岗位: b.登记岗位, 职级: b.职级, 现岗月数: b.现岗整月, 直属上级: null },
+    {
+      单位: b.单位,
+      部门: b.部门,
+      岗位: b.登记岗位,
+      职级: b.职级,
+      现部门起始: position.现部门起始,
+      现部门月数: position.现部门月数,
+      现岗月数: b.现岗整月,
+      直属上级: position.直属上级,
+      工作组: position.工作组,
+    },
     1,
   )
   const edu = f(
@@ -116,7 +160,12 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
   )
   const travel = f(
     '出勤、休假与差旅',
-    { 年内完成出差: w.年内已完成出差次数, 休假天数: w.休假天数, 完整周小时: w.完整周合计小时 },
+    {
+      年内完成出差: w.年内已完成出差次数,
+      休假天数: w.休假天数,
+      完整周小时: w.完整周合计小时,
+      平均下班: w.平均下班时间,
+    },
     5,
   )
   const closing = String(projects.at(-1)?.截至 ?? '').slice(0, 7)
@@ -129,6 +178,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         title: post,
         metrics: {
           公司工龄: duration,
+          现部门月数: position.现部门月数,
           近三年项目: projects.length,
           培训学时: sum(courses, '学时'),
           最近考核: last?.等级,
@@ -138,11 +188,11 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         note: service + (hr ? learning : work) + performance,
         action: contact,
         sections: [
-          s('任职与经历', route || service, job, direction, advanced),
+          s('任职与经历', route || service, job, focus, direction, advanced),
           s('工作表现与投入', hour.insight, scores(7), hour.current.cards[0], projectTime),
           ...(full
             ? [
-                s('职业发展全景', service, timeline),
+                s('职业发展全景', service, timeline, prizes, roleCounts, outcomes),
                 s('教育、能力与资格', learning, edu, credentials, training),
                 s('近三年项目与成果', work + '项目阶段与本人职责分别核对。', projectAxis, task),
                 s('时间安排与近期关怀', contact, travel, hour.current.cards[1], care),
@@ -177,6 +227,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
               党群: profile.党群,
               民族: profile.民族,
               出生地: profile.出生地,
+              现部门起始: position.现部门起始,
             }),
             edu,
             job,
@@ -186,11 +237,12 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             ? [
                 s(
                   '任职时间与汇报关系',
-                  '所属团队按登记岗位汇总。直属和分管关系尚未登记。',
+                  '按现部门和岗位登记统计。未提供授权照片、有效籍贯、婚姻与家庭资料。',
                   c(
                     '不同经历的累计月数',
                     [
                       { 类别: '公司', 月数: b.司龄整月 },
+                      { 类别: '现部门', 月数: position.现部门月数 },
                       { 类别: '现岗', 月数: b.现岗整月 },
                       { 类别: '现职级', 月数: b.现职级整月 },
                     ],
@@ -199,6 +251,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                   ),
                   c('所属团队', d.team ?? [], '岗位 人数'),
                   credentials,
+                  c('当前分管与部门负责人', core.chain ?? [], '分管 总监 副总监'),
                 ),
                 s('近期发展与关怀', hr ? contact : performance, scores(7), advanced, care),
                 s(
@@ -222,6 +275,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         metrics: {
           历任部门: new Set(internal.map((v) => v.部门).filter(Boolean)).size,
           内部主职: internal.length,
+          抽调借调记录: core.secondments?.length,
           轮岗: k.轮岗事件数 as number,
           晋升: k.晋升事件数 as number,
           项目小时: sum(projects, '小时'),
@@ -234,11 +288,25 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             : '最近项目为' + show(projects.at(-1)?.项目) + '，登记角色为' + show(projects.at(-1)?.角色) + '。'),
         action: contact,
         sections: [
-          s('主要转折', service, direction),
+          s('主要转折', service, direction, assignments),
           s('近三年重点经历', work, projectTime, projectList),
           ...(full
             ? [
-                s('职业发展路线图', '依据有日期的学习与任职记录排列。', timeline),
+                s(
+                  '职业发展路线图',
+                  '借调与主岗可并行。按有日期的领域记录计算，同一领域重叠天数只计一次，跨领域年数不可直接相加。',
+                  timeline,
+                  c('各领域累计工作年限', core.domains ?? [], '领域 首次 最近 累计年'),
+                  c(
+                    '任职与借调时间对照',
+                    [
+                      ...roles.map((r) => ({ 开始: r.开始, 结束: r.计至, 事项: r.任职类型, 部门: r.部门 })),
+                      ...(core.secondments ?? []),
+                    ].sort((a, b) => String(a.开始).localeCompare(String(b.开始))),
+                    '开始 结束 事项 部门',
+                    'timeline',
+                  ),
+                ),
                 s(
                   '毕业后至入职前',
                   '入司前资料不完整时不能推断工作空档。',
@@ -272,8 +340,14 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     }
     case 3:
       return {
-        title: progress.length ? '近期进阶方向 · ' + show(progress.at(-1)?.主题) : '学习与专业实践',
+        title: skills.length
+          ? '专业技能 · ' + show(skills[0].技能)
+          : progress.length
+            ? '近期进阶方向 · ' + show(progress.at(-1)?.主题)
+            : '学习与专业实践',
         metrics: {
+          登记技能: new Set(skills.map((v) => v.技能)).size,
+          评价分项: evaluations.length ? new Set(evaluations.map((v) => v.分项)).size : null,
           培训次数: courses.length,
           培训学时: sum(courses, '学时'),
           学习主题: new Set(courses.map((v) => v.主题)).size,
@@ -284,7 +358,15 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         note: learning + (hr ? '可从同月项目寻找课程应用样本。' : '判断是否独立掌握，还需要具体工作成果。'),
         action: practical,
         sections: [
-          s('学习与专业基础', learning, training, advanced, credentials),
+          s(
+            '岗位技能与实践',
+            '专业技能按等级登记，项目记录可用于核实具体职责。',
+            skillTable,
+            outcomes,
+            training,
+            advanced,
+            credentials,
+          ),
           s('学习与工作经历', work, c('学习方向的变化', courses, '日期 主题 级别', 'timeline'), projectAxis),
           ...(full
             ? [
@@ -317,7 +399,9 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                 ),
                 s(
                   '技能与测评',
-                  '自述与正式评价分别读取。',
+                  '工作业绩、态度、作风和能力只按正式分项列示。无登记时保留空缺，不能从工时或培训推断。',
+                  assessment,
+                  c('培训后的实践记录', d.applied ?? [], '培训日期 技能 实践日期 项目 分工 观察'),
                   c('自述技能', rows(a.模拟自述技能), '技能 自述程度'),
                   c('测评分项', rows(a.测评指标), '起始 截至 分项 指标 均分'),
                 ),
@@ -346,7 +430,15 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             : '本年有 ' + tasks.length + ' 项任务记录了完成日期。请区分项目参与和成果采纳。'),
         action: practical,
         sections: [
-          s('近期表现', performance, scores(7), task, c('历年考核等级', annual.slice(-7), '年度 等级')),
+          s(
+            '近期表现',
+            performance + ' 协调、经办与牵头分别登记。',
+            roleCounts,
+            prizes,
+            scores(7),
+            task,
+            c('历年考核等级', annual.slice(-7), '年度 等级'),
+          ),
           s(
             '本年研究项目',
             work,
@@ -367,13 +459,15 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                 ),
                 s(
                   '个人参与和集体成果',
-                  '关联材料不代表本人主笔，奖励需核对归属和撤销状态。',
+                  '关联文稿未标明研究报告类型或主笔。奖励需核对归属和撤销状态。',
+                  c('近三年奖惩 · 未撤销', recentAwards, '日期 类型 名称 等级'),
                   c('历年关联材料', rows(r.年度材料), '年度 签报 研究文稿', 'bar'),
                   c('个人与集体奖惩 · 按登记', rows(r.奖惩明细), '日期 类型 名称 等级 撤销'),
                 ),
                 s(
                   '从参与到收尾',
-                  '阶段记录不含交付验收与采用证明。',
+                  '采用与评审按登记日期分别展示。',
+                  c('项目分工与成果应用', d.outputs ?? [], '项目 分工 进度 贡献 评审 采用'),
                   c('项目过程', d.stages ?? [], '月份 项目 角色 阶段 小时'),
                   c('完成与在办任务', rows(r.任务登记), '任务名称 角色 分配日 完成日 状态'),
                 ),
@@ -399,6 +493,19 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                   '休假与差旅',
                   '项目收尾月份与出行按日期对照。',
                   hour.away,
+                  f('年假参考 · 天', {
+                    参考额度: quota,
+                    年内已休: used,
+                    参考余额: quota == null || used == null ? null : Number(quota) - Number(used),
+                  }),
+                  c('本年差旅明细', d.journeys ?? [], '出发 返回 目的地 事项 来源'),
+                  c('月度休假类型', d.absence ?? [], '月份 假别 天数 来源'),
+                  c(
+                    '月度差旅与休假',
+                    hour.months.filter((r) => String(r.月份).startsWith(year)),
+                    '月份 出差次数 休假 年假',
+                    'bar',
+                  ),
                   c('最近项目截至月 ' + (closing || '—') + ' 前后', around, '月份 工时 项目', 'bar'),
                   c('登记日作息', rows(w.日班登记), '日期 上班 下班 登记小时'),
                 ),

@@ -11,7 +11,18 @@ export class ReadingSession {
   full = false
   hr = false
   drafts = new Map<string, string>()
-  readings = new Map<string, { title: string; analysis: string; advice: string; sources: string[] }>()
+  readings = new Map<
+    string,
+    {
+      title: string
+      analysis: string
+      advice: string
+      sources: string[]
+      skills: string[]
+      strength?: { text: string }
+      development?: { text: string }
+    }
+  >()
   clear() {
     this.readings.clear()
     this.drafts.clear()

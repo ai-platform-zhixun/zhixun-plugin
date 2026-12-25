@@ -58,7 +58,10 @@ test('management advice retains the HR role through one evidence correction and 
   assert.ok(events.some((e) => e.kind === 'retry'))
   assert.doesNotMatch(JSON.stringify(events), /999/)
   const rejected = []
-  await assert.rejects(generate(host(rejected, [bad, bad]), request, new AbortController().signal, query), /numbers/)
+  await assert.rejects(
+    generate(host(rejected, [bad, bad]), request, new AbortController().signal, query),
+    /numbers/,
+  )
   assert.equal(rejected.length, 2)
 })
 
@@ -209,7 +212,12 @@ test('employee overview checks each generated observation against its selected s
 
 test('hours questions use a model-selected calculation and send its result for interpretation', async () => {
   const calls = []
-  const input = { ...task, tab: 4, focus: ['hours'], question: '张某：按日工时较上一记录日增量最大的前3天，用条形图' }
+  const input = {
+    ...task,
+    tab: 4,
+    focus: ['hours'],
+    question: '张某：按日工时较上一记录日增量最大的前3天，用条形图',
+  }
   const data = {
     ...(await query()),
     units: [],
@@ -286,7 +294,10 @@ test('a non-hour question can cross dimensions, recompute and replay on a new sn
 })
 
 test('an explicit comparison cannot be answered with a static plan that omits the difference', async () => {
-  const data = { ...(await query()), org: [{}, { 快照次日至次年末计划轮岗人数: 2, 截至次年末计划轮岗人数: 7 }, {}, {}] }
+  const data = {
+    ...(await query()),
+    org: [{}, { 快照次日至次年末计划轮岗人数: 2, 截至次年末计划轮岗人数: 7 }, {}, {}],
+  }
   const calls = []
   const input = { ...task, focus: ['rotation'], question: '累计与未来轮岗计划人数相差多少？用表格' }
   const q = { by: 'field', metric: 'rotationGap', calc: 'value', order: 'natural', limit: 0, chart: 'bar' }
@@ -327,7 +338,10 @@ test('卡片修改只允许当前卡片合法样式，跨维度分析只读入�
   assert.deepEqual(good.cards, [{ id: 'status', mode: 'column' }])
   assert.deepEqual(good.skills, [])
   assert.doesNotMatch(calls[0].system, /name: hr-/)
-  await assert.rejects(generate(host([], [{ mode: 'timeline' }]), edit, new AbortController().signal, query), /plan/)
+  await assert.rejects(
+    generate(host([], [{ mode: 'timeline' }]), edit, new AbortController().signal, query),
+    /plan/,
+  )
   const cross = await generate(
     host([], [answer]),
     { ...task, question: '跨维度综合分析 · 解读', focus: ['status', 'ages'] },
@@ -366,7 +380,12 @@ test('员工履历标题不把司龄当作单一领域年限，错误草稿不�
   const req = { ...task, scope, tab: 2, question: '生成关键历练画像', focus: ['history'] }
   for (const title of ['十一年从事研发', '11年从事研发']) {
     const events = []
-    const ok = { title: '由技术支持转入研发', analysis: '有研发经历。', advice: '观察交付情况。', sources: ['history'] }
+    const ok = {
+      title: '由技术支持转入研发',
+      analysis: '有研发经历。',
+      advice: '观察交付情况。',
+      sources: ['history'],
+    }
     const reply = await generate(
       host([], [{ ...ok, title }, ok]),
       req,
@@ -499,7 +518,7 @@ test('解读拦截断言式标题、因果判断和命令，失败草稿不发�
     assert.equal(result.advice, good.advice)
     assert.deepEqual(
       events.filter((e) => e.kind === 'text').map((e) => e.analysis),
-      [good.analysis],
+      [good.analysis.replace('\n','')],
     )
     assert.match(calls[1].system, /可以考虑/)
     await assert.rejects(generate(host([], [bad, bad]), request, new AbortController().signal, query), /format/)
@@ -519,5 +538,37 @@ test('如实保留数字，普通核对动作转为建议式，不重复添加�
     )
     assert.equal(result.analysis, answer.analysis)
     assert.equal(result.advice, expected)
+  }
+})
+
+test('layered readers use the actual skill and separate evidence, decision and follow-up', async () => {
+  const revision = 'a'.repeat(32)
+  const snapshot = async () => ({ ...(await query()), revision })
+  for (const audience of ['leader-brief', 'hr-full']) {
+    const request = { ...task, question: '生成人员配置画像', revision, audience }
+    const calls = []
+    const reply = {
+      ...answer,
+      analysis: '在岗 8 人。\n如果轮班集中，可能影响交接。',
+      advice: '建议下次排班前请主管核对交接表，看有无班次无人接替。',
+    }
+    const result = await generate(host(calls, [answer, reply]), request, new AbortController().signal, snapshot)
+    assert.equal(calls.length, 2)
+    assert.deepEqual(result.skills, ['hr-staffing'])
+    assert.equal(result.analysis, reply.analysis.replace('\n', ''))
+    for (const { system } of calls) {
+      assert.match(system, /name: hr-staffing/)
+      assert.match(system, audience === 'hr-full' ? /人力视角.*交接清单/ : /领导视角.*交接顺序/)
+      assert.ok(!system.includes(audience === 'hr-full' ? '领导视角｜' : '人力视角｜'))
+      assert.match(system, audience === 'hr-full' ? /全面解读/ : /精简解读/)
+    }
+    await assert.rejects(
+      generate(host([], []), { ...request, revision: 'b'.repeat(32) }, new AbortController().signal, snapshot),
+      /scope/,
+    )
+    await assert.rejects(
+      generate(host([], []), { ...request, question: '生成组织画像' }, new AbortController().signal, snapshot),
+      /scope/,
+    )
   }
 })

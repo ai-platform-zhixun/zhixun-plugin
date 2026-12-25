@@ -1,3 +1,4 @@
+import { monthComparison } from './decision.ts'
 import type { Data } from './analysis.ts'
 import type { Key } from './studio.ts'
 import { rows, join } from './employeeStory.ts'
@@ -27,7 +28,10 @@ const day = (value: unknown) => {
 const month = (d: number) => new Date(d * 86400000).toISOString().slice(0, 7)
 const when = (v: unknown) => (Number.isFinite(day(v)) ? month(day(v)) : undefined)
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
-const span = (days: number) => ({ 天数: days, 约年: days >= 365 ? Math.round((days / 365.2425) * 10) / 10 : undefined })
+const span = (days: number) => ({
+  天数: days,
+  约年: days >= 365 ? Math.round((days / 365.2425) * 10) / 10 : undefined,
+})
 
 function intervals(x: Data) {
   const h = x.person?.关键历练
@@ -163,7 +167,9 @@ export function annualGrades(list: (readonly [number, readonly string[]])[]) {
 }
 export function monthFacts(x: Data) {
   return rows(x.months)
-    .filter((r) => typeof r.月份 === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.月份) && r.月份 < x.date.slice(0, 7))
+    .filter(
+      (r) => typeof r.月份 === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.月份) && r.月份 < x.date.slice(0, 7),
+    )
     .slice(-3)
     .map((r) => ({
       月份: r.月份,
@@ -174,6 +180,17 @@ export function monthFacts(x: Data) {
       人均项目小时: num(r.人均项目小时),
       人均学习小时: num(r.人均学习小时),
     }))
+}
+// Match monthly totals to the same cohort. Older snapshots only have rounded means.
+export function hoursComparison(x: Data) {
+  return monthComparison(
+    monthFacts(x).map((m) => {
+      const r = x.facts?.months?.find((row) => row.月份 === m.月份)
+      if (!r || !m.记录人数 || r.人数 !== m.记录人数 || typeof r.工时 !== 'number' || typeof r.工作日 !== 'number')
+        return m
+      return { ...m, 人均工作日: r.工作日 / m.记录人数, 人均有效小时: r.工时 / m.记录人数 }
+    }),
+  )
 }
 export function coverage(x: Data) {
   const a = num(x.qualified),
@@ -202,6 +219,15 @@ export function coverage(x: Data) {
 // Local-only details use the same scoped snapshot. They are never passed to the model.
 export function proofLines(x: Data, id: Key): string[] {
   const lines: string[] = []
+  if (['weekly', 'duty', 'travel', 'trip'].includes(id) && x.facts?.year?.length) {
+    const y = x.facts.year[0]
+    lines.push('扩展日程 · 年内出差 ' + y.出差 + ' 次，休假合计 ' + y.休假 + ' 天')
+  }
+  if (id === 'cert') for (const r of x.facts?.skills ?? []) lines.push(join('专业技能', r.技能, r.等级, r.最近登记))
+  if (id === 'assessment')
+    for (const r of x.facts?.evaluation ?? []) lines.push(join(r.来源, r.截至, r.分项, r.均分, r.等级))
+  if (['identity', 'service'].includes(id) && x.facts?.position?.length)
+    lines.push('现部门任职 ' + x.facts.position[0].现部门月数 + ' 个月')
   if (x.person && ['service', 'identity', 'experience', 'history', 'changes'].includes(id)) {
     for (const list of intervals(x).groups) {
       const total = span(list.reduce((n, r) => n + r.end - r.start + 1, 0))
@@ -218,7 +244,9 @@ export function proofLines(x: Data, id: Key): string[] {
 
   if (id === 'results')
     for (const r of assignments(x).slice(0, 5))
-      lines.push(join('单独登记的任务', r.任务名称, r.角色, r.分配日, day(r.完成日) <= day(x.date) ? r.完成日 : null))
+      lines.push(
+        join('单独登记的任务', r.任务名称, r.角色, r.分配日, day(r.完成日) <= day(x.date) ? r.完成日 : null),
+      )
   if (id === 'tenure' && x.org?.[0]?.现岗不足三年人数 != null)
     lines.push('现岗不足三年 ' + x.org[0].现岗不足三年人数 + ' 人')
   if (id === 'grades' && x.person)
@@ -242,6 +270,17 @@ export function proofLines(x: Data, id: Key): string[] {
             .map(([k, v]) => k + ' ' + v),
         ),
       )
+  if (id === 'weekly') {
+    const comparison = hoursComparison(x)
+    if (comparison)
+      lines.push(
+        '按人数、工作日、日均依次估算 · ' +
+          Object.entries(comparison)
+            .filter(([, v]) => v != null)
+            .map(([key, v]) => key + ' ' + v)
+            .join('，'),
+      )
+  }
   if (['reviews', 'coverage'].includes(id))
     for (const [k, v] of Object.entries(coverage(x))) if (v != null) lines.push(k + ' ' + v)
   if (id === 'tenure' && x.org?.[0]?.司龄满五年且现岗不足三年 != null)

@@ -31,13 +31,13 @@ export function splitRows<T>(rows: T[], page: number, size: number) {
 export function linked(ids: Key[], id: Key) {
   return ids.includes(id) ? ids.filter((v) => v !== id) : ids.length < 5 ? [...ids, id] : ids
 }
-export function layers<T extends { post: string | null }>(members: T[]) {
+export function layers<T extends { post: string | null; rank?: 0 | 1 | 2 }>(members: T[]) {
   const groups: T[][] = [[], [], []]
   for (const member of members) {
     const post = (member.post || '').replace(/\s|[（(]主持工作[）)]$/g, '')
     const deputy = /(副总监|副主任|副部长|副总经理)$/.test(post)
     const chief = /(总监|主任|部长|总经理)$/.test(post)
-    groups[deputy ? 1 : chief ? 0 : 2].push(member)
+    groups[member.rank ?? (deputy ? 1 : chief ? 0 : 2)].push(member)
   }
   return groups
 }

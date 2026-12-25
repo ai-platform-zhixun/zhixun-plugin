@@ -1,7 +1,9 @@
+import { ReadingBody } from './ReadingBody'
+import { readingSections } from './reading-sections'
 import { proofLines } from './reading'
 import { linked, attention } from './leadership'
 import { questions, peerSummary, titles } from './management'
-import { ClassicBoard } from './ClassicBoard'
+import { ClassicBoard, Grades } from './ClassicBoard'
 import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields, offered } from './dimensions'
 import { QueryView } from './QueryView'
@@ -47,6 +49,7 @@ import { actions, areas, areaFacts, partFor, resolveCard, tableArea, type Action
 import { Dash, Identity, Effort, Tree, useRoster } from './PortraitViews'
 import { loadIntent, workload, type WorkView } from './portrait'
 import { Tile } from './Tile'
+import { snapshotAnswer } from './snapshot-answer'
 import { Layered } from './Layered'
 import type { Scope } from './Scope'
 
@@ -300,12 +303,9 @@ export function Studio({
   }, [seed])
   const narrative = generated
     ? [
-        generated.title,
-        generated.analysis,
-        ...(generated.strength && generated.development
-          ? ['经历优势　' + generated.strength.text, '发展待核实　' + generated.development.text]
-          : []),
-        generated.advice,
+        ...(generated.skills.length
+          ? readingSections(generated).map(([key, value]) => key + '　' + value)
+          : [generated.title, generated.analysis, generated.advice]),
         '依据 · ' + generated.sources.map((k) => catalog[k].title).join('、') + ' · ' + x.date,
       ]
     : analysis
@@ -529,7 +529,9 @@ export function Studio({
           main.current?.querySelector('[data-card="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
         )
       } else if (!zone) renderResult(result)
-      answer([result.title, [result.analysis, result.advice].filter(Boolean).join('\n\n')])
+      answer(result.skills.length
+        ? readingSections(result).map(([key, value]) => key + '　' + value)
+        : [result.title, [result.analysis, result.advice].filter(Boolean).join('\n\n')])
       if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
         write(/面谈/.test(text) ? '员工面谈提纲' : '分析报告')
     } catch {
@@ -817,6 +819,11 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text) return
     if (value === draft) edit('')
+    const cachedAnswer = snapshotAnswer(x,text)
+    if (cachedAnswer) {
+      clear()
+      return feedback(text,cachedAnswer)
+    }
     const series = previews.length ? previews : bound
     const swap = text.match(
       /^(?:(?:把)?(?:这张图|上图|刚才的图))?(?:再)?(?:换成|改成|切换到|改为)(条形图|柱状图|热力图|折线图|表格)[。！]?$/,
@@ -1322,7 +1329,7 @@ export function Studio({
                       {stage} · {seconds} 秒
                     </div>
                   )}
-                  <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>
+                  {(busy || !generated?.skills.length) && <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>}
                   {busy && liveCopy && (
                     <div className="iq-stream" data-live-answer="">
                       {liveCopy.analysis}
@@ -1353,8 +1360,9 @@ export function Studio({
                   {!busy &&
                     (generated ? (
                       <div className="iq-answer">
-                        {generated.analysis}
-                        <p>{generated.advice}</p>
+                        {generated.skills.length ? <ReadingBody result={generated} /> : (
+                          <>{generated.analysis}<p>{generated.advice}</p></>
+                        )}
                         <div className="hr-proof-links" aria-label="查看解读依据">
                           {generated.sources.map((id) => (
                             <button key={id} type="button" aria-pressed={proof === id} onClick={() => {
@@ -1481,14 +1489,17 @@ export function Studio({
                   <>
                     <b>选择组织</b>
                     <button onClick={() => select({ ...scope, path: [] })}>集团整体</button>
-                    {x.units.map((u, i) => (
+                    {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>select({...scope,path:[r.index]})}>
+                      {r.label}　{r.count} 人
+                    </button>)}
+                    {x.units.map((u, i) => x.rollups?.some(r=>r.index===i)?null:(
                       <button
                         key={i}
                         disabled={!u.label}
                         aria-pressed={i === a}
                         onClick={() => select({ ...scope, path: [i] })}
                       >
-                        {u.label}　{u.count} 人
+                        {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}　{u.count} 人
                       </button>
                     ))}
                     {a !== undefined && (
@@ -1849,7 +1860,7 @@ export function Studio({
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
-                {layered && <Layered {...{x,scope,tab,goto,refresh}}
+                {layered && <Layered {...{x,scope,tab,goto,refresh}} grades={department && tab===3 ? <Grades members={roster.list} employee={openEmployee} placeholder={roster.placeholder}/>:null}
                   tree={structure?<Tree {...{x,enter,roster}} employee={openEmployee}/>:department?
                   <Effort roster={roster} employee={openEmployee} view={workView} change={present}/>:comparisonZone?drawZone(comparisonZone):card('compare')}/>}
                 {layered && <div className="ly-divider"><b>智询分析画布</b>　可修改图表、选择联动或继续追问</div>}

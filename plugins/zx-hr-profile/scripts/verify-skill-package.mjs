@@ -30,6 +30,7 @@ const file = (id) => join(base, 'skills', id, 'SKILL.md')
 let api,
   stop,
   live,
+  audience = '',
   expected = [],
   calls = 0
 try {
@@ -53,10 +54,22 @@ try {
       calls++
       const names = Array.from(req.system.matchAll(/^name: (hr-[a-z-]+)$/gm), (m) => m[1])
       assert.deepEqual(names, expected)
-      if(expected.length)assert.match(req.system,/本次所有解读都用建议式语气/)
-      for (const id of expected) assert.equal(req.system.split(docs.get(id)).length, 2)
+      if (expected.length) assert.match(req.system, /本次所有解读都用建议式语气/)
+      if (audience) {
+        assert.ok(req.system.includes(audience.startsWith('hr') ? '人力视角｜' : '领导视角｜'))
+        assert.ok(!req.system.includes(audience.startsWith('hr') ? '领导视角｜' : '人力视角｜'))
+        assert.ok(req.system.includes(audience.endsWith('full') ? '全面解读' : '精简解读'))
+      } else for (const id of expected) assert.equal(req.system.split(docs.get(id)).length, 2)
       for (const [id, text] of examples) {
-        assert.equal(req.system.split(text).length - 1, expected.includes(id) ? 1 : 0)
+        const hidden = audience.startsWith('hr') ? '**用人**' : '**发展**'
+        const shown = audience
+          ? text
+              .split('\n')
+              .filter((line) => !line.startsWith(hidden))
+              .join('\n')
+          : text
+        assert.equal(req.system.split(shown).length - 1, expected.includes(id) ? 1 : 0)
+        if (audience) assert.ok(!req.system.includes(hidden))
         assert.ok(!JSON.stringify(req.messages).includes('虚构案例'))
       }
       if (model) {
@@ -68,7 +81,16 @@ try {
       assert.ok(sources.length)
       yield {
         type: 'text-delta',
-        text: JSON.stringify({ title: '检查依据', analysis: '核实当前记录。', advice: '查看本次凭据。', sources }),
+        text: JSON.stringify({
+          title: '检查依据',
+          analysis: audience ? '当前范围有登记。\n不同任务可能需要不同的复核方式。' : '核实当前记录。',
+          advice: audience.startsWith('hr')
+            ? '建议下次交接前安排跟岗练习，由主管反馈哪些步骤可以独立办理。'
+            : '建议下次交接前由主管安排试做，暂时保留复核。',
+          sources,
+          strength: { id: sources[0], text: '有工作经历登记。' },
+          development: { id: sources[0], text: '建议下次交付时了解需要哪些支持。' },
+        }),
       }
       yield { type: 'finish', reason: { kind: 'stop' } }
     },
@@ -108,7 +130,9 @@ try {
     assert.equal(response.status, 200)
     return gen ? readAnswer(response, () => {}) : response.json()
   }
-  const matches = (await request({ find: HR_SAMPLE })).matches.filter((m) => m.name === HR_SAMPLE && m.dept === HR_DEPT)
+  const matches = (await request({ find: HR_SAMPLE })).matches.filter(
+    (m) => m.name === HR_SAMPLE && m.dept === HR_DEPT,
+  )
   assert.equal(matches.length, 1)
   const employee = { employee: matches[0].code },
     org = { path: [], tags: [] }
@@ -136,7 +160,7 @@ try {
     assert.ok(!result.error, name + ' ' + result.error)
     assert.ok(calls > before)
     assert.deepEqual(result.skills, expected)
-    assert.match(result.advice,/^(建议|可以考虑|可考虑|不妨)/)
+    assert.match(result.advice, /^(建议|可以考虑|可考虑|不妨)/)
     assert.ok(result.sources.length && result.sources.every((k) => focus.includes(k)))
     console.log(
       'PASS',
@@ -150,7 +174,46 @@ try {
     )
   }
   if (!useModel) {
-    const body = { op: 'generate', ...target, scope: employee, tab: 3, focus: ['cert'], question: '生成能力素质画像' }
+    const snapshots = { person: await request(employee), org: await request(org) }
+    for (const [kind, tab, name, id] of [
+      ...cases,
+      ['person', 0, '员工', 'hr-employee'],
+      ['org', 0, '组织', 'hr-organization'],
+    ]) {
+      expected = tab ? [id] : [id, 'hr-workload']
+      const focus = tab
+        ? standard(kind, tab).order
+        : kind === 'person'
+          ? ['service', 'experience', 'cert', 'results', 'duty']
+          : ['status', 'rotation', 'retirement', 'coverage', 'weekly']
+      for (audience of ['hr-full', 'hr-brief', 'leader-full', 'leader-brief']) {
+        const result = await request({
+          op: 'generate',
+          ...target,
+          scope: kind === 'person' ? employee : org,
+          revision: snapshots[kind].revision,
+          tab,
+          focus,
+          audience,
+          question: '生成' + name + '画像',
+        })
+        assert.deepEqual(result.skills, expected, name + audience + JSON.stringify(result.error))
+        for (const field of [result.title, result.analysis, result.advice]) {
+          assert.ok(field.trim())
+          assert.doesNotMatch(field, /[\r\n]/)
+        }
+      }
+    }
+    audience = ''
+    console.log('PASS 44 page, role and density skill routes')
+    const body = {
+      op: 'generate',
+      ...target,
+      scope: employee,
+      tab: 3,
+      focus: ['cert'],
+      question: '生成能力素质画像',
+    }
     const path = file('hr-competency')
     expected = ['hr-competency']
     const before = calls

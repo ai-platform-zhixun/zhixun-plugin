@@ -1,3 +1,4 @@
+import { ReadingBody } from './ReadingBody'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Selection, Result } from './generation'
 import { catalog, styles, standard, type Key } from './studio'
@@ -114,6 +115,8 @@ export function Generated({
         <I k="spark" />
         AI 解读
       </strong>
+      {result.skills.length ? <ReadingBody result={result} /> : (
+        <>
       <h2>
         {result.strength && x.person?.基本信息.姓名 ? String(x.person.基本信息.姓名) + ' · ' : ''}
         {result.title}
@@ -124,10 +127,31 @@ export function Generated({
         .map((line, i) => (
           <p key={i}>{line}</p>
         ))}
+      <div className="vp-advice" aria-label="管理建议">
+        <b>管理建议</b>
+        <div>
+          {result.advice
+            .split(/\n+|(?<=。)\s*(?=由|建议由|主管|人力资源部|部门负责人|直属主管|业务负责人|接收部门)/)
+            .filter(Boolean)
+            .map((step, i) => (
+              <p key={i}>{step}</p>
+            ))}
+        </div>
+      </div>
+        </>
+      )}
+      <div className="px-source">
+        <details>
+          <summary>查看依据 · {result.sources.length} 项</summary>
+          {result.sources.map((id) => (
+            <button key={id} onClick={() => evidenceFor(id)}>
+              {catalog[id].title}明细
+            </button>
+          ))}
       {(
         [
           ['经历优势', result.strength],
-          ['发展待核实', result.development],
+          ['发展建议', result.development],
         ] as const
       ).map(
         ([label, item]) =>
@@ -153,25 +177,6 @@ export function Generated({
             </details>
           ),
       )}
-      <div className="vp-advice" aria-label="管理建议">
-        <b>管理建议</b>
-        <div>
-          {result.advice
-            .split(/\n+|(?<=。)\s*(?=由|建议由|主管|人力资源部|部门负责人|直属主管|业务负责人|接收部门)/)
-            .filter(Boolean)
-            .map((step, i) => (
-              <p key={i}>{step}</p>
-            ))}
-        </div>
-      </div>
-      <div className="px-source">
-        <details>
-          <summary>查看依据 · {result.sources.length} 项</summary>
-          {result.sources.map((id) => (
-            <button key={id} onClick={() => evidenceFor(id)}>
-              {catalog[id].title}明细
-            </button>
-          ))}
           <p>问题要点　{result.terms.join('、')}</p>
           {result.queries
             ? result.queries.map((spec, i) => <p key={i}>{specTitle(spec)} · 图下可展开数据明细</p>)

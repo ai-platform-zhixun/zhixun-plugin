@@ -401,7 +401,7 @@ export function Tree({
         )}
       </div>
       <footer>
-        按登记岗位分层{x.tags.length ? ' · 仅显示筛选范围内的人员' : ''} · 点击部门查看画像，点击姓名查看个人
+        按登记关系分层{x.tags.length ? ' · 仅显示筛选范围内的人员' : ''} · 点击部门查看画像，点击姓名查看个人
       </footer>
     </section>
   )

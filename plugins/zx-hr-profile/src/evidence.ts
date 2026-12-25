@@ -84,10 +84,15 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
               工作日工时热图按行_周一至周五日班人均小时: peers(x)
                 .filter((g) => g.count && g.weekdays?.some((v) => v != null && Number.isFinite(v)))
                 .map((g) => g.weekdays.slice(0, 5).map(number)),
-              同序组织_当日在岗人数_当日在岗率百分比_年内出差次数_年内人均出差次数_年内人均休假天: peers(x).map((g) => [
-                number(g.present), g.count && Number.isFinite(g.present) ? Number((100*g.present/g.count).toFixed(2)) : null,
-                number(g.trips), g.count && Number.isFinite(g.trips) ? Number((g.trips/g.count).toFixed(2)) : null, number(g.leave),
-              ]),
+              同序组织_当日在岗人数_当日在岗率百分比_年内出差次数_年内人均出差次数_年内人均休假天: peers(x).map(
+                (g) => [
+                  number(g.present),
+                  g.count && Number.isFinite(g.present) ? Number(((100 * g.present) / g.count).toFixed(2)) : null,
+                  number(g.trips),
+                  g.count && Number.isFinite(g.trips) ? Number((g.trips / g.count).toFixed(2)) : null,
+                  number(g.leave),
+                ],
+              ),
               下级组织按画布顺序_人数_有效人周_人均小时: peers(x).map((g) => [
                 number(g.count),
                 number(g.weeks),
@@ -95,7 +100,11 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
               ]),
             }
       case 'travel':
-        return { 年内出差次: number(x.trips), 人均休假天: number(x.leave) }
+        return {
+          年内出差次: number(x.trips),
+          人均休假天: number(x.leave),
+          年内休假总天数: number(x.facts?.year?.[0]?.休假),
+        }
       case 'weekly':
       case 'hours':
       case 'start':
@@ -103,7 +112,13 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'duty': {
         const w = roster ? workload(roster) : null
         return {
-          ...(['weekly', 'duty'].includes(id) ? { 当前范围近三个完整月按有记录人员统计: monthFacts(x) } : {}),
+          ...(['weekly', 'duty'].includes(id)
+            ? {
+                当前范围近三个完整月按有记录人员统计: monthFacts(x),
+                年内出差次数: number(x.facts?.year?.[0]?.出差),
+                年内休假总天数: number(x.facts?.year?.[0]?.休假),
+              }
+            : {}),
           ...(p
             ? { 本人完整周小时: number(p.工作投入.完整周合计小时) }
             : { 有效人周: number(x.weeks), 周人均小时: number(x.hours) }),
@@ -125,6 +140,7 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
           ...career(x),
           司龄整年: typeof p?.基本信息.司龄整月 === 'number' ? Math.floor(p.基本信息.司龄整月 / 12) : undefined,
           司龄月: number(p?.基本信息.司龄整月),
+          现部门月: number(x.facts?.position?.[0]?.现部门月数),
           现岗月: number(p?.基本信息.现岗整月),
           现职级月: number(p?.基本信息.现职级整月),
         }
@@ -146,9 +162,18 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
           外派条数: number(p?.关键历练.外派履历条数),
         }
       case 'cert':
-        return { ...learning(x), 资格涉及方向: credentialFields(x), 资格登记条数: number(p?.能力素质.资格登记条数) }
+        return {
+          ...learning(x),
+          登记技能种类: x.facts?.skills ? new Set(x.facts.skills.map((r) => r.技能)).size : undefined,
+          资格涉及方向: credentialFields(x),
+          资格登记条数: number(p?.能力素质.资格登记条数),
+        }
       case 'assessment':
-        return { ...learning(x), 测评分项记录数: story(x).tests.length }
+        return {
+          ...learning(x),
+          已登记评价分项数: x.facts?.evaluation ? new Set(x.facts.evaluation.map((r) => r.分项)).size : undefined,
+          测评分项记录数: story(x).tests.length,
+        }
       case 'school':
         return { 可见条目数: grid().length, 教育背景: fieldsOfStudy(x) }
       case 'grades':

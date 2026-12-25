@@ -240,7 +240,7 @@ function Development({ x }: { x: Data }) {
     />
   )
 }
-function Grades({ members, employee, placeholder }: Pick<Props, 'members' | 'employee' | 'placeholder'>) {
+export function Grades({ members, employee, placeholder }: Pick<Props, 'members' | 'employee' | 'placeholder'>) {
   const [page, set] = useState(0)
   const years = ['2025', '2024', '2023']
   const size = 5

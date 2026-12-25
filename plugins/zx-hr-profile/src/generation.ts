@@ -1,5 +1,8 @@
+import { normalizeReading, sectionPrompt } from './reading-sections.ts'
+import { audienceTask, checkAction, chooseExamples } from './decision.ts'
+import { hoursComparison,monthFacts } from './reading.ts'
 import { advisoryPolicy, assertAdvisory, naturalTone, suggest } from './advisory.ts'
-import { employeeText, concurrentTraining, methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
+import { employeeText, concurrentTraining, pageSkills, methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
 import { profileSystem } from './profilePrompt.ts'
 import { businessText } from './display.ts'
 import { partialText, type Progress } from './stream.ts'
@@ -110,6 +113,10 @@ export async function generate(
     throw Error('model')
   await llm.resolveCallConfig({ provider, model })
   const kind = 'employee' in scope ? 'person' : 'org'
+  if (t.audience) {
+    const page = tab ? tabs[kind][tab] : kind === 'person' ? '员工' : '组织'
+    if (t.prior || !pageSkills(kind, tab).length || t.question !== '生成' + page + '画像') throw Error('scope')
+  }
   const requestedTab = tabs[kind].findIndex((name) => t.question === '生成' + name + '画像')
   if (
     requestedTab > 0 &&
@@ -273,11 +280,13 @@ export async function generate(
   // A named topic takes precedence over a substring in its label (轮岗计划 vs 轮岗).
   const remaining = ids.reduce((text, id) => text.replaceAll(catalog[id].title, ''), t.question)
   const requestedCards = ids.filter((id) => t.question.includes(catalog[id].title) || catalog[id].match.test(remaining))
+  // The fixed organization hours page has six cards. Canvas edits still allow only five.
+  const cardLimit = t.audience && kind === 'org' && onWork ? 6 : 5
   const direct =
     ((adviceOnly && requestedCards.length > 0 && requestedCards.every((id) => focus.includes(id))) ||
       /^生成.{1,12}画像$|^AI (?:总结|轨迹洞察|面谈建议|建议|分析|归纳)$| · (?:解读|建议)$/.test(t.question)) &&
     focus.length > 0 &&
-    focus.length <= 5
+    focus.length <= cardLimit
   const candidates = fields.filter((f) => !required || f.metric === required)
   const planInput = {
     ...intent,
@@ -389,7 +398,7 @@ export async function generate(
   if (
     !Array.isArray(cards) ||
     (!queries && !cards.length) ||
-    cards.length > 5 ||
+    cards.length > cardLimit ||
     cards.some((c) => !c || !ids.includes(c.id) || !allowed(c.id, c.mode)) ||
     new Set(cards.map((c) => c.id)).size !== cards.length
   )
@@ -423,7 +432,16 @@ export async function generate(
       : [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
   const specific = methods.length === 1 && t.question === '生成' + tabs[kind][tab] + '画像' ? methods[0] : undefined
   const evidenceIds = readingKeys(x, specific, selected)
-  const guide = await Promise.all(skills.map((id) => readGuide(id)))
+  if (t.audience && JSON.stringify(skills) !== JSON.stringify(pageSkills(kind,tab))) throw Error('scope')
+  const hr = t.audience?.startsWith('hr-')
+  const guide = await Promise.all(skills.map(async (id) => {
+    const body = await readGuide(id)
+    if (!t.audience) return body
+    // Filter only after integrity verification. Free-form canvas questions retain the original guide.
+    return chooseExamples(body, t.audience).split('\n').filter(line => !/^(人力|领导)视角｜/.test(line) ||
+      (t.audience && line.startsWith(hr ? '人力视角｜' : '领导视角｜'))).join('\n')
+  }))
+  const comparison = t.audience && kind === 'org' && evidenceIds.includes('weekly') ? hoursComparison(x) : undefined
   const facts = {
     快照: x.date,
     在册人数: kind === 'org' ? x.count : undefined,
@@ -432,7 +450,9 @@ export async function generate(
         k,
         calculated
           ? { 数据: calculated.filter((r) => r.id === k).map(expose) }
-          : scopedFacts(specific, k, evidence(x, k, roster)),
+          : comparison && k === 'weekly'
+            ? { 数据: { 最近两完整月: monthFacts(x).slice(-2), 按人数工作日和日均顺序分解估算: comparison, 年内出差次数:x.facts?.year?.[0]?.出差,年内休假总天数:x.facts?.year?.[0]?.休假 } }
+            : scopedFacts(specific, k, evidence(x, k, roster)),
       ]),
     ),
   }
@@ -458,39 +478,45 @@ export async function generate(
     '先回答问题，再说明对管理的影响。明确索要建议时给出责任角色和可执行动作。差异很小时说明是否值得调整，不必制造风险。资料不足时明确需要的业务信息。不要只建议核查数据，不依据工时判断绩效或直接作人事决定。直接引用工具提供的时分，不计算时差，不拆分日期，不将总数加千位分隔符。英文来源键只写入sources与id，正文写中文业务名称。\n' +
     '\n仅输出JSON对象 {"title":"直接回答的短标题","analysis":"用中文根据证据回答当前问题","advice":"具体的人力管理建议","sources":["实际引用的工具英文id"]}。标题不超过24字，分析以关键证据为主，建议说明后续如何检验，合计尽量在300字以内。用简洁自然的中文。不复述输入、匿名编号或整列数据，不把匿名化当作数据缺失，不用Markdown。报告或面谈提纲可以展开至450字。仅使用证据中已有的原始数字，不自行计算、不换算日期、不列数字序号、不预测、不编造。数据不足时直接说明。'
   const full =
+    !t.audience &&
     kind === 'person' &&
     t.question === '生成员工画像' &&
     selected.includes('results') &&
     selected.includes('experience')
   const narrative =
     kind === 'person' && (full || tab === 2) && selected.some((id) => id === 'experience' || id === 'history')
-      ? '以职业经历为主线，标题只概括业务方向，不写任何时间或年限，不能把总司龄归到某一领域。首段只概括司龄整年、主要业务方向及各自累计年限、最近转岗年份，累计包含复任，不再拆分。次段用转岗前后的代表性项目说明一条有依据的联系，突出积累和新任务，不要穿插培训考核或堆工时。不能说过往某领域经验已应用于新项目，除非有直接证据。参与不代表负责。建议从新任务出发，给出还需要观察的具体表现。'
+      ? '以职业经历为主线，标题只概括业务方向，不写任何时间或年限，不能把总司龄归到某一领域。综合用主要岗位的累计年限交代背景。再用转岗前后的代表性项目说明一条有依据的联系，突出积累和新任务，不要穿插培训考核或堆工时。不能说过往某领域经验已应用于新项目，除非有直接证据。参与不代表负责。建议从新任务出发，紧扣当前视角。'
       : ''
   const instruction = full
-    ? '另在同一JSON对象中必须提供strength和development两个对象，各为 {"text":"一句话","id":"一个实际引用的指标英文id"}。两项id均须包含在sources中。strength写一条有直接证据的经历特点或已有积累，不能据记录数推定能力高低。development用开放式问题核实一项发展需求，不能把无记录当缺点。每项只使用自己id下的事实，勿重复正文，避免数字。'
+    ? '另在同一JSON对象中必须提供strength和development两个对象，各为 {"text":"一句话","id":"一个实际引用的指标英文id"}。两项id均须包含在sources中。strength写一条有直接证据的经历特点或已有积累，不能据记录数推定能力高低。development用建议语气写一个具体的成长练习，不能把无记录当缺点。每项只使用自己id下的事实，勿重复正文，避免数字。'
     : ''
   const guard = queries
     ? '只解读本次计算的结果。图表已经在本机计算、排序和展示，无需重复制图。就分布或差异给出明确观察，成员统计仅解读人数、基准和范围，不要求姓名或逐人记录。时刻使用提供的时分，差值可为负。sources只能从这些英文键选择：' +
       selected.join(',')
     : ''
   const readingSystem = [
-    '本次是画像解读。你直接向主管介绍这个人或组织。用自然、具体、克制的中文。像一位熟悉工作的主管，先讲最值得注意的发现，再用两条彼此有关系的事实解释它。不要逐项报数。不要复述指令或解释分析方法。标题概括经历、观察或值得探讨的问题，避免定性。涉及任职时标题不写任何时间。',
+    (hr ? '本次是画像解读。你直接给负责该业务的人力专员写画像解读。' : '本次是画像解读。你直接向主管介绍这个人或组织。') + '用自然、具体、克制的中文。先讲最值得注意的发现，再用两条彼此有关系的事实解释它。不要逐项报数。不要复述指令或解释分析方法。标题突出一项具体选择或变化，避免定性。涉及任职时标题不写任何时间。',
     methods.length > 1 ? '按问题选一条主线，将各维度的证据串起来，给一条整体建议。不要逐个回答各技能的问题。' : '',
-    '只输出JSON对象 {"title":"一句话概括特点","analysis":"第一段事实，第二段解释","advice":"下一步观察","sources":["采用的数据键"]}。标题不超过24字。analysis只写两段，每段不超过70字，中间用JSON转义换行。第一段写关键事实，第二段必须解释对当前工作意味着什么，至少有一个判断不能靠照抄表格得到。写清判断依据，未证实的联系要用可能、可以考虑等表述。advice只写一个接续上文的观察重点，交代怎样看出效果，限50字。',
+    sectionPrompt,
     '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只列举有记录的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
-    '建议要让人拿起一个具体工作样本就能验证。禁止用“值得关注”“看是否见效”这类空话。正文加建议控制在200个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
+    t.audience ? '拒绝官话和重复表态。只用证据中的数值，拟议任务要用建议语气。' : '建议要让人拿起一个具体工作样本就能验证。禁止用“值得关注”“看是否见效”这类空话。正文加建议控制在200个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
     ...guide,
-    t.audience?.startsWith('hr-')?'以人力专家视角回应，结合日期、人员培养、实际任务或交接，提出回访时机。':t.audience?'以领导视角回应，说明业务影响与资源安排的取舍。':'',
-    t.audience?.endsWith('full')?'结合多项证据，交代前后变化、不同解释和验证方式。':t.audience?'聚焦一项主要发现。':'',
-    sameMonth ? '培训与项目存在同月记录。只说同期或分别说清月份，严禁推断先后或应用关系。' : '',
+    t.audience && audienceTask(kind, !!hr, tab === 0),
+    t.audience && (t.audience.endsWith('full')
+      ? '全面解读。写清两条事实之间的联系，以及为什么这样安排更合适。'
+      : '精简解读。只讲一个发现，事实和判断各一句，建议只保留一个动作。'),
+    comparison && '引用weekly。按当前人员有记录月份比较，人数变化要交代。优先使用估算的总小时变化、工作日占变化百分比和人均每天相差几分钟。用约数，不把算术分解写成业务原因。不要以总量判断忙闲、加班或效率。',
+    '不要虚构任务、负责人或日期，可用下一次排班、交付等相对时机。',
+    sameMonth ? '培训与项目存在同月记录。不用特意提同月，严禁推断先后或应用关系。' : '',
     methods.length
-      ? '以上案例全是虚构的。只借鉴推理过程和具体的写法，不能搬用标题、工作细节、数据或结论。下方用户消息的证据是唯一事实来源。从中挑出最有解释力的联系，写出适合这个对象的解读。直接说明特点和理由，判断条件用“如果”引出。建议必须能区分两种解释，不预设本人做过某项操作。不得出现案例标签。'
+      ? '以上案例全是虚构的。只借鉴推理过程和具体的写法，不能搬用标题、工作细节、数据或结论。下方用户消息的证据是唯一事实来源。从中挑出最有解释力的联系，写出适合这个对象的解读。直接说明特点和理由，判断条件用“如果”引出。不预设本人做过某项操作。不得出现案例标签。'
       : '',
     advisoryPolicy,
+    t.audience && '最后检查：标题能否让人一眼看到可以怎么用人、培养或安排？正文是否用自己的话解释了两项经历或变化之间的联系？把建议放在advice一次说完。analysis不能重复行动。不要连续使用“该员工”，不写模板句式。',
   ].join('\n')
   const prompt =
     (reading ? readingSystem : system) +
-    (reading && !methods.length ? narrative : '') +
+    (reading && !methods.length && !t.audience ? narrative : '') +
     instruction +
     (specific ? '只分析选定的证据。忽略未纳入的卡片，不能推断其他记录为空。' : '') +
     '本次sources只能使用' +
@@ -553,9 +579,11 @@ export async function generate(
     )
       throw Error('format')
     if (reading) {
+      assertAdvisory(draft.analysis, true)
+      Object.assign(draft, normalizeReading(draft, !!t.audience))
       assertAdvisory(draft.title)
-      assertAdvisory(draft.analysis,true)
       draft.advice = suggest(draft.advice)
+      checkAction(kind, t.audience, draft.advice)
       if (full) {
         assertAdvisory(draft.strength.text)
         draft.development.text = suggest(draft.development.text)
@@ -567,13 +595,13 @@ export async function generate(
     signal.throwIfAborted()
     if (reading && e instanceof OutputLimitError)
       return summarize(
-        '上一次达到输出上限。直接返回完整 JSON，保留所有必填字段及引用。只讲最关键的一条判断、两条依据和一个核实动作，正文不超过一百字。',
+        '上一次达到输出上限。直接返回完整 JSON，保留所有必填字段及引用。简洁回答。保留具体的角色行动与理由。人力要有练习、反馈和进步标准，领导要说明工作安排与分工边界。',
       )
     if ((!queries && !adviceOnly && !reading) || !(e instanceof Error) || !['format', 'numbers'].includes(e.message))
       throw e
     return summarize(
       reading
-        ? '上次未通过校验。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导、可以交办或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
+        ? '上次未通过校验。总结、知悉、关注三项各一段。知悉写两句，事实之后解释意义，保留当前视角。员工用人建议写“建议让本人”承担一段具体工作，人力建议写“建议先练习”并写明如何反馈、下一次怎样算进步。不要提问或查材料。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
         : '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )
   })

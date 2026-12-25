@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 export async function layeredCheck({ page, app, desk, capture, shots }) {
-  const emp = process.env.HR_LAYOUT === 'layer-person'
+  const emp =
+    process.env.HR_LAYOUT === 'layer-person' ||
+    (process.env.HR_LAYOUT === 'reading-roles' && process.env.HR_READER === 'person')
   page.setDefaultTimeout(25000)
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1500, 900))
   await page.getByRole('button', { name: emp ? '员工画像' : '组织画像', exact: true }).click()
@@ -9,7 +11,55 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
       await desk.getByLabel('搜索员工').fill(process.env.HR_SAMPLE)
       await page.waitForTimeout(600)
     }
-    await desk.locator('.rg-person').first().click()
+    const person = desk.locator('.rg-person')
+    await (
+      process.env.HR_DEPT
+        ? desk
+            .locator('.rg-table tbody tr')
+            .filter({ hasText: process.env.HR_DEPT })
+            .filter({ hasText: process.env.HR_SAMPLE ?? '' })
+            .locator('.rg-person')
+        : person
+    )
+      .first()
+      .click()
+  }
+  if (process.env.HR_LAYOUT === 'reading-roles') {
+    const title = emp ? '能力素质' : '工时投入'
+    await desk.locator('nav.hw-tabs').getByText(title, { exact: true }).click()
+    const frame = desk.locator('.ly[data-dimension="' + title + '"]')
+    const btn = (name) => frame.getByRole('button', { name, exact: true })
+    await btn('全面').click()
+    await desk.getByRole('combobox', { name: '选择画像模型' }).selectOption({ label: 'MiMo-V2.6-Flash' })
+    const reads = () => page.evaluate(() => window.profileReads.filter((v) => v === 'generate').length)
+    const start = await reads()
+    const text = []
+    for (const role of ['领导', '人力']) {
+      await btn(role + '视角').click()
+      await btn('智询专业解读').click()
+      const box = frame.locator('.ly-reading')
+      await box
+        .getByText(/模型分析|失败|校验|不可用|不一致/)
+        .first()
+        .waitFor({ timeout: 165000 })
+      assert.equal(await btn('重新解读').count(), 1, await box.innerText())
+      const content = await box.innerText()
+      const paragraphs = box.locator('.hr-reading-body > p')
+      assert.deepEqual(await paragraphs.locator('b').allTextContents(), ['总结', '知悉', '关注'])
+      assert.equal(await paragraphs.count(), 3)
+      for (const line of await paragraphs.allTextContents()) assert.doesNotMatch(line, /[\r\n]/)
+      text.push(await box.locator('p').last().innerText())
+      console.log(role, content.slice(0, 285))
+      await capture(title + role + '技能解读')
+      await btn('查看依据').click()
+      assert.match(await box.locator('.ly-proof').innerText(), emp ? /hr-competency/ : /hr-org-hours/)
+    }
+    assert.notEqual(text[0], text[1])
+    await btn('领导视角').click()
+    assert.equal(await btn('重新解读').count(), 1)
+    assert.equal(await reads(), start + 2)
+    console.log('PASS dual role, skill, sources and session reuse')
+    return
   }
   const dims = emp
     ? ['员工概览', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入']
@@ -40,6 +90,18 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
       const main = desk.locator('main')
       assert.ok(await main.evaluate((el) => el.scrollWidth <= el.clientWidth + 2), title + ' overflow')
       if (mode === '全面') {
+        if (!emp && i === 2) {
+          const choose = frame.getByRole('combobox', { name: '近五年人员变化 · 当前在册回溯年度' })
+          await choose.selectOption('2026')
+          const table = choose.locator('..').locator('..').locator('tbody')
+          assert.match(await table.innerText(), /轮岗\s+5\s+7/)
+          assert.doesNotMatch(await table.innerText(), /2025/)
+          await choose.selectOption('')
+        }
+        if (emp && i === 3) {
+          assert.match(await frame.innerText(), /岗位专业技能及等级/)
+          assert.match(await frame.innerText(), /评价分项与变化/)
+        }
         await button('查看依据').click()
         await frame.locator('.ly-proof').waitFor()
         await button('记下安排').click()

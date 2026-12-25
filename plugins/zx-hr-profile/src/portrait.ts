@@ -1,4 +1,5 @@
 export type Member = {
+  rank?: 0 | 1 | 2
   grades?: Record<string, string | null>
   photo?: string
   code: string

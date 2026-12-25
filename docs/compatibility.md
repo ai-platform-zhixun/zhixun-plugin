@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.37 | 分层组织对照和双视角技能，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/reading-037.md) |
 | zx-hr-profile | 0.1.36 | 分层画像与固定快照，036 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/layered-036.md) |
 | zx-hr-profile | 0.1.36-advisory.1 | 建议式解读与输出校验，基于 0.1.35 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/advisory-readings.md) |
 | zx-hr-profile | 0.1.34 | 九维解读 27 组参考案例与包内校验 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/reading-examples.md) |

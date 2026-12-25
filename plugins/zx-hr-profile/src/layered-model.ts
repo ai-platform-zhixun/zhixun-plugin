@@ -1,3 +1,4 @@
+import { hoursComparison } from './reading.ts'
 import type { Data } from './analysis'
 import type { Row, Cell, Packet } from './layered-cache'
 export type ChartKind = 'line' | 'bar' | 'ring' | 'stack' | 'timeline' | 'table' | 'facts' | 'tree' | 'bridge'
@@ -98,8 +99,14 @@ export function hours(x: Data, d: Packet, hr: boolean) {
     delta === null
       ? 0
       : round(((Number(last.工作日) - Number(prev.工作日)) * Number(prev.工时)) / Number(prev.工作日))
-  const bridge =
-    delta === null
+  const comparison = x.person ? undefined : hoursComparison(x)
+  const bridge = comparison
+    ? [
+        { 来源: '人数变化', 小时: comparison.人数影响约小时 },
+        { 来源: '工作日变化', 小时: comparison.工作日影响约小时 },
+        { 来源: '日均变化', 小时: comparison.日均影响约小时 },
+      ]
+    : delta === null
       ? []
       : [
           { 来源: '工作日变化', 小时: dayEffect },
@@ -119,7 +126,9 @@ export function hours(x: Data, d: Packet, hr: boolean) {
         show(last.日均) +
         ' 小时。' +
         (hr
-          ? '工作日变化解释 ' + show(dayEffect) + ' 小时，核对同期假勤和任务安排。'
+          ? '工作日变化对应约 ' +
+            show(comparison?.工作日影响约小时 ?? dayEffect) +
+            ' 小时，核对同期假勤和任务安排。'
           : '先看工作日差异，再结合交付节点判断是否需要协调。')
   const jump = x.person ? 5 : 4
   const current = section(
@@ -158,7 +167,7 @@ export function hours(x: Data, d: Packet, hr: boolean) {
     chart('年度累计 · 小时', yearly, '年份 完整月数 工时 项目 学习'),
     chart('最近完整月对比', complete.slice(-2), '月份 工时 工作日 日均 项目 学习'),
   )
-  const away = chart('近期请假与差旅 · 已审批登记', d.away ?? [], '开始 结束 事项 人数 登记天数')
+  const away = chart('请假与差旅 · 扩展日程', d.away ?? [], '开始 结束 事项 人数 登记天数')
   return {
     metrics,
     current,

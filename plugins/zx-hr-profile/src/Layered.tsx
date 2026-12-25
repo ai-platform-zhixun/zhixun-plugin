@@ -1,8 +1,11 @@
+import { ReadingBody } from './ReadingBody'
+import { normalizeReading } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import { Viz } from './BoardViz'
 import { catalog, standard, tabs, type Key } from './studio'
 import { useSnapshots, type Scope } from './Scope'
+import { methodLabel, pageSkills } from './methods'
 import { useModels } from './ModelPicker'
 import { readingKey, detailKeys, type Packet, type Row, type ReadingSession } from './layered-cache'
 import { show, type Chart, type Page, sectionPrompt } from './layered-model'
@@ -12,8 +15,33 @@ import { proofLines } from './reading'
 
 function Table({ card }: { card: Chart }) {
   const [limit, set] = useState(12)
+  const [year, select] = useState('')
+  const dateKey = card.cols.find((k) => ['年度', '月份', '日期', '出发'].includes(k))
+  const getYear = (r: Row) => (dateKey ? String(r[dateKey] ?? '').match(/^\d{4}/)?.[0] : undefined)
+  const years = [...new Set(card.rows.map(getYear).filter(Boolean))].sort().reverse()
+  const filtered = year && years.includes(year) ? card.rows.filter((r) => getYear(r) === year) : card.rows
   return (
     <div className="ly-scroll">
+      {years.length > 1 && (
+        <label>
+          表内年度　
+          <select
+            value={year}
+            aria-label={card.title + '年度'}
+            onChange={(e) => {
+              select(e.target.value)
+              set(12)
+            }}
+          >
+            <option value="">全部年度</option>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <table>
         <thead>
           <tr>
@@ -23,7 +51,7 @@ function Table({ card }: { card: Chart }) {
           </tr>
         </thead>
         <tbody>
-          {card.rows.slice(0, limit).map((r, i) => (
+          {filtered.slice(0, limit).map((r, i) => (
             <tr key={i}>
               {card.cols.map((k) => (
                 <td key={k}>{k === '年度' ? String(r[k] ?? '—') : show(r[k])}</td>
@@ -32,8 +60,8 @@ function Table({ card }: { card: Chart }) {
           ))}
         </tbody>
       </table>
-      {limit < card.rows.length && (
-        <button onClick={() => set(limit + 50)}>继续显示 · 余 {card.rows.length - limit} 条</button>
+      {limit < filtered.length && (
+        <button onClick={() => set(limit + 50)}>继续显示 · 余 {filtered.length - limit} 条</button>
       )}
     </div>
   )
@@ -127,7 +155,15 @@ function ChartView({ card, goto }: { card: Chart; goto: (i: number) => void }) {
     </article>
   )
 }
-type Props = { x: Data; scope: Scope; tab: number; goto: (i: number) => void; tree: ReactNode; refresh: () => void }
+type Props = {
+  x: Data
+  scope: Scope
+  tab: number
+  goto: (i: number) => void
+  tree: ReactNode
+  grades: ReactNode
+  refresh: () => void
+}
 function Reading({
   page,
   id,
@@ -177,13 +213,30 @@ function Reading({
       })
       const v = await res.json()
       if (v?.error === 'scope') return msg('快照版本不一致，请刷新画像')
-      if (!res.ok || !v?.analysis || !Array.isArray(v.sources)) throw Error()
+      if (v?.error === 'model') return msg('模型不可用，请重新选择模型')
+      if (v?.error === 'incomplete') return msg('生成失败，模型未返回完整内容，可重试')
+      if (v?.error === 'source') return msg('生成失败，快照暂时不可读，请重试')
+      if (v?.error === 'unavailable') return msg('生成失败，模型服务暂不可用，请重试或切换模型')
+      if (v?.error === 'skill') return msg('技能校验失败，请检查工作台安装包')
+      if (['format', 'numbers'].includes(v?.error)) return msg('解读依据或格式未通过校验，请重试')
+      if (
+        !res.ok ||
+        typeof v?.analysis !== 'string' ||
+        !v.analysis.trim() ||
+        typeof v.title !== 'string' || !v.title.trim() ||
+        !v.advice ||
+        !Array.isArray(v.sources) ||
+        !v.sources.length ||
+        !v.sources.every((k: Key) => Object.hasOwn(catalog, k)) ||
+        JSON.stringify(v.skills) !== JSON.stringify(pageSkills(kind, tab))
+      )
+        throw Error()
       if (c.signal.aborted) return
 
-      session.readings.set(modelKey, v)
+      session.readings.set(modelKey, { ...v, ...normalizeReading(v, true) })
       msg('')
     } catch {
-      if (!c.signal.aborted) msg('生成失败，可重试。保留统计解读。')
+      if (!c.signal.aborted) msg('生成失败，原内容已保留，可重试。')
     }
   }
   const toggle = (v: string) => set(panel === v ? '' : v)
@@ -191,25 +244,40 @@ function Reading({
   return (
     <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
-        <b>智询解读　·　{result ? '模型分析' : '统计解读'}</b>
-        <span>{page.lead}</span>
+        <span>
+          {result ? '智询专业解读 · 模型分析' : '数据摘要 · 未生成解读'}　{session.hr ? '人力' : '领导'}视角
+        </span>
+        {result && <span>{result.skills.map(methodLabel).join(' · ')}</span>}
       </div>
-      <strong>{result?.title || page.title}</strong>
-      <p>{result?.analysis || page.note}</p>
-      {(result?.advice || session.full) && <p>{result?.advice || page.action}</p>}
+      {result ? (
+        <ReadingBody result={result} />
+      ) : (
+        <>
+          <strong>
+            <span data-level={page.lead}>【{page.lead}】</span>
+            {page.title}
+          </strong>
+          <p>{page.note}</p>
+        </>
+      )}
       <div className="ly-actions">
-        <button onClick={() => toggle('proof')}>查看依据</button>
-        <button onClick={() => toggle('task')}>拟定跟进</button>
-        <button onClick={() => toggle('note')}>{session.hr ? '记下跟进事项' : '记下安排'}</button>
         <button disabled={status === '正在解读'} onClick={() => void generate()}>
           {result ? '重新解读' : '智询专业解读'}
         </button>
+        <button onClick={() => toggle('proof')}>查看依据</button>
+        <button onClick={() => toggle('task')}>拟定跟进</button>
+        <button onClick={() => toggle('note')}>{session.hr ? '记下跟进事项' : '记下安排'}</button>
         <span role="status">{status}</span>
         {status.includes('刷新') && <button onClick={refresh}>刷新画像</button>}
       </div>
       {panel === 'proof' ? (
         <div className="ly-proof">
           {x.date} · 拟真快照 · {session.hr ? '人力' : '领导'}视角
+          {result && (
+            <p>
+              调用技能 · {result.skills.join(' / ')}　模型 · {selected?.label}　统计提示 · {page.lead}
+            </p>
+          )}
           {result ? (
             result.sources.map((k) => (
               <p key={k}>
@@ -282,7 +350,7 @@ function Draft({ initial, change }: { initial: string; change: (v: string) => vo
     </div>
   )
 }
-export function Layered({ x, scope, tab, goto, tree, refresh }: Props) {
+export function Layered({ x, scope, tab, goto, tree, grades, refresh }: Props) {
   const pool = useSnapshots(),
     session = pool.session
   const [full, expand] = useState(session.full),
@@ -347,7 +415,7 @@ export function Layered({ x, scope, tab, goto, tree, refresh }: Props) {
           ))}
         </div>
       </div>
-      <div className="ly-metrics">
+      <div className="ly-metrics" data-size={Object.keys(page.metrics).length}>
         {Object.entries(page.metrics).map(([k, v]) => (
           <div key={k}>
             <small>{k}</small>
@@ -392,8 +460,9 @@ export function Layered({ x, scope, tab, goto, tree, refresh }: Props) {
               ),
             )}
           </div>
+          {full && g.name === '部门能力与考核' && grades}
           <div className="ly-note">
-            <b>{hr ? '人力' : '领导'}解读　</b>
+            <b>图表说明　</b>
             {g.note} {sectionPrompt(g.name, hr)}
           </div>
         </section>

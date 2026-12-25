@@ -111,7 +111,7 @@ test('每个维度只装入自己的三份虚构案例，综合指南不混入�
       const cases = await readFile(new URL('../skills/' + id + '/references/examples.md', import.meta.url), 'utf8')
       assert.equal(guide.split(cases.replaceAll('\r\n', '\n')).length, 2)
       assert.equal((guide.match(/^### /gm) || []).length, 3)
-      for (const line of ['情境', '解读', '核实']) assert.equal(guide.split('**' + line + '**').length, 4)
+      for (const line of ['情境', '解读', '用人', '发展']) assert.equal(guide.split('**' + line + '**').length, 4)
       assert.doesNotMatch(cases, /李帅|商品一部|区域价差|hr-|[0-9]{4}-[0-9]{2}/)
       sets.push(cases)
     }

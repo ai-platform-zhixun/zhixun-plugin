@@ -10,15 +10,15 @@ test('全部画像技能及示范使用建议式表达', async () => {
     const guide = await readGuide(id)
     assert.match(guide, /给主管留出选择空间/)
     assert.doesNotMatch(guide, /确认/)
-    const examples = guide.split('\n').filter((l) => l.startsWith('**核实** '))
-    assert.equal(examples.length, usesExamples(id) ? 3 : 0)
+    const examples = guide.split('\n').filter((l) => /^\*\*(用人|发展)\*\* /.test(l))
+    assert.equal(examples.length, usesExamples(id) ? 6 : 0)
     for (const line of examples) {
-      const value = line.slice('**核实** '.length)
+      const value = line.slice('**用人** '.length)
       assert.equal(suggest(value), value)
       n++
     }
   }
-  assert.equal(n, 27)
+  assert.equal(n, 54)
 })
 test('避免给命令或能力定性加建议前缀，区分记录与判断', () => {
   for (const claim of [

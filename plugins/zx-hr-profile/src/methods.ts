@@ -28,6 +28,11 @@ export const guideIds = Object.freeze(Object.keys(labels))
 export function methodLabel(id: string) {
   return typeof id === 'string' && Object.hasOwn(labels, id) ? labels[id] : undefined
 }
+export function pageSkills(kind: Kind, tab: number): string[] {
+  if (tab === 0) return [kind === 'person' ? 'hr-employee' : 'hr-organization', 'hr-workload']
+  const id = methods[kind][tab - 1]
+  return id ? [id] : []
+}
 export function methodsFor(kind: Kind, keys: Key[]) {
   const result = new Set<string>()
   for (const key of keys) {
@@ -70,7 +75,11 @@ export function scopedFacts<T extends { 数据: unknown }>(method: string | unde
     )
       return {
         ...raw,
-        数据: { 现岗不足三年人数: n, 其中司龄满五年人数: b, 其中司龄满五年占比百分数: Math.round((1000 * b) / n) / 10 },
+        数据: {
+          现岗不足三年人数: n,
+          其中司龄满五年人数: b,
+          其中司龄满五年占比百分数: Math.round((1000 * b) / n) / 10,
+        },
       }
   }
   if (method === 'hr-contribution' && id === 'results' && Array.isArray(data.最近项目按起始月)) {
@@ -100,7 +109,8 @@ export function scopedFacts<T extends { 数据: unknown }>(method: string | unde
                 Array.isArray(r.主题词) &&
                 r.主题词.some(
                   (t: string) =>
-                    recent.主题词.includes(t) && !['分析', '业务', '工作', '项目', '管理', '数据', '研究'].includes(t),
+                    recent.主题词.includes(t) &&
+                    !['分析', '业务', '工作', '项目', '管理', '数据', '研究'].includes(t),
                 ),
             )
         : undefined
@@ -125,6 +135,9 @@ export function scopedFacts<T extends { 数据: unknown }>(method: string | unde
     return {
       ...raw,
       数据: {
+        ...(data.年内出差次数 != null
+          ? { 年内出差次数: data.年内出差次数, 年内休假总天数: data.年内休假总天数 }
+          : {}),
         当前范围近三个完整月按有记录人员统计:
           method === 'hr-effort'
             ? months.map(({ 人均有效小时, 人均工作日, 人均项目小时, 记录人数, ...other }) => ({
@@ -145,7 +158,8 @@ export function readingKeys(x: Data, method: string | undefined, selected: Key[]
   if (method === 'hr-career' && has('experience') && projectFacts(x).项目记录总数) return ['experience']
   if (method === 'hr-contribution' && has('results') && (assignments(x).length || projectFacts(x).项目记录总数))
     return ['results']
-  if (method === 'hr-structure' && has('tenure') && typeof x.org?.[0]?.现岗不足三年人数 === 'number') return ['tenure']
+  if (method === 'hr-structure' && has('tenure') && typeof x.org?.[0]?.现岗不足三年人数 === 'number')
+    return ['tenure']
   if (
     method === 'hr-org-capability' &&
     has('coverage') &&
