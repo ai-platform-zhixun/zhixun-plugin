@@ -1,3 +1,4 @@
+import { validPage, isRosterTask, planRoster } from './register.ts'
 import { streamResponse, media, failure } from './stream.ts'
 import { models, generate, validGeneration } from './generation.ts'
 import { requestOK } from './studio.ts'
@@ -47,6 +48,21 @@ export function apply(ctx: Context) {
             return json(null, 503)
           }
         }
+        const refresh = body?.refresh === true
+        if (refresh) delete body.refresh
+        const read = () => (refresh ? { ...body, _refresh: true } : body)
+        if (isRosterTask(body) || validPage(body)) {
+          if (pending >= 3) return json(null, 429)
+          pending++
+          try {
+            const signal = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(90000)])
+            return json(isRosterTask(body) ? await planRoster(ctx, body, signal) : await query(read(), signal))
+          } catch {
+            return json(null, body.op === 'roster-plan' ? 422 : 503)
+          } finally {
+            pending--
+          }
+        }
         if (validGeneration(body)) {
           if (pending >= 3) return json(null, 429)
           pending++
@@ -85,7 +101,7 @@ export function apply(ctx: Context) {
         pending++
         try {
           const signal = AbortSignal.any([lifetime.signal, request.signal])
-          return json(await query(body, signal))
+          return json(await query(read(), signal))
         } catch {
           return json(null, 503)
         } finally {

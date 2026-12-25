@@ -62,6 +62,95 @@ def days(cur,ids):
       GROUP BY work_day ORDER BY work_day""",(ids,))
     return [dict(date=d.isoformat(),n=n,hours=float(v),start=int(b) if bn else None,end=int(e) if en else None,
                ins=bn,outs=en) for d,n,v,b,e,bn,en in cur.fetchall()]
+# Cache inside the connector's volatile tmpfs only, after service and role checks.
+def snapshot(cur, identity, build):
+    import os, stat, tempfile, time
+    from pathlib import Path
+    folder=Path("/dev/shm/zx-hr-profile-027")
+    try:
+        folder.mkdir(mode=0o700,exist_ok=True)
+        st=folder.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode & 0o077:
+            return build()
+    except OSError:
+        return build()
+    cur.execute("""SELECT coalesce(sum(n_tup_ins),0),coalesce(sum(n_tup_upd),0),coalesce(sum(n_tup_del),0)
+        FROM pg_stat_all_tables WHERE schemaname in ('hr','profile_v1')""")
+    stamp=tuple(map(str,cur.fetchone()))
+    scope=["hr_core_ro","hr_sim_20261219",out["version"],out["date"],identity]
+    key=hashlib.sha256(json.dumps(scope,sort_keys=True).encode()).hexdigest()
+    version=hashlib.sha256(json.dumps([key,stamp]).encode()).hexdigest()
+    file=folder/(key+".json")
+    now=time.time()
+    try:
+        if not request.get("_refresh") and 0<=now-file.stat().st_mtime<300:
+            packet=json.loads(file.read_bytes())
+            raw=packet["json"]
+            if (packet["version"]==version and hashlib.sha256(raw.encode()).hexdigest()==packet["digest"]):
+                value=json.loads(raw)
+                out["cacheHit"]=True
+                return value
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        pass
+    value=build()
+    out["cacheHit"]=False
+    raw=json.dumps(value,default=clean,ensure_ascii=False,allow_nan=False,separators=(",",":"))
+    tmp=None
+    try:
+        files=sorted(((p.stat().st_mtime,p) for p in folder.glob("*.json")),key=lambda item:item[0],reverse=True)
+        for i,(mtime,p) in enumerate(files):
+            if i>=31 or now-mtime>=300:p.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder,delete=False,mode="w",encoding="utf8") as f:
+            tmp=Path(f.name)
+            json.dump(dict(version=version,json=raw,digest=hashlib.sha256(raw.encode()).hexdigest()),f,ensure_ascii=False)
+        tmp.replace(file)
+    except OSError:
+        pass
+    finally:
+        if tmp:
+            try:tmp.unlink(missing_ok=True)
+            except OSError:pass
+    return json.loads(raw)
+def load_directory(cur):
+    # The server owns the projection. Input never supplies SQL identifiers.
+    return select(cur,'''SELECT emp,"姓名" AS name,unit,dept,post,grade,work_status,edu,degree,major,
+        joined_company,post_start,company_years,post_years,posts,rotation_due,retirement,
+        CASE WHEN '有资格登记'=ANY(tags) THEN '已登记' ELSE '未登记' END AS certification,
+        CASE WHEN '有360测评'=ANY(tags) THEN '有记录' ELSE '未登记' END AS review,
+        CASE WHEN weeks=1 THEN round(total_hours,2) END AS hours,trips,leave_days,reports,papers,tags
+        FROM profile_v1.display_facts JOIN hr.people ON emp="工号" WHERE active ORDER BY emp''',())
+def directory(cur):
+    from collections import Counter
+    rows=snapshot(cur,"directory",lambda:load_directory(cur))
+    unit,dept,q=request["unit"],request["dept"],request["q"].strip().casefold()
+    out["units"]=dict(Counter(r["unit"] for r in rows if r["unit"]))
+    out["departments"]=dict(Counter(r["dept"] for r in rows if r["unit"]==unit and r["dept"]))
+    base=[r for r in rows if (not unit or r["unit"]==unit) and (not dept or r["dept"]==dept)]
+    groups=[base,[r for r in base if r["work_status"]=="在岗"],
+        [r for r in base if r["work_status"]=="出差"],
+        [r for r in base if r["rotation_due"] and out["date"]<str(r["rotation_due"])<=date(ASOF.year+1,12,31).isoformat()],
+        [r for r in base if TAGS[7] in (r["tags"] or [])]]
+    out.update(counts=list(map(len,groups)),headcount=len(rows))
+    scope=[r for r in groups[request["segment"]]
+        if (not q or q==r["emp"].casefold() or q in (r["name"] or "").casefold())
+        and all(tag in (r["tags"] or []) for tag in tags)]
+    key=request["sort"]
+    if key=="organization":
+        def position(r):
+            post=(r["post"] or "").strip()
+            level=1 if post.endswith(("副总监","副主任","副部长","副总经理")) else 0 if post.endswith(("总监","主任","部长","总经理")) else 2
+            return r["unit"]!="集团本部",r["unit"] or "",r["dept"]!="管理层",r["dept"] or "",level,r["emp"]
+        scope.sort(key=position,reverse=request["desc"])
+        filled=scope
+    else:
+        filled=[r for r in scope if r[key] is not None]
+        filled.sort(key=lambda r:r[key], reverse=request["desc"])
+        filled.extend(r for r in scope if r[key] is None)
+    size=25
+    start=request["page"]*size
+    entries=filled[start:start+size]
+    for row in entries:row.pop("tags")
+    out.update(entries=entries,total=len(filled),size=size)
 def person(cur):
     if "find" in request:
         text=request["find"].strip()
@@ -233,9 +322,26 @@ def company(cur):
         reports=a["关联研究文稿份数"],tasks=a["任务登记条数"],
         hours=w["平均周工时"],weeks=w["有效人周"],end=w["平均下班时间"],punches=w["有效打卡条数"],
         trips=w["年内已完成出差次数"],leave=w["人均休假天数"],days=ds,org=[s,p,a,h])
-with use_edition("拟真版"),closing(connect()) as db,db,db.cursor() as cur:
+def ready():
+    from time import sleep
+    from psycopg2 import OperationalError
+    for delay in (0.35,0.7,1.4):
+        try:return connect()
+        except OperationalError as e:
+            if "database system is starting up" not in str(e):raise
+            sleep(delay)
+    return connect()
+with use_edition("拟真版"),closing(ready()) as db,db,db.cursor() as cur:
     cur.execute("SELECT current_user,current_setting('transaction_read_only'),current_database()")
     if cur.fetchone()!=("hr_core_ro","on","hr_sim_20261219"):raise ValueError("role")
-    if "path" in request:company(cur)
-    else:person(cur)
+    if request.get("op")=="directory":directory(cur)
+    elif "find" in request:person(cur)
+    else:
+        def read_profile():
+            if "path" in request:company(cur)
+            else:person(cur)
+            return out.copy()
+        identity={k:v for k,v in request.items() if k!="_refresh"}
+        if "path" in identity:identity.setdefault("tags",[])
+        out.update(snapshot(cur,identity,read_profile))
 print(json.dumps(out,ensure_ascii=True,allow_nan=False,default=clean))

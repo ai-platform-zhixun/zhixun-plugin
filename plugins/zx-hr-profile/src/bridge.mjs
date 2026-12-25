@@ -1,3 +1,4 @@
+import { setTimeout as pause } from 'node:timers/promises'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -8,30 +9,45 @@ import { createHash } from 'node:crypto'
 // Never accept a binary, script, credential or arbitrary tool name from the panel.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
-  const source = (
-    await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-026.py'), 'utf8')
-  ).replaceAll('\r\n', '\n')
+  const source = (await readFile(join(homedir(), '.zhixun', 'hr-20261219', 'hr-studio-027.py'), 'utf8')).replaceAll(
+    '\r\n',
+    '\n',
+  )
   if (createHash('sha256').update(source).digest('hex') !== __HR_ADAPTER__) throw Error('adapter')
-  const output = await new Promise((resolve, reject) => {
-    const child = execFile(
-      join(process.env.SystemRoot, 'System32', 'wsl.exe'),
-      [
-        '-d',
-        'Ubuntu-D-Validation',
-        '--exec',
-        '/usr/bin/docker',
-        'exec',
-        '-i',
-        'ai-hr-weknora-hr-stats-1',
-        'python3',
-        '-IB',
-        '-',
-      ],
-      { windowsHide: true, timeout: 18000, maxBuffer: 512 * 1024, encoding: 'utf8', signal },
-      (err, stdout) => (err ? reject(err) : resolve(stdout)),
-    )
-    child.stdin.on('error', reject)
-    child.stdin.end("INPUT='" + Buffer.from(JSON.stringify(request)).toString('base64') + "'\n" + source)
+  const invoke = () =>
+    new Promise((resolve, reject) => {
+      const child = execFile(
+        join(process.env.SystemRoot, 'System32', 'wsl.exe'),
+        [
+          '-d',
+          'Ubuntu-D-Validation',
+          '--exec',
+          '/usr/bin/docker',
+          'exec',
+          '-i',
+          'ai-hr-weknora-hr-stats-1',
+          'python3',
+          '-IB',
+          '-',
+        ],
+        { windowsHide: true, timeout: 18000, maxBuffer: 512 * 1024, encoding: 'utf8', signal },
+        (err, stdout, stderr) => {
+          if (!err) return resolve(stdout)
+          // Startup failures alone may be retried. Never retry a denied or malformed response.
+          const starting =
+            /database system is starting up|ConnectionRefusedError|container .* is not running|Cannot connect to the Docker daemon/i.test(
+              stderr,
+            )
+          reject(new Error(starting ? 'starting' : 'connector'))
+        },
+      )
+      child.stdin.on('error', reject)
+      child.stdin.end("INPUT='" + Buffer.from(JSON.stringify(request)).toString('base64') + "'\n" + source)
+    })
+  const output = await invoke().catch(async (error) => {
+    if (error.message !== 'starting' || signal.aborted) throw error
+    await pause(1000, undefined, { signal })
+    return invoke()
   })
   const value = JSON.parse(output)
   if (

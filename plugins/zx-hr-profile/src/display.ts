@@ -1,10 +1,13 @@
 // One pool belongs to one mounted desktop panel. Only the same request may join a read.
 export class SnapshotPool<T> {
   private rows = new Map<string, { expires: number; work: Promise<T>; value?: T; cancel: AbortController }>()
-  private load: (body: unknown, signal: AbortSignal) => Promise<T>
-  constructor(load: (body: unknown, signal: AbortSignal) => Promise<T>) {
+  private reload = false
+  private load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>
+  constructor(load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>, ttl = 300000) {
     this.load = load
+    this.ttl = ttl
   }
+  private ttl: number
   private key(body: unknown) {
     return JSON.stringify(body, Object.keys(body as object).sort())
   }
@@ -16,13 +19,22 @@ export class SnapshotPool<T> {
     const key = this.key(body)
     const previous = this.rows.get(key)
     if (previous && previous.expires > Date.now()) return previous.work
+    for (const [id, row] of this.rows) {
+      if (row.expires <= Date.now()) this.rows.delete(id)
+    }
     const cancel = new AbortController()
-    const item = { cancel, expires: Infinity, value: undefined as T | undefined, work: this.load(body, cancel.signal) }
+    const item = {
+      cancel,
+      expires: Infinity,
+      value: undefined as T | undefined,
+      work: this.load(body, cancel.signal, this.reload),
+    }
+    this.reload = false
     this.rows.set(key, item)
     item.work.then(
       (value) => {
         item.value = value
-        item.expires = Date.now() + 60000
+        item.expires = Date.now() + this.ttl
       },
       () => {
         if (this.rows.get(key) === item) this.rows.delete(key)
@@ -37,7 +49,13 @@ export class SnapshotPool<T> {
       }
     return item.work
   }
-  reset() {
+  invalidate(body: unknown) {
+    const key = this.key(body)
+    this.rows.get(key)?.cancel.abort()
+    this.rows.delete(key)
+  }
+  reset(fresh = false) {
+    this.reload = fresh
     for (const row of this.rows.values()) row.cancel.abort()
     this.rows.clear()
   }

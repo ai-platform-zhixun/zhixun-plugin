@@ -49,7 +49,7 @@ function Entry({
       </span>
       <span>
         <strong>{emp ? '员工画像' : '组织画像'}</strong>
-        <small>{emp ? '看个人履历、能力、成果与工作投入' : '看组织结构、人员配置、能力与投入'}</small>
+        <small>{emp ? '从花名册查看员工履历、能力与成果' : '看组织结构、人员配置、能力与投入'}</small>
       </span>
       <I k="arrow" />
     </button>

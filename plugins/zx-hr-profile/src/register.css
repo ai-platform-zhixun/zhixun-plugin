@@ -1,0 +1,581 @@
+.zx-hr .hr-container.register {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  padding: 0 15px 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 13px;
+  overflow: auto;
+  & :is(header, nav, form, footer, .rg-tools, .rg-examples, .rg-tags, .rg-pop > div) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  & button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    border-radius: 6px;
+    padding: 5px 9px;
+    white-space: nowrap;
+  }
+  & button:hover:not(:disabled) {
+    background: var(--raised);
+    color: var(--blueText);
+  }
+  & header {
+    min-height: 52px;
+    gap: 12px;
+  }
+  & h2 {
+    font-size: 19px;
+    letter-spacing: 0.4px;
+    margin-right: 8px;
+  }
+  & nav {
+    gap: 2px;
+    background: var(--raised);
+    border-radius: 8px;
+    padding: 3px;
+  }
+  & nav button[aria-pressed='true'] {
+    color: var(--blueText);
+    background: var(--surface);
+    box-shadow: 0 1px 3px #172a4b20;
+    font-weight: 600;
+  }
+  & header span,
+  & footer span {
+    color: var(--secondary);
+  }
+  & .rg-spacer {
+    flex: 1;
+  }
+  & form {
+    padding: 6px 8px 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--tintBorder);
+    border-radius: 10px;
+    color: var(--blueText);
+  }
+  & form:focus-within {
+    border-color: var(--blue);
+  }
+  & form input {
+    flex: 1;
+    min-width: 160px;
+    outline: none;
+    color: var(--ink);
+    font-size: 14px;
+    padding: 5px;
+  }
+  & :is(input, select) {
+    font: inherit;
+    outline-color: var(--blue);
+  }
+  & select {
+    color: var(--ink);
+    background: var(--surface);
+    max-width: 205px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--grid);
+  }
+  & .px-model {
+    font-size: 13px;
+    color: var(--secondary);
+    background: var(--surface);
+    padding: 5px;
+    border: 0;
+    width: auto;
+    min-width: 70px;
+  }
+  & button.rg-go {
+    color: white;
+    background: #2462df;
+    padding: 7px 15px;
+    font-weight: 600;
+  }
+  & button.rg-go:hover:not(:disabled) {
+    background: #174fc0;
+    color: white;
+  }
+  & .rg-examples {
+    padding: 6px 0 9px;
+    min-height: 42px;
+    color: var(--secondary);
+  }
+  & .rg-examples button,
+  & .rg-tags button {
+    border-radius: 14px;
+    font-size: 12px;
+    padding: 3px 11px;
+    border: 1px solid var(--grid);
+    background: var(--surface);
+  }
+  & .rg-panel {
+    flex: 1;
+    min-height: 310px;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 10px;
+  }
+  & .rg-tools {
+    position: relative;
+    padding: 10px;
+  }
+  & .rg-tools :is(input[type='text'], select, button) {
+    height: 31px;
+    border: 1px solid var(--grid);
+    border-radius: 6px;
+    padding: 4px 10px;
+  }
+  & .rg-tools b {
+    padding-right: 6px;
+  }
+  & .rg-tools input[type='text'] {
+    width: 200px;
+  }
+  & .rg-tools button[aria-expanded='true'],
+  & .rg-tags button {
+    color: var(--blueText);
+    background: var(--tint);
+  }
+  & .rg-pop {
+    position: absolute;
+    right: 9px;
+    top: calc(100% - 4px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(440px, 95%);
+    padding: 10px;
+    gap: 3px;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    box-shadow: 0 8px 26px #11244125;
+    border-radius: 10px;
+    max-height: calc(100vh - 270px);
+    overflow: auto;
+    z-index: 7;
+  }
+  & .rg-pop > div {
+    grid-column: span 2;
+    justify-content: space-between;
+    padding: 1px 7px 6px;
+  }
+  & .rg-pop label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 5px;
+    accent-color: var(--blue);
+  }
+  & .rg-pop label:hover {
+    background: var(--raised);
+  }
+  & .rg-tags {
+    padding: 0 10px 9px;
+  }
+  & .rg-table {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  & table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    color: inherit;
+    font-size: 13px;
+  }
+  & tr {
+    background: var(--surface);
+    cursor: pointer;
+  }
+  & th,
+  & td {
+    white-space: nowrap;
+    text-align: left;
+    padding: 0 12px;
+    max-width: 240px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    border-bottom: 1px solid var(--grid);
+    height: 42px;
+    background: inherit;
+  }
+  & th {
+    position: sticky;
+    top: 0;
+    background: var(--raised);
+    z-index: 2;
+    height: 35px;
+  }
+  & th button {
+    padding: 4px 0;
+    font-weight: 600;
+  }
+  & th span {
+    color: var(--secondary);
+    font-weight: 400;
+    opacity: 0.55;
+  }
+  & th:not([aria-sort='none']) button,
+  & th:not([aria-sort='none']) span {
+    opacity: 1;
+    color: var(--blueText);
+  }
+  & :is(td, th):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  & th:first-child {
+    z-index: 3;
+  }
+  & tbody tr:hover {
+    background: var(--tint);
+  }
+  & .rg-person {
+    padding: 0;
+    gap: 8px;
+  }
+  & .rg-person i {
+    font-style: normal;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
+    color: var(--blueText);
+    background: var(--tint);
+    font-weight: 600;
+  }
+  & .rg-person small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--secondary);
+    padding-left: 6px;
+  }
+  & [data-status] {
+    color: var(--blueText);
+  }
+  & [data-status='在岗'] {
+    color: var(--jadeText);
+  }
+  & [data-status]::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    margin-right: 6px;
+    vertical-align: 2px;
+  }
+  & .rg-blank {
+    display: grid;
+    height: 100%;
+    place-items: center;
+    color: var(--secondary);
+  }
+  & footer {
+    padding: 6px 12px;
+    border-top: 1px solid var(--grid);
+  }
+  & footer button {
+    padding: 4px 8px;
+  }
+}
+.zx-hr .hr-container.register {
+  gap: 12px;
+  padding: 0 14px 14px;
+  & header {
+    min-height: 48px;
+    gap: 9px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--grid);
+    margin: 0 -14px;
+    padding: 0 14px;
+  }
+  & .rg-divider {
+    height: 16px;
+    border-left: 1px solid var(--grid);
+    margin-right: 8px;
+  }
+  & .rg-layout {
+    flex: 1;
+    min-height: 440px;
+    display: grid;
+    grid-template-columns: clamp(186px, 16cqw, 260px) minmax(0, 1fr);
+    gap: 12px;
+  }
+  & main {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: 12px;
+    overflow: auto;
+  }
+  & aside {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 10px;
+    padding: 9px;
+  }
+  & aside h3 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 9px 13px;
+    font-size: 14px;
+  }
+  & aside h3 svg {
+    color: var(--blueText);
+  }
+  & aside button {
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 9px 10px;
+    display: flex;
+    width: 100%;
+    margin: 2px 0;
+    font-weight: 500;
+  }
+  & aside button span {
+    margin-left: auto;
+    color: var(--secondary);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  & aside button[aria-pressed='true'],
+  & aside button[aria-pressed='true'] span {
+    color: var(--blueText);
+    background: var(--tint);
+    font-weight: 600;
+  }
+  & aside section {
+    padding-left: 9px;
+    margin-left: 14px;
+    border-left: 1px solid var(--grid);
+    margin-block: 6px 10px;
+  }
+  & aside section input {
+    background: var(--raised);
+    width: 100%;
+    padding: 6px 9px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  & aside section button {
+    padding: 6px;
+  }
+  & aside strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 400;
+  }
+  & aside i {
+    font-style: normal;
+    font-size: 18px;
+    width: 14px;
+    color: var(--secondary);
+    line-height: 16px;
+  }
+  & .rg-metrics {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  & .rg-metrics button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 4px;
+    text-align: left;
+    padding: 11px 14px;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 10px;
+    align-items: center;
+  }
+  & .rg-metrics span {
+    color: var(--secondary);
+    font-weight: 500;
+  }
+  & .rg-metrics b {
+    font-size: 24px;
+    letter-spacing: -0.5px;
+    line-height: 1.3;
+  }
+  & .rg-metrics i {
+    grid-area: 1/2/3/3;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: var(--blueText);
+    width: 33px;
+    height: 33px;
+    border-radius: 10px;
+  }
+  & .rg-metrics :nth-child(2) i {
+    color: var(--jadeText);
+  }
+  & .rg-metrics :nth-child(3) i {
+    color: #448ebc;
+  }
+  & .rg-metrics :nth-child(4) i {
+    color: #9068e2;
+  }
+  & .rg-metrics :nth-child(5) i {
+    color: #d28a30;
+  }
+  & .rg-metrics button[aria-pressed='true'] {
+    border-color: var(--blue);
+    box-shadow: inset 0 0 0 0.5px var(--blue);
+    background: linear-gradient(110deg, var(--tint), var(--surface));
+  }
+  & .rg-metrics button[aria-pressed='true'] :is(b, span) {
+    color: var(--blueText);
+  }
+  & .rg-examples {
+    min-height: 28px;
+    padding: 0 3px;
+  }
+  & .rg-assistant .rg-examples {
+    padding: 7px 0 0;
+  }
+  & .rg-assistant {
+    padding: 0;
+  }
+  & .rg-tools {
+    padding: 10px 13px;
+  }
+  & .rg-tools nav {
+    background: transparent;
+    border-radius: 0;
+    gap: 5px;
+    padding: 0;
+  }
+  & .rg-tools nav button {
+    border: 0;
+    font-weight: 500;
+    border-radius: 6px;
+  }
+  & .rg-tools nav button[aria-pressed='true'] {
+    background: var(--tint);
+    box-shadow: none;
+    color: var(--blueText);
+    font-weight: 600;
+  }
+  & .rg-tools input[type='text'] {
+    width: clamp(120px, 14cqw, 218px);
+  }
+  & .rg-person {
+    gap: 10px;
+  }
+  & .rg-person i {
+    width: 30px;
+    height: 30px;
+    line-height: 30px;
+  }
+  & tbody tr:nth-child(3n + 2) i {
+    color: var(--jadeText);
+    background: color-mix(in srgb, var(--jade) 12%, transparent);
+  }
+  & tbody tr:nth-child(3n) i {
+    color: light-dark(#7354ac, #bba0ff);
+    background: color-mix(in srgb, #885ac8 12%, transparent);
+  }
+  & .rg-person strong {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  & .rg-person small {
+    padding-left: 0;
+    font-size: 11px;
+  }
+  & td {
+    height: 48px;
+  }
+  & th,
+  & td {
+    max-width: 180px;
+    padding: 0 10px;
+  }
+  & th {
+    background: color-mix(in srgb, var(--raised) 83%, var(--surface));
+    color: var(--secondary);
+    font-size: 12px;
+  }
+  & th button {
+    gap: 3px;
+  }
+  & td:first-child,
+  & th:first-child {
+    padding-left: 16px;
+    min-width: 132px;
+  }
+  & [data-status] {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    padding: 2px 8px;
+  }
+  & [data-status]::before {
+    margin: 0;
+  }
+  & .rg-table {
+    min-height: 136px;
+  }
+  & footer b {
+    font-weight: 500;
+  }
+}
+@container hr (width < 1160px) {
+  .zx-hr .hr-container.register .rg-metrics button {
+    padding: 8px;
+  }
+  .zx-hr .hr-container.register .rg-metrics i {
+    display: none;
+  }
+  .zx-hr .hr-container.register .rg-metrics b {
+    grid-column: 1;
+  }
+}
+@container hr (width < 830px) {
+  .zx-hr .hr-container.register .rg-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .zx-hr .hr-container.register aside {
+    max-height: 108px;
+  }
+  .zx-hr .hr-container.register main {
+    flex: 1;
+  }
+  .zx-hr .hr-container.register .rg-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(102px, 1fr));
+  }
+}

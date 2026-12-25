@@ -1,24 +1,25 @@
+import { Register } from './RegisterView'
 import { SnapshotPool } from './display'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import type { Plan } from './studio'
 import { readSnapshot } from './read-snapshot'
 import { Studio } from './Organization'
-type Match = { name: string; code: string; dept: string; unit: string; post: string }
 export type Scope = { path: number[]; tags: number[]; employee?: string }
-export async function request(body: unknown, signal: AbortSignal) {
+export async function request(body: unknown, signal: AbortSignal, fresh = false) {
   const r = await readSnapshot(signal, () =>
     fetch('api/zx-hr-profile/v1', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(fresh ? { ...(body as object), refresh: true } : body),
       signal,
       cache: 'no-store',
     }),
   )
   if (!r.ok) throw Error('读取失败')
   const data = await r.json()
-  if (data.version !== 'P1-20261219.1' || data.date !== '2026-12-19') throw Error('快照不匹配')
+  if (data.edition !== 'simulation' || data.version !== 'P1-20261219.1' || data.date !== '2026-12-19')
+    throw Error('快照不匹配')
   return data
 }
 const poolContext = createContext<SnapshotPool<Awaited<ReturnType<typeof request>>> | null>(null)
@@ -49,66 +50,6 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   }, [pool])
   return <poolContext.Provider value={pool}>{children}</poolContext.Provider>
 }
-function Finder({ choose }: { choose: (code: string) => void }) {
-  const [q, edit] = useState(''),
-    [matches, set] = useState<Match[]>(),
-    [error, fail] = useState(false),
-    [retry, again] = useState(0)
-  useEffect(() => {
-    const c = new AbortController()
-    set(undefined)
-    fail(false)
-    const timer = setTimeout(
-      () =>
-        request({ find: q }, c.signal)
-          .then((v) => {
-            if (!c.signal.aborted) set(v.matches)
-          })
-          .catch(() => {
-            if (!c.signal.aborted) fail(true)
-          }),
-      220,
-    )
-    return () => {
-      clearTimeout(timer)
-      c.abort()
-    }
-  }, [q, retry])
-  return (
-    <div className="wk-find">
-      <h2>员工画像</h2>
-      <input
-        autoFocus
-        maxLength={40}
-        aria-label="搜索员工"
-        value={q}
-        placeholder="姓名或完整工号"
-        onChange={(e) => {
-          set(undefined)
-          edit(e.target.value)
-        }}
-      />
-      {error ? (
-        <button onClick={() => again((n) => n + 1)}>重新连接</button>
-      ) : !matches ? (
-        '正在查找员工'
-      ) : matches.length === 0 ? (
-        '没有匹配的在册员工'
-      ) : (
-        matches.map((r) => (
-          <button className="wk-person" key={r.code} onClick={() => choose(r.code)}>
-            <strong>
-              {r.name}　{r.code}
-            </strong>
-            <span>
-              {r.unit}　{r.dept}　{r.post}
-            </span>
-          </button>
-        ))
-      )}
-    </div>
-  )
-}
 export function ScopePage({
   person,
   back,
@@ -133,20 +74,21 @@ export function ScopePage({
     [failed, fail] = useState(false)
   const select = (value: Scope) => {
     prime(undefined)
+    if (person && !value.employee && origin === '花名册') return back()
     if (person) nav(0)
     set(person ? undefined : pool.peek(value))
     fail(false)
     change(value)
   }
   const refresh = () => {
-    pool.reset()
+    pool.reset(true)
     prime(undefined)
     set(undefined)
     fail(false)
     retry((i) => i + 1)
   }
   const rerun = (plan: Plan) => {
-    pool.reset()
+    pool.reset(true)
     prime(plan)
     nav(plan.tab)
     set(undefined)
@@ -163,7 +105,7 @@ export function ScopePage({
       if (pending) return
       pending = true
       try {
-        const x = await (person ? request(body, c.signal) : pool.get(body))
+        const x = await pool.get(body)
         if (
           person
             ? x.person?.基本信息?.工号 !== scope.employee
@@ -209,6 +151,25 @@ export function ScopePage({
         )}
       </>
     )
+  if (searching)
+    return (
+      <Register
+        back={() => {
+          pool.reset()
+          back()
+        }}
+        pool={pool}
+        detail={(employee, close) => (
+          <ScopePage
+            person
+            traditional={board}
+            initial={{ path: [], tags: [], employee }}
+            origin="花名册"
+            back={close}
+          />
+        )}
+      />
+    )
   return (
     <section className="hr-container" data-hours="" data-wk="">
       <div className="ribbon-tabs">
@@ -216,27 +177,23 @@ export function ScopePage({
           ←　返回{origin ?? '首页'}
         </button>
       </div>
-      {searching ? (
-        <Finder choose={(employee) => select({ ...scope, employee })} />
-      ) : (
-        <div className="wk-wait" role="status">
-          {failed ? (
-            <>
-              <b>暂时无法读取 WeKnora 人力数据</b>
-              <button onClick={refresh}>重新连接</button>
-            </>
-          ) : data ? (
-            '没有同时满足条件的在册人员'
-          ) : (
-            '正在读取画像'
-          )}
-          {(data || failed) && (
-            <button onClick={() => select({ path: [], tags: [] })}>
-              {person ? '重新选择员工' : '清除筛选并返回集团'}
-            </button>
-          )}
-        </div>
-      )}
+      <div className="wk-wait" role="status">
+        {failed ? (
+          <>
+            <b>暂时无法读取 WeKnora 人力数据</b>
+            <button onClick={refresh}>重新连接</button>
+          </>
+        ) : data ? (
+          '没有同时满足条件的在册人员'
+        ) : (
+          '正在读取画像'
+        )}
+        {(data || failed) && (
+          <button onClick={() => select({ path: [], tags: [] })}>
+            {person ? '重新选择员工' : '清除筛选并返回集团'}
+          </button>
+        )}
+      </div>
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import register from './register.css'
 import boards from './boards.css'
 import layout from './layout.css'
 import density from './insights.css'
@@ -59,7 +60,7 @@ export function apply(ctx: Client) {
       '\n' +
       layout +
       '\n' +
-      boards
+      boards + '\n' + register
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')
