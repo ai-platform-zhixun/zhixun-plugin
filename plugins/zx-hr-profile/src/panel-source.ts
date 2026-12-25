@@ -97,7 +97,7 @@ const blocked = /姓名|人员姓名|工号|证件|手机|电话|编号|代码|�
 const label =
   /^(?:\d{4}(?:[-年]\d{1,2}月?)?|\d{1,2}月|\d+[-~至]\d+岁?|[012]?\d:[0-5]\d|在岗|休假|出差|借调|抽调|轮岗|退休|晋升|提拔|转任|入职|参与|负责|牵头|已完成|完成|已采用|已评审|已结项|在办|进行中|年假|初级|中级|高级|掌握|熟悉|了解|熟练|精通|工作能力|工作态度|工作作风|工作业绩|优秀|良好|合格|未登记)$/
 export function panelFacts(c: Chart) {
-  if (personal.test(c.title) || !c.rows.length || c.kind === 'tree') return
+  if (c.title.endsWith(' · 示例') || personal.test(c.title) || !c.rows.length || c.kind === 'tree') return
   const rows = c.rows
     .map((r) => {
       const out: Record<string, string | number> = {}

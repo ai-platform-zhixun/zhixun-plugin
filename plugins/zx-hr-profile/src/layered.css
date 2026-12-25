@@ -294,3 +294,135 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Match GroupBoard's flat panels throughout the analysis canvas. */
+.zx-hr .hr-container[data-wk] .hw-body .ly {
+  & .canvas-reading {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  & .ly-top {
+    margin: 3px 0 14px;
+    gap: 10px;
+  }
+  & .ly-top h2 {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  & .ly-top > span {
+    font-size: 12px;
+  }
+  & .ly-top .vp-ask {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  & .ly-section {
+    margin: 0 0 10px;
+    gap: 9px;
+  }
+  & .ly-section .wk-region {
+    background: none;
+    border: none;
+    padding: 0;
+    gap: 9px;
+    min-width: 0;
+  }
+  & .ly-section .wk-grid {
+    gap: 9px;
+  }
+  & .ly-section .wk-region .wk-tile {
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 7px;
+    min-width: 0;
+    padding: 9px 11px;
+    box-shadow: none;
+  }
+  & .ly-section .wk-region-head {
+    margin: 5px 0 0;
+    font-size: 12px;
+  }
+  & .ly-section .wk-region-head h3 {
+    font-size: 13px;
+  }
+  & .ly-section .vp-panel > header {
+    gap: 5px;
+    min-height: 24px;
+    flex-wrap: wrap;
+  }
+  & .ly-section .vp-panel > header h3 {
+    font-weight: 650;
+    font-size: 13px;
+  }
+  & .ly-section .vp-panel > header .wk-controls {
+    margin-left: auto;
+  }
+  & .ly-section .vp-panel > header > .vp-ask {
+    color: var(--blueText);
+    flex-shrink: 0;
+  }
+  & .ly-section .ly-card .vp-list strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: right;
+    max-width: 68%;
+  }
+  & .ly-section .ly-card .ly-enter {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: 0;
+    color: var(--blueText);
+    font-size: 11px;
+    align-self: flex-end;
+    margin-top: auto;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    background: transparent;
+    border-bottom: 1px solid var(--grid);
+  }
+  & .ly-section .ly-card .vp-list > div:last-child {
+    border: 0;
+  }
+  & .vp-dashboard .ly-section .wk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .vp-dashboard .ly-section .wk-grid > [data-wide='true'] {
+    grid-column: 1/-1;
+  }
+}
+@media (hover: hover) {
+  .zx-hr
+    .hr-container[data-wk]
+    .hw-body
+    .ly
+    .vp-panel:not(:hover):not(:focus-within)
+    > header
+    .wk-controls:not(:has([title='加入联动分析'][aria-pressed='true'])) {
+    opacity: 0;
+  }
+}
+@container (max-width:720px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly .vp-dashboard .ly-section .wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zx-hr .hr-container[data-wk] .hw-body .ly .ly-top > span {
+    display: none;
+  }
+}
+
+.zx-hr .hr-container[data-wk] .hw-body .ly .vp-kpis.px-kpis button,
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section {
+  background: var(--surface);
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section {
+  padding: 10px;
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section span:empty {
+  display: none;
+}

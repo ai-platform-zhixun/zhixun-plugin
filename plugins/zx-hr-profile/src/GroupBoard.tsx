@@ -218,7 +218,6 @@ export function GroupBoard({
           <Composition rows={Object.entries(x.education)} total={x.count} select={() => goto(1)} />,
         )}
       </div>
-      {supplements?.[0]}
       <div className="vp-row vp-third">
         {panel(
           2,
@@ -253,7 +252,7 @@ export function GroupBoard({
           'vp-small',
         )}
       </div>
-      {supplements?.slice(1)}
+      {supplements}
     </div>
   )
 }

@@ -83,6 +83,19 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         assert.equal(await frame.locator('.ly-note').count(), await frame.locator('.ly-section').count())
         assert.doesNotMatch(await frame.innerText(), /NaN|undefined|Infinity|\[object Object\]/)
       }
+      assert.equal(await frame.locator('.ly-top h2').innerText(), '智询分析画布')
+      if (!emp && !i)
+        assert.deepEqual(
+          await frame
+            .locator('.vp-dashboard')
+            .evaluate((el) => [...el.children].slice(0, 3).map((row) => row.className)),
+          ['vp-row vp-first', 'vp-row vp-second', 'vp-row vp-third'],
+        )
+      if (emp && i === 3) assert.match(await frame.locator('[data-example=true]').innerText(), /工作表现评价/)
+      if (!emp && i === 2) {
+        assert.ok((await frame.locator('.vp-panel[data-panel] .vp-composition').count()) >= 2)
+        if (mode === '全面') assert.match(await frame.innerText(), /海外背景/)
+      }
       assert.equal(await desk.locator('.ly-divider').count(), 0)
       assert.equal(await desk.locator('[data-card]:not(.ly [data-card])').count(), 0)
       const ids = await frame.locator('[data-card]').evaluateAll((items) => items.map((el) => el.dataset.card))

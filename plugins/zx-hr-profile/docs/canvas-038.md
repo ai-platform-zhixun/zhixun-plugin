@@ -19,8 +19,8 @@ H089/H090 的原 generate 增加可选 panels。每个引用由维度、详略�
 
 在已有离线依赖和 037 连接器的开发机，Node 24.22.2 下运行 npm.cmd run typecheck、npm.cmd test、npm.cmd run pack:release。设置 HR_SAMPLE、HR_DEPT 为拟真样本及对应部门，用 node scripts/verify-panels.mjs 检查拒绝路径、单图、换图与新旧联合取证。设置 HR_CHECKOUT、HR_ELECTRON 后分别以 HR_LAYOUT=layer-person、layer-org、tree 执行 node scripts/portrait-electron.mjs，核对 22 页、同区卡片、组织树与比较。真实模型验证另用 HR_LIVE=1 和 --live，仅限授权拟真样本。桌面主台账见 portrait-037.zh.md。
 
-## 页面演示优先
+## 按智询分析画布截图补全程序
 
-本轮按最新要求先验页面，暂停合数。基于 4c54674 和 5a28979 的原智询画布与功能栏，scripts/build-demo.mjs 单独生成可直接打开的本机 HTML，入口 scripts/demo-page.jsx，补充字段与角色示例见 scripts/demo-content.js。仅离线演示使用固定拟真样本，按需切换六个入口，示例解读不调用模型。浏览器限制外部连接。海外、家庭、重点任务、晋升条件、评价、成果应用和年假余额等演示项不作为业务结论。专项栏沿用原禁用状态。实际技能、数据权限和生产发布另验。未改 F303、H089 至 H091，Demo 不进入插件包或源码仓的样本目录。
+以用户给出的工作台截图为准，82fe52f 的独立 HTML 不作为交付入口，保留并行调试脚本。交付物为人力画像插件程序。首屏顺序固定为 GroupBoard 的六项指标、年龄柱图与工作日热力图，人员状态与学历构成，异动、退休、轮岗和差旅四张小卡。概览解读和扩展分析在三排之后，画布顶部保留查看解读、精简、全面、领导和人力入口。各维度复用 Visuals 中的 Columns、Composition，原有多序列图使用 BoardViz。图卡的智询按钮、修改、联动、明细和原组织下钻保留。区间顺序使用 intervalOrder。
 
-Node 24.22.2，复用已安装的 esbuild、React、playwright-core 和 Chrome，无新增包。在插件目录使用 node scripts/build-demo.mjs "$demo" "$preview" 从已交付的本机演示页重新生成另一份 HTML，其中 $demo、$preview 为输入和输出的绝对路径。用 node scripts/check-demo.mjs "$preview" 检验 22 页、双角色解读示例、组织切换与无网络请求。在 Windows 本机 Chrome 实测通过，记录在设计目录“验收-统一画布-038”。不要上传演示样本和验收截图。
+profile-additions.ts 为未合数的字段提供带示例字样的展示，按原分组追加，包含工作业绩、态度、作风与能力四项。示例不写入快照，不参与技能、问答和联动。其余已有数据和模型调用沿用固定缓存和原技能。K197 只改变展示，不改变 F303 安装开关及 H089 至 H091 的接口或权限。实际数据合并不在本轮。node --test tests/profile-additions.test.mjs 核对样例隔离与角色。scripts/layered-check.mjs 检查程序内三排布局顺序、原图组件、双角色和新增项。Windows 独立插件、综合包和正式发布分开记录。

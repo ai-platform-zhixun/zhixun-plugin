@@ -1,3 +1,6 @@
+import { intervalOrder } from './display'
+import { additions } from './profile-additions'
+import { Columns, Composition, spectrum } from './Visuals'
 import { CardHeader } from './Tile'
 import { I } from './Charts'
 import { Stats } from './SourceCharts'
@@ -86,7 +89,11 @@ function ChartView({
   item,
   actions,
   detail,
+  headcount,
+  tab,
 }: {
+  tab: number
+  headcount: number
   card: Chart
   goto: (i: number) => void
   item: Panel
@@ -102,16 +109,25 @@ function ChartView({
   const [label, ...series] = card.cols
   const [selected, pick] = useState<number>()
   const [order, sort] = useState(card.cols.includes('月工时') ? '日均' : '')
-  const ranked = order
-    ? [...card.rows].sort((a, b) => Number(b[order] ?? -Infinity) - Number(a[order] ?? -Infinity))
-    : card.rows
+  const ranked = /年龄分布|公司工龄|现部门任职年限|中层登记年龄段/.test(card.title)
+    ? [...card.rows].sort((a, b) => intervalOrder(String(a[label])) - intervalOrder(String(b[label])))
+    : order
+      ? [...card.rows].sort((a, b) => Number(b[order] ?? -Infinity) - Number(a[order] ?? -Infinity))
+      : card.rows
   const table = kind === 'table'
   const content = ranked.slice(0, kind === 'bar' ? 12 : card.rows.length)
+  const counts: [string, number][] =
+    series.length === 1 && series[0] === '人数' && content.every((r) => typeof r.人数 === 'number' && r.人数 >= 0)
+      ? content.map((r) => [show(r[label]), Number(r.人数)])
+      : []
+  const composition =
+    counts.length > 0 && counts.length <= 6 && /党群结构|性别分布|学历构成|民族|当日人员状态/.test(card.title)
   const row = selected == null ? undefined : content[selected]
   return (
     <section
-      className={'wk-tile ly-card ly-' + kind}
+      className={'vp-panel wk-tile ly-card ly-' + kind}
       data-panel={item.ref}
+      data-example={card.title.endsWith(' · 示例') || undefined}
       data-mode={m}
       data-wide={table && card.cols.length > 4}
     >
@@ -127,11 +143,6 @@ function ChartView({
         onSelect={() => actions.run([item])}
         modify={(text) => actions.run([item], text)}
       />
-      {card.jump && (
-        <button className="es-link" onClick={() => goto(card.jump!)}>
-          进入对应维度 ›
-        </button>
-      )}
       {card.cols.includes('月工时') && (
         <div className="ly-key">
           {['月工时', '日均', '人数'].map((v) => (
@@ -167,14 +178,19 @@ function ChartView({
           ))}
         </ol>
       ) : kind === 'facts' || kind === 'bridge' ? (
-        <dl>
+        <div className="vp-list">
           {content.map((r, i) => (
             <div key={i}>
-              <dt>{show(r[label])}</dt>
-              <dd>{show(r[series[0]])}</dd>
+              <i style={{ background: spectrum[i % spectrum.length] }} />
+              <span>{show(r[label])}</span>
+              <strong>{show(r[series[0]])}</strong>
             </div>
           ))}
-        </dl>
+        </div>
+      ) : composition && (kind === 'ring' || kind === 'bar') ? (
+        <Composition rows={counts} total={headcount} select={(i) => pick(i === selected ? undefined : i)} />
+      ) : kind === 'bar' && counts.length > 0 && counts.length <= 7 ? (
+        <Columns rows={counts} select={(i) => pick(i === selected ? undefined : i)} />
       ) : (
         <>
           <Viz
@@ -196,8 +212,13 @@ function ChartView({
               ))}
             </div>
           )}
-          {row && <small>{card.cols.map((k) => k + ' ' + show(row[k])).join('　')}</small>}
         </>
+      )}
+      {row && !table && <small>{card.cols.map((k) => k + ' ' + show(row[k])).join('　')}</small>}
+      {card.jump && card.jump !== tab && (
+        <button className="ly-enter" onClick={() => goto(card.jump!)}>
+          查看维度 <I k="right" s={13} />
+        </button>
       )}
     </section>
   )
@@ -310,11 +331,7 @@ function Reading({
   return (
     <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap"><span className="ly-ai">AI</span></div>
-      {result ? (
-        <ReadingBody result={result} />
-      ) : (
-        <BriefBody result={briefing} />
-      )}
+      {result ? <ReadingBody result={result} /> : <BriefBody result={briefing} />}
       <div className="ly-actions">
         <button disabled={status === '正在解读'} onClick={() => void generate()}>
           {result ? '重新解读' : '智询专业解读'}
@@ -475,7 +492,7 @@ export function Layered({
   const homeCharts = emp ? ['专业资格'] : ['年龄分布', '当日人员状态', '学历构成', '未来三年预计退休']
   const cardsForSection = page.sections.map((g, i) => {
     const group = zones.filter((z) => position(kind, tab, z.ids[0], ready) === i)
-    const cards = g.cards.flatMap((c, j) => {
+    const cards = [...g.cards, ...additions(g.name, ready, hr)].flatMap((c, j) => {
       const ref = [tab, Number(ready), i, j].join('.')
       const item = { ref, title: c.title }
       if (c.kind === 'tree') return tree ? [{ c, item }] : []
@@ -497,7 +514,14 @@ export function Layered({
           {tree}
         </div>
       ) : (
-        <ChartView key={item.ref} card={c} {...{ item, actions, goto }} detail={more} />
+        <ChartView
+          tab={tab}
+          headcount={x.count}
+          key={item.ref}
+          card={c}
+          {...{ item, actions, goto }}
+          detail={more}
+        />
       ),
     )
     const note = (
@@ -559,11 +583,27 @@ export function Layered({
       </div>
     )
   })
+  const reading = (
+    <div key="professional-reading" className="canvas-reading">
+      <Reading
+        key={readingKey(id, selected?.provider, selected?.model)}
+        {...{ page, id, x, scope: base as Scope, tab, session, refresh }}
+      />
+    </div>
+  )
   return (
     <div className="ly" data-dimension={title} data-mode={full ? '全面' : '精简'}>
       <div className="ly-top">
-        <h2>{title}</h2>
-        <span>固定快照 · {x.date}</span>
+        <h2>智询分析画布</h2>
+        <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
+        <button
+          className="vp-ask"
+          onClick={(e) =>
+            e.currentTarget.closest('.ly')?.querySelector('.canvas-reading')?.scrollIntoView({ block: 'start' })
+          }
+        >
+          <I k="spark" s={16} /> 查看解读
+        </button>
         <div className="ly-switch">
           {['精简', '全面'].map((s, i) => (
             <button
@@ -599,10 +639,7 @@ export function Layered({
         </div>
       </div>
       {!overview && <Stats items={Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
-      <Reading
-        key={readingKey(id, selected?.provider, selected?.model)}
-        {...{ page, id, x, scope: base as Scope, tab, session, refresh }}
-      />
+      {!overview && reading}
       {full &&
         !payload?.facts &&
         (payload?.failed ? (
@@ -622,7 +659,7 @@ export function Layered({
         ) : (
           <p role="status">正在读取全面明细</p>
         ))}
-      {overview ? overview(sections) : sections}
+      {overview ? overview([reading, ...sections]) : sections}
     </div>
   )
 }
