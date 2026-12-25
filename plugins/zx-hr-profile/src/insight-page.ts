@@ -1,13 +1,25 @@
 import type { Data } from './analysis'
 import type { Row } from './layered-cache'
+import { readNamedWorkload, readPeerWorkload, utilization } from './insight-workload.ts'
 
-const organization = ['全景', '近期变化', '组织结构', '工作投入', '接续与备份', '能力培养', '编制与缺口', '重点工作']
+const organization = [
+  '全景',
+  '近期变化',
+  '组织结构',
+  '工作投入',
+  '出差与调配',
+  '接续与备份',
+  '能力培养',
+  '编制与缺口',
+  '重点工作',
+]
 const employee = ['全景', '近期变化', '工作投入', '考核与 360', '岗位经历', '重点工作', '能力培养']
 export const insightTopics = (person: boolean) => (person ? employee : organization)
 export const insightQuestions: Record<string, string> = {
   近期变化: '最近有什么变化？',
   组织结构: '组织结构是怎样的？',
   工作投入: '工时为什么变化？',
+  出差与调配: '哪些部门出差更频繁？',
   接续与备份: '轮岗与退休有重合吗？',
   能力培养: '培训与项目实践如何衔接？',
   编制与缺口: '还缺多少人？',
@@ -67,7 +79,19 @@ function hours(x: Data) {
         num(a.工作日) &&
         a.工作日 > 0,
     )
-    .map((a) => ({ date: String(a.月份), h: Number(a.工时), d: Number(a.工作日), project: a.项目 }))
+    .map((a) => ({
+      date: String(a.月份),
+      h: Number(a.工时),
+      d: Number(a.工作日),
+      project: a.项目,
+      learning: a.学习,
+      travelHours: a.差旅,
+      trips: a.出差次数,
+      people: a.人数,
+      trained: a.培训人数,
+      projectPeople: a.项目人数,
+      both: a.同月培训项目人数,
+    }))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-6)
   const b = months.at(-1)
@@ -477,7 +501,11 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     ) {
       const workdayShare = fmt((100 * (h.b.d - h.a.d) * (h.a.h / h.a.d)) / (h.b.h - h.a.h))
       r.lines = [
-        '截至 12 月 19 日，集团在册 1,532 人，在岗 ' + fmt(present) + ' 人。24 个空编中，本部与飞创合计占 14 个。',
+        '截至 12 月 19 日，集团在册 1,532 人，在岗 ' +
+          fmt(present) +
+          ' 人，在岗率 ' +
+          rate(present, x.count) +
+          '。24 个空编中，本部与飞创合计占 14 个。',
         '未来三年预计退休的 29 人中，15 人集中在物业管理公司。到 2027 年底计划轮岗 135 人，4 人同时列入两份名单，仍有 1 人需确认交接。',
         '11 月总工时环比增加 22.27%，日均只增加约 10 分钟。以上月日均工时估算，约 ' +
           workdayShare +
@@ -556,10 +584,12 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   } else {
     employeeReport(x, p, r, topic, full, h)
   }
-  if (h?.a && (general || work)) {
+  if (!p && h && (general || work || topic === '出差与调配')) addOrganizationReading(x, r, h, topic, full)
+  if (h?.a && (general || work) && !r.changes.some((item) => item.basis === h.daily || item.basis === h.sum)) {
     r.changes.push(finding(h.daily, p ? '与本人前一个可比月对照' : '近两期工作投入变化', h.text))
   }
   if (p && general) {
+    if (h) addEmployeeReading(x, r, h, topic)
     const history = (x.facts?.annual ?? [])
       .filter((row) => /^\d{4}$/.test(String(row.年度)) && row.等级)
       .sort((a, b) => Number(a.年度) - Number(b.年度))
@@ -585,9 +615,434 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       )
     }
   }
+  r.lines = r.lines.slice(0, 5)
+  r.pros = r.pros.slice(0, 4)
+  r.changes = r.changes.slice(0, 4)
+  r.watch = r.watch.slice(0, 4)
   if (!r.lines.length && !r.notice) r.notice = '当前范围暂无足够的可核对记录。'
   if (!r.charts.length) r.charts = r.cards.filter((c) => c.series).slice(0, 3)
   return r
+}
+
+const unitNames: Record<string, string> = {
+  大连期货大厦商务运营管理有限公司: '商务运营公司',
+  大连飞创信息技术有限公司: '飞创公司',
+  北京大商所期货与期权研究中心有限公司: '研究中心',
+  大商所飞泰测试技术有限公司: '飞泰公司',
+  大连商品交易所行政服务有限责任公司: '行政服务公司本级',
+  大连期货大厦物业管理有限公司: '物业管理公司',
+}
+const unitName = (name: string) => unitNames[name] ?? name
+const pct = (ratio: number) => fmt(ratio, 1) + '%'
+const signed = (amount: number, digit = 1) => (amount >= 0 ? '增加 ' : '减少 ') + fmt(Math.abs(amount), digit)
+
+function addOrganizationReading(
+  x: Data,
+  r: Insight,
+  h: NonNullable<ReturnType<typeof hours>>,
+  topic: string,
+  full: boolean,
+) {
+  const overview = topic === '全景'
+  const travelTopic = topic === '出差与调配'
+  const group = x.path.length === 0
+  const department = x.path.length === 2
+  const month = Number(h.b.date.slice(5)) + ' 月'
+  const ref = utilization(h.b.h, h.b.d)
+  const scopeLabel = group ? '集团' : department ? '本部门' : '本单位'
+  const summary: string[] = []
+
+  if (
+    h.a &&
+    num(h.a.project) &&
+    num(h.b.project) &&
+    num(h.a.learning) &&
+    num(h.b.learning) &&
+    num(h.a.travelHours) &&
+    num(h.b.travelHours)
+  ) {
+    const previousOther = h.a.h - h.a.project - h.a.learning - h.a.travelHours
+    const currentOther = h.b.h - h.b.project - h.b.learning - h.b.travelHours
+    const increase = h.b.h - h.a.h
+    if (!travelTopic && increase > 0 && previousOther >= 0 && currentOther >= previousOther) {
+      const ratio = ((currentOther - previousOther) * 100) / increase
+      const breakdown = {
+        ...h.sum,
+        details: [
+          ...h.sum.details,
+          h.a.date +
+            ' 项目 ' +
+            fmt(h.a.project, 2) +
+            '、学习 ' +
+            fmt(h.a.learning, 2) +
+            '、差旅 ' +
+            fmt(h.a.travelHours, 2) +
+            ' 小时。',
+          h.b.date +
+            ' 项目 ' +
+            fmt(h.b.project, 2) +
+            '、学习 ' +
+            fmt(h.b.learning, 2) +
+            '、差旅 ' +
+            fmt(h.b.travelHours, 2) +
+            ' 小时。',
+          '其余工时按有效工时减去项目、学习与差旅计算。两个月均使用当前在册归属。',
+        ],
+      }
+      const desc =
+        ratio >= 50 && ratio <= 100
+          ? '总工时增量约有 ' +
+            fmt(ratio) +
+            '% 落在项目、学习和差旅以外。先核对这部分对应的任务，再判断是否该调配人员。'
+          : '项目工时' +
+            signed(h.b.project - h.a.project) +
+            '小时，差旅工时' +
+            signed(h.b.travelHours - h.a.travelHours) +
+            '小时。可结合实际任务核对投入去向。'
+      r.changes.unshift(finding(breakdown, '工时增量投向哪里', desc))
+    }
+  }
+
+  if (
+    overview &&
+    num(h.b.trained) &&
+    num(h.b.projectPeople) &&
+    num(h.b.both) &&
+    h.b.both > 0 &&
+    h.b.both <= Math.min(h.b.trained, h.b.projectPeople)
+  ) {
+    const evidence = card(
+      '同月培训和项目',
+      fmt(h.b.both),
+      '人',
+      h.b.date,
+      [
+        month + '参加培训 ' + fmt(h.b.trained) + ' 人，参与项目 ' + fmt(h.b.projectPeople) + ' 人。',
+        '两类记录同时存在 ' + fmt(h.b.both) + ' 人。按同月员工去重统计。',
+      ],
+      3,
+    )
+    r.pros = [
+      finding(
+        evidence,
+        '培训和项目有可复核的交集',
+        month +
+          '有 ' +
+          fmt(h.b.trained) +
+          ' 人培训、' +
+          fmt(h.b.projectPeople) +
+          ' 人参与项目，' +
+          fmt(h.b.both) +
+          ' 人两项都有记录。可抽查课程与实际任务是否匹配。',
+      ),
+      ...r.pros.filter((f) => !/培训|项目实践/.test(f.title)),
+    ]
+  }
+
+  if (travelTopic && num(h.b.trips)) {
+    const previous = h.a && num(h.a.trips) ? h.a.trips : undefined
+    const detail =
+      month +
+      '登记出差 ' +
+      fmt(h.b.trips) +
+      ' 次' +
+      (previous === undefined ? '。' : '，上期 ' + fmt(previous) + ' 次。')
+    const basis = card(
+      '月度出差次数',
+      fmt(h.b.trips),
+      '次',
+      h.b.date,
+      [detail, '出差次数可包含同一员工的多次记录。当前月为最近可比完整月。'],
+      4,
+    )
+    r.lines.push(detail)
+    show(r, [basis, h.ratio])
+    r.changes.push(finding(basis, '与上期的出差对照', detail))
+  }
+
+  if (!full) return
+  if (department && !travelTopic) {
+    const named = readNamedWorkload(x, h.b.date, ref)
+    if (named.length) {
+      const labels = named.map((row) => row.name + ' ' + pct(row.ratio)).join('、')
+      const evidence = card(
+        '本部门高于基准的人员',
+        String(named.length),
+        '人',
+        h.b.date,
+        [
+          '本部门 ' + named[0].count + ' 人有有效工时，折算饱和度 ' + h.ratio.value + '。',
+          ...named.map(
+            (row) =>
+              row.name +
+              ' · ' +
+              fmt(row.hours, 2) +
+              ' 小时 / ' +
+              fmt(row.days) +
+              ' 工作日 · ' +
+              pct(row.ratio) +
+              (row.previous === undefined ? '' : ' · 上月 ' + pct(row.previous)),
+          ),
+          '个人当月有至少 10 个有效工作日，折算饱和度较本部门高至少 8 个百分点。最多展示三人，折算基准为 7 小时。',
+        ],
+        4,
+      )
+      const statement =
+        month +
+        labels +
+        '，本部门为 ' +
+        h.ratio.value +
+        '。' +
+        (named.length === 1
+          ? '两者相差 ' + fmt(named[0].ratio - ref, 1) + ' 个百分点。'
+          : '这些人员均较本部门高至少 8 个百分点。')
+      r.watch.unshift(
+        finding(
+          evidence,
+          '优先核对' + named.map((row) => row.name).join('、') + '的工作安排',
+          statement + '建议结合任务、排班和备份核对这些人员的持续投入。',
+        ),
+      )
+      if (overview || topic === '工作投入') r.lines.splice(1, 0, statement + '建议核对排班及备份安排。')
+    }
+  }
+
+  if (!department) {
+    const signals = readPeerWorkload(x, h.b.date, ref)
+    const departmentName = (row: { unit: string; department: string }) =>
+      (group && row.unit !== '集团本部' ? unitName(row.unit) + ' · ' : '') + row.department
+    if (!travelTopic && signals.byUnit.length && signals.unitLow) {
+      const high = signals.byUnit[0]
+      const low = signals.unitLow
+      const span = Number(high.ratio.toFixed(1)) - Number(low.ratio.toFixed(1))
+      const display = signals.byUnit.map((row) => unitName(row.unit) + ' ' + pct(row.ratio)).join('、')
+      const desc =
+        month +
+        '集团整体 ' +
+        pct(ref) +
+        '，' +
+        display +
+        '靠前。' +
+        '各单位最高与最低相差 ' +
+        fmt(span, 1) +
+        ' 个百分点' +
+        (span < 5 ? '，整体差距较小。' : '，建议按业务量和排班核对差距。')
+      const basis = card(
+        '各单位工时饱和度',
+        pct(ref),
+        '',
+        h.b.date,
+        [
+          desc,
+          ...[...signals.byUnit, low].map(
+            (row) =>
+              row.unit +
+              ' · ' +
+              row.workCount +
+              ' 人 · ' +
+              fmt(row.hours, 2) +
+              ' 小时 / ' +
+              fmt(row.workDays) +
+              ' 工作日 · ' +
+              pct(row.ratio),
+          ),
+          '同月有效工时 ÷（累计有效工作日 × 7 小时）。覆盖不足的单位不参与对比。',
+        ],
+        4,
+      )
+      r.changes.unshift(finding(basis, '单位之间的饱和度差异', desc))
+      summary.push(desc)
+    }
+    if (!travelTopic && signals.byDepartment.length) {
+      const top = signals.byDepartment
+      const named = top.map((row) => departmentName(row) + ' ' + pct(row.ratio)).join('、')
+      const basis = card(
+        '同月部门饱和度',
+        pct(top[0].ratio),
+        '',
+        h.b.date,
+        [
+          month + '当前参照范围 ' + pct(ref) + '。',
+          ...top.map(
+            (row) =>
+              row.unit +
+              ' · ' +
+              row.department +
+              ' · ' +
+              row.workCount +
+              ' 人 · ' +
+              fmt(row.hours, 2) +
+              ' 小时 / ' +
+              fmt(row.workDays) +
+              ' 工作日 · ' +
+              pct(row.ratio),
+          ),
+          '部门有效人数至少 10 人，至少覆盖月记录人数的八成。',
+        ],
+        4,
+      )
+      const gap = top[0].ratio - ref
+      const desc =
+        named +
+        '靠前，最高较' +
+        (group ? '集团' : '本单位') +
+        '高 ' +
+        fmt(gap, 1) +
+        ' 个百分点。可先看部门内投入分布，再核对任务与排班。'
+      r.watch.splice(r.watch[0]?.title.includes('交接') ? 1 : 0, 0, finding(basis, '工时饱和度较高的部门', desc))
+      if (!group) summary.push(desc)
+      else if (topic === '工作投入') summary.push(desc)
+    }
+    if (signals.frequent.length) {
+      const rateLabel = (row: (typeof signals.frequent)[number]) =>
+        departmentName(row) + ' ' + fmt(row.trips) + ' 次（每百人 ' + fmt(row.rate, 1) + ' 次）'
+      const volume = signals.tripVolume[0]
+      const absolute = volume
+        ? departmentName(volume) + '出差 ' + fmt(volume.trips) + ' 次，在可比部门里次数最多。'
+        : ''
+      const frequency = signals.frequent.map(rateLabel).join('、')
+      const change =
+        h.a && num(h.a.trips) && num(h.b.trips)
+          ? month +
+            scopeLabel +
+            '出差 ' +
+            fmt(h.b.trips) +
+            ' 次，' +
+            Number(h.a.date.slice(5)) +
+            ' 月 ' +
+            fmt(h.a.trips) +
+            ' 次。'
+          : ''
+      const detail = (change || month) + absolute + '按每百人次数看，' + frequency + '更频繁。'
+      const basis = card(
+        '部门出差频次',
+        fmt(signals.frequent[0].rate, 1),
+        '次 / 百人',
+        h.b.date,
+        [
+          detail,
+          ...(signals.travelRate === undefined ? [] : ['当前范围每百人 ' + fmt(signals.travelRate, 1) + ' 次。']),
+          ...signals.frequent.map(
+            (row) =>
+              row.unit +
+              ' · ' +
+              row.department +
+              ' · ' +
+              row.travelCount +
+              ' 名有出差字段人员，登记 ' +
+              row.trips +
+              ' 次。',
+          ),
+          '每百人次数 = 登记出差次数 ÷ 有出差字段人数 × 100。展示字段覆盖至少八成、有至少 10 人资料的部门。',
+        ],
+        4,
+      )
+      const follow = detail + '建议确认集中出差期间的岗位备份与现场覆盖。'
+      r.watch.splice(Math.min(2, r.watch.length), 0, finding(basis, '核对频繁出差部门的在岗覆盖', follow))
+      if (travelTopic) {
+        show(r, [basis, ...r.cards])
+        r.lines.push(follow)
+      } else summary.push(detail)
+    }
+  }
+  if (department && num(h.b.trips) && h.a && num(h.a.trips) && h.b.trips !== h.a.trips) {
+    const text =
+      month + '出差 ' + fmt(h.b.trips) + ' 次，上期 ' + fmt(h.a.trips) + ' 次。建议对照出差和轮值日期核查岗位覆盖。'
+    const basis = card(
+      '部门出差变化',
+      fmt(h.b.trips),
+      '次',
+      h.b.date,
+      [text, '以最近两个完整月的登记次数比较，同一员工可有多次出差。'],
+      4,
+    )
+    r.changes.push(finding(basis, '出差次数变化', text))
+    if (overview || travelTopic) summary.push(text)
+  }
+  if (group && overview) r.watch = r.watch.filter((f) => f.title !== '工时上涨主要来自累计工作日增加')
+  if (!department && overview && summary.length) {
+    const context = r.lines.slice(0, 2)
+    const work = r.lines.find((line) => line.includes('总工时')) ?? h.text
+    r.lines = [...context, work, ...summary]
+  } else if (summary.length) {
+    r.lines = [...r.lines.slice(0, 5 - Math.min(summary.length, 3)), ...summary.slice(0, 3)]
+  }
+}
+
+function addEmployeeReading(x: Data, r: Insight, h: NonNullable<ReturnType<typeof hours>>, topic: string) {
+  if (!h.a || !num(h.a.project) || !num(h.b.project) || h.a.project > h.a.h || h.b.project > h.b.h) return
+  const current = x.facts?.projects?.find((p) => p.进度 === '进行中' && p.项目 && p.分工)
+  const gain = h.b.h - h.a.h
+  const projectGain = h.b.project - h.a.project
+  const dailyGain = Math.round((h.b.h / h.b.d - h.a.h / h.a.d) * 60)
+  const reference = h.daily
+  const month = Number(h.b.date.slice(5)) + ' 月'
+  const priorMonth = Number(h.a.date.slice(5)) + ' 月'
+  const project = '项目投入从 ' + fmt(h.a.project, 1) + ' 增至 ' + fmt(h.b.project, 1) + ' 小时。'
+  const movement =
+    month +
+    '比' +
+    priorMonth +
+    '有效工时' +
+    signed(gain) +
+    '小时，累计工作日从 ' +
+    h.a.d +
+    ' 变为 ' +
+    h.b.d +
+    '，日均' +
+    signed(dailyGain, 0) +
+    '分钟。'
+  const monthly = {
+    ...reference,
+    details: [
+      ...reference.details,
+      priorMonth + '项目工时 ' + fmt(h.a.project, 1) + ' 小时。',
+      month + '项目工时 ' + fmt(h.b.project, 1) + ' 小时。',
+    ],
+  }
+  let text = movement
+  if (projectGain > 0 && gain > 0 && projectGain <= gain && projectGain >= gain * 0.5) {
+    text += '其中项目多 ' + fmt(projectGain, 1) + ' 小时，占新增工时约 ' + fmt((100 * projectGain) / gain) + '%。'
+  } else if (gain > 0 && projectGain >= 0 && Math.abs(dailyGain) <= 15 && h.b.d > h.a.d) {
+    text += '日均变化较小，优先按累计工作日和非项目任务解释总量变化。'
+  } else {
+    text += '项目工时' + signed(projectGain) + '小时，项目之外的工作可结合任务记录再核对。'
+  }
+  r.changes = [finding(monthly, '本期投入变化和来源', text), ...r.changes.filter((item) => item.basis !== h.daily)]
+  if (topic === '全景') {
+    const old = r.lines.findIndex((line) => line === h.text)
+    if (old >= 0) r.lines[old] = text
+    else if (!r.lines.some((line) => line.includes(text))) r.lines.push(text)
+  }
+  if (!current) return
+  const role = String(current.分工)
+  const task = '《' + String(current.项目) + '》'
+  const action = /协调/.test(role)
+    ? '对齐下一里程碑的交付人、日期和待协调事项。'
+    : /复核/.test(role)
+      ? '留存复核意见、异常处理和待关闭事项，便于交接。'
+      : '记录分析口径、数据例外和结论复核节点，便于后续复用。'
+  const anchor = card(
+    '本人在研项目',
+    '进行中',
+    '',
+    role,
+    [
+      task + ' · 本人分工 ' + role + ' · 进行中。',
+      month + '全部项目工时 ' + fmt(h.b.project, 1) + ' 小时。工时为本人月度项目合计。',
+    ],
+    4,
+  )
+  const projectSentence = '目前在' + task + '担任' + role + '。' + action
+  if (topic === '全景') {
+    r.lines.push('目前在' + task + '担任' + role + '，项目正在进行。')
+    r.watch.unshift(finding(anchor, '跟进在研项目的本人分工', projectSentence))
+    if (projectGain > 0) {
+      r.pros.unshift(
+        finding(anchor, '在研工作有明确分工', project + '本人的登记分工为' + role + '，适合按里程碑核对实际交付。'),
+      )
+    }
+  }
 }
 
 function employeeReport(

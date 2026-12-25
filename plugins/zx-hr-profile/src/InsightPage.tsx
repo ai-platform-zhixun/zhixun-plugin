@@ -234,6 +234,7 @@ const patterns: [RegExp, string][] = [
   [/组织架构|组织结构|工作组|部门构成/, '组织结构'],
   [/编制|缺员|缺编|缺多少|缺人/, '编制与缺口'],
   [/轮岗|退休|备份|接续|交接/, '接续与备份'],
+  [/出差|差旅|派驻/, '出差与调配'],
   [/工时|投入|饱和|加班|同岗|工作时间/, '工作投入'],
   [/360|考核|绩效/, '考核与 360'],
   [/经历|转岗|任职/, '岗位经历'],
@@ -261,9 +262,14 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
   const suggested = person
     ? ['近期变化', '工作投入', '考核与 360', '重点工作', '岗位经历', '能力培养']
-    : ['工作投入', '近期变化', '组织结构', '接续与备份', '编制与缺口', '重点工作', '能力培养']
-  const questionFor = (t: string) =>
-    t === '工作投入' && !person && x.path.length === 2 ? '部门饱和度怎么变化？' : insightQuestions[t]
+    : ['工作投入', '出差与调配', '近期变化', '组织结构', '接续与备份', '编制与缺口', '重点工作', '能力培养']
+  const questionFor = (t: string) => {
+    if (!person && x.path.length === 2) {
+      if (t === '工作投入') return '部门饱和度怎么变化？'
+      if (t === '出差与调配') return '本部门出差有什么变化？'
+    }
+    return insightQuestions[t]
+  }
   const showStructure = !person && (topic === '全景' || topic === '组织结构')
   const charts = showStructure ? r.charts.filter((chart) => !/分布|部门结构/.test(chart.title)).slice(0, 2) : r.charts
   const asked = stack.length ? past.filter((t) => !t.stopped && t.topic === topic).at(-1) : undefined
