@@ -1,3 +1,5 @@
+import { ConversationHost, type HostConversation } from './PortraitConversation'
+import chat from './chat.css'
 import layered from './layered.css'
 import network from './network.css'
 import register from './register.css'
@@ -23,7 +25,7 @@ interface Client {
     inject: (slot: string, setup: () => Dispose) => Dispose
     register: (
       options: { name: string; id?: string; key?: string; order?: number; label?: string },
-      view: ComponentType,
+      view: ComponentType<{ renderFactorySlot?: HostConversation }>,
     ) => Dispose
   }
   layout: { selectPanel: (key: string | null) => void }
@@ -64,15 +66,17 @@ export function apply(ctx: Client) {
       '\n' +
       layout +
       '\n' +
-      boards + '\n' + register + '\n' + network + '\n' + layered
+      boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')
   ctx.effect(() => {
     const entry = new OverviewEntry(request)
     const stop = ctx.slots.inject('main', () =>
-      ctx.slots.register({ name: 'main', key: name }, () => (
-        <Workbench entry={entry} exit={() => ctx.layout.selectPanel(null)} />
+      ctx.slots.register({ name: 'main', key: name }, ({ renderFactorySlot }) => (
+        <ConversationHost.Provider value={renderFactorySlot}>
+          <Workbench entry={entry} exit={() => ctx.layout.selectPanel(null)} />
+        </ConversationHost.Provider>
       )),
     )
     // This connector is limited to the Windows desktop simulation. Do not wake it on Web.
