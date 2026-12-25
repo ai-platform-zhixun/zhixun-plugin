@@ -521,3 +521,25 @@ test('如实保留数字，普通核对动作转为建议式，不重复添加�
     assert.equal(result.advice, expected)
   }
 })
+
+test('layered readers use the actual skill and separate evidence, decision and follow-up', async () => {
+  const revision = 'a'.repeat(32)
+  const snapshot = async () => ({ ...(await query()), revision })
+  for (const audience of ['leader-brief','hr-full']) {
+    const request = {...task, question:'生成人员配置画像', revision, audience}
+    const calls = []
+    const reply = {...answer, analysis:'在岗 8 人。\n如果轮班集中，可能影响交接。',advice:'建议下次排班前请主管核对交接表，看有无班次无人接替。'}
+    const result = await generate(host(calls,[answer, reply]),request,new AbortController().signal,snapshot)
+    assert.equal(calls.length,2)
+    assert.deepEqual(result.skills,['hr-staffing'])
+    assert.equal(result.analysis,reply.analysis)
+    for(const {system} of calls) {
+      assert.match(system,/name: hr-staffing/)
+      assert.match(system,audience==='hr-full'?/人力视角.*交接清单/:/领导视角.*交接顺序/)
+      assert.ok(!system.includes(audience==='hr-full'?'领导视角｜':'人力视角｜'))
+      assert.match(system,audience==='hr-full'?/全面解读/:/精简解读/)
+    }
+    await assert.rejects(generate(host([],[]),{...request,revision:'b'.repeat(32)},new AbortController().signal,snapshot),/scope/)
+    await assert.rejects(generate(host([],[]),{...request,question:'生成组织画像'},new AbortController().signal,snapshot),/scope/)
+  }
+})

@@ -28,6 +28,11 @@ export const guideIds = Object.freeze(Object.keys(labels))
 export function methodLabel(id: string) {
   return typeof id === 'string' && Object.hasOwn(labels, id) ? labels[id] : undefined
 }
+export function pageSkills(kind: Kind, tab: number): string[] {
+  if (tab === 0) return [kind === 'person' ? 'hr-employee' : 'hr-organization', 'hr-workload']
+  const id = methods[kind][tab - 1]
+  return id ? [id] : []
+}
 export function methodsFor(kind: Kind, keys: Key[]) {
   const result = new Set<string>()
   for (const key of keys) {
