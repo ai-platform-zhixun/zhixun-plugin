@@ -20,6 +20,8 @@ GitHub `main` 提供源代码、本说明和本次 1,532 人拟真快照。克�
 
 智询洞察读取当前快照并在本机计算。数据更新后重新打开应用，查看新快照中的统计结果。
 
+用 Excel 查看原始表时，可从仓库下载对应 CSV。工作台使用 `hr-profile.duckdb` 读取画像数据。[CSV 表索引和导入说明](https://github.com/ai-platform-zhixun/zhixun-plugin/tree/main/plugins/zx-hr-profile/data/csv)
+
 ## 更新数据与排查
 
 1. 退出离线版，并将当前 `<安装目录>\resources\zhixun-hr-profile\data\hr-profile.duckdb` 备份到授权位置。
