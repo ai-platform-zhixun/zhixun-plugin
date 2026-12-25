@@ -228,10 +228,13 @@ export function Identity({
           ['工号', b.工号],
           ['单位', b.单位],
           ['部门', b.部门],
+          ['性别', x.facts?.profile?.[0]?.性别],
+          ['政治面貌', x.facts?.profile?.[0]?.党群],
           ['职级', b.职级],
           ['学历', b.最高学历],
           ['专业', b.专业],
           ['司龄', duration('司龄整月')],
+          ['现部门', typeof x.facts?.position?.[0]?.现部门月数 === 'number' ? x.facts.position[0].现部门月数 + ' 个月' : '—'],
           ['现岗', duration('现岗整月')],
         ].map(([k, v]) => (
           <div key={String(k)}>

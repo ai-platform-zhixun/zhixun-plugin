@@ -42,7 +42,15 @@ function Tabs({ items, value, choose }: { items: string[]; value: string; choose
     </div>
   )
 }
-function List({ items, limit = 4, empty = '暂无登记记录' }: { items: ReactNode[]; limit?: number; empty?: string }) {
+function List({
+  items,
+  limit = 4,
+  empty = '暂无登记记录',
+}: {
+  items: ReactNode[]
+  limit?: number
+  empty?: string
+}) {
   const [open, set] = useState(false)
   return items.length ? (
     <>
@@ -84,7 +92,7 @@ export function EmployeeOverview({
   busy,
   supplements,
 }: {
-  supplements?:ReactNode[]
+  supplements?: ReactNode[]
   x: Data
   goto: (n: number) => void
   generate: (q: string, keys: Key[]) => void
@@ -196,14 +204,13 @@ export function EmployeeOverview({
             </div>
           )}
         </Block>
+        {supplements?.[0]}
         <Block title="成长轨迹" icon="trend" action={ai('AI 轨迹洞察', ['history', 'changes', 'service'])}>
           <Tabs items={Object.keys(history)} value={stage} choose={setStage} />
           <div className="es-timeline">
             <List items={history[stage]} key={stage} limit={4} />
           </div>
         </Block>
-        {supplements?.[0]}
-        {supplements?.[1]}
         <Block title="历年考核" icon="calendar" action={detail(4, '成就明细')}>
           {grades.length ? (
             <>
@@ -225,6 +232,7 @@ export function EmployeeOverview({
             <div className="es-empty">暂无年度考核登记</div>
           )}
         </Block>
+        {supplements?.[1]}
         {supplements?.[2]}
         <Block wide title="代表性工作" icon="stack" action={ai('AI 面谈建议', ['results', 'experience', 'cert'])}>
           <List items={tasks} empty="暂无任务登记" />
@@ -262,7 +270,6 @@ export function EmployeeOverview({
             empty={'暂无' + award + '记录'}
           />
         </Block>
-        {supplements?.[3]}
         <Block title="专业资格与技能" icon="degree" action={detail(3, '能力明细')}>
           <List
             items={[
@@ -300,6 +307,7 @@ export function EmployeeOverview({
             />
           </Block>
         )}
+        {supplements?.[3]}
         {supplements?.[4]}
         <Block title="工作节奏" icon="clock" action={detail(5, '投入明细')}>
           <div className="es-metrics">

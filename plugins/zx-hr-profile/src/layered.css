@@ -362,12 +362,6 @@
     color: var(--blueText);
     flex-shrink: 0;
   }
-  & .ly-section .ly-card .vp-list strong {
-    overflow-wrap: anywhere;
-    white-space: normal;
-    text-align: right;
-    max-width: 68%;
-  }
   & .ly-section .ly-card .ly-enter {
     display: flex;
     align-items: center;
@@ -438,30 +432,6 @@
   & .org-summary > .vp-kpis.px-kpis button {
     padding: 9px 4px;
   }
-  & .ly-reading {
-    margin: 0;
-    border-left: 3px solid var(--accent);
-  }
-  & .ly-reading .ly-cap {
-    float: right;
-    margin: 0;
-  }
-  & .ly-reading .hr-reading-body p {
-    margin: 3px 0;
-    font-size: 13px;
-    line-height: 1.55;
-  }
-  & .ly-reading .hr-reading-body p:first-child {
-    font-weight: 650;
-    font-size: 14px;
-  }
-  & .ly-reading .ly-actions {
-    margin-top: 5px;
-    gap: 12px;
-  }
-  & .ly-reading .ly-actions button {
-    font-size: 12px;
-  }
   & .wk-region-head {
     display: flex;
     gap: 10px;
@@ -509,23 +479,6 @@
     position: relative;
     gap: 3px;
   }
-  & .ly-card .bd-chart {
-    width: 100%;
-    min-width: 0;
-  }
-  & .ly-card .bd-plot {
-    position: relative;
-    width: 100%;
-    height: 155px;
-    min-height: 145px;
-  }
-  & .ly-card .bd-plot > div {
-    position: absolute !important;
-    inset: 0;
-  }
-  & .ly-card header > button:first-child:hover h3 {
-    color: var(--blueText);
-  }
   & .ly-section .ly-card > header {
     flex-wrap: nowrap;
     position: relative;
@@ -562,32 +515,6 @@
   & .ly-section .ly-card > header .wk-controls:has([aria-expanded='true']) {
     display: none;
   }
-  & .ly-section .ly-card .vp-list strong {
-    max-width: none;
-    overflow-wrap: normal;
-    font-variant-numeric: tabular-nums;
-  }
-  & .ly-section .ly-card .vp-key span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  & .ly-section .vp-composition {
-    min-height: 140px;
-  }
-  & .ly-section .vp-columns {
-    height: 150px;
-    min-height: 130px;
-  }
-  & .ly-section .ly-card .vp-list > div {
-    min-height: 23px;
-    padding: 3px;
-    gap: 5px;
-  }
-  & .ly-section .ot-note {
-    background: color-mix(in srgb, var(--blueText) 6%, var(--surface));
-    border-left: 2px solid var(--blueText);
-    padding: 6px 10px;
-  }
   & .org-extra {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
@@ -615,6 +542,146 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .zx-hr .hr-container[data-wk] .hw-body .ly.org-home .org-summary .ly-section .wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.zx-hr .hr-container[data-wk] .hw-body .ly {
+  & .ly-reading {
+    margin: 0;
+    border-left: 3px solid var(--accent);
+  }
+  & .ly-reading .ly-cap {
+    float: right;
+    margin: 0;
+  }
+  & .ly-reading .hr-reading-body p {
+    margin: 3px 0;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  & .ly-reading .hr-reading-body p:first-child {
+    font-weight: 650;
+    font-size: 14px;
+  }
+  & .ly-reading .ly-actions {
+    margin-top: 5px;
+    gap: 12px;
+  }
+  & .ly-reading .ly-actions button {
+    font-size: 12px;
+  }
+  & .ly-card .bd-chart {
+    width: 100%;
+    min-width: 0;
+  }
+  & .ly-card .bd-plot {
+    position: relative;
+    width: 100%;
+    height: 155px;
+    min-height: 145px;
+  }
+  & .ly-card .bd-plot > div {
+    position: absolute !important;
+    inset: 0;
+  }
+  & .ly-card header > button:first-child:hover h3 {
+    color: var(--blueText);
+  }
+  & .ly-section .ly-card .vp-key span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & .ly-section .vp-composition {
+    min-height: 140px;
+  }
+  & .ly-section .vp-columns {
+    height: 150px;
+    min-height: 130px;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    min-height: 23px;
+    padding: 3px;
+    gap: 5px;
+  }
+  & .ly-section .ot-note {
+    background: color-mix(in srgb, var(--blueText) 6%, var(--surface));
+    border-left: 2px solid var(--blueText);
+    padding: 6px 10px;
+  }
+
+  & > .hw-stats {
+    margin: 0 0 10px;
+    gap: 9px;
+  }
+  & > .hw-stats section {
+    text-align: center;
+    border-radius: 8px;
+  }
+  & > .canvas-reading {
+    margin-bottom: 12px;
+  }
+  & .ly-section .wk-grid > .ly-card[data-wide='true'] {
+    grid-column: 1/-1;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    grid-template-columns: 9px minmax(0, 1fr) fit-content(65%);
+  }
+  & .ly-section .ly-card .vp-list strong {
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  & .ly-section .ly-card .vp-list span {
+    min-width: 0;
+  }
+  & .ly-section .ly-card .vp-list {
+    grid-auto-rows: minmax(23px, auto);
+  }
+  & .ly-section .ly-card .bd-legend {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  & .ly-section .ly-card .bd-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+  }
+  & .ly-section .ly-card .bd-chart {
+    color: var(--ink);
+  }
+  & .es-layout > .ly-section {
+    margin: 0;
+  }
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly.person-home {
+  & .es-layout {
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .es-layout > article {
+    border-radius: 8px;
+    padding: 11px 13px;
+  }
+  & .es-layout > article:first-child {
+    background: var(--surface);
+    border-color: var(--grid);
+  }
+  & .es-layout > .ly-section .wk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .es-layout > .ly-section .ly-card:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:720px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly.person-home .es-layout,
+  .zx-hr .hr-container[data-wk] .hw-body .ly.person-home .es-layout > .ly-section .wk-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -91,9 +91,11 @@ function ChartView({
   detail,
   headcount,
   orgHome,
+  home,
   tab,
 }: {
   tab: number
+  home: boolean
   orgHome: boolean
   headcount: number
   card: Chart
@@ -139,7 +141,7 @@ function ChartView({
       <CardHeader
         {...{ m, options, local }}
         title={card.title}
-        onTitle={orgHome && card.jump ? () => goto(card.jump!) : undefined}
+        onTitle={home && card.jump ? () => goto(card.jump!) : undefined}
         linked={actions.links.some((p) => p.ref === item.ref)}
         onLink={() => actions.toggle(item)}
         onMode={(mode) => {
@@ -226,7 +228,7 @@ function ChartView({
         </>
       )}
       {row && !table && <small>{card.cols.map((k) => k + ' ' + show(row[k])).join('　')}</small>}
-      {!orgHome && card.jump && card.jump !== tab && (
+      {!home && card.jump && card.jump !== tab && (
         <button className="ly-enter" onClick={() => goto(card.jump!)}>
           查看维度 <I k="right" s={13} />
         </button>
@@ -531,6 +533,7 @@ export function Layered({
         <ChartView
           tab={tab}
           orgHome={orgHome}
+          home={!!overview}
           headcount={x.count}
           key={item.ref}
           card={c}
@@ -570,7 +573,7 @@ export function Layered({
     )
     const inline = group.find((z) => z.name === g.name) ?? group[0]
     return (
-      <div key={tab + g.name} className="ly-section">
+      <div key={tab + g.name} className="ly-section" data-section={g.name}>
         {inline ? (
           drawZone(inline, {
             title: g.name,
@@ -607,7 +610,11 @@ export function Layered({
     </div>
   )
   return (
-    <div className={orgHome ? 'ly org-home' : 'ly'} data-dimension={title} data-mode={full ? '全面' : '精简'}>
+    <div
+      className={orgHome ? 'ly org-home' : overview ? 'ly person-home' : 'ly'}
+      data-dimension={title}
+      data-mode={full ? '全面' : '精简'}
+    >
       <div className="ly-top">
         <h2>智询分析画布</h2>
         <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
@@ -653,8 +660,8 @@ export function Layered({
           ))}
         </div>
       </div>
-      {!overview && <Stats items={Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
-      {!overview && reading}
+      {!orgHome && <Stats items={Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
+      {!orgHome && reading}
       {full &&
         !payload?.facts &&
         (payload?.failed ? (
@@ -674,7 +681,7 @@ export function Layered({
         ) : (
           <p role="status">正在读取全面明细</p>
         ))}
-      {overview ? overview([reading, ...sections]) : sections}
+      {overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
     </div>
   )
 }

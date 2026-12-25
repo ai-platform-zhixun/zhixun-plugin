@@ -88,9 +88,91 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         await button(role).click()
         assert.equal(await button(role).getAttribute('aria-pressed'), 'true')
         assert.equal(await frame.locator('.ly-note').count(), await frame.locator('.ly-section').count())
+        assert.equal(
+          await frame.locator('.ly-reading').getAttribute('data-role'),
+          role === '人力视角' ? 'hr' : 'leader',
+        )
+        assert.ok((await frame.locator('.hr-reading-body > p').count()) >= 2)
         assert.doesNotMatch(await frame.innerText(), /NaN|undefined|Infinity|\[object Object\]/)
       }
       assert.equal(await frame.locator('.ly-top h2').innerText(), '智询分析画布')
+      assert.equal(await frame.locator('.canvas-reading').count(), 1)
+      assert.ok(await frame.locator('.canvas-reading .hr-reading-body').isVisible(), title + ' reading')
+      if (emp || i)
+        assert.ok((await frame.locator('.hw-stats + .canvas-reading').count()) === 1, title + ' summary order')
+      if (emp && !i) {
+        assert.equal(await frame.locator('.hw-stats section').count(), 6)
+        assert.equal(await frame.locator('.es-layout .ly-section').count(), mode === '全面' ? 6 : 2)
+        for (const name of ['人才洞察', '成长轨迹', '历年考核', '专业资格与技能', '工作节奏'])
+          assert.ok((await frame.locator('.es-head').allTextContents()).some((v) => v.includes(name)))
+        if (process.env.HR_FACE_PACKAGE) assert.equal(await desk.locator('.px-id .bd-face :is(svg,img)').count(), 1)
+      }
+      const requirements = {
+        员工概览: ['职业发展全景', '教育、能力与资格', '近三年项目与成果', '时间安排与近期关怀', '项目类型与占比'],
+        基本信息: [
+          '个人档案',
+          '任职时间与汇报关系',
+          '近期发展与关怀',
+          '教育经历',
+          '籍贯与家庭情况',
+          '任职起点对照',
+        ],
+        关键历练: [
+          '职业发展路线图',
+          '各领域累计工作年限',
+          '毕业后至入职前',
+          '公司内任职',
+          '转岗前后',
+          '跨领域经历',
+        ],
+        能力素质: [
+          '岗位专业技能及等级',
+          '工作表现评价',
+          '课程与任务时间对照',
+          '三年课程表',
+          '技能与测评',
+          '分项评价记录',
+        ],
+        成就信息: ['考核成绩与等级', '个人参与和集体成果', '从参与到收尾', '研究报告与应用', '任务分工与进度'],
+        工作投入: ['年假参考', '本年差旅明细', '月度休假类型', '月度明细', '差旅目的地分布'],
+        组织概览: ['人员背景与任职', '组织与人员变化', '专业与职级', '履职与发展', '部门观察'],
+        组织结构: ['分管范围与部门组织网络', '党支部与组织关系', '管理人数与规模变化', '直属工作组人数分布'],
+        人员配置: [
+          '各部门状态与岗位层次',
+          '专业与地域',
+          '部门间的差异',
+          '人才发展计划',
+          '部门人才结构',
+          '人员变动与交接',
+        ],
+        组织能力: [
+          '培训与项目参与',
+          '学习覆盖与工作实践',
+          '年度表现',
+          '部门能力与考核',
+          '部门重点工作',
+          '部门培训与项目覆盖',
+        ],
+        工时投入: [
+          '部门比较',
+          '年度出勤与差旅',
+          '平均下班较晚的部门',
+          '同级组织与部门工时比较',
+          '月度工时与标准差额',
+        ],
+      }
+      if (mode === '全面') {
+        const content = await frame.innerText()
+        for (const term of requirements[title]) assert.ok(content.includes(term), title + ' missing ' + term)
+      }
+      const badPlots = await frame
+        .locator('.ly-card .bd-plot')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((el) => el.clientHeight < 80 || !el.clientWidth)
+            .map((el) => el.getAttribute('aria-label')?.split(' ')[0]),
+        )
+      assert.deepEqual(badPlots, [], title + ' ' + mode + ' plot size')
       if (!emp && !i) {
         const network = frame.locator('.org-network')
         await network.locator('[data-member]').first().waitFor()
@@ -164,17 +246,22 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         const extra = frame.locator('[data-panel]').filter({ hasText: '岗位专业技能及等级' }).first()
         const native = frame.locator('[data-card=cert]')
         assert.equal(await frame.locator('.wk-grid:has([data-card=cert]):has([data-panel])').count(), 1)
-        await extra.getByTitle('加入联动分析').click()
-        await native.getByTitle('加入联动分析').click()
-        const tray = desk.locator('.ot-link')
-        assert.match(await tray.innerText(), /岗位专业技能及等级/)
-        assert.match(await tray.innerText(), /资格清单/)
-        assert.ok(await tray.getByText('联合分析', { exact: true }).isEnabled())
-        await tray.getByText('清空', { exact: true }).click()
-        await extra.locator('.wk-switch button').last().click()
-        assert.notEqual(await extra.getAttribute('data-mode'), 'table')
-        await extra.getByTitle('表格').click()
-        assert.equal(await extra.getAttribute('data-mode'), 'table')
+        if (await extra.getByText('当前范围暂无记录', { exact: true }).count()) {
+          assert.equal(await extra.getByTitle('加入联动分析').count(), 0)
+          console.log('PASS no registered skills: empty state without analysis')
+        } else {
+          await extra.getByTitle('加入联动分析').click()
+          await native.getByTitle('加入联动分析').click()
+          const tray = desk.locator('.ot-link')
+          assert.match(await tray.innerText(), /岗位专业技能及等级/)
+          assert.match(await tray.innerText(), /资格清单/)
+          assert.ok(await tray.getByText('联合分析', { exact: true }).isEnabled())
+          await tray.getByText('清空', { exact: true }).click()
+          await extra.locator('.wk-switch button').last().click()
+          assert.notEqual(await extra.getAttribute('data-mode'), 'table')
+          await extra.getByTitle('表格').click()
+          assert.equal(await extra.getAttribute('data-mode'), 'table')
+        }
         await capture('技能与资格同区')
       }
       if (!emp && !i) {
@@ -269,7 +356,10 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         if (mode === '全面') return
         continue
       }
-      if (mode === '全面' || i === 0) await capture(title + mode)
+      await main.evaluate((el) => {
+        el.scrollTop = 0
+      })
+      await capture(title + mode)
       console.log('PASS', title, mode, await frame.locator('.ly-card').count(), 'cards')
     }
   }

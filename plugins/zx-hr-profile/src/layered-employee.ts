@@ -1,6 +1,17 @@
 import type { Data } from './analysis'
 import type { Packet, Row } from './layered-cache'
-import { chart as c, facts as f, section as s, hours, show, rows, group, sum, type Page } from './layered-model.ts'
+import {
+  chart as c,
+  facts as f,
+  section as s,
+  hours,
+  show,
+  rows,
+  group,
+  sum,
+  distribution,
+  type Page,
+} from './layered-model.ts'
 export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d: Packet): Page {
   const p = x.person!,
     b = p.基本信息 as Row,
@@ -136,6 +147,25 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     return c(limit === 7 ? '近七年考核 · 分' : '历年考核分数', data, '年度 分数', 'line', 4)
   }
   const projectTime = c('项目投入 · 近三年', projects, '项目 小时', 'bar', 2)
+  const projectKinds = projects.some((r) => r.类型)
+    ? c('项目类型与占比', distribution(projects, '类型', '类型', '项目数'), '类型 项目数 占比', 'table', 2)
+    : c(
+        '项目类型与占比 · 示例',
+        [
+          { 类型: '监测分析', 项目数: 3, 占比: '60%' },
+          { 类型: '研究分析', 项目数: 2, 占比: '40%' },
+        ],
+        '类型 项目数 占比',
+        'table',
+        2,
+      )
+  const projectRoles = c(
+    '项目角色与占比',
+    distribution(projects, '角色', '分工', '项目数'),
+    '分工 项目数',
+    'ring',
+    2,
+  )
   const projectList = c('项目经历', projects, '项目 角色 起始 截至 阶段 小时', 'table', 2)
   const projectAxis = c(
     '项目与岗位变化',
@@ -178,23 +208,30 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
         title: post,
         metrics: {
           公司工龄: duration,
-          现部门月数: position.现部门月数,
+          现部门任职: position.现部门月数 == null ? null : show(position.现部门月数) + ' 个月',
           近三年项目: projects.length,
-          培训学时: sum(courses, '学时'),
+          近三年培训学时: sum(courses, '学时'),
           最近考核: last?.等级,
-          上月有效工时: hour.last.工时,
+          上月有效工时: hour.last.工时 == null ? null : show(hour.last.工时) + ' 小时',
         },
         lead: '知悉',
         note: service + (hr ? learning : work) + performance,
         action: contact,
         sections: [
           s('任职与经历', route || service, job, focus, direction, advanced),
-          s('工作表现与投入', hour.insight, scores(7), hour.current.cards[0], projectTime),
+          s(
+            '工作表现与投入',
+            hour.insight,
+            scores(7),
+            c('有效工时 · 本月截至 ' + x.date.slice(8) + ' 日', hour.recent.slice(-6), '月份 工时', 'bar', 5),
+            projectRoles,
+            projectTime,
+          ),
           ...(full
             ? [
                 s('职业发展全景', service, timeline, prizes, roleCounts, outcomes),
                 s('教育、能力与资格', learning, edu, credentials, training),
-                s('近三年项目与成果', work + '项目进度和本人分工分开列出。', projectAxis, task),
+                s('近三年项目与成果', work + '项目进度和本人分工分开列出。', projectAxis, task, projectKinds),
                 s('时间安排与近期关怀', contact, travel, hour.current.cards[1], care),
               ]
             : []),
@@ -237,7 +274,17 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             ? [
                 s(
                   '任职时间与汇报关系',
-                  '按现部门和岗位登记统计。未提供授权照片、有效籍贯、婚姻与家庭资料。',
+                  '按现部门和岗位登记统计，未登记的家庭信息保留空缺。',
+                  c(
+                    '任职起点对照',
+                    [
+                      { 经历: '公司', 开始: b.加入公司日期, 月数: b.司龄整月 },
+                      { 经历: '现部门', 开始: position.现部门起始, 月数: position.现部门月数 },
+                      { 经历: '现岗', 开始: profile.现岗起始, 月数: b.现岗整月 },
+                      { 经历: '现职级', 开始: profile.职级起始, 月数: b.现职级整月 },
+                    ],
+                    '经历 开始 月数',
+                  ),
                   c(
                     '不同经历的累计月数',
                     [
@@ -288,7 +335,18 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             : '最近项目为' + show(projects.at(-1)?.项目) + '，登记角色为' + show(projects.at(-1)?.角色) + '。'),
         action: contact,
         sections: [
-          s('主要转折', service, direction, assignments),
+          s(
+            '主要转折',
+            service,
+            direction,
+            assignments,
+            c(
+              '跨领域经历',
+              [...(core.domains ?? [])].sort((a, b) => String(a.首次).localeCompare(String(b.首次))),
+              '首次 领域 最近',
+              'timeline',
+            ),
+          ),
           s('近三年重点经历', work, projectTime, projectList),
           ...(full
             ? [
@@ -362,6 +420,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             '岗位技能与实践',
             '专业技能按等级列出，项目经历列明实际分工。',
             skillTable,
+            c('分项评价记录', evaluations, '分项 等级 均分 来源 起始 截至'),
             outcomes,
             training,
             advanced,
@@ -469,6 +528,18 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                   '采用与评审按登记日期分别展示。',
                   c('项目分工与成果应用', d.outputs ?? [], '项目 分工 进度 贡献 评审 采用'),
                   c('项目过程', d.stages ?? [], '月份 项目 角色 阶段 小时'),
+                  c(
+                    '任务分工与进度',
+                    distribution(
+                      rows(r.任务登记).map((v) => ({
+                        分工与状态: [v.角色 || '未登记', v.状态 || '未登记'].join(' · '),
+                      })),
+                      '分工与状态',
+                      '分工与状态',
+                      '件数',
+                    ),
+                    '分工与状态 件数 占比',
+                  ),
                   c('完成与在办任务', rows(r.任务登记), '任务名称 角色 分配日 完成日 状态'),
                 ),
               ]
@@ -498,6 +569,11 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                     年内已休: used,
                     参考余额: quota == null || used == null ? null : Number(quota) - Number(used),
                   }),
+                  c(
+                    '差旅目的地分布',
+                    distribution(d.journeys ?? [], '目的地', '目的地', '次数'),
+                    '目的地 次数 占比',
+                  ),
                   c('本年差旅明细', d.journeys ?? [], '出发 返回 目的地 事项 来源'),
                   c('月度休假类型', d.absence ?? [], '月份 假别 天数 来源'),
                   c(

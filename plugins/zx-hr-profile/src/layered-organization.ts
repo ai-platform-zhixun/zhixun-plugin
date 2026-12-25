@@ -133,6 +133,8 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
   const teamsNote = '按当前单位与部门组合统计，历史工时追溯当前人员。'
   const people = '在岗 ' + show(x.status.在岗) + ' 人，出差、休假和未打卡分别统计。抽调与当日状态可重叠。'
   const gradeTable = c('部门详情', teams, '部门 人数 正副职 在岗 平均年龄 硕博 十年以上 培训 项目 上年考核')
+  const coverage = (n: unknown, total: unknown) =>
+    typeof n === 'number' && typeof total === 'number' && total > 0 ? ((n * 100) / total).toFixed(1) + '%' : '—'
   const tree = c('部门与个人网络', [], '组织', 'tree')
   const upcoming =
     d.plans?.filter((r) =>
@@ -230,6 +232,14 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   c('部门与负责人', teams, '部门 人数 正副职 在岗'),
                   ...(x.path.length === 2 ? [] : [chain]),
                   sectors,
+                  c(
+                    '直属工作组人数分布',
+                    (d.reports ?? [])
+                      .filter((r) => r.直属上级 && r.工作组)
+                      .map((r) => ({ 范围: [r.单位, r.部门, r.工作组].filter(Boolean).join(' / '), 人数: r.人数 }))
+                      .sort((a, b) => Number(b.人数) - Number(a.人数)),
+                    '范围 人数',
+                  ),
                   c('工作组及汇报关系', d.reports ?? [], '单位 部门 工作组 直属上级 人数'),
                 ),
                 s(
@@ -353,6 +363,19 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   c('历年岗位变动', d.moves ?? [], '年度 事项 次数'),
                   plans,
                   plan,
+                  c(
+                    '人员变动与交接',
+                    (d.plans ?? [])
+                      .flatMap((r) =>
+                        ['计划轮岗', '预计退休'].flatMap((k) =>
+                          r[k] && String(r[k]) > x.date
+                            ? [{ 日期: r[k], 事项: k, 岗位: r.岗位, 人数: r.人数 }]
+                            : [],
+                        ),
+                      )
+                      .sort((a, b) => String(a.日期).localeCompare(String(b.日期))),
+                    '日期 事项 岗位 人数',
+                  ),
                   c('交接时间', d.plans ?? [], '岗位 计划轮岗 预计退休 人数'),
                 ),
                 s('部门人才结构', continuity + ' 晋升资格需另核适用岗位和政策。', gradeTable, talent),
@@ -406,6 +429,15 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   '学习覆盖与工作实践',
                   teamsNote,
                   c('年内课程', d.popular ?? [], '课程 人数'),
+                  c(
+                    '部门培训与项目覆盖',
+                    teams.map((r) => ({
+                      ...r,
+                      培训覆盖率: coverage(r.培训, r.人数),
+                      项目参与率: coverage(r.项目, r.人数),
+                    })),
+                    '部门 人数 培训覆盖率 项目参与率',
+                  ),
                   c('部门参与情况', teams, '部门 人数 培训 项目'),
                 ),
                 s(
@@ -459,6 +491,20 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 s(
                   '年度累计与月度变化',
                   '120% 仅为观察分组，未结束月份单列。',
+                  c(
+                    '月度工时与标准差额 · 小时',
+                    hour.complete
+                      .slice(-6)
+                      .map((r) => ({
+                        月份: r.月份,
+                        差额:
+                          typeof r.工时 === 'number' && Number(r.工作日) > 0
+                            ? Math.round((r.工时 - Number(r.标准)) * 100) / 100
+                            : null,
+                      })),
+                    '月份 差额',
+                    'bar',
+                  ),
                   c('近三年明细', hour.months, '月份 人数 工作日 工时 日均 项目 学习 观察组'),
                 ),
                 s('部门比较', teamsNote, c('11 月部门工作投入', teams, '部门 人数 月工时 日均')),

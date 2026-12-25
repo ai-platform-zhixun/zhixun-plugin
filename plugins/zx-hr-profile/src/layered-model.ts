@@ -40,6 +40,19 @@ export function rows(v: unknown): Row[] {
   return Array.isArray(v) ? v : []
 }
 export const sum = (list: Row[], key: string) => round(list.reduce((n, r) => n + Number(r[key] ?? 0), 0))
+// Missing categories remain visible in the denominator, including in small departments.
+export function distribution(list: Row[], key: string, label = '分类', count = '数量'): Row[] {
+  const buckets = new Map<string, number>()
+  for (const row of list) {
+    const value = String(row[key] ?? '').trim() || '未登记'
+    buckets.set(value, (buckets.get(value) ?? 0) + 1)
+  }
+  return Array.from(buckets, ([value, n]) => ({
+    [label]: value,
+    [count]: n,
+    占比: ((n * 100) / list.length).toFixed(1) + '%',
+  })).sort((a, b) => Number(b[count]) - Number(a[count]))
+}
 export function group(list: Row[], key: string, metric: string) {
   const buckets = new Map<string, number>()
   for (const r of list) {
@@ -108,9 +121,7 @@ export function hours(x: Data, d: Packet, hr: boolean) {
         show(last.日均) +
         ' 小时。' +
         (hr
-          ? '工作日变化对应约 ' +
-            show(comparison?.工作日影响约小时 ?? dayEffect) +
-            ' 小时。'
+          ? '工作日变化对应约 ' + show(comparison?.工作日影响约小时 ?? dayEffect) + ' 小时。'
           : '先看工作日差异，再结合交付节点判断是否需要协调。')
   const jump = x.person ? 5 : 4
   const current = section(
