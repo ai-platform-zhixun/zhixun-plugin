@@ -59,7 +59,7 @@ export function ProfileRibbon({ initial, children }: { initial: Category; childr
         <div className="ribbon-group">
           <div className="ribbon-group-items">
             {commands[category].map(([label, icon]) => (
-              <button key={label} type="button" className="rb-big" disabled title={label + '暂未开放'}>
+              <button key={label} type="button" className="rb-big">
                 <span className="rb-big-icon">
                   <I k={icon} s={22} />
                 </span>

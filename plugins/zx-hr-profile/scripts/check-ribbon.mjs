@@ -16,7 +16,9 @@ export async function checkRibbon({ page, app, desk, out }) {
     assert.deepEqual(await tabs.allTextContents(), ['员工', '组织'])
     assert.equal(await select(name).getAttribute('aria-selected'), 'true')
     assert.deepEqual(await panel.getByRole('button').allTextContents(), items[name])
-    assert.equal(await panel.locator('button:disabled .rb-big-icon svg path[d]').count(), items[name].length)
+    assert.equal(await panel.locator('button:enabled .rb-big-icon svg path[d]').count(), items[name].length)
+    assert.ok(await panel.getByRole('button').evaluateAll(buttons =>
+      buttons.every(button => getComputedStyle(button).opacity === '1' && !button.title.includes('暂未开放'))))
     assert.equal(await bar.locator('.qx-utils,.qx-tools,.qx-date,.hw-tool,.ai-entry').count(), 0)
     assert.doesNotMatch(await bar.innerText(), /可视化|保存专题|更多|总结|报告|WeKnora/)
     const height = await panel.evaluate(e => [e.offsetHeight, e.scrollHeight - e.clientHeight])
@@ -35,6 +37,9 @@ export async function checkRibbon({ page, app, desk, out }) {
     for (const name of Object.keys(items)) {
       await select(name).click()
       await verify(name)
+      for (const command of await panel.getByRole('button').all()) await command.click()
+      assert.equal(await select(name).getAttribute('aria-selected'), 'true')
+      assert.equal(await desk.locator('textarea').inputValue(), '保留这段输入')
       const overflow = await panel.evaluate(e => e.scrollWidth > e.clientWidth)
       assert.equal(overflow, width === 360)
       if (overflow) {
@@ -46,7 +51,7 @@ export async function checkRibbon({ page, app, desk, out }) {
   }
   await select('组织').press('ArrowRight')
   await verify('员工')
-  await panel.locator('button').evaluateAll(bs => bs.forEach(b => b.click()))
+  await panel.getByRole('button').first().press('Enter')
   assert.equal(await desk.locator('textarea').inputValue(), '保留这段输入')
   assert.equal(await page.evaluate(() => window.profileReads.length), before)
   await button('收起智询').click()
@@ -62,5 +67,5 @@ export async function checkRibbon({ page, app, desk, out }) {
   await verify('员工')
   await button('返回花名册').click()
   await desk.locator('.rg-person').first().waitFor()
-  console.log('PASS 7 + 4 disabled commands, category isolation, keyboard, themes, board, assistant and roster')
+  console.log('PASS 7 + 4 full-brightness no-op commands, category isolation, keyboard, themes, board, assistant and roster')
 }

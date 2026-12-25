@@ -936,6 +936,13 @@
   & .rb-big {
     gap: 4px;
   }
+  & .rb-big:hover:not(:disabled) {
+    background: none;
+    color: inherit;
+  }
+  & .rb-big:hover .rb-big-icon {
+    background: var(--hover);
+  }
   & .rb-big-icon svg {
     width: 22px;
     height: 22px;
