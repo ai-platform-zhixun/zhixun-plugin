@@ -1,3 +1,4 @@
+import { PeerWork } from './PeerWork'
 import { Columns, Composition, Coverage, WorkBand } from './Visuals'
 import { useState } from 'react'
 import { Trend, day, time } from './SourceCharts'
@@ -92,17 +93,22 @@ function Visual({
   x,
   select,
   drill,
+  peerMetric,
+  changeMetric,
 }: {
   g: Grid
   m: Mode
   id: Key
   x: Data
   select: (s: string) => void
+  peerMetric: number
+  changeMetric: (i: number) => void
   drill: (index: number) => void
 }) {
   const [picked, pick] = useState<Point>()
   const { rows, cols, unit } = g
   if (!rows.length) return <p className="wk-pad">暂无有效记录</p>
+  if (id === 'compare' && m === 'bar') return <PeerWork x={x} drill={drill} metric={peerMetric} set={changeMetric} />
   if (m === 'column')
     return <Columns rows={rows.map(([k, v]) => [String(k), Number(v)])} select={(i) => select(text(rows[i]) + unit)} />
   if (m === 'matrix')
@@ -255,6 +261,8 @@ export function Tile({
   onLink,
   modify,
   drill,
+  peerMetric,
+  changeMetric,
 }: {
   x: Data
   id: Key
@@ -269,12 +277,14 @@ export function Tile({
   onLink: () => void
   modify: (value: string) => void
   manage: () => void
+  peerMetric: number
+  changeMetric: (i: number) => void
   drill: (i: number) => void
 }) {
   const [editing, open] = useState(false)
   const [instruction, change] = useState('')
   const def = catalog[id],
-    title = def.title,
+    title = id === 'compare' && mode(p, id) === 'bar' ? '同级组织投入' : def.title,
     m = mode(p, id),
     part = p.part[id] ?? 0
   const options = modes(id, part),
@@ -347,7 +357,7 @@ export function Tile({
               onClick={() => open(!editing)}
             >
               <I k="spark" s={15} />
-              修改
+              AI 修改
             </button>
             <button onClick={manage} aria-label={title + ' 操作'}>
               <I k="dots" s={17} />
@@ -421,6 +431,8 @@ export function Tile({
           if (!board) onSelect(value)
         }}
         drill={drill}
+        peerMetric={peerMetric}
+        changeMetric={changeMetric}
       />
     </section>
   )

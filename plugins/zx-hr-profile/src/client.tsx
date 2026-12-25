@@ -1,3 +1,4 @@
+import network from './network.css'
 import register from './register.css'
 import boards from './boards.css'
 import layout from './layout.css'
@@ -60,7 +61,7 @@ export function apply(ctx: Client) {
       '\n' +
       layout +
       '\n' +
-      boards + '\n' + register
+      boards + '\n' + register + '\n' + network
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

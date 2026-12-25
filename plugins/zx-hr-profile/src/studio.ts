@@ -48,7 +48,7 @@ const typeMap: Record<string, Mode[]> = {
   t: ['table', 'list'],
   l: ['timeline', 'table'],
   d: ['line', 'heat', 'table'],
-  c: ['table', 'bar', 'heat', 'box'],
+  c: ['bar', 'table', 'heat', 'box'],
   s: ['line', 'table'],
 }
 function card(
@@ -403,6 +403,7 @@ export function requestOK(body: Record<string, unknown>) {
   )
 }
 export type Plan = {
+  peerMetric?: number
   queries?: Spec[]
   tab: number
   order: Key[]
@@ -430,7 +431,7 @@ export function standard(kind: Kind, tab: number): Plan {
     )
   return {
     tab,
-    order,
+    order: kind === 'org' && tab === 4 ? ['compare', ...order.filter(k=>k!=='compare')] : order,
     mode: {},
     part: {},
     sort: [],
@@ -471,6 +472,7 @@ export function restore(p: Plan, k: Kind): Plan | undefined {
   return {
     ...plan,
     ...(p.queries ? { queries: p.queries } : {}),
+    ...(k==='org' && Number.isInteger(p.peerMetric) && p.peerMetric!>0 && p.peerMetric!<7 ? {peerMetric:p.peerMetric} : {}),
     order: p.order,
     sort: p.sort,
     topic: p.topic === true,

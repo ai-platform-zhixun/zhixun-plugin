@@ -84,6 +84,10 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
               工作日工时热图按行_周一至周五日班人均小时: peers(x)
                 .filter((g) => g.count && g.weekdays?.some((v) => v != null && Number.isFinite(v)))
                 .map((g) => g.weekdays.slice(0, 5).map(number)),
+              同序组织_当日在岗人数_当日在岗率百分比_年内出差次数_年内人均出差次数_年内人均休假天: peers(x).map((g) => [
+                number(g.present), g.count && Number.isFinite(g.present) ? Number((100*g.present/g.count).toFixed(2)) : null,
+                number(g.trips), g.count && Number.isFinite(g.trips) ? Number((g.trips/g.count).toFixed(2)) : null, number(g.leave),
+              ]),
               下级组织按画布顺序_人数_有效人周_人均小时: peers(x).map((g) => [
                 number(g.count),
                 number(g.weeks),

@@ -1,6 +1,6 @@
 import { proofLines } from './reading'
 import { linked, attention } from './leadership'
-import { PeerWork } from './PeerWork'
+import { questions, peerSummary, titles } from './management'
 import { ClassicBoard } from './ClassicBoard'
 import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields, offered } from './dimensions'
@@ -133,7 +133,7 @@ export function Studio({
   const roster = useRoster(x, department)
   const [workView, present] = useState<WorkView>('all')
   const load = workload(roster.list ?? [])
-  const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(3)) + ' 小时'
+  const medianText = load.median == null ? '暂无有效周记录' : '周工时中位数 ' + Number(load.median.toFixed(2)) + ' 小时'
   const limit = '缺少任务预计工时和可用工时，无法判断工作饱和度。'
   const spanText =
     load.valid.length > 1
@@ -286,6 +286,7 @@ export function Studio({
       selected?.model,
       tab,
       zone,
+      zone==='同级组织比较' ? [p.peerMetric,mode(p,'compare')] : null,
       zones.find((z) => z.name === zone)?.ids.map((id) => [id, p.part[id] ?? 0]),
     ])
   useEffect(() => {
@@ -470,7 +471,7 @@ export function Studio({
           scope: emp ? { employee: scope.employee } : scope,
           tab,
           focus: ids,
-          question: text,
+          question: ids.includes('compare') && mode(p,'compare')==='bar' && p.peerMetric ? (text+' · 重点看'+titles[p.peerMetric]).slice(0,240) : text,
           ...(prior.length ? { prior } : {}),
         }),
       })
@@ -525,7 +526,7 @@ export function Studio({
         requestAnimationFrame(() =>
           main.current?.querySelector('[data-card="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
         )
-      } else renderResult(result)
+      } else if (!zone) renderResult(result)
       answer([result.title, [result.analysis, result.advice].filter(Boolean).join('\n\n')])
       if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
         write(/面谈/.test(text) ? '员工面谈提纲' : '分析报告')
@@ -712,6 +713,11 @@ export function Studio({
     }
     feedback(question, value, id)
   }
+  function compareMetric(i:number) {
+    clear()
+    update({...p,peerMetric:i,order:['compare',...p.order.filter(id=>id!=='compare')],mode:{...p.mode,compare:'bar'}})
+    main.current?.scrollTo(0,0)
+  }
   function chart(id: Key, m: Mode) {
     route(id, catalog[id].title + ' · ' + styles[m], m)
   }
@@ -837,6 +843,12 @@ export function Studio({
       return notify('当前数据与操作范围不支持此请求')
     if (/建议|怎么安排|如何安排|怎么办|面谈|培养|排班|交接/.test(text)) return generate(value.trim(), undefined, prior)
     if (!emp && /组织架构|组织图|部门成员/.test(text)) return goto(1)
+    if (inHours && !department && !p.topic && /对比|比较|哪些|哪个|按.*排序/.test(text) &&
+        !/结合|综合|联动|差异原因|热图|热力|表格|上月|近|季度|本月|本周|去年|上周|为何|为什么/.test(text)) {
+      if (/出差/.test(text) && !/工时|在岗|休假/.test(text)) return compareMetric(/人均/.test(text)?4:1)
+      if (/在岗率|在岗覆盖/.test(text) && !/工时|休假/.test(text)) return compareMetric(2)
+      if (/人均休假/.test(text) && !/工时|在岗/.test(text)) return compareMetric(3)
+    }
     const localCommand =
       /^(撤销|恢复默认|还原画布|保存|收藏|删除|移除|置顶|筛选|单列布局|双列布局|改成单列|换成|改成|切换到|把.*(?:换成|改成)|按人员看|查看.*明细|增加|追加|再加|添加|保留)/.test(
         text,
@@ -1026,7 +1038,10 @@ export function Studio({
       chip('哪些员工周工时较短？')
       chip('按人员看工时热力图')
       chip('部门工作饱和度怎么样？')
-    } else chip('查看组织架构')
+    } else {
+      chip('哪些团队出差较多？',()=>compareMetric(1))
+      chip('哪些团队需要关注在岗覆盖？',()=>compareMetric(2))
+    }
     chip('哪一天的工时最长？')
     chip('上下班时间有什么变化？')
     chip('结合人员配置比较工时')
@@ -1083,6 +1098,8 @@ export function Studio({
         active: !board && id === active,
         reply: !board && active === id ? response : undefined,
       }}
+      peerMetric={shown.peerMetric??0}
+      changeMetric={(i)=>{clear();update({...p,peerMetric:i})}}
       onMode={(m) => toggleMode(id, m)}
       onPart={(part) =>
         board
@@ -1788,7 +1805,6 @@ export function Studio({
                   <>
                     {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
                     {!structure && <Stats items={metrics(x, shown)} />}
-                    {inHours && !department && <PeerWork x={x} enter={(path) => select({ ...scope, path })} />}
                     {inHours && department && (
                       <Effort roster={roster} employee={openEmployee} view={workView} change={present} />
                     )}
@@ -1799,6 +1815,8 @@ export function Studio({
                     ) : (
                       zones.map((zone) => {
                         const stats = areaFacts(x, p, zone)
+                        const peer = zone.ids.length===1 && zone.ids[0]==='compare' && mode(p,'compare')==='bar'
+                          ? peerSummary(peers(x),p.peerMetric??0) : undefined
                         const current = zone.name === area?.name
                         const remembered = summariesByArea.current.get(areaKey(zone.name))
                         return (
@@ -1814,6 +1832,7 @@ export function Studio({
                                 {current ? '收起' : '综合分析'}
                                 <I k={current ? 'up' : 'arrow'} s={14} />
                               </button>
+                              {remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议')}>更新建议</button>}
                               <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
                                 <I k="table" s={15} />
                                 明细
@@ -1826,9 +1845,9 @@ export function Studio({
                             <div className="ot-note">
                               <I k={remembered ? 'spark' : 'pin'} s={16} />
                               <div>
-                                <b>{remembered?.title ?? '管理关注'}</b>
-                                <span>{remembered?.analysis ?? stats.brief}</span>
-                                <p>{remembered?.advice ?? attention(zone, x, stats.advice)}</p>
+                                <b>{remembered?.title ?? peer?.question ?? questions[zone.ids[0]]}</b>
+                                <span>{remembered?.analysis ?? peer?.brief ?? stats.brief}</span>
+                                <p>{remembered?.advice ?? peer?.advice ?? attention(zone, x, stats.advice)}</p>
                                 {remembered && !remembered.queries && (
                                   <details>
                                     <summary>解读依据</summary>

@@ -2,6 +2,32 @@
 export class SnapshotPool<T> {
   private rows = new Map<string, { expires: number; work: Promise<T>; value?: T; cancel: AbortController }>()
   private reload = false
+  // The desktop adapter accepts three simultaneous calls. Keep one free for an interactive model request.
+  private reads = 0
+  private queue: (()=>void)[] = []
+  private async schedule(body: unknown, signal: AbortSignal, fresh: boolean): Promise<T> {
+    if (this.reads < 2) this.reads++
+    else await new Promise<void>((resolve, reject) => {
+      const start = () => {
+        signal.removeEventListener('abort', abort)
+        resolve()
+      }
+      const abort = () => {
+        this.queue = this.queue.filter(waiting => waiting !== start)
+        reject(signal.reason)
+      }
+      this.queue.push(start)
+      signal.addEventListener('abort', abort, { once: true })
+    })
+    try {
+      signal.throwIfAborted()
+      return await this.load(body, signal, fresh)
+    } finally {
+      const next = this.queue.shift()
+      if (next) next()
+      else this.reads--
+    }
+  }
   private load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>
   constructor(load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>, ttl = 300000) {
     this.load = load
@@ -27,7 +53,7 @@ export class SnapshotPool<T> {
       cancel,
       expires: Infinity,
       value: undefined as T | undefined,
-      work: this.load(body, cancel.signal, this.reload),
+      work: this.schedule(body, cancel.signal, this.reload),
     }
     this.reload = false
     this.rows.set(key, item)

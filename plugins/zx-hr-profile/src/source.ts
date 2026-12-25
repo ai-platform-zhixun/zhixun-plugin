@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 type Group = {
+  leader?: import('./management').Lead
   label: string | null
   count: number
   hours: number | null

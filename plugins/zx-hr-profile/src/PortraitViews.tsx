@@ -1,3 +1,4 @@
+import { branches, workloadNote } from './management'
 import { Loading } from './Loading'
 import { Face } from './Face'
 import { Pager } from './ClassicBoard'
@@ -16,7 +17,7 @@ type Enter = (path: number[]) => void
 type Visit = (code: string) => void
 const number = (v: unknown) => (v == null ? '—' : String(v))
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) + '%' : '—')
-const time = (n: number | null) => (n == null ? '—' : Number(n.toFixed(3)) + ' 小时')
+const time = (n: number | null) => (n == null ? '—' : Number(n.toFixed(2)) + ' 小时')
 const colors = ['var(--blue)', 'var(--jade)', '#9481ea', '#e79a30', '#38aecc']
 export function useRoster(x: Data, enabled: boolean) {
   const pool = useSnapshots()
@@ -57,11 +58,7 @@ export function useRoster(x: Data, enabled: boolean) {
   }, [key, unit, dept, x.count, x.weeks, counter, enabled])
   return {
     list: enabled && loaded?.key === key ? loaded.list : undefined,
-    placeholder: error ? (
-      <button onClick={() => again((v) => v + 1)}>名册读取失败，重新连接</button>
-    ) : (
-      <span>正在核对部门记录…</span>
-    ),
+    placeholder: error ? <button onClick={() => again((v) => v + 1)}>名册读取失败，重新连接</button> : <Loading />,
   }
 }
 
@@ -259,7 +256,10 @@ export function Tree({
 }) {
   const unit = x.path[0],
     dept = x.path[1]
-  const [branch, expand] = useState(unit ?? x.units.findIndex((g) => g.label === '集团本部' && g.count > 0))
+  const [branch, expand] = useState(() => {
+    const head = x.units.findIndex((g) => g.label === '集团本部' && g.count > 0)
+    return unit ?? (head >= 0 ? head : x.units.findIndex((g) => !!g.label && g.count > 0))
+  })
   const pool = useSnapshots()
   const [result, put] = useState<Data | undefined>(() => pool.peek({ path: [branch], tags: x.tags })),
     [failed, fail] = useState(false),
@@ -291,164 +291,198 @@ export function Tree({
   const match = (v: string) => v.toLowerCase().includes(search.trim().toLowerCase())
   const depts = child?.depts.map((v, i) => ({ ...v, i })).filter((v) => match(v.label ?? '未登记') && v.count > 0)
   const [page, setPage] = useState(0)
-  const [chosen, choose] = useState<number>()
-  const visible = splitRows(depts ?? [], page, 4)
-  const selected = dept ?? visible.find((d) => d.i === chosen)?.i ?? visible.find((d) => d.label)?.i
-  const selectedDept = selected == null ? null : child?.depts[selected]
-  const current =
-    child && selectedDept && selected != null
-      ? { ...child, path: [branch, selected], count: selectedDept.count, weeks: selectedDept.weeks }
-      : undefined
-  const branchRoster = useRoster(current ?? x, dept == null && !!current && !!selectedDept?.label)
-  const activeRoster = dept != null ? roster : branchRoster
-  const members = activeRoster.list?.filter((r) => dept == null || match(r.name + ' ' + r.post))
-  const tiers = layers(members ?? [])
+  const visible = dept == null ? splitRows(depts ?? [], page, 3) : [{ ...x.depts[dept], i: dept, count: x.count }]
   const units = x.units
     .map((u, i) => ({ ...u, i }))
-    .filter((u) => (unit == null ? u.count > 0 : u.i === unit))
+    .filter((u) => (unit == null ? u.count && u.label : u.i === unit))
     .sort((a, b) => Number(b.label === '集团本部') - Number(a.label === '集团本部'))
-  const pathLabel = short(x.units[branch]?.label)
-  const branchLine = (position: number, n: number) => {
-    if (n <= 1 || position < 0) return null
-    const offset = ((position + 0.5) / n - 0.5) * 100
-    return (
-      <span
-        className="ot-wire"
-        style={{
-          left: Math.min(50, 50 + offset) + '%',
-          width: Math.abs(offset) + '%',
-          borderLeft: offset < 0 ? '1px solid var(--l)' : 'none',
-          borderRight: offset > 0 ? '1px solid var(--l)' : 'none',
-        }}
-      />
-    )
-  }
-  const people = (list: Member[], title: string) => (
-    <div className="ot-tier" key={title}>
-      <div className="ot-title">
-        {title} · {list.length}
-      </div>
-      <div className="ot-row">
-        {list.map((m) => (
-          <button data-member="" key={m.code} onClick={() => employee(m.code)}>
-            <Face name={m.name} photo={m.photo} />
-            <div>
-              <b>{m.name}</b>
-              <span title={m.post ?? ''}>{m.post ?? '岗位未登记'}</span>
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+  const [compact, toggle] = useState(false)
   return (
-    <section className="px-tree ot">
-      <div className="px-heading">
+    <section className="org-network" aria-label="组织架构">
+      <header className="org-tools">
         <h3>
-          <I k="tree" s={18} />
+          <I k="tree" s={16} />
           组织架构
         </h3>
-        <span>按登记岗位分层</span>
+        <button aria-pressed={!compact} onClick={() => toggle(false)}>
+          全体成员
+        </button>
+        <button aria-pressed={compact} onClick={() => toggle(true)}>
+          只看正副职
+        </button>
         <input
           aria-label="搜索当前分支"
           value={search}
           onChange={(e) => {
             filter(e.target.value)
             setPage(0)
-            choose(undefined)
           }}
           placeholder={dept == null ? '查找下属部门' : '姓名或岗位'}
         />
-      </div>
-      <div className="ot-root">
-        <button onClick={() => enter([])}>
-          <I k="org" s={18} />
+        {dept == null && <Pager page={page} set={setPage} size={3} n={depts?.length ?? 0} />}
+      </header>
+      <div className="org-network-body">
+        <button className="org-parent" onClick={() => enter([])}>
+          <I k="org" s={15} />
           大连商品交易所集团{unit == null && ' · ' + x.count + ' 人'}
         </button>
-      </div>
-      <div className="ot-level">
-        {units.map((u) => (
-          <div key={u.i} data-on={branch === u.i}>
-            <button disabled={!u.label} title={u.label ?? ''} onClick={() => enter([u.i])}>
-              {short(u.label)}
-              <span>{unit == null ? u.count + ' 人' : ''}</span>
-            </button>
-            {unit == null && (
-              <button
-                aria-label={'展开' + short(u.label)}
-                aria-expanded={branch === u.i}
-                disabled={!u.label}
-                onClick={() => {
-                  filter('')
-                  expand(u.i)
-                  choose(undefined)
-                  setPage(0)
-                }}
-              >
-                <I k={u.i === branch ? 'arrow' : 'right'} s={15} />
+        <div className="org-units">
+          {units.map((u, i) => (
+            <div key={u.i} data-chosen={u.i === branch}>
+              <button onClick={() => enter([u.i])}>
+                {short(u.label)} {unit == null && <b>{u.count}</b>}
               </button>
-            )}
-          </div>
-        ))}
-        {branchLine(
-          units.findIndex((u) => u.i === branch),
-          units.length,
-        )}
-      </div>
-      <div className="ot-tier">
-        <div className="ot-title">{pathLabel} · 分管领导未登记</div>
-        {dept == null && <Pager {...{ page, set: setPage, size: 4, n: depts?.length ?? 0 }} />}
-        {failed ? (
-          <button onClick={() => again((n) => n + 1)}>重新读取部门</button>
-        ) : !depts ? (
-          <Loading />
-        ) : !visible.length && dept == null ? (
-          '未找到匹配部门'
-        ) : (
-          <div className="ot-level">
-            {(dept == null ? visible : [{ ...x.depts[dept], i: dept, count: x.count }]).map((d) => (
-              <div data-on={selected === d.i} key={d.i}>
-                <button data-dept={d.i} disabled={!d.label} onClick={() => enter([branch, d.i])}>
-                  {d.label ?? '未登记'}
-                  <span>{d.count} 人</span>
+              {unit == null && (
+                <button
+                  aria-label={'展开' + short(u.label)}
+                  aria-expanded={branch === u.i}
+                  onClick={() => {
+                    expand(u.i)
+                    setPage(0)
+                    filter('')
+                  }}
+                >
+                  <I k={branch === u.i ? 'arrow' : 'right'} s={14} />
                 </button>
-                {dept == null && (
-                  <button
-                    aria-label={'查看' + d.label + '成员'}
-                    disabled={!d.label}
-                    aria-expanded={selected === d.i}
-                    onClick={() => choose(d.i)}
-                  >
-                    <I k={selected === d.i ? 'arrow' : 'right'} s={15} />
-                  </button>
-                )}
+              )}
+              {branch === u.i && (
+                <i
+                  aria-hidden="true"
+                  style={
+                    {
+                      left: Math.min(50, (units.length / 2 - i) * 100) + '%',
+                      width: Math.abs((units.length - 1) / 2 - i) * 100 + '%',
+                      '--end': i < units.length / 2 ? '0%' : '100%',
+                    } as React.CSSProperties
+                  }
+                />
+              )}
+            </div>
+          ))}
+        </div>
+        {failed ? (
+          <button onClick={() => again((v) => v + 1)}>重新读取部门</button>
+        ) : !child ? (
+          <Loading />
+        ) : !visible.length ? (
+          <p>未找到匹配部门</p>
+        ) : (
+          <div className="org-groups">
+            {branches(visible).map(({ leader, items }) => (
+              <div className="org-supervision" key={leader?.code ?? 'unknown'} style={{ flex: items.length }}>
+                <div className="org-boss">
+                  <strong>{short(child.units[branch].label)}</strong>
+                  {leader ? (
+                    <button onClick={() => employee(leader.code)}>
+                      <Face {...leader} />
+                      分管领导 · {leader.name}
+                    </button>
+                  ) : (
+                    <span>分管领导未登记</span>
+                  )}
+                </div>
+                <div className="org-branches">
+                  {items.map((d) => (
+                    <DepartmentBranch
+                      key={branch + '-' + d.i}
+                      child={child}
+                      index={d.i}
+                      fixed={dept == null ? undefined : roster}
+                      compact={compact}
+                      search={dept == null ? '' : search}
+                      enter={enter}
+                      employee={employee}
+                    />
+                  ))}
+                </div>
               </div>
             ))}
-            {dept == null &&
-              branchLine(
-                visible.findIndex((d) => d.i === selected),
-                visible.length,
-              )}
           </div>
         )}
       </div>
-      {selectedDept && (
-        <div className="ot-team" aria-label={selectedDept.label + '岗位层级'}>
-          {!members ? (
-            activeRoster.placeholder
-          ) : members.length ? (
-            <>
-              {tiers[0].length > 0 && people(tiers[0], selectedDept.label + ' · 正职')}
-              {tiers[1].length > 0 && people(tiers[1], '副职')}
-              {tiers[2].length > 0 &&
-                people(tiers[2], (tiers[0].length || tiers[1].length ? '' : selectedDept.label + ' · ') + '部门成员')}
-            </>
-          ) : (
-            '未找到匹配成员'
-          )}
-        </div>
-      )}
+      <footer>
+        按登记岗位分层{x.tags.length ? ' · 仅显示筛选范围内的人员' : ''} · 点击部门查看画像，点击姓名查看个人
+      </footer>
     </section>
+  )
+}
+
+function DepartmentBranch({
+  child,
+  index,
+  fixed,
+  compact,
+  search,
+  enter,
+  employee,
+}: {
+  child: Data
+  index: number
+  fixed?: ReturnType<typeof useRoster>
+  compact: boolean
+  search: string
+  enter: Enter
+  employee: Visit
+}) {
+  const d = child.depts[index]
+  const path = [child.path[0], index]
+  const fetched = useRoster({ ...child, path, count: d.count, weeks: d.weeks }, !fixed && !!d.label)
+  const { list, placeholder } = fixed ?? fetched
+  const [expanded, set] = useState(false)
+  const names = list?.filter((m) => (m.name + ' ' + (m.post ?? '')).toLowerCase().includes(search.trim().toLowerCase()))
+  const levels = layers(names ?? [])
+  const row = (m: Member) => (
+    <button data-member="" key={m.code} onClick={() => employee(m.code)}>
+      <Face name={m.name} photo={m.photo} />
+      <span>
+        <b>{m.name}</b>
+        <small title={m.post ?? ''}>{m.post?.replace(d.label ?? '', '') || m.post || '岗位未登记'}</small>
+      </span>
+    </button>
+  )
+  return (
+    <div className="org-branch">
+      <button className="org-dept" data-dept={index} disabled={!d.label} onClick={() => enter(path)}>
+        <strong>{d.label || '部门未登记'}</strong>
+        <span>{fixed ? child.count : d.count} 人</span>
+        <I k="right" s={14} />
+      </button>
+      {!d.label ? null : !names ? (
+        placeholder
+      ) : !names.length ? (
+        <p>未找到匹配人员</p>
+      ) : (
+        <>
+          {levels.slice(0, 2).map((tier, i) =>
+            tier.length ? (
+              <div key={i} className="org-role" data-role={i}>
+                <span>{i ? '副职' : '正职'}</span>
+                {tier.map(row)}
+              </div>
+            ) : (
+              !search && (
+                <div key={i} className="org-role">
+                  <span>{i ? '副职' : '正职'}</span>当前范围无登记
+                </div>
+              )
+            ),
+          )}
+          {!compact && levels[2].length > 0 && (
+            <div className="org-staff">
+              <header>
+                部门成员 · {levels[2].length}
+                {!fixed && levels[2].length > 6 && (
+                  <button aria-expanded={expanded} onClick={() => set(!expanded)}>
+                    {expanded ? '收起' : '全部展开'}
+                  </button>
+                )}
+              </header>
+              <div>{(fixed || expanded ? levels[2] : levels[2].slice(0, 6)).map(row)}</div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 export function Effort({
@@ -473,7 +507,7 @@ export function Effort({
       <div className="px-heading">
         <h3>
           <I k="chart" />
-          人员工时分布
+          团队负荷与工时分布
         </h3>
         <span>12 月 7 日 – 13 日　中位数 {time(w.median)}</span>
         <div>
@@ -507,6 +541,21 @@ export function Effort({
           <summary>饱和度依据</summary>
           仅有一个完整周的登记工时。需核对同周排班、休假、出差和任务量，才能判断饱和度。缺失记录不计入均值和分组。
         </details>
+      </div>
+      <div className="org-spread">
+        {[
+          ['低于中位数', w.low.length],
+          ['中位数', w.valid.length - w.high.length - w.low.length],
+          ['高于中位数', w.high.length],
+          ['缺少记录', list.length - w.valid.length],
+        ].map(([title, n], i) => (
+          <div key={i}>
+            <span>
+              {title} · {n} 人
+            </span>
+            <i style={{ width: (100 * Number(n)) / (list.length || 1) + '%' }} />
+          </div>
+        ))}
       </div>
       <div className="px-distribution" data-heat={heat}>
         <div>
@@ -556,6 +605,13 @@ export function Effort({
           </button>
         ))}
         {!rows.length && <p>此范围没有符合条件的人员。</p>}
+      </div>
+      <div className="ot-note">
+        <I k="pin" s={15} />
+        <div>
+          <b>排班与支持</b>
+          {workloadNote(list)}
+        </div>
       </div>
     </section>
   )
