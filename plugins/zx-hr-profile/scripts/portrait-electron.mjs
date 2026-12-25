@@ -84,7 +84,12 @@ try {
     write: false,
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  if (process.env.HR_LIVE === '1') {
+  if (process.env.HR_LAYOUT === 'conversation') {
+    live = { dispose() {}, get: k => k === 'modelController' ? { catalog: async () => ({
+      default: { provider:'test', model:'a' },
+      groups: [{ id:'test', name:'测试目录', models: [{ id:'a', name:'测试 A' },{ id:'b', name:'测试 B' }] }],
+    }) } : undefined }
+  } else if (process.env.HR_LIVE === '1') {
     try { live = await (await import('./live-model.mjs')).liveHost(process.env.HR_CHECKOUT) }
     catch (error) {
       if (!interactive) throw error
@@ -131,6 +136,16 @@ try {
     const c = new AbortController()
     streams.set(id, c)
     try {
+      if (process.env.HR_LAYOUT === 'conversation') {
+        const emit = frame => page.evaluate(([id, frame]) => window[id]?.enqueue(new TextEncoder().encode(JSON.stringify(frame) + '\n')), [id, frame])
+        for (const analysis of ['第一段', '第一段。第二段']) {
+          await emit({ kind:'text', title:'流式回答', analysis, advice:'' })
+          await new Promise(resolve => setTimeout(resolve, 550))
+          if (c.signal.aborted) return
+        }
+        await emit({ kind:'done', result:{ title:'流式回答', analysis:'第一段。第二段。', advice:'', skills:[], terms:['人员'], sources:[], cards:[] } })
+        return
+      }
       const response = await api.fetch(
         new Request('http://localhost' + api.path, {
           method: 'POST',
@@ -203,7 +218,9 @@ try {
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
     if (out && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if(interactive){
+  if (process.env.HR_LAYOUT === 'conversation') {
+    await (await import('./conversation-check.mjs')).checkConversation({page, desk, out})
+  } else if(interactive){
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
     await desk.locator('.ly').waitFor({timeout:45000})
     if(!smoke){
@@ -224,7 +241,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || ['layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || ['conversation','layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'ribbon') {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })

@@ -1,3 +1,5 @@
+import { PortraitConversation } from './PortraitConversation'
+import { appendTurn, chatReply, scopeHint } from './portrait-chat'
 import { ReadingBody } from './ReadingBody'
 import { readingSections } from './reading-sections'
 import { proofLines } from './reading'
@@ -8,7 +10,7 @@ import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields } from './dimensions'
 import { QueryView } from './QueryView'
 import { charts, validSpec, compute, specTitle, type Spec } from './explore'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
 import { ProfileRibbon } from './ProfileRibbon'
@@ -237,31 +239,46 @@ export function Studio({
   }, [])
   const [turns, rememberTurns] = useState<{ question: string; lines: string[] }[]>([])
   const following = useRef(true)
+  const retrying = useRef(false)
+  const [detached, detach] = useState(false)
   const last = useRef<string[]>()
   useEffect(() => {
     if (!q || !response || last.current === response) return
     last.current = response
-    rememberTurns((rows) => [
-      ...(rows.at(-1)?.question === q ? rows.slice(0, -1) : rows).slice(-39),
-      { question: q, lines: response },
-    ])
+    const retry = retrying.current
+    retrying.current = false
+    rememberTurns(rows => appendTurn(rows, { question: q, lines: response }, retry))
   }, [q, response])
   const priorTurns = q && response && turns.at(-1)?.lines === response ? turns.slice(0, -1) : turns
-  useEffect(() => {
+  function followLatest() {
     following.current = true
-  }, [q])
+    detach(false)
+    const el = chat.current
+    if (el) el.scrollTop = el.scrollHeight
+  }
+  useLayoutEffect(() => {
+    followLatest()
+    const el = chat.current
+    if (!el) return
+    const resize = new ResizeObserver(() => {
+      if (following.current) el.scrollTop = el.scrollHeight
+    })
+    resize.observe(el)
+    if (el.firstElementChild) resize.observe(el.firstElementChild)
+    return () => resize.disconnect()
+  }, [rail, board])
   const { selected, choices: directory } = useModels()
   const [generated, renderResult] = useState<Result>()
+  const [localTurn, setLocalTurn] = useState(false)
   const [failed, setFailed] = useState(false)
   const [applied, applyDone] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [liveCopy, streamCopy] = useState<Copy>()
   const [stage, setStage] = useState('正在查询 WeKnora')
   const [liveCharts, setLiveCharts] = useState<Spec[]>([])
-  useEffect(() => {
-    const node = chat.current
-    if (node && following.current && q) node.scrollTop = node.scrollHeight
-  }, [liveCopy, turns, busy, q, rail])
+  useLayoutEffect(() => {
+    if (following.current && chat.current) chat.current.scrollTop = chat.current.scrollHeight
+  }, [liveCopy, turns, busy, q, response, rail])
   function updateStream(event: Progress) {
     if (event.kind === 'text') {
       streamCopy(event)
@@ -438,7 +455,11 @@ export function Studio({
     ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order),
     prior = current,
     targets:Panel[]=[],
+    retry = false,
   ) {
+    setLocalTurn(false)
+    retrying.current = retry
+    followLatest()
     retryPanels.current=targets
     retryPrior.current = prior
     retryFocus.current = ids
@@ -492,7 +513,6 @@ export function Studio({
       if (!r.ok || v?.error) {
         const messages: Record<string, string> = {
           source: 'WeKnora 数据暂不可用，请稍后重试',
-          terms: '请明确要分析的画像指标',
           model: '当前模型不可用，请刷新模型目录',
           plan: '模型选择了不可用的图表',
           skill: '解读技能缺失或版本不匹配，请检查人力画像插件后重试',
@@ -501,6 +521,10 @@ export function Studio({
           numbers: '模型回答中的部分数字缺少数据支持',
           incomplete: '模型提前停止',
           scope: '数据范围发生变化，请刷新画像',
+        }
+        if (v?.error === 'terms' || v?.error === 'insufficient') {
+          answer([v.error === 'terms' ? scopeHint : messages.insufficient])
+          return
         }
         setFailed(true)
         answer([
@@ -598,6 +622,9 @@ export function Studio({
     nav(next.tab)
   }
   function feedback(question: string, lines: string[], id?: Key) {
+    retrying.current = false
+    followLatest()
+    setLocalTurn(false)
     focus(id)
     say(question)
     answer(lines)
@@ -823,8 +850,19 @@ export function Studio({
   }
   async function ask(value = draft) {
     const text = value.trim().replace(/\s+/g, '')
-    if (!text) return
+    if (!text || busy) return
     if (value === draft) edit('')
+    const localReply = chatReply(text, selected, !!directory)
+    if (localReply) {
+      // Conversation controls must not replace the analysis, selection, or preview on the canvas.
+      followLatest()
+      retrying.current = false
+      setFailed(false)
+      setLocalTurn(true)
+      say(value.trim())
+      answer(localReply)
+      return
+    }
     const cachedAnswer = snapshotAnswer(x,text)
     if (cachedAnswer) {
       clear()
@@ -1257,6 +1295,7 @@ export function Studio({
                   aria-label="新建对话"
                   onClick={() => {
                     clear()
+                    followLatest()
                     rememberTurns([])
                     edit('')
                   }}
@@ -1268,15 +1307,31 @@ export function Studio({
                 </button>
               </div>
             </div>
+            <PortraitConversation draft={draft} edit={edit} busy={busy} submit={() => void ask()}
+              cancel={() => {
+                stop()
+                const partial = liveCopy ? [liveCopy.title, liveCopy.analysis, liveCopy.advice].filter(Boolean) : []
+                answer([...partial, '已停止生成'])
+              }}
+              placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab))}
+              tools={<div className="hr-chat-tools">
+                <span title={name}>{name}</span>
+                <ModelPicker reset={clear} />
+              </div>}>
+            <div className="hr-transcript">
             <div
               className="hr-chat"
+              data-conversation-scroll=""
+              role="log" aria-label="画像会话"
               data-conversation={!!q || !!turns.length}
               ref={chat}
               onScroll={(e) => {
                 const el = e.currentTarget
-                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+                detach(!following.current)
               }}
             >
+              <div className="hr-messages">
               {priorTurns.map((turn, i) => (
                 <div className="hw-chat past-turn" key={i}>
                   <p>{turn.question}</p>
@@ -1289,48 +1344,36 @@ export function Studio({
                 </div>
               ))}
               {q ? (
-                <div className="hw-chat" role="log">
+                <div className="hw-chat">
                   <p>{q}</p>
                   <b>
                     <img src={brand} width={22} alt="" />
                     智询
                   </b>
-                  {busy && (
+                  {busy && !liveCopy && (
                     <div className="iq-progress" role="status">
                       <i />
                       {stage} · {seconds} 秒
                     </div>
                   )}
-                  {(busy || !generated?.skills.length) && <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>}
+                  {(busy || localTurn || !generated?.skills.length) && <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>}
                   {busy && liveCopy && (
                     <div className="iq-stream" data-live-answer="">
                       {liveCopy.analysis}
                       {liveCopy.advice && <p>{liveCopy.advice}</p>}
                     </div>
                   )}
-                  {busy && (
-                    <button
-                      type="button"
-                      className="px-retry"
-                      onClick={() => {
-                        stop()
-                        answer(['已取消生成'])
-                      }}
-                    >
-                      停止生成
-                    </button>
-                  )}
                   {failed && (
                     <button
                       type="button"
                       className="px-retry"
-                      onClick={() => void generate(q, retryFocus.current, retryPrior.current,retryPanels.current)}
+                      onClick={() => void generate(q, retryFocus.current, retryPrior.current,retryPanels.current,true)}
                     >
                       重新生成
                     </button>
                   )}
                   {!busy &&
-                    (generated ? (
+                    (generated && !localTurn ? (
                       <div className="iq-answer">
                         {generated.skills.length ? <ReadingBody result={generated} /> : (
                           <>{generated.analysis}<p>{generated.advice}</p></>
@@ -1347,7 +1390,7 @@ export function Studio({
                         </div>
                       </div>
                     ) : (
-                      <p>{response?.[1]}</p>
+                      response?.slice(1).filter(Boolean).map((line, i) => <p key={i}>{line}</p>)
                     ))}
                 </div>
               ) : (
@@ -1373,37 +1416,11 @@ export function Studio({
                   ))}
                 </div>
               )}
-            </div>
-            <form
-              className="ai-input-box"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!busy) void ask()
-              }}
-            >
-              <textarea
-                aria-label="输入画像问题"
-                placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab)) + '，或描述想看的图表'}
-                rows={2}
-                maxLength={240}
-                value={draft}
-                onChange={(e) => edit(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault()
-                    if (!busy) void ask()
-                  }
-                }}
-              />
-              <div className="ai-input-footer">
-                <I k={emp ? 'user' : 'org'} s={16} />
-                <span title={name}>{name}</span>
-                <ModelPicker reset={clear} />
-                <button type="submit" className="ai-send-btn" aria-label="提问" disabled={busy || !draft.trim()}>
-                  <I k="send" />
-                </button>
               </div>
-            </form>
+            </div>
+            {detached && <button type="button" className="hr-latest" aria-label="回到最新消息" onClick={followLatest}>↓</button>}
+            </div>
+            </PortraitConversation>
           </aside>
         )}
         <main className="hr-content" ref={main} aria-label={heading}>
