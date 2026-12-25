@@ -1,4 +1,5 @@
 import { short } from './GroupBoard'
+import { Face } from './Face'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { ModelPicker, useModels } from './ModelPicker'
@@ -547,7 +548,7 @@ export function Register({ back, pool, detail }: Props) {
                       >
                         <td>
                           <button className="rg-person">
-                            <i>{row.name?.slice(0, 1)}</i>
+                            <Face code={row.emp} name={row.name ?? ''} />
                             <strong>
                               {row.name} <small>{row.emp}</small>
                             </strong>

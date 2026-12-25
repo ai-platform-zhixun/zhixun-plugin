@@ -3,6 +3,11 @@ import { build } from 'esbuild'
 import { guideIds } from '../src/methods.ts'
 import { readGuide } from '../src/bridge.mjs'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+const demo = process.argv[2] === '--demo-faces'
+  ? await (await import('./demo-faces.mjs')).prepareFaces(process.argv[3], process.argv[4])
+  : undefined
+const dist = demo?.dist ?? 'dist'
 const { name } = JSON.parse(await readFile('package.json', 'utf8'))
 const digests = Object.fromEntries(
   await Promise.all(
@@ -16,7 +21,7 @@ const digests = Object.fromEntries(
 )
 await build({
   entryPoints: ['src/index.ts'],
-  outfile: 'dist/index.js',
+  outfile: join(dist, 'index.js'),
   format: 'esm',
   platform: 'node',
   bundle: true,
@@ -32,7 +37,8 @@ await build({
 })
 await build({
   entryPoints: ['src/client.tsx'],
-  outfile: 'dist/client.js',
+  outfile: join(dist, 'client.js'),
+  define: { __HR_DEMO_FACES__: JSON.stringify(demo?.faces ?? {}), __HR_STYLES__: JSON.stringify(demo?.styles ?? {}) },
   bundle: true,
   platform: 'browser',
   format: 'cjs',

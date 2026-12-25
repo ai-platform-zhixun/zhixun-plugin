@@ -252,7 +252,7 @@
     padding: 0;
     gap: 8px;
   }
-  & .rg-person i {
+  & .rg-person .bd-face {
     font-style: normal;
     border-radius: 50%;
     width: 26px;
@@ -489,16 +489,11 @@
   & .rg-person {
     gap: 10px;
   }
-  & .rg-person i {
-    width: 26px;
-    height: 26px;
-    line-height: 26px;
-  }
-  & tbody tr:nth-child(3n + 2) i {
+  & tbody tr:nth-child(3n + 2) .rg-person .bd-face {
     color: var(--jadeText);
     background: color-mix(in srgb, var(--jade) 12%, transparent);
   }
-  & tbody tr:nth-child(3n) i {
+  & tbody tr:nth-child(3n) .rg-person .bd-face {
     color: light-dark(#7354ac, #bba0ff);
     background: color-mix(in srgb, #885ac8 12%, transparent);
   }

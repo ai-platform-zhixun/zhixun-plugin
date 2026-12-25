@@ -5,8 +5,10 @@ import { mkdtemp, writeFile, rm, mkdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { apply } from '../dist/index.js'
+import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
+const dist = process.env.HR_LAYOUT === 'faces' ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
+const { apply } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))
 const out = process.env.HR_EVIDENCE
@@ -150,7 +152,7 @@ try {
     await page.evaluate(() => { window.deferEntry = true })
   }
   await page.addScriptTag({ content: outputFiles[0].text })
-  await page.addScriptTag({ content: await readFile(resolve('dist/client.js'), 'utf8') })
+  await page.addScriptTag({ content: await readFile(join(dist, 'client.js'), 'utf8') })
   if (entryMode) {
     const start = performance.now()
     if (process.env.HR_LAYOUT === 'entry-warm') {
@@ -308,6 +310,8 @@ try {
     }
     console.log('PASS live employee overview, cited sources and local drill-down',await links.count())
     }
+  } else if (process.env.HR_LAYOUT === 'faces') {
+    await (await import('./check-faces.mjs')).checkFaces({page, desk: page.locator('.zx-hr'), capture, standalone:true})
   } else if (process.env.HR_LAYOUT === 'directory') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     page.setDefaultTimeout(32000)

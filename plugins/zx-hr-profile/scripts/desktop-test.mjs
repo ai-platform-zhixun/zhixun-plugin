@@ -220,6 +220,8 @@ try {
     assert.ok(groupReads <= 1)
     assert.equal(await waiting.count(), 0)
     await click('返回首页')
+  } else if (process.env.HR_LAYOUT === 'faces') {
+    await (await import('./check-faces.mjs')).checkFaces({page, desk, capture})
   } else if (process.env.HR_LAYOUT === 'directory') {
     page.setDefaultTimeout(32000)
     const title = desk.locator('.vw-welcome-intro h1')

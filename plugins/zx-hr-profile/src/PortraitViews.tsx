@@ -217,7 +217,7 @@ export function Identity({
   }
   return (
     <section className="px-id">
-      <Face name={who(x)} photo={typeof b.照片 === 'string' ? b.照片 : undefined} />
+      <Face code={b.工号} name={who(x)} photo={typeof b.照片 === 'string' ? b.照片 : undefined} />
       <h2>{who(x)}</h2>
       <p>{number(b.登记岗位)}</p>
       <button aria-label="查看完整基本信息" onClick={() => goto(1)}>
@@ -433,7 +433,7 @@ function DepartmentBranch({
   const levels = layers(names ?? [])
   const row = (m: Member) => (
     <button data-member="" key={m.code} onClick={() => employee(m.code)}>
-      <Face name={m.name} photo={m.photo} />
+      <Face code={m.code} name={m.name} photo={m.photo} />
       <span>
         <b>{m.name}</b>
         <small title={m.post ?? ''}>{m.post?.replace(d.label ?? '', '') || m.post || '岗位未登记'}</small>

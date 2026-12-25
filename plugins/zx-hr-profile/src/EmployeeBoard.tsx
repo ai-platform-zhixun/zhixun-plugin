@@ -48,7 +48,7 @@ export function EmployeeBoard({ x, goto }: { x: Data; goto: (i: number) => void 
           <I k="user" s={18} />
           基本信息
         </div>
-        <Face name={String(b.姓名)} photo={typeof b.照片 === 'string' ? b.照片 : undefined} />
+        <Face code={b.工号} name={String(b.姓名)} photo={typeof b.照片 === 'string' ? b.照片 : undefined} />
         <strong>{b.姓名}</strong>
         <span>{[b.单位, b.登记岗位].filter(Boolean).join(' · ')}</span>
         <div className="bd-tabs">
