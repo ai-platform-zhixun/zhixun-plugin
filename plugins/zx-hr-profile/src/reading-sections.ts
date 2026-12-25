@@ -1,11 +1,17 @@
 type Copy = { title: string; analysis: string; advice: string }
 
 export const sectionPrompt = [
-  '每次解读只有总结、知悉、关注三段，每项一个自然段。只输出JSON对象 {"title":"总结正文","analysis":"知悉正文","advice":"关注正文","sources":["证据英文键"]}。三个字段都不用换行，不写标签、编号、Markdown或另外的标题。',
-  '总结（title）：用一句完整的话说最重要的发现、可考虑的方向或暂不处理的理由。约30字。让读者单看这一句也明白重点，不用命令语气或直接定性。',
-  '知悉（analysis）：写至少两句完整的话，用句号分隔。把关键事实和对工作的意义放在同一段。先讲与总结相关的事实，再用一句话解释它为什么重要。约80字，区分记录和推测，避免重复总结。',
-  '关注（advice）：用“建议”“可以考虑”或“不妨”引出一项可执行的安排，写明何时需要调整或怎样看出进步。约60字。无需干预时可建议维持现状，写出重新考虑的条件。没有依据不要编造风险。',
+  '你是熟悉业务的人力专家，正在向一位没有看过报表的领导当面汇报。先说人或事情怎么样，依据是什么，再说现在要不要处理。读起来像日常说话，别像填表。只输出JSON对象 {"title":"总结正文","analysis":"知悉正文","advice":"关注正文","sources":["证据英文键"]}。各项一个自然段，不写标签、编号或Markdown。',
+  '总结：一句话把重点说透，最好不超过28字，最多40字。说清谁做过什么、哪项工作可试着交给谁，或者什么变了、对安排有没有影响。不要只写主题，不要用指令，不要问问题。概括经验时说“做过什么”，不要硬凑“可让本人推进某项工作”。',
+  '知悉：只讲支持总结的一两条事实，一句话讲明白就停。优先说做过什么、前后差在哪里，不重复结论、不展开推理、不附免责声明。通常40至60字，最多88字。读给外行听，把“口径”说成“怎么算、哪些能放在一起比”，“交付”说成“写出什么、给谁用”。不要罗列资格、工时和日期。',
+  '关注：先判断眼下有没有具体事项需要处理。没有就只写“目前无需特别关注。”，不再追加例行检查、培训或假想风险。证据不足时说明缺少的关键依据，不把没记录说成没问题。确有安排才写一项建议，直接从“建议”或“可以考虑”开头，点明谁在什么时候具体做什么，最好不超过45字，最多68字。别说加强、跟进、持续关注。不要重复总结。',
 ].join('\n')
+
+export const noAction = '目前无需特别关注。'
+
+export function isNoAction(text: string) {
+  return /^(?:目前|暂时|当前)?(?:无需特别关注|暂无需要特别关注的事项|无需额外处理|不需要额外处理|不用处理)[。.]?$/.test(text.trim())
+}
 
 const prefix = /^(?:【(总结|知悉|关注)】|(?:\*\*)?(总结|知悉|关注)(?:\*\*)?(?:[：:]\s*|[\s　]+|$))\s*/
 const embedded = /(?:【(?:总结|知悉|关注)】|(?:^|[\s。；])(?:\*\*)?(?:总结|知悉|关注)(?:\*\*)?[：:])/
@@ -29,8 +35,10 @@ export function normalizeReading(value: Copy, layered = false): Copy {
   const advice = paragraph(value.advice, '关注')
   if (new Set([title, analysis, advice]).size !== 3) throw Error('format')
   if (layered) {
-    const points = analysis.split(/[。！？；]/).map(s => s.trim()).filter(Boolean)
-    if (new Set(points).size < 2 || /^(建议|不妨|可以考虑)?(持续|后续|重点|进一步)?(关注|跟进|观察|核实)(变化|情况|效果)?[。！]?$/.test(advice))
+    // One key fact is enough. Reject isolated dashboard counters, not short explanations.
+    if (title.length > 40 || /[。！!：:；;].|[？?]/.test(title) || analysis.length > 88 || advice.length > 68 ||
+      /^(?:在岗|在册|记录|共|合计|登记)\s*\d+\s*(?:人|项|条|次)[。.]?$/.test(analysis) ||
+      /^(建议|不妨|可以考虑)?(持续|后续|重点|进一步)?(关注|跟进|观察|核实|加强管理|加强培养)(变化|情况|效果)?[。！]?$/.test(advice))
       throw Error('format')
   }
   return { title, analysis, advice }

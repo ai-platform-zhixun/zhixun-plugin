@@ -160,7 +160,7 @@ try {
     assert.ok(!result.error, name + ' ' + result.error)
     assert.ok(calls > before)
     assert.deepEqual(result.skills, expected)
-    assert.match(result.advice, /^(建议|可以考虑|可考虑|不妨)/)
+    assert.match(result.advice, /^(建议|可以考虑|可考虑|不妨|目前无需特别关注。$)/)
     assert.ok(result.sources.length && result.sources.every((k) => focus.includes(k)))
     console.log(
       'PASS',

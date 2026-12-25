@@ -1,8 +1,8 @@
+import { isNoAction, noAction } from './reading-sections.ts'
 // One writing policy for every built-in reading, including overview and cross-card responses.
 export const advisoryPolicy = [
   '本次所有解读都用建议式语气。只陈述可核对的时间、数量、任职和登记事实。标题可提出一项具体建议或概括客观变化，不替主管下结论。',
-  '对原因、价值、能力、风险一律保留可能性。知悉中的解释从“可能”“或许”“可以考虑”“建议结合”等角度解释，写清这种判断对下一步的意义。不要断言因果、个人能力或评价高低，不使用“确认”“证实”“证明”“这说明”“必然”“必须”“应当”等定论或命令。',
-  '建议以“建议”“可以考虑”“不妨”之一开头，写一项可选行动。以能实际安排的工作为主，只有明确要求面谈问题时才提问。优势只写事实或可能的帮助，发展提示也用建议语气。',
+  '推测要留有余地。事实可直说，不强加“可能”。不用“确认、证实、证明、这说明、必然、必须、应当”。具体行动以“建议”“可以考虑”“不妨”开头。无需处理时直接说“目前无需特别关注。”。',
 ].join('\n')
 
 const optional =
@@ -30,9 +30,13 @@ export function assertAdvisory(value: string, analysis = false) {
 }
 
 // Only soften an action after ruling out definitive judgments. Never prefix a rejected claim.
-export function suggest(value: string) {
+export function suggest(value: string, requireAction = false) {
   const text = value.trim()
   assertAdvisory(text)
+  if (isNoAction(text)) return noAction
+  // Do not turn a statement of fact into a recommendation by prefixing it.
+  if (requireAction && (!/^(?:建议|可以考虑|可考虑|不妨)/.test(text) ||
+    /^(?:建议|可以考虑|可考虑|不妨)(?:目前没有|现有记录|本月已有|这位员工已|该员工已|暂未|暂无)/.test(text))) throw Error('format')
   if (/^(?:建议|可以考虑|可考虑|不妨)/.test(text)) return text
   if (
     /^(?:可以|可)(?:先|从|结合|对照|通过|查|看|选|用|将|把|请|让|在|核|取|抽|参考|询问|尝试|重点|关注|进一步)/.test(
