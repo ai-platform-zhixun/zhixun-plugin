@@ -84,6 +84,7 @@ export function validGeneration(v: unknown): v is Task {
     t.focus.every((k) => forKind(kind).includes(k))
   )
 }
+class OutputLimitError extends Error {}
 const vocabulary =
   /工作日工时|集团领导|管理层|业务主管|人力资源|人才培养|人员安排|培养|梯队|调配|交接|排班|建议|统计|各有|份数|数量|文稿|类别|登记录入|对照|重新组织图表|重新解读专题|司龄|整月|现岗|主档|字段|待补充|入司|登记|资格类别|撤销|颁发|任职类型|任职段|异动原因|记录数|差额|相差|在册|占比|覆盖率|比例|按类型|等级|性别|年龄段|专业|学历|学位|职级|类别|分年|按年|年度|按月|年限|考核|分项|本年|关联|排序|跨维度|前三|前五|月份|当前图表|报告|工时投入|工作投入|组织结构|人员配置|组织能力|基本信息|关键历练|能力素质|成就信息|画布|画像|概览|解读|组织|部门|团队|员工|人员|岗位|职级|专业|人数|年龄|学历|硕士|以上|司龄|在岗|出差|休假|抽调|状态|异动|轮岗|计划|未来|累计|退休|入职|晋升|资格|测评|考核|成果|任务|签报|报告|研究|工时|时长|强度|饱和度|分布|投入|加班|作息|上下班|上班|下班|最早|最晚|每天|每日|哪个|哪天|本周|有效|完整周|记录日|前一个|前一|上一|逐日|按日|按周|按星期|星期|周几|周一|周五|工作日|周末|均值|均线|平均|日均|人均|中位数|差值|基准|偏离|增幅|增量|增加|减少|最多|最少|最大|最小|从高到低|降序|升序|排序|排名|前三|前五|前十|热图|柱状图|改为|改成|同样|上图|再加|一起|分别|波动|偏高|偏低|最长|最短|最高|最低|多少|忙不忙|负荷|履历|经历|任职|教育|能力|成就|奖惩|工作|变化|趋势|区别|差异|比较|对比|结合|分析|生成|可视化|重点|建议|原因|为什么|总结|归纳|汇报|轨迹|洞察|代表事项|成长|发展|奖励|面谈|提纲|问题|核查|详细|简短|简洁|一句话|两条|三条|哪些|继续|进一步|异常|风险|依据|热力图|折线图|条形图|环形图|表格|指标卡|箱线图|时间轴|这张图|专题|综合|360|前(?:50|[1-4]\d|[1-9])(?!\d)/g
 const numbers = (s: string) => s.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? []
@@ -102,6 +103,13 @@ export async function generate(
     throw Error('model')
   await llm.resolveCallConfig({ provider, model })
   const kind = 'employee' in scope ? 'person' : 'org'
+  const requestedTab = tabs[kind].findIndex((name) => t.question === '生成' + name + '画像')
+  if (
+    requestedTab > 0 &&
+    requestedTab < tabs[kind].length - 1 &&
+    (requestedTab !== tab || !focus.length || focus.some((key) => catalog[key].tab !== requestedTab))
+  )
+    throw Error('scope')
   const ids = forKind(kind)
   const terms = t.question.match(vocabulary)?.slice(0, 48) ?? []
   if (!terms.length) throw Error('terms')
@@ -125,6 +133,7 @@ export async function generate(
   }
   async function call(system: string, input: object, known?: Set<number>, evidenceKeys?: Key[]) {
     let previous = ''
+    let limited = false
     signal.throwIfAborted()
     let raw = '',
       done = false
@@ -144,7 +153,10 @@ export async function generate(
       }
       if (part.type === 'block-end' && part.block?.type === 'text' && !seen.has(part.index))
         raw += part.block.text ?? ''
-      if (part.type === 'finish') done = part.reason?.kind === 'stop'
+      if (part.type === 'finish') {
+        done = part.reason?.kind === 'stop'
+        limited = part.reason?.kind === 'max-tokens'
+      }
       if (raw.length > 9000) throw Error('length')
       if (known && send && part.type === 'text-delta') {
         const copy = partialText(raw, known)
@@ -161,6 +173,7 @@ export async function generate(
       }
     }
     signal.throwIfAborted()
+    if (limited) throw new OutputLimitError('incomplete')
     if (!done) throw Error('incomplete')
     try {
       return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
@@ -391,9 +404,11 @@ export async function generate(
   reading = !queries && !adviceOnly && /画像$|解读|AI (?:分析|轨迹洞察|总结|归纳)/.test(t.question)
   const dimensionRead = reading && !['生成员工画像', '生成组织画像'].includes(t.question)
   const methods = dimensionRead ? methodsFor(kind, selected) : []
-  const skills = methods.length
-    ? methods
-    : [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
+  const skills = !reading
+    ? []
+    : methods.length
+      ? methods
+      : [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
   const specific = methods.length === 1 && t.question === '生成' + tabs[kind][tab] + '画像' ? methods[0] : undefined
   const evidenceIds = readingKeys(x, specific, selected)
   const guide = await Promise.all(skills.map((id) => readGuide(id)))
@@ -429,7 +444,6 @@ export async function generate(
         ? '站在部门负责人角度，关注排班、任务分工和关键岗位备份。'
         : '站在集团领导角度，关注人才梯队、资源调配、能力覆盖和交接连续性。') +
     '先回答问题，再说明对管理的影响。明确索要建议时给出责任角色和可执行动作。差异很小时说明是否值得调整，不必制造风险。资料不足时明确需要的业务信息。不要只建议核查数据，不依据工时判断绩效或直接作人事决定。直接引用工具提供的时分，不计算时差，不拆分日期，不将总数加千位分隔符。英文来源键只写入sources与id，正文写中文业务名称。\n' +
-    guide.join('\n') +
     '\n仅输出JSON对象 {"title":"直接回答的短标题","analysis":"用中文根据证据回答当前问题","advice":"具体的人力管理建议","sources":["实际引用的工具英文id"]}。标题不超过24字，分析以关键证据为主，建议说明后续如何检验，合计尽量在300字以内。用简洁自然的中文。不复述输入、匿名编号或整列数据，不把匿名化当作数据缺失，不用Markdown。报告或面谈提纲可以展开至450字。仅使用证据中已有的原始数字，不自行计算、不换算日期、不列数字序号、不预测、不编造。数据不足时直接说明。'
   const full =
     kind === 'person' &&
@@ -522,6 +536,11 @@ export async function generate(
     return { draft, sources }
   }
   const { draft, sources } = await summarize('').catch((e: unknown) => {
+    signal.throwIfAborted()
+    if (reading && e instanceof OutputLimitError)
+      return summarize(
+        '上一次达到输出上限。直接返回完整 JSON，保留所有必填字段及引用。只讲最关键的一条判断、两条依据和一个核实动作，正文不超过一百字。',
+      )
     if ((!queries && !adviceOnly && !reading) || !(e instanceof Error) || !['format', 'numbers'].includes(e.message))
       throw e
     return summarize(

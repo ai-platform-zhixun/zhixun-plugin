@@ -89,4 +89,14 @@ export async function query(request, signal) {
 export function readGuide(id) {
   if (!methodLabel(id)) throw Error('skill')
   return readFile(new URL('../skills/' + id + '/SKILL.md', import.meta.url), 'utf8')
+    .then((raw) => {
+      const guide = raw.replaceAll('\r\n', '\n')
+      const header = /^---\nname: ([a-z-]+)\ndescription: [^\n]+\n---\n([\s\S]+)$/.exec(guide)
+      if (header?.[1] !== id || !header[2].trim()) throw Error('skill')
+      // The build embeds the approved contents' digests. Source-mode tests also validate the header.
+      if (typeof __HR_GUIDES__ !== 'undefined' && __HR_GUIDES__[id] !== createHash('sha256').update(guide).digest('hex'))
+        throw Error('skill')
+      return guide
+    })
+    .catch(() => { throw Error('skill') })
 }

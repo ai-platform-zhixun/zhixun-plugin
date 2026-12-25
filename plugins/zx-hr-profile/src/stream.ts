@@ -8,7 +8,7 @@ type Frame = Progress | { kind: 'error'; error: string } | { kind: 'done'; resul
 export const media = 'application/x-ndjson'
 export const failure = (e: unknown) => {
   const reason = e instanceof Error ? e.message : ''
-  return ['insufficient', 'scope', 'model', 'numbers', 'terms', 'plan', 'incomplete', 'format', 'source'].includes(
+  return ['insufficient', 'scope', 'model', 'numbers', 'terms', 'plan', 'incomplete', 'format', 'source', 'skill'].includes(
     reason,
   )
     ? reason

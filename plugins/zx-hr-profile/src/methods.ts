@@ -21,6 +21,8 @@ const labels: Record<string, string> = {
   'hr-workload': '工时与考勤',
 }
 
+export const guideIds = Object.freeze(Object.keys(labels))
+
 export function methodLabel(id: string) {
   return typeof id === 'string' && Object.hasOwn(labels, id) ? labels[id] : undefined
 }

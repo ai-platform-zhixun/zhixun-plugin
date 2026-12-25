@@ -253,6 +253,8 @@ test('member summaries use calculated distribution, keep individual rows local a
     async (s) => (s.roster ? { roster } : snapshot),
   )
   assert.equal(result.title, good.title)
+  assert.deepEqual(result.skills, [])
+  for (const request of calls) assert.doesNotMatch(request.system, /name: hr-/)
   const data = JSON.parse(calls[1].messages[0].content[0].text).证据.weekly.数据[0]
   assert.equal(data.高于基准人数, 2)
   assert.equal(data.低于基准人数, 2)
@@ -321,6 +323,8 @@ test('卡片修改只允许当前卡片合法样式，跨维度分析只读入�
   const edit = { ...task, question: '调整当前图表 · 人员状态 · 改成柱状图' }
   const good = await generate(host(calls, [{ mode: 'column' }, answer]), edit, new AbortController().signal, query)
   assert.deepEqual(good.cards, [{ id: 'status', mode: 'column' }])
+  assert.deepEqual(good.skills, [])
+  assert.doesNotMatch(calls[0].system, /name: hr-/)
   await assert.rejects(generate(host([], [{ mode: 'timeline' }]), edit, new AbortController().signal, query), /plan/)
   const cross = await generate(
     host([], [answer]),
@@ -370,5 +374,76 @@ test('员工履历标题不把司龄当作单一领域年限，错误草稿不�
     )
     assert.equal(reply.title, ok.title)
     assert.ok(!events.some((e) => e.title === title))
+  }
+})
+
+test('普通问数和单独建议不加载解读技能', async () => {
+  for (const [question, replies] of [
+    [task.question, [plan, answer]],
+    ['AI 建议', [answer]],
+    ['AI 面谈建议', [answer]],
+    ['AI 报告', [plan, answer]],
+  ]) {
+    const calls = []
+    const result = await generate(host(calls, replies), { ...task, question }, new AbortController().signal, query)
+    assert.deepEqual(result.skills, [])
+    for (const request of calls) assert.doesNotMatch(request.system, /name: hr-/)
+  }
+})
+test('标准维度与卡片相冲突时不生成，明确跨维解读按卡片去重', async () => {
+  const calls = []
+  await assert.rejects(
+    generate(
+      host(calls, [answer]),
+      { ...task, question: '生成组织能力画像', tab: 3 },
+      new AbortController().signal,
+      query,
+    ),
+    /scope/,
+  )
+  assert.equal(calls.length, 0)
+  const result = await generate(
+    host(calls, [answer]),
+    { ...task, question: '跨维度综合分析 · 解读', focus: ['status', 'ages', 'rotation'] },
+    new AbortController().signal,
+    query,
+  )
+  assert.deepEqual(result.skills, ['hr-staffing', 'hr-structure'])
+  assert.deepEqual(calls[0].system.match(/name: hr-[a-z-]+/g), ['name: hr-staffing', 'name: hr-structure'])
+})
+
+test('解读达到输出上限只重试一次，保留同一技能和证据，其他中断不重试', async () => {
+  for (const [reasons, success] of [
+    [['max-tokens', 'stop'], true],
+    [['max-tokens', 'max-tokens'], false],
+    [['cancelled'], false],
+  ]) {
+    const calls = [],
+      events = [],
+      ctx = host([], [])
+    const llm = {
+      async resolveCallConfig() {},
+      async *stream(req) {
+        calls.push(req)
+        const kind = reasons[calls.length - 1]
+        yield { type: 'text-delta', text: kind === 'stop' ? JSON.stringify(answer) : '{"title":"不完整' }
+        yield { type: 'finish', reason: { kind } }
+      },
+    }
+    const result = generate(
+      { get: (k) => (k === 'llm' ? llm : ctx.get(k)) },
+      { ...task, question: '生成人员配置画像' },
+      new AbortController().signal,
+      query,
+      (e) => events.push(e),
+    )
+    if (success) assert.equal((await result).title, answer.title)
+    else await assert.rejects(result, /incomplete/)
+    assert.equal(calls.length, reasons.length)
+    assert.equal(events.filter((e) => e.kind === 'retry').length, reasons.length - 1)
+    for (const req of calls) {
+      assert.deepEqual(req.messages, calls[0].messages)
+      assert.deepEqual(req.system.match(/name: hr-[a-z-]+/g), ['name: hr-staffing'])
+    }
   }
 })

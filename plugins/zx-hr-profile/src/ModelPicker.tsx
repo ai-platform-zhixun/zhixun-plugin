@@ -181,10 +181,9 @@ export function Generated({
                   {insight(x, k, standard(x.person ? 'person' : 'org', catalog[k].tab))[0]}　{catalog[k].basis}
                 </p>
               ))}
-          <p>
-            分析方法　
-            {result.skills.map((k) => methodLabel(k) ?? '画像分析').join('、')}
-          </p>
+          {result.skills.length > 0 && (
+            <p>解读技能　{result.skills.map((k) => methodLabel(k) ?? '画像分析').join('、')}</p>
+          )}
         </details>
         {!summaryOnly && (
           <button disabled={applied} onClick={apply}>
