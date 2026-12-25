@@ -359,7 +359,8 @@ function Reading({
       <div className="ly-cap">
         <span className="ly-ai">{tab ? '智询洞察' : 'AI'}</span>
       </div>
-      {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> : <BriefBody result={briefing} />}
+      {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> :
+        <BriefBody result={briefing} emphasizeAttention={demo} />}
       <div className="ly-actions">
         <button disabled={pending} onClick={() => void generate()}>
           {demo ? '重新生成' : result ? '重新解读' : '智询专业解读'}

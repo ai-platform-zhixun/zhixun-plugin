@@ -1,6 +1,12 @@
+.zx-hr .hr-container[data-wk] {
+  --hr-attention: #8f500e;
+  --hr-attention-fill: color-mix(in srgb, var(--hr-attention) 7%, var(--surface));
+}
+.zx-hr[data-dark='true'] .hr-container[data-wk] {
+  --hr-attention: #f0be78;
+}
 .zx-hr .hr-container[data-wk] .ix {
   --ix-violet: #6741b7;
-  --ix-amber: #b06a18;
   display: flex;
   align-items: start;
   gap: 16px;
@@ -393,7 +399,7 @@
     line-height: 1.72;
     font-size: 15px;
   }
-  & .ix-summary li b {
+  & .ix-summary li .hr-insight-number {
     font-weight: 650;
     color: var(--ix-violet);
   }
@@ -544,7 +550,7 @@
     margin-top: 10px;
   }
   & .ix-finds [data-watch='true'] {
-    --ix-find: var(--ix-amber);
+    --ix-find: var(--hr-attention);
   }
   & .ix-finds h3 {
     color: var(--ix-find);
@@ -560,7 +566,7 @@
     padding-top: 11px;
     border-top: 1px dashed color-mix(in srgb, var(--ix-find) 19%, var(--grid));
   }
-  & .ix-finds b {
+  & .ix-finds .ix-finding-title {
     font-size: 15px;
     font-weight: 650;
   }
@@ -578,6 +584,39 @@
     padding: 3px 10px;
     border-radius: 20px;
     font-size: 12px;
+  }
+  & .ix-finds [data-watch='true'] > div {
+    padding: 9px 10px;
+    border: 0;
+    border-inline-start: 3px solid var(--hr-attention);
+    border-radius: 5px 8px 8px 5px;
+    background: var(--hr-attention-fill);
+  }
+  & .ix-finds [data-watch='true'] .ix-finding-title {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  & .ix-finds [data-watch='true'] .hr-insight-number {
+    color: var(--hr-attention);
+    font-weight: 700;
+  }
+  & .ix-finds [data-watch='true'] button {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--hr-attention);
+    border-color: color-mix(in srgb, var(--hr-attention) 32%, var(--grid));
+    white-space: nowrap;
+  }
+  & .ix-kpi .ix-delta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  & .ix-delta > span {
+    color: var(--blueText);
+    font-size: 14px;
+    font-weight: 700;
   }
   & .ix-units header button {
     color: var(--blueText);
@@ -757,7 +796,6 @@
   }
 }
 .zx-hr[data-dark='true'] .hr-container[data-wk] .ix {
-  --ix-amber: #eeb362;
   --ix-violet: #c3aafe;
 }
 @container insight (max-width:1000px) {

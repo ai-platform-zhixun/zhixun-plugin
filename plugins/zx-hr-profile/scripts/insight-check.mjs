@@ -68,6 +68,28 @@ export async function checkInsights({ page, desk, capture, app }) {
   assert.match(await canvas.innerText(), /已轮岗 5 人/)
   assert.match(await canvas.innerText(), /行政服务公司本级 117\.9%/)
   assert.doesNotMatch(await canvas.innerText(), /优先核对.+的工作安排/)
+  const watch = canvas.locator('.ix-finds [data-watch="true"]')
+  assert.ok(await watch.locator('strong.ix-finding-title').count())
+  assert.ok(await watch.locator('p strong.hr-insight-number').count())
+  const watchStyle = () => watch.locator(':scope > div').first().evaluate(node => {
+    const style = getComputedStyle(node)
+    return { width: style.borderInlineStartWidth, accent: style.borderInlineStartColor }
+  })
+  const light = await watchStyle()
+  assert.equal(light.width, '3px')
+  if (app) {
+    await watch.scrollIntoViewIfNeeded()
+    await shot('需关注-浅色')
+    await page.evaluate(() => document.body.setAttribute('data-ds-dark-theme', ''))
+    await page.locator('.zx-hr[data-dark="true"]').first().waitFor()
+    assert.notEqual((await watchStyle()).accent, light.accent)
+    await shot('需关注-深色')
+    await page.evaluate(() => document.body.removeAttribute('data-ds-dark-theme'))
+    await page.locator('.zx-hr[data-dark="true"]').first().waitFor({ state: 'hidden' })
+    await canvas.locator('.ix-summary').scrollIntoViewIfNeeded()
+  }
+  assert.equal(await ix.locator('.ix-kpi').filter({ hasText: '11 月有效工时' }).locator('.ix-delta span').innerText(), '↑')
+  assert.equal(await ix.locator('.ix-kpi').filter({ hasText: '折算饱和度' }).locator('.ix-delta').count(), 0)
   assert.equal(await ix.locator('.ix-structure-nodes button').count(), 7)
   const units = await ix
     .locator('.ix-structure-nodes button')
@@ -183,6 +205,7 @@ export async function checkInsights({ page, desk, capture, app }) {
     assert.match(await canvas.innerText(), /本期投入变化和来源/)
     assert.match(await canvas.innerText(), /跟进在研项目的本人分工/)
     assert.match(await canvas.innerText(), /360 提出的待发展事项/)
+    assert.ok(await canvas.locator('.ix-finds [data-watch="true"] strong.ix-finding-title').count())
     if (i === 0) assert.match(await canvas.innerText(), /下级 5 人/)
     if (i === 1) assert.match(await canvas.innerText(), /连续 4 年考核良好及以上/)
     if (i === 2) assert.match(await canvas.innerText(), /最近 3 年均为优秀/)

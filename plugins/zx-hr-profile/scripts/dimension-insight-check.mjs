@@ -24,6 +24,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
       assert.equal(await item.getByRole('heading', { name: '智询洞察', exact: true }).count(), 1)
       assert.ok((await item.locator('.ly-group-copy p').first().innerText()).trim().length > 10)
       assert.ok(await item.locator('details li').count())
+      assert.equal(await item.locator('p.hr-insight-attention > b').innerText(), '关注')
     }
     groupCount += expected
   }
@@ -32,6 +33,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     const layer = desk.locator('.ly[data-dimension="' + dimension + '"]')
     const reading = layer.getByRole('region', { name: dimension + ' 智询洞察' })
     await reading.waitFor()
+    assert.equal(await reading.locator('p.hr-insight-attention > b').innerText(), '关注')
     assert.match(await reading.innerText(), expected, issue)
     await checkGroups(layer)
     if (interaction) {

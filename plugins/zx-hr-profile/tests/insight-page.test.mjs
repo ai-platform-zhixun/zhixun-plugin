@@ -53,6 +53,24 @@ test('演示独立于原始数据，过期快照与筛选不注入额外字段',
   ])
     assert.deepEqual(insightReport(x, '编制与缺口', true), insightReport(x, '编制与缺口', false))
 })
+test('工时箭头仅标注同口径月份间的实际变化', () => {
+  const report = (previous, current, previousMonth = '2026-10') => insightReport({
+    ...org,
+    facts: { months: [
+      { 月份: previousMonth, 工时: previous, 工作日: 10 },
+      { 月份: '2026-11', 工时: current, 工作日: 10 },
+      { 月份: '2026-12', 工时: 999, 工作日: 2 },
+    ] },
+  }, '工作投入', false)
+  const total = r => r.cards.find(c => c.title === '11 月有效工时')
+  assert.equal(total(report(100, 120)).direction, 'up')
+  assert.equal(total(report(100, 90)).direction, 'down')
+  assert.equal(total(report(100, 100)).direction, undefined)
+  assert.equal(total(report(100, 100.0001)).direction, undefined)
+  assert.equal(total(report(0, 100)).direction, undefined)
+  assert.equal(total(report(100, 120, '2026-09')).direction, undefined)
+  assert.equal(report(100, 120).cards.find(c => c.title === '折算饱和度').direction, undefined)
+})
 test('任意员工或组织缺项不串用演示对象，所有主题可读且依据完整', () => {
   for (const x of [
     org,

@@ -314,6 +314,18 @@
 .zx-hr [data-wk] .ly-reading .hr-reading-body > p > b {
   color: var(--action);
 }
+.zx-hr [data-wk] .ly .hr-insight-attention {
+  padding: 5px 8px;
+  border-inline-start: 3px solid var(--hr-attention);
+  border-radius: 4px 6px 6px 4px;
+  background: var(--hr-attention-fill);
+}
+.zx-hr [data-wk] .ly .hr-reading-body > p.hr-insight-attention > b,
+.zx-hr [data-wk] .ly .wk-region .ly-group-copy .hr-insight-attention > b,
+.zx-hr [data-wk] .ly .hr-insight-attention .hr-insight-number {
+  color: var(--hr-attention);
+  font-weight: 700;
+}
 
 .zx-hr [data-wk] .ly .wk-region-head {
   flex-wrap: wrap;

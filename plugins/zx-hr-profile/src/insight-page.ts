@@ -36,6 +36,7 @@ export type Indicator = {
   details: string[]
   tab: number
   series?: number[]
+  direction?: 'up' | 'down'
 }
 export type Finding = { title: string; text: string; basis: Indicator }
 export type Insight = {
@@ -100,7 +101,8 @@ function hours(x: Data) {
   const a = months.at(-2)
   const label = Number(b.date.slice(5)) + ' 月'
   const avg = b.h / b.d
-  const trend = a && a.h > 0 ? fmt(Math.abs(b.h / a.h - 1) * 100, 2) + '%' : ''
+  const growth = a && a.h > 0 ? (b.h / a.h - 1) * 100 : undefined
+  const trend = growth === undefined ? '' : fmt(Math.abs(growth), 2) + '%'
   const change = a && trend ? (b.h === a.h ? '持平' : (b.h > a.h ? '增加 ' : '减少 ') + trend) : ''
   const delta = a ? Math.round(60 * (avg - a.h / a.d)) : 0
   const dayText = delta === 0 ? '基本持平' : (delta > 0 ? '多' : '少') + '约 ' + Math.abs(delta) + ' 分钟'
@@ -129,6 +131,11 @@ function hours(x: Data) {
     tab,
     months.map((m) => m.h / m.d),
   )
+  const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7))
+  if (a && monthIndex(b.date) - monthIndex(a.date) === 1 && growth !== undefined) {
+    if (Math.round(Math.abs(growth) * 100) > 0) sum.direction = growth > 0 ? 'up' : 'down'
+    if (delta) daily.direction = delta > 0 ? 'up' : 'down'
+  }
   const ratio = card(
     '折算饱和度',
     rate(b.h, 7 * b.d),

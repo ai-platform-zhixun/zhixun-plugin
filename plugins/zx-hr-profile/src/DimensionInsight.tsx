@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { generationDelay } from './insight-generation'
 import type { DimensionCopy } from './dimension-insights'
 import { Loading } from './Loading'
+import { InsightNumbers } from './InsightText'
 
 export function useDimensionGeneration() {
   const [status, setStatus] = useState<'idle' | 'pending' | 'ready'>('idle')
@@ -37,7 +38,7 @@ export function GroupInsight({ name, copy, primary = true }: {
         <div className="ly-group-copy">
           <strong>{copy.title}</strong>
           <p>{copy.analysis}</p>
-          <p><b>关注</b>　{copy.advice}</p>
+          <p className="hr-insight-attention"><b>关注</b>　<InsightNumbers text={copy.advice} /></p>
           <details>
             <summary>查看依据</summary>
             <ul>{copy.evidence.map(line => <li key={line}>{line}</li>)}</ul>

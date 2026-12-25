@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
 import { I } from './Charts'
 import { Loading } from './Loading'
+import { InsightNumbers } from './InsightText'
 import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
 import { PortraitConversation } from './PortraitConversation'
 import { canComplete, insightQuestions, insightReport, insightTopics, type Indicator } from './insight-page'
@@ -622,9 +623,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       <li key={i}>
                         <em>{i + 1}</em>
                         <span>
-                          {line
-                            .split(/(\d[\d,.]*%?(?: 万)? ?(?:人|个|小时|分钟|个月|项|次|分|学时)|\d+\.\d+%)/g)
-                            .map((part, k) => (k % 2 ? <b key={k}>{part}</b> : part))}
+                          <InsightNumbers text={line} />
                         </span>
                       </li>
                     ))}
@@ -655,9 +654,12 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       {!col.items.length && <p className="ix-empty">当前范围暂无足够的可核对记录。</p>}
                       {col.items.map((m, j) => (
                         <div key={j}>
-                          <b>{m.title}</b>
-                          <button onClick={() => open(m.basis)}>查看依据</button>
-                          <p>{m.text}</p>
+                          <strong className="ix-finding-title">{m.title}</strong>
+                          <button onClick={() => open(m.basis)}>
+                            查看依据
+                            {idx === 2 && <I k="right" s={12} />}
+                          </button>
+                          <p>{idx === 2 ? <InsightNumbers text={m.text} /> : m.text}</p>
                         </div>
                       ))}
                     </section>
@@ -683,7 +685,10 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                           {c.value}
                           <small>{c.unit}</small>
                         </strong>
-                        <small>{c.caption}</small>
+                        <small className={c.direction ? 'ix-delta' : undefined}>
+                          {c.direction && <span aria-hidden="true">{c.direction === 'up' ? '↑' : '↓'}</span>}
+                          {c.caption}
+                        </small>
                         <Glyph item={c} />
                       </button>
                     ))}
