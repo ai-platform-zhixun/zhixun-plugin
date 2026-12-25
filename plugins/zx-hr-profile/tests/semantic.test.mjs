@@ -51,10 +51,8 @@ test('reject raw prompts and partial model responses, never call provider after 
   await assert.rejects(interpret(host, prompt, c.signal))
   assert.equal(calls, 2)
 })
-test('packaged route admits only bounded public tokens and closes the inference stream on disposal', async () => {
-  let route, stop, resolve
-  const started = new Promise((r) => (resolve = r))
-  let calls = 0
+test('packaged file route blocks model inference even for valid public tokens', async () => {
+  let route, stop
   const connection = {
     fetch: {
       register: (r) => {
@@ -65,21 +63,11 @@ test('packaged route admits only bounded public tokens and closes the inference 
       },
     },
   }
-  const llm = {
-    async *stream({ signal }) {
-      calls++
-      resolve()
-      await new Promise((done) => signal.addEventListener('abort', done, { once: true }))
-      signal.throwIfAborted()
-    },
-  }
-  const services = {
-    connection,
-    llm,
-    agentDefaultModel: { currentSelection: () => ({ provider: 'test', model: 'local' }) },
-  }
   apply({
-    get: (key) => services[key],
+    get: (key) => {
+      assert.equal(key, 'connection')
+      return connection
+    },
     effect: (f) => {
       stop = f()
     },
@@ -100,13 +88,9 @@ test('packaged route admits only bounded public tokens and closes the inference 
     { ...allowed, current: 'staff' },
   ])
     assert.equal((await post(input)).status, 400)
-  assert.equal(calls, 0)
-  const request = post(allowed)
-  await started
+  assert.equal((await post(allowed)).status, 403)
   await stop()
-  assert.equal((await request).status, 503)
   assert.equal(route, undefined)
-  assert.equal(calls, 1)
 })
 test('repeated or conflicting model instructions cannot change the canvas', () => {
   assert.equal(modelPlan('{"id":"ages","op":"table"}\n{"id":"ages","op":"table"}'), undefined)

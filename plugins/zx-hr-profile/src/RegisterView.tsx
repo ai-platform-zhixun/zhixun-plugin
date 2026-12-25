@@ -263,7 +263,7 @@ export function Register({ back, pool, detail }: Props) {
           {dept && '  /  ' + dept}
         </span>
         <span className="rg-spacer" />
-        <button aria-label="刷新" onClick={refresh} title="重新从 WeKnora 读取">
+        <button aria-label="刷新" onClick={refresh} title="重新读取本地数据文件">
           <I k="restore" s={14} />
           {meta?.date || '刷新'}
         </button>
@@ -572,7 +572,7 @@ export function Register({ back, pool, detail }: Props) {
                   {!current ? (
                     <Loading />
                   ) : !data ? (
-                    <button onClick={refresh}>读取失败，重新连接</button>
+                    <button onClick={refresh}>读取失败，重新读取</button>
                   ) : (
                     '没有符合条件的员工'
                   )}

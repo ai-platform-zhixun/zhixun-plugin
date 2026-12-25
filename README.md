@@ -2,6 +2,8 @@
 
 智询桌面端与 Web 端公共插件的源码工作区。目标是让同一插件在两端各自声明且实测通过的宿主上使用同一份源码、版本和兼容契约。
 
+- 人力画像工作台 `zx-hr-profile` 1.0.0 的安装、离线启动与数据更新见[安装使用说明](plugins/zx-hr-profile/docs/install.md)。
+
 ## 当前状态
 
 2026-12-22 建立独立 Git 仓库，已迁入 [zx-office](plugins/zx-office/docs/architecture/SHARED-PACKAGES.md)。公共工程从同一版本产生桌面与 Web 两个插件，Linux 服务单独部署。在 plugins/zx-office 执行 `npm.cmd run pack:all` 生成两包和引擎，执行 `npm.cmd run verify:dual` 对照归档并运行双端回归。桌面基座升级和插件兼容契约由[三仓匹配实施计划](../zhixun-desktop/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)分阶段交付。
