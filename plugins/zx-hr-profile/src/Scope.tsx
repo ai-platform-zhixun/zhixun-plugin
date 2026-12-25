@@ -154,7 +154,7 @@ export function ScopePage({
     return () => c.abort()
   }, [scope, reload, person, searching, child])
   if (!searching && data && (person || data.count > 0)) {
-    const unit = data.units[scope.path[0]]
+    const unit = person ? undefined : data.units[scope.path[0]]
     const available = person
       ? !!scope.employee && demoEmployees.includes(scope.employee)
       : scope.path.length < 2 ||
