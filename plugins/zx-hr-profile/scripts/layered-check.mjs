@@ -83,8 +83,30 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         assert.equal(await frame.locator('.ly-note').count(), await frame.locator('.ly-section').count())
         assert.doesNotMatch(await frame.innerText(), /NaN|undefined|Infinity|\[object Object\]/)
       }
+      assert.equal(await desk.locator('.ly-divider').count(), 0)
+      assert.equal(await desk.locator('[data-card]:not(.ly [data-card])').count(), 0)
+      const ids = await frame.locator('[data-card]').evaluateAll((items) => items.map((el) => el.dataset.card))
+      assert.equal(ids.length, new Set(ids).size)
+      assert.equal(await frame.locator('[data-panel]:not(.wk-tile)').count(), 0)
+      if (i === 3 && emp && mode === '全面') {
+        const extra = frame.locator('[data-panel]').filter({ hasText: '岗位专业技能及等级' }).first()
+        const native = frame.locator('[data-card=cert]')
+        assert.equal(await frame.locator('.wk-grid:has([data-card=cert]):has([data-panel])').count(), 1)
+        await extra.getByTitle('加入联动分析').click()
+        await native.getByTitle('加入联动分析').click()
+        const tray = desk.locator('.ot-link')
+        assert.match(await tray.innerText(), /岗位专业技能及等级/)
+        assert.match(await tray.innerText(), /资格清单/)
+        assert.ok(await tray.getByText('联合分析', { exact: true }).isEnabled())
+        await tray.getByText('清空', { exact: true }).click()
+        await extra.locator('.wk-switch button').last().click()
+        assert.notEqual(await extra.getAttribute('data-mode'), 'table')
+        await extra.getByTitle('表格').click()
+        assert.equal(await extra.getAttribute('data-mode'), 'table')
+        await capture('技能与资格同区')
+      }
       if (!emp && !i) {
-        const annual = await frame.locator('[role=img]').first().getAttribute('aria-label')
+        const annual = await frame.locator('[data-panel] [role=img]').first().getAttribute('aria-label')
         assert.match(annual, /2021 1511.*2025 1523/)
       }
       const main = desk.locator('main')

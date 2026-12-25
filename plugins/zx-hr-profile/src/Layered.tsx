@@ -1,3 +1,9 @@
+import { CardHeader } from './Tile'
+import { I } from './Charts'
+import { Stats } from './SourceCharts'
+import type { Area } from './regions'
+import type { Mode } from './studio'
+import { panelFacts, panelModes, position, type Panel } from './panel-source'
 import { ReadingBody } from './ReadingBody'
 import { normalizeReading } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
@@ -66,25 +72,65 @@ function Table({ card }: { card: Chart }) {
     </div>
   )
 }
-function ChartView({ card, goto }: { card: Chart; goto: (i: number) => void }) {
-  const [open, toggle] = useState(false)
+export interface PanelActions {
+  links: Panel[]
+  modes: Record<string, Mode>
+  toggle: (p: Panel) => void
+  change: (ref: string, m: Mode) => void
+  run: (panels: Panel[], edit?: string) => void
+}
+function ChartView({
+  card,
+  goto,
+  item,
+  actions,
+  detail,
+}: {
+  card: Chart
+  goto: (i: number) => void
+  item: Panel
+  actions: PanelActions
+  detail: boolean
+}) {
+  const options = panelModes(card)
+  const [override, setOverride] = useState(false)
+  useEffect(() => setOverride(false), [detail])
+  const m = detail && !override ? 'table' : (actions.modes[item.ref] ?? options[0])
+  const local = !panelFacts(card)
+  const kind = m === options[0] ? card.kind : m === 'list' ? 'timeline' : m
   const [label, ...series] = card.cols
   const [selected, pick] = useState<number>()
   const [order, sort] = useState(card.cols.includes('月工时') ? '日均' : '')
   const ranked = order
     ? [...card.rows].sort((a, b) => Number(b[order] ?? -Infinity) - Number(a[order] ?? -Infinity))
     : card.rows
-  const table = open || card.kind === 'table'
-  const content = ranked.slice(0, card.kind === 'bar' ? 12 : card.rows.length)
+  const table = kind === 'table'
+  const content = ranked.slice(0, kind === 'bar' ? 12 : card.rows.length)
   const row = selected == null ? undefined : content[selected]
   return (
-    <article className={'ly-card ly-' + card.kind}>
-      <div className="ly-cap">
-        {card.jump ? <button onClick={() => goto(card.jump!)}>{card.title}　›</button> : <b>{card.title}</b>}
-        {card.kind !== 'table' && card.rows.length > 0 && (
-          <button onClick={() => toggle(!open)}>{open ? '返回' : '明细'}</button>
-        )}
-      </div>
+    <section
+      className={'wk-tile ly-card ly-' + kind}
+      data-panel={item.ref}
+      data-mode={m}
+      data-wide={table && card.cols.length > 4}
+    >
+      <CardHeader
+        {...{ m, options, local }}
+        title={card.title}
+        linked={actions.links.some((p) => p.ref === item.ref)}
+        onLink={() => actions.toggle(item)}
+        onMode={(mode) => {
+          setOverride(true)
+          actions.change(item.ref, mode)
+        }}
+        onSelect={() => actions.run([item])}
+        modify={(text) => actions.run([item], text)}
+      />
+      {card.jump && (
+        <button className="es-link" onClick={() => goto(card.jump!)}>
+          进入对应维度 ›
+        </button>
+      )}
       {card.cols.includes('月工时') && (
         <div className="ly-key">
           {['月工时', '日均', '人数'].map((v) => (
@@ -105,7 +151,7 @@ function ChartView({ card, goto }: { card: Chart; goto: (i: number) => void }) {
         <p>当前范围暂无可核对记录</p>
       ) : table ? (
         <Table card={{ ...card, rows: ranked }} />
-      ) : card.kind === 'timeline' ? (
+      ) : kind === 'timeline' ? (
         <ol>
           {content.map((r, i) => (
             <li key={i}>
@@ -119,7 +165,7 @@ function ChartView({ card, goto }: { card: Chart; goto: (i: number) => void }) {
             </li>
           ))}
         </ol>
-      ) : card.kind === 'facts' || card.kind === 'bridge' ? (
+      ) : kind === 'facts' || kind === 'bridge' ? (
         <dl>
           {content.map((r, i) => (
             <div key={i}>
@@ -133,14 +179,14 @@ function ChartView({ card, goto }: { card: Chart; goto: (i: number) => void }) {
           <Viz
             title={card.title}
             labels={content.map((r) => (label === '年度' ? String(r[label]) : show(r[label])))}
-            kind={card.kind === 'tree' || card.kind === 'table' ? 'bar' : card.kind}
+            kind={kind === 'ring' || kind === 'line' || kind === 'stack' ? kind : 'bar'}
             values={Object.fromEntries(
               series.map((k) => [k, content.map((r) => (r[k] == null ? null : Number(r[k])))]),
             )}
             active={selected}
             pick={(i) => pick(i === selected ? undefined : i)}
           />
-          {card.kind === 'ring' && (
+          {kind === 'ring' && (
             <div className="ly-key">
               {content.map((r, i) => (
                 <button key={i} onClick={() => pick(i)}>
@@ -152,8 +198,16 @@ function ChartView({ card, goto }: { card: Chart; goto: (i: number) => void }) {
           {row && <small>{card.cols.map((k) => k + ' ' + show(row[k])).join('　')}</small>}
         </>
       )}
-    </article>
+    </section>
   )
+}
+export type RegionExtras = {
+  title: string
+  cards: ReactNode
+  targets: Panel[]
+  showDetail: () => void
+  note: ReactNode
+  detail: ReactNode
 }
 type Props = {
   x: Data
@@ -161,6 +215,11 @@ type Props = {
   tab: number
   goto: (i: number) => void
   tree: ReactNode
+  zones: Area[]
+  drawZone: (z: Area, extra?: RegionExtras) => ReactNode
+  overview?: (sections: ReactNode[]) => ReactNode
+  reset: () => void
+  actions: PanelActions
   grades: ReactNode
   refresh: () => void
 }
@@ -223,7 +282,8 @@ function Reading({
         !res.ok ||
         typeof v?.analysis !== 'string' ||
         !v.analysis.trim() ||
-        typeof v.title !== 'string' || !v.title.trim() ||
+        typeof v.title !== 'string' ||
+        !v.title.trim() ||
         !v.advice ||
         !Array.isArray(v.sources) ||
         !v.sources.length ||
@@ -350,7 +410,20 @@ function Draft({ initial, change }: { initial: string; change: (v: string) => vo
     </div>
   )
 }
-export function Layered({ x, scope, tab, goto, tree, grades, refresh }: Props) {
+export function Layered({
+  x,
+  scope,
+  tab,
+  goto,
+  tree,
+  grades,
+  refresh,
+  zones,
+  drawZone,
+  overview,
+  actions,
+  reset,
+}: Props) {
   const pool = useSnapshots(),
     session = pool.session
   const [full, expand] = useState(session.full),
@@ -390,39 +463,148 @@ export function Layered({ x, scope, tab, goto, tree, grades, refresh }: Props) {
         : undefined
   const page = (emp ? employeePage : organizationPage)(x, tab, full && !!payload?.facts, hr, payload?.facts ?? {})
   const title = tab ? tabs[kind][tab] : emp ? '员工概览' : '组织概览'
+  const ready = full && !!payload?.facts
+  const [detailArea, showArea] = useState('')
+  const placed = new Set<string>()
+  const originals = new Set(zones.flatMap((z) => z.ids))
+  // Only replace like-for-like views. Monthly trends and daily records stay distinct.
+  const equivalent: Record<string, Key> = {
+    年龄分布: 'ages',
+    学历构成: 'education',
+    当日人员状态: 'status',
+    未来三年预计退休: 'retirement',
+    专业资格: 'cert',
+    历次教育: 'school',
+    历年考核等级: 'grades',
+  }
+  const homeCharts = emp ? ['专业资格'] : ['年龄分布', '当日人员状态', '学历构成', '未来三年预计退休']
+  const cardsForSection = page.sections.map((g, i) => {
+    const group = zones.filter((z) => position(kind, tab, z.ids[0], ready) === i)
+    const cards = g.cards.flatMap((c, j) => {
+      const ref = [tab, Number(ready), i, j].join('.')
+      const item = { ref, title: c.title }
+      if (c.kind === 'tree') return tree ? [{ c, item }] : []
+      if ((overview && homeCharts.includes(c.title)) || originals.has(equivalent[c.title])) return []
+      const signature = JSON.stringify([c.title, c.cols, c.rows])
+      if (placed.has(signature)) return []
+      placed.add(signature)
+      return [{ c, item }]
+    })
+    return { cards, group, g }
+  })
+  const sections = cardsForSection.map(({ cards, group, g }) => {
+    const selected = cards.filter(({ c }) => panelFacts(c)).map(({ item }) => item)
+    const more = detailArea === g.name
+    const detail = ready && g.name === '部门能力与考核' && grades
+    const tiles = cards.map(({ c, item }) =>
+      c.kind === 'tree' ? (
+        <div key={item.ref} className="ly-tree">
+          {tree}
+        </div>
+      ) : (
+        <ChartView key={item.ref} card={c} {...{ item, actions, goto }} detail={more} />
+      ),
+    )
+    const note = (
+      <>
+        {' '}
+        <span>{g.note}</span>
+        <p>{sectionPrompt(g.name, hr)}</p>
+      </>
+    )
+    const tools = (
+      <>
+        {!!selected.length && (
+          <button
+            aria-label={g.name + ' 综合分析'}
+            title={selected
+              .slice(0, 5)
+              .map((c) => c.title)
+              .join('、')}
+            onClick={() => actions.run(selected.slice(0, 5))}
+          >
+            <I k="spark" s={16} />
+            {selected.length > 5 ? '分析前五图' : '综合分析'}
+          </button>
+        )}
+        {cards.some(({ c }) => c.kind !== 'tree') && (
+          <button aria-pressed={more} onClick={() => showArea(more ? '' : g.name)}>
+            <I k="table" s={15} />
+            {more ? '返回图表' : '明细'}
+          </button>
+        )}
+      </>
+    )
+    const inline = group.find((z) => z.name === g.name) ?? group[0]
+    return (
+      <div key={tab + g.name} className="ly-section">
+        {inline ? (
+          drawZone(inline, {
+            title: g.name,
+            cards: tiles.length ? tiles : null,
+            targets: selected,
+            showDetail: () => showArea(g.name),
+            note,
+            detail,
+          })
+        ) : (
+          <section className="wk-region" data-area={g.name}>
+            <div className="wk-region-head">
+              <h3>{g.name}</h3>
+              {tools}
+            </div>
+            {!!tiles.length && <div className={'wk-grid' + (tiles.length === 1 ? ' single' : '')}>{tiles}</div>}
+            {detail}
+            <div className="ot-note ly-note">
+              <I k="pin" s={16} />
+              <div>{note}</div>
+            </div>
+          </section>
+        )}
+        {group.filter((z) => z !== inline).map((z) => drawZone(z))}
+      </div>
+    )
+  })
   return (
     <div className="ly" data-dimension={title} data-mode={full ? '全面' : '精简'}>
       <div className="ly-top">
         <h2>{title}</h2>
         <span>固定快照 · {x.date}</span>
-        <button
-          onClick={(e) => e.currentTarget.closest('.ly')?.nextElementSibling?.scrollIntoView({ block: 'start' })}
-        >
-          智询分析画布 ↓
-        </button>
         <div className="ly-switch">
           {['精简', '全面'].map((s, i) => (
-            <button key={s} aria-pressed={full === !!i} onClick={() => expand((session.full = !!i))}>
+            <button
+              key={s}
+              aria-pressed={full === !!i}
+              onClick={() => {
+                if (full !== !!i) {
+                  reset()
+                  showArea('')
+                  expand((session.full = !!i))
+                }
+              }}
+            >
               {s}
             </button>
           ))}
         </div>
         <div className="ly-switch">
           {['领导视角', '人力视角'].map((s, i) => (
-            <button key={s} aria-pressed={hr === !!i} onClick={() => role((session.hr = !!i))}>
+            <button
+              key={s}
+              aria-pressed={hr === !!i}
+              onClick={() => {
+                if (hr !== !!i) {
+                  reset()
+                  role((session.hr = !!i))
+                }
+              }}
+            >
               {s}
             </button>
           ))}
         </div>
       </div>
-      <div className="ly-metrics" data-size={Object.keys(page.metrics).length}>
-        {Object.entries(page.metrics).map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <b>{show(v)}</b>
-          </div>
-        ))}
-      </div>
+      {!overview && <Stats items={Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
         {...{ page, id, x, scope: base as Scope, tab, session, refresh }}
@@ -446,27 +628,7 @@ export function Layered({ x, scope, tab, goto, tree, grades, refresh }: Props) {
         ) : (
           <p role="status">正在读取全面明细</p>
         ))}
-      {page.sections.map((g) => (
-        <section key={tab + g.name} className="ly-section">
-          <h3>{g.name}</h3>
-          <div className="ly-grid" data-count={g.cards.length}>
-            {g.cards.map((c) =>
-              c.kind === 'tree' ? (
-                <div key={c.title} className="ly-tree">
-                  {tree}
-                </div>
-              ) : (
-                <ChartView card={c} key={c.title} goto={goto} />
-              ),
-            )}
-          </div>
-          {full && g.name === '部门能力与考核' && grades}
-          <div className="ly-note">
-            <b>图表说明　</b>
-            {g.note} {sectionPrompt(g.name, hr)}
-          </div>
-        </section>
-      ))}
+      {overview ? overview(sections) : sections}
     </div>
   )
 }

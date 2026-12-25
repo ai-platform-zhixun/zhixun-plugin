@@ -1,3 +1,4 @@
+import { resolvePanels,validPanels } from './panel-source.ts'
 import { normalizeReading, sectionPrompt } from './reading-sections.ts'
 import { assertHoursBasis, audienceTask, checkAction, chooseExamples } from './decision.ts'
 import { hoursComparison,monthFacts } from './reading.ts'
@@ -21,6 +22,7 @@ export type Selection = Target & { label: string; group: string; primary: boolea
 type Task = Target & {
   revision?:string
   audience?:string
+  panels?:string[]
   prior?: Spec[]
   op: 'generate'
   scope: Record<string, unknown>
@@ -31,6 +33,7 @@ type Task = Target & {
 type Card = { id: Key; mode: Mode }
 type Observation = { text: string; id: Key }
 export type Result = {
+  panels?:string[]
   queries?: Spec[]
   strength?: Observation
   development?: Observation
@@ -73,7 +76,9 @@ export function validGeneration(v: unknown): v is Task {
   if (
     !t ||
     t.op !== 'generate' ||
-    Object.keys(t).length !== (t.prior === undefined ? 7 : 8)+(t.audience===undefined?0:2) ||
+    Object.keys(t).length !== (t.prior === undefined ? 7 : 8)+(t.audience===undefined?0:2)+(t.panels===undefined?0:1) ||
+    (t.panels!==undefined && (!t.audience||t.prior!==undefined||!t.scope||
+       !validPanels(t.panels,Object.hasOwn(t.scope,'employee')?'person':'org'))) ||
     (t.audience!==undefined && (typeof t.revision!=='string'|| !/^[a-f0-9]{32}$/.test(t.revision))) ||
     (t.audience===undefined && t.revision!==undefined) ||
     (t.audience!==undefined && (typeof t.audience!=='string'|| !/^(leader|hr)-(brief|full)$/.test(t.audience))) ||
@@ -107,13 +112,17 @@ export async function generate(
 ): Promise<Result> {
   signal.throwIfAborted()
   if (!validGeneration(t)) throw Error('request')
-  const { provider, model, scope, tab, focus } = t
+  const { provider, model, scope, tab } = t
+  const focus=t.focus.slice()
   const llm = ctx.get('llm') as Runtime | undefined
   if (!llm?.stream || !(await models(ctx)).some((m) => m.provider === provider && m.model === model))
     throw Error('model')
   await llm.resolveCallConfig({ provider, model })
   const kind = 'employee' in scope ? 'person' : 'org'
-  if (t.audience) {
+  if(t.panels && (focus.length+t.panels.length>5||!pageSkills(kind,tab).length))throw Error('scope')
+  const originalQuestion=t.question
+  if (t.panels&&!t.question.startsWith('调整当前图表 · ')) t={...t,question:'跨维度综合分析 · 解读'}
+  if (t.audience&&!t.panels) {
     const page = tab ? tabs[kind][tab] : kind === 'person' ? '员工' : '组织'
     if (t.prior || !pageSkills(kind, tab).length || t.question !== '生成' + page + '画像') throw Error('scope')
   }
@@ -125,7 +134,7 @@ export async function generate(
   )
     throw Error('scope')
   const ids = forKind(kind)
-  const terms = t.question.match(vocabulary)?.slice(0, 48) ?? []
+  const terms = originalQuestion.match(vocabulary)?.slice(0, 48) ?? []
   if (!terms.length) throw Error('terms')
   const labels = Object.fromEntries(Object.entries(catalog).map(([id, card]) => [id, card.title]))
   const human = (v: string) => {
@@ -217,6 +226,12 @@ export async function generate(
   )
     throw Error('scope')
 
+  const panels=t.panels?await resolvePanels(x,scope,t.panels,t.audience!.startsWith('hr'),r=>query(r,signal)):[]
+  const native=focus.slice()
+  if (panels.length) {
+    if(t.question.startsWith('调整当前图表 · ')&&(focus.length||panels.length!==1))throw Error('plan')
+    for(const item of panels) if(!focus.includes(item.id))focus.push(item.id)
+  }
   const onWork = tab === (kind === 'org' ? 4 : 5)
   let roster: Member[] | undefined
   async function members() {
@@ -308,10 +323,10 @@ export async function generate(
     if (editCard) {
       if (focus.length !== 1 || t.prior?.length) throw Error('plan')
       const id = focus[0]
-      const options = catalog[id].modes
+      const options = panels[0]?.modes ?? catalog[id].modes
       const choice = await call(
         '仅选择当前卡片的展示方式。优先用户明确指定的方式，取所给模式英文值之一。只输出 {"mode":"所选模式"}。',
-        { ...intent, 卡片: catalog[id].title, 模式: Object.fromEntries(options.map((k) => [k, styles[k]])) },
+        { ...intent, 卡片: panels[0]?.data.图表 ?? catalog[id].title, 模式: Object.fromEntries(options.map((k) => [k, styles[k]])) },
       )
       if (!choice || !options.includes(choice.mode)) throw Error('plan')
       const exact = options.find((k) => t.question.trim().endsWith(styles[k]))
@@ -399,7 +414,7 @@ export async function generate(
     !Array.isArray(cards) ||
     (!queries && !cards.length) ||
     cards.length > cardLimit ||
-    cards.some((c) => !c || !ids.includes(c.id) || !allowed(c.id, c.mode)) ||
+    cards.some((c) => !c || !ids.includes(c.id) || !(panels.length && editCard ? panels[0].modes.includes(c.mode) : allowed(c.id, c.mode))) ||
     new Set(cards.map((c) => c.id)).size !== cards.length
   )
     throw Error('plan')
@@ -407,7 +422,7 @@ export async function generate(
   if (editCard) {
     const [{ id, mode }] = cards
     return {
-      title: catalog[id].title + ' · ' + styles[mode],
+      title: (panels[0]?.data.图表 ?? catalog[id].title) + ' · ' + styles[mode],
       analysis: '只调整当前卡片，保留原统计范围。',
       advice: '',
       sources: [id],
@@ -431,8 +446,8 @@ export async function generate(
       ? methods
       : [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
   const specific = methods.length === 1 && t.question === '生成' + tabs[kind][tab] + '画像' ? methods[0] : undefined
-  const evidenceIds = readingKeys(x, specific, selected)
-  if (t.audience && JSON.stringify(skills) !== JSON.stringify(pageSkills(kind,tab))) throw Error('scope')
+  const evidenceIds = panels.length ? selected : readingKeys(x, specific, selected)
+  if (t.audience && !panels.length && JSON.stringify(skills) !== JSON.stringify(pageSkills(kind,tab))) throw Error('scope')
   const hr = t.audience?.startsWith('hr-')
   const guide = await Promise.all(skills.map(async (id) => {
     const body = await readGuide(id)
@@ -441,14 +456,17 @@ export async function generate(
     return chooseExamples(body, t.audience).split('\n').filter(line => !/^(人力|领导)视角｜/.test(line) ||
       (t.audience && line.startsWith(hr ? '人力视角｜' : '领导视角｜'))).join('\n')
   }))
-  const comparison = t.audience && kind === 'org' && evidenceIds.includes('weekly') ? hoursComparison(x) : undefined
+  const comparison = t.audience && !panels.length && kind === 'org' && evidenceIds.includes('weekly') ? hoursComparison(x) : undefined
   const facts = {
     快照: x.date,
     在册人数: kind === 'org' ? x.count : undefined,
     证据: Object.fromEntries(
       evidenceIds.map((k) => [
         k,
-        calculated
+        panels.length ? {
+          数据: panels.filter(item=>item.id===k).map(item=>item.data),
+          联动原图: native.includes(k)?evidence(x,k,roster):undefined,
+        } : calculated
           ? { 数据: calculated.filter((r) => r.id === k).map(expose) }
           : comparison && k === 'weekly'
             ? { 数据: { 最近两完整月: monthFacts(x).slice(-2), 按人数工作日和日均顺序分解估算: comparison, 年内出差次数:x.facts?.year?.[0]?.出差,年内休假总天数:x.facts?.year?.[0]?.休假 } }
@@ -497,6 +515,7 @@ export async function generate(
   const readingSystem = [
     '本次是画像解读。以人力专家向领导汇报的口吻写。只讲最有用的一件事。涉及任职时总结不写年限，避免把总司龄归到一个领域。',
     sectionPrompt,
+    panels.length ? '仅解读所选图表和联动原图。技能登记等级不能证明实际胜任。技能名称仅给出关键词，不能当作已有工作成果。建议训练时明确只是假设的练习，不预设已发生的任务。有效行数是展示记录行数，不能当人数、次数、时长或覆盖率。分类被隐去时不能推测类别、个人、部门、因果关系或总量。结合本次关注点，用实际指标说明能判断什么，简明提出条件和可执行安排。' : '',
     '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只列举有记录的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
     '参与不代表主导。不能把计划当成结果。拟议的安排不能写成已经发生。',
     ...guide,
@@ -614,6 +633,7 @@ export async function generate(
           development: { text: human(draft.development.text), id: draft.development.id },
         }
       : {}),
+    ...(t.panels ? {panels:panels.map(item=>item.data.图表)} : {}),
     title: human(draft.title),
     analysis: human(draft.analysis),
     advice: human(draft.advice),

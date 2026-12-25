@@ -20,6 +20,12 @@ const allowed = (value: unknown, terms: string[]) =>
   typeof value === 'string' && terms.includes(value) ? value : undefined
 const terms = (text: unknown, words: string[]) =>
   typeof text === 'string' ? [...new Set(text.match(new RegExp(words.join('|'), 'g')) ?? [])].slice(0, 6) : []
+// Share the same vocabulary with cards. Free text and proper names stay on the device.
+export function panelTerms(field:string,value:unknown){
+  if(field==='角色'||field==='分工')return allowed(value,roles)
+  if(/^(项目|事项|任务|任务名称|技能|主题|课程|报告|成果)$/.test(field))return terms(value,topics).join('、')||undefined
+  return undefined
+}
 const day = (value: unknown) => {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value)) return NaN
   const date = Date.parse(value)

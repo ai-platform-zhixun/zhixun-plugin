@@ -46,12 +46,14 @@ import {
   type Saved,
 } from './logic'
 import { actions, areas, areaFacts, partFor, resolveCard, tableArea, type Action, type Area } from './regions'
-import { Dash, Identity, Effort, Tree, useRoster } from './PortraitViews'
+import { Identity, Effort, Tree, useRoster } from './PortraitViews'
 import { loadIntent, workload, type WorkView } from './portrait'
 import { Tile } from './Tile'
 import { snapshotAnswer } from './snapshot-answer'
-import { Layered } from './Layered'
-import type { Scope } from './Scope'
+import { Layered,type RegionExtras } from './Layered'
+import { useSnapshots,type Scope } from './Scope'
+import type { Panel } from './panel-source'
+import { GroupBoard } from './GroupBoard'
 
 type Props = {
   board: boolean
@@ -115,6 +117,17 @@ export function Studio({
   const tools = actions(kind, tab)
   const showAreas = !board && (tab !== 0 || p.topic)
   const [links, link] = useState<Key[]>([])
+  const {session}=useSnapshots()
+  const [panels,setPanels]=useState<Panel[]>([])
+  const [panelModes,setPanelModes]=useState<Record<string,Mode>>({})
+  const retryPanels=useRef<Panel[]>([])
+  const count=links.length+panels.length
+  const togglePanel=(item:Panel)=>{
+    if(panels.some(p=>p.ref===item.ref))setPanels(panels.filter(p=>p.ref!==item.ref))
+    else if(count<5)setPanels([...panels,item])
+    else notify('最多联动五张图表')
+  }
+  const changePanel=(ref:string,m:Mode)=>setPanelModes(prev=>({...prev,[ref]:m}))
   const zones = showAreas
     ? areas(kind, p)
         .map((z) =>
@@ -285,6 +298,7 @@ export function Studio({
   const areaKey = (zone: string) =>
     JSON.stringify([
       storage,
+      x.revision,session.full,session.hr,
       x.date,
       selected?.provider,
       selected?.model,
@@ -306,7 +320,7 @@ export function Studio({
         ...(generated.skills.length
           ? readingSections(generated).map(([key, value]) => key + '　' + value)
           : [generated.title, generated.analysis, generated.advice]),
-        '依据 · ' + generated.sources.map((k) => catalog[k].title).join('、') + ' · ' + x.date,
+        '依据 · ' + (generated.panels??generated.sources.map((k) => catalog[k].title)).join('、') + ' · ' + x.date,
       ]
     : analysis
   const explaining =
@@ -435,7 +449,9 @@ export function Studio({
     text: string,
     ids = active ? [active] : (area?.ids ?? generated?.sources ?? p.order),
     prior = current,
+    targets:Panel[]=[],
   ) {
+    retryPanels.current=targets
     retryPrior.current = prior
     retryFocus.current = ids
     stop()
@@ -444,7 +460,7 @@ export function Studio({
     focus(undefined)
     answer(undefined)
     if (
-      !text.startsWith('调整当前图表 · ') &&
+      !targets.length && !text.startsWith('调整当前图表 · ') &&
       !zones.some((z) => text === z.name + ' · 解读' || text === z.name + ' · 建议')
     )
       main.current?.scrollTo(0, 0)
@@ -472,7 +488,9 @@ export function Studio({
           scope: emp ? { employee: scope.employee } : scope,
           tab,
           focus: ids,
-          question: ids.includes('compare') && mode(p,'compare')==='bar' && p.peerMetric ? (text+' · 重点看'+titles[p.peerMetric]).slice(0,240) : text,
+          ...(targets.length?{panels:targets.map(v=>v.ref),revision:x.revision,
+            audience:(session.hr?'hr':'leader')+(session.full?'-full':'-brief')} : {}),
+          question: !targets.length && ids.includes('compare') && mode(p,'compare')==='bar' && p.peerMetric ? (text+' · 重点看'+titles[p.peerMetric]).slice(0,240) : text,
           ...(prior.length ? { prior } : {}),
         }),
       })
@@ -504,8 +522,14 @@ export function Studio({
         return
       }
       const result: Result = v
+      if(targets.length && text.startsWith('调整当前图表 · ')){
+        const mode=result.cards[0]?.mode
+        if(mode)changePanel(targets[0].ref,mode)
+        answer([result.title,result.analysis])
+        return
+      }
       const zone = zones.find((z) => text === z.name + ' · 解读' || text === z.name + ' · 建议')
-      if (zone && result.sources.every((id) => zone.ids.includes(id)))
+      if (zone && (targets.length||result.sources.every((id) => zone.ids.includes(id))))
         summariesByArea.current.set(areaKey(zone.name), result)
       if (zone)
         requestAnimationFrame(() =>
@@ -741,7 +765,7 @@ export function Studio({
     const next = topic(x, p, target)
     replace(next, question)
   }
-  function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读') {
+  function analyseArea(area: Area, op: '解读' | '明细' | '建议' | '依据' = '解读', targets:Panel[]=[]) {
     clear()
     if (op === '解读' || op === '建议') {
       if (op === '解读' && summariesByArea.current.has(areaKey(area.name))) {
@@ -749,7 +773,7 @@ export function Studio({
         main.current?.querySelector('[data-area="' + area.name + '"] .ot-note')?.scrollIntoView({ block: 'nearest' })
         return
       }
-      void generate(area.name + ' · ' + op, area.ids, [])
+      void generate(area.name + ' · ' + op, area.ids, [],targets)
       if (selected) setArea(area.name)
       return
     }
@@ -823,6 +847,11 @@ export function Studio({
     if (cachedAnswer) {
       clear()
       return feedback(text,cachedAnswer)
+    }
+    if(generated?.panels && /^(这张图|这些图|刚才|结合上|据此|继续|那|如何|怎么|为什么|再|建议|换成|改成|请再)/.test(text)){
+      const targets=retryPanels.current
+      const change=targets.length===1&&/换成|改成|切换到/.test(text)
+      return generate(change?'调整当前图表 · '+text:text,change?[]:retryFocus.current,[],targets)
     }
     const series = previews.length ? previews : bound
     const swap = text.match(
@@ -1123,7 +1152,7 @@ export function Studio({
             })
       }
       linked={links.includes(id)}
-      onLink={() => (links.length >= 5 && !links.includes(id) ? notify('最多联动五张图表') : link(linked(links, id)))}
+      onLink={() => (count >= 5 && !links.includes(id) ? notify('最多联动五张图表') : link(linked(links, id)))}
       modify={(value) => void generate('调整当前图表 · ' + catalog[id].title + ' · ' + value, [id], [])}
       manage={() => openCard(id)}
       drill={(i) => {
@@ -1131,47 +1160,56 @@ export function Studio({
       }}
     />
   )
-  const layered = !board && !p.topic && tab<list.length-1
-  const comparisonZone=layered&&hours?zones.find(zone=>zone.ids.length===1 && zone.ids[0]==='compare'):undefined
-  function drawZone(zone:typeof zones[number]){
+  const layered = !board && !p.topic && tab<list.length-1 && (tab!==0||home)
+  const actionsForPanels={
+    links:panels,modes:panelModes,toggle:togglePanel,change:changePanel,
+    run:(targets:Panel[],edit?:string)=>void generate(
+      edit?'调整当前图表 · '+edit:'解读'+targets.map(v=>v.title).join('、').slice(0,220),[],[],targets)
+  }
+  function drawZone(zone:typeof zones[number],extra?:RegionExtras){
     const stats = areaFacts(x, p, zone)
     const peer = zone.ids.length===1 && zone.ids[0]==='compare' && mode(p,'compare')==='bar'
       ? peerSummary(peers(x),p.peerMetric??0) : undefined
+    const targets=extra?.targets.slice(0,Math.max(0,5-zone.ids.length))??[]
     const current = zone.name === area?.name
     const remembered = summariesByArea.current.get(areaKey(zone.name))
     return (
       <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
         <div className="wk-region-head">
-          <h3>{zone.name}</h3>
+          <h3>{zone.name}{extra&&extra.title!==zone.name&&<small> · {extra.title}</small>}</h3>
           <button
             aria-label={zone.name + ' 综合分析'}
             aria-pressed={current}
-            onClick={() => (current ? clear() : analyseArea(zone))}
+            title={[...zone.ids.map(id=>catalog[id].title),...targets.map(t=>t.title)].join('、')}
+            onClick={() => (current ? clear() : analyseArea(zone,'解读',targets))}
           >
             <I k="spark" s={16} />
             {current ? '收起' : '综合分析'}
             <I k={current ? 'up' : 'arrow'} s={14} />
           </button>
-          {remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议')}>更新建议</button>}
-          <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
+          {remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议',targets)}>更新建议</button>}
+          <button aria-label={zone.name + ' 查看明细'} onClick={() => {extra?.showDetail();analyseArea(zone, '明细')}}>
             <I k="table" s={15} />
             明细
           </button>
         </div>
         {!p.topic && drawQueries(bound, false, zone.ids)}
-        <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
+        <div className={'wk-grid' + (shown.single || (!extra?.cards&&zone.ids.length === 1) ? ' single' : '')}>
           {zone.ids.map(card)}
+          {extra?.cards}
         </div>
-        <div className="ot-note">
+        {extra?.detail}
+        <div className={extra?"ot-note ly-note":"ot-note"}>
           <I k={remembered ? 'spark' : 'pin'} s={16} />
           <div>
             <b>{remembered?.title ?? peer?.question ?? questions[zone.ids[0]]}</b>
             <span>{remembered?.analysis ?? peer?.brief ?? stats.brief}</span>
             <p>{remembered?.advice ?? peer?.advice ?? attention(zone, x, stats.advice)}</p>
+            {!remembered && extra?.note}
             {remembered && !remembered.queries && (
               <details>
                 <summary>解读依据</summary>
-                {Array.from(new Set(remembered.sources.flatMap(id => [
+                {remembered.panels?<p>{[...zone.ids.map(id=>catalog[id].title),...remembered.panels].join('、')} · {x.date}</p>:Array.from(new Set(remembered.sources.flatMap(id => [
                   catalog[id].title + ' · ' + catalog[id].basis, ...proofLines(x,id)
                 ]))).map((line,i) => <p key={i}>{line}</p>)}
               </details>
@@ -1207,6 +1245,7 @@ export function Studio({
           popup('')
           main.current?.scrollTo(0, 0)
           link([])
+          setPanels([])
           plain(!board)
         }}
       >
@@ -1352,7 +1391,7 @@ export function Studio({
                     <button
                       type="button"
                       className="px-retry"
-                      onClick={() => void generate(q, retryFocus.current, retryPrior.current)}
+                      onClick={() => void generate(q, retryFocus.current, retryPrior.current,retryPanels.current)}
                     >
                       重新生成
                     </button>
@@ -1364,7 +1403,7 @@ export function Studio({
                           <>{generated.analysis}<p>{generated.advice}</p></>
                         )}
                         <div className="hr-proof-links" aria-label="查看解读依据">
-                          {generated.sources.map((id) => (
+                          {generated.panels ? <span>依据 · {[...generated.panels,...retryFocus.current.map(id=>catalog[id].title)].join('、')} · {x.date}</span> : generated.sources.map((id) => (
                             <button key={id} type="button" aria-pressed={proof === id} onClick={() => {
                               evidenceFor(id)
                               main.current?.scrollTo(0, 0)
@@ -1653,22 +1692,23 @@ export function Studio({
               {groupText}　·　{x.count} 人
             </div>
           )}
-          {!board && links.length > 0 && (
+          {!board && count > 0 && (
             <div className="ot-link">
               <I k="link" s={15} />
               联动
+              {panels.map(item=><button key={item.ref} onClick={()=>togglePanel(item)}>{item.title} ×</button>)}
               {links.map((id) => (
                 <button key={id} onClick={() => link(linked(links, id))}>
                   {catalog[id].title} ×
                 </button>
               ))}
               <button
-                disabled={links.length < 2 || busy}
-                onClick={() => void generate('跨维度综合分析 · 解读', links, [])}
+                disabled={count < 2 || busy}
+                onClick={() => void generate('跨维度综合分析 · 解读', links, [],panels)}
               >
                 联合分析
               </button>
-              <button onClick={() => link([])}>清空</button>
+              <button onClick={() => {link([]);setPanels([])}}>清空</button>
             </div>
           )}
           {msg && (
@@ -1744,7 +1784,7 @@ export function Studio({
                   </div>
                 )}
                 {!board && busy && liveCharts.length > 0 && drawQueries(liveCharts, true)}
-                {!board && (!layered || generated) && !busy && !(area && generated) && (!emp || !home || (generated && selected)) && (
+                {!board && (!layered || generated) && !generated?.panels && !busy && !(area && generated) && (!emp || !home || (generated && selected)) && (
                   <section className="hw-ai">
                     {generated && selected ? (
                       <Generated
@@ -1860,34 +1900,30 @@ export function Studio({
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
-                {layered && <Layered {...{x,scope,tab,goto,refresh}} grades={department && tab===3 ? <Grades members={roster.list} employee={openEmployee} placeholder={roster.placeholder}/>:null}
-                  tree={structure?<Tree {...{x,enter,roster}} employee={openEmployee}/>:department?
-                  <Effort roster={roster} employee={openEmployee} view={workView} change={present}/>:comparisonZone?drawZone(comparisonZone):card('compare')}/>}
-                {layered && <div className="ly-divider"><b>智询分析画布</b>　可修改图表、选择联动或继续追问</div>}
-                {home && emp ? (
-                  <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
-                ) : home ? (
-                  <Dash
-                    {...{ x, enter, goto, board }}
-                    explain={(text, _, focus) => {
+                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
+                  reset={()=>{clear();setPanels([]);link([])}}
+                  actions={actionsForPanels}
+                  overview={!home?undefined:supplements=>emp?
+                    <EmployeeOverview key={x.scope} {...{x,goto,busy,generate,supplements}}/>:
+                    <GroupBoard {...{x,goto,board,supplements}} ask={(text,_,focus)=>{
                       clear()
-                      void generate(text, focus ?? groups(kind)[list.indexOf(text.slice(2, 6)) - 1] ?? p.order)
-                    }}
-                  />
-                ) : (
+                      void generate(text,focus??groups(kind)[list.indexOf(text.slice(2,6))-1]??p.order)
+                    }}/>}
+                  grades={department && tab===3 ? <Grades members={roster.list} employee={openEmployee} placeholder={roster.placeholder}/>:null}
+                  tree={structure?<Tree {...{x,enter,roster}} employee={openEmployee}/>:department&&hours?
+                    <Effort roster={roster} employee={openEmployee} view={workView} change={present}/>:null}/> :
                   <>
-                    {structure && !layered && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
-                    {!structure && !layered && <Stats items={metrics(x, shown)} />}
-                    {inHours && department && !layered && (
+                    {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
+                    {!structure && <Stats items={metrics(x, shown)} />}
+                    {inHours && department && (
                       <Effort roster={roster} employee={openEmployee} view={workView} change={present} />
                     )}
                     {board || !showAreas ? (
                       <div className={'wk-grid' + (shown.single ? ' single' : '')}>
                         {shown.order.filter((id) => !department || id !== 'compare').map(card)}
                       </div>
-                    ) : (
-                      zones.filter(zone=>zone!==comparisonZone).map(drawZone)
-                    )}
+                    ) : zones.map(z=>drawZone(z))}
+                  </>}
                     {hours && !p.topic && (
                       <details className="wk-log">
                         <summary>逐日明细 · {x.days.length} 个记录日</summary>
@@ -1913,8 +1949,6 @@ export function Studio({
                         </div>
                       </details>
                     )}
-                  </>
-                )}
               </div>
             </div>
           )}

@@ -81,7 +81,9 @@ export function GroupBoard({
   goto,
   board,
   ask,
+  supplements,
 }: {
+  supplements?:ReactNode[]
   x: Data
   goto: (t: number) => void
   board: boolean
@@ -216,6 +218,7 @@ export function GroupBoard({
           <Composition rows={Object.entries(x.education)} total={x.count} select={() => goto(1)} />,
         )}
       </div>
+      {supplements?.[0]}
       <div className="vp-row vp-third">
         {panel(
           2,
@@ -250,6 +253,7 @@ export function GroupBoard({
           'vp-small',
         )}
       </div>
+      {supplements?.slice(1)}
     </div>
   )
 }

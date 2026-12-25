@@ -3,8 +3,6 @@
   container-type: inline-size;
   min-width: 0;
   width: 100%;
-  font-size: 13px;
-  line-height: 1.6;
 }
 .zx-hr [data-wk] .ly :is(.ly-top, .ly-cap, .ly-actions, .ly-switch, .ly-key) {
   display: flex;
@@ -16,7 +14,7 @@
   margin: 2px 0 14px;
   color: var(--secondary);
 }
-.zx-hr [data-wk] .ly h2 {
+.zx-hr [data-wk] .ly .ly-top h2 {
   margin: 0;
   color: var(--ink);
   font-size: 21px;
@@ -32,7 +30,7 @@
 .zx-hr [data-wk] .ly .ly-top span {
   margin-right: auto;
 }
-.zx-hr [data-wk] .ly button {
+.zx-hr [data-wk] .ly :is(.ly-top, .ly-reading, .ly-key) button {
   font-size: 13px;
   cursor: pointer;
   color: var(--blueText);
@@ -41,7 +39,7 @@
   padding: 3px 6px;
   border-radius: 5px;
 }
-.zx-hr [data-wk] .ly button:hover {
+.zx-hr [data-wk] .ly :is(.ly-top, .ly-reading, .ly-key) button:hover {
   background: var(--tint);
 }
 .zx-hr [data-wk] .ly .ly-switch button {
@@ -49,52 +47,30 @@
   color: var(--secondary);
 }
 .zx-hr [data-wk] .ly .ly-switch [aria-pressed='true'] {
-  background: #1167c1;
-  color: white;
+  background: var(--tint);
+  color: var(--blueText);
   font-weight: 600;
 }
-.zx-hr [data-wk] .ly .ly-metrics {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  background: var(--surface);
-  border: 1px solid var(--grid);
-  border-radius: 12px;
-  padding: 14px 0;
-  row-gap: 10px;
-}
-.zx-hr [data-wk] .ly .ly-metrics div {
-  padding: 0 14px;
-  border-left: 1px solid var(--grid);
-}
-.zx-hr [data-wk] .ly .ly-metrics div:first-child {
-  border: 0;
-}
-.zx-hr [data-wk] .ly small {
+.zx-hr [data-wk] .ly .ly-reading small {
   font-size: 12px;
   color: var(--secondary);
 }
-.zx-hr [data-wk] .ly .ly-metrics b {
-  display: block;
-  font-size: clamp(15px, 2cqw, 23px);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
 .zx-hr [data-wk] .ly .ly-reading {
   --accent: #1880ee;
-  --panel: #e1efff;
+
   --action: #075ebc;
-  background: var(--panel);
-  border-left: 4px solid var(--accent);
-  border-radius: 4px 10px 10px 4px;
-  margin: 12px 0 22px;
-  padding: 13px 19px;
-  font-size: clamp(14px, 1.5cqi, 17px);
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: 10px;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .zx-hr [data-wk] .ly .ly-reading[data-role='hr'] {
   --accent: #049c90;
-  --panel: #e1f6f4;
+
   --action: #006e64;
 }
 .zx-hr [data-wk] .ly .ly-reading .ly-cap {
@@ -104,7 +80,7 @@
 }
 .zx-hr [data-wk] .ly .ly-reading strong {
   font-weight: 700;
-  font-size: clamp(16px, 1.8cqi, 20px);
+  font-size: 16px;
 }
 .zx-hr [data-wk] .ly .ly-reading strong span {
   color: var(--action);
@@ -138,7 +114,6 @@
   opacity: 0.65;
 }
 .zx-hr[data-dark='true'] [data-wk] .ly .ly-reading {
-  --panel: color-mix(in srgb, var(--accent) 14%, var(--surface));
   --action: color-mix(in srgb, var(--accent) 35%, white);
 }
 .zx-hr[data-dark='true'] [data-wk] .ly .ly-reading strong span[data-level='关注'] {
@@ -161,60 +136,37 @@
   color: var(--secondary);
 }
 .zx-hr [data-wk] .ly .ly-section {
-  margin: 20px 0;
-  display: block;
-  padding: 14px;
-}
-.zx-hr [data-wk] .ly .ly-section > h3 {
-  font-size: 16px;
-  margin: 0 0 10px;
-  padding-left: 10px;
-  border-left: 3px solid var(--blueText);
-  line-height: 1.3;
-}
-.zx-hr [data-wk] .ly .ly-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.zx-hr [data-wk] .ly .ly-card {
-  background: var(--surface);
-  border: 1px solid var(--grid);
-  border-radius: 10px;
   min-width: 0;
-  padding: 12px 14px;
+  grid-column: 1/-1;
+  gap: 12px;
+  margin-block: 12px;
 }
-.zx-hr [data-wk] .ly .ly-grid > :only-child,
-.zx-hr [data-wk] .ly .ly-grid > :last-child:nth-child(odd),
+.zx-hr [data-wk] .ly .ly-section .wk-region,
+.zx-hr [data-wk] .ly .ly-section .wk-grid,
+.zx-hr [data-wk] .ly .ly-section .wk-tile {
+  min-width: 0;
+}
+.zx-hr [data-wk] .ly .ly-card > header {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.zx-hr [data-wk] .ly .ly-card > header h3 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.zx-hr [data-wk] .ly .ly-card > header button:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: default;
+}
+.zx-hr [data-wk] .ly .ly-card small {
+  color: var(--secondary);
+}
+.zx-hr [data-wk] .ly .wk-grid > .ly-card:last-child:nth-child(odd),
 .zx-hr [data-wk] .ly .ly-tree {
   grid-column: 1/-1;
   min-width: 0;
-}
-.zx-hr [data-wk] .ly .ly-card .ly-cap {
-  justify-content: space-between;
-  margin-bottom: 9px;
-  font-size: 14px;
-}
-.zx-hr [data-wk] .ly .ly-cap button:first-child {
-  font-weight: 600;
-  font-size: 14px;
-  padding: 0;
-}
-.zx-hr [data-wk] .ly .ly-card .bd-plot {
-  height: 192px;
-  width: 100%;
-}
-.zx-hr [data-wk] .ly .bd-legend {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-}
-.zx-hr [data-wk] .ly .bd-legend i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
-  border-radius: 2px;
 }
 .zx-hr [data-wk] .ly .ly-card dl {
   margin: 0;
@@ -235,12 +187,6 @@
   font-weight: 600;
   text-align: right;
 }
-.zx-hr [data-wk] .ly .ly-note {
-  padding: 9px 12px;
-  color: var(--secondary);
-  border-left: 2px solid var(--tintBorder);
-  margin-top: 7px;
-}
 .zx-hr [data-wk] .ly .ly-card ol {
   margin: 0 0 0 6px;
   list-style: none;
@@ -254,15 +200,6 @@
   align-items: baseline;
   gap: 12px;
   padding: 7px 0;
-}
-.zx-hr [data-wk] .ly-divider {
-  padding: 18px 0 10px;
-  color: var(--secondary);
-  border-top: 1px solid var(--grid);
-}
-.zx-hr [data-wk] .ly-divider b {
-  font-size: 16px;
-  color: var(--ink);
 }
 .zx-hr [data-wk] .ly .ly-card li:before {
   content: '';
@@ -296,38 +233,13 @@
   white-space: nowrap;
   border-bottom: 1px solid var(--grid);
   text-align: left;
-  padding: 7px 10px;
+  padding: 6px 7px;
 }
 .zx-hr [data-wk] .ly .ly-card th {
   background: var(--surface);
   position: sticky;
   top: 0;
   color: var(--secondary);
-}
-@container (min-width:900px) {
-  .zx-hr [data-wk] .ly .ly-grid[data-count='3'] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .zx-hr [data-wk] .ly .ly-grid[data-count='3'] > :last-child:nth-child(odd) {
-    grid-column: auto;
-  }
-}
-@container (max-width:660px) {
-  .zx-hr [data-wk] .ly .ly-grid {
-    grid-template-columns: 1fr;
-  }
-  .zx-hr [data-wk] .ly .ly-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container (min-width: 920px) {
-  .zx-hr [data-wk] .ly .ly-metrics[data-size='7'] {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-  .zx-hr [data-wk] .ly .ly-metrics[data-size='6'] {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
 }
 .zx-hr [data-wk] .ly .ly-scroll select {
   background: var(--surface);
@@ -352,4 +264,22 @@
 }
 .zx-hr [data-wk] .ly-reading .hr-reading-body > p > b {
   color: var(--action);
+}
+
+.zx-hr [data-wk] .ly .wk-region-head {
+  flex-wrap: wrap;
+}
+.zx-hr [data-wk] .ly .wk-region-head h3 small {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.zx-hr [data-wk] .ly .ly-card .ly-scroll {
+  scrollbar-width: thin;
+}
+.zx-hr [data-wk] .ly .ly-card:not([data-wide='true']) .ly-scroll table {
+  width: 100%;
+}
+.zx-hr [data-wk] .ly .ly-card:not([data-wide='true']) .ly-scroll td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

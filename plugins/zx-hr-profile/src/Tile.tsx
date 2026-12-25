@@ -108,12 +108,18 @@ function Visual({
   const [picked, pick] = useState<Point>()
   const { rows, cols, unit } = g
   if (!rows.length) return <p className="wk-pad">暂无有效记录</p>
-  if (id === 'compare' && m === 'bar') return <PeerWork x={x} drill={drill} metric={peerMetric} set={changeMetric} />
+  if (id === 'compare' && m === 'bar')
+    return <PeerWork x={x} drill={drill} metric={peerMetric} set={changeMetric} />
   if (m === 'column')
-    return <Columns rows={rows.map(([k, v]) => [String(k), Number(v)])} select={(i) => select(text(rows[i]) + unit)} />
+    return (
+      <Columns rows={rows.map(([k, v]) => [String(k), Number(v)])} select={(i) => select(text(rows[i]) + unit)} />
+    )
   if (m === 'matrix')
     return (
-      <Coverage x={x} select={(i) => select((i < 2 ? '有' : '无') + '资格登记，' + (i % 2 ? '无' : '有') + '测评')} />
+      <Coverage
+        x={x}
+        select={(i) => select((i < 2 ? '有' : '无') + '资格登记，' + (i % 2 ? '无' : '有') + '测评')}
+      />
     )
   if (m === 'band') return <WorkBand x={x} />
   if (id === 'compare' && (m === 'heat' || m === 'box')) return <Comparison x={x} m={m} />
@@ -246,63 +252,39 @@ function Visual({
     </div>
   )
 }
-export function Tile({
-  x,
+export function CardHeader({
   id,
-  p,
-  board,
-  active,
-  reply,
-  onMode,
-  onPart,
-  onSelect,
-  manage,
+  title,
+  m,
+  options,
+  board = false,
   linked,
   onLink,
   modify,
-  drill,
-  peerMetric,
-  changeMetric,
+  manage,
+  onMode,
+  onSelect,
+  local = false,
 }: {
-  x: Data
-  id: Key
-  p: Plan
-  board: boolean
-  active: boolean
-  reply?: string[]
-  onMode: (m: Mode) => void
-  onPart: (n: number) => void
-  onSelect: (value?: string) => void
+  id?: Key
+  title: string
+  m: Mode
+  options: readonly Mode[]
+  board?: boolean
   linked: boolean
   onLink: () => void
-  modify: (value: string) => void
-  manage: () => void
-  peerMetric: number
-  changeMetric: (i: number) => void
-  drill: (i: number) => void
+  modify: (text: string) => void
+  manage?: () => void
+  onMode: (m: Mode) => void
+  onSelect: () => void
+  local?: boolean
 }) {
   const [editing, open] = useState(false)
   const [instruction, change] = useState('')
-  const def = catalog[id],
-    title = id === 'compare' && mode(p, id) === 'bar' ? '同级组织投入' : def.title,
-    m = mode(p, id),
-    part = p.part[id] ?? 0
-  const options = modes(id, part),
-    data = sheet(x, id),
-    g = currentGrid(x, id, p)
-  const wide =
-    ['heat', 'line', 'box', 'timeline'].includes(m) || id === 'compare' || (m === 'table' && g.cols.length >= 4)
   return (
-    <section
-      className={(id === 'compare' ? 'wk-cross ' : wide ? 'hw-chart ' : '') + 'wk-tile'}
-      data-wide={wide}
-      data-current={active}
-      data-part={part}
-      data-mode={m}
-      data-card={id}
-    >
+    <>
       <header>
-        <button onClick={() => onSelect()} disabled={board}>
+        <button onClick={() => onSelect()} disabled={board || local}>
           <I
             k={id === 'education' ? 'degree' : m === 'line' ? 'graph' : id === 'compare' ? 'compare' : 'chart'}
             s={18}
@@ -347,21 +329,34 @@ export function Tile({
                 </button>
               ))}
             </div>
-            <button title="加入联动分析" aria-pressed={linked} aria-label={title + ' 加入联动分析'} onClick={onLink}>
-              <I k={linked ? 'check' : 'link'} s={15} />
-            </button>
-            <button
-              className="hw-read"
-              aria-expanded={editing}
-              aria-label={title + ' AI 修改'}
-              onClick={() => open(!editing)}
-            >
-              <I k="spark" s={15} />
-              AI 修改
-            </button>
-            <button onClick={manage} aria-label={title + ' 操作'}>
-              <I k="dots" s={17} />
-            </button>
+            {local ? (
+              <small>仅本地核对</small>
+            ) : (
+              <>
+                <button
+                  title="加入联动分析"
+                  aria-pressed={linked}
+                  aria-label={title + ' 加入联动分析'}
+                  onClick={onLink}
+                >
+                  <I k={linked ? 'check' : 'link'} s={15} />
+                </button>
+                <button
+                  className="hw-read"
+                  aria-expanded={editing}
+                  aria-label={title + ' AI 修改'}
+                  onClick={() => open(!editing)}
+                >
+                  <I k="spark" s={15} />
+                  AI 修改
+                </button>
+              </>
+            )}
+            {manage && (
+              <button onClick={manage} aria-label={title + ' 操作'}>
+                <I k="dots" s={17} />
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -397,6 +392,63 @@ export function Tile({
           </button>
         </form>
       )}
+    </>
+  )
+}
+export function Tile({
+  x,
+  id,
+  p,
+  board,
+  active,
+  reply,
+  onMode,
+  onPart,
+  onSelect,
+  manage,
+  linked,
+  onLink,
+  modify,
+  drill,
+  peerMetric,
+  changeMetric,
+}: {
+  x: Data
+  id: Key
+  p: Plan
+  board: boolean
+  active: boolean
+  reply?: string[]
+  onMode: (m: Mode) => void
+  onPart: (n: number) => void
+  onSelect: (value?: string) => void
+  linked: boolean
+  onLink: () => void
+  modify: (value: string) => void
+  manage: () => void
+  peerMetric: number
+  changeMetric: (i: number) => void
+  drill: (i: number) => void
+}) {
+  const def = catalog[id],
+    title = id === 'compare' && mode(p, id) === 'bar' ? '同级组织投入' : def.title,
+    m = mode(p, id),
+    part = p.part[id] ?? 0
+  const options = modes(id, part),
+    data = sheet(x, id),
+    g = currentGrid(x, id, p)
+  const wide =
+    ['heat', 'line', 'box', 'timeline'].includes(m) || id === 'compare' || (m === 'table' && g.cols.length >= 4)
+  return (
+    <section
+      className={(id === 'compare' ? 'wk-cross ' : wide ? 'hw-chart ' : '') + 'wk-tile'}
+      data-wide={wide}
+      data-current={active}
+      data-part={part}
+      data-mode={m}
+      data-card={id}
+    >
+      <CardHeader {...{ id, title, m, options, board, linked, onLink, modify, manage, onMode, onSelect }} />
       {data.length > 1 && (
         <div className="wk-parts">
           {data.map((v, i) => (

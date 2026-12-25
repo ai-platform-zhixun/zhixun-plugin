@@ -1,6 +1,6 @@
 import type { Data } from './analysis'
 import type { Packet, Row } from './layered-cache'
-import { chart as c, facts as f, section as s, hours, show, rows, group, sum, type Page } from './layered-model'
+import { chart as c, facts as f, section as s, hours, show, rows, group, sum, type Page } from './layered-model.ts'
 export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d: Packet): Page {
   const p = x.person!,
     b = p.基本信息 as Row,
