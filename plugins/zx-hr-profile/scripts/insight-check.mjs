@@ -87,10 +87,13 @@ export async function checkInsights({ page, desk, capture, app }) {
   assert.ok(await watch.locator('p strong.hr-insight-number').count())
   const watchStyle = () => watch.locator(':scope > div').first().evaluate(node => {
     const style = getComputedStyle(node)
-    return { width: style.borderInlineStartWidth, accent: style.borderInlineStartColor }
+    return { width: Number.parseFloat(style.borderInlineStartWidth), accent: style.borderInlineStartColor,
+      scale: window.devicePixelRatio }
   })
   const light = await watchStyle()
-  assert.equal(light.width, '3px')
+  // Chromium snaps borders to device pixels at fractional Windows display scales.
+  const snapped = Math.floor(3 * light.scale + 0.001) / light.scale
+  assert.ok(Math.abs(light.width - 3) < 0.01 || Math.abs(light.width - snapped) < 0.01)
   if (app) {
     await watch.scrollIntoViewIfNeeded()
     await shot('需关注-浅色')
