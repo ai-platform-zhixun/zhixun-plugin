@@ -9,6 +9,9 @@ import type { Mode } from './studio'
 import { panelFacts, panelModes, position, type Panel } from './panel-source'
 import { ReadingBody, BriefBody } from './ReadingBody'
 import { dimensionBrief, suitableReading } from './dimension-brief'
+import { chartGroupInsight, dimensionInsight } from './dimension-insights'
+import { GroupInsight, useDimensionGeneration } from './DimensionInsight'
+import { Loading } from './Loading'
 import { normalizeReading, isNoAction } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import type { Data } from './analysis'
@@ -248,10 +251,11 @@ type Props = {
   x: Data
   scope: Scope
   tab: number
+  demo: boolean
   goto: (i: number) => void
   tree: ReactNode
   zones: Area[]
-  drawZone: (z: Area, extra?: RegionExtras) => ReactNode
+  drawZone: (z: Area, extra?: RegionExtras, insight?: ReactNode) => ReactNode
   overview?: (sections: ReactNode[]) => ReactNode
   reset: () => void
   actions: PanelActions
@@ -266,21 +270,30 @@ function Reading({
   tab,
   session,
   refresh,
-}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh'>) {
+  demo,
+}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo'>) {
   const { selected } = useModels()
   const modelKey = readingKey(id, selected?.provider, selected?.model)
   const [panel, set] = useState(''),
     [status, msg] = useState('')
   const task = useRef<AbortController>()
   useEffect(() => () => task.current?.abort(), [modelKey])
+  const generation = useDimensionGeneration()
   const saved = session.readings.get(modelKey)
-  const result = saved && suitableReading(saved) ? saved : undefined
-  const briefing = dimensionBrief(x, tab, session.hr)
+  const result = !demo && saved && suitableReading(saved) ? saved : undefined
+  const demoCopy = demo ? dimensionInsight(x, tab) : undefined
+  const briefing = demoCopy ?? dimensionBrief(x, tab, session.hr)
+  const pending = generation.pending || status === '正在解读'
   const followUp = result ? (isNoAction(result.advice) ? '' : result.advice) : briefing.advice
   const emp = !!x.person,
     kind = emp ? 'person' : 'org'
   const title = tab ? tabs[kind][tab] : emp ? '员工' : '组织'
   async function generate() {
+    if (demo) {
+      set('')
+      generation.regenerate()
+      return
+    }
     if (!selected) return msg('请先在智询中选择可用模型')
     task.current?.abort()
     const c = new AbortController()
@@ -344,22 +357,22 @@ function Reading({
   return (
     <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
-        <span className="ly-ai">AI</span>
+        <span className="ly-ai">{tab ? '智询洞察' : 'AI'}</span>
       </div>
-      {result ? <ReadingBody result={result} /> : <BriefBody result={briefing} />}
+      {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> : <BriefBody result={briefing} />}
       <div className="ly-actions">
-        <button disabled={status === '正在解读'} onClick={() => void generate()}>
-          {result ? '重新解读' : '智询专业解读'}
+        <button disabled={pending} onClick={() => void generate()}>
+          {demo ? '重新生成' : result ? '重新解读' : '智询专业解读'}
         </button>
         <button onClick={() => toggle('proof')}>查看依据</button>
         <button onClick={() => toggle('task')}>拟定跟进</button>
         <button onClick={() => toggle('note')}>{session.hr ? '记下跟进事项' : '记下安排'}</button>
-        <span role="status">{status}</span>
+        {!pending && <span role="status">{generation.refreshed ? '洞察已更新' : status}</span>}
         {status.includes('刷新') && <button onClick={refresh}>刷新画像</button>}
       </div>
       {panel === 'proof' ? (
         <div className="ly-proof">
-          {x.date} · 拟真快照 · {session.hr ? '人力' : '领导'}视角
+          {x.date} · {session.hr ? '人力' : '领导'}视角
           {result && (
             <p>
               调用技能 · {result.skills.join(' / ')}　模型 · {selected?.label}　统计提示 · {page.lead}
@@ -371,6 +384,8 @@ function Reading({
                 {catalog[k as Key].title} · {catalog[k as Key].basis} {proofLines(x, k as Key).join('　')}
               </p>
             ))
+          ) : demoCopy ? (
+            demoCopy.evidence.map(line => <p key={line}>{line}</p>)
           ) : (
             <>
               <p>
@@ -441,6 +456,7 @@ export function Layered({
   x,
   scope,
   tab,
+  demo,
   goto,
   tree,
   grades,
@@ -550,7 +566,7 @@ export function Layered({
     )
     const tools = (
       <>
-        {!!selected.length && (
+        {!demo && !!selected.length && (
           <button
             aria-label={g.name + ' 综合分析'}
             title={selected
@@ -572,6 +588,10 @@ export function Layered({
       </>
     )
     const inline = group.find((z) => z.name === g.name) ?? group[0]
+    const insight = (name: string, charts: Chart[], primary = true, note = '') => demo ? (
+      <GroupInsight key={id + name} name={name} primary={primary} copy={chartGroupInsight(x, tab, name, charts, note)} />
+    ) : undefined
+    const groupReading = insight(g.name, cards.map(({ c }) => c), true, g.note)
     return (
       <div key={tab + g.name} className="ly-section" data-section={g.name}>
         {inline ? (
@@ -582,7 +602,7 @@ export function Layered({
             showDetail: () => showArea(g.name),
             note,
             detail,
-          })
+          }, groupReading)
         ) : (
           <section className="wk-region" data-area={g.name}>
             <div className="wk-region-head">
@@ -591,21 +611,22 @@ export function Layered({
             </div>
             {!!tiles.length && <div className={'wk-grid' + (tiles.length === 1 ? ' single' : '')}>{tiles}</div>}
             {detail}
-            <div className="ot-note ly-note">
+            {groupReading ?? <div className="ot-note ly-note">
               <I k="pin" s={16} />
-              <div>{note}</div>
-            </div>
+              <div>{tab > 0 && <b className="ly-insight-label">智询洞察</b>}{note}</div>
+            </div>}
           </section>
         )}
-        {group.filter((z) => z !== inline).map((z) => drawZone(z))}
+        {group.filter((z) => z !== inline).map((z) => drawZone(z, undefined, insight(z.name, [], false)))}
       </div>
     )
   })
   const reading = (
-    <div key="professional-reading" className="canvas-reading" role="region" aria-label={title + ' AI 解读'}>
+    <div key="professional-reading" className="canvas-reading" role="region"
+      aria-label={title + (tab ? ' 智询洞察' : ' AI 解读')}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
-        {...{ page, id, x, scope: base as Scope, tab, session, refresh }}
+        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo }}
       />
     </div>
   )
@@ -624,7 +645,7 @@ export function Layered({
             e.currentTarget.closest('.ly')?.querySelector('.canvas-reading')?.scrollIntoView({ block: 'start' })
           }
         >
-          <I k="spark" s={16} /> 查看解读
+          <I k="spark" s={16} /> {tab ? '查看智询洞察' : '查看解读'}
         </button>
         <div className="ly-switch">
           {['精简', '全面'].map((s, i) => (

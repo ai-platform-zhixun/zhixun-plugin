@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
 // Inspect the same local build as the avatar regression without adding photos to ordinary packages.
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
-  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person'].includes(process.env.HR_LAYOUT))
+  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','dimension-insights'].includes(process.env.HR_LAYOUT))
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
@@ -238,6 +238,8 @@ try {
     console.log('PASS interactive preview')
   } else if (['layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
     await (await import('./layered-check.mjs')).layeredCheck({page,app,desk,capture,shots})
+  } else if (process.env.HR_LAYOUT === 'dimension-insights') {
+    await (await import('./dimension-insight-check.mjs')).checkDimensionInsights({page,app,desk,capture})
   } else if (process.env.HR_LAYOUT === 'density') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 900))
     const heading = await page.locator('.vw-welcome-intro h1').evaluate(node => getComputedStyle(node).fontSize)
@@ -249,7 +251,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || ['insight','conversation','layer-person','layer-org','reading-roles'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'ribbon') {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })
