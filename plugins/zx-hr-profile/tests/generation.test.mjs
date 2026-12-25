@@ -200,6 +200,8 @@ test('employee overview checks each generated observation against its selected s
     )
   const r = await run(data)
   assert.deepEqual(r.strength, data.strength)
+  for (const field of ['strength', 'development'])
+    await assert.rejects(run({ ...data, [field]: { ...data[field], text: '已确认该员工能够独立胜任' } }), /format/)
   assert.doesNotMatch(JSON.stringify(calls), /X-PRIVATE|保密材料|某内部岗位/)
   await assert.rejects(run({ ...data, development: { text: '需要核实', id: 'duty' } }), /format/)
   await assert.rejects(run({ ...data, strength: { text: '登记 89765 次', id: 'results' } }), /numbers/)
@@ -468,7 +470,54 @@ test('个人解读流式与最终结果统一使用中性称呼，保留其他�
     async () => ({ ...(await query()), person: { 基本信息: { 工号: scope.employee, 现岗整月: 45 } } }),
     (e) => events.push(e),
   )
-  assert.equal(result.advice, '请该员工说明范围。')
+  assert.equal(result.advice, '建议请该员工说明范围。')
   assert.equal(result.analysis, '该员工有其他业务经历，该员工参与过排他条款审查。')
   assert.equal(events.find((e) => e.kind === 'text').advice, result.advice)
+})
+
+test('解读拦截断言式标题、因果判断和命令，失败草稿不发给页面', async () => {
+  const request = { ...task, question: '生成人员配置画像' }
+  const good = {
+    ...answer,
+    title: '岗位接续可关注交接时间',
+    analysis: '在岗 8 人。\n可能需要结合排班了解实际覆盖。',
+    advice: '可以考虑对照当日排班。',
+  }
+  for (const bad of [
+    { ...good, title: '已确认人员不足' },
+    { ...good, analysis: '在岗 8 人。\n这说明人员配置不足。' },
+    { ...good, analysis: '在岗 8 人。\n人员流动导致工作量增加。' },
+    { ...good, advice: '必须立即安排补员。' },
+    { ...good, advice: '建议主管务必调整人员配置。' },
+  ]) {
+    const events = [],
+      calls = []
+    const result = await generate(host(calls, [bad, good]), request, new AbortController().signal, query, (e) =>
+      events.push(e),
+    )
+    assert.equal(calls.length, 2)
+    assert.equal(result.advice, good.advice)
+    assert.deepEqual(
+      events.filter((e) => e.kind === 'text').map((e) => e.analysis),
+      [good.analysis],
+    )
+    assert.match(calls[1].system, /可以考虑/)
+    await assert.rejects(generate(host([], [bad, bad]), request, new AbortController().signal, query), /format/)
+  }
+})
+test('如实保留数字，普通核对动作转为建议式，不重复添加语气词', async () => {
+  for (const [advice, expected] of [
+    ['请核对当日排班。', '建议核对当日排班。'],
+    ['建议核对分工。', '建议核对分工。'],
+    ['可以考虑先看分工。', '可以考虑先看分工。'],
+  ]) {
+    const result = await generate(
+      host([], [{ ...answer, advice }]),
+      { ...task, question: 'AI 总结' },
+      new AbortController().signal,
+      query,
+    )
+    assert.equal(result.analysis, answer.analysis)
+    assert.equal(result.advice, expected)
+  }
 })

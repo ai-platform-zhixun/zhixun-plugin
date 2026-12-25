@@ -53,6 +53,7 @@ try {
       calls++
       const names = Array.from(req.system.matchAll(/^name: (hr-[a-z-]+)$/gm), (m) => m[1])
       assert.deepEqual(names, expected)
+      if(expected.length)assert.match(req.system,/本次所有解读都用建议式语气/)
       for (const id of expected) assert.equal(req.system.split(docs.get(id)).length, 2)
       for (const [id, text] of examples) {
         assert.equal(req.system.split(text).length - 1, expected.includes(id) ? 1 : 0)
@@ -135,6 +136,7 @@ try {
     assert.ok(!result.error, name + ' ' + result.error)
     assert.ok(calls > before)
     assert.deepEqual(result.skills, expected)
+    assert.match(result.advice,/^(建议|可以考虑|可考虑|不妨)/)
     assert.ok(result.sources.length && result.sources.every((k) => focus.includes(k)))
     console.log(
       'PASS',

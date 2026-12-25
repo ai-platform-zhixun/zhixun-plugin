@@ -1,3 +1,4 @@
+import { advisoryPolicy, assertAdvisory, naturalTone, suggest } from './advisory.ts'
 import { employeeText, concurrentTraining, methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
 import { profileSystem } from './profilePrompt.ts'
 import { businessText } from './display.ts'
@@ -114,7 +115,10 @@ export async function generate(
   const terms = t.question.match(vocabulary)?.slice(0, 48) ?? []
   if (!terms.length) throw Error('terms')
   const labels = Object.fromEntries(Object.entries(catalog).map(([id, card]) => [id, card.title]))
-  const human = (v: string) => businessText(reading && kind === 'person' ? employeeText(v) : v, labels)
+  const human = (v: string) => {
+    const text = reading ? naturalTone(v) : v
+    return businessText(reading && kind === 'person' ? employeeText(text) : text, labels)
+  }
   const intent = {
     画像: kind === 'person' ? '员工' : '组织',
     维度: tabs[kind][tab],
@@ -158,7 +162,7 @@ export async function generate(
         limited = part.reason?.kind === 'max-tokens'
       }
       if (raw.length > 9000) throw Error('length')
-      if (known && send && part.type === 'text-delta') {
+      if (!reading && known && send && part.type === 'text-delta') {
         const copy = partialText(raw, known)
         if (
           invalidHeadline(copy.title, evidenceKeys ?? []) ||
@@ -463,16 +467,17 @@ export async function generate(
       selected.join(',')
     : ''
   const readingSystem = [
-    '本次是画像解读。你直接向主管介绍这个人或组织。用自然、具体、克制的中文。像一位熟悉工作的主管，先讲最值得注意的发现，再用两条彼此有关系的事实解释它。不要逐项报数。不要复述指令或解释分析方法。标题直说结论，不能只写领域名。涉及任职时标题不写任何时间。',
+    '本次是画像解读。你直接向主管介绍这个人或组织。用自然、具体、克制的中文。像一位熟悉工作的主管，先讲最值得注意的发现，再用两条彼此有关系的事实解释它。不要逐项报数。不要复述指令或解释分析方法。标题概括经历、观察或值得探讨的问题，避免定性。涉及任职时标题不写任何时间。',
     methods.length > 1 ? '按问题选一条主线，将各维度的证据串起来，给一条整体建议。不要逐个回答各技能的问题。' : '',
-    '只输出JSON对象 {"title":"一句话概括特点","analysis":"第一段事实，第二段解释","advice":"下一步观察","sources":["采用的数据键"]}。标题不超过24字。analysis只写两段，每段不超过70字，中间用JSON转义换行。第一段写关键事实，第二段必须解释对当前工作意味着什么，至少有一个判断不能靠照抄表格得到。写清判断依据，未证实的联系要用可能、待确认等表述。advice只写一个接续上文的观察重点，交代怎样看出效果，限50字。',
-    '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只讲可确认的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
+    '只输出JSON对象 {"title":"一句话概括特点","analysis":"第一段事实，第二段解释","advice":"下一步观察","sources":["采用的数据键"]}。标题不超过24字。analysis只写两段，每段不超过70字，中间用JSON转义换行。第一段写关键事实，第二段必须解释对当前工作意味着什么，至少有一个判断不能靠照抄表格得到。写清判断依据，未证实的联系要用可能、可以考虑等表述。advice只写一个接续上文的观察重点，交代怎样看出效果，限50字。',
+    '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只列举有记录的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
     '建议要让人拿起一个具体工作样本就能验证。禁止用“值得关注”“看是否见效”这类空话。正文加建议控制在200个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
     ...guide,
     sameMonth ? '培训与项目存在同月记录。只说同期或分别说清月份，严禁推断先后或应用关系。' : '',
     methods.length
       ? '以上案例全是虚构的。只借鉴推理过程和具体的写法，不能搬用标题、工作细节、数据或结论。下方用户消息的证据是唯一事实来源。从中挑出最有解释力的联系，写出适合这个对象的解读。直接说明特点和理由，判断条件用“如果”引出。建议必须能区分两种解释，不预设本人做过某项操作。不得出现案例标签。'
       : '',
+    advisoryPolicy,
   ].join('\n')
   const prompt =
     (reading ? readingSystem : system) +
@@ -538,6 +543,15 @@ export async function generate(
       )
     )
       throw Error('format')
+    if (reading) {
+      assertAdvisory(draft.title)
+      assertAdvisory(draft.analysis,true)
+      draft.advice = suggest(draft.advice)
+      if (full) {
+        assertAdvisory(draft.strength.text)
+        draft.development.text = suggest(draft.development.text)
+      }
+    }
     return { draft, sources }
   }
   const { draft, sources } = await summarize('').catch((e: unknown) => {
@@ -550,10 +564,12 @@ export async function generate(
       throw e
     return summarize(
       reading
-        ? '上次未通过校验。只说本人有记录的角色，不能声称已掌握方法、已经主导、可以交办或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
+        ? '上次未通过校验。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导、可以交办或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
         : '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )
   })
+  // A partial sentence can imply a verdict before the qualifying clause arrives.
+  if (reading) send?.({kind:'text',title:human(draft.title),analysis:human(draft.analysis),advice:human(draft.advice)})
   return {
     ...(full
       ? {
