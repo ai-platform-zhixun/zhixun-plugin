@@ -1,5 +1,5 @@
 import { normalizeReading, sectionPrompt } from './reading-sections.ts'
-import { audienceTask, checkAction, chooseExamples } from './decision.ts'
+import { assertHoursBasis, audienceTask, checkAction, chooseExamples } from './decision.ts'
 import { hoursComparison,monthFacts } from './reading.ts'
 import { advisoryPolicy, assertAdvisory, naturalTone, suggest } from './advisory.ts'
 import { employeeText, concurrentTraining, pageSkills, methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
@@ -505,7 +505,7 @@ export async function generate(
     t.audience && (t.audience.endsWith('full')
       ? '全面解读。写清两条事实之间的联系，以及为什么这样安排更合适。'
       : '精简解读。只讲一个发现，事实和判断各一句，建议只保留一个动作。'),
-    comparison && '引用weekly。按当前人员有记录月份比较，人数变化要交代。优先使用估算的总小时变化、工作日占变化百分比和人均每天相差几分钟。用约数，不把算术分解写成业务原因。不要以总量判断忙闲、加班或效率。',
+    comparison && '引用weekly。按当前人员有记录月份比较，人数变化要交代。万小时只能用于组织整体。总量变化用独立一句，以“组织总工时”开头。人均只谈工作日变化，日均只谈分钟差。用约数，不把算术分解写成业务原因。不要以总量判断忙闲、加班或效率。',
     '不要虚构任务、负责人或日期，可用下一次排班、交付等相对时机。',
     sameMonth ? '培训与项目存在同月记录。不用特意提同月，严禁推断先后或应用关系。' : '',
     methods.length
@@ -552,6 +552,7 @@ export async function generate(
       )
     )
       throw Error('format')
+    if (comparison) for (const value of values) assertHoursBasis(value, comparison.总小时变化约)
     if (methods.some((method) => unsupportedClaim(method, values.join(' '), sameMonth))) throw Error('format')
     if (invalidHeadline(draft.title, selected)) throw Error('format')
     if (full)
@@ -601,7 +602,7 @@ export async function generate(
       throw e
     return summarize(
       reading
-        ? '上次未通过校验。总结、知悉、关注三项各一段。知悉写两句，事实之后解释意义，保留当前视角。员工用人建议写“建议让本人”承担一段具体工作，人力建议写“建议先练习”并写明如何反馈、下一次怎样算进步。不要提问或查材料。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
+        ? (comparison?'组织工时只写日均变化和排班条件，避免万小时。':'')+'上次未通过校验。总结、知悉、关注三项各一段。知悉写两句，事实之后解释意义，保留当前视角。员工用人建议写“建议让本人”承担一段具体工作，人力建议写“建议先练习”并写明如何反馈、下一次怎样算进步。不要提问或查材料。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中原样出现的数值，不换算、不取整，标题和建议避免数字，完整填写所有字段和来源。'
         : '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )
   })

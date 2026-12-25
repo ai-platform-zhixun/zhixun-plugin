@@ -71,3 +71,16 @@ export function monthComparison(months: Month[]) {
     上月每天约: clock(a.rate), 本月每天约: clock(b.rate), 日均变化约分钟: Math.round((b.rate - a.rate) * 60),
   }
 }
+
+// Cited numbers also need the right unit. Keep the most recent explicit basis within a clause.
+export function assertHoursBasis(text: string, totalDelta: number) {
+  for (const clause of text.replace(/\s+/g,'').split(/[，,；。！？]/)) {
+    for (const match of clause.matchAll(/(\d+(?:\.\d+)?)(万)?(?:个?小时|工时|(?<=万))/g)) {
+      const label = clause.slice(0,match.index).match(/人均|平均每人|每人|日均|每天|每工作日|总量|总(?:有效)?(?:工时|小时)|工时总数/g)?.at(-1)
+      if (!label || /总/.test(label)) continue
+      const amount=Number(match[1])*(match[2]?10000:1)
+      if(amount>31*24 || (amount>24 && /日均|每天|每工作日/.test(label)) ||
+         (match[2] && amount>0 && Math.abs(amount-Math.abs(totalDelta))<51)) throw Error('format')
+    }
+  }
+}

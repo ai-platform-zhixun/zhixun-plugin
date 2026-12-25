@@ -22,3 +22,5 @@ H090 采用[用人及培养技能](reading-decision.md)及[三段解读](reading
 ## 复验
 
 Windows Node 24.22.2 使用工作区已有依赖。npm.cmd run typecheck、npm.cmd test、npm.cmd run pack:release。HR_SAMPLE 与 HR_DEPT 指定核对清单中同名样本的姓名和部门。运行 node scripts/verify-coverage.mjs 和 node scripts/verify-evidence.mjs。设置 HR_LIVE 为 1 后执行 node scripts/verify-skill-package.mjs release/zx-hr-profile-0.1.37.tgz，默认模拟模型和真实连接器。HR_ELECTRON 指向 RC2 Electron，HR_CHECKOUT 指向 RC2 工程。HR_LAYOUT 依次取 layer-person、layer-org、tree 执行 node scripts/portrait-electron.mjs，取 reading-roles 和 HR_READER 为 org 或 person 时验证模型。交互入口沿用 HR_LAYOUT=inspect。正式发布、真实员工权限和 Web/Linux 仍待验收。
+
+组织工时解读在数字校验外加入 assertHoursBasis。按子句核对总量和人均、日均小时，拒绝把组织万小时变化套给个人，失败沿用一次纠正及保留原内容。tests/decision.test.mjs 含错误句与正确并列句。
