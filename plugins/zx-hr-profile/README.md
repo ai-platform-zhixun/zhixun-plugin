@@ -1,6 +1,11 @@
 # 人力画像工作台
 
-0.1.49 使用 [本地数据文件](docs/local-data.md) 驱动花名册、组织和员工画像、九维明细及本地洞察。把兼容的 `hr-profile.duckdb` 放在插件的 `data` 子目录。其余文档记录旧候选的设计和验收。
+`zx-hr-profile` **1.0.0** 是面向智询 Windows 桌面 DSH 0.3.0-rc.2 的人力画像工作台。花名册、组织和员工画像、九维明细及本地洞察均从本机 DuckDB 快照读取。
+
+- [安装使用说明](docs/install.md)包括 Windows 离线版启动、查看画像、更新数据和常见问题。
+- [本地数据文件](docs/local-data.md)记录快照格式与开发验收方式。
+
+## 既往版本
 
 [员工与组织专项功能栏](docs/special-ribbon.md) · P15 / K197，11 个占位按钮，独立 Electron 验收。
 
@@ -58,6 +63,6 @@
 
 ## 本地构建和验证
 
-Node 24.9 及以上。项目内运行 `npm ci --offline` 准备已缓存依赖，`npm run typecheck`、`npm test` 验证，`npm run pack:release` 输出 `release/zx-hr-profile-0.1.49.tgz`。Windows 候选包使用 `node scripts/desktop-test.mjs` 依次传入桌面仓根目录、安装包绝对路径及 SHA256。使用此入口验收时，为隔离宿主设置 `ZHIXUN_HR_DATA_DIR`，指向本机拟真数据目录。
+使用 Node.js 24.9 或更高版本。首次在插件目录使用已有缓存执行 `npm.cmd ci --offline`，然后执行 `npm.cmd run typecheck`、`npm.cmd test` 和 `npm.cmd run pack:release`。归档输出为 `release/zx-hr-profile-1.0.0.tgz`。Windows 自包含包的构建与验收入口见[安装使用说明](docs/install.md#为开发者构建)。
 
 [需求与实施计划](docs/plan.md)
