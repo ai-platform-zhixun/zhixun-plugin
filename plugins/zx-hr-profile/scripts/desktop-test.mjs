@@ -253,6 +253,7 @@ try {
     await capture('Desktop-部门')
     const code = await rows.first().locator('small').innerText()
     await rows.first().click()
+    await click('概览')
     await desk.locator('.px-id').waitFor()
     assert.ok((await desk.locator('.px-id').innerText()).includes(code))
     await click('返回花名册')
