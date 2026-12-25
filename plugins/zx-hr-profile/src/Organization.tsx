@@ -215,8 +215,8 @@ export function Studio({
               ? '已筛选周工时低于中位数的员工。'
               : '已按周工时从长到短展示。',
       roster.list
-        ? medianText + '，共 ' + load.valid.length + ' 人有完整周记录。工时差异需结合排班、休假和任务安排核实。'
-        : '按当前部门和筛选人群核对有效周记录。',
+        ? medianText + '，共 ' + load.valid.length + ' 人有完整周记录。排班、休假和任务安排都会影响工时。'
+        : '统计当前部门和所选人员有记录的完整周。',
     ])
   }
   const groupText = scope.tags.map((i) => tags[i]).join(' ∩ ')
@@ -277,7 +277,7 @@ export function Studio({
         lookup: '正在查询 WeKnora',
         planning: '正在选择指标和图表',
         writing: '正在生成解读',
-        retry: '正在重新核对依据',
+        retry: '正在重新生成回答',
       }[event.kind],
     )
   }
@@ -498,7 +498,7 @@ export function Studio({
           skill: '解读技能缺失或版本不匹配，请检查人力画像插件后重试',
           format: '模型返回的分析或引用不完整',
           insufficient: '当前范围没有足够的可比记录，请调整指标或分组',
-          numbers: '模型回答中有数字无法从数据核对',
+          numbers: '模型回答中的部分数字缺少数据支持',
           incomplete: '模型提前停止',
           scope: '数据范围发生变化，请刷新画像',
         }
@@ -1134,6 +1134,7 @@ export function Studio({
       }}
     />
   )
+  const orgTree = !emp && (home || structure) ? <Tree key={x.scope} {...{x,enter,roster}} employee={openEmployee}/> : null
   const layered = !board && !p.topic && tab<list.length-1 && (tab!==0||home)
   const actionsForPanels={
     links:panels,modes:panelModes,toggle:togglePanel,change:changePanel,
@@ -1789,15 +1790,15 @@ export function Studio({
                   actions={actionsForPanels}
                   overview={!home?undefined:supplements=>emp?
                     <EmployeeOverview key={x.scope} {...{x,goto,busy,generate,supplements}}/>:
-                    <GroupBoard {...{x,goto,board,supplements}} ask={(text,_,focus)=>{
+                    <GroupBoard {...{x,goto,board,supplements,orgTree}} ask={(text,_,focus)=>{
                       clear()
                       void generate(text,focus??groups(kind)[list.indexOf(text.slice(2,6))-1]??p.order)
                     }}/>}
                   grades={department && tab===3 ? <Grades members={roster.list} employee={openEmployee} placeholder={roster.placeholder}/>:null}
-                  tree={structure?<Tree {...{x,enter,roster}} employee={openEmployee}/>:department&&hours?
+                  tree={structure?orgTree:department&&hours?
                     <Effort roster={roster} employee={openEmployee} view={workView} change={present}/>:null}/> :
                   <>
-                    {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
+                    {structure && orgTree}
                     {!structure && <Stats items={metrics(x, shown)} />}
                     {inHours && department && (
                       <Effort roster={roster} employee={openEmployee} view={workView} change={present} />

@@ -1,7 +1,7 @@
 import { isNoAction, noAction } from './reading-sections.ts'
 // One writing policy for every built-in reading, including overview and cross-card responses.
 export const advisoryPolicy = [
-  '本次所有解读都用建议式语气。只陈述可核对的时间、数量、任职和登记事实。标题可提出一项具体建议或概括客观变化，不替主管下结论。',
+  '本次所有解读都用建议式语气。只陈述可核对的时间、数量、任职和登记事实。标题概括经历、专业积累或客观变化，不替主管下结论。',
   '推测要留有余地。事实可直说，不强加“可能”。不用“确认、证实、证明、这说明、必然、必须、应当”。具体行动以“建议”“可以考虑”“不妨”开头。无需处理时直接说“目前无需特别关注。”。',
 ].join('\n')
 

@@ -1,4 +1,5 @@
 import { resolvePanels,validPanels } from './panel-source.ts'
+import { assertBrief, skillFacts, skillKeys } from './skill-facts.ts'
 import { normalizeReading, sectionPrompt } from './reading-sections.ts'
 import { assertHoursBasis, audienceTask, checkAction, chooseExamples } from './decision.ts'
 import { hoursComparison,monthFacts } from './reading.ts'
@@ -446,7 +447,8 @@ export async function generate(
       ? methods
       : [kind === 'person' ? 'hr-employee' : 'hr-organization', ...(hours ? ['hr-workload'] : [])]
   const specific = methods.length === 1 && t.question === '生成' + tabs[kind][tab] + '画像' ? methods[0] : undefined
-  const evidenceIds = panels.length ? selected : readingKeys(x, specific, selected)
+  const pageRead = !!t.audience && !panels.length
+  const evidenceIds = panels.length ? selected : pageRead ? skillKeys(x,specific,selected,t.audience!.startsWith('hr')) : readingKeys(x, specific, selected)
   if (t.audience && !panels.length && JSON.stringify(skills) !== JSON.stringify(pageSkills(kind,tab))) throw Error('scope')
   const hr = t.audience?.startsWith('hr-')
   const guide = await Promise.all(skills.map(async (id) => {
@@ -457,6 +459,20 @@ export async function generate(
       (t.audience && line.startsWith(hr ? '人力视角｜' : '领导视角｜'))).join('\n')
   }))
   const comparison = t.audience && !panels.length && kind === 'org' && evidenceIds.includes('weekly') ? hoursComparison(x) : undefined
+  const pageData = (k: Key) => {
+    if(pageRead && tab===0 && kind==='org' && (k==='rotation'||k==='retirement')){
+      const num=(n:unknown)=>typeof n==='number' && Number.isSafeInteger(n) && n>=0?n:undefined
+      const overlap=num(x.org?.[1]?.轮岗与预计退休交集)
+      const plans=num(x.org?.[1]?.快照次日至次年末计划轮岗人数)
+      if(plans!=null && overlap!=null && x.retire!=null && overlap<=Math.min(plans,x.retire))
+        return {数据:k==='rotation'?{从现在到次年末计划轮岗人数:plans,次年:Number(x.date.slice(0,4))+1,同时在预计退休名单人数:overlap}:{未来三年预计退休人数:x.retire,同时在计划轮岗名单人数:overlap}}
+    }
+    const extra = pageRead && specific ? skillFacts(x,k,!!hr) : undefined
+    if(extra && k==='weekly' && hr)return {数据:extra}
+    if (comparison && k==='weekly') return { 数据: { 最近两完整月: monthFacts(x).slice(-2), 按人数工作日和日均顺序分解估算: comparison, ...extra } }
+    if(extra) return {数据:extra}
+    return scopedFacts(specific,k,evidence(x,k,roster))
+  }
   const facts = {
     快照: x.date,
     在册人数: kind === 'org' ? x.count : undefined,
@@ -468,9 +484,7 @@ export async function generate(
           联动原图: native.includes(k)?evidence(x,k,roster):undefined,
         } : calculated
           ? { 数据: calculated.filter((r) => r.id === k).map(expose) }
-          : comparison && k === 'weekly'
-            ? { 数据: { 最近两完整月: monthFacts(x).slice(-2), 按人数工作日和日均顺序分解估算: comparison, 年内出差次数:x.facts?.year?.[0]?.出差,年内休假总天数:x.facts?.year?.[0]?.休假 } }
-            : scopedFacts(specific, k, evidence(x, k, roster)),
+          : pageData(k),
       ]),
     ),
   }
@@ -520,17 +534,26 @@ export async function generate(
     '参与不代表主导。不能把计划当成结果。拟议的安排不能写成已经发生。',
     ...guide,
     t.audience && audienceTask(kind, !!hr, tab === 0),
+    pageRead && specific==='hr-org-hours' && hr && '人力版有时长分组时，总结直接写达到该时长的人数变化，知悉用占比和全体日均分钟差。没有明确任务冲突，advice必须仅填目前无需特别关注。不要追加解释。',
+    pageRead && specific==='hr-staffing' && evidenceIds.length===1 && evidenceIds[0]==='rotation' && '本次只讲分年轮岗安排。不能推断人员交集或人员流失。领导关心如何保持业务连续，人力关心分批带教的时机。',
+    pageRead && specific==='hr-competency' && (hr
+      ? '能力素质的人力版：标题用一句完整的话，把某项具体专业基础和可以发展的下一项本领连起来。禁止用“登记能力、记录集中、分析评估撰写”概括。说清分析的业务对象。'
+      : '能力素质的领导版：标题用具体业务解释此人在哪类问题上经验较多。知悉用工作经历支撑。关注可选，写建议就从“可以考虑让这位员工负责”开头，只写有用的一步分工，不含检查数据。'),
+    pageRead && specific==='hr-career' && '总结讲跨岗位延续的业务经验。知悉只比较转岗前后各一项实践。无需安排时不提行动。',
+    pageRead && specific==='hr-org-capability' && '总结要能独立读懂，写清是哪种经历或哪批人。不能说“两类经历”“有人”“难辨”等含糊短语。',
+    pageRead && '最终要求：总结讲清人的专业积累或业务变化，分工和练习只能写在关注。知悉给一两条能支撑总结的事实，不重复标题。严禁套用示例、补造经历或叫读者查资料。用“这位员工”或省略主语，不写姓名。证据不足以支持具体行动时直接结束。',
+    pageRead && evidenceIds.length===1 && evidenceIds[0]==='grades' && '本次重点是连续年度考核，按给出的此前连续年数和等级、最新年度和等级概括变化。知悉给出两年分数即可。没有具体事项，关注填目前无需特别关注。',
     t.audience && (t.audience.endsWith('full')
       ? '全面解读。结合多项记录判断，选出最有用的一两条依据即可。'
       : '精简解读。只保留一条关键依据。'),
-    comparison && '比较月份请引用weekly。只说最有用的变化。引用具体前后月份，不用上月、本月。比较时用小时和分钟，不用小数小时。优先在总结写人均每天多或少了约几分钟；知悉讲总上班时间变化和其中多少由工作日解释。别把人均、总量混写。万小时只能用于组织总量。记录人数变动很小不用列人数。不能把工作日变化解释为日均上升的原因。',
+    comparison && '比较月份引用weekly，用具体月份。总量才用万小时，工作日变化可以解释总量，不能解释日均变化。不要把人均、总量和人数混写。8小时24分是统计分组，不是加班界线。',
     '不要虚构任务、负责人或日期，可用下一次排班、交付等相对时机。',
     sameMonth ? '培训与项目存在同月记录。不用特意提同月，严禁推断先后或应用关系。' : '',
     methods.length
       ? '以上案例全是虚构的。只借鉴推理过程和具体的写法，不能搬用标题、工作细节、数据或结论。下方用户消息的证据是唯一事实来源。从中挑出最有解释力的联系，写出适合这个对象的解读。直接说明特点和理由，判断条件用“如果”引出。不预设本人做过某项操作。不得出现案例标签。'
       : '',
     advisoryPolicy,
-    '最后通读一遍。删掉听不懂的术语、重复数字和没有依据的安排。总结一句，知悉一句也可以，关注没有待办就明确无需特别关注。',
+    '最后通读一遍。不要写快照、记录里、某某段、覆盖广这类报表术语。建议只出现在关注里。删掉听不懂的术语、重复数字和没有依据的安排。总结一句，知悉一句也可以，关注没有待办就明确无需特别关注。',
   ].join('\n')
   const prompt =
     (reading ? readingSystem : system) +
@@ -547,7 +570,7 @@ export async function generate(
   const summarize = async (correction: string) => {
     send?.({ kind: correction ? 'retry' : 'writing' })
     const draft = await call(
-      prompt + correction + '请依次先写title、analysis、advice三个字符串，再写来源和其余字段。',
+      prompt + correction + (pageRead?'严格遵守：建议写不具体就省去。advice要么以建议或可以考虑开头，要么精确填写“目前无需特别关注。”，不要在后面补充任何文字。':'') + '请依次先写title、analysis、advice三个字符串，再写来源和其余字段。',
       { ...intent, 当前卡片: specific ? evidenceIds : focus, ...facts },
       checkedNumbers,
       evidenceIds,
@@ -600,6 +623,7 @@ export async function generate(
     if (reading) {
       assertAdvisory(draft.analysis)
       Object.assign(draft, normalizeReading(draft, !!t.audience))
+      if (pageRead) assertBrief(draft, sources)
       assertAdvisory(draft.title)
       draft.advice = suggest(draft.advice, !!t.audience)
       checkAction(kind, t.audience, draft.advice)
@@ -620,7 +644,7 @@ export async function generate(
       throw e
     return summarize(
       reading
-        ? (comparison?'组织工时只写日均变化和排班条件，避免万小时。':'')+'上次未通过校验。总结、知悉、关注三项各一段。总结用一句短话，知悉只留最重要的事实，关注有具体安排才写，没有就写“目前无需特别关注。”保留当前视角。不要提问或查材料。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中的数值，不换算、不取整，完整填写所有字段和来源。'
+        ? (pageRead?'先概括经历、特长或变化。禁止把分工作为标题、要求查资料。必须紧扣当前维度，拿不准的安排直接省去。':'')+'上次未通过校验。总结、知悉、关注三项各一段。总结用一句短话，知悉只留最重要的事实，关注有具体安排才写，没有就写“目前无需特别关注。”保留当前视角。不要提问或查材料。只写有记录的事实，不预设本人做过修改或作出决定，解释用“可能”，建议用“可以考虑”，避免定性和指令。只说本人有记录的角色，不能声称已掌握方法、已经主导或成果已经被采用。员工标题不得写时间或年限。组织标题不用多数、少数、大部分、普遍。不要按记录组合指定带教关系。仅用证据中的数值，不换算、不取整，完整填写所有字段和来源。'
         : '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )
   })

@@ -101,6 +101,8 @@ function projects(x: Data) {
 function training(x: Data) {
   return validRows(x, x.person?.能力素质?.培训经历, '日期').sort((a, b) => day(b.日期) - day(a.日期))
 }
+const reportTopics=(value:unknown)=>terms(value, topics).map(t=>t==='复核'?'审核':t)
+const reportRole=(role:string|undefined)=>role==='专业复核'?'专业审核':role
 export function projectFacts(x: Data) {
   const list = projects(x)
   if (!list.length) return {}
@@ -108,14 +110,15 @@ export function projectFacts(x: Data) {
   const byRole = [...new Set(recent.map((r) => allowed(r.角色, roles)))].filter(Boolean)
   return {
     项目记录总数: list.length,
-    所列项目按角色: byRole.map((角色) => ({ 角色, 项目数: recent.filter((r) => r.角色 === 角色).length })),
+    所列项目按角色: byRole.map((角色) => ({ 角色:reportRole(角色), 项目数: recent.filter((r) => r.角色 === 角色).length })),
     最近项目按起始月: list.slice(-12).map((r) => ({
       起始: when(r.起始),
       最近参与: when(r.截至),
-      主题词: terms(r.项目, topics),
+      主题词: reportTopics(r.项目),
       角色: String(r.角色)
         .split('、')
-        .filter((v) => roles.includes(v)),
+        .filter((v) => roles.includes(v))
+        .map(reportRole),
       最近阶段: allowed(r.阶段, ['启动准备', '阶段推进', '阶段交接', '项目收尾', '进行中']),
       投入小时: num(r.小时),
     })),
@@ -140,7 +143,7 @@ export function learning(x: Data) {
   return {
     最近培训: training(x)
       .slice(0, 6)
-      .map((r) => ({ 月份: when(r.日期), 主题词: terms(r.技能, topics), 学时: num(r.学时) })),
+      .map((r) => ({ 月份: when(r.日期), 主题词: reportTopics(r.技能), 学时: num(r.学时) })),
     最近三项项目实践_不代表全部经历: projectFacts(x).最近项目按起始月?.slice(-3),
   }
 }
@@ -155,7 +158,7 @@ export function taskFacts(x: Data) {
     任务登记数: list.length,
     已完成任务数: list.filter(complete).length,
     任务记录_未与项目关联: list.slice(0, 5).map((r) => ({
-      主题词: terms(r.任务名称, topics),
+      主题词: reportTopics(r.任务名称),
       角色: allowed(r.角色, ['协调人', '经办人', '参与人', '协办人']),
       分配月: when(r.分配日),
       完成月: complete(r) ? when(r.完成日) : undefined,
@@ -257,7 +260,11 @@ export function proofLines(x: Data, id: Key): string[] {
     lines.push('现岗不足三年 ' + x.org[0].现岗不足三年人数 + ' 人')
   if (id === 'grades' && x.person)
     for (const r of rows(x.person.成就信息?.历年考核登记)) {
-      if (typeof r.年度 === 'number' && r.年度 <= Number(x.date.slice(0, 4))) lines.push(join(r.年度, r.登记等级))
+      if (typeof r.年度 === 'number' && r.年度 <= Number(x.date.slice(0, 4))) {
+        const records=x.facts?.annual?.filter(row=>row.年度===r.年度 && row.等级===r.登记等级)
+        const score=records?.length===1?records[0].分数:null
+        lines.push(join(r.年度,r.登记等级,typeof score==='number'?score+' 分':null))
+      }
     }
   if (['cert', 'assessment'].includes(id))
     for (const r of training(x).slice(0, 6))
@@ -276,7 +283,18 @@ export function proofLines(x: Data, id: Key): string[] {
             .map(([k, v]) => k + ' ' + v),
         ),
       )
+  if (id === 'coverage') {
+    const annual=x.facts?.learning?.[0], follow=x.facts?.follow?.[0]
+    if (annual?.两者!=null) lines.push(join('年内既参训又参与项目',annual.两者,'在册',x.count))
+    if (follow) lines.push(join('9月参训',follow.九月培训,'培训后90天内已参加新项目',follow.新项目,'已满90天',follow.已满观察期))
+  }
+  if (id === 'rotation')
+    for(const row of x.facts?.future??[])if(row.事项==='计划轮岗')lines.push(join(row.年度,'计划轮岗',row.人数))
   if (id === 'weekly') {
+    for(const month of monthFacts(x).slice(-2)){
+      const row=x.facts?.months?.find(r=>r.月份===month.月份 && r.人数===month.记录人数)
+      if(row?.达标组!=null)lines.push(join(row.月份,'日均至少8小时24分',row.达标组,'有记录人数',row.人数))
+    }
     const comparison = hoursComparison(x)
     if (comparison)
       lines.push(

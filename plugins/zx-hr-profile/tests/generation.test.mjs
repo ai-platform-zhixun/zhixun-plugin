@@ -549,8 +549,9 @@ test('layered readers use the actual skill and separate evidence, decision and f
     const calls = []
     const reply = {
       ...answer,
+      title: '轮班集中时，交接时间可能偏紧。',
       analysis: '在岗 8 人。\n如果轮班集中，可能影响交接。',
-      advice: '建议下次排班前请主管核对交接表，看有无班次无人接替。',
+      advice: '建议下次排班前由主管错开交接时间。',
     }
     const result = await generate(host(calls, [answer, reply]), request, new AbortController().signal, snapshot)
     assert.equal(calls.length, 2)
@@ -571,4 +572,45 @@ test('layered readers use the actual skill and separate evidence, decision and f
       /scope/,
     )
   }
+})
+
+test('成就信息按视角选证，只发已通过检查的稿件，不泄露身份或原始业务名称', async () => {
+  const scope = { employee: 'X-PRIVATE' }
+  const revision = 'a'.repeat(32)
+  const snapshot = async () => ({
+    ...(await query()), revision,
+    person: {
+      基本信息: { 工号: scope.employee, 姓名: '隐去姓名' },
+      成就信息: {
+        历年考核登记: [2023, 2024, 2025].map(年度 => ({ 年度, 登记等级: 年度 === 2025 ? '优秀' : '良好' })),
+        任务登记: [{ 任务名称: '保密项目预算分析', 角色: '经办人', 状态: '已完成', 分配日: '2026-03-01', 完成日: '2026-03-04' }],
+      },
+    },
+    facts: { annual: [{ 年度: 2024, 等级: '良好', 分数: 87 }, { 年度: 2025, 等级: '优秀', 分数: 92 }] },
+  })
+  const req = { ...task, scope, revision, tab: 4, focus: ['results','rewards','grades'], question: '生成成就信息画像' }
+  const good = {
+    title: '连续2年良好后，2025年获评优秀。',
+    analysis: '考核分数由87分升至92分。',
+    advice: '目前无需特别关注。',
+    sources: ['grades'],
+  }
+  const bad = { ...good, advice: '建议下次报告前先核对分数。' }
+  const calls = [], events = []
+  const leader = await generate(host(calls,[bad,good]), { ...req, audience: 'leader-full' }, new AbortController().signal, snapshot, e => events.push(e))
+  assert.equal(leader.title,good.title)
+  assert.equal(calls.length,2)
+  assert.equal(events.filter(e=>e.kind==='text').length,1)
+  assert.doesNotMatch(JSON.stringify(events),/核对分数/)
+  assert.deepEqual(leader.skills,['hr-contribution'])
+  const hr = { ...good, title: '有分析工作的经办经验。', analysis: '经办了项目分析。', sources: ['results'] }
+  await generate(host(calls,[hr]), { ...req, audience:'hr-brief' }, new AbortController().signal, snapshot)
+  for (const [index,call] of calls.entries()) {
+    const payload = call.messages[0].content[0].text
+    assert.doesNotMatch(payload,/隐去姓名|X-PRIVATE|保密项目/)
+    assert.deepEqual(Object.keys(JSON.parse(payload).证据),index===2?['results']:['grades'])
+  }
+  const failed=[]
+  await assert.rejects(generate(host([], [bad,bad]), { ...req, audience:'leader-full' }, new AbortController().signal, snapshot, e=>failed.push(e)),/format/)
+  assert.ok(failed.every(e=>e.kind!=='text'))
 })

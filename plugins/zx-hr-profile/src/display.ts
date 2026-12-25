@@ -90,7 +90,7 @@ export class SnapshotPool<T> {
   }
 }
 export function intervalOrder(label: string) {
-  if (/不足|未满|以下|小于|^[<≤]/.test(label)) return -1
+  if (/^(不足|未满|小于|[<≤])|以下/.test(label)) return -1
   if (/未登记|其他|未知/.test(label)) return Infinity
   return Number(label.match(/\d+/)?.[0] ?? Infinity)
 }

@@ -73,6 +73,17 @@
 
   --action: #006e64;
 }
+.zx-hr [data-wk] .ly .ly-reading .ly-ai {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--blueText);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+}
 .zx-hr [data-wk] .ly .ly-reading .ly-cap {
   color: var(--secondary);
   font-size: 12px;
@@ -282,4 +293,395 @@
 .zx-hr [data-wk] .ly .ly-card:not([data-wide='true']) .ly-scroll td {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Match GroupBoard's flat panels throughout the analysis canvas. */
+.zx-hr .hr-container[data-wk] .hw-body .ly {
+  & .canvas-reading {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  & .ly-top {
+    margin: 3px 0 14px;
+    gap: 10px;
+  }
+  & .ly-top h2 {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  & .ly-top > span {
+    font-size: 12px;
+  }
+  & .ly-top .vp-ask {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  & .ly-section {
+    margin: 0 0 10px;
+    gap: 9px;
+  }
+  & .ly-section .wk-region {
+    background: none;
+    border: none;
+    padding: 0;
+    gap: 9px;
+    min-width: 0;
+  }
+  & .ly-section .wk-grid {
+    gap: 9px;
+  }
+  & .ly-section .wk-region .wk-tile {
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 7px;
+    min-width: 0;
+    padding: 9px 11px;
+    box-shadow: none;
+  }
+  & .ly-section .wk-region-head {
+    margin: 5px 0 0;
+    font-size: 12px;
+  }
+  & .ly-section .wk-region-head h3 {
+    font-size: 13px;
+  }
+  & .ly-section .vp-panel > header {
+    gap: 5px;
+    min-height: 24px;
+    flex-wrap: wrap;
+  }
+  & .ly-section .vp-panel > header h3 {
+    font-weight: 650;
+    font-size: 13px;
+  }
+  & .ly-section .vp-panel > header .wk-controls {
+    margin-left: auto;
+  }
+  & .ly-section .vp-panel > header > .vp-ask {
+    color: var(--blueText);
+    flex-shrink: 0;
+  }
+  & .ly-section .ly-card .ly-enter {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: 0;
+    color: var(--blueText);
+    font-size: 11px;
+    align-self: flex-end;
+    margin-top: auto;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    background: transparent;
+    border-bottom: 1px solid var(--grid);
+  }
+  & .ly-section .ly-card .vp-list > div:last-child {
+    border: 0;
+  }
+  & .vp-dashboard .ly-section .wk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .vp-dashboard .ly-section .wk-grid > [data-wide='true'] {
+    grid-column: 1/-1;
+  }
+}
+@media (hover: hover) {
+  .zx-hr
+    .hr-container[data-wk]
+    .hw-body
+    .ly
+    .vp-panel:not(:hover):not(:focus-within)
+    > header
+    .wk-controls:not(:has([title='加入联动分析'][aria-pressed='true'])) {
+    opacity: 0;
+  }
+}
+@container (max-width:720px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly .vp-dashboard .ly-section .wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zx-hr .hr-container[data-wk] .hw-body .ly .ly-top > span {
+    display: none;
+  }
+}
+
+.zx-hr .hr-container[data-wk] .hw-body .ly .vp-kpis.px-kpis button,
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section {
+  background: var(--surface);
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section {
+  padding: 10px;
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly .hw-stats section span:empty {
+  display: none;
+}
+
+.zx-hr .hr-container[data-wk] .hw-body .ly.org-home {
+  & .org-summary {
+    gap: 10px;
+  }
+  & .org-summary > .vp-kpis.px-kpis {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 9px;
+  }
+  & .org-summary > .vp-kpis.px-kpis button {
+    padding: 9px 4px;
+  }
+  & .wk-region-head {
+    display: flex;
+    gap: 10px;
+    min-height: 21px;
+    align-items: center;
+    margin: 0;
+  }
+  & .wk-region-head h3 {
+    margin-right: auto;
+    font-size: 14px;
+    line-height: 1.05;
+  }
+  & .wk-region-head button {
+    border: 0;
+    background: transparent;
+    color: var(--blueText);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+  & .org-compare {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  & .ly-section {
+    margin: 0;
+  }
+  & .ly-section .wk-region {
+    gap: 6px;
+  }
+  & .ly-section .wk-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  & .ly-section .wk-grid > .ly-card:not([data-wide='true']) {
+    grid-column: auto;
+  }
+  & .ly-section .wk-grid > .ly-card:only-child {
+    grid-column: 1/-1;
+  }
+  & .ly-section .ly-card {
+    position: relative;
+    gap: 3px;
+  }
+  & .ly-section .ly-card > header {
+    flex-wrap: nowrap;
+    position: relative;
+    min-height: 23px;
+  }
+  & .ly-section .ly-card > header .wk-controls {
+    position: absolute;
+    z-index: 4;
+    top: 100%;
+    right: 0;
+    max-width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 6px;
+    box-shadow: 0 3px 10px #15315a20;
+    padding: 2px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  & .ly-section .ly-card > header:is(:hover, :focus-within) .wk-controls {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  & .ly-section .ly-card > header > button.vp-ask {
+    margin-left: auto;
+  }
+  & .ly-section .ly-card > header > button:first-child {
+    min-width: 0;
+  }
+  & .ly-section .ly-card > header h3 {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  & .ly-section .ly-card > header .wk-controls:has([aria-expanded='true']) {
+    display: none;
+  }
+  & .org-extra {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 9px;
+  }
+  & .org-extra .vp-third {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container vp (max-width:890px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly.org-home .org-summary {
+    & .ly-section .wk-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .org-extra {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & > .vp-kpis.px-kpis {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+@container vp (max-width:580px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly.org-home .org-summary > .vp-kpis.px-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zx-hr .hr-container[data-wk] .hw-body .ly.org-home .org-summary .ly-section .wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.zx-hr .hr-container[data-wk] .hw-body .ly {
+  & .ly-reading {
+    margin: 0;
+    border-left: 3px solid var(--accent);
+  }
+  & .ly-reading .ly-cap {
+    float: right;
+    margin: 0;
+  }
+  & .ly-reading .hr-reading-body p {
+    margin: 3px 0;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  & .ly-reading .hr-reading-body p:first-child {
+    font-weight: 650;
+    font-size: 14px;
+  }
+  & .ly-reading .ly-actions {
+    margin-top: 5px;
+    gap: 12px;
+  }
+  & .ly-reading .ly-actions button {
+    font-size: 12px;
+  }
+  & .ly-card .bd-chart {
+    width: 100%;
+    min-width: 0;
+  }
+  & .ly-card .bd-plot {
+    position: relative;
+    width: 100%;
+    height: 155px;
+    min-height: 145px;
+  }
+  & .ly-card .bd-plot > div {
+    position: absolute !important;
+    inset: 0;
+  }
+  & .ly-card header > button:first-child:hover h3 {
+    color: var(--blueText);
+  }
+  & .ly-section .ly-card .vp-key span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & .ly-section .vp-composition {
+    min-height: 140px;
+  }
+  & .ly-section .vp-columns {
+    height: 150px;
+    min-height: 130px;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    min-height: 23px;
+    padding: 3px;
+    gap: 5px;
+  }
+  & .ly-section .ot-note {
+    background: color-mix(in srgb, var(--blueText) 6%, var(--surface));
+    border-left: 2px solid var(--blueText);
+    padding: 6px 10px;
+  }
+
+  & > .hw-stats {
+    margin: 0 0 10px;
+    gap: 9px;
+  }
+  & > .hw-stats section {
+    text-align: center;
+    border-radius: 8px;
+  }
+  & > .canvas-reading {
+    margin-bottom: 12px;
+  }
+  & .ly-section .wk-grid > .ly-card[data-wide='true'] {
+    grid-column: 1/-1;
+  }
+  & .ly-section .ly-card .vp-list > div {
+    grid-template-columns: 9px minmax(0, 1fr) fit-content(65%);
+  }
+  & .ly-section .ly-card .vp-list strong {
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  & .ly-section .ly-card .vp-list span {
+    min-width: 0;
+  }
+  & .ly-section .ly-card .vp-list {
+    grid-auto-rows: minmax(23px, auto);
+  }
+  & .ly-section .ly-card .bd-legend {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  & .ly-section .ly-card .bd-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+  }
+  & .ly-section .ly-card .bd-chart {
+    color: var(--ink);
+  }
+  & .es-layout > .ly-section {
+    margin: 0;
+  }
+}
+.zx-hr .hr-container[data-wk] .hw-body .ly.person-home {
+  & .es-layout {
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .es-layout > article {
+    border-radius: 8px;
+    padding: 11px 13px;
+  }
+  & .es-layout > article:first-child {
+    background: var(--surface);
+    border-color: var(--grid);
+  }
+  & .es-layout > .ly-section .wk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .es-layout > .ly-section .ly-card:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:720px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly.person-home .es-layout,
+  .zx-hr .hr-container[data-wk] .hw-body .ly.person-home .es-layout > .ly-section .wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

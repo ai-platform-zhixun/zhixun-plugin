@@ -12,7 +12,7 @@ test('允许一句知悉和无待办，避免给无需行动添加建议前缀',
     checkAction(kind,role,report.advice)
 })
 test('总结只说一句，不能将长清单和空话塞回正文',()=>{
-  for(const patch of [{title:'工时增加。还要加人。'},{title:'排班如下：一、二、三'},{analysis:'工作日变化。'.repeat(24)},{advice:'建议持续关注。'},{advice:'建议加强管理。'}])
+  for(const patch of [{title:'这位员工值得关注。'},{title:'工时增加。还要加人。'},{title:'排班如下：一、二、三'},{analysis:'工作日变化。'.repeat(24)},{advice:'建议持续关注。'},{advice:'建议加强管理。'}])
     assert.throws(()=>normalizeReading({...report,...patch},true),/format/)
 })
 test('人力和领导都能直接结束汇报，不为凑建议再请求一次模型',async()=>{

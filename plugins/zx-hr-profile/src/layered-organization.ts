@@ -129,12 +129,12 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
     show(learning.两者) +
     ' 人既有培训又有项目记录。' +
     (hr ? '可按培训日期选取后续任务样本。' : '参与经历不能证明已能独立承担任务。')
-  const continuity = hr
-    ? '按生效日期排序，核对交接双方和共同工作时间。'
-    : '先查看临近变动的岗位，确认是否有接替安排。'
+  const continuity = hr ? '可以按离岗时间先后安排接手人跟岗。' : '可以优先安排即将离岗人员的工作交接。'
   const teamsNote = '按当前单位与部门组合统计，历史工时追溯当前人员。'
-  const people = '在岗 ' + show(x.status.在岗) + ' 人，出差、休假与未打卡分开核对。抽调与当日状态可重叠。'
+  const people = '在岗 ' + show(x.status.在岗) + ' 人，出差、休假和未打卡分别统计。抽调与当日状态可重叠。'
   const gradeTable = c('部门详情', teams, '部门 人数 正副职 在岗 平均年龄 硕博 十年以上 培训 项目 上年考核')
+  const coverage = (n: unknown, total: unknown) =>
+    typeof n === 'number' && typeof total === 'number' && total > 0 ? ((n * 100) / total).toFixed(1) + '%' : '—'
   const tree = c('部门与个人网络', [], '组织', 'tree')
   const upcoming =
     d.plans?.filter((r) =>
@@ -150,19 +150,30 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         note: people + (hr ? staffing : hour.insight),
         action: continuity,
         sections: [
+          s('人员规模与构成', structureNote + ' 每人只计一种当日状态，抽调另计。', scale, age, status),
           s(
-            '人员规模与构成',
-            structureNote + ' 抽调与当日状态可重叠，党员含预备。',
-            scale,
-            age,
-            status,
+            '人才与工作投入',
+            ability,
+            practice,
+            c(
+              '有效工时 · 近六个完整月（小时）',
+              hour.recent.filter((r) => String(r.月份) < x.date.slice(0, 7)).slice(-6),
+              '月份 工时',
+              'bar',
+              4,
+            ),
+            away,
+          ),
+          s(
+            '人员背景与任职',
+            '党群结构与性别按当前在册口径展示，公司工龄和现部门任职年限分别计算。',
             party,
             gender,
-            service,
             education,
+            service,
+            deptYears,
             orgs,
           ),
-          s('人才与工作投入', ability, practice, hour.current.cards[0], away),
           ...(full
             ? [
                 s(
@@ -179,7 +190,6 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 s(
                   '人员背景',
                   '支部按集团登记列示，未提供人员与支部隶属关系。',
-                  deptYears,
                   sectors,
                   ...(core.branches ? [c('党支部名录', core.branches, '登记支部')] : []),
                 ),
@@ -204,8 +214,8 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         lead: '知悉',
         note:
           structureNote +
-          (hr ? '正副职取当前部门登记关系，工作组按直属上级核对。' : '先看部门分布，再点选人员查看任职背景。'),
-        action: hr ? '核对实际管理角色和兼任授权。' : '确认跨部门协作的实际负责人。',
+          (hr ? '正副职取当前部门登记关系，工作组按直属上级划分。' : '先看部门分布，再点选人员查看任职背景。'),
+        action: hr ? '可以按所在部门和工作组安排协作。' : '跨部门协作可由牵头部门指定负责人。',
         sections: [
           s(
             '组织网络',
@@ -222,6 +232,14 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   c('部门与负责人', teams, '部门 人数 正副职 在岗'),
                   ...(x.path.length === 2 ? [] : [chain]),
                   sectors,
+                  c(
+                    '直属工作组人数分布',
+                    (d.reports ?? [])
+                      .filter((r) => r.直属上级 && r.工作组)
+                      .map((r) => ({ 范围: [r.单位, r.部门, r.工作组].filter(Boolean).join(' / '), 人数: r.人数 }))
+                      .sort((a, b) => Number(b.人数) - Number(a.人数)),
+                    '范围 人数',
+                  ),
                   c('工作组及汇报关系', d.reports ?? [], '单位 部门 工作组 直属上级 人数'),
                 ),
                 s(
@@ -345,6 +363,19 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   c('历年岗位变动', d.moves ?? [], '年度 事项 次数'),
                   plans,
                   plan,
+                  c(
+                    '人员变动与交接',
+                    (d.plans ?? [])
+                      .flatMap((r) =>
+                        ['计划轮岗', '预计退休'].flatMap((k) =>
+                          r[k] && String(r[k]) > x.date
+                            ? [{ 日期: r[k], 事项: k, 岗位: r.岗位, 人数: r.人数 }]
+                            : [],
+                        ),
+                      )
+                      .sort((a, b) => String(a.日期).localeCompare(String(b.日期))),
+                    '日期 事项 岗位 人数',
+                  ),
                   c('交接时间', d.plans ?? [], '岗位 计划轮岗 预计退休 人数'),
                 ),
                 s('部门人才结构', continuity + ' 晋升资格需另核适用岗位和政策。', gradeTable, talent),
@@ -364,7 +395,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         },
         lead: '知悉',
         note: ability,
-        action: hr ? '选择一门近期课程，核对学员后续项目角色。' : '结合实际任务确认哪些工作已有可独立承担的人员。',
+        action: hr ? '可以结合近期项目安排学员练习。' : '可以按同类任务经历分工。',
         sections: [
           s(
             '专业基础与实践机会',
@@ -398,6 +429,15 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                   '学习覆盖与工作实践',
                   teamsNote,
                   c('年内课程', d.popular ?? [], '课程 人数'),
+                  c(
+                    '部门培训与项目覆盖',
+                    teams.map((r) => ({
+                      ...r,
+                      培训覆盖率: coverage(r.培训, r.人数),
+                      项目参与率: coverage(r.项目, r.人数),
+                    })),
+                    '部门 人数 培训覆盖率 项目参与率',
+                  ),
                   c('部门参与情况', teams, '部门 人数 培训 项目'),
                 ),
                 s(
@@ -433,9 +473,7 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         metrics: hour.metrics,
         lead: '知悉',
         note: hour.insight,
-        action: hr
-          ? '按现场值守要求核对高峰日期的请假、差旅和代办人员。'
-          : '对照部门日均与任务积压后再决定是否支援。',
+        action: hr ? '现场值守可按请假和差旅时间安排替班。' : '对照部门日均与任务积压后再决定是否支援。',
         sections: [
           hour.current,
           s('同级组织与部门工时比较', '完整周、月度和日班分开查看。仅有一个完整周，不据此判定工作负荷。', tree),
@@ -453,6 +491,20 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
                 s(
                   '年度累计与月度变化',
                   '120% 仅为观察分组，未结束月份单列。',
+                  c(
+                    '月度工时与标准差额 · 小时',
+                    hour.complete
+                      .slice(-6)
+                      .map((r) => ({
+                        月份: r.月份,
+                        差额:
+                          typeof r.工时 === 'number' && Number(r.工作日) > 0
+                            ? Math.round((r.工时 - Number(r.标准)) * 100) / 100
+                            : null,
+                      })),
+                    '月份 差额',
+                    'bar',
+                  ),
                   c('近三年明细', hour.months, '月份 人数 工作日 工时 日均 项目 学习 观察组'),
                 ),
                 s('部门比较', teamsNote, c('11 月部门工作投入', teams, '部门 人数 月工时 日均')),

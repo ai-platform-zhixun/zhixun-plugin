@@ -264,6 +264,7 @@ export function CardHeader({
   manage,
   onMode,
   onSelect,
+  onTitle,
   local = false,
 }: {
   id?: Key
@@ -277,6 +278,7 @@ export function CardHeader({
   manage?: () => void
   onMode: (m: Mode) => void
   onSelect: () => void
+  onTitle?: () => void
   local?: boolean
 }) {
   const [editing, open] = useState(false)
@@ -284,12 +286,13 @@ export function CardHeader({
   return (
     <>
       <header>
-        <button onClick={() => onSelect()} disabled={board || local}>
+        <button onClick={() => onTitle ? onTitle() : onSelect()} disabled={board || (!onTitle && local)}>
           <I
             k={id === 'education' ? 'degree' : m === 'line' ? 'graph' : id === 'compare' ? 'compare' : 'chart'}
             s={18}
           />
           <h3>{title}</h3>
+          {onTitle && <I k="right" s={13} />}
         </button>
         {!board && (
           <div className="wk-controls">
@@ -330,7 +333,7 @@ export function CardHeader({
               ))}
             </div>
             {local ? (
-              <small>仅本地核对</small>
+              <small>{title.endsWith(' · 示例')?'示例展示':'仅本地核对'}</small>
             ) : (
               <>
                 <button
@@ -359,6 +362,7 @@ export function CardHeader({
             )}
           </div>
         )}
+        {!board&&!local&&<button className="vp-ask" title={'解读'+title} aria-label={title+' 智询解读'} onClick={()=>onSelect()}><I k="spark" s={17}/></button>}
       </header>
       {!board && editing && (
         <form
@@ -441,7 +445,7 @@ export function Tile({
     ['heat', 'line', 'box', 'timeline'].includes(m) || id === 'compare' || (m === 'table' && g.cols.length >= 4)
   return (
     <section
-      className={(id === 'compare' ? 'wk-cross ' : wide ? 'hw-chart ' : '') + 'wk-tile'}
+      className={(id === 'compare' ? 'wk-cross ' : wide ? 'hw-chart ' : '') + 'vp-panel wk-tile'}
       data-wide={wide}
       data-current={active}
       data-part={part}

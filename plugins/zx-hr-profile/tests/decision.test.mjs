@@ -1,3 +1,4 @@
+import { assertHoursBasis } from '../src/decision.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readGuide } from '../src/bridge.mjs'
@@ -72,11 +73,17 @@ test('工时页六张标准卡直接进入固定技能，模型只看到当前�
 })
 
 test('组织总量不能当成人均或日均小时',async()=>{
-  const {assertHoursBasis}=await import('../src/decision.ts')
+
   for(const line of ['两月人均有效小时合计差异4.71万小时左右。','每人有效工时约增加47100小时。','日均变化为 4.71 万小时','人均有效小时约4.71万。']){
     assert.throws(()=>assertHoursBasis(line,47100),/format/)
   }
   for(const line of ['人均有效小时从138.26升至168.82，总量约增加4.71万小时。','人均每天多约10分钟，组织总有效工时增加约47100小时。','组织工时合计增加4.71万小时，人均工作日增加3.34天。']){
     assertHoursBasis(line,47100)
   }
+})
+
+test('天数变化可解释总量，不能直接归因为日均增加',()=>{
+  const rejected=['日均略升主要由工作日增加带来','工作日增加导致日均时长上升']
+  for(const claim of rejected) assert.throws(()=>assertHoursBasis(claim,100),/format/)
+  assertHoursBasis('月度总量变化主要来自工作日增加，日均有效时长相近。',100)
 })
