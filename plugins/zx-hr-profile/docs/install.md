@@ -8,7 +8,7 @@ Windows x64 离线安装包使用智询桌面 DSH 0.3.0-rc.2，自带 Python 3.1
 2. 双击安装包，按向导完成安装。默认目录为 `D:\DCE SUPER HARNESS HR Offline`。
 3. 在开始菜单搜索「DCE SUPER HARNESS 人力画像离线版」，启动后在工作台抽屉打开「人力画像」。
 
-GitHub 仓库提供源代码和本说明。画像快照与含快照的安装包由获授权的维护方保管并交付。
+GitHub `main` 提供源代码、本说明和本次 1,532 人拟真快照。克隆仓库后可在 `plugins/zx-hr-profile/data` 找到文件。单独下载时保存为 `hr-profile.duckdb`。Windows 离线安装包由维护方提供。[下载拟真快照](https://raw.githubusercontent.com/ai-platform-zhixun/zhixun-plugin/main/plugins/zx-hr-profile/data/hr-profile.duckdb)
 
 ## 查看画像
 
