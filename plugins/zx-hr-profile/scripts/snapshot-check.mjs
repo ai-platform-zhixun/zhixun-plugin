@@ -1,5 +1,6 @@
 // Windows dev connector only. Never log names, rows or individual identifiers.
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { apply } from '../dist/index.js'
 let route, release
 apply({
@@ -36,7 +37,7 @@ async function check(name, body) {
   const b = await read(body)
   assert.equal(a.cacheHit, false)
   assert.equal(b.cacheHit, true)
-  assert.ok(JSON.stringify(a.data) === JSON.stringify(b.data), 'snapshot differs: ' + name)
+  assert.ok(isDeepStrictEqual(a.data, b.data), 'snapshot differs: ' + name)
   console.log(name, 'refresh', a.ms, 'ms, hit', b.ms, 'ms')
   return b.data
 }
