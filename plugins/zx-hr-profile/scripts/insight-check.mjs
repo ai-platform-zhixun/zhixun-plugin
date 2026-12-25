@@ -49,6 +49,23 @@ export async function checkInsights({ page, desk, capture, app }) {
       .locator('.ix-summary h3')
       .getByText(name + ' · 智询总结', { exact: true })
       .waitFor()
+  const checkCrossDimensions = async (names, sectionNames, open) => {
+    const cross = canvas.locator('.ix-cross')
+    const labels = await cross.getByRole('heading', {level: 3}).allTextContents()
+    assert.deepEqual(labels, sectionNames)
+    const buttons = await cross.locator('.ix-cross-links button').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('aria-label')),
+    )
+    assert.deepEqual([...new Set(buttons)].sort(), names.map(name => '查看' + name + '依据').sort())
+    assert.ok(await cross.locator('[data-watch="true"] .ix-finding-title').count())
+    if (open) {
+      await cross.getByRole('button', {name: '查看' + open + '依据', exact: true}).first().click()
+      const reading = desk.getByRole('region', {name: open + ' 智询洞察', exact: true})
+      await reading.locator('[aria-label="洞察依据"]').waitFor()
+      await click('智询洞察')
+      await ready()
+    }
+  }
   let calls = 0
   page.on('request', (req) => {
     if (req.url().endsWith('api/zx-hr-profile/v1') && req.method() === 'POST' && req.postDataJSON()?.op === 'generate')
@@ -164,8 +181,13 @@ export async function checkInsights({ page, desk, capture, app }) {
         await ready()
         assert.match(await ix.locator('.ix-kpi').first().innerText(), /折算饱和度/)
         assert.match(await ix.locator('.ix-structure-nodes').innerText(), /工作组/)
+        await checkCrossDimensions(['组织结构','人员配置','组织能力','工时投入'], ['整体情况','近期变化','需关注'],
+          name.startsWith('信息科技二部') ? '工时投入' : undefined)
+        assert.match(await canvas.innerText(), /本科及以上.*集团整体/s)
+        assert.match(await canvas.innerText(), /折算饱和度.*集团内部门中位数/s)
+        assert.match(await canvas.innerText(), /轮岗.*集团整体/s)
         if (name.startsWith('信息科技二部')) {
-          assert.match(await canvas.innerText(), /优先核对.+的工作安排/)
+          assert.match(await canvas.innerText(), /核对投入偏高人员的任务安排/)
           assert.match(await canvas.innerText(), /127.3%/)
         }
         await ix.locator('.ix-follow').getByRole('button', { name: '部门饱和度怎么变化？' }).click()
@@ -202,13 +224,14 @@ export async function checkInsights({ page, desk, capture, app }) {
     await ready()
     assert.deepEqual((await desk.locator('.hw-tabs button').allTextContents()).slice(0, 2), ['智询洞察', '概览'])
     assert.ok(await canvas.locator('.ix-summary li').count())
-    assert.match(await canvas.innerText(), /本期投入变化和来源/)
-    assert.match(await canvas.innerText(), /跟进在研项目的本人分工/)
-    assert.match(await canvas.innerText(), /360 提出的待发展事项/)
+    await checkCrossDimensions(['基本信息','关键历练','能力素质','成就信息','工作投入'], ['岗位与历练','核心优势','待发展与关注'],
+      i === 0 ? '能力素质' : undefined)
+    assert.match(await canvas.innerText(), /同部门其他员工中位数/)
+    assert.match(await canvas.innerText(), /分角色反馈指出的改进重点/)
     assert.ok(await canvas.locator('.ix-finds [data-watch="true"] strong.ix-finding-title').count())
     if (i === 0) assert.match(await canvas.innerText(), /下级 5 人/)
     if (i === 1) assert.match(await canvas.innerText(), /连续 4 年考核良好及以上/)
-    if (i === 2) assert.match(await canvas.innerText(), /最近 3 年均为优秀/)
+    if (i === 2) assert.match(await canvas.innerText(), /最近 3 年为优秀/)
     await shot('员工画布-' + (i + 1))
     if (i === 0) {
       await ix.locator('.ix-follow').getByRole('button', { name: '考核与 360 反馈怎样？' }).click()

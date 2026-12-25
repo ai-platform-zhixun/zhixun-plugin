@@ -252,6 +252,7 @@ type Props = {
   scope: Scope
   tab: number
   demo: boolean
+  showEvidence: boolean
   goto: (i: number) => void
   tree: ReactNode
   zones: Area[]
@@ -271,10 +272,11 @@ function Reading({
   session,
   refresh,
   demo,
-}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo'>) {
+  showEvidence,
+}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence'>) {
   const { selected } = useModels()
   const modelKey = readingKey(id, selected?.provider, selected?.model)
-  const [panel, set] = useState(''),
+  const [panel, set] = useState(showEvidence ? 'proof' : ''),
     [status, msg] = useState('')
   const task = useRef<AbortController>()
   useEffect(() => () => task.current?.abort(), [modelKey])
@@ -372,7 +374,7 @@ function Reading({
         {status.includes('刷新') && <button onClick={refresh}>刷新画像</button>}
       </div>
       {panel === 'proof' ? (
-        <div className="ly-proof">
+        <div className="ly-proof" aria-label="洞察依据">
           {x.date} · {session.hr ? '人力' : '领导'}视角
           {result && (
             <p>
@@ -458,6 +460,7 @@ export function Layered({
   scope,
   tab,
   demo,
+  showEvidence,
   goto,
   tree,
   grades,
@@ -627,7 +630,7 @@ export function Layered({
       aria-label={title + (tab ? ' 智询洞察' : ' AI 解读')}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
-        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo }}
+        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, showEvidence }}
       />
     </div>
   )

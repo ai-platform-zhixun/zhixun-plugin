@@ -39,7 +39,7 @@ function recentProject(x: Data) {
     (x.facts?.projects ?? []).find(row => row.项目 && row.分工)
 }
 
-function staffEvidence(x: Data) {
+export function staffEvidence(x: Data) {
   const p = x.person ?? {}
   const personal = p.基本信息 ?? {}
   const [job, ...older] = rows(p.关键历练?.任职详情)

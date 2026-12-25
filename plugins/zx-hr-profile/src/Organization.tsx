@@ -111,6 +111,7 @@ export function Studio({
     [msg, notify] = useState('')
   const [filter, choose] = useState(scope.tags)
   const [active, focus] = useState<Key>()
+  const [evidenceTab, showEvidenceTab] = useState<number>()
   const [draft, edit] = useState(''),
     [q, say] = useState(''),
     [response, answer] = useState<string[]>()
@@ -633,8 +634,9 @@ export function Studio({
     focus(undefined)
     mention('')
   }
-  function goto(t: number) {
+  function goto(t: number, showEvidence = false) {
     clear()
+    showEvidenceTab(showEvidence ? t : undefined)
     if (!board) insightState.setInsights(false)
     popup('')
     if (t !== tab) present('all')
@@ -1844,6 +1846,7 @@ export function Studio({
                 {!board && drawQueries(bound, false)}
                 {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
                   demo={dimensionDemo}
+                  showEvidence={evidenceTab === tab}
                   reset={()=>{clear();setPanels([]);link([])}}
                   actions={actionsForPanels}
                   overview={!home?undefined:supplements=>emp?

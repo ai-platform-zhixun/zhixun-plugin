@@ -7,6 +7,8 @@ import { InsightNumbers } from './InsightText'
 import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
 import { PortraitConversation } from './PortraitConversation'
 import { canComplete, insightQuestions, insightReport, insightTopics, type Indicator } from './insight-page'
+import { crossDimensionInsight } from './cross-dimension-insight'
+import { tabs } from './studio'
 
 export type InsightState = {
   active: boolean
@@ -20,7 +22,7 @@ type Props = {
   x: Data
   name: string
   insight: InsightState
-  goto: (i: number) => void
+  goto: (i: number, showEvidence?: boolean) => void
   enter: (path: number[]) => void
 }
 type View = { topic: string; question?: string }
@@ -353,7 +355,10 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
   const question = current?.view.question
   const plot = useMemo(() => generateInsightPlot(x, name, topic, full, question), [x, name, topic, full, question])
-  const summary = question && plot ? [plot.note] : r.lines
+  const cross = useMemo(() => topic === '全景' && !question ? crossDimensionInsight(x, insight.available) : undefined,
+    [x, topic, question, insight.available])
+  const dimensions = tabs[person ? 'person' : 'org']
+  const summary = question && plot ? [plot.note] : cross ? [cross.summary] : r.lines
   const suggested = person
     ? ['近期变化', '工作投入', '考核与 360', '重点工作', '岗位经历', '能力培养']
     : ['工作投入', '出差与调配', '近期变化', '组织结构', '接续与备份', '编制与缺口', '重点工作', '能力培养']
@@ -615,7 +620,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
         ) : (
           current && (
             <div className="ix-result" key={current.generation}>
-              <article className="ix-canvas" aria-label="智询洞察画布">
+              <article className="ix-canvas" aria-label="智询洞察画布" data-cross-dimension={!!cross}>
                 <section className="ix-summary">
                   <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
                   <ol>
@@ -638,7 +643,30 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                 {plot && (
                   <QuestionChart plot={plot} showReading={!question} drill={(path) => drillScope(path, '工作投入')} />
                 )}
-                <div className="ix-finds">
+                {cross ? (
+                  <div className="ix-finds ix-cross" aria-label="跨维度总结">
+                    {cross.groups.map((group) => (
+                      <section key={group.name} data-watch={!!group.attention} data-change={group.icon === 'restore'}>
+                        <header>
+                          <h3><I k={group.icon} s={18} />{group.name}</h3>
+                        </header>
+                        {group.findings.map((item) => (
+                          <div key={item.title}>
+                            <strong className="ix-finding-title">{item.title}</strong>
+                            <p><InsightNumbers text={item.text} /></p>
+                            <nav className="ix-cross-links" aria-label={item.title + '的维度依据'}>
+                              {item.dimensions.map((tab) => (
+                                <button key={tab} onClick={() => goto(tab, true)} aria-label={'查看' + dimensions[tab] + '依据'}>
+                                  {dimensions[tab]} <I k="right" s={12} />
+                                </button>
+                              ))}
+                            </nav>
+                          </div>
+                        ))}
+                      </section>
+                    ))}
+                  </div>
+                ) : <div className="ix-finds">
                   {[
                     { name: '优势', icon: 'trend', items: r.pros },
                     { name: '变化', icon: 'restore', items: r.changes },
@@ -664,7 +692,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       ))}
                     </section>
                   ))}
-                </div>
+                </div>}
               </article>
               {!panel && (
                 <section className="ix-follow">

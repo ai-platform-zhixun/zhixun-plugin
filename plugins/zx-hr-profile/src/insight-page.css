@@ -608,6 +608,26 @@
     border-color: color-mix(in srgb, var(--hr-attention) 32%, var(--grid));
     white-space: nowrap;
   }
+  & .ix-cross section > div > strong {
+    grid-column: 1 / -1;
+  }
+  & .ix-cross .hr-insight-number {
+    color: var(--ix-find);
+  }
+  & .ix-cross .ix-cross-links {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 7px;
+  }
+  & .ix-cross .ix-cross-links button {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 26px;
+  }
   & .ix-kpi .ix-delta {
     display: inline-flex;
     align-items: baseline;
