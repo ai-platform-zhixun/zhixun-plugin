@@ -95,6 +95,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
         .first()
         .waitFor()
       assert.equal(await frame.getByText('重新解读').count(), 1)
+      assert.deepEqual(await frame.locator('.hr-reading-body > p > b').allTextContents(), ['总结', '知悉', '关注'])
       await frame.getByText('领导视角', { exact: true }).click()
       await frame.getByText('人力视角', { exact: true }).click()
       assert.equal(await frame.getByText('重新解读').count(), 1)

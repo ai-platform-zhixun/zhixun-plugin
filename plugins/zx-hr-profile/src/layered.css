@@ -285,3 +285,19 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.zx-hr [data-wk] .hr-reading-body > p[data-section] {
+  margin: 0;
+  line-height: 1.7;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.zx-hr [data-wk] .hr-reading-body > p[data-section] + p[data-section] {
+  margin-top: 0.6em;
+}
+.zx-hr [data-wk] .hr-reading-body > p[data-section='总结'] {
+  font-weight: 600;
+}
+.zx-hr [data-wk] .ly-reading .hr-reading-body > p > b {
+  color: var(--action);
+}

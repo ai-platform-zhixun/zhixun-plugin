@@ -1,3 +1,5 @@
+import { ReadingBody } from './ReadingBody'
+import { readingSections } from './reading-sections'
 import { proofLines } from './reading'
 import { linked, attention } from './leadership'
 import { questions, peerSummary, titles } from './management'
@@ -300,12 +302,9 @@ export function Studio({
   }, [seed])
   const narrative = generated
     ? [
-        generated.title,
-        generated.analysis,
-        ...(generated.strength && generated.development
-          ? ['经历优势　' + generated.strength.text, '发展待核实　' + generated.development.text]
-          : []),
-        generated.advice,
+        ...(generated.skills.length
+          ? readingSections(generated).map(([key, value]) => key + '　' + value)
+          : [generated.title, generated.analysis, generated.advice]),
         '依据 · ' + generated.sources.map((k) => catalog[k].title).join('、') + ' · ' + x.date,
       ]
     : analysis
@@ -529,7 +528,9 @@ export function Studio({
           main.current?.querySelector('[data-card="' + id + '"]')?.scrollIntoView({ block: 'nearest' }),
         )
       } else if (!zone) renderResult(result)
-      answer([result.title, [result.analysis, result.advice].filter(Boolean).join('\n\n')])
+      answer(result.skills.length
+        ? readingSections(result).map(([key, value]) => key + '　' + value)
+        : [result.title, [result.analysis, result.advice].filter(Boolean).join('\n\n')])
       if (text !== 'AI 面谈建议' && /面谈|汇报|报告/.test(text) && !text.includes('研究报告'))
         write(/面谈/.test(text) ? '员工面谈提纲' : '分析报告')
     } catch {
@@ -1322,7 +1323,7 @@ export function Studio({
                       {stage} · {seconds} 秒
                     </div>
                   )}
-                  <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>
+                  {(busy || !generated?.skills.length) && <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>}
                   {busy && liveCopy && (
                     <div className="iq-stream" data-live-answer="">
                       {liveCopy.analysis}
@@ -1353,8 +1354,9 @@ export function Studio({
                   {!busy &&
                     (generated ? (
                       <div className="iq-answer">
-                        {generated.analysis}
-                        <p>{generated.advice}</p>
+                        {generated.skills.length ? <ReadingBody result={generated} /> : (
+                          <>{generated.analysis}<p>{generated.advice}</p></>
+                        )}
                         <div className="hr-proof-links" aria-label="查看解读依据">
                           {generated.sources.map((id) => (
                             <button key={id} type="button" aria-pressed={proof === id} onClick={() => {

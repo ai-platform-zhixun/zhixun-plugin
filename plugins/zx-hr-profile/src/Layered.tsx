@@ -1,3 +1,5 @@
+import { ReadingBody } from './ReadingBody'
+import { normalizeReading } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import { Viz } from './BoardViz'
@@ -180,7 +182,7 @@ function Reading({
       if (!res.ok || !v?.analysis || !Array.isArray(v.sources)) throw Error()
       if (c.signal.aborted) return
 
-      session.readings.set(modelKey, v)
+      session.readings.set(modelKey, { ...v, ...normalizeReading(v, true) })
       msg('')
     } catch {
       if (!c.signal.aborted) msg('生成失败，可重试。保留统计解读。')
@@ -194,9 +196,13 @@ function Reading({
         <b>智询解读　·　{result ? '模型分析' : '统计解读'}</b>
         <span>{page.lead}</span>
       </div>
-      <strong>{result?.title || page.title}</strong>
-      <p>{result?.analysis || page.note}</p>
-      {(result?.advice || session.full) && <p>{result?.advice || page.action}</p>}
+      {result ? <ReadingBody result={result} /> : (
+        <>
+          <strong>{page.title}</strong>
+          <p>{page.note}</p>
+          {session.full && <p>{page.action}</p>}
+        </>
+      )}
       <div className="ly-actions">
         <button onClick={() => toggle('proof')}>查看依据</button>
         <button onClick={() => toggle('task')}>拟定跟进</button>

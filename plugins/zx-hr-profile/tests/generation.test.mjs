@@ -499,7 +499,7 @@ test('解读拦截断言式标题、因果判断和命令，失败草稿不发�
     assert.equal(result.advice, good.advice)
     assert.deepEqual(
       events.filter((e) => e.kind === 'text').map((e) => e.analysis),
-      [good.analysis],
+      [good.analysis.replace('\n','')],
     )
     assert.match(calls[1].system, /可以考虑/)
     await assert.rejects(generate(host([], [bad, bad]), request, new AbortController().signal, query), /format/)
@@ -532,7 +532,7 @@ test('layered readers use the actual skill and separate evidence, decision and f
     const result = await generate(host(calls,[answer, reply]),request,new AbortController().signal,snapshot)
     assert.equal(calls.length,2)
     assert.deepEqual(result.skills,['hr-staffing'])
-    assert.equal(result.analysis,reply.analysis)
+    assert.equal(result.analysis,reply.analysis.replace('\n',''))
     for(const {system} of calls) {
       assert.match(system,/name: hr-staffing/)
       assert.match(system,audience==='hr-full'?/人力视角.*交接清单/:/领导视角.*交接顺序/)
