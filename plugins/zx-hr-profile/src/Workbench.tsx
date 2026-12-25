@@ -1,5 +1,5 @@
 import { ModelProvider } from './ModelPicker'
-import { ScopePage, SnapshotProvider } from './Scope'
+import { ScopePage, SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
@@ -577,7 +577,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
     </section>
   )
 }
-export function Workbench({ exit }: { exit: () => void }) {
+export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   const [board, setBoard] = useState(false)
   const [active, open] = useState<Kind | null>(null)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
@@ -589,7 +589,7 @@ export function Workbench({ exit }: { exit: () => void }) {
     return () => obs.disconnect()
   }, [])
   return (
-    <SnapshotProvider>
+    <SnapshotProvider entry={entry}>
       <div className="zx-hr" data-dark={dark}>
         {active ? (
           <ModelProvider>

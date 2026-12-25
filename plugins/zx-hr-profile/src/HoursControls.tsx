@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, type RefObject } from 'react'
+import { Loading } from './Loading'
 import brand from './brand.png'
 import { I } from './Charts'
 import {
@@ -363,16 +364,7 @@ export function HoursChat({ h }: { h: Hours }) {
           </b>
           <strong>{title}</strong>
           <p>{content}</p>
-          {h.busy && (
-            <span role="status" className="hw-busy">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-              {layout.cross ? '正在核对两组记录' : '正在核对打卡明细'}
-            </span>
-          )}
+          {h.busy && <Loading inline />}
           <h4>继续追问</h4>
         </div>
       ) : (

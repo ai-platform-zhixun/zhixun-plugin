@@ -1,7 +1,8 @@
-import { Loading } from './Loading'
+import { LoadingPage } from './Loading'
 import { firstPage } from './directory'
 import { Register } from './RegisterView'
-import { SnapshotPool } from './display'
+import type { SnapshotPool } from './display'
+import { groupScope, type OverviewEntry } from './overview-entry'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import type { Plan } from './studio'
@@ -35,24 +36,24 @@ function warmBranch(pool: ReturnType<typeof useSnapshots>, x: Data) {
   const branch = x.units.findIndex((g) => g.label === '集团本部' && g.count > 0)
   if (branch >= 0) void pool.get({ path: [branch], tags: x.tags }).catch(() => {})
 }
-export function SnapshotProvider({ children }: { children: ReactNode }) {
-  const [pool] = useState(() => new SnapshotPool(request))
+export type Entry = OverviewEntry<Awaited<ReturnType<typeof request>>>
+export function SnapshotProvider({ children, entry }: { children: ReactNode; entry: Entry }) {
+  const [pool] = useState(() => entry.pool())
   useEffect(() => {
     let active = true
-    // Start only the first authorized page. Register joins the same pending read.
-    void pool.get(firstPage).catch(() => {})
-
+    entry.claim(pool)
     void pool
-      .get({ path: [], tags: [] })
+      .get(groupScope)
       .then((x) => {
         if (active) warmBranch(pool, x)
       })
       .catch(() => {})
+    void pool.get(firstPage).catch(() => {})
     return () => {
       active = false
       pool.reset()
     }
-  }, [pool])
+  }, [pool, entry])
   return <poolContext.Provider value={pool}>{children}</poolContext.Provider>
 }
 export function ScopePage({
@@ -75,13 +76,18 @@ export function ScopePage({
   const [reload, retry] = useState(0)
   const [seed, prime] = useState<Plan>()
   const [tab, nav] = useState(0)
-  const [data, set] = useState<Data | undefined>(() => (person ? undefined : pool.peek(scope))),
+  const cached = (s: Scope): Data | undefined => {
+    if (!person) return pool.peek(s)
+    const row = s.employee && pool.peek({ employee: s.employee })
+    return row && row.person?.基本信息?.工号 === s.employee ? row : undefined
+  }
+  const [data, set] = useState<Data | undefined>(() => cached(scope)),
     [failed, fail] = useState(false)
   const select = (value: Scope) => {
     prime(undefined)
     if (person && !value.employee && origin === '花名册') return back()
     if (person) nav(0)
-    set(person ? undefined : pool.peek(value))
+    set(cached(value))
     fail(false)
     change(value)
   }
@@ -172,10 +178,11 @@ export function ScopePage({
         )}
       />
     )
+  if (!failed && !data) return <LoadingPage back={back} origin={origin} />
   return (
     <section className="hr-container" data-hours="" data-wk="">
       <div className="ribbon-tabs">
-        <button aria-label="返回首页" onClick={back}>
+        <button aria-label={`返回${origin ?? '首页'}`} onClick={back}>
           ←　返回{origin ?? '首页'}
         </button>
       </div>
@@ -185,16 +192,12 @@ export function ScopePage({
             <b>暂时无法读取 WeKnora 人力数据</b>
             <button onClick={refresh}>重新连接</button>
           </>
-        ) : data ? (
-          '没有同时满足条件的在册人员'
         ) : (
-          <Loading />
+          '没有同时满足条件的在册人员'
         )}
-        {(data || failed) && (
-          <button onClick={() => select({ path: [], tags: [] })}>
-            {person ? '重新选择员工' : '清除筛选并返回集团'}
-          </button>
-        )}
+        <button onClick={() => select({ path: [], tags: [] })}>
+          {person ? '重新选择员工' : '清除筛选并返回集团'}
+        </button>
       </div>
     </section>
   )

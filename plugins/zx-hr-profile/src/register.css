@@ -630,3 +630,26 @@
     animation: none;
   }
 }
+
+.zx-hr .hr-container.hr-loading-page {
+  position: relative;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+}
+.zx-hr .hr-loading-page .hr-loading-back {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.zx-hr .hr-loading-page .hr-loading-back:hover {
+  background: var(--surface);
+  color: var(--ink);
+}

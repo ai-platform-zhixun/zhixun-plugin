@@ -8,6 +8,8 @@ import weknora from './weknora.css'
 import report from './report.css'
 import hours from './hours.css'
 import type { ComponentType } from 'react'
+import { OverviewEntry } from './overview-entry'
+import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
 import workspace from './workspace.css'
@@ -65,13 +67,23 @@ export function apply(ctx: Client) {
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')
-  ctx.effect(
-    () =>
-      ctx.slots.inject('main', () =>
-        ctx.slots.register({ name: 'main', key: name }, () => <Workbench exit={() => ctx.layout.selectPanel(null)} />),
-      ),
-    '人力画像主面板',
-  )
+  ctx.effect(() => {
+    const entry = new OverviewEntry(request)
+    const stop = ctx.slots.inject('main', () =>
+      ctx.slots.register({ name: 'main', key: name }, () => (
+        <Workbench entry={entry} exit={() => ctx.layout.selectPanel(null)} />
+      )),
+    )
+    // This connector is limited to the Windows desktop simulation. Do not wake it on Web.
+    const idle = /Windows/.test(navigator.userAgent) && /Electron\//.test(navigator.userAgent)
+      ? window.requestIdleCallback(() => entry.prepare(), { timeout: 1800 })
+      : undefined
+    return () => {
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      entry.dispose()
+      stop()
+    }
+  }, '人力画像主面板')
   ctx.effect(
     () =>
       ctx.slots.inject('sidebar.panellist', () => {

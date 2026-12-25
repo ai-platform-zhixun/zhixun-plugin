@@ -1,3 +1,4 @@
+import { Loading } from './Loading'
 import { Trend } from './Trend'
 import { charts, compute, specTitle, validSpec, type Spec, type Exploration } from './explore'
 import { clock, type Data } from './analysis'
@@ -273,8 +274,10 @@ export function QueryView({
             </div>
           )}
         </>
+      ) : spec.by === 'member' && !members ? (
+        <Loading />
       ) : (
-        <p>{spec.by === 'member' && !members ? '等待部门记录' : '当前范围的有效记录不足，请切换分析范围。'}</p>
+        <p>当前范围的有效记录不足，请切换分析范围。</p>
       )}
     </article>
   )
