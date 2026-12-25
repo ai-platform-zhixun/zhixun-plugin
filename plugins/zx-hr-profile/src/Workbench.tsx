@@ -1,8 +1,23 @@
+import { ModelProvider } from './ModelPicker'
+import { ScopePage, SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
 import { I } from './Charts'
 import { Report } from './Report'
+import { HoursCharts } from './HoursCharts'
+import {
+  useHours,
+  HoursTools,
+  HoursDate,
+  HoursMenu,
+  HoursOrg,
+  Topics,
+  HoursChat,
+  hoursHint,
+  type Hours,
+} from './HoursControls'
+import { intent } from './hours'
 export { Report }
 import {
   manager,
@@ -87,10 +102,7 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
                 fill="#ffd6b8"
                 d="M28 31c0-26 40-26 40 0v11c5-4 6 8-1 8-1 8-12 15-19 15S30 58 29 50c-7-2-6-14-1-8z"
               />
-              <path
-                fill="#233956"
-                d="M28 44c-7-21 0-32 16-34q15-3 20 7 10 4 4 27l-5-14-6-6q-6 9-23 9l-3 12z"
-              />
+              <path fill="#233956" d="M28 44c-7-21 0-32 16-34q15-3 20 7 10 4 4 27l-5-14-6-6q-6 9-23 9l-3 12z" />
               <path
                 stroke="#603d32"
                 strokeWidth="2.2"
@@ -115,9 +127,7 @@ function Identity({ emp, board }: { emp: boolean; board: boolean }) {
         {metrics.map(([label, value]) => (
           <div className="hr-stat" key={label}>
             <span>{label}</span>
-            <b>
-              {value.split(/(\d+)/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}
-            </b>
+            <b>{value.split(/(\d+)/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.trim()))}</b>
           </div>
         ))}
       </div>
@@ -214,6 +224,7 @@ function LinkedReading({ dim, kind, show }: { dim: Dimension; kind: Kind; show: 
   )
 }
 export function Assistant({
+  hours,
   reading,
   clearReading,
   kind,
@@ -223,6 +234,7 @@ export function Assistant({
   hide,
   show,
 }: {
+  hours?: Hours
   kind: Kind
   view: View
   board: boolean
@@ -240,12 +252,14 @@ export function Assistant({
   useEffect(() => {
     const chat = history.current
     if (chat)
-      chat.scrollTop = reading
-        ? (chat.querySelector<HTMLElement>('.hr-linked')?.offsetTop ?? 0)
-        : turns.length
-          ? chat.scrollHeight
-          : 0
-  }, [turns, view, board, open, reading])
+      chat.scrollTop = hours
+        ? 0
+        : reading
+          ? (chat.querySelector<HTMLElement>('.hr-linked')?.offsetTop ?? 0)
+          : turns.length
+            ? chat.scrollHeight
+            : 0
+  }, [turns, view, board, open, reading, hours?.turn])
   if (board) return null
   const subject = reading ?? view
   const overview = subject === '全部信息' || subject === '概览'
@@ -260,6 +274,19 @@ export function Assistant({
   }
   function submit() {
     if (!draft.trim()) return
+    if (hours) {
+      const action = intent(draft)
+      if (action) {
+        hours.run(action, draft.trim())
+        edit('')
+        warn('')
+        return
+      }
+      if (!/^(概览|全部信息|组织结构|人员配置|组织能力)$/.test(draft.trim())) {
+        warn('请询问本期工时、换图、团队对比或保存专题。')
+        return
+      }
+    }
     const item = resolveQuestion(kind, draft)
     if (!item) {
       warn('未找到对应维度，请换个问法。')
@@ -281,6 +308,7 @@ export function Assistant({
             aria-label="新建对话"
             title="新建对话"
             onClick={() => {
+              hours?.clear()
               clearReading()
               setTurns([])
               warn('')
@@ -296,45 +324,51 @@ export function Assistant({
         </div>
       </div>
       <div className="hr-chat" ref={history}>
-        {turns.length === 0 ? (
-          reading ? null : (
-            <div className="ai-chat-empty">
-              <div className="ai-chat-empty-title">
-                {overview ? '让 AI 帮你读懂' + kind + '画像' : '让 AI 帮你分析' + view}
-              </div>
-              {overview && (
-                <div className="ai-chat-empty-body">
-                  {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
-                </div>
-              )}
-            </div>
-          )
+        {hours ? (
+          <HoursChat h={hours} />
         ) : (
-          <div role="log">
-            {turns.map(({ question, view: target, focus }, index) => {
-              const [title, detail] = focus ? [focus.title, focus.detail] : summary(target, kind)
-              return (
-                <div key={index} className="hr-turn">
-                  <p>{question}</p>
-                  <strong>{title}</strong>
-                  <p>{detail}</p>
-                  <button onClick={() => show(target, focus)}>
-                    查看{target}
-                    <I k="right" s={14} />
-                  </button>
+          <>
+            {turns.length === 0 ? (
+              reading ? null : (
+                <div className="ai-chat-empty">
+                  <div className="ai-chat-empty-title">
+                    {overview ? '让 AI 帮你读懂' + kind + '画像' : '让 AI 帮你分析' + view}
+                  </div>
+                  {overview && (
+                    <div className="ai-chat-empty-body">
+                      {kind === '员工' ? '查看关键历练、项目成果与工作投入' : '了解团队构成、人员配置与工时变化'}
+                    </div>
+                  )}
                 </div>
               )
-            })}
-          </div>
+            ) : (
+              <div role="log">
+                {turns.map(({ question, view: target, focus }, index) => {
+                  const [title, detail] = focus ? [focus.title, focus.detail] : summary(target, kind)
+                  return (
+                    <div key={index} className="hr-turn">
+                      <p>{question}</p>
+                      <strong>{title}</strong>
+                      <p>{detail}</p>
+                      <button onClick={() => show(target, focus)}>
+                        查看{target}
+                        <I k="right" s={14} />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {reading && <LinkedReading key={reading} dim={reading} kind={kind} show={show} />}
+            <div className="ai-starter-list" role="group" aria-label={subject + '常用问题'}>
+              {questions.map((item) => (
+                <button className="ai-starter" key={item.question} onClick={() => ask(item)}>
+                  {item.question}
+                </button>
+              ))}
+            </div>
+          </>
         )}
-        {reading && <LinkedReading key={reading} dim={reading} kind={kind} show={show} />}
-        <div className="ai-starter-list" role="group" aria-label={subject + '常用问题'}>
-          {questions.map((item) => (
-            <button className="ai-starter" key={item.question} onClick={() => ask(item)}>
-              {item.question}
-            </button>
-          ))}
-        </div>
       </div>
       {error && <p role="alert">{error}</p>}
       <form
@@ -348,7 +382,9 @@ export function Assistant({
           ref={input}
           aria-label="输入画像问题"
           rows={2}
-          placeholder={overview ? '输入你想了解的' + kind + '画像问题' : '询问' + subject + '相关问题'}
+          placeholder={
+            hours ? hoursHint(hours) : overview ? '输入你想了解的' + kind + '画像问题' : '询问' + subject + '相关问题'
+          }
           maxLength={240}
           value={draft}
           onChange={(e) => {
@@ -395,6 +431,8 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   const commands = toolsFor(kind, view)
   const options: View[] = ['概览', ...dimensions[kind], '全部信息']
   const canvas = useRef<HTMLElement>(null)
+  const time = ai && !emp && view === '工时投入'
+  const h = useHours(time, canvas, () => toggle(true))
   function closeOverlay() {
     if ((canvas.current?.closest('.hr-container')?.clientWidth ?? 0) <= 920) toggle(false)
   }
@@ -402,6 +440,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   function show(next: View, tool?: Focus) {
     closeOverlay()
     setReading(null)
+    if (!emp && next === '工时投入' && tool) h.run(tool.visual === 'comparison' ? 'weekly' : 'both', tool.title)
     select({ view: next, focus: tool })
     if (canvas.current) canvas.current.scrollTop = 0
   }
@@ -411,7 +450,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
     if (canvas.current) canvas.current.scrollTop = 0
   }
   return (
-    <section className="hr-container">
+    <section className="hr-container" data-hours={time || undefined}>
       <header className="hr-ribbon">
         <div className="ribbon-tabs">
           <button className="hr-back" aria-label="返回首页" title="返回首页" onClick={back}>
@@ -421,6 +460,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
             传统看板
             <span aria-hidden="true" />
           </button>
+          {time && <HoursDate h={h} />}
         </div>
         {ai && (
           <nav className="ribbon-body" aria-label="画像功能">
@@ -437,29 +477,35 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
                   </span>
                   智询
                 </button>
-                {commands.map(({ name, icon, view: target, focus: action }) => {
-                  const active = action === focus && selected === target
-                  return (
-                    <button
-                      key={name}
-                      className={'rb-big ai-entry' + (active && action ? ' active' : '')}
-                      aria-pressed={active}
-                      onClick={() => show(target, action)}
-                    >
-                      <span className="rb-big-icon">
-                        <I k={icon} s={22} />
-                      </span>
-                      {name}
-                    </button>
-                  )
-                })}
+                {time ? (
+                  <HoursTools h={h} />
+                ) : (
+                  commands.map(({ name, icon, view: target, focus: action }) => {
+                    const active = action === focus && selected === target
+                    return (
+                      <button
+                        key={name}
+                        className={'rb-big ai-entry' + (active && action ? ' active' : '')}
+                        aria-pressed={active}
+                        onClick={() => show(target, action)}
+                      >
+                        <span className="rb-big-icon">
+                          <I k={icon} s={22} />
+                        </span>
+                        {name}
+                      </button>
+                    )
+                  })
+                )}
               </div>
             </div>
           </nav>
         )}
       </header>
       <div className="hr-stage">
+        {time && <HoursMenu h={h} />}
         <Assistant
+          hours={time ? h : undefined}
           reading={reading}
           clearReading={() => setReading(null)}
           kind={kind}
@@ -470,38 +516,68 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
           show={show}
         />
         <main ref={canvas} className="hr-content" aria-label={kind + '画像'}>
-          {(ai || emp) && <Identity emp={emp} board={board} />}
-          <div className="hr-canvas">
-            {ai && (
-              <nav className="hr-dimensions" aria-label="画像维度">
-                {options.map((d) => (
-                  <button
-                    key={d}
-                    className={'ribbon-tab' + (selected === d ? ' active' : '')}
-                    aria-pressed={selected === d}
-                    onClick={() => show(d)}
-                  >
-                    {d}
+          {time ? (
+            <>
+              <div className="hw-top">
+                <HoursOrg h={h} />
+                <nav className="hw-tabs" aria-label="画像维度">
+                  {options.map((d) => (
+                    <button key={d} aria-pressed={selected === d} onClick={() => show(d)}>
+                      {d}
+                    </button>
+                  ))}
+                </nav>
+                <Topics h={h} />
+              </div>
+              {(h.message || h.error) && (
+                <div role={h.error ? 'alert' : 'status'} className="hw-toast">
+                  <I k={h.error ? 'x' : 'check'} />
+                  {h.error || h.message}
+                  <button aria-label="关闭提示" onClick={h.dismiss}>
+                    <I k="x" s={18} />
                   </button>
-                ))}
-              </nav>
-            )}
-            <Report
-              reading={reading}
-              onReading={read}
-              kind={kind}
-              view={selected}
-              board={board}
-              focus={ai ? focus : undefined}
-              show={show}
-            />
-          </div>
+                </div>
+              )}
+              <div className="hw-body">
+                <HoursCharts {...h} />
+              </div>
+            </>
+          ) : (
+            <>
+              {(ai || emp) && <Identity emp={emp} board={board} />}
+              <div className="hr-canvas">
+                {ai && (
+                  <nav className="hr-dimensions" aria-label="画像维度">
+                    {options.map((d) => (
+                      <button
+                        key={d}
+                        className={'ribbon-tab' + (selected === d ? ' active' : '')}
+                        aria-pressed={selected === d}
+                        onClick={() => show(d)}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </nav>
+                )}
+                <Report
+                  reading={reading}
+                  onReading={read}
+                  kind={kind}
+                  view={selected}
+                  board={board}
+                  focus={ai ? focus : undefined}
+                  show={show}
+                />
+              </div>
+            </>
+          )}
         </main>
       </div>
     </section>
   )
 }
-export function Workbench({ exit }: { exit: () => void }) {
+export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   const [board, setBoard] = useState(false)
   const [active, open] = useState<Kind | null>(null)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
@@ -513,27 +589,22 @@ export function Workbench({ exit }: { exit: () => void }) {
     return () => obs.disconnect()
   }, [])
   return (
-    <div className="zx-hr" data-dark={dark}>
-      {active ? (
-        <Portrait
-          key={active}
-          kind={active}
-          board={board}
-          setBoard={setBoard}
-          back={() => {
-            setBoard(false)
-            open(null)
-          }}
-        />
-      ) : (
-        <>
-          <button className="hr-exit" aria-label="返回主会话" onClick={exit}>
-            <I k="back" s={17} />
-            返回主会话
-          </button>
-          <Home start={open} dark={dark} />
-        </>
-      )}
-    </div>
+    <SnapshotProvider entry={entry}>
+      <div className="zx-hr" data-dark={dark}>
+        {active ? (
+          <ModelProvider>
+            <ScopePage person={active === '员工'} back={() => open(null)} />
+          </ModelProvider>
+        ) : (
+          <>
+            <button className="hr-exit" aria-label="返回主会话" onClick={exit}>
+              <I k="back" s={17} />
+              返回主会话
+            </button>
+            <Home start={open} dark={dark} />
+          </>
+        )}
+      </div>
+    </SnapshotProvider>
   )
 }

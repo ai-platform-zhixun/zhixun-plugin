@@ -52,7 +52,7 @@
 }
 .zx-hr .vw-welcome-intro h1 {
   color: var(--wg-ink);
-  font-size: clamp(37px, 6.6cqw, 81px);
+  font-size: clamp(24px, 2.2vw, 30px);
   line-height: 1.14;
   font-weight: 500;
   text-wrap: balance;
@@ -61,7 +61,7 @@
 .zx-hr .vw-welcome-intro > p {
   color: var(--welcome-muted);
   margin: 12px 0 26px;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .zx-hr .vw-welcome-actions {
@@ -88,7 +88,7 @@
   display: block;
 }
 .zx-hr .vw-welcome-action strong {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.4;
 }
 .zx-hr .vw-welcome-action small {
@@ -179,7 +179,7 @@
   background: var(--wg-base);
   color: var(--wg-ink);
   font:
-    16px/1.5 var(--dsw-font-family, 'Microsoft YaHei'),
+    14px/1.5 var(--dsw-font-family, 'Microsoft YaHei'),
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -204,10 +204,10 @@
 .zx-hr .vw-welcome-intro h1 {
   font-weight: 600;
   letter-spacing: 1px;
-  font-size: clamp(52px, 5.5cqw, 78px);
+  font-size: clamp(24px, 2.2vw, 30px);
 }
 .zx-hr .vw-welcome-intro > p {
-  font-size: clamp(16px, 1.32cqw, 20px);
+  font-size: clamp(14px, 1.11cqw, 16px);
   margin: 21px 0 38px;
   line-height: 1.55;
 }
@@ -229,11 +229,11 @@
   height: 25px;
 }
 .zx-hr .vw-welcome-action strong {
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 600;
 }
 .zx-hr .vw-welcome-action small {
-  font-size: 16px;
+  font-size: 14px;
   margin-top: 5px;
 }
 .zx-hr .vw-welcome-dashboard {
@@ -245,17 +245,17 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 500;
 }
 .zx-hr .answer h2 {
   font-weight: 600;
-  font-size: 32px;
+  font-size: 23px;
   margin: 14px 0 8px;
   line-height: 1.4;
 }
 .zx-hr .answer p {
-  font-size: 19px;
+  font-size: 16px;
   line-height: 1.6;
   color: #d0e6dc;
 }
@@ -273,7 +273,7 @@
     min-height: 98px;
   }
   .zx-hr .vw-welcome-action small {
-    font-size: 15px;
+    font-size: 13px;
   }
   .zx-hr .vw-welcome-dashboard {
     padding: 24px;
@@ -282,7 +282,7 @@
     padding: 14px;
   }
   .zx-hr .vw-welcome-metrics > div > span {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .panel {
     min-height: 230px;
@@ -291,7 +291,7 @@
     grid-template-columns: 12px 110px 90px 1fr;
   }
   .zx-hr .story span {
-    font-size: 15px;
+    font-size: 13px;
   }
 }
 @container gallery-scroll (max-width:980px) {
@@ -306,7 +306,7 @@
     padding: 0;
   }
   .zx-hr .vw-welcome-intro h1 {
-    font-size: 46px;
+    font-size: 30px;
   }
   .zx-hr .vw-welcome-actions {
     gap: 10px;
@@ -316,14 +316,14 @@
     padding: 12px 15px;
   }
   .zx-hr .vw-welcome-action strong {
-    font-size: 19px;
+    font-size: 16px;
   }
 }
 .zx-hr .vw-welcome-intro h1 {
-  font-size: clamp(52px, 5.5cqw, 76px);
+  font-size: clamp(24px, 2.2vw, 30px);
 }
 .zx-hr .vw-welcome-action small {
-  font-size: clamp(15px, 1.16cqw, 17px);
+  font-size: clamp(13px, 0.97cqw, 14px);
 }
 .zx-hr .vw-welcome-dashboard.full {
   grid-template-rows: auto auto auto;
@@ -348,7 +348,7 @@
   justify-content: space-between;
 }
 .zx-hr .titleRow h2 {
-  font-size: 34px;
+  font-size: 24px;
   line-height: 1.3;
   letter-spacing: 0.7px;
   font-weight: 600;
@@ -358,12 +358,12 @@
   padding-top: 18px;
 }
 .zx-hr .answer .eyebrow {
-  font-size: 17px;
+  font-size: 14px;
   line-height: 1.4;
   font-weight: 500;
 }
 .zx-hr .answer p {
-  font-size: 18px;
+  font-size: 15px;
   line-height: 1.67;
   margin-top: 8px;
   color: #e0eee7;
@@ -386,11 +386,11 @@
 }
 .zx-hr .ph h3 {
   font-weight: 600;
-  font-size: 19px;
+  font-size: 16px;
 }
 .zx-hr .ph span,
 .zx-hr .endpoints {
-  font-size: 15px;
+  font-size: 13px;
   color: #b2cfc1;
 }
 .zx-hr .mix {
@@ -411,11 +411,11 @@
   place-content: center;
   align-items: baseline;
   font-weight: 500;
-  font-size: 27px;
+  font-size: 21px;
   gap: 3px;
 }
 .zx-hr .donut small {
-  font-size: 15px;
+  font-size: 13px;
   color: #c9e5d8;
 }
 .zx-hr .legend {
@@ -425,7 +425,7 @@
 }
 .zx-hr .legend > div,
 .zx-hr .datum {
-  font-size: 16px;
+  font-size: 14px;
   color: #d4e7df;
   gap: 9px;
 }
@@ -471,12 +471,12 @@
 .zx-hr .hline {
   gap: 6px;
   align-items: baseline;
-  font-size: 15px;
+  font-size: 13px;
   color: #c4ddcf;
   margin-top: 6px;
 }
 .zx-hr .hline strong {
-  font-size: 29px;
+  font-size: 22px;
   color: #f6fffa;
   line-height: 1.4;
   font-weight: 500;
@@ -484,14 +484,14 @@
 .zx-hr .hline span {
   margin-left: auto;
   color: #93e2c0;
-  font-size: 16px;
+  font-size: 14px;
 }
 .zx-hr .minitrend {
   height: 56px;
   margin: 5px 0 3px;
 }
 .zx-hr .endpoints {
-  font-size: 14px;
+  font-size: 13px;
 }
 .zx-hr .steps .datum {
   position: relative;
@@ -533,20 +533,20 @@
   }
   .zx-hr .legend > div,
   .zx-hr .datum {
-    font-size: 15px;
+    font-size: 13px;
     gap: 7px;
   }
   .zx-hr .mix {
     gap: 13px;
   }
   .zx-hr .endpoints {
-    font-size: 13px;
+    font-size: 12px;
   }
   .zx-hr .titleRow h2 {
-    font-size: 29px;
+    font-size: 22px;
   }
   .zx-hr .answer p {
-    font-size: 17px;
+    font-size: 14px;
   }
 }
 @container gallery-scroll (min-width:981px) and (max-width:1140px) {
@@ -567,26 +567,26 @@
     height: 176px;
   }
   .zx-hr .ph h3 {
-    font-size: 17px;
+    font-size: 14px;
   }
   .zx-hr .ph span {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .legend > div,
   .zx-hr .datum {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .donut div {
-    font-size: 22px;
+    font-size: 18px;
   }
   .zx-hr .mix {
     gap: 10px;
   }
   .zx-hr .vw-welcome-action small {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .answer p {
-    font-size: 16px;
+    font-size: 14px;
   }
   .zx-hr .steps .datum strong {
     margin-left: 0;
@@ -636,7 +636,7 @@
   min-height: 23px;
 }
 .zx-hr .vw-welcome-dashboard.full .answer p {
-  font-size: clamp(16px, 1.27cqw, 19px);
+  font-size: clamp(14px, 1.07cqw, 16px);
 }
 .zx-hr .vw-welcome-dashboard.full .answer b {
   white-space: nowrap;
@@ -655,7 +655,7 @@
   font-family: var(--dsw-font-family, 'Microsoft YaHei', sans-serif);
 }
 .zx-hr .vw-welcome-intro > p {
-  font-size: clamp(16px, 1.32cqw, 20px);
+  font-size: clamp(14px, 1.11cqw, 16px);
 }
 .zx-hr .vw-welcome-action {
   min-height: 100px;
@@ -671,10 +671,10 @@
     padding: 12px 14px;
   }
   .zx-hr .vw-welcome-action strong {
-    font-size: 19px;
+    font-size: 16px;
   }
   .zx-hr .vw-welcome-intro h1 {
-    font-size: 46px;
+    font-size: 30px;
   }
 }
 @container gallery-scroll (max-width:540px) {
@@ -690,12 +690,12 @@
     height: 19px;
   }
   .zx-hr .vw-welcome-action small {
-    font-size: 14px;
+    font-size: 13px;
   }
   .zx-hr .vw-welcome-dashboard.full .answer p {
-    font-size: 16px;
+    font-size: 14px;
   }
   .zx-hr .vw-welcome-intro > p {
-    font-size: 15px;
+    font-size: 13px;
   }
 }

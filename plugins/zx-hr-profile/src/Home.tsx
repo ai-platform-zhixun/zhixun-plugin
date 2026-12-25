@@ -49,7 +49,7 @@ function Entry({
       </span>
       <span>
         <strong>{emp ? '员工画像' : '组织画像'}</strong>
-        <small>{emp ? '看个人履历、能力、成果与工作投入' : '看组织结构、人员配置、能力与投入'}</small>
+        <small>{emp ? '从花名册查看员工履历、能力与成果' : '看组织结构、人员配置、能力与投入'}</small>
       </span>
       <I k="arrow" />
     </button>
@@ -187,9 +187,7 @@ function Rows({
                 <b
                   style={{
                     width: c + '%',
-                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][
-                      i
-                    ],
+                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
                   }}
                 />
               </div>
@@ -224,79 +222,37 @@ function Preview({ emp }: { emp: boolean }) {
   return (
     <section className="vw-welcome-dashboard full">
       <div className="titleRow">
-        <h2>{emp ? '员工全景画像' : '组织全景画像'}</h2>
+        <h2>员工全景画像</h2>
       </div>
       <div className="answer">
         <div className="eyebrow">
-          <I k="ai" size={20} />
-          AI 综合分析
+          <I k="ai" />
+          基本信息
         </div>
-        <p>
-          {emp ? (
-            <>
-              入职 5 年，先后在业务部和运营支持部任职。
-              <br />
-              近两年考核均为优秀，近三年获奖 <b>3 次</b>。
-            </>
-          ) : (
-            <>
-              两个团队共 <b>24 人</b>，当前在岗 21 人。
-              <br />
-              <b>16 人</b>登记专业资格，20 人有测评记录。
-            </>
-          )}
-        </p>
+        <p>按姓名或工号查找员工，查看任职与教育背景。</p>
       </div>
       <div className="quads">
-        {emp ? (
-          <>
-            <Career />
-            <Rows
-              name="能力素质"
-              note="专业资格"
-              data={[
-                ['专业职称', '工程师'],
-                ['系统集成', '2023 年登记'],
-                ['数据分析', '2025 年登记'],
-              ]}
-            />
-            <Rows
-              name="成就信息"
-              note="今年"
-              data={[
-                ['研究文稿', '2 项', 50],
-                ['签报记录', '4 项', 100],
-                ['团队获奖', '1 项', 25],
-              ]}
-              bars
-            />
-          </>
-        ) : (
-          <>
-            <Mix />
-            <Rows
-              name="人员配置"
-              note="岗位分布"
-              data={[
-                ['技术支持', '9 人', 90],
-                ['业务分析', '8 人', 80],
-                ['运行保障', '7 人', 70],
-              ]}
-              bars
-            />
-            <Rows
-              name="组织能力"
-              note="资格登记"
-              data={[
-                ['系统集成', '8 人', 100],
-                ['数据分析', '6 人', 75],
-                ['信息安全', '5 人', 62.5],
-              ]}
-              bars
-            />
-          </>
-        )}
-        <Hours emp={emp} />
+        <Career />
+        <Rows
+          name="能力素质"
+          note="资格登记"
+          data={[
+            ['项目管理', '2 项'],
+            ['金融业务', '1 项'],
+            ['外语', '1 项'],
+          ]}
+        />
+        <Rows
+          name="成就信息"
+          note="工作成果"
+          bars
+          data={[
+            ['牵头任务', '6 项', 100],
+            ['研究报告', '4 份', 67],
+            ['参与任务', '3 项', 50],
+          ]}
+        />
+        <Hours emp />
       </div>
     </section>
   )
@@ -323,7 +279,51 @@ export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boole
                 ))}
               </div>
             </div>
-            <Preview emp={kind === '员工'} />
+            {kind === '员工' ? (
+              <Preview emp />
+            ) : (
+              <section className="vw-welcome-dashboard full">
+                <div className="titleRow">
+                  <h2>组织全景画像</h2>
+                </div>
+                <div className="answer">
+                  <div className="eyebrow">
+                    <I k="ai" />
+                    团队概况
+                  </div>
+                  <p>
+                    两个团队共 24 人，运行组比交付组多 2 人。
+                    <br />
+                    技术支持岗位人数最多，具备应急切换经验的有 1 人。
+                  </p>
+                </div>
+                <div className="quads">
+                  <Mix />
+                  <Rows
+                    name="人员配置"
+                    note="岗位分布"
+                    bars
+                    data={[
+                      ['技术支持', '9 人', 100],
+                      ['业务分析', '8 人', 89],
+                      ['运行保障', '7 人', 78],
+                    ]}
+                  />
+                  <Rows
+                    name="组织能力"
+                    note="有经验人数"
+                    bars
+                    data={[
+                      ['接口联调', '5 人', 100],
+                      ['验收核对', '4 人', 80],
+                      ['运行值班', '3 人', 60],
+                      ['应急切换', '1 人', 20],
+                    ]}
+                  />
+                  <Hours emp={false} />
+                </div>
+              </section>
+            )}
           </div>
         </div>
       </main>

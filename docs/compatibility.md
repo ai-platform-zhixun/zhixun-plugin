@@ -4,6 +4,24 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 0.1.37-portraits.4 | 男、女通用头像与六张照片，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 开发演示，未发布 | [P15、K197](../plugins/zx-hr-profile/docs/portraits.md) |
+| zx-hr-profile | 0.1.37 | 分层组织对照和双视角技能，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/reading-037.md) |
+| zx-hr-profile | 0.1.36 | 分层画像与固定快照，036 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/layered-036.md) |
+| zx-hr-profile | 0.1.36-advisory.1 | 建议式解读与输出校验，基于 0.1.35 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/advisory-readings.md) |
+| zx-hr-profile | 0.1.34 | 九维解读 27 组参考案例与包内校验 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/reading-examples.md) |
+| zx-hr-profile | 0.1.33 | 解读专用技能、包内校验与调用复验 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H090](../plugins/zx-hr-profile/docs/skill-routing.md) |
+| zx-hr-profile | 0.1.31 | 九维技能、任务分工与项目阶段、交叉人数和工作日校正 | 未验 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/methods-031.md) |
+| zx-hr-profile | 0.1.30 | 主职累计、项目与培训、九维证据解读， 桌面紧凑字号、首屏预取、智询加载、九维画像和传统看板 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/reading-030.md) |
+| zx-hr-profile | 0.1.22 | 九维计算、区域解读、方法重算与成果导出 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/dimension-exploration.md) |
+| zx-hr-profile | 0.1.21 | 工时动态计算、图形与单排工具栏 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/hour-exploration.md) |
+| zx-hr-profile | 0.1.17 | 员工概览、成长轨迹、分项解读与依据 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/employee-story.md) |
+| zx-hr-profile | 0.1.16 | 模型切换、按证据生成、应用分析画布 | 不涉及 | 0.3.0-rc.2 | Windows 拟真版，未发布 | [P15、K197、H090、H091](../plugins/zx-hr-profile/docs/generation.md) |
+| zx-hr-profile | 0.1.15 | 概览、组织图、部门名册与逐人工时 | 不涉及 | 0.3.0-rc.2 | 独立 Electron 双主题，本机虚拟数据，未发布 | [P15、K197、H091](../plugins/zx-hr-profile/docs/portrait.md) |
+| zx-hr-profile | 0.1.14 | 九维专属工具栏、分区解读与对话换图 | 不涉及 | 0.3.0-rc.2 | Windows 开发预览，综合包验收见桌面台账，未发布 | [P15、K197](../plugins/zx-hr-profile/docs/regions.md) |
+| zx-hr-profile | 0.1.13 | 九维智能画布、员工查找、交集和专题复算 | 不涉及 | 0.3.0-rc.2 | Windows 虚拟快照，综合包验收见桌面台账，未发布 | [P15、H091](../plugins/zx-hr-profile/docs/studio.md) |
+| zx-hr-profile | 0.1.12 | 组织画像十张子画布、定向追问和可选模型语义识别 | 不涉及 | 0.3.0-rc.2 | Windows 独立桌面双主题及合成模型验证，综合包验收见桌面台账，未发布 | [P15、H090](../plugins/zx-hr-profile/docs/canvas.md) |
+| zx-hr-profile | 0.1.11 | WeKnora 本机快照组织四维、三级范围、工时六态 | 不涉及 | 0.3.0-rc.2 | Windows 八插件候选实测，个人演示保持独立，未发布 | [P15、H089](../plugins/zx-hr-profile/docs/weknora.md) |
+| zx-hr-profile | 0.1.10 | 组织工时投入六态，联动智询和本机专题 | 不涉及 | 0.3.0-rc.2 | Windows 八插件开发预览已验证，未向员工发布 | [P15、K197](../plugins/zx-hr-profile/docs/hours.md) |
 | zx-hr-profile | 0.1.9 | 左侧智询与图表联动，支持逐字和立即显示 | 不涉及 | 0.3.0-rc.2 | Windows 综合候选已验证，未向员工发布 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.8 | 九维概览图表、原地解读与详情跳转 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.7 | 概览、九维下钻、全文与逐日打卡 | 不涉及 | 0.3.0-rc.2 | Windows Electron 独立验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |

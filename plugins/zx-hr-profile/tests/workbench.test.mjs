@@ -1,3 +1,4 @@
+import { buildSync } from 'esbuild'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
@@ -16,6 +17,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
     plugin
   const body = { hasAttribute: () => false }
   const document = {
+    documentElement: { style: {} },
     body,
     head: { append: (n) => (style = n) },
     createElement: () => ({
@@ -38,7 +40,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
       },
     },
   }
-  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document })
+  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document, setTimeout, clearTimeout, navigator: { userAgent: 'Chrome/86.0' } })
   globalThis.document = document
   try {
     plugin.apply({
@@ -121,10 +123,11 @@ test('attendance uses valid records, independent recorded hours and no invented 
   assert.equal(matchQuestion('组织', '概览'), '概览')
   assert.equal(matchQuestion('组织', '全部信息'), '全部信息')
 })
-test('Home opens the profile directly and the desktop ribbon starts with 智询', () => {
+test('Home opens the profile directly with the two-category ribbon', () => {
   const code = readFileSync('dist/client.js', 'utf8')
   assert.equal(code.includes('hr-mask'), false, 'unexpected object picker between home and profile')
-  assert.ok(code.includes('hr-ribbon'))
+  assert.ok(code.includes('profile-ribbon'))
+  assert.doesNotMatch(code, /qx-ribbon|qx-utils|qx-tools/)
 })
 
 test('profile canvas uses the approved dual-theme layout', () => {
@@ -133,13 +136,13 @@ test('profile canvas uses the approved dual-theme layout', () => {
   assert.ok(!code.includes('hr-tools'))
 })
 
-test('Word navigation keeps the dashboard outside the AI ribbon and conversation', async () => {
-  const { buildSync } = await import('esbuild')
+function renderModule(entry) {
   const code = buildSync({
-    entryPoints: ['src/Workbench.tsx'],
+    entryPoints: [entry],
     bundle: true,
     format: 'cjs',
     platform: 'node',
+    define: { 'process.env.NODE_ENV': JSON.stringify('test') },
     external: ['react', 'react/jsx-runtime'],
     jsx: 'automatic',
     loader: { '.png': 'dataurl' },
@@ -147,6 +150,25 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
   }).outputFiles[0].text
   const module = { exports: {} }
   runInNewContext(code, { module, require: createRequire(import.meta.url) })
+  return module
+}
+
+test('Profile ribbon shows only the checked actions, all disabled', () => {
+  const { ProfileRibbon } = renderModule('src/ProfileRibbon.tsx').exports
+  const cases = {
+    员工: ['标签找人', '以岗找人', '以人找人', '以事找人', '人才对比', '绩效分析', '人才盘点'],
+    组织: ['人力资源规划', '人员结构优化', '团队智能组建', '工作负荷诊断'],
+  }
+  for (const [initial, expected] of Object.entries(cases)) {
+    const html = renderToStaticMarkup(createElement(ProfileRibbon, { initial }))
+    assert.deepEqual(Array.from(html.matchAll(/role="tab"[^>]*>([^<]+)/g), m => m[1]), Object.keys(cases))
+    assert.deepEqual(Array.from(html.matchAll(/<\/span>([^<]+)<\/button>/g), m => m[1]), expected)
+    assert.equal((html.match(/ disabled=""/g) ?? []).length, expected.length)
+  }
+})
+
+test('Legacy Portrait keeps the dashboard outside the AI ribbon and conversation', () => {
+  const module = renderModule('src/Workbench.tsx')
   for (const kind of Object.keys(dimensions)) {
     for (const dim of dimensions[kind]) {
       const reading = renderToStaticMarkup(
