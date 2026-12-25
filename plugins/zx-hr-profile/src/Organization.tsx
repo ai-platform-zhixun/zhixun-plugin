@@ -1461,7 +1461,7 @@ export function Studio({
               </button>
             )}
             <nav className="hw-tabs">
-              {!board && <button aria-pressed={insightState.active} onClick={() => {
+              {!board && insightState.available && <button aria-pressed={insightState.active} onClick={() => {
                 clear()
                 popup('')
                 insightState.setInsights(true)

@@ -7,6 +7,7 @@ import { canComplete, insightQuestions, insightReport, insightTopics, type Indic
 
 export type InsightState = {
   active: boolean
+  available: boolean
   setInsights: (v: boolean) => void
   topic: string
   setTopic: (v: string) => void
@@ -175,7 +176,62 @@ function Evidence({
   )
 }
 
+function Structure({ x, name, enter, goto }: Pick<Props, 'x' | 'name' | 'enter' | 'goto'>) {
+  const [unit] = x.path
+  const branch = x.path.length === 1
+  const department = x.path.length === 2
+  const headquarters = branch && x.units[unit]?.label === '集团本部'
+  const groups = (branch ? x.depts : x.units).flatMap((g, index) =>
+    g.label && g.count > 0 && (branch || !x.rollups?.some((r) => r.index === index))
+      ? [{ label: g.label, count: g.count, index }]
+      : [],
+  )
+  const chain = x.facts?.chain?.[0]
+  return (
+    <section className="ix-structure">
+      <header>
+        <h4>组织结构</h4>
+        <button onClick={() => goto(1)}>
+          查看结构明细 <I k="right" s={13} />
+        </button>
+      </header>
+      <div className="ix-structure-root">
+        <I k="tree" s={18} /> <strong>{name}</strong>
+        <span>{x.count.toLocaleString('zh-CN')} 人</span>
+      </div>
+      {department ? (
+        <div className="ix-structure-nodes">
+          <span>正职 · {chain?.总监 ? '已登记' : '暂无登记'}</span>
+          <span>副职 · {chain?.副总监 ? '已登记' : '暂无登记'}</span>
+          <span>工作组 · {chain?.工作组 == null ? '暂无登记' : chain.工作组 + ' 组'}</span>
+        </div>
+      ) : (
+        <div className="ix-structure-nodes">
+          {groups.map((g, i) => {
+            const path = !branch ? [g.index] : headquarters && i < 3 ? [unit, g.index] : undefined
+            const node = (
+              <>
+                <strong>{g.label}</strong>
+                <small>{g.count} 人</small>
+              </>
+            )
+            return path ? (
+              <button key={g.index} aria-label={g.label + ' 洞察'} onClick={() => enter(path)}>
+                {node}
+                <I k="right" s={13} />
+              </button>
+            ) : (
+              <span key={g.index}>{node}</span>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
 const patterns: [RegExp, string][] = [
+  [/组织架构|组织结构|工作组|部门构成/, '组织结构'],
   [/编制|缺员|缺编|缺多少|缺人/, '编制与缺口'],
   [/轮岗|退休|备份|接续|交接/, '接续与备份'],
   [/工时|投入|饱和|加班|同岗|工作时间/, '工作投入'],
@@ -198,20 +254,27 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const [stack, history] = useState<string[]>([])
   const [expanded, expand] = useState(false)
   const [start, origin] = useState(topic)
+  const [preparing, prepare] = useState(true)
   const timer = useRef<number>()
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
-  const suggested = (
-    person
-      ? ['重点工作', '考核与 360', '工作投入', '岗位经历', '能力培养']
-      : ['工作投入', '接续与备份', '编制与缺口', '重点工作', '能力培养']
-  )
-    .filter((t) => t !== topic)
-    .slice(0, 3)
+  const suggested = person
+    ? ['近期变化', '工作投入', '考核与 360', '重点工作', '岗位经历', '能力培养']
+    : ['工作投入', '近期变化', '组织结构', '接续与备份', '编制与缺口', '重点工作', '能力培养']
+  const questionFor = (t: string) =>
+    t === '工作投入' && !person && x.path.length === 2 ? '部门饱和度怎么变化？' : insightQuestions[t]
+  const showStructure = !person && (topic === '全景' || topic === '组织结构')
+  const charts = showStructure ? r.charts.filter((chart) => !/分布|部门结构/.test(chart.title)).slice(0, 2) : r.charts
   const asked = stack.length ? past.filter((t) => !t.stopped && t.topic === topic).at(-1) : undefined
   const scroll = () => top.current?.closest('.hr-content')?.scrollTo(0, 0)
-  useEffect(() => () => window.clearInterval(timer.current), [])
+  useEffect(() => {
+    const initial = window.setTimeout(() => prepare(false), 800)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(timer.current)
+    }
+  }, [])
   useEffect(() => {
     const el = log.current
     if (el) el.scrollTop = el.scrollHeight
@@ -238,12 +301,12 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   }
   function ask(value: string) {
     const question = value.trim()
-    if (!question) return
+    if (!question || preparing) return
     stop()
     toggle(true)
     scroll()
     edit('')
-    const preset = topics.find((t) => insightQuestions[t] === question)
+    const preset = topics.find((t) => questionFor(t) === question)
     const dest = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
     if (!dest || /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)) {
       save((list) => [
@@ -272,12 +335,14 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   }
   const turns = progress ? [...past, progress] : past
   const prompts = (
-    <div className="ix-prompts">
-      {suggested.map((t) => (
-        <button key={t} onClick={() => ask(insightQuestions[t])}>
-          {insightQuestions[t]} <I k="right" s={12} />
-        </button>
-      ))}
+    <div className="ix-prompts" aria-label="推荐问题">
+      {suggested
+        .filter((t) => t !== topic)
+        .map((t) => (
+          <button key={t} onClick={() => ask(questionFor(t))}>
+            {questionFor(t)} <I k="right" s={12} />
+          </button>
+        ))}
     </div>
   )
   return (
@@ -370,42 +435,50 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
             <button onClick={() => choose(start)}>回到本期洞察</button>
           </div>
         )}
-        <div className="ix-result" aria-busy={!!progress} key={topic + full}>
-          <section className="ix-summary">
-            <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
-            <ol>
-              {r.lines.map((line, i) => (
-                <li key={i}>
-                  <em>{i + 1}</em>
-                  <span>
-                    {line
-                      .split(/(\d[\d,.]*%?(?: 万)? ?(?:人|个|小时|分钟|个月|项|次|分|学时)|\d+\.\d+%)/g)
-                      .map((part, k) => (k % 2 ? <b key={k}>{part}</b> : part))}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            {r.notice && (
-              <p className="ix-notice">
-                <I k="report" s={16} />
-                {r.notice}
-              </p>
-            )}
-          </section>
-          {(r.pros.length > 0 || r.watch.length > 0) && (
-            <div className="ix-finds">
-              {[
-                { name: '优势', icon: 'trend', items: r.pros },
-                { name: '需要关注的问题', icon: 'pin', items: r.watch },
-              ].map((col, idx) =>
-                !col.items.length ? null : (
-                  <section key={col.name} data-watch={!!idx}>
+        {preparing ? (
+          <div className="ix-canvas ix-generating" role="status">
+            <span className="ix-loader" aria-hidden="true" />
+            <strong>智询正在生成洞察</strong>
+            <p>正在整理{name}的画像记录和本期变化</p>
+          </div>
+        ) : (
+          <div className="ix-result" aria-busy={!!progress} key={topic + full}>
+            <article className="ix-canvas" aria-label="智询洞察画布">
+              <section className="ix-summary">
+                <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
+                <ol>
+                  {r.lines.map((line, i) => (
+                    <li key={i}>
+                      <em>{i + 1}</em>
+                      <span>
+                        {line
+                          .split(/(\d[\d,.]*%?(?: 万)? ?(?:人|个|小时|分钟|个月|项|次|分|学时)|\d+\.\d+%)/g)
+                          .map((part, k) => (k % 2 ? <b key={k}>{part}</b> : part))}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {r.notice && (
+                  <p className="ix-notice">
+                    <I k="report" s={16} />
+                    {r.notice}
+                  </p>
+                )}
+              </section>
+              <div className="ix-finds">
+                {[
+                  { name: '优势', icon: 'trend', items: r.pros },
+                  { name: '变化', icon: 'restore', items: r.changes },
+                  { name: '需关注', icon: 'pin', items: r.watch },
+                ].map((col, idx) => (
+                  <section key={col.name} data-watch={idx === 2} data-change={idx === 1}>
                     <header>
                       <h3>
                         <I k={col.icon} s={18} />
                         {col.name}
                       </h3>
                     </header>
+                    {!col.items.length && <p className="ix-empty">当前范围暂无足够的可核对记录。</p>}
                     {col.items.map((m, j) => (
                       <div key={j}>
                         <b>{m.title}</b>
@@ -414,85 +487,93 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       </div>
                     ))}
                   </section>
-                ),
-              )}
-            </div>
-          )}
-          {r.cards.length > 0 && (
-            <>
-              <h3 className="ix-section-title">重点关注</h3>
-              <div className="ix-grid" style={{ '--ix-count': r.cards.length } as CSSProperties}>
-                {r.cards.map((c) => (
-                  <button key={c.title} className="ix-kpi" onClick={() => open(c)}>
-                    <span>
-                      {c.title} <I k="right" s={13} />
-                    </span>
-                    <strong data-long={c.value.length > 8}>
-                      {c.value}
-                      <small>{c.unit}</small>
-                    </strong>
-                    <small>{c.caption}</small>
-                    <Glyph item={c} />
+                ))}
+              </div>
+            </article>
+            {!panel && (
+              <section className="ix-follow">
+                <h3>继续追问</h3>
+                {prompts}
+              </section>
+            )}
+            {r.cards.length > 0 && (
+              <>
+                <h3 className="ix-section-title">重点关注</h3>
+                <div className="ix-grid" style={{ '--ix-count': r.cards.length } as CSSProperties}>
+                  {r.cards.map((c) => (
+                    <button key={c.title} className="ix-kpi" onClick={() => open(c)}>
+                      <span>
+                        {c.title} <I k="right" s={13} />
+                      </span>
+                      <strong data-long={c.value.length > 8}>
+                        {c.value}
+                        <small>{c.unit}</small>
+                      </strong>
+                      <small>{c.caption}</small>
+                      <Glyph item={c} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {(showStructure || charts.length > 0) && (
+              <>
+                <h3 className="ix-section-title">核心图表</h3>
+                {showStructure && <Structure {...{ x, name, enter, goto }} />}
+                {charts.length > 0 && (
+                  <div className="ix-plots">
+                    {charts.map((c) => (
+                      <Chart key={c.title} item={c} onOpen={() => open(c)} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+            {!person && !x.path.length && topic === '全景' && x.units.length > 0 && (
+              <section className="ix-units">
+                <header>
+                  <h3>集团本部及各单位情况</h3>
+                  <button onClick={() => expand(!expanded)}>
+                    {expanded ? '收起明细' : '展开明细'}
+                    <I k="arrow" />
+                  </button>
+                </header>
+                <div>
+                  {(x.units as Peer[]).map((u, i) =>
+                    !u.label || !u.count || x.rollups?.some((v) => v.index === i) ? null : (
+                      <button key={i} onClick={() => enter([i])}>
+                        <b>{u.label}</b>
+                        <span>
+                          在册 {u.count} 人 {u.present != null && ' · 在岗 ' + u.present + ' 人'}
+                        </span>
+                        {expanded && <small>完整周人均 {u.hours == null ? '暂无记录' : u.hours + ' 小时'}</small>}
+                        <I k="right" />
+                      </button>
+                    ),
+                  )}
+                </div>
+              </section>
+            )}
+            <section className="ix-explore">
+              <h3>专题解读</h3>
+              <div className="ix-topics">
+                {topics.map((t) => (
+                  <button key={t} aria-pressed={topic === t} onClick={() => choose(t)}>
+                    {t}
                   </button>
                 ))}
               </div>
-            </>
-          )}
-          {r.charts.length > 0 && (
-            <>
-              <h3 className="ix-section-title">核心图表</h3>
-              <div className="ix-plots">
-                {r.charts.map((c) => (
-                  <Chart key={c.title} item={c} onOpen={() => open(c)} />
-                ))}
-              </div>
-            </>
-          )}
-          {!person && !x.path.length && topic === '全景' && x.units.length > 0 && (
-            <section className="ix-units">
-              <header>
-                <h3>集团本部及各单位情况</h3>
-                <button onClick={() => expand(!expanded)}>
-                  {expanded ? '收起明细' : '展开明细'}
-                  <I k="arrow" />
-                </button>
-              </header>
-              <div>
-                {(x.units as Peer[]).map((u, i) =>
-                  !u.label || !u.count || x.rollups?.some((v) => v.index === i) ? null : (
-                    <button key={i} onClick={() => enter([i])}>
-                      <b>{u.label}</b>
-                      <span>
-                        在册 {u.count} 人 {u.present != null && ' · 在岗 ' + u.present + ' 人'}
-                      </span>
-                      {expanded && <small>完整周人均 {u.hours == null ? '暂无记录' : u.hours + ' 小时'}</small>}
-                      <I k="right" />
-                    </button>
-                  ),
-                )}
-              </div>
             </section>
-          )}
-          <section className="ix-explore">
-            <h3>专题解读</h3>
-            <div className="ix-topics">
-              {topics.map((t) => (
-                <button key={t} aria-pressed={topic === t} onClick={() => choose(t)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-            {!panel && prompts}
-          </section>
-          <footer>
-            <button onClick={() => goto(0)}>
-              查看完整概览 <I k="right" />
-            </button>
-            <button onClick={() => goto(r.cards[0]?.tab ?? 1)}>
-              查看维度明细 <I k="right" />
-            </button>
-          </footer>
-        </div>
+            <footer>
+              <button onClick={() => goto(0)}>
+                查看完整概览 <I k="right" />
+              </button>
+              <button onClick={() => goto(r.cards[0]?.tab ?? 1)}>
+                查看维度明细 <I k="right" />
+              </button>
+            </footer>
+          </div>
+        )}
       </div>
       {item && <Evidence item={item} scope={name + ' · 截至 ' + x.date} close={() => open(undefined)} goto={goto} />}
     </div>

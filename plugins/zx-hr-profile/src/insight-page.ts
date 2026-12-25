@@ -1,11 +1,12 @@
 import type { Data } from './analysis'
 import type { Row } from './layered-cache'
 
-const organization = ['全景', '近期变化', '工作投入', '接续与备份', '能力培养', '编制与缺口', '重点工作']
+const organization = ['全景', '近期变化', '组织结构', '工作投入', '接续与备份', '能力培养', '编制与缺口', '重点工作']
 const employee = ['全景', '近期变化', '工作投入', '考核与 360', '岗位经历', '重点工作', '能力培养']
 export const insightTopics = (person: boolean) => (person ? employee : organization)
 export const insightQuestions: Record<string, string> = {
   近期变化: '最近有什么变化？',
+  组织结构: '组织结构是怎样的？',
   工作投入: '工时为什么变化？',
   接续与备份: '轮岗与退休有重合吗？',
   能力培养: '培训与项目实践如何衔接？',
@@ -28,6 +29,7 @@ export type Insight = {
   lines: string[]
   cards: Indicator[]
   pros: Finding[]
+  changes: Finding[]
   watch: Finding[]
   notice: string
   charts: Indicator[]
@@ -153,7 +155,7 @@ function orgDemo(x: Data) {
 }
 
 export function insightReport(x: Data, topic: string, complete: boolean): Insight {
-  const r: Insight = { lines: [], cards: [], pros: [], watch: [], notice: '', charts: [] }
+  const r: Insight = { lines: [], cards: [], pros: [], changes: [], watch: [], notice: '', charts: [] }
   const full = complete && canComplete(x)
   const h = hours(x)
   const p = x.person
@@ -167,6 +169,9 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       return r
     }
     r.lines.push(h.text)
+    if (!p && x.path.length === 2) {
+      r.lines.push('本部门最近完整月折算饱和度为 ' + h.ratio.value + '。按累计工作日和 7 小时基准计算。')
+    }
     show(r, [h.sum, h.daily, h.ratio, h.project])
     r.charts = r.cards.slice(0, 3)
     if (num(h.a?.project) && num(h.b.project) && h.project) {
@@ -206,6 +211,29 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       ['在册 ' + fmt(x.count) + ' 人', ...Object.entries(x.status ?? {}).map(([k, v]) => k + ' ' + fmt(v) + ' 人')],
       2,
     )
+    if (topic === '组织结构') {
+      const departments = x.depts.filter((dept) => !!dept.label && dept.count > 0)
+      const groups = x.units.filter(
+        (unit, i) => !!unit.label && unit.count > 0 && !x.rollups?.some((r) => r.index === i),
+      )
+      const chain = x.facts?.chain?.[0]
+      if (group)
+        r.lines.push('当前集团汇总按 ' + groups.length + ' 个互斥归属统计，覆盖 ' + fmt(x.count) + ' 名在册员工。')
+      else if (x.path.length === 1)
+        r.lines.push('当前单位有 ' + departments.length + ' 个在册部门，共 ' + fmt(x.count) + ' 人。')
+      else {
+        r.lines.push(
+          '当前部门共 ' +
+            fmt(x.count) +
+            ' 人。' +
+            (chain
+              ? '已登记 ' + String(chain.工作组 ?? '—') + ' 个工作组，具体分工可进入组织结构核对。'
+              : '工作组资料暂不齐全。'),
+        )
+      }
+      show(r, [people])
+      return r
+    }
     const learning = x.facts?.learning?.[0]
     const coverage =
       learning && num(learning.两者) && num(learning.培训) && num(learning.项目)
@@ -355,6 +383,20 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     if (general) {
       if (h) r.lines.push(h.text)
       show(r, [people, h?.sum, cross, coverage])
+      if (x.path.length === 2 && h) {
+        const change = h.a ? ((h.avg - h.a.h / h.a.d) / 7) * 100 : undefined
+        const delta =
+          change == null ? '' : '，环比' + (change >= 0 ? '上升 ' : '下降 ') + fmt(Math.abs(change), 1) + ' 个百分点'
+        show(r, [h.ratio, h.sum, people, cross])
+        r.lines.push('本部门最近完整月折算饱和度为 ' + h.ratio.value + delta + '。建议结合任务和排班检查投入来源。')
+        r.watch.unshift(
+          finding(
+            h.ratio,
+            '核对部门投入与实际任务',
+            '按累计工作日和 7 小时基准计算。建议先核对工时变化来自工作日、日均投入还是任务分布，再决定是否调整安排。',
+          ),
+        )
+      }
       if (h && h.a && h.b.h > h.a.h && h.avg - h.a.h / h.a.d < 0.35)
         r.watch.push(
           finding(h.sum, '总工时增幅要结合工作日看', h.daily.caption + '。建议结合排班和当月任务核实工作节奏。'),
@@ -507,12 +549,41 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
               1,
             ),
           )
-        if (h) r.charts.push(h.sum)
+        if (h) r.charts.push(h.ratio)
         if (cross) r.charts.push(cross)
       }
     }
   } else {
     employeeReport(x, p, r, topic, full, h)
+  }
+  if (h?.a && (general || work)) {
+    r.changes.push(finding(h.daily, p ? '与本人前一个可比月对照' : '近两期工作投入变化', h.text))
+  }
+  if (p && general) {
+    const history = (x.facts?.annual ?? [])
+      .filter((row) => /^\d{4}$/.test(String(row.年度)) && row.等级)
+      .sort((a, b) => Number(a.年度) - Number(b.年度))
+      .slice(-2)
+    if (history.length === 2) {
+      const [previous, current] = history
+      const detail = previous.年度 + ' 年为' + previous.等级 + '，' + current.年度 + ' 年为' + current.等级 + '。'
+      const basis = card('年度考核记录', String(current.等级), '', '逐年登记', [detail], 4)
+      r.changes.push(finding(basis, '最近两次年度考核', detail + '历年等级按各期登记展示。'))
+    }
+    if (!r.watch.length && h?.a && num(h.a.project) && num(h.b.project)) {
+      const basis = h.project ?? h.sum
+      r.watch.push(
+        finding(
+          basis,
+          '核对项目投入与阶段成果',
+          '最近两期的项目工时分别为 ' +
+            fmt(h.a.project, 1) +
+            ' 与 ' +
+            fmt(h.b.project, 1) +
+            ' 小时。建议结合本人分工和项目阶段了解投入变化。',
+        ),
+      )
+    }
   }
   if (!r.lines.length && !r.notice) r.notice = '当前范围暂无足够的可核对记录。'
   if (!r.charts.length) r.charts = r.cards.filter((c) => c.series).slice(0, 3)

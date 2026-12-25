@@ -157,6 +157,100 @@
   & .ix-result > footer button {
     color: var(--blueText);
   }
+  & .ix-canvas {
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--ix-violet) 23%, var(--grid));
+    border-radius: 15px;
+    padding: clamp(12px, 1.7cqi, 24px);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+  & .ix-generating {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 10px;
+    min-height: 230px;
+    color: var(--ix-violet);
+  }
+  & .ix-generating p {
+    color: var(--secondary);
+  }
+  & .ix-loader {
+    width: 25px;
+    height: 25px;
+    border-radius: 100%;
+    border: 2px solid var(--grid);
+    border-top-color: var(--ix-violet);
+    animation: zx-hr-insight-spin 0.8s linear infinite;
+  }
+  & .ix-follow {
+    padding: 14px 0 3px;
+  }
+  & .ix-follow .ix-prompts {
+    margin-top: 8px;
+  }
+  & .ix-structure {
+    padding: 16px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--grid);
+    border-radius: 11px;
+  }
+  & .ix-structure h4 {
+    font-size: 15px;
+    margin: 0;
+  }
+  & .ix-structure header button {
+    color: var(--blueText);
+    font-size: 13px;
+  }
+  & .ix-structure-root {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    margin-top: 10px;
+    border-radius: 7px;
+    background: var(--tint);
+    color: var(--blueText);
+  }
+  & .ix-structure-root span {
+    margin-left: auto;
+  }
+  & .ix-structure-nodes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 7px;
+    margin: 9px 0 0 12px;
+    padding-left: 12px;
+    border-left: 2px solid var(--tintBorder);
+  }
+  & .ix-structure-nodes > :is(button, span) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--grid);
+  }
+  & .ix-structure-nodes strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & .ix-structure-nodes button svg {
+    width: 13px;
+    height: 13px;
+  }
+  & .ix-structure-nodes small {
+    white-space: nowrap;
+  }
+  & .ix-structure-nodes button:hover {
+    background: var(--tint);
+  }
   & .ix-summary {
     border: 1px solid color-mix(in srgb, var(--ix-violet) 15%, var(--grid));
     background: color-mix(in srgb, var(--ix-violet) 4%, var(--surface));
@@ -314,7 +408,7 @@
     height: 21px;
   }
   & .ix-finds {
-    grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
     margin-top: 14px;
   }
   & .ix-finds section {
@@ -323,6 +417,12 @@
     min-width: 0;
     background: color-mix(in srgb, var(--ix-find) 5%, var(--surface));
     border-color: color-mix(in srgb, var(--ix-find) 17%, var(--grid));
+  }
+  & .ix-finds [data-change='true'] {
+    --ix-find: var(--blueText);
+  }
+  & .ix-finds .ix-empty {
+    margin-top: 10px;
   }
   & .ix-finds [data-watch='true'] {
     --ix-find: var(--ix-amber);
