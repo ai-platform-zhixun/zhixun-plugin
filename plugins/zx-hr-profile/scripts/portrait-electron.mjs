@@ -167,7 +167,7 @@ try {
   if (process.env.HR_LAYOUT) {
     await page.locator('.vw-welcome-dashboard .donut').waitFor()
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
-    if (out) await page.screenshot({ path: join(out, '首页.png') })
+    if (out && process.env.HR_LAYOUT !== 'reading') await page.screenshot({ path: join(out, '首页.png') })
   }
   if (process.env.HR_LAYOUT === 'density') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 900))
@@ -201,6 +201,28 @@ try {
     console.log('PASS cached click to rows', Math.round(performance.now()-start), 'ms')
     assert.equal(await count(), 1)
     assert.equal(await loader.count(), 0)
+  } else if (process.env.HR_LAYOUT === 'reading' && live) {
+    assert.ok(process.env.HR_SAMPLE && process.env.HR_DEPT)
+    page.setDefaultTimeout(30000)
+    await page.getByRole('button',{name:'员工画像',exact:true}).click()
+    await desk.getByLabel('搜索员工').fill(process.env.HR_SAMPLE)
+    const person = desk.locator('tr').filter({hasText:process.env.HR_DEPT}).locator('.rg-person').filter({hasText:process.env.HR_SAMPLE})
+    await person.click()
+    await desk.locator('.px-id').waitFor()
+    if (!(await desk.locator('.hr-rail').isVisible())) await desk.locator('.ai-entry').click()
+    await desk.getByRole('combobox',{name:'选择画像模型'}).selectOption({label:'MiMo-V2.6-Flash'})
+    await click('概括这位员工的主要经历')
+    const links=desk.locator('.hr-proof-links button')
+    await links.first().waitFor({timeout:155000})
+    assert.ok(await links.count()>=1)
+    assert.doesNotMatch(await desk.locator('.px-result').innerText(),/\[object Object\]/)
+    for(let i=0;i<await links.count();i++){
+      await links.nth(i).click()
+      await desk.locator('.dx-proof').waitFor()
+      assert.equal(await links.nth(i).getAttribute('aria-pressed'),'true')
+      await desk.locator('.dx-proof header button').click()
+    }
+    console.log('PASS live employee overview, cited sources and local drill-down',await links.count())
   } else if (process.env.HR_LAYOUT === 'directory') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     page.setDefaultTimeout(32000)

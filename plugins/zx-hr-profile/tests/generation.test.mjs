@@ -187,7 +187,7 @@ test('employee overview checks each generated observation against its selected s
   }
   const run = (value) =>
     generate(
-      host(calls, [value]),
+      host(calls, [value, value]),
       {
         ...task,
         scope,
@@ -332,4 +332,43 @@ test('卡片修改只允许当前卡片合法样式，跨维度分析只读入�
     cross.cards.map((c) => c.id),
     ['status', 'ages'],
   )
+})
+
+test('画像不能从未引用的卡借数字，也不能按测评登记指定导师', async () => {
+  const request = { ...task, question: '生成组织能力画像', tab: 3, focus: ['coverage', 'outputs'] }
+  const data = async () => ({
+    ...(await query()),
+    qualified: 6,
+    reviews: 4,
+    org: [{}, {}, { 资格与360交集: 3, 任务登记条数: 79 }, {}],
+  })
+  for (const [analysis, reason] of [
+    ['资格人数为79', /numbers/],
+    ['兼有测评的员工负责带教', /format/],
+  ]) {
+    const bad = { ...answer, analysis, sources: ['coverage'] }
+    await assert.rejects(generate(host([], [bad, bad]), request, new AbortController().signal, data), reason)
+  }
+})
+
+test('员工履历标题不把司龄当作单一领域年限，错误草稿不展示', async () => {
+  const scope = { employee: 'X-PRIVATE' }
+  const staff = {
+    ...(await query()),
+    person: { 基本信息: { 工号: scope.employee, 司龄整月: 132 }, 关键历练: {} },
+  }
+  const req = { ...task, scope, tab: 2, question: '生成关键历练画像', focus: ['history'] }
+  for (const title of ['十一年从事研发', '11年从事研发']) {
+    const events = []
+    const ok = { title: '由技术支持转入研发', analysis: '有研发经历。', advice: '观察交付情况。', sources: ['history'] }
+    const reply = await generate(
+      host([], [{ ...ok, title }, ok]),
+      req,
+      new AbortController().signal,
+      async () => staff,
+      (e) => events.push(e),
+    )
+    assert.equal(reply.title, ok.title)
+    assert.ok(!events.some((e) => e.title === title))
+  }
 })

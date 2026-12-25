@@ -1,3 +1,4 @@
+import { proofLines } from './reading'
 import { linked, attention } from './leadership'
 import { PeerWork } from './PeerWork'
 import { ClassicBoard } from './ClassicBoard'
@@ -1246,7 +1247,7 @@ export function Studio({
                       {stage} · {seconds} 秒
                     </div>
                   )}
-                  <strong aria-busy={busy}>{busy ? liveCopy?.title : response?.[0]}</strong>
+                  <strong aria-busy={busy}>{emp && q === '生成员工画像' && (busy ? liveCopy?.title : generated) ? name + ' · ' : ''}{busy ? liveCopy?.title : response?.[0]}</strong>
                   {busy && liveCopy && (
                     <div className="iq-stream" data-live-answer="">
                       {liveCopy.analysis}
@@ -1279,15 +1280,16 @@ export function Studio({
                       <div className="iq-answer">
                         {generated.analysis}
                         <p>{generated.advice}</p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            evidenceFor(generated.sources[0])
-                            main.current?.scrollTo(0, 0)
-                          }}
-                        >
-                          WeKnora · 查看依据
-                        </button>
+                        <div className="hr-proof-links" aria-label="查看解读依据">
+                          {generated.sources.map((id) => (
+                            <button key={id} type="button" aria-pressed={proof === id} onClick={() => {
+                              evidenceFor(id)
+                              main.current?.scrollTo(0, 0)
+                            }}>
+                              查看依据 · {catalog[id].title}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ) : (
                       <p>{response?.[1]}</p>
@@ -1738,6 +1740,7 @@ export function Studio({
                     <p>
                       {x.date}　{catalog[proof].basis}
                     </p>
+                    {!generated.queries && proofLines(x, proof).map((line, i) => <p key={i}>{line}</p>)}
                     {generated.queries
                       ? queryReport(
                           x,
@@ -1826,6 +1829,14 @@ export function Studio({
                                 <b>{remembered?.title ?? '管理关注'}</b>
                                 <span>{remembered?.analysis ?? stats.brief}</span>
                                 <p>{remembered?.advice ?? attention(zone, x, stats.advice)}</p>
+                                {remembered && !remembered.queries && (
+                                  <details>
+                                    <summary>解读依据</summary>
+                                    {Array.from(new Set(remembered.sources.flatMap(id => [
+                                      catalog[id].title + ' · ' + catalog[id].basis, ...proofLines(x,id)
+                                    ]))).map((line,i) => <p key={i}>{line}</p>)}
+                                  </details>
+                                )}
                                 {current && (
                                   <details>
                                     <summary>统计依据</summary>

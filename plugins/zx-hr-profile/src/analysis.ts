@@ -17,6 +17,7 @@ export type Peer = Snapshot['units'][number] & {
 }
 export type Data = Snapshot & {
   board?: import('./leadership').BoardFacts
+  months?: RecordRow[]
   org?: Domain[]
   person?: Record<string, Domain>
   scope?: string

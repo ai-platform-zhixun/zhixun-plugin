@@ -1349,6 +1349,15 @@
     max-height: 360px;
     overflow: auto;
   }
+  & .hr-proof-links {
+    display: flex;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+  }
+  & .hr-proof-links button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   & .dx-proof header {
     display: flex;
     justify-content: space-between;

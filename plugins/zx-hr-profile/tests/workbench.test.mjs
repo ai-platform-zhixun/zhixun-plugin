@@ -16,6 +16,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
     plugin
   const body = { hasAttribute: () => false }
   const document = {
+    documentElement: { style: {} },
     body,
     head: { append: (n) => (style = n) },
     createElement: () => ({
@@ -38,7 +39,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
       },
     },
   }
-  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document })
+  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document, navigator: { userAgent: 'Chrome/86.0' } })
   globalThis.document = document
   try {
     plugin.apply({
@@ -140,6 +141,7 @@ test('Word navigation keeps the dashboard outside the AI ribbon and conversation
     bundle: true,
     format: 'cjs',
     platform: 'node',
+    define: { 'process.env.NODE_ENV': JSON.stringify('test') },
     external: ['react', 'react/jsx-runtime'],
     jsx: 'automatic',
     loader: { '.png': 'dataurl' },

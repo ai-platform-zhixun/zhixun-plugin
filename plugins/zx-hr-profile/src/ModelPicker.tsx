@@ -3,6 +3,7 @@ import type { Selection, Result } from './generation'
 import { catalog, styles, standard, type Key } from './studio'
 import { insight, type Data } from './analysis'
 import { evidence } from './evidence'
+import { proofLines } from './reading'
 import { specTitle } from './explore'
 import { I } from './Charts'
 const id = (m: Selection) => JSON.stringify([m.provider, m.model])
@@ -112,8 +113,16 @@ export function Generated({
         <I k="spark" />
         AI 解读
       </strong>
-      <h2>{result.title}</h2>
-      <p>{result.analysis}</p>
+      <h2>
+        {result.strength && x.person?.基本信息.姓名 ? String(x.person.基本信息.姓名) + ' · ' : ''}
+        {result.title}
+      </h2>
+      {result.analysis
+        .split(/\n+/)
+        .filter(Boolean)
+        .map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
       {(
         [
           ['经历优势', result.strength],
@@ -130,14 +139,15 @@ export function Generated({
               <div>
                 {catalog[item.id].title}　
                 {Object.entries(evidence(x, item.id).数据 ?? {})
-                  .filter(([, v]) => v != null && (!Array.isArray(v) || v.length))
-                  .map(
-                    ([k, v]) =>
-                      k.replaceAll('_', ' · ') +
-                      ' ' +
-                      (Array.isArray(v) ? v.filter((n) => n != null).join('、') : String(v)),
-                  )
+                  .filter(([, v]) => typeof v === 'number' || typeof v === 'string')
+                  .map(([k, v]) => k + ' ' + v)
                   .join('　')}
+                {proofLines(x, item.id).map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+                <button type="button" onClick={() => evidenceFor(item.id)}>
+                  查看原始统计
+                </button>
               </div>
             </details>
           ),

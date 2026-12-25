@@ -66,7 +66,7 @@ def days(cur,ids):
 def snapshot(cur, identity, build):
     import os, stat, tempfile, time
     from pathlib import Path
-    folder=Path("/dev/shm/zx-hr-profile-027")
+    folder=Path("/dev/shm/zx-hr-profile-030")
     try:
         folder.mkdir(mode=0o700,exist_ok=True)
         st=folder.lstat()
@@ -151,6 +151,17 @@ def directory(cur):
     entries=filled[start:start+size]
     for row in entries:row.pop("tags")
     out.update(entries=entries,total=len(filled),size=size)
+def recent_months(cur,members):
+    # Fixed current cohort. Do not silently compare different monthly rosters.
+    return select(cur,'''SELECT to_char(month,'YYYY-MM') AS 月份,
+      count(distinct emp) AS 记录人数,round(avg(hours),2) AS 人均有效小时,
+      round(avg(project_hours),2) AS 人均项目小时,round(avg(study_hours),2) AS 人均学习小时,
+      round(avg(workdays),2) AS 人均工作日,
+      round(sum(hours)/nullif(sum(workdays),0)::numeric,2) AS 每工作日有效小时
+      FROM sim36.monthly WHERE emp=ANY(%s) AND month>=date_trunc('month',%s::date)-interval '3 months'
+      AND month<date_trunc('month',%s::date) AND hours IS NOT NULL AND workdays>0
+      GROUP BY month ORDER BY month''',(members,ASOF,ASOF))
+
 def person(cur):
     if "find" in request:
         text=request["find"].strip()
@@ -176,6 +187,16 @@ def person(cur):
       FROM profile_v1.history WHERE emp=%s AND (starts IS NULL OR starts<=%s)
       ORDER BY starts DESC NULLS LAST,ends DESC,post''',(ASOF,code,ASOF))
     result=records["成就信息"]
+    result["项目经历"]=select(cur,'''SELECT project AS 项目,
+      string_agg(DISTINCT role,'、' ORDER BY role) AS 角色,
+      min(start_day) AS 起始,max(end_day) AS 截至,round(sum(hours)::numeric,2) AS 小时
+      FROM sim36.project_month WHERE emp=%s AND project_id IS NOT NULL
+      AND start_day<=%s AND end_day<=%s
+      GROUP BY project_id,project ORDER BY min(start_day),project_id''',(code,ASOF,ASOF))
+    records["能力素质"]["培训经历"]=select(cur,'''SELECT on_day AS 日期,
+      skill AS 技能,hours AS 学时 FROM sim36.training
+      WHERE emp=%s AND on_day<=%s ORDER BY on_day DESC,skill''',(code,ASOF))
+    out["months"]=recent_months(cur,[code])
     result["任务角色"]=select(cur,'''SELECT responsibility_role AS 角色,count(distinct task_name) AS 件数
         FROM profile_v1.sim_tasks WHERE emp=%s AND assigned_date<=%s GROUP BY 1''',(code,ASOF.isoformat()))
     result["奖惩明细"]=select(cur,'''SELECT "发生日期" AS 日期,"记录类型" AS 类型,
@@ -308,6 +329,14 @@ def company(cur):
     if not path and tags and data("画像标签",tags=tags)["匹配人数"]!=n:raise ValueError("cohort")
     s,p,a,h=[organization(cur,staff,k)[k] for k in COMPANY]
     board(cur,staff,unit,dept)
+    out["months"]=recent_months(cur,[v["emp"] for v in staff])
+    p["轮岗与预计退休交集"]=sum(
+        TAGS[7] in (v["tags"] or []) and v["rotation_due"] is not None and
+        ASOF.isoformat()<str(v["rotation_due"])<=date(ASOF.year+1,12,31).isoformat()
+        for v in staff)
+    s["司龄满五年且现岗不足三年"]=sum(
+        v["company_years"] is not None and v["company_years"]>=5 and
+        v["post_years"] is not None and 0<=v["post_years"]<3 for v in staff)
     w=workload(staff)
     ds=days(cur,[x["emp"] for x in staff])
     if not path and not tags:

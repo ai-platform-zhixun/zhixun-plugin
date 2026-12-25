@@ -67,7 +67,7 @@ test('missing or modified local connector fails closed without sending diagnosti
     }
     await check()
     await mkdir(folder, { recursive: true })
-    await writeFile(join(folder, 'hr-studio-027.py'), 'raise ValueError("Unexpected connector execution")')
+    await writeFile(join(folder, 'hr-studio-030.py'), 'raise ValueError("Unexpected connector execution")')
     await check()
   } finally {
     await api.stop()

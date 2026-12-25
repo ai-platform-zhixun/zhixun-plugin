@@ -1,3 +1,13 @@
+import {
+  fieldsOfStudy,
+  credentialFields,
+  career,
+  coverage,
+  learning,
+  projectFacts,
+  annualGrades,
+  monthFacts,
+} from './reading.ts'
 import { story } from './employeeStory.ts'
 import { clock, sheet, peers, type Data } from './analysis.ts'
 import { catalog, type Key } from './studio.ts'
@@ -30,9 +40,17 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
   const facts = () => {
     switch (id) {
       case 'rotation':
-      case 'moves':
       case 'retirement':
+        return {
+          分组人数: grouped(true),
+          未来三年预计退休人数: number(x.retire),
+          轮岗范围: '快照次日至次年末，不含日期缺失人员',
+          至次年末未来计划轮岗人数: number(x.org?.[1]?.快照次日至次年末计划轮岗人数),
+          上述两类交集人数: number(x.org?.[1]?.轮岗与预计退休交集),
+        }
       case 'tenure':
+        return { 司龄人数: grouped(true), 司龄满五年且现岗不足三年人数: number(x.org?.[0]?.司龄满五年且现岗不足三年) }
+      case 'moves':
       case 'ages':
         return { 分组人数: grouped(true) }
       case 'education':
@@ -45,9 +63,8 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'status':
         return { 状态人数: grouped(true), 当前抽调人数: number(x.org?.[1].当前抽调人数) }
       case 'coverage':
-        return { 资格人数: number(x.qualified), 同时有360测评人数: number(x.org?.[2].资格与360交集) }
       case 'reviews':
-        return { 测评人数: number(x.reviews) }
+        return coverage(x)
       case 'outputs':
         return {
           任务登记条数: number(x.org?.[2].任务登记条数),
@@ -77,6 +94,7 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'duty': {
         const w = roster ? workload(roster) : null
         return {
+          ...(['weekly', 'duty'].includes(id) ? { 当前范围近三个完整月按有记录人员统计: monthFacts(x) } : {}),
           ...(p
             ? { 本人完整周小时: number(p.工作投入.完整周合计小时) }
             : { 有效人周: number(x.weeks), 周人均小时: number(x.hours) }),
@@ -95,6 +113,8 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'identity':
       case 'service':
         return {
+          ...career(x),
+          司龄整年: typeof p?.基本信息.司龄整月 === 'number' ? Math.floor(p.基本信息.司龄整月 / 12) : undefined,
           司龄月: number(p?.基本信息.司龄整月),
           现岗月: number(p?.基本信息.现岗整月),
           现职级月: number(p?.基本信息.现职级整月),
@@ -103,6 +123,9 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
       case 'history':
       case 'changes':
         return {
+          ...career(x),
+          ...projectFacts(x),
+          司龄整年: typeof p?.基本信息.司龄整月 === 'number' ? Math.floor(p.基本信息.司龄整月 / 12) : undefined,
           主职起始年_最近五段: story(x)
             .roles.slice(0, 5)
             .map((r) =>
@@ -114,20 +137,24 @@ export function evidence(x: Data, id: Key, roster?: Member[]) {
           外派条数: number(p?.关键历练.外派履历条数),
         }
       case 'cert':
-        return { 资格登记条数: number(p?.能力素质.资格登记条数) }
-      case 'school':
+        return { ...learning(x), 资格涉及方向: credentialFields(x), 资格登记条数: number(p?.能力素质.资格登记条数) }
       case 'assessment':
-        return { 可见条目数: grid().length }
+        return { ...learning(x), 测评分项记录数: story(x).tests.length }
+      case 'school':
+        return { 可见条目数: grid().length, 教育背景: fieldsOfStudy(x) }
       case 'grades':
-        return { 有考核记录的年度数: story(x).annual.length }
+        return { 近年登记: annualGrades(story(x).annual), 有考核记录的年度数: story(x).annual.length }
       case 'rewards':
         return { 有日期且未撤销奖励条数: story(x).awards.length }
       case 'results':
         return {
+          ...projectFacts(x),
           任务登记数: story(x).tasks.length,
           已完成任务数: story(x).tasks.filter((r) => r.状态 === '已完成').length,
-          关联签报份数: number(p?.成就信息.关联签报份数),
-          关联研究文稿份数: number(p?.成就信息.关联研究文稿份数),
+          独立材料统计_无法归属项目或认定主笔: {
+            签报份数: number(p?.成就信息.关联签报份数),
+            研究文稿份数: number(p?.成就信息.关联研究文稿份数),
+          },
         }
       case 'trip':
         return { 年内出差次: number(p?.工作投入.年内已完成出差次数), 休假天: number(p?.工作投入.休假天数) }
