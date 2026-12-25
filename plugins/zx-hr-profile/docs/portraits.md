@@ -20,3 +20,5 @@
 2. 设置 HR_FACE_PACKAGE 为输出根下的 plugins/zx-hr-profile，在其中执行 `npm.cmd pack --ignore-scripts --offline --pack-destination release`。从桌面目录用独立输出根生成综合预览清单，按 Windows 开发预览文档打包。
 3. 回到源码目录，以相同输入执行 `node scripts/check-illustrations.mjs`。检查普通包隔离、成品映射、六张缩略图、男 899 和女 627，以及两种图标在 26 像素圆形显示时可区分。设置 HR_LAYOUT 为 faces、HR_ELECTRON 为当前桌面 Electron、HR_EVIDENCE 为独立验收目录。运行 `node scripts/portrait-electron.mjs` 核对全部 62 页、两类头像跨页面、双主题、传统看板与损坏回退。
 4. 综合候选用 `node scripts/desktop-test.mjs "$env:HR_CHECKOUT" "$env:HR_INSTALLER" "$env:HR_SHA256"` 另验抽屉及头像。见桌面台账 portrait-faces.zh.md 和备份分支 backup/hr-staff-portraits-20261225。未逐一打开所有员工的个人页和组织节点，未验收 Web、Linux 和正式员工权限。
+
+整机复验通过。组织架构进入个人页后，先返回组织画像，再返回首页，最后点击返回主会话。桌面记录 00d0579eb。
