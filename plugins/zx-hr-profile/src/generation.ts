@@ -16,6 +16,8 @@ type Target = { provider: string; model: string }
 type Directory = { default?: Target; groups: { id: string; name: string; models: { id: string; name: string }[] }[] }
 export type Selection = Target & { label: string; group: string; primary: boolean }
 type Task = Target & {
+  revision?:string
+  audience?:string
   prior?: Spec[]
   op: 'generate'
   scope: Record<string, unknown>
@@ -68,8 +70,12 @@ export function validGeneration(v: unknown): v is Task {
   if (
     !t ||
     t.op !== 'generate' ||
-    Object.keys(t).length !== (t.prior === undefined ? 7 : 8) ||
+    Object.keys(t).length !== (t.prior === undefined ? 7 : 8)+(t.audience===undefined?0:2) ||
+    (t.audience!==undefined && (typeof t.revision!=='string'|| !/^[a-f0-9]{32}$/.test(t.revision))) ||
+    (t.audience===undefined && t.revision!==undefined) ||
+    (t.audience!==undefined && (typeof t.audience!=='string'|| !/^(leader|hr)-(brief|full)$/.test(t.audience))) ||
     !requestOK(t.scope) ||
+    'detail' in t.scope ||
     'find' in t.scope ||
     'roster' in t.scope
   )
@@ -191,6 +197,7 @@ export async function generate(
     throw Error('source')
   })) as Data & { edition: string }
   if (
+    (t.revision!==undefined && t.revision!==x.revision) ||
     x.edition !== 'simulation' ||
     x.version !== 'P1-20261219.1' ||
     x.date !== '2026-12-19' ||
@@ -473,6 +480,8 @@ export async function generate(
     '任职时长用提供的整年或约年，无年数时原样使用月数。只用给出的数字，不计算，不拆分统计口径。不要列出字段名、编号、括注、数据键、工时流水账或时间清单。引用只填入sources。缺少可比数据时只列举有记录的事实。不同来源没有关联键时不得归因、合并数量或把个人材料归给某个项目。',
     '建议要让人拿起一个具体工作样本就能验证。禁止用“值得关注”“看是否见效”这类空话。正文加建议控制在200个汉字内。删去重复结论和免责声明。不写“登记显示”“实践线索”“形成闭环”“沉淀”“同向”等套话。不得将参与写成负责。',
     ...guide,
+    t.audience?.startsWith('hr-')?'以人力专家视角回应，结合日期、人员培养、实际任务或交接，提出回访时机。':t.audience?'以领导视角回应，说明业务影响与资源安排的取舍。':'',
+    t.audience?.endsWith('full')?'结合多项证据，交代前后变化、不同解释和验证方式。':t.audience?'聚焦一项主要发现。':'',
     sameMonth ? '培训与项目存在同月记录。只说同期或分别说清月份，严禁推断先后或应用关系。' : '',
     methods.length
       ? '以上案例全是虚构的。只借鉴推理过程和具体的写法，不能搬用标题、工作细节、数据或结论。下方用户消息的证据是唯一事实来源。从中挑出最有解释力的联系，写出适合这个对象的解读。直接说明特点和理由，判断条件用“如果”引出。建议必须能区分两种解释，不预设本人做过某项操作。不得出现案例标签。'

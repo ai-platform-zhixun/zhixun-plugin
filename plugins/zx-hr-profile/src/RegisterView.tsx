@@ -121,16 +121,10 @@ export function Register({ back, pool, detail }: Props) {
         },
       )
     const delay = window.setTimeout(read, cached || !req.q ? 0 : 240)
-    const timer = window.setInterval(() => {
-      if (!pool.peek(req) && document.visibilityState === 'visible') {
-        show(undefined)
-        void read()
-      }
-    }, 300000)
     return () => {
       alive = false
       clearTimeout(delay)
-      clearInterval(timer)
+
     }
   }, [key, rev, emp, pool])
   useEffect(() => {

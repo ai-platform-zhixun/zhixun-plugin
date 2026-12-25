@@ -33,6 +33,8 @@ export function Viz({ title, labels, values, kind = 'bar', pick, active }: Props
       if (!width || !el.clientHeight) return
       const ink = getComputedStyle(el).color
       chart.resize({ silent: true })
+      const compact = !!el.closest('.ly-card')
+      const dense = compact && labels.length>Math.floor(width/48)
       const horizontal = kind === 'stack'
       const category = {
         type: 'category',
@@ -41,11 +43,13 @@ export function Viz({ title, labels, values, kind = 'bar', pick, active }: Props
         axisLine: { lineStyle: { color: '#799fc33d' } },
         axisLabel: {
           color: ink,
-          hideOverlap: false,
-          interval: 0,
+          hideOverlap: compact,
+          interval: dense ? 'auto' : 0,
           fontSize: 11,
           formatter: (v: string) => {
             if (horizontal) return v
+            if(compact && /^\d{4}-\d{2}$/.test(v))return dense?v.slice(2).replace('-','/'):v.slice(5)+'月'
+            if(compact && v.length>10)return v.slice(0,8)+'…'
             const text = v
               .replace(/^(\d+)岁以下$/, '<$1')
               .replace(/至不足/g, '–')
@@ -56,7 +60,7 @@ export function Viz({ title, labels, values, kind = 'bar', pick, active }: Props
             return /[一-龥]/.test(text) && text.length > len ? text.slice(0, len) + '\n' + text.slice(len) : text
           },
           overflow: 'truncate',
-          width: horizontal ? 88 : Math.max(24, (width - 18) / labels.length - 3),
+          width: horizontal ? 88 : dense ? 48 : Math.max(24, (width - 18) / labels.length - 3),
         },
       }
       const scale = { type: 'value', show: false, scale: kind === 'line', splitLine: { show: false } }
@@ -104,8 +108,8 @@ export function Viz({ title, labels, values, kind = 'bar', pick, active }: Props
                 barMaxWidth: multi ? 19 : 41,
                 barCategoryGap: '32%',
                 label: {
-                  show: !multi || kind === 'line',
-                  position: kind === 'line' && i === 0 ? 'bottom' : 'top',
+                  show: !dense && (!multi || kind === 'line'),
+                  position: kind === 'line' && i === 0 && (!compact || multi) ? 'bottom' : 'top',
                   color: ink,
                   fontSize: 11,
                   fontWeight: 600,

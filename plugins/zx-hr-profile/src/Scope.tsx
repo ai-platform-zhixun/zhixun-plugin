@@ -99,7 +99,6 @@ export function ScopePage({
     retry((i) => i + 1)
   }
   const rerun = (plan: Plan) => {
-    pool.reset(true)
     prime(plan)
     nav(plan.tab)
     set(undefined)

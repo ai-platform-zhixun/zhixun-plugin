@@ -382,7 +382,13 @@ export const suggest = (id: Key) => [
   '根据' + catalog[id].title + '提出管理建议',
 ]
 export const allowed = (id: Key, m: Mode) => Object.hasOwn(catalog, id) && catalog[id].modes.includes(m)
-export function requestOK(body: Record<string, unknown>) {
+import {detailKeys} from './layered-cache.ts'
+export function requestOK(body: Record<string, unknown>):boolean {
+  if(body && typeof body === 'object' && 'detail' in body){
+    const {detail,...scope}=body
+    const keys = 'employee' in scope ? detailKeys.person : 'path' in scope && !('roster' in scope) ? detailKeys.org : []
+    return typeof detail==='string' && keys.includes(detail) && requestOK(scope)
+  }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return false
   const n = Object.keys(body).length
   if (n === 1 && typeof body.find === 'string') return body.find.length <= 40

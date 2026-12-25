@@ -47,6 +47,7 @@ import { actions, areas, areaFacts, partFor, resolveCard, tableArea, type Action
 import { Dash, Identity, Effort, Tree, useRoster } from './PortraitViews'
 import { loadIntent, workload, type WorkView } from './portrait'
 import { Tile } from './Tile'
+import { Layered } from './Layered'
 import type { Scope } from './Scope'
 
 type Props = {
@@ -1123,6 +1124,62 @@ export function Studio({
       }}
     />
   )
+  const layered = !board && !p.topic && tab<list.length-1
+  const comparisonZone=layered&&hours?zones.find(zone=>zone.ids.length===1 && zone.ids[0]==='compare'):undefined
+  function drawZone(zone:typeof zones[number]){
+    const stats = areaFacts(x, p, zone)
+    const peer = zone.ids.length===1 && zone.ids[0]==='compare' && mode(p,'compare')==='bar'
+      ? peerSummary(peers(x),p.peerMetric??0) : undefined
+    const current = zone.name === area?.name
+    const remembered = summariesByArea.current.get(areaKey(zone.name))
+    return (
+      <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
+        <div className="wk-region-head">
+          <h3>{zone.name}</h3>
+          <button
+            aria-label={zone.name + ' 综合分析'}
+            aria-pressed={current}
+            onClick={() => (current ? clear() : analyseArea(zone))}
+          >
+            <I k="spark" s={16} />
+            {current ? '收起' : '综合分析'}
+            <I k={current ? 'up' : 'arrow'} s={14} />
+          </button>
+          {remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议')}>更新建议</button>}
+          <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
+            <I k="table" s={15} />
+            明细
+          </button>
+        </div>
+        {!p.topic && drawQueries(bound, false, zone.ids)}
+        <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
+          {zone.ids.map(card)}
+        </div>
+        <div className="ot-note">
+          <I k={remembered ? 'spark' : 'pin'} s={16} />
+          <div>
+            <b>{remembered?.title ?? peer?.question ?? questions[zone.ids[0]]}</b>
+            <span>{remembered?.analysis ?? peer?.brief ?? stats.brief}</span>
+            <p>{remembered?.advice ?? peer?.advice ?? attention(zone, x, stats.advice)}</p>
+            {remembered && !remembered.queries && (
+              <details>
+                <summary>解读依据</summary>
+                {Array.from(new Set(remembered.sources.flatMap(id => [
+                  catalog[id].title + ' · ' + catalog[id].basis, ...proofLines(x,id)
+                ]))).map((line,i) => <p key={i}>{line}</p>)}
+              </details>
+            )}
+            {current && (
+              <details>
+                <summary>统计依据</summary>
+                {stats.basis}
+              </details>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
   const currentTab = overview ? heading : list[tab]
   const title = p.topic
     ? '专题分析'
@@ -1155,7 +1212,7 @@ export function Studio({
     <button
       className="qx-date"
       aria-label={'WeKnora ' + x.date + ' 刷新'}
-      title={'WeKnora · ' + x.date + ' · 刷新'}
+      title={'固定快照 · ' + x.date + ' · 点击手动重新抽取当前范围'}
       onClick={refresh}
     >
       <I k="restore" s={16} />
@@ -1676,7 +1733,7 @@ export function Studio({
                   </div>
                 )}
                 {!board && busy && liveCharts.length > 0 && drawQueries(liveCharts, true)}
-                {!board && !busy && !(area && generated) && (!emp || !home || (generated && selected)) && (
+                {!board && (!layered || generated) && !busy && !(area && generated) && (!emp || !home || (generated && selected)) && (
                   <section className="hw-ai">
                     {generated && selected ? (
                       <Generated
@@ -1792,6 +1849,10 @@ export function Studio({
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
+                {layered && <Layered {...{x,scope,tab,goto,refresh}}
+                  tree={structure?<Tree {...{x,enter,roster}} employee={openEmployee}/>:department?
+                  <Effort roster={roster} employee={openEmployee} view={workView} change={present}/>:comparisonZone?drawZone(comparisonZone):card('compare')}/>}
+                {layered && <div className="ly-divider"><b>智询分析画布</b>　可修改图表、选择联动或继续追问</div>}
                 {home && emp ? (
                   <EmployeeOverview key={x.scope} {...{ x, goto, busy, generate }} />
                 ) : home ? (
@@ -1804,9 +1865,9 @@ export function Studio({
                   />
                 ) : (
                   <>
-                    {structure && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
-                    {!structure && <Stats items={metrics(x, shown)} />}
-                    {inHours && department && (
+                    {structure && !layered && <Tree {...{ x, enter, roster }} employee={openEmployee} />}
+                    {!structure && !layered && <Stats items={metrics(x, shown)} />}
+                    {inHours && department && !layered && (
                       <Effort roster={roster} employee={openEmployee} view={workView} change={present} />
                     )}
                     {board || !showAreas ? (
@@ -1814,60 +1875,7 @@ export function Studio({
                         {shown.order.filter((id) => !department || id !== 'compare').map(card)}
                       </div>
                     ) : (
-                      zones.map((zone) => {
-                        const stats = areaFacts(x, p, zone)
-                        const peer = zone.ids.length===1 && zone.ids[0]==='compare' && mode(p,'compare')==='bar'
-                          ? peerSummary(peers(x),p.peerMetric??0) : undefined
-                        const current = zone.name === area?.name
-                        const remembered = summariesByArea.current.get(areaKey(zone.name))
-                        return (
-                          <div key={zone.name} data-area={zone.name} className="wk-region" data-focused={current}>
-                            <div className="wk-region-head">
-                              <h3>{zone.name}</h3>
-                              <button
-                                aria-label={zone.name + ' 综合分析'}
-                                aria-pressed={current}
-                                onClick={() => (current ? clear() : analyseArea(zone))}
-                              >
-                                <I k="spark" s={16} />
-                                {current ? '收起' : '综合分析'}
-                                <I k={current ? 'up' : 'arrow'} s={14} />
-                              </button>
-                              {remembered && <button disabled={busy} onClick={()=>analyseArea(zone,'建议')}>更新建议</button>}
-                              <button aria-label={zone.name + ' 查看明细'} onClick={() => analyseArea(zone, '明细')}>
-                                <I k="table" s={15} />
-                                明细
-                              </button>
-                            </div>
-                            {!p.topic && drawQueries(bound, false, zone.ids)}
-                            <div className={'wk-grid' + (shown.single || zone.ids.length === 1 ? ' single' : '')}>
-                              {zone.ids.map(card)}
-                            </div>
-                            <div className="ot-note">
-                              <I k={remembered ? 'spark' : 'pin'} s={16} />
-                              <div>
-                                <b>{remembered?.title ?? peer?.question ?? questions[zone.ids[0]]}</b>
-                                <span>{remembered?.analysis ?? peer?.brief ?? stats.brief}</span>
-                                <p>{remembered?.advice ?? peer?.advice ?? attention(zone, x, stats.advice)}</p>
-                                {remembered && !remembered.queries && (
-                                  <details>
-                                    <summary>解读依据</summary>
-                                    {Array.from(new Set(remembered.sources.flatMap(id => [
-                                      catalog[id].title + ' · ' + catalog[id].basis, ...proofLines(x,id)
-                                    ]))).map((line,i) => <p key={i}>{line}</p>)}
-                                  </details>
-                                )}
-                                {current && (
-                                  <details>
-                                    <summary>统计依据</summary>
-                                    {stats.basis}
-                                  </details>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )
-                      })
+                      zones.filter(zone=>zone!==comparisonZone).map(drawZone)
                     )}
                     {hours && !p.topic && (
                       <details className="wk-log">

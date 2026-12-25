@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+export async function layeredCheck({ page, app, desk, capture, shots }) {
+  const emp = process.env.HR_LAYOUT === 'layer-person'
+  page.setDefaultTimeout(25000)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1500, 900))
+  await page.getByRole('button', { name: emp ? '员工画像' : '组织画像', exact: true }).click()
+  if (emp) {
+    if (process.env.HR_SAMPLE) {
+      await desk.getByLabel('搜索员工').fill(process.env.HR_SAMPLE)
+      await page.waitForTimeout(600)
+    }
+    await desk.locator('.rg-person').first().click()
+  }
+  const dims = emp
+    ? ['员工概览', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入']
+    : ['组织概览', '组织结构', '人员配置', '组织能力', '工时投入']
+  const counts = emp ? [6, 5, 7, 6, 6, 6] : [8, 5, 8, 6, 11]
+  for (const [i, title] of dims.entries()) {
+    if (i) await desk.locator('nav.hw-tabs').getByText(title, { exact: true }).click()
+    const frame = desk.locator('.ly[data-dimension="' + title + '"]')
+    await frame.waitFor()
+    const button = (name) => frame.getByRole('button', { name, exact: true })
+    for (const mode of ['精简', '全面']) {
+      await button(mode).click()
+      if (mode === '全面') {
+        await frame.getByText('正在读取全面明细').waitFor({ state: 'hidden' })
+        assert.equal(await frame.locator('[role=alert]').count(), 0, title)
+        assert.equal(await frame.locator('.ly-section').count(), counts[i], title)
+      }
+      for (const role of ['人力视角', '领导视角']) {
+        await button(role).click()
+        assert.equal(await button(role).getAttribute('aria-pressed'), 'true')
+        assert.equal(await frame.locator('.ly-note').count(), await frame.locator('.ly-section').count())
+        assert.doesNotMatch(await frame.innerText(), /NaN|undefined|Infinity|\[object Object\]/)
+      }
+      if (!emp && !i) {
+        const annual = await frame.locator('[role=img]').first().getAttribute('aria-label')
+        assert.match(annual, /2021 1511.*2025 1523/)
+      }
+      const main = desk.locator('main')
+      assert.ok(await main.evaluate((el) => el.scrollWidth <= el.clientWidth + 2), title + ' overflow')
+      if (mode === '全面') {
+        await button('查看依据').click()
+        await frame.locator('.ly-proof').waitFor()
+        await button('记下安排').click()
+        await frame.locator('textarea').fill('test-' + i)
+        await button('人力视角').click()
+        await button('记下跟进事项').click()
+        assert.equal(await frame.locator('textarea').inputValue(), '')
+        await button('领导视角').click()
+        await button('记下安排').click()
+        assert.equal(await frame.locator('textarea').inputValue(), 'test-' + i)
+        await button('记下安排').click()
+      }
+      if (mode === '全面' || i === 0) await capture(title + mode)
+      console.log('PASS', title, mode, await frame.locator('.ly-card').count(), 'cards')
+    }
+  }
+  const reads = await page.evaluate(() =>
+    window.profileReads
+      .filter((v) => v.startsWith('{'))
+      .map((v) => JSON.parse(v).detail)
+      .filter(Boolean),
+  )
+  assert.equal(new Set(reads).size, dims.length - 1)
+  assert.equal(reads.length, dims.length - 1)
+  if (!emp) {
+    await desk.locator('.ly .mg-comparison').waitFor()
+    await desk.locator('.ly .mg-comparison').scrollIntoViewIfNeeded()
+    await shots('组织工时比较')
+    const card = desk.locator('.ly [data-card=compare]')
+    for (const [title, mode] of [
+      ['热力图', 'heat'],
+      ['箱线图', 'box'],
+      ['条形图', 'bar'],
+    ]) {
+      await card
+        .locator('button[title="' + title + '"]')
+        .first()
+        .click()
+      assert.equal(await card.getAttribute('data-mode'), mode)
+    }
+    await card.locator('.mg-table button').filter({ hasText: '集团本部' }).first().click()
+    await desk.locator('.ly .mg-comparison').getByText('部门对比', { exact: true }).waitFor()
+    await desk.locator('.ly .mg-comparison').scrollIntoViewIfNeeded()
+    await capture('部门比较')
+    if (process.env.HR_LIVE === '1') {
+      page.setDefaultTimeout(165000)
+      await desk.getByRole('combobox', { name: '选择画像模型' }).selectOption({ label: 'MiMo-V2.6-Flash' })
+      const frame = desk.locator('.ly')
+      await frame.getByText('人力视角', { exact: true }).click()
+      await frame.getByText('智询专业解读', { exact: true }).click()
+      await frame
+        .getByText(/模型分析|生成失败/)
+        .first()
+        .waitFor()
+      assert.equal(await frame.getByText('重新解读').count(), 1)
+      await frame.getByText('领导视角', { exact: true }).click()
+      await frame.getByText('人力视角', { exact: true }).click()
+      assert.equal(await frame.getByText('重新解读').count(), 1)
+      console.log('PASS live role + cached reading')
+    }
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 820))
+  await desk.locator('nav.hw-tabs').getByText(dims[1], { exact: true }).click()
+  await shots(dims[1] + '窄窗')
+  console.log('PASS scope cache', reads)
+}

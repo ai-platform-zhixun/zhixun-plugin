@@ -1,5 +1,7 @@
 // One pool belongs to one mounted desktop panel. Only the same request may join a read.
+import {ReadingSession} from './layered-cache.ts'
 export class SnapshotPool<T> {
+  readonly session = new ReadingSession()
   private rows = new Map<string, { expires: number; work: Promise<T>; value?: T; cancel: AbortController }>()
   private reload = false
   // The desktop adapter accepts three simultaneous calls. Keep one free for an interactive model request.
@@ -29,7 +31,7 @@ export class SnapshotPool<T> {
     }
   }
   private load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>
-  constructor(load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>, ttl = 300000) {
+  constructor(load: (body: unknown, signal: AbortSignal, fresh?: boolean) => Promise<T>, ttl = Infinity) {
     this.load = load
     this.ttl = ttl
   }
@@ -68,7 +70,7 @@ export class SnapshotPool<T> {
     )
     if (this.rows.size > 18)
       for (const [id, row] of this.rows) {
-        if (row.expires !== Infinity) {
+        if (row.value !== undefined) {
           this.rows.delete(id)
           break
         }
@@ -81,6 +83,7 @@ export class SnapshotPool<T> {
     this.rows.delete(key)
   }
   reset(fresh = false) {
+    this.session.clear()
     this.reload = fresh
     for (const row of this.rows.values()) row.cancel.abort()
     this.rows.clear()

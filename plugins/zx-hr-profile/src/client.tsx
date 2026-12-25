@@ -1,3 +1,4 @@
+import layered from './layered.css'
 import network from './network.css'
 import register from './register.css'
 import boards from './boards.css'
@@ -63,7 +64,7 @@ export function apply(ctx: Client) {
       '\n' +
       layout +
       '\n' +
-      boards + '\n' + register + '\n' + network
+      boards + '\n' + register + '\n' + network + '\n' + layered
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

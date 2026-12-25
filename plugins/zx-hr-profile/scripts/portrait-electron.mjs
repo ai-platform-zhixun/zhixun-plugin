@@ -10,6 +10,8 @@ import { verifyWeKnora } from './weknora-desktop.mjs'
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))
 const out = process.env.HR_EVIDENCE
+const interactive=process.env.HR_LAYOUT==='inspect'
+const smoke=interactive && process.argv.includes('--smoke')
 let app, release, page, api, live
 try {
   if (out) await mkdir(out, { recursive: true })
@@ -27,7 +29,7 @@ try {
  app.setPath('userData',__dirname)
  let win
  app.whenReady().then(async()=>{
- win=new BrowserWindow({show:false,width:1720,height:1080,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}})
+ win=new BrowserWindow({show:false,title:'智询 · 人力画像开发预览',width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
  win.setMenu(null)
  await win.loadFile(__dirname+'/surface.html')
  })
@@ -190,7 +192,17 @@ try {
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
     if (out && process.env.HR_LAYOUT !== 'reading') await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (process.env.HR_LAYOUT === 'density') {
+  if(interactive){
+    await page.getByRole('button',{name:'组织画像',exact:true}).click()
+    await desk.locator('.ly').waitFor({timeout:45000})
+    if(!smoke){
+      await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows()[0];win.center();win.show()})
+      await page.waitForEvent('close',{timeout:0})
+    }
+    console.log('PASS interactive preview')
+  } else if (['layer-person','layer-org'].includes(process.env.HR_LAYOUT)) {
+    await (await import('./layered-check.mjs')).layeredCheck({page,app,desk,capture,shots})
+  } else if (process.env.HR_LAYOUT === 'density') {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1920, 900))
     const heading = await page.locator('.vw-welcome-intro h1').evaluate(node => getComputedStyle(node).fontSize)
     console.log('Welcome heading', heading)
@@ -201,7 +213,9 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (entryMode) {
+  if (interactive || ['layer-person','layer-org'].includes(process.env.HR_LAYOUT)) {
+    console.log('PASS layered pages')
+  } else if (entryMode) {
     page.setDefaultTimeout(40000)
     const open = async () => page.getByRole('button', { name:'组织画像', exact:true }).click()
     const start = performance.now()
@@ -1127,7 +1141,7 @@ try {
     await app
       ?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.destroy()))
       .catch(() => {})
-    await app?.close()
+    await app?.close().catch(()=>{})
     await release?.()
     await live?.dispose()
   } finally {

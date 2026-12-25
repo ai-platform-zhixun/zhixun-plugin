@@ -64,53 +64,76 @@ def days(cur,ids):
                ins=bn,outs=en) for d,n,v,b,e,bn,en in cur.fetchall()]
 # Cache inside the connector's volatile tmpfs only, after service and role checks.
 def snapshot(cur, identity, build):
-    import os, stat, tempfile, time
+    # A read never consults source timestamps. One explicit refresh publishes an entire generation.
+    import os, stat, tempfile, fcntl
     from pathlib import Path
-    folder=Path("/dev/shm/zx-hr-profile-031")
-    try:
-        folder.mkdir(mode=0o700,exist_ok=True)
-        st=folder.lstat()
-        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode & 0o077:
-            return build()
-    except OSError:
-        return build()
-    cur.execute("""SELECT coalesce(sum(n_tup_ins),0),coalesce(sum(n_tup_upd),0),coalesce(sum(n_tup_del),0)
-        FROM pg_stat_all_tables WHERE schemaname in ('hr','profile_v1')""")
-    stamp=tuple(map(str,cur.fetchone()))
-    scope=["hr_core_ro","hr_sim_20261219",out["version"],out["date"],identity]
-    key=hashlib.sha256(json.dumps(scope,sort_keys=True).encode()).hexdigest()
-    version=hashlib.sha256(json.dumps([key,stamp]).encode()).hexdigest()
-    file=folder/(key+".json")
-    now=time.time()
-    try:
-        if not request.get("_refresh") and 0<=now-file.stat().st_mtime<300:
-            packet=json.loads(file.read_bytes())
-            raw=packet["json"]
-            if (packet["version"]==version and hashlib.sha256(raw.encode()).hexdigest()==packet["digest"]):
-                value=json.loads(raw)
-                out["cacheHit"]=True
-                return value
-    except (OSError,ValueError,TypeError,KeyError,AttributeError):
-        pass
-    value=build()
-    out["cacheHit"]=False
-    raw=json.dumps(value,default=clean,ensure_ascii=False,allow_nan=False,separators=(",",":"))
-    tmp=None
-    try:
-        files=sorted(((p.stat().st_mtime,p) for p in folder.glob("*.json")),key=lambda item:item[0],reverse=True)
-        for i,(mtime,p) in enumerate(files):
-            if i>=31 or now-mtime>=300:p.unlink(missing_ok=True)
-        with tempfile.NamedTemporaryFile(dir=folder,delete=False,mode="w",encoding="utf8") as f:
-            tmp=Path(f.name)
-            json.dump(dict(version=version,json=raw,digest=hashlib.sha256(raw.encode()).hexdigest()),f,ensure_ascii=False)
-        tmp.replace(file)
-    except OSError:
-        pass
-    finally:
-        if tmp:
-            try:tmp.unlink(missing_ok=True)
-            except OSError:pass
-    return json.loads(raw)
+    folder=Path("/dev/shm/zx-hr-profile-layered-v1")
+    folder.mkdir(mode=0o700,exist_ok=True)
+    st=folder.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode & 0o077:
+        raise ValueError("cache permissions")
+    base=dict(identity) if isinstance(identity,dict) else {}
+    part=base.pop("detail",None)
+    main="directory" if not base else "roster" if base.get("roster") else "core"
+    parts=(("basic","career","competency","achievement","effort") if "employee" in base else
+           ("structure","staffing","capability","workload")) if main=="core" else ()
+    if part is not None and part not in parts:raise ValueError("dimension")
+    key=hashlib.sha256(json.dumps(["hr_core_ro","hr_sim_20261219",out["version"],out["date"],base],sort_keys=True).encode()).hexdigest()
+    root=folder/key
+    root.mkdir(exist_ok=True,mode=0o700)
+    manifest=root/"manifest.json"
+    def write(file,value):
+        tmp=None
+        try:
+            with tempfile.NamedTemporaryFile(dir=root,delete=False,mode="wb") as f:
+                tmp=Path(f.name)
+                f.write(value)
+            tmp.replace(file)
+        finally:
+            if tmp:tmp.unlink(missing_ok=True)
+    with (root/"lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if not request.get("_refresh") and manifest.exists():
+            meta=json.loads(manifest.read_bytes())
+            name=part or main
+            raw=(root/(meta.get("prefix","")+name+".json")).read_bytes()
+            if meta["key"]!=key or hashlib.sha256(raw).hexdigest()!=meta["files"][name]:
+                raise ValueError("cache integrity")
+            out.update(cacheHit=True,revision=meta["revision"])
+            return json.loads(raw)
+        request.pop("detail",None)
+        data={main:build()}
+        revision=os.urandom(16).hex()
+        if parts:
+            initial=out.copy()
+            for label in parts:
+                out.clear()
+                out.update({k:initial[k] for k in ("version","edition","date","path","tags")})
+                extend(cur,cohort,label,"employee" in base)
+                data[label]=out.copy()
+            out.clear()
+            out.update({k:initial[k] for k in ("version","edition","date","path","tags")})
+        # Alternate slots so a failed explicit refresh cannot damage the selected snapshot.
+        prefix="a-"
+        if manifest.exists():
+            try:
+                if json.loads(manifest.read_bytes()).get("prefix")=="a-":prefix="b-"
+            except (ValueError,OSError,AttributeError):
+                pass
+        meta=dict(key=key,revision=revision,prefix=prefix,files={})
+        for name,value in data.items():
+            raw=json.dumps(value,default=clean,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode()
+            write(root/(prefix+name+".json"),raw)
+            meta["files"][name]=hashlib.sha256(raw).hexdigest()
+        write(manifest,json.dumps(meta).encode())
+        out.update(cacheHit=False,revision=revision)
+        for previous in ("","a-","b-"):
+            if previous!=prefix:
+                for name in data:
+                    (root/(previous+name+".json")).unlink(missing_ok=True)
+        return json.loads((root/(prefix+(part or main)+".json")).read_bytes())
+cohort=[]
+collected={}
 def load_directory(cur):
     # The server owns the projection. Input never supplies SQL identifiers.
     return select(cur,'''SELECT emp,"姓名" AS name,unit,dept,post,grade,work_status,edu,degree,major,
@@ -162,6 +185,107 @@ def recent_months(cur,members):
       AND month<date_trunc('month',%s::date) AND hours IS NOT NULL AND workdays>0
       GROUP BY month ORDER BY month''',(members,ASOF,ASOF))
 
+def extend(cur,ids,part,person_scope):
+    if not part:cohort.extend(ids)
+    facts={}
+    out.update(facts=facts,detail=part)
+    if not ids:return
+    def rows(name,sql):
+        # One authorized cohort per invoker. Several dimensions share the same monthly and team totals.
+        if sql not in collected:
+            collected[sql]=select(cur,sql,(ids,))
+        facts[name]=collected[sql]
+    if not part or part in ("effort","career","structure","workload","capability"):
+        rows("months","""SELECT to_char(month,'YYYY-MM') AS 月份,count(distinct emp) AS 人数,
+        sum(workdays) AS 工作日,round(sum(hours)::numeric,2) AS 工时,
+        round(sum(project_hours)::numeric,2) AS 项目,round(sum(study_hours)::numeric,2) AS 学习,
+        round(sum(trip_hours)::numeric,2) AS 差旅,count(distinct emp) filter(where courses>0) AS 培训人数,
+        count(distinct emp) filter(where projects>0) AS 项目人数,
+        count(*) filter(where hours>=8.4*workdays and workdays>0) AS 达标组
+        FROM sim36.monthly WHERE emp=ANY(%s) AND hours IS NOT NULL AND workdays>0
+        AND month between '2024-01-01' and '2026-12-19' """+
+        ("" if part else "AND month>='2026-06-01' " )+"GROUP BY month ORDER BY month")
+    if person_scope:
+        if not part:
+            rows("profile",'''SELECT grade_start AS 职级起始,post_start AS 现岗起始,
+              sex AS 性别,affiliation AS 党群,ethnic AS 民族,birthplace AS 出生地,
+              to_char("出生日期",'MM-DD') AS 生日 FROM profile_v1.display_facts
+              JOIN hr.people ON emp="工号" WHERE emp=ANY(%s)''')
+            rows("annual",'''SELECT "考核年度" AS 年度,"考核等级" AS 等级,"绩效分数" AS 分数
+              FROM hr.t07 WHERE "工号"=ANY(%s) AND "考核年度"<=2026 AND
+              ("考核日期" IS NULL OR "考核日期"<='2026-12-19') ORDER BY 1''')
+            rows("courses",'''SELECT on_day AS 日期,course AS 课程,level AS 级别,skill AS 主题,
+              score AS 分数,hours AS 学时 FROM sim36.training WHERE emp=ANY(%s) AND
+              on_day<='2026-12-19' ORDER BY 1''')
+        elif part=="basic":
+            rows("team",'''SELECT post AS 岗位,count(*) AS 人数 FROM profile_v1.display_facts
+            WHERE active AND (unit,dept) IN (SELECT unit,dept FROM profile_v1.display_facts
+            WHERE emp=ANY(%s) AND dept IS NOT NULL AND dept<>'') GROUP BY post ORDER BY 2 DESC''')
+        elif part=="achievement":
+            rows("stages",'''SELECT project AS 项目,to_char(month,'YYYY-MM') AS 月份,role AS 角色,
+            result AS 阶段,hours AS 小时 FROM sim36.project_month WHERE emp=ANY(%s)
+            AND end_day<='2026-12-19' ORDER BY month,project''')
+        elif part=="competency":
+            rows("practice",'''SELECT DISTINCT t.on_day AS 日期,t.course AS 课程,p.project AS 同月项目,p.role AS 角色
+              FROM sim36.training t LEFT JOIN sim36.project_month p ON p.emp=t.emp AND
+              date_trunc('month',t.on_day)=p.month AND p.end_day<='2026-12-19'
+              WHERE t.emp=ANY(%s) AND t.on_day<='2026-12-19' ORDER BY 1''')
+    elif not part:
+        rows("learning",'''WITH people AS (SELECT unnest(%s::text[]) AS emp),
+          learn AS (SELECT DISTINCT emp FROM sim36.training WHERE on_day BETWEEN '2026-01-01' AND '2026-12-19'),
+          proj AS (SELECT DISTINCT emp FROM sim36.project_month WHERE month BETWEEN '2026-01-01' AND '2026-12-19')
+          SELECT count(learn.emp) AS 培训,count(proj.emp) AS 项目,
+          count(*) filter(where proj.emp is not null and learn.emp is not null) AS 两者
+          FROM people LEFT JOIN learn USING(emp) LEFT JOIN proj USING(emp)''')
+        rows("follow",'''WITH start AS (SELECT emp,project_id,min(start_day) AS d
+           FROM sim36.project_month WHERE project_id IS NOT NULL GROUP BY 1,2)
+           SELECT count(distinct t.emp) AS 九月培训,
+           count(distinct t.emp) filter(where t.on_day+90<='2026-12-19') AS 已满观察期,
+           count(distinct s.emp) AS 新项目 FROM sim36.training t LEFT JOIN start s ON t.emp=s.emp
+           AND s.d>t.on_day AND s.d<=least(t.on_day+90,date '2026-12-19')
+           WHERE t.emp=ANY(%s) AND t.on_day BETWEEN '2026-09-01' AND '2026-09-30' ''')
+        rows("bands",'''SELECT CASE WHEN hours<7*workdays THEN '低于100'
+           WHEN hours<8.4*workdays THEN '100–120以下' ELSE '120及以上' END AS 区间,
+           count(*) AS 人数 FROM sim36.monthly WHERE emp=ANY(%s) AND month='2026-11-01'
+           AND hours IS NOT NULL AND workdays>0 GROUP BY 1 ORDER BY 1''')
+        rows("leaders",'''SELECT band AS 年龄段,count(*) AS 人数 FROM profile_v1.display_facts
+          WHERE emp=ANY(%s) AND post ~ '总监$' GROUP BY 1''')
+    elif part in ("structure","staffing","capability","workload"):
+        rows("teams",'''WITH training AS (SELECT distinct emp FROM sim36.training WHERE on_day BETWEEN '2026-01-01' AND '2026-12-19'),
+          proj AS (SELECT distinct emp FROM sim36.project_month WHERE month BETWEEN '2026-01-01' AND '2026-12-19'),
+          grades AS (SELECT distinct "工号" AS emp FROM hr.t07 WHERE "考核年度"=2025 AND "考核等级" IS NOT NULL AND ("考核日期" IS NULL OR "考核日期"<='2026-12-19'))
+          SELECT concat_ws(' / ',x.unit,coalesce(nullif(x.dept,''),'直属')) AS 部门,
+          count(*) AS 人数,count(*) filter(where post ~ '总监$') AS 正副职,
+          count(*) filter(where work_status='在岗') AS 在岗,count(*) filter(where work_status='出差') AS 出差,
+          count(*) filter(where work_status='休假') AS 休假,count(*) filter(where work_status='未打卡') AS 未打卡,
+          round(avg(years)::numeric,1) AS 平均年龄,count(*) filter(where edu in ('硕士','博士')) AS 硕博,
+          count(*) filter(where company_years>=10) AS 十年以上,count(training.emp) AS 培训,
+          count(proj.emp) AS 项目,count(grades.emp) AS 上年考核,
+          sum(trips) AS 差旅次数,sum(leave_days) AS 休假天数,
+          round(sum(m.hours)::numeric,2) AS 月工时,
+          round(sum(m.hours)/nullif(sum(m.workdays),0)::numeric,2) AS 日均
+          FROM profile_v1.display_facts x LEFT JOIN training USING(emp) LEFT JOIN proj USING(emp)
+          LEFT JOIN grades USING(emp) LEFT JOIN (SELECT emp,hours,workdays FROM sim36.monthly
+          WHERE month='2026-11-01' AND workdays>0 AND hours IS NOT NULL) m USING(emp)
+          WHERE x.emp=ANY(%s) GROUP BY 1 ORDER BY 2 DESC,1''')
+        if part=="capability":
+            rows("popular",'''SELECT course AS 课程,count(distinct emp) AS 人数 FROM sim36.training
+             WHERE emp=ANY(%s) AND on_day BETWEEN '2026-01-01' AND '2026-12-19' GROUP BY 1 ORDER BY 2 DESC,1''')
+        if part=="staffing":
+            rows("moves",'''SELECT extract(year FROM effective_day) AS 年度,reason AS 事项,count(*) AS 次数
+              FROM sim36.events WHERE emp=ANY(%s) AND effective_day<='2026-12-19' GROUP BY 1,2 ORDER BY 1 DESC''')
+            rows("plans",'''SELECT post AS 岗位,rotation_due AS 计划轮岗,retirement AS 预计退休,count(*) AS 人数
+              FROM profile_v1.display_facts WHERE emp=ANY(%s) AND (rotation_due BETWEEN '2026-12-20' AND '2027-12-31'
+              OR retirement BETWEEN '2026-12-20' AND '2029-12-19') GROUP BY 1,2,3 ORDER BY least(rotation_due,retirement)''')
+    if part in ("effort","workload"):
+        rows("away",'''WITH pool AS (SELECT unnest(%s::text[]) AS emp),events AS (
+           SELECT emp,'出差' AS 事项,"实际出发日期" AS 开始,"实际返回日期" AS 结束,"登记出差天数" AS 天数
+           FROM hr.t15 JOIN pool ON "工号"=emp WHERE "审批状态"='审批通过'
+           UNION ALL SELECT emp,'请假',"开始日期","结束日期","登记请假天数"
+           FROM hr.t14 JOIN pool ON "工号"=emp WHERE "审批状态"='3')
+           SELECT 开始,结束,事项,count(distinct emp) AS 人数,sum(天数) AS 登记天数 FROM events
+           WHERE 开始>='2026-01-01' AND 结束<='2026-12-19' GROUP BY 1,2,3 ORDER BY 1 DESC''')
+
 def person(cur):
     if "find" in request:
         text=request["find"].strip()
@@ -174,6 +298,9 @@ def person(cur):
     rows=select(cur,"select * from profile_v1.display_facts where active and emp=%s",(code,))
     if len(rows)!=1:raise ValueError("identity")
     s=rows[0]
+    details=request.get("detail")
+    extend(cur,[code],details,True)
+    if details:return
     records={}
     for d in PEOPLE:
         records.update(individual(cur,s,d))
@@ -323,6 +450,9 @@ def company(cur):
     staff=select(cur,"""SELECT * FROM profile_v1.display_facts WHERE active AND (%s='' OR unit=%s)
                   AND (%s='' OR dept=%s) AND tags @> %s::text[] ORDER BY emp""",(unit,unit,dept,dept,tags))
     n=len(staff)
+    details=request.get("detail")
+    extend(cur,[v["emp"] for v in staff],details,False)
+    if details:return
     compare(cur,unit,depts if unit else units)
     out.update(units=units,depts=depts,count=n)
     if not n:return
@@ -371,6 +501,7 @@ def ready():
             sleep(delay)
     return connect()
 with use_edition("拟真版"),closing(ready()) as db,db,db.cursor() as cur:
+    cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
     cur.execute("SELECT current_user,current_setting('transaction_read_only'),current_database()")
     if cur.fetchone()!=("hr_core_ro","on","hr_sim_20261219"):raise ValueError("role")
     if request.get("op")=="directory":directory(cur)

@@ -86,12 +86,8 @@ export function useSnapshot(path: number[], enabled = true) {
       }
     }
     load()
-    const timer = setInterval(() => {
-      if (!document.hidden) load()
-    }, 60000)
     return () => {
       active = false
-      clearInterval(timer)
       cancel.abort()
     }
   }, [key, attempt, enabled])
