@@ -1,6 +1,7 @@
 import { validPage } from './directory.ts'
 import { isRosterTask } from './register.ts'
-import { validGeneration } from './generation.ts'
+import { generate, models, validGeneration } from './generation.ts'
+import { media, streamResponse } from './stream.ts'
 import { isPrompt } from './semantic.ts'
 import { requestOK } from './studio.ts'
 import { query } from './bridge.mjs'
@@ -20,6 +21,7 @@ interface Context {
       }): () => Promise<void>
     }
   }
+  get(key: string): unknown
   effect(setup: () => () => Promise<void>, label: string): void
 }
 
@@ -27,7 +29,12 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 }
 
-export function apply(ctx: Context) {
+export function apply(ctx: Context, config?: { scopedChat?: boolean }) {
+  registerProfile(ctx, config?.scopedChat === true, query)
+}
+
+// The host owns both the opt-in and the data reader. Neither comes from a browser request.
+export function registerProfile(ctx: Context, scopedChat: boolean, read: typeof query) {
   ctx.effect(() => {
     const lifetime = new AbortController()
     let pending = 0
@@ -43,9 +50,25 @@ export function apply(ctx: Context) {
           .then(() => JSON.parse(raw))
           .catch(() => null)
         if (!body || typeof body !== 'object' || Array.isArray(body)) return json(null, 400)
-        // The host's model registry and adapters are outside the local file boundary.
-        if (body.op === 'models' && Object.keys(body).length === 1) return json([])
-        if (validGeneration(body) || isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
+        if (body.op === 'models') {
+          if (Object.keys(body).length === 1) return json([])
+          if (Object.keys(body).length !== 2 || body.scope !== 'portrait') return json(null, 400)
+          if (!scopedChat) return json([])
+          try {
+            return json(ctx.get('llm') ? await models(ctx) : [])
+          } catch {
+            return json([], 503)
+          }
+        }
+        if (validGeneration(body)) {
+          if (!scopedChat || body.audience || !request.headers.get('accept')?.includes(media))
+            return json({ error: 'model' }, 403)
+          if (pending >= 3) return json(null, 429)
+          const parent = AbortSignal.any([lifetime.signal, request.signal, AbortSignal.timeout(155000)])
+          pending++
+          return streamResponse((signal, send) => generate(ctx, body, signal, read, send), parent, () => { pending-- })
+        }
+        if (isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
         if (body.op === 'tag') {
           if (!validTagRequest(body)) return json(null, 400)
         } else if (body.op === 'analysis') {

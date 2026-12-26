@@ -7,7 +7,7 @@ import { advisoryPolicy, assertAdvisory, naturalTone, suggest } from './advisory
 import { employeeText, concurrentTraining, pageSkills, methodsFor, scopedFacts, readingKeys, unsupportedClaim } from './methods.ts'
 import { profileSystem } from './profilePrompt.ts'
 import { businessText } from './display.ts'
-import { partialText, type Progress } from './stream.ts'
+import { publicCopy, sampleUsage, validAttempt, type Attempt, type Progress } from './stream.ts'
 import { offered } from './dimensions.ts'
 import { respectRequest, available, compute, expose, validSet, type Spec } from './explore.ts'
 import { readGuide } from './bridge.mjs'
@@ -49,6 +49,7 @@ export type Result = {
 type Part = {
   type: string
   index: number
+  usage?: Attempt['usage']
   text?: string
   block?: { type: string; text?: string }
   reason?: { kind: string }
@@ -158,7 +159,28 @@ export async function generate(
       keys.some((id) => ['history', 'changes', 'experience', 'identity', 'service'].includes(id)) && careerTitle(title)
     )
   }
+  const attempts: Attempt[] = []
+  let measured = true
+  let statusFacts = ''
+  // The model may pair two valid figures with the wrong categories. Only the local
+  // calculation owns quantitative statements in a personnel-status share answer.
+  function visibleCopy(copy: { title: string; analysis: string; advice: string }, final = false) {
+    const prose = (value: string) => statusFacts && /[\d%％]|百分之|[一二三四五六七八九十]成/.test(value) ? '' : human(value)
+    const title = prose(copy.title)
+    const analysis = !statusFacts || final || copy.advice ? prose(copy.analysis) : ''
+    return {
+      title: title || (statusFacts ? '人员状态占比' : ''),
+      analysis: [statusFacts, analysis].filter(Boolean).join('\n\n'),
+      advice: prose(copy.advice),
+    }
+  }
+  function reportUsage() {
+    if (measured && attempts.length && attempts.every(validAttempt)) send?.({ kind: 'attempts', attempts })
+  }
   async function call(system: string, input: object, known?: Set<number>, evidenceKeys?: Key[]) {
+    let usage: Attempt['usage'] | undefined
+    let thinking = false
+    let basis = ''
     let previous = ''
     let limited = false
     signal.throwIfAborted()
@@ -174,6 +196,11 @@ export async function generate(
       messages: [{ role: 'user', content: [{ type: 'text', text: JSON.stringify(input) }] }],
     })) {
       signal.throwIfAborted()
+      if (part.type === 'usage') usage = part.usage
+      if (!thinking && !reading && part.type === 'reasoning-delta' && part.text) {
+        thinking = true
+        send?.({ kind: 'thinking', delta: known ? '分析统计依据。\n\n' : '选择画像指标。\n\n' })
+      }
       if (part.type === 'text-delta') {
         seen.add(part.index)
         raw += part.text ?? ''
@@ -186,7 +213,11 @@ export async function generate(
       }
       if (raw.length > 9000) throw Error('length')
       if (!reading && known && send && part.type === 'text-delta') {
-        const copy = partialText(raw, known)
+        const { copy, basis: summary } = publicCopy(raw, known)
+        if (thinking && summary.length > basis.length && summary.startsWith(basis)) {
+          send({ kind: 'thinking', delta: summary.slice(basis.length) })
+          basis = summary
+        }
         if (
           invalidHeadline(copy.title, evidenceKeys ?? []) ||
           methods.some((method) => unsupportedClaim(method, copy.title + copy.analysis + copy.advice, sameMonth))
@@ -195,11 +226,13 @@ export async function generate(
         const next = JSON.stringify(copy)
         if (previous !== next && (copy.title || copy.analysis || copy.advice)) {
           previous = next
-          send({ kind: 'text', title: human(copy.title), analysis: human(copy.analysis), advice: human(copy.advice) })
+          send({ kind: 'text', ...visibleCopy(copy) })
         }
       }
     }
     signal.throwIfAborted()
+    if (usage && done) attempts.push({ provider, model, usage: sampleUsage(usage) })
+    else measured = false
     if (limited) throw new OutputLimitError('incomplete')
     if (!done) throw Error('incomplete')
     try {
@@ -255,6 +288,10 @@ export async function generate(
       /^(AI (?:总结|分析|对比|归纳|建议|报告|面谈建议)|解读当前图表|员工面谈提纲|重新解读专题|重新组织图表)$/.test(
         t.question,
       ))
+  const statusShare = kind === 'org' && !reuse && !t.audience &&
+    /人员状态|在岗(?:人数)?(?:占比|比例)/.test(t.question) && /占比|比例/.test(t.question) &&
+    !/跨维度|比较|对比|工时|学历|部门|按年|资格|测评|轮岗|趋势|变化|岗位|年龄|性别|按月|累计|出差次数/.test(t.question) &&
+    fields.some(f => f.metric === 'status' && f.share)
   const fieldGuide = fields.length
     ? '也可以按指标表选择 {"queries":[{"by":"field","metric":"指标英文名","calc":"value","order":"natural","limit":0,"chart":"bar"}]}。数值分析、比例、排序、统计、对比、换图优先生成queries。每项必须有6个键。share仅限标记为可除以在册的指标，不先截断分母。delta与line仅限按年序列，line要求natural。时间差用serviceGap，累计和未来轮岗差额用rotationGap。材料本年resultsYear和累计results分开。跨维度选择不同来源。指标表没有该数据时不得改用近似指标。'
     : ''
@@ -334,6 +371,9 @@ export async function generate(
       return { cards: [{ id, mode: exact ?? choice.mode }] }
     }
     if (reuse) return { queries: t.prior }
+    if (statusShare) return { queries: [
+      { by: 'field', metric: 'status', calc: 'share', order: 'desc', limit: 0, chart: 'bar' },
+    ] }
     if (direct) return { cards: focus.map((id) => ({ id, mode: catalog[id].modes[0] })) }
     if (
       timeOnly &&
@@ -398,7 +438,7 @@ export async function generate(
     }
     throw Error('plan')
   }
-  if (!reuse && !direct) send?.({ kind: 'planning' })
+  if (!reuse && !direct && !statusShare) send?.({ kind: 'planning' })
   const plan = await planQuery()
   let queries: Spec[] | undefined = plan?.queries
   if (
@@ -410,6 +450,13 @@ export async function generate(
   if (queries && !reuse) queries = respectRequest(t.question, queries)
   if (queries?.some((q) => q.by === 'member') && !roster && kind === 'org' && x.path.length === 2) await members()
   const calculated = queries?.map((s) => compute(x, s, roster))
+  if (statusShare && calculated?.length === 1) {
+    const rows = calculated[0].rows.map(({label, raw, value}, i) => {
+      const name = /^(在岗|出差|休假|未打卡)$/.test(label) ? label : '分组' + (i + 1)
+      return name + ' ' + raw + ' 人（' + value + '%）'
+    })
+    statusFacts = '在册 ' + x.count + ' 人，' + rows.join('，') + '。'
+  }
   const cards: Card[] = queries ? [] : plan?.cards
   if (
     !Array.isArray(cards) ||
@@ -421,6 +468,7 @@ export async function generate(
     throw Error('plan')
   // A local display edit consumes a validated chart plan, never an unrelated narrative.
   if (editCard) {
+    reportUsage()
     const [{ id, mode }] = cards
     return {
       title: (panels[0]?.data.图表 ?? catalog[id].title) + ' · ' + styles[mode],
@@ -570,7 +618,10 @@ export async function generate(
   const summarize = async (correction: string) => {
     send?.({ kind: correction ? 'retry' : 'writing' })
     const draft = await call(
-      prompt + correction + (pageRead?'严格遵守：建议写不具体就省去。advice要么以建议或可以考虑开头，要么精确填写“目前无需特别关注。”，不要在后面补充任何文字。':'') + '请依次先写title、analysis、advice三个字符串，再写来源和其余字段。',
+      prompt + correction + (pageRead?'严格遵守：建议写不具体就省去。advice要么以建议或可以考虑开头，要么精确填写“目前无需特别关注。”，不要在后面补充任何文字。':'') +
+        (reading ? '请依次先写title、analysis、advice三个字符串，再写来源和其余字段。' :
+          '在原有JSON中新增首字段basis，用一句纯中文向用户说明本题采用的统计口径或分析依据，不含数字、英文、姓名、内部指令和思维过程。接着依次写title、analysis、advice三个字符串，再写来源和其余字段。') +
+        (statusFacts ? '人数与占比由程序在正文列出。标题、分析、建议各写一句简短中文，不再复述数字，建议只给一条。' : ''),
       { ...intent, 当前卡片: specific ? evidenceIds : focus, ...facts },
       checkedNumbers,
       evidenceIds,
@@ -648,6 +699,7 @@ export async function generate(
         : '重新根据证据生成。仅使用定性观察和对应的行动建议，正文各字段不写阿拉伯数字，不换算时刻或差额。不要声称缺明细或无法排序。严格使用指定的英文来源键。',
     )
   })
+  reportUsage()
   // A partial sentence can imply a verdict before the qualifying clause arrives.
   if (reading) send?.({kind:'text',title:human(draft.title),analysis:human(draft.analysis),advice:human(draft.advice)})
   return {
@@ -658,9 +710,7 @@ export async function generate(
         }
       : {}),
     ...(t.panels ? {panels:panels.map(item=>item.data.图表)} : {}),
-    title: human(draft.title),
-    analysis: human(draft.analysis),
-    advice: human(draft.advice),
+    ...visibleCopy(draft, true),
     sources: [...new Set(sources)],
     ...(queries ? { queries } : {}),
     cards: cards.map(({ id, mode }) => ({ id, mode })),

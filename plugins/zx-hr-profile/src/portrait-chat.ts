@@ -1,13 +1,16 @@
 import type { Selection } from './generation'
-import type { Usage } from './stream'
+import type { Attempt, Usage } from './stream'
 
 export type TurnInfo = {
   id: number
   started: number
+  modelTurn?: boolean
+  failed?: boolean
   ended?: number
   reasoning?: string
   interrupted?: boolean
   usage?: Usage
+  attempts?: Attempt[]
   demo?: boolean
 }
 export type Turn = { question: string; lines: string[]; info?: TurnInfo }

@@ -11,7 +11,7 @@ import { verifyWeKnora } from './weknora-desktop.mjs'
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
   (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','dimension-insights'].includes(process.env.HR_LAYOUT))
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
-const { apply } = await import(pathToFileURL(join(dist, 'index.js')).href)
+const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))
 const out = process.env.HR_EVIDENCE
@@ -90,14 +90,16 @@ try {
     define: { 'process.env.NODE_ENV': '"production"' },
   })
   const conversation = process.env.HR_LAYOUT === 'conversation'
-  if (!conversation && process.env.HR_LIVE === '1') {
+  const compare = conversation && process.env.HR_LIVE === '1'
+  if (compare) assert.ok(process.env.HR_CHAT_FIXTURE && out, 'Specify the native fixture and evidence folder')
+  if (process.env.HR_LIVE === '1') {
     try { live = await (await import('./live-model.mjs')).liveHost(process.env.HR_CHECKOUT) }
     catch (error) {
       if (!interactive) throw error
       console.warn('Development model unavailable. Showing cached data only.')
     }
   }
-  apply({
+  const host = {
     get: (k) =>
       k !== 'connection'
         ? live?.get(k)
@@ -112,7 +114,12 @@ try {
     effect: (f) => {
       release = f()
     },
-  })
+  }
+  const trace = []
+  if (compare) {
+    const { syntheticScope } = await import('./conversation-live.mjs')
+    registerProfile(host, true, syntheticScope)
+  } else apply(host)
   app = await electron.launch({ executablePath: process.env.HR_ELECTRON, args: [file], env, timeout: 15000 })
   page = await app.firstWindow()
   page.on('pageerror', (e) => console.error(e.message.slice(0, 220)))
@@ -122,7 +129,7 @@ try {
     await fixture.installChatFixture(page)
   }
   await page.exposeFunction('readProfile', async (body) => {
-    if (conversation && JSON.parse(body).op === 'models') {
+    if (conversation && !compare && JSON.parse(body).op === 'models') {
       const options = ['a','b'].map(model => ({provider:'test', model, group:'模拟目录',
         label:'测试 ' + model.toUpperCase(), primary:false}))
       return {text: JSON.stringify(options), status:200}
@@ -147,7 +154,13 @@ try {
     const c = new AbortController()
     streams.set(id, c)
     try {
-      if (process.env.HR_LAYOUT === 'conversation') {
+      if (compare) {
+        const task = JSON.parse(body)
+        assert.equal(task.model, 'mimo-v2.6-flash')
+        assert.equal(task.tab, 0)
+        assert.equal(task.question, (await import('./conversation-live.mjs')).question)
+      }
+      if (conversation && !compare) {
         const emit = frame => page.evaluate(([id, frame]) => window[id]?.enqueue(new TextEncoder().encode(JSON.stringify(frame) + '\n')), [id, frame])
         const task = JSON.parse(body)
         assert.equal(task.provider, 'test')
@@ -180,6 +193,10 @@ try {
       assert.equal(response.status, 200)
       for await (const data of response.body) {
         if (c.signal.aborted) break
+        if (compare) {
+          const frame = JSON.parse(new TextDecoder().decode(data))
+          trace.push({kind:frame.kind, attempts:frame.attempts, error:frame.error})
+        }
         await page.evaluate(([id, bytes]) => window[id]?.enqueue(Uint8Array.from(bytes)), [id, [...data]])
       }
       if (!c.signal.aborted) await page.evaluate((id) => window[id]?.close(), id)
@@ -239,9 +256,11 @@ try {
   if (process.env.HR_LAYOUT) {
     await page.locator('.vw-welcome-dashboard .donut').waitFor()
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
-    if (out && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
+    if (out && !compare && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (process.env.HR_LAYOUT === 'conversation') {
+  if (compare) {
+    await (await import('./conversation-live.mjs')).checkLive({page, desk, out, trace, live})
+  } else if (conversation) {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})

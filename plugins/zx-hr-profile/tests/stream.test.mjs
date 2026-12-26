@@ -86,7 +86,7 @@ test('WeKnora lookup precedes plan, calculated chart and genuine partial text be
   const task = {
     ...target,
     op: 'generate',
-    question: '按人员状态统计人数占比',
+    question: '统计在册状态分布占比',
     tab: 2,
     focus: ['status'],
     scope: { path: [], tags: [] },

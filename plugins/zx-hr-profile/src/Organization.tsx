@@ -31,7 +31,7 @@ import {
   type Plan,
 } from './studio'
 import { localAlias } from './canvas'
-import { ModelPicker, Generated, useModels } from './ModelPicker'
+import { ModelPicker, Generated, useDirectory } from './ModelPicker'
 import type { Result } from './generation'
 import { currentGrid, mode, modes, insight, sheet, peers, type Data } from './analysis'
 import {
@@ -288,7 +288,8 @@ export function Studio({
     if (el.firstElementChild) resize.observe(el.firstElementChild)
     return () => resize.disconnect()
   }, [rail, board, insightState.active, conversationId])
-  const { selected, choices: directory } = useModels()
+  const chatModels = useDirectory(true)
+  const { selected, choices: directory } = chatModels
   const [generated, renderResult] = useState<Result>()
   const [localTurn, setLocalTurn] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -299,10 +300,14 @@ export function Studio({
   const [liveCharts, setLiveCharts] = useState<Spec[]>([])
   useLayoutEffect(() => {
     if (following.current && chat.current) chat.current.scrollTop = chat.current.scrollHeight
-  }, [liveCopy, turns, busy, q, response, rail])
+  }, [liveCopy, info?.reasoning, turns, busy, q, response, rail])
   function updateStream(event: Progress) {
     if (event.kind === 'thinking') {
       setInfo(current => current && { ...current, reasoning: (current.reasoning ?? '') + event.delta })
+      return
+    }
+    if (event.kind === 'attempts') {
+      setInfo(current => current && { ...current, attempts: event.attempts })
       return
     }
     if (event.kind === 'usage') {
@@ -319,7 +324,7 @@ export function Studio({
     }
     if (event.kind === 'retry') {
       streamCopy(undefined)
-      setInfo(current => current && { id: current.id, started: current.started })
+      setInfo(current => current && { id: current.id, started: current.started, modelTurn: current.modelTurn })
     }
     setStage(
       {
@@ -515,6 +520,7 @@ export function Studio({
     }
     const c = new AbortController()
     cancel.current = c
+    setInfo(current => current && { ...current, modelTurn: true })
     setSeconds(0)
     waiting(true)
     try {
@@ -560,6 +566,7 @@ export function Studio({
           return
         }
         setFailed(true)
+        setInfo(current => current && { ...current, failed: true })
         answer([
           messages[v?.error] ?? (r.status === 429 ? '分析请求较多，请稍后重试' : '生成失败，请检查本地数据文件'),
           '已保留当前画布。',
@@ -606,6 +613,7 @@ export function Studio({
     } catch {
       if (!c.signal.aborted) {
         setFailed(true)
+        setInfo(current => current && { ...current, failed: true })
         answer(['未能连接画像服务', '请检查客户端连接后重试。'])
       }
     } finally {
@@ -1375,7 +1383,7 @@ export function Studio({
               placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab))}
               tools={<div className="hr-chat-tools">
                 <span title={name}>{name}</span>
-                {!dimensionDemo && <ModelPicker reset={clear} />}
+                {!dimensionDemo && <ModelPicker reset={clear} directory={chatModels} />}
               </div>}>
             <div className="hr-transcript">
             <div
@@ -1392,7 +1400,7 @@ export function Studio({
             >
               <div className="hr-messages">
               {priorTurns.map((turn, i) => (
-                <PortraitTurn key={turn.info?.id ?? i} question={turn.question} lines={turn.lines} info={turn.info}>
+                <PortraitTurn historical key={turn.info?.id ?? i} question={turn.question} lines={turn.lines} info={turn.info}>
                 <div className="hw-chat past-turn">
                   <p>{turn.question}</p>
                   <b>

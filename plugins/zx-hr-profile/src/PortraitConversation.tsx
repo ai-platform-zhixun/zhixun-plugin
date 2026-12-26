@@ -14,27 +14,29 @@ type Input = {
   send: () => void
   stop: () => void
 }
-type TurnInput = Omit<TurnInfo, 'id' | 'demo'> & {question: string; text: string; running: boolean}
+type TurnInput = Omit<TurnInfo, 'id' | 'demo' | 'modelTurn'> & {turnId?: number; historical?: boolean; question: string; text: string; running: boolean}
 export type HostConversation = {
   (slot: 'conversation.scoped', input: Input, options: { fallback: ReactNode }): ReactNode
   (slot: 'conversation.chat.scoped-turn', input: TurnInput, options: { fallback: ReactNode }): ReactNode
 }
 export const ConversationHost = createContext<HostConversation | undefined>(undefined)
 
-export function PortraitTurn({ children, question, lines, info, running = false }: {
+export function PortraitTurn({ children, question, lines, info, historical = false, running = false }: {
   children: ReactNode
   question: string
   lines: string[]
   info?: TurnInfo
   running?: boolean
+  historical?: boolean
 }) {
   const host = useContext(ConversationHost)
   if (!host || !info || info.demo) return <>{children}</>
-  const { started, ended, reasoning, interrupted, usage } = info
+  const { started, ended, reasoning, interrupted, usage, attempts } = info
   const content = interrupted ? lines.slice(0, -1) : lines
   const text = content.filter(Boolean).join('\n\n')
   return <>{host('conversation.chat.scoped-turn',
-    { question, text, started, ended, reasoning, interrupted, running, usage }, { fallback: children })}</>
+    { question, text, started, ended, reasoning, interrupted, running, usage, attempts,
+      turnId: info.modelTurn ? info.id : undefined, historical, failed: info.failed }, { fallback: children })}</>
 }
 
 export function PortraitConversation({ children, draft, edit, placeholder, tools, busy, submit, cancel, native = false }: {

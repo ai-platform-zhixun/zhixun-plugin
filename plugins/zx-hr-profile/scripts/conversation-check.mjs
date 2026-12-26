@@ -51,6 +51,7 @@ export async function checkConversation({page, desk, out, app, native}) {
   await ask('分析人员变化')
   await log.getByText('第一段',{exact:true}).waitFor()
   if (native) {
+    await turns.last().locator('[data-process-activity=thinking]').click()
     await turns.last().locator('[data-variant="think"] [role=button]').click()
     await log.locator('[data-markdown-variant=compact]').getByText(/先核对统计范围。再比较/).waitFor()
     await log.locator('[data-chat-running]').waitFor()
@@ -82,7 +83,8 @@ export async function checkConversation({page, desk, out, app, native}) {
   await ask('分析人员变化')
   await log.getByText('第一段',{exact:true}).waitFor()
   await rail.getByLabel('停止生成').click()
-  await log.getByText(native ? '已停止' : '已停止生成',{exact:true}).waitFor()
+  if (native) await turns.last().locator('[data-turn-process]').getByText('已停止',{exact:true}).waitFor()
+  else await log.getByText('已停止生成',{exact:true}).waitFor()
   assert.ok(await turns.last().innerText().then(s=>s.includes('第一段')))
   await rail.getByLabel('新建对话').click()
   assert.equal(await turns.count(),0)
