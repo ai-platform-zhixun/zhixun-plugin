@@ -442,6 +442,8 @@ try {
     const code=await rows.first().locator('small').innerText()
     const loaded=await count()
     await rows.first().click()
+    await desk.locator('.ix-summary').waitFor()
+    await desk.locator('.hw-tabs').getByRole('button',{name:'概览',exact:true}).click()
     await desk.locator('.px-id').waitFor()
     assert.ok((await desk.locator('.px-id').innerText()).includes(code))
     await click('返回花名册')
