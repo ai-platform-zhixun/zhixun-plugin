@@ -6,6 +6,14 @@ export async function checkDemo({ page, desk }) {
     if (request.url().endsWith('api/zx-hr-profile/v1') && request.postDataJSON()?.op === 'generate') generation++
   })
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
+  await desk.locator('.ix-follow').getByRole('button', { name: '工时为什么变化？' }).click({ timeout: 40000 })
+  const panel = desk.locator('.ix-chat:visible')
+  const send = panel.getByLabel('提问', { exact: true })
+  await send.waitFor()
+  assert.doesNotMatch(await panel.innerText(), /本地演示/)
+  const rightGap = await send.evaluate(button =>
+    button.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right)
+  assert.ok(rightGap >= 0 && rightGap <= 24, 'Insights send button right gap: ' + rightGap)
   await desk.locator('nav.hw-tabs:visible').getByText('概览', { exact: true }).click({ timeout: 40000 })
   const rail = desk.locator('.hr-rail:visible')
   const field = rail.getByLabel('输入画像问题')

@@ -809,6 +809,10 @@
   & .ix-chat .ix-prompts button {
     white-space: normal;
   }
+  & .ix-chat [data-composer-card] > div > button:only-child,
+  & .ix-chat .ai-input-footer > button:only-child {
+    margin-inline-start: auto;
+  }
   & .ix-chat .ai-input-footer {
     display: flex;
     align-items: center;
