@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from model import ROOT, duckdb, verify
+from model import ROOT, check_keys, duckdb, verify
 
 # Only these physical simulation tables are read. Names never come from user-supplied SQL.
 TABLES = dict(line.split() for line in """main.snapshot_meta meta
@@ -78,9 +78,9 @@ def attach(db: Connection, source: Path) -> None:
 
 def transfer(db: Connection, checksum: str) -> None:
     schema, edition, version, basis, revision = db.execute("SELECT * FROM raw.main.snapshot_meta").fetchone()
-    batch = "SIM-1.2-SOURCE-" + checksum
+    batch = "SIM-1.3-SOURCE-" + checksum
     db.execute("""
-        INSERT INTO ingest.release SELECT ?, '1.2','P1-source-only-v2','SIM_UNVERIFIED',?,
+        INSERT INTO ingest.release SELECT ?, '1.3','P1-source-only-v3','SIM_UNVERIFIED',?,
             ((?::DATE+1)::TIMESTAMP AT TIME ZONE 'Asia/Shanghai') - INTERVAL 1 MICROSECOND,
             current_timestamp,'Asia/Shanghai','SIMULATION_ONLY',NULL,1
     """, [batch, basis, basis])
@@ -90,19 +90,23 @@ def transfer(db: Connection, checksum: str) -> None:
             INSERT INTO ingest.batch
             SELECT ?,id,?,?,'TEST','FULL',?,NULL,cutoff,current_timestamp,?,?,? FROM ingest.release
         """, [key, edition, name, revision, str(schema), checksum, n])
-        # Keep display artifacts as versioned locators only. Raw row numbers are snapshot-local.
-        body = "NULL" if key in ("display", "registered") else "body"
-        db.execute(f"""
-            INSERT INTO ingest.source_row
-            SELECT '{key}:'||num, '{key}',num,?,'UPSERT',NULL,sha256(body),{body},
-                '{name}#'||num,'SIMULATION_ONLY'
-            FROM (SELECT rowid::VARCHAR AS num,to_json(t) AS body FROM raw.{name} t)
-        """, [revision])
+        db.execute(f"INSERT INTO ingest.row_ref SELECT '{key}',rowid FROM raw.{name} ORDER BY rowid")
         print(f"Read {name}: {n}", flush=True)
-    db.execute("INSERT INTO ingest.lineage SELECT id,'P1-source-only-v2',NULL FROM ingest.source_row")
-    db.execute("INSERT INTO ingest.lineage_input SELECT id,id,id,'MAIN' FROM ingest.source_row")
     for stmt in db.extract_statements((ROOT / "模拟数据迁移.sql").read_text(encoding="utf-8")):
         db.execute(stmt)
+    # The file is immutable and version-bound. Only exceptions and otherwise
+    # unavailable reference facts are retained locally in their original form.
+    for name, key in TABLES.items():
+        if key in ("display", "registered"):
+            continue
+        db.execute(f"""
+            INSERT INTO ingest.source_detail
+            SELECT '{key}',t.rowid,to_json(t) FROM raw.{name} t
+            WHERE '{key}' IN ('totals','quota','skills','certs') OR t.rowid IN (
+                SELECT split_part(row_id,':',2)::BIGINT FROM ingest.quality_issue
+                WHERE batch_id='{key}' AND disposition IN ('HOLD','LINKED','KEEP_BOTH')
+            )
+        """)
     db.execute("CHECKPOINT")
 
 
@@ -112,10 +116,11 @@ def audit(db: Connection, checksum: str) -> None:
         WHERE table_catalog=current_database() GROUP BY ALL
     """).fetchall()
     require(set(inventory) == {("ingest", "BASE TABLE", 8), ("core", "BASE TABLE", 81),
-                               ("mart", "VIEW", 13)}, "Wrong database boundary")
-    require(scalar(db, "SELECT count(*) FROM ingest.release WHERE model='1.2' AND "
-                   f"id='SIM-1.2-SOURCE-{checksum}' AND scope='SIMULATION_ONLY'") == 1, "Snapshot mismatch")
-    counts = dict(db.execute("SELECT batch_id,count(*) FROM ingest.source_row GROUP BY 1").fetchall())
+                               ("mart", "VIEW", 13), ("ingest", "VIEW", 3)}, "Wrong database boundary")
+    require(scalar(db, "SELECT count(*) FROM ingest.release WHERE model='1.3' AND "
+                   f"id='SIM-1.3-SOURCE-{checksum}' AND scope='SIMULATION_ONLY'") == 1, "Snapshot mismatch")
+    check_keys(db)
+    counts = dict(db.execute("SELECT batch_id,count(*) FROM ingest.row_ref GROUP BY 1").fetchall())
     batches = db.execute("SELECT dataset,id,row_count,digest FROM ingest.batch").fetchall()
     require(len(batches) == len(TABLES), "Unexpected number of source batches")
     for name, key, n, sha in batches:
@@ -150,7 +155,7 @@ def audit(db: Connection, checksum: str) -> None:
     count("ingest.quality_issue WHERE rule_code='NO_EMPLOYER' AND disposition='HOLD'", 138)
     count("ingest.quality_issue WHERE disposition='SIM_INFERRED'", 0)
     count("ingest.source_row WHERE batch_id IN ('display','registered') AND payload IS NOT NULL", 0)
-    count("ingest.release WHERE mapping='P1-source-only-v2'", 1)
+    count("ingest.release WHERE mapping='P1-source-only-v3'", 1)
     zero("SELECT 1 FROM core.assignment a JOIN s_history h ON h.rid=a.id "
          "WHERE h.employer IS NULL", "inferred employer")
     same("SELECT a.id,e.person_id,o.name,j.title,a.from_on,a.until_on "
@@ -161,7 +166,7 @@ def audit(db: Connection, checksum: str) -> None:
          "WHERE q.row_id=h.rid AND q.impact='assignment' AND q.disposition='HOLD')", "job evidence")
     count("ingest.quality_issue WHERE rule_code='NO_ASSESSMENT_DATE'", 2627)
     count("ingest.quality_issue WHERE rule_code='CREDENTIAL_STATUS_UNKNOWN'", 1352)
-    count("ingest.source_row WHERE payload IS NULL", 1576)
+    count("ingest.source_detail WHERE batch_id=\'skills\'", 2627)
     count("core.movement", 468)
     count("core.assessment", 18844)
     count("core.contributor", 11659)
@@ -198,14 +203,19 @@ def audit(db: Connection, checksum: str) -> None:
     same("SELECT id FROM core.trip","SELECT rid FROM s_trips","trips")
     for purpose, expected in (("CLOCK", 15670), ("TASK_COPY", 2160), ("EVENT_COPY", 59), ("SAME_FIELDS", 55)):
         count(f"ingest.lineage_input WHERE purpose='{purpose}'", expected)
-    same("SELECT id FROM ingest.source_row","SELECT row_id FROM ingest.lineage_input WHERE purpose='MAIN'",
-         "source lineage")
-    zero("SELECT 1 FROM ingest.source_row WHERE payload IS NOT NULL AND digest<>sha256(payload)", "payload")
-    # Check source revision and content for every physical input row, including locator-only data.
+    count("ingest.lineage_input WHERE purpose='MAIN'", 1393953)
     for name, key in TABLES.items():
-        same(f"SELECT id,digest FROM ingest.source_row WHERE batch_id='{key}'",
-             f"SELECT '{key}:'||t.rowid,sha256(to_json(t)) FROM raw.{name} t", name)
-    zero("SELECT 1 FROM ingest.source_row r CROSS JOIN s_meta m WHERE r.revision<>m.revision", "revision")
+        # Compare integer locators exactly. File-level digest binds all source values.
+        same(f"SELECT row_no FROM ingest.row_ref WHERE batch_id='{key}'",
+             f"SELECT rowid FROM raw.{name}", name)
+        if key in ("display", "registered"):
+            continue
+        same(f"SELECT row_no,payload::VARCHAR FROM ingest.source_detail WHERE batch_id='{key}'",
+             f"""SELECT t.rowid,to_json(t)::VARCHAR FROM raw.{name} t
+             WHERE '{key}' IN ('totals','quota','skills','certs') OR t.rowid IN (
+                 SELECT split_part(row_id,':',2)::BIGINT FROM ingest.quality_issue
+                 WHERE batch_id='{key}' AND disposition IN ('HOLD','LINKED','KEEP_BOTH'))""", name+" detail")
+    zero("SELECT 1 FROM ingest.batch r CROSS JOIN s_meta m WHERE r.watermark<>m.revision", "revision")
     tables = [r[0] for r in db.execute(
         "SELECT table_name FROM information_schema.tables WHERE table_catalog=current_database() "
         "AND table_schema='core' ORDER BY 1").fetchall()]

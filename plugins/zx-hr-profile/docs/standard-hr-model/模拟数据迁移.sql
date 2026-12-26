@@ -7,7 +7,7 @@ CREATE TEMP MACRO job_key(x) AS 'J:' || sha256(x);
 CREATE TEMP MACRO skill_key(x) AS 'S:' || sha256(x);
 CREATE TEMP MACRO basis_day() AS (SELECT basis FROM ingest.release);
 
--- 暂存发布前的例外清单，原值始终可以按 rid 找回。
+-- 暂存发布前的例外清单，按来源文件摘要和 rid 回查原值。
 CREATE TEMP TABLE flags(rid VARCHAR, code VARCHAR, impact VARCHAR, action VARCHAR);
 CREATE TEMP TABLE links(owner_row VARCHAR, extra_row VARCHAR, purpose VARCHAR);
 
@@ -134,7 +134,7 @@ INSERT INTO flags SELECT rid,'DOC_WITHOUT_PERSON','evidence','HOLD' FROM s_docs 
 
 -- 没有团队级任务号，每条人员分配保留独立编号。缺少负责人，不推定任务归属。
 INSERT INTO core.project SELECT 'PJT:'||project_id,project_id,min(rid) FROM s_projects GROUP BY project_id;
-INSERT INTO core.project_effort SELECT rid,pid(emp),'PJT:'||project_id,NULL,NULL,month,role,hours,rid,rid FROM s_projects;
+INSERT INTO core.project_effort SELECT rid,pid(emp),'PJT:'||project_id,NULL,NULL,month,role,hours,rid,rid FROM s_projects ORDER BY pid(emp),month,project_id;
 INSERT INTO core.task SELECT rid,rid,NULL,NULL,rid FROM s_tasks;
 INSERT INTO core.task_role SELECT rid,rid,pid(emp),NULL,coalesce(responsibility_role,'UNSPECIFIED'),
     assigned_date::DATE,actual_end_date::DATE+1,rid FROM s_tasks;
@@ -152,12 +152,13 @@ SELECT d.rid,pid(d.emp),NULL,d.d,
        (d.d+c.day_in::TIME) AT TIME ZONE 'Asia/Shanghai',
        (d.d+c.day_out::TIME) AT TIME ZONE 'Asia/Shanghai',
        c.hours,'SIM:'||d.activity,NULL,d.rid
-FROM s_daily d LEFT JOIN s_clocks c ON d.emp=c.emp AND d.d=c.work_day;
+FROM s_daily d LEFT JOIN s_clocks c ON d.emp=c.emp AND d.d=c.work_day
+ORDER BY pid(d.emp),d.d;
 INSERT INTO links SELECT d.rid,c.rid,'CLOCK' FROM s_daily d JOIN s_clocks c ON d.emp=c.emp AND d.d=c.work_day;
 INSERT INTO core.trip SELECT rid,pid(emp),rid,'1',b::TIMESTAMP AT TIME ZONE 'Asia/Shanghai',
        (e+1)::TIMESTAMP AT TIME ZONE 'Asia/Shanghai','RECORDED',NULL,purpose,rid FROM s_trips;
 INSERT INTO core.work_month SELECT rid,pid(emp),month,'SIM_MONTH',workdays,hours,NULL,
-       project_hours,study_hours,trip_hours,NULL,month<date_trunc('month',basis_day()),rid FROM s_months;
+       project_hours,study_hours,trip_hours,NULL,month<date_trunc('month',basis_day()),rid FROM s_months ORDER BY pid(emp),month;
 INSERT INTO flags SELECT rid,'NONPOSITIVE_WORKDAYS','work_month','NO_DAILY_AVERAGE' FROM s_months WHERE workdays<=0;
 INSERT INTO flags SELECT rid,'NO_VERIFIED_USAGE','leave_balance','QUOTA_ONLY' FROM s_quota;
 
@@ -171,8 +172,6 @@ FROM s_uses u JOIN s_training t USING(emp,on_day,skill) WHERE u.practice_day IS 
 INSERT INTO links SELECT u.rid,t.rid,'TRAINING' FROM s_uses u JOIN s_training t USING(emp,on_day,skill);
 INSERT INTO flags SELECT rid,'NO_PRACTICE_DAY','practice','UNCONFIRMED' FROM s_uses WHERE practice_day IS NULL;
 
-INSERT INTO ingest.lineage_input
-SELECT 'extra:'||owner_row||':'||extra_row||':'||purpose,owner_row,extra_row,purpose FROM links;
+INSERT INTO ingest.input_link SELECT owner_row,extra_row,purpose FROM links;
 INSERT INTO ingest.quality_issue
-SELECT f.rid||':'||f.code,r.batch_id,f.rid,f.code,'WARN',f.impact,f.action,NULL
-FROM flags f JOIN ingest.source_row r ON r.id=f.rid;
+SELECT rid||':'||code,split_part(rid,':',1),rid,code,'WARN',impact,action,NULL FROM flags;

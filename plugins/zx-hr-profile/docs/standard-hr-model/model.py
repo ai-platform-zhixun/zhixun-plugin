@@ -22,6 +22,7 @@ def check_structure(db: duckdb.DuckDBPyConnection) -> None:
     ).fetchall()
     expected = {
         ("ingest", "BASE TABLE", 8),
+        ("ingest", "VIEW", 3),
         ("core", "BASE TABLE", 81),
         ("mart", "VIEW", 13),
     }
@@ -35,9 +36,10 @@ def check_structure(db: duckdb.DuckDBPyConnection) -> None:
         raise ValueError(f"Unexpected schema inventory: {inventory}")
     columns = db.execute(
         "SELECT count(*), count(column_comment) FROM information_schema.columns "
-        "WHERE table_schema IN ('ingest', 'core')"
+        "WHERE table_schema IN ('ingest', 'core') "
+        "AND table_name NOT IN ('source_row','lineage','lineage_input')"
     ).fetchone()
-    if columns != (739, 739):
+    if columns != (730, 730):
         raise ValueError(f"Unexpected column count or missing comments: {columns}")
     for schema, table in db.execute(
         "SELECT table_schema, table_name FROM information_schema.tables "
@@ -52,6 +54,13 @@ def duckdb_identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def check_keys(db: duckdb.DuckDBPyConnection) -> None:
+    sql = (ROOT / "发布约束核验.sql").read_text(encoding="utf-8-sig")
+    failed = db.execute(sql).fetchall()
+    if failed:
+        raise ValueError(f"Deferred constraints failed: {failed}")
+
+
 def verify(ddl: str) -> None:
     tests = (ROOT / "合成场景核验.sql").read_text(encoding="utf-8-sig")
     with duckdb.connect(":memory:", config=CONFIG) as db:
@@ -59,6 +68,8 @@ def verify(ddl: str) -> None:
         check_structure(db)
         passed = 0
         for statement in db.extract_statements(tests):
+            if statement.query.strip().upper().startswith("ROLLBACK"):
+                check_keys(db)
             result = db.execute(statement)
             if statement.type == duckdb.StatementType.SELECT:
                 if result.fetchall() != [("通过",)]:
@@ -67,7 +78,7 @@ def verify(ddl: str) -> None:
         if passed != 20:
             raise ValueError(f"Expected 20 checks, got {passed}")
         check_structure(db)
-    print("OK: 89 tables, 739 columns, 13 views, 20 checks passed; all tables empty.")
+    print("OK: 89 tables, 730 columns, 16 views, 20 checks passed; all tables empty.")
 
 
 def create_empty(ddl: str, target: Path) -> None:
