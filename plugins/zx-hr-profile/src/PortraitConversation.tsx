@@ -14,7 +14,7 @@ type Input = {
   send: () => void
   stop: () => void
 }
-type TurnInput = Omit<TurnInfo, 'id' | 'demo' | 'modelTurn'> & {turnId?: number; historical?: boolean; question: string; text: string; running: boolean}
+type TurnInput = Omit<TurnInfo, 'id' | 'modelTurn'> & {turnId?: number; historical?: boolean; question: string; text: string; running: boolean}
 export type HostConversation = {
   (slot: 'conversation.scoped', input: Input, options: { fallback: ReactNode }): ReactNode
   (slot: 'conversation.chat.scoped-turn', input: TurnInput, options: { fallback: ReactNode }): ReactNode
@@ -30,7 +30,7 @@ export function PortraitTurn({ children, question, lines, info, historical = fal
   historical?: boolean
 }) {
   const host = useContext(ConversationHost)
-  if (!host || !info || info.demo) return <>{children}</>
+  if (!host || !info) return <>{children}</>
   const { started, ended, reasoning, interrupted, usage, attempts } = info
   const content = interrupted ? lines.slice(0, -1) : lines
   const text = content.filter(Boolean).join('\n\n')

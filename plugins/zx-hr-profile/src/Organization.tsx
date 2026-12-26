@@ -55,6 +55,7 @@ import { Tile } from './Tile'
 import { snapshotAnswer } from './snapshot-answer'
 import { Layered,type RegionExtras } from './Layered'
 import { dimensionAnswer, dimensionQuestions, hasDimensionDemo } from './dimension-insights'
+import { playDemo } from './demo-playback'
 import { generationDelay } from './insight-generation'
 import { Loading } from './Loading'
 import { useSnapshots,type Scope } from './Scope'
@@ -120,7 +121,7 @@ export function Studio({
   const [info, setInfo] = useState<TurnInfo>()
   function say(question: string) {
     setQuestion(question)
-    setInfo(question ? { id: ++sequence.current, started: Date.now(), demo: dimensionDemo } : undefined)
+    setInfo(question ? { id: ++sequence.current, started: Date.now() } : undefined)
   }
   function answer(lines?: string[], interrupted = false) {
     setResponse(lines)
@@ -512,10 +513,8 @@ export function Studio({
     )
       main.current?.scrollTo(0, 0)
     if (!selected) {
-      answer([
-        directory?.length ? '请在输入框下方选择模型' : '当前仅支持本地统计和规则解读',
-        '当前可查看本地统计。',
-      ])
+      if (!directory?.length) return playLocal(['当前问题暂无预设解读，请选择下方问题。'])
+      answer(['请在输入框下方选择模型'])
       return
     }
     const c = new AbortController()
@@ -632,15 +631,23 @@ export function Studio({
     setLocalTurn(true)
     say(question)
     answer(undefined)
-    waiting(true)
+    playLocal(dimensionAnswer(x, tab, question))
+  }
+  function playLocal(lines: string[]) {
     const task = new AbortController()
     cancel.current = task
-    const timer = window.setTimeout(() => {
-      cancel.current = undefined
-      answer(dimensionAnswer(x, tab, question))
-      waiting(false)
-    }, generationDelay.question)
-    task.signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
+    setLocalTurn(true)
+    setInfo(turn => turn && { ...turn, modelTurn: true,
+      reasoning: '本地演示 · 依据当前画像的统计快照与预设规则，数据日期为 ' + x.date + '。' })
+    waiting(true)
+    const cancelPlayback = playDemo(lines.join('\n\n'), generationDelay.question,
+      title => streamCopy({ title, analysis: '', advice: '' }), () => {
+        cancel.current = undefined
+        streamCopy(undefined)
+        answer(lines)
+        waiting(false)
+      })
+    task.signal.addEventListener('abort', cancelPlayback, { once: true })
   }
   function stop() {
     setStage('正在读取本地数据')
@@ -689,7 +696,11 @@ export function Studio({
     setLocalTurn(false)
     focus(id)
     say(question)
-    answer(lines)
+    if (!directory?.length) {
+      cancel.current?.abort()
+      answer(undefined)
+      playLocal(lines)
+    } else answer(lines)
     show(true)
     requestAnimationFrame(() => {
       following.current = true
@@ -923,8 +934,19 @@ export function Studio({
       setFailed(false)
       setLocalTurn(true)
       say(value.trim())
-      answer(localReply)
+      if (directory?.length) answer(localReply)
+      else {
+        answer(undefined)
+        playLocal(localReply)
+      }
       return
+    }
+    if (!directory?.length && !emp && /人员状态|在岗人数|在岗占比|在岗率/.test(text)) {
+      clear()
+      const count = x.status.在岗 ?? 0
+      const rate = x.count ? '，在岗率 ' + (count * 100 / x.count).toFixed(1) + '%' : ''
+      return feedback(value.trim(), ['当前组织在册 ' + x.count + ' 人，在岗 ' + count + ' 人' + rate + '。',
+        ...Object.entries(x.status).filter(([status]) => status !== '在岗').map(([status, n]) => status + ' ' + n + ' 人')])
     }
     const cachedAnswer = snapshotAnswer(x,text)
     if (cachedAnswer) {
@@ -1374,7 +1396,7 @@ export function Studio({
                 </button>
               </div>
             </div>
-            <PortraitConversation key={conversationId} native={!dimensionDemo} draft={draft} edit={edit} busy={busy} submit={() => void ask()}
+            <PortraitConversation key={conversationId} native draft={draft} edit={edit} busy={busy} submit={() => void ask()}
               cancel={() => {
                 stop()
                 const partial = liveCopy ? [liveCopy.title, liveCopy.analysis, liveCopy.advice].filter(Boolean) : []
@@ -1383,7 +1405,7 @@ export function Studio({
               placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab))}
               tools={<div className="hr-chat-tools">
                 <span title={name}>{name}</span>
-                {!dimensionDemo && <ModelPicker reset={clear} directory={chatModels} />}
+                {dimensionDemo ? <span className="px-model">本地演示</span> : <ModelPicker reset={clear} directory={chatModels} />}
               </div>}>
             <div className="hr-transcript">
             <div

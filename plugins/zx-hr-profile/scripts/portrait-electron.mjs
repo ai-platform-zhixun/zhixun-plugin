@@ -124,7 +124,8 @@ try {
   page = await app.firstWindow()
   page.on('pageerror', (e) => console.error(e.message.slice(0, 220)))
   await page.waitForLoadState()
-  if (conversation && process.env.HR_CHAT_FIXTURE) {
+  const demo = process.env.HR_LAYOUT === 'conversation-demo'
+  if ((conversation || demo) && process.env.HR_CHAT_FIXTURE) {
     const fixture = await import(pathToFileURL(process.env.HR_CHAT_FIXTURE).href)
     await fixture.installChatFixture(page)
   }
@@ -260,6 +261,8 @@ try {
   }
   if (compare) {
     await (await import('./conversation-live.mjs')).checkLive({page, desk, out, trace, live})
+  } else if (demo) {
+    await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (conversation) {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
   } else if(process.env.HR_LAYOUT === 'insight'){
@@ -301,7 +304,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'engine') {
     await (await import('./engine-check.mjs')).checkEngine({ page, app, desk, out })

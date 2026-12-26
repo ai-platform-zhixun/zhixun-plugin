@@ -5,7 +5,9 @@ import { I } from './Charts'
 import { Loading } from './Loading'
 import { InsightNumbers } from './InsightText'
 import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
-import { PortraitConversation } from './PortraitConversation'
+import { playDemo } from './demo-playback'
+import type { TurnInfo } from './portrait-chat'
+import { PortraitConversation, PortraitTurn } from './PortraitConversation'
 import { canComplete, insightQuestions, insightReport, insightTopics, type Indicator } from './insight-page'
 import { crossDimensionInsight } from './cross-dimension-insight'
 import { tabs } from './studio'
@@ -26,8 +28,8 @@ type Props = {
   enter: (path: number[]) => void
 }
 type View = { topic: string; question?: string }
-type Job = { id: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean }
-type Turn = { view: View; question: string; reply: string; stopped?: boolean }
+type Job = { id: number; started: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean }
+type Turn = { view: View; question: string; reply: string; info: TurnInfo; stopped?: boolean }
 
 function chartTopic(item: Indicator, person: boolean) {
   if (/工时|饱和|投入/.test(item.title)) return '工作投入'
@@ -336,7 +338,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const initialTopic = topics.includes(insight.topic) ? insight.topic : '全景'
   const [current, present] = useState<{ view: View; generation: number }>()
   const [pending, schedule] = useState<Job | undefined>(() => ({
-    id: 1,
+    id: 1, started: Date.now(),
     target: { topic: initialTopic },
     reason: 'entry',
     discuss: false,
@@ -348,7 +350,12 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const [stack, history] = useState<View[]>([])
   const [expanded, expand] = useState(false)
   const id = useRef(1)
-  const timer = useRef<number>()
+  const timer = useRef<() => void>()
+  const [partial, showPartial] = useState('')
+  function demoInfo(job: Job): TurnInfo {
+    return { id: job.id, started: job.started, modelTurn: true,
+      reasoning: '本地演示 · 按当前画像的“' + job.target.topic + '”预设和统计数据整理。' }
+  }
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const topic = current?.view.topic ?? initialTopic
@@ -376,9 +383,16 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
 
   useEffect(() => {
     if (!pending) return
-    timer.current = window.setTimeout(() => {
+    const { target, previous, reason, discuss } = pending
+    let reply = ''
+    if (discuss && target.question) {
+      const result = insightReport(x, target.topic, full)
+      const figure = generateInsightPlot(x, name, target.topic, full, target.question)
+      reply = figure?.note || [result.lines[0], result.lines[1], result.watch[0]?.text]
+        .filter((line, index, list) => !!line && list.indexOf(line) === index).join('\n') || result.notice
+    }
+    timer.current = playDemo(reply, generationDelay[reason], showPartial, () => {
       if (id.current !== pending.id) return
-      const { target, previous, reason, discuss } = pending
       if (
         previous &&
         reason !== 'entry' &&
@@ -388,33 +402,27 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
         history((list) => [...list.slice(-19), previous])
       }
       if (discuss && target.question) {
-        const result = insightReport(x, target.topic, full)
-        const figure = generateInsightPlot(x, name, target.topic, full, target.question)
-        const answer =
-          figure?.note ??
-          [result.lines[0], result.lines[1], result.watch[0]?.text]
-            .filter((line, index, list) => !!line && list.indexOf(line) === index)
-            .join('\n')
         save((list) => [
           ...list.slice(-19),
-          { view: target, question: target.question!, reply: answer || result.notice },
+          { view: target, question: target.question!, reply, info: { ...demoInfo(pending), ended: Date.now() } },
         ])
       }
       present({ view: target, generation: pending.id })
       setTopic(target.topic)
       schedule(undefined)
-    }, generationDelay[pending.reason])
-    return () => window.clearTimeout(timer.current)
+    })
+    return () => timer.current?.()
   }, [pending, x, full, name, setTopic])
 
   useEffect(() => {
     const el = log.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [pending, past, panel])
+  }, [pending, past, panel, partial])
 
   function run(target: View, reason: GenerationReason, discuss = false) {
     if (pending) return
-    schedule({ id: ++id.current, target, previous: current?.view, reason, discuss })
+    showPartial('')
+    schedule({ id: ++id.current, started: Date.now(), target, previous: current?.view, reason, discuss })
     if (discuss) {
       edit('')
       toggle(true)
@@ -425,17 +433,17 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
 
   function stop() {
     if (!pending || pending.reason === 'entry') return
-    window.clearTimeout(timer.current)
+    timer.current?.()
     ++id.current
     if (pending.discuss && pending.target.question) {
       const target = pending.target
-      save((list) => [...list.slice(-19), { view: target, question: target.question!, reply: '', stopped: true }])
+      save((list) => [...list.slice(-19), { view: target, question: target.question!, reply: partial, stopped: true, info: { ...demoInfo(pending), ended: Date.now(), interrupted: true } }])
     }
     schedule(undefined)
   }
 
   function restore(view: View) {
-    window.clearTimeout(timer.current)
+    timer.current?.()
     schedule(undefined)
     present({ view, generation: ++id.current })
     setTopic(view.topic)
@@ -474,6 +482,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
         ...list.slice(-19),
         {
           question,
+          info: { id: ++id.current, started: Date.now(), ended: Date.now() },
           reply: '暂不支持这个问题。可以选下面的问题生成洞察。',
           view: { topic },
         },
@@ -517,23 +526,27 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
           <small>
             {name} · {x.date}
           </small>
-          <PortraitConversation
+          <PortraitConversation native
             draft={draft}
             edit={edit}
             placeholder="输入当前画像的问题"
             busy={!!pending}
             submit={() => ask(draft)}
             cancel={stop}
-            tools={<span>洞察画布</span>}
+            tools={<span>本地演示</span>}
           >
             <div className="hr-transcript">
               <div className="hr-chat" ref={log} role="log">
                 <div className="hr-messages">
                   {past.map((v, j) => (
-                    <div key={j} className="hw-chat">
+                    <div key={v.info.id}>
+                      <PortraitTurn historical question={v.question} info={v.info} lines={v.stopped ? [v.reply, '已停止'] : [v.reply]}>
+                        <div className="hw-chat">
                       <p>{v.question}</p>
                       <b>智询</b>
                       {v.reply && <p>{v.reply}</p>}
+                        </div>
+                      </PortraitTurn>
                       {v.stopped && (
                         <small>
                           已停止{' '}
@@ -545,10 +558,12 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                     </div>
                   ))}
                   {pending?.discuss && pending.target.question && (
+                    <PortraitTurn question={pending.target.question} info={demoInfo(pending)} running lines={[partial]}>
                     <div className="hw-chat">
                       <p>{pending.target.question}</p>
-                      <Loading inline announce={false} />
+                      {partial || <Loading inline announce={false} />}
                     </div>
+                    </PortraitTurn>
                   )}
                   {prompts}
                 </div>

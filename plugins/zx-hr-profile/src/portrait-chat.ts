@@ -11,7 +11,6 @@ export type TurnInfo = {
   interrupted?: boolean
   usage?: Usage
   attempts?: Attempt[]
-  demo?: boolean
 }
 export type Turn = { question: string; lines: string[]; info?: TurnInfo }
 

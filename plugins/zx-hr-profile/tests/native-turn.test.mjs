@@ -54,7 +54,7 @@ test('a multi-step question keeps planning and writing usage in one turn',async(
   assert.equal(events.at(-1).attempts.length,2)
 })
 
-test('model access requires explicit host opt-in and never falls back to a different object', async () => {
+test('public plugin ignores model flags and only the isolated fixture can stream', async () => {
   const { registerProfile, apply } = await import('../dist/index.js')
   let api, stop, reads=0
   const host = {
@@ -73,7 +73,8 @@ test('model access requires explicit host opt-in and never falls back to a diffe
   assert.equal((await post(task)).status,403)
   await stop()
   apply(host,{scopedChat:true})
-  assert.equal((await (await post(catalog)).json())[0].model,'test')
+  assert.deepEqual(await (await post(catalog)).json(),[])
+  assert.equal((await post(task)).status,403)
   await stop()
   registerProfile(host,true,async()=>{ reads++;return sample })
   assert.deepEqual(await (await post({op:'models'})).json(),[])

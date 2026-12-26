@@ -29,11 +29,11 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 }
 
-export function apply(ctx: Context, config?: { scopedChat?: boolean }) {
-  registerProfile(ctx, config?.scopedChat === true, query)
+export function apply(ctx: Context) {
+  registerProfile(ctx, false, query)
 }
 
-// The host owns both the opt-in and the data reader. Neither comes from a browser request.
+// Only the isolated test harness supplies a model and synthetic data reader.
 export function registerProfile(ctx: Context, scopedChat: boolean, read: typeof query) {
   ctx.effect(() => {
     const lifetime = new AbortController()
