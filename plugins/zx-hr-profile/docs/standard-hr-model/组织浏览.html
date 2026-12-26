@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>集团组织名录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f9;color:#1d3149;font:15px/1.55 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1100px,95%);margin:28px auto}header,.bar,nav,section,.group{display:flex;align-items:center}
+header,.bar{justify-content:space-between}h1{margin:0;font-size:25px}time,footer,p,small{color:#51677d;font-size:14px}
+section{background:#123760;color:white;border-radius:12px;margin:18px 0;padding:20px 3%;gap:7%}
+section span{color:#daebff}strong{color:white;display:block;font-size:31px;line-height:1.42}section p{margin:0 0 0 auto;color:#e5f0fd}
+article{background:white;border-radius:12px;border:1px solid #d8e2ee;overflow:hidden}
+.bar{padding:16px 20px;gap:10px;flex-wrap:wrap}nav{gap:4px;background:#eef3f9;padding:4px;border-radius:8px}
+button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer}nav button{padding:6px 16px;border-radius:6px}
+nav button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #1b385025;color:#135caa;font-weight:600}
+.group{gap:14px}input{padding:8px 12px;border-radius:6px;border:1px solid #c4d0df;width:290px}#all{color:#125ea6}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 12% 13% 13% 12%;align-items:center;text-align:right;gap:8px;padding:12px 24px;width:100%}
+.row>:first-child{text-align:left}.head{background:#e8eff8;color:#385574;font-size:14px}
+.row:not(.head){border-top:1px solid #e5ebf2;min-height:54px}.item{text-align:left;display:flex;align-items:center;gap:9px;padding-left:calc(var(--level,0)*24px)}
+.item i{font-style:normal;color:#2567a6;width:12px;flex:none;text-align:center}small{display:block;font-weight:400;font-size:13px}
+button.row:hover,.open{background:#f0f6ff}.unit{font-weight:600}.tag{text-align:center;font-size:14px;color:#52687f;font-weight:400}.branch{background:#f8fafc}
+.pending{color:#955100}footer{margin:14px 2px}footer p{margin:4px 0}.empty{padding:28px;text-align:center}
+@media(max-width:800px){section{gap:12px;flex-wrap:wrap;justify-content:space-between}section p{margin:0;width:100%}
+main{margin:14px auto}body,time,footer p,.head,.tag,small{font-size:13px}.bar{padding:12px}.row{padding:10px 8px;gap:3px;grid-template-columns:minmax(0,1fr) 14% 14% 14% 12%}
+.item{padding-left:calc(var(--level,0)*7px);gap:3px}.item i{width:8px}.group{width:100%;gap:6px}input{width:auto;flex:1;min-width:0}
+h1{font-size:19px}strong{font-size:24px}nav button{padding:6px 10px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>集团组织名录</h1><time>统计日　2026-12-19</time></header>
+<section><span>集团在册<strong id="total"></strong></span><span>单位<strong id="units"></strong></span>
+<span>已定位部门<strong id="assigned"></strong></span><span>部门待核<strong id="pending"></strong></span>
+<p id="note"></p></section>
+<article>
+<div class="bar"><nav aria-label="查看范围"><button id="flat">单位对比</button><button id="tree">行政层级</button></nav>
+<div class="group"><input id="query" type="search" placeholder="搜索简称、原名或组织路径" aria-label="搜索组织"><button id="all">全部展开</button></div></div>
+<div class="row head"><b>组织名称</b><span style="text-align:center">类别</span><span>自身人数</span><span>含下级人数</span><span>本级待核</span></div>
+<div id="rows" aria-live="polite"></div>
+</article>
+<footer><p>单位自身人数含本单位各部门及部门待核人员。部门自身人数只计直接归入该部门的人。上下级合计不可重复相加。</p>
+<p>名录仅展示有在册人员的组织。展开单位可查部门及管理层，鼠标悬停可查来源原名。主档尚未核验，名称仅供演示。</p></footer>
+</main>
+<script>
+'use strict';
+const data=/*ROWS*/[];
+const get=id=>document.getElementById(id);
+const root=data.find(r=>r.category==='集团'), units=data.filter(r=>r.category==='单位');
+const pending=units.reduce((n,r)=>n+r.own_pending,0), number=n=>n.toLocaleString('zh-CN');
+get('total').textContent=number(root.inclusive_count);
+get('units').textContent=units.length;
+get('assigned').textContent=number(root.inclusive_count-pending);
+get('pending').textContent=pending;
+const group=r=>r.display_path.split(' / ').slice(0,-1).join(' / ');
+const openRows=new Set();
+let tree=false;
+function children(parent){
+  if(!tree && parent===root) return units;
+  return data.filter(r=>group(r)===parent.display_path && (tree || r.category!=='单位'))
+      .sort((a,b)=>a.seq-b.seq || b.inclusive_count-a.inclusive_count);
+}
+function el(tag,text,cls){
+  const node=document.createElement(tag);
+  if(text!=null)node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
+}
+function render(){
+  const search=get('query').value.trim().toLowerCase(),target=get('rows');
+  target.textContent='';
+  get('flat').setAttribute('aria-pressed',String(!tree));
+  get('tree').setAttribute('aria-pressed',String(tree));
+  get('note').textContent=tree?'按行政隶属关系展开，下属公司列在上级单位内。':'七家单位按自身人数对比，集团合计每人只计一次。';
+  const groups=data.filter(r=>r!==root && children(r).length);
+  get('all').textContent=search?'清空搜索':groups.every(r=>openRows.has(r))?'全部收起':'全部展开';
+  function draw(r,level){
+    const sub=children(r), canOpen=!search && sub.length>0, expanded=canOpen && openRows.has(r);
+    const row=el(canOpen?'button':'div',null,'row'+(r.category==='单位'?' unit':level?' branch':'')+(expanded?' open':''));
+    const name=el('span',null,'item'), label=el('span',r.display_name);
+    name.style.setProperty('--level',level);
+    row.title=r.display_path+'　来源原名 '+r.source_name;
+    if(search)label.append(el('small',group(r)+(r.source_name!==r.display_name?'　原名 '+r.source_name:'')));
+    else if(r.category==='单位' && r.source_name!==r.display_name)label.append(el('small',r.source_name));
+    name.append(el('i',canOpen?(expanded?'−':'+'):level?'·':''),label);
+    row.append(name,el('span',r.category,'tag'),el('span',number(r.own_count)),el('span',number(r.inclusive_count)),
+      el('span',r.category==='单位'?r.own_pending:'—',r.own_pending?'pending':''));
+    if(canOpen){
+      row.setAttribute('aria-expanded',String(expanded));
+      row.onclick=()=>{
+        const top=row.getBoundingClientRect().top;
+        expanded?openRows.delete(r):openRows.add(r);
+        render();
+        const next=Array.from(target.children).find(x=>x.title===row.title);
+        next.focus({preventScroll:true});
+        window.scrollBy(0,next.getBoundingClientRect().top-top);
+      };
+    }
+    target.append(row);
+    if(expanded)sub.forEach(child=>draw(child,level+1));
+  }
+  if(search){
+    const hits=data.filter(r=>r!==root && [r.source_name,r.display_name].some(s=>s.toLowerCase().includes(search)));
+    const matches=hits.length?hits:data.filter(r=>r!==root && r.display_path.toLowerCase().includes(search));
+    matches.forEach(r=>draw(r,0));
+    if(!matches.length)target.append(el('div','未找到匹配组织，请尝试单位简称或部门原名。','empty'));
+  }else children(root).forEach(r=>draw(r,0));
+}
+function switchMode(value){
+  tree=value;
+  get('query').value='';
+  openRows.clear();
+  if(tree)units.filter(r=>children(r).some(c=>c.category==='单位')).forEach(r=>openRows.add(r));
+  render();
+}
+get('all').onclick=()=>{
+  if(get('query').value.trim())get('query').value='';
+  else if(get('all').textContent==='全部收起')openRows.clear();
+  else data.forEach(r=>openRows.add(r));
+  render();
+};
+get('flat').onclick=()=>switchMode(false);
+get('tree').onclick=()=>switchMode(true);
+get('query').oninput=render;
+render();
+</script>
+</body>
+</html>
