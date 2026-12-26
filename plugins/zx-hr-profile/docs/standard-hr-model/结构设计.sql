@@ -1,4 +1,4 @@
--- 标准人力 DuckDB 结构设计 V1.0。仅在全新空环境执行，遇已有同名结构即失败。
+-- 标准人力 DuckDB 结构设计 V1.1。仅在全新空环境执行，遇已有同名结构即失败。
 BEGIN TRANSACTION;
 CREATE SCHEMA ingest;
 CREATE SCHEMA core;
@@ -311,7 +311,6 @@ CREATE TABLE core.job_version (
     "title" VARCHAR NOT NULL,
     "family" VARCHAR NOT NULL,
     "track" VARCHAR NOT NULL,
-    "sector" VARCHAR NOT NULL,
     "from_on" DATE NOT NULL,
     "until_on" DATE,
     "lineage_id" VARCHAR NOT NULL,
@@ -324,7 +323,6 @@ COMMENT ON COLUMN core.job_version."job_id" IS '岗位类别';
 COMMENT ON COLUMN core.job_version."title" IS '岗位名称';
 COMMENT ON COLUMN core.job_version."family" IS '岗位族';
 COMMENT ON COLUMN core.job_version."track" IS '职级序列';
-COMMENT ON COLUMN core.job_version."sector" IS '业务条线';
 COMMENT ON COLUMN core.job_version."from_on" IS '起日';
 COMMENT ON COLUMN core.job_version."until_on" IS '止界';
 COMMENT ON COLUMN core.job_version."lineage_id" IS '转换证据组';
@@ -337,6 +335,7 @@ CREATE TABLE core.post (
     "from_on" DATE NOT NULL,
     "until_on" DATE,
     "lineage_id" VARCHAR NOT NULL,
+    UNIQUE (id, org_id, job_id),
     UNIQUE ("post_code"),
     CHECK (from_on < until_on)
 );
@@ -349,22 +348,74 @@ COMMENT ON COLUMN core.post."from_on" IS '起日';
 COMMENT ON COLUMN core.post."until_on" IS '止界';
 COMMENT ON COLUMN core.post."lineage_id" IS '转换证据组';
 
+CREATE TABLE core.job_duty (
+    "id" VARCHAR PRIMARY KEY,
+    "job_id" VARCHAR NOT NULL REFERENCES core.job(id),
+    "duty_id" VARCHAR NOT NULL REFERENCES core.duty(id),
+    "critical" BOOLEAN,
+    "basis" VARCHAR NOT NULL,
+    "from_on" DATE NOT NULL,
+    "until_on" DATE,
+    "lineage_id" VARCHAR NOT NULL,
+    UNIQUE ("job_id", "duty_id", "from_on"),
+    CHECK (from_on < until_on)
+);
+COMMENT ON TABLE core.job_duty IS '一个岗位类别的通用职责';
+COMMENT ON COLUMN core.job_duty."id" IS '本表稳定记录号';
+COMMENT ON COLUMN core.job_duty."job_id" IS '岗位类别';
+COMMENT ON COLUMN core.job_duty."duty_id" IS '职责';
+COMMENT ON COLUMN core.job_duty."critical" IS '是否关键';
+COMMENT ON COLUMN core.job_duty."basis" IS '核准依据';
+COMMENT ON COLUMN core.job_duty."from_on" IS '起日';
+COMMENT ON COLUMN core.job_duty."until_on" IS '止界';
+COMMENT ON COLUMN core.job_duty."lineage_id" IS '转换证据组';
+
+CREATE TABLE core.org_job_duty (
+    "id" VARCHAR PRIMARY KEY,
+    "org_id" VARCHAR NOT NULL REFERENCES core.org(id),
+    "job_id" VARCHAR NOT NULL REFERENCES core.job(id),
+    "duty_id" VARCHAR NOT NULL REFERENCES core.duty(id),
+    "effect" VARCHAR NOT NULL,
+    "critical" BOOLEAN,
+    "basis" VARCHAR NOT NULL,
+    "from_on" DATE NOT NULL,
+    "until_on" DATE,
+    "lineage_id" VARCHAR NOT NULL,
+    UNIQUE ("org_id", "job_id", "duty_id", "from_on"),
+    CHECK ((effect='APPLY' OR (effect='EXCLUDE' AND critical IS NULL))),
+    CHECK (from_on < until_on)
+);
+COMMENT ON TABLE core.org_job_duty IS '组织对岗位类别的一项职责差异';
+COMMENT ON COLUMN core.org_job_duty."id" IS '本表稳定记录号';
+COMMENT ON COLUMN core.org_job_duty."org_id" IS '组织';
+COMMENT ON COLUMN core.org_job_duty."job_id" IS '岗位类别';
+COMMENT ON COLUMN core.org_job_duty."duty_id" IS '职责';
+COMMENT ON COLUMN core.org_job_duty."effect" IS '适用或排除';
+COMMENT ON COLUMN core.org_job_duty."critical" IS '是否关键';
+COMMENT ON COLUMN core.org_job_duty."basis" IS '核准依据';
+COMMENT ON COLUMN core.org_job_duty."from_on" IS '起日';
+COMMENT ON COLUMN core.org_job_duty."until_on" IS '止界';
+COMMENT ON COLUMN core.org_job_duty."lineage_id" IS '转换证据组';
+
 CREATE TABLE core.post_duty (
     "id" VARCHAR PRIMARY KEY,
     "post_id" VARCHAR NOT NULL REFERENCES core.post(id),
     "duty_id" VARCHAR NOT NULL REFERENCES core.duty(id),
+    "effect" VARCHAR NOT NULL,
     "critical" BOOLEAN,
-    "basis" VARCHAR,
+    "basis" VARCHAR NOT NULL,
     "from_on" DATE NOT NULL,
     "until_on" DATE,
     "lineage_id" VARCHAR NOT NULL,
     UNIQUE ("post_id", "duty_id", "from_on"),
+    CHECK ((effect='APPLY' OR (effect='EXCLUDE' AND critical IS NULL))),
     CHECK (from_on < until_on)
 );
-COMMENT ON TABLE core.post_duty IS '一段岗位责任';
+COMMENT ON TABLE core.post_duty IS '具体位置的一项职责差异';
 COMMENT ON COLUMN core.post_duty."id" IS '本表稳定记录号';
 COMMENT ON COLUMN core.post_duty."post_id" IS '岗位位置';
 COMMENT ON COLUMN core.post_duty."duty_id" IS '职责';
+COMMENT ON COLUMN core.post_duty."effect" IS '适用或排除';
 COMMENT ON COLUMN core.post_duty."critical" IS '是否关键';
 COMMENT ON COLUMN core.post_duty."basis" IS '核准依据';
 COMMENT ON COLUMN core.post_duty."from_on" IS '起日';
@@ -475,28 +526,77 @@ COMMENT ON COLUMN core.employment."until_on" IS '离开后首日';
 COMMENT ON COLUMN core.employment."exit_reason" IS '离开原因';
 COMMENT ON COLUMN core.employment."lineage_id" IS '转换证据组';
 
-CREATE TABLE core.assignment (
+CREATE TABLE core.admin_affiliation (
     "id" VARCHAR PRIMARY KEY,
     "employment_id" VARCHAR NOT NULL REFERENCES core.employment(id),
-    "post_id" VARCHAR NOT NULL REFERENCES core.post(id),
-    "kind" VARCHAR NOT NULL,
-    "share" DECIMAL(12,9),
-    "origin_id" VARCHAR REFERENCES core.org(id),
+    "org_id" VARCHAR NOT NULL REFERENCES core.org(id),
     "from_on" DATE NOT NULL,
     "until_on" DATE,
     "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("employment_id", "post_id", "kind", "from_on"),
-    CHECK (kind IN ('PRIMARY','SECONDARY','LOAN')),
+    UNIQUE ("employment_id", "org_id", "from_on"),
+    CHECK (from_on < until_on)
+);
+COMMENT ON TABLE core.admin_affiliation IS '一段劳动关系的行政归属';
+COMMENT ON COLUMN core.admin_affiliation."id" IS '本表稳定记录号';
+COMMENT ON COLUMN core.admin_affiliation."employment_id" IS '劳动关系';
+COMMENT ON COLUMN core.admin_affiliation."org_id" IS '正式行政组织';
+COMMENT ON COLUMN core.admin_affiliation."from_on" IS '起日';
+COMMENT ON COLUMN core.admin_affiliation."until_on" IS '止界';
+COMMENT ON COLUMN core.admin_affiliation."lineage_id" IS '转换证据组';
+
+CREATE TABLE core.secondment (
+    "id" VARCHAR PRIMARY KEY,
+    "employment_id" VARCHAR NOT NULL REFERENCES core.employment(id),
+    "origin_id" VARCHAR NOT NULL REFERENCES core.org(id),
+    "host_id" VARCHAR NOT NULL REFERENCES core.org(id),
+    "from_on" DATE NOT NULL,
+    "until_on" DATE,
+    "state" VARCHAR NOT NULL,
+    "basis" VARCHAR NOT NULL,
+    "lineage_id" VARCHAR NOT NULL,
+    UNIQUE (id, employment_id, host_id),
+    UNIQUE ("employment_id", "basis"),
+    CHECK (origin_id<>host_id AND state IN ('PLANNED','APPROVED','REVOKED')),
+    CHECK (from_on < until_on)
+);
+COMMENT ON TABLE core.secondment IS '一段独立的借调安排';
+COMMENT ON COLUMN core.secondment."id" IS '本表稳定记录号';
+COMMENT ON COLUMN core.secondment."employment_id" IS '劳动关系';
+COMMENT ON COLUMN core.secondment."origin_id" IS '派出组织';
+COMMENT ON COLUMN core.secondment."host_id" IS '接收组织';
+COMMENT ON COLUMN core.secondment."from_on" IS '起日';
+COMMENT ON COLUMN core.secondment."until_on" IS '止界';
+COMMENT ON COLUMN core.secondment."state" IS '计划批准或撤销';
+COMMENT ON COLUMN core.secondment."basis" IS '来源单据号';
+COMMENT ON COLUMN core.secondment."lineage_id" IS '转换证据组';
+
+CREATE TABLE core.assignment (
+    "id" VARCHAR PRIMARY KEY,
+    "employment_id" VARCHAR NOT NULL REFERENCES core.employment(id),
+    "org_id" VARCHAR NOT NULL REFERENCES core.org(id),
+    "job_id" VARCHAR NOT NULL REFERENCES core.job(id),
+    "post_id" VARCHAR REFERENCES core.post(id),
+    "kind" VARCHAR NOT NULL,
+    "share" DECIMAL(12,9),
+    "secondment_id" VARCHAR REFERENCES core.secondment(id),
+    "from_on" DATE NOT NULL,
+    "until_on" DATE,
+    "lineage_id" VARCHAR NOT NULL,
+    FOREIGN KEY (post_id, org_id, job_id) REFERENCES core.post(id, org_id, job_id),
+    FOREIGN KEY (secondment_id, employment_id, org_id) REFERENCES core.secondment(id, employment_id, host_id),
+    CHECK (kind IN ('PRIMARY','SECONDARY')),
     CHECK (from_on < until_on),
     CHECK ("share" BETWEEN 0 AND 1)
 );
-COMMENT ON TABLE core.assignment IS '一段人员任职';
+COMMENT ON TABLE core.assignment IS '一段组织岗位类别任职可指定位置';
 COMMENT ON COLUMN core.assignment."id" IS '本表稳定记录号';
 COMMENT ON COLUMN core.assignment."employment_id" IS '劳动关系';
-COMMENT ON COLUMN core.assignment."post_id" IS '岗位位置';
-COMMENT ON COLUMN core.assignment."kind" IS '主岗兼任借调';
+COMMENT ON COLUMN core.assignment."org_id" IS '任职组织';
+COMMENT ON COLUMN core.assignment."job_id" IS '岗位类别';
+COMMENT ON COLUMN core.assignment."post_id" IS '具体位置';
+COMMENT ON COLUMN core.assignment."kind" IS '主岗或兼岗';
 COMMENT ON COLUMN core.assignment."share" IS '投入份额';
-COMMENT ON COLUMN core.assignment."origin_id" IS '派出组织';
+COMMENT ON COLUMN core.assignment."secondment_id" IS '所属借调安排';
 COMMENT ON COLUMN core.assignment."from_on" IS '起日';
 COMMENT ON COLUMN core.assignment."until_on" IS '止界';
 COMMENT ON COLUMN core.assignment."lineage_id" IS '转换证据组';
@@ -861,6 +961,43 @@ COMMENT ON COLUMN core.task."task_code" IS '任务编号';
 COMMENT ON COLUMN core.task."project_id" IS '所属项目';
 COMMENT ON COLUMN core.task."parent_key" IS '上级任务编号';
 COMMENT ON COLUMN core.task."lineage_id" IS '转换证据组';
+
+CREATE TABLE core.business_line (
+    "id" VARCHAR PRIMARY KEY,
+    "line_code" VARCHAR NOT NULL,
+    "name" VARCHAR NOT NULL,
+    "lineage_id" VARCHAR NOT NULL,
+    UNIQUE ("line_code")
+);
+COMMENT ON TABLE core.business_line IS '一条独立的业务条线';
+COMMENT ON COLUMN core.business_line."id" IS '本表稳定记录号';
+COMMENT ON COLUMN core.business_line."line_code" IS '稳定条线编码';
+COMMENT ON COLUMN core.business_line."name" IS '名称';
+COMMENT ON COLUMN core.business_line."lineage_id" IS '转换证据组';
+
+CREATE TABLE core.line_link (
+    "id" VARCHAR PRIMARY KEY,
+    "line_id" VARCHAR NOT NULL REFERENCES core.business_line(id),
+    "job_id" VARCHAR REFERENCES core.job(id),
+    "org_id" VARCHAR REFERENCES core.org(id),
+    "person_id" VARCHAR REFERENCES core.person(id),
+    "task_id" VARCHAR REFERENCES core.task(id),
+    "from_on" DATE NOT NULL,
+    "until_on" DATE,
+    "lineage_id" VARCHAR NOT NULL,
+    CHECK ((job_id IS NOT NULL)::INTEGER + (org_id IS NOT NULL)::INTEGER + (person_id IS NOT NULL)::INTEGER + (task_id IS NOT NULL)::INTEGER = 1),
+    CHECK (from_on < until_on)
+);
+COMMENT ON TABLE core.line_link IS '一条业务条线在一段期间的一个关联对象';
+COMMENT ON COLUMN core.line_link."id" IS '本表稳定记录号';
+COMMENT ON COLUMN core.line_link."line_id" IS '条线';
+COMMENT ON COLUMN core.line_link."job_id" IS '标准岗位类别';
+COMMENT ON COLUMN core.line_link."org_id" IS '组织';
+COMMENT ON COLUMN core.line_link."person_id" IS '人员';
+COMMENT ON COLUMN core.line_link."task_id" IS '任务';
+COMMENT ON COLUMN core.line_link."from_on" IS '起日';
+COMMENT ON COLUMN core.line_link."until_on" IS '止界';
+COMMENT ON COLUMN core.line_link."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.task_version (
     "id" VARCHAR PRIMARY KEY,
@@ -2073,37 +2210,159 @@ COMMENT ON COLUMN insight.status_event."state" IS '跟踪解除延期或重开';
 COMMENT ON COLUMN insight.status_event."reason" IS '变化依据';
 COMMENT ON COLUMN insight.status_event."review_ref" IS '管理复查';
 
--- 所有日期区间采用含起不含止。发布前须通过跨表校验。
+-- 基准日视图。所有期间含起不含止。发布须先清除受影响范围的 foundation_issues。
+CREATE VIEW mart.active_assignment AS
+SELECT a.id AS assignment_id,e.person_id,a.employment_id,a.org_id,a.job_id,
+       a.post_id,a.kind,a.share,a.secondment_id,r.basis
+FROM core.assignment a
+JOIN core.employment e ON e.id=a.employment_id
+CROSS JOIN ingest.release r
+LEFT JOIN core.post p ON p.id=a.post_id
+LEFT JOIN core.secondment s ON s.id=a.secondment_id
+WHERE e.from_on<=r.basis AND (e.until_on IS NULL OR r.basis<e.until_on)
+  AND a.from_on<=r.basis AND (a.until_on IS NULL OR r.basis<a.until_on)
+  AND (a.post_id IS NULL OR (p.from_on<=r.basis AND (p.until_on IS NULL OR r.basis<p.until_on)))
+  AND (a.secondment_id IS NULL OR (s.state='APPROVED' AND s.from_on<=r.basis
+       AND (s.until_on IS NULL OR r.basis<s.until_on)));
+
 CREATE VIEW mart.roster AS
-WITH active AS (
-    SELECT DISTINCT e.person_id, r.basis
+WITH employed AS (
+    SELECT e.person_id,e.id AS employment_id,r.basis
     FROM core.employment e CROSS JOIN ingest.release r
     WHERE e.from_on<=r.basis AND (e.until_on IS NULL OR r.basis<e.until_on)
-), candidates AS (
-    SELECT e.person_id, a.id AS assignment_id, p.org_id, p.job_id, p.id AS post_id
-    FROM core.assignment a JOIN core.employment e ON e.id=a.employment_id
-    JOIN core.post p ON p.id=a.post_id CROSS JOIN ingest.release r
-    WHERE a.kind='PRIMARY'
-      AND e.from_on<=r.basis AND (e.until_on IS NULL OR r.basis<e.until_on)
-      AND a.from_on<=r.basis AND (a.until_on IS NULL OR r.basis<a.until_on)
-      AND p.from_on<=r.basis AND (p.until_on IS NULL OR r.basis<p.until_on)
+), admin AS (
+    SELECT e.person_id,e.basis,count(f.id) AS admin_count,
+           CASE WHEN count(f.id)=1 THEN min(f.org_id) END AS admin_org_id
+    FROM employed e LEFT JOIN core.admin_affiliation f ON f.employment_id=e.employment_id
+      AND f.from_on<=e.basis AND (f.until_on IS NULL OR e.basis<f.until_on)
+    GROUP BY e.person_id,e.basis
+), jobs AS (
+    SELECT person_id,count(*) AS primary_count,min(org_id) AS org_id,
+           min(job_id) AS job_id,min(post_id) AS post_id
+    FROM mart.active_assignment
+    WHERE kind='PRIMARY' AND secondment_id IS NULL GROUP BY person_id
 )
-SELECT a.person_id, a.basis, count(c.assignment_id) AS primary_count,
-       CASE WHEN count(c.assignment_id)=1 THEN min(c.org_id) END AS org_id,
-       CASE WHEN count(c.assignment_id)=1 THEN min(c.post_id) END AS post_id,
-       CASE WHEN count(c.assignment_id)=1 THEN min(c.job_id) END AS job_id
-FROM active a LEFT JOIN candidates c USING (person_id)
-GROUP BY a.person_id,a.basis;
+SELECT a.person_id,a.basis,coalesce(j.primary_count,0) AS primary_count,
+       CASE WHEN j.primary_count=1 THEN j.org_id END AS org_id,
+       CASE WHEN j.primary_count=1 THEN j.post_id END AS post_id,
+       CASE WHEN j.primary_count=1 THEN j.job_id END AS job_id,
+       a.admin_count,a.admin_org_id
+FROM admin a LEFT JOIN jobs j USING(person_id);
 
 CREATE VIEW mart.post_occupancy AS
 SELECT p.id AS post_id,p.org_id,p.job_id,r.basis,
-       count(DISTINCT e.person_id) FILTER (WHERE a.kind='PRIMARY') AS primary_people,
-       count(DISTINCT e.person_id) FILTER (WHERE a.kind IN ('SECONDARY','LOAN')) AS other_people
+       count(DISTINCT a.person_id) FILTER (WHERE a.kind='PRIMARY') AS primary_people,
+       count(DISTINCT a.person_id) FILTER (WHERE a.kind='SECONDARY') AS other_people,
+       count(DISTINCT a.person_id) FILTER (WHERE a.secondment_id IS NOT NULL) AS seconded_people,
+       count(DISTINCT a.person_id) AS total_people
 FROM core.post p CROSS JOIN ingest.release r
-LEFT JOIN core.assignment a ON a.post_id=p.id AND a.from_on<=r.basis AND (a.until_on IS NULL OR r.basis<a.until_on)
-LEFT JOIN core.employment e ON e.id=a.employment_id AND e.from_on<=r.basis AND (e.until_on IS NULL OR r.basis<e.until_on)
+LEFT JOIN mart.active_assignment a ON a.post_id=p.id
 WHERE p.from_on<=r.basis AND (p.until_on IS NULL OR r.basis<p.until_on)
 GROUP BY p.id,p.org_id,p.job_id,r.basis;
+
+CREATE VIEW mart.active_line AS
+SELECT x.id AS link_id,x.line_id,l.line_code,l.name,r.basis,
+       CASE WHEN x.job_id IS NOT NULL THEN 'JOB' WHEN x.org_id IS NOT NULL THEN 'ORG'
+            WHEN x.person_id IS NOT NULL THEN 'PERSON' ELSE 'TASK' END AS target_kind,
+       coalesce(x.job_id,x.org_id,x.person_id,x.task_id) AS target_id
+FROM core.line_link x JOIN core.business_line l ON l.id=x.line_id CROSS JOIN ingest.release r
+WHERE x.from_on<=r.basis AND (x.until_on IS NULL OR r.basis<x.until_on);
+
+-- 按单项职责选最具体的生效层。先识别同层冲突与排除，禁止回退到已被覆盖的下层。
+CREATE VIEW mart.assignment_duty AS
+WITH rules AS (
+    SELECT a.assignment_id,d.id AS rule_id,d.duty_id,d.critical,d.basis AS evidence,
+           'JOB' AS duty_source,1 AS priority,'APPLY' AS effect
+    FROM mart.active_assignment a JOIN core.job_duty d ON d.job_id=a.job_id
+    WHERE d.from_on<=a.basis AND (d.until_on IS NULL OR a.basis<d.until_on)
+    UNION ALL
+    SELECT a.assignment_id,d.id,d.duty_id,d.critical,d.basis,'ORG_JOB',2,d.effect
+    FROM mart.active_assignment a JOIN core.org_job_duty d ON d.org_id=a.org_id AND d.job_id=a.job_id
+    WHERE d.from_on<=a.basis AND (d.until_on IS NULL OR a.basis<d.until_on)
+    UNION ALL
+    SELECT a.assignment_id,d.id,d.duty_id,d.critical,d.basis,'POST',3,d.effect
+    FROM mart.active_assignment a JOIN core.post_duty d ON d.post_id=a.post_id
+    WHERE d.from_on<=a.basis AND (d.until_on IS NULL OR a.basis<d.until_on)
+), ranked AS (
+    SELECT *,max(priority) OVER (PARTITION BY assignment_id,duty_id) AS highest,
+           count(*) OVER (PARTITION BY assignment_id,duty_id,priority) AS matches
+    FROM rules
+)
+SELECT assignment_id,duty_id,critical,duty_source,rule_id,evidence
+FROM ranked WHERE priority=highest AND matches=1 AND effect='APPLY';
+
+-- 全历史区间核查。每行指向一组冲突，不修改或删除源记录。
+CREATE VIEW mart.foundation_issues AS
+SELECT 'ADMIN_EMPLOYMENT_PERIOD' AS rule_code,a.id AS record_id,b.id AS related_id
+FROM core.admin_affiliation a JOIN core.employment b ON b.id=a.employment_id
+WHERE a.from_on<b.from_on OR coalesce(a.until_on,DATE 'infinity')>coalesce(b.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'JOB_EMPLOYMENT_PERIOD' AS rule_code,a.id AS record_id,b.id AS related_id
+FROM core.assignment a JOIN core.employment b ON b.id=a.employment_id
+WHERE a.from_on<b.from_on OR coalesce(a.until_on,DATE 'infinity')>coalesce(b.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'JOB_POST_PERIOD' AS rule_code,a.id AS record_id,b.id AS related_id
+FROM core.assignment a JOIN core.post b ON b.id=a.post_id
+WHERE a.from_on<b.from_on OR coalesce(a.until_on,DATE 'infinity')>coalesce(b.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'JOB_LOAN_PERIOD' AS rule_code,a.id AS record_id,b.id AS related_id
+FROM core.assignment a JOIN core.secondment b ON b.id=a.secondment_id
+WHERE a.from_on<b.from_on OR coalesce(a.until_on,DATE 'infinity')>coalesce(b.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'LOAN_EMPLOYMENT_PERIOD' AS rule_code,a.id AS record_id,b.id AS related_id
+FROM core.secondment a JOIN core.employment b ON b.id=a.employment_id
+WHERE a.from_on<b.from_on OR coalesce(a.until_on,DATE 'infinity')>coalesce(b.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'POST_DUTY_PERIOD' AS rule_code,a.id AS record_id,b.id AS related_id
+FROM core.post_duty a JOIN core.post b ON b.id=a.post_id
+WHERE a.from_on<b.from_on OR coalesce(a.until_on,DATE 'infinity')>coalesce(b.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'ADMIN_OVERLAP',a.id,b.id
+FROM core.admin_affiliation a JOIN core.admin_affiliation b ON a.id<b.id
+JOIN core.employment ea ON ea.id=a.employment_id
+JOIN core.employment eb ON eb.id=b.employment_id AND eb.person_id=ea.person_id
+WHERE a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'PRIMARY_OVERLAP',a.id,b.id
+FROM core.assignment a JOIN core.assignment b ON a.id<b.id
+JOIN core.employment ea ON ea.id=a.employment_id
+JOIN core.employment eb ON eb.id=b.employment_id AND eb.person_id=ea.person_id
+WHERE a.kind='PRIMARY' AND b.kind='PRIMARY' AND a.secondment_id IS NULL AND b.secondment_id IS NULL
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'LOAN_PRIMARY_OVERLAP',a.id,b.id
+FROM core.assignment a JOIN core.assignment b ON a.id<b.id
+JOIN core.employment ea ON ea.id=a.employment_id
+JOIN core.employment eb ON eb.id=b.employment_id AND eb.person_id=ea.person_id
+WHERE a.kind='PRIMARY' AND b.kind='PRIMARY' AND a.secondment_id=b.secondment_id
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'ROLE_OVERLAP',a.id,b.id
+FROM core.assignment a JOIN core.assignment b ON a.id<b.id
+JOIN core.employment ea ON ea.id=a.employment_id
+JOIN core.employment eb ON eb.id=b.employment_id AND eb.person_id=ea.person_id
+WHERE a.org_id=b.org_id AND a.job_id=b.job_id AND a.kind=b.kind AND a.post_id IS NOT DISTINCT FROM b.post_id AND a.secondment_id IS NOT DISTINCT FROM b.secondment_id
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'JOB_DUTY_OVERLAP',a.id,b.id
+FROM core.job_duty a JOIN core.job_duty b ON a.id<b.id
+WHERE a.job_id=b.job_id AND a.duty_id=b.duty_id
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'ORG_DUTY_OVERLAP',a.id,b.id
+FROM core.org_job_duty a JOIN core.org_job_duty b ON a.id<b.id
+WHERE a.org_id=b.org_id AND a.job_id=b.job_id AND a.duty_id=b.duty_id
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'POST_DUTY_OVERLAP',a.id,b.id
+FROM core.post_duty a JOIN core.post_duty b ON a.id<b.id
+WHERE a.post_id=b.post_id AND a.duty_id=b.duty_id
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity')
+UNION ALL
+SELECT 'LINE_OVERLAP',a.id,b.id
+FROM core.line_link a JOIN core.line_link b ON a.id<b.id
+WHERE a.line_id=b.line_id AND a.job_id IS NOT DISTINCT FROM b.job_id AND a.org_id IS NOT DISTINCT FROM b.org_id AND a.task_id IS NOT DISTINCT FROM b.task_id AND a.person_id IS NOT DISTINCT FROM b.person_id
+  AND a.from_on<coalesce(b.until_on,DATE 'infinity') AND b.from_on<coalesce(a.until_on,DATE 'infinity');
 
 CREATE VIEW mart.work_by_month AS
 SELECT w.id AS work_id,w.person_id,w.month_on,w.scheme,w.workdays,w.hours,w.standard_hours,

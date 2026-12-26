@@ -22,8 +22,8 @@ def check_structure(db: duckdb.DuckDBPyConnection) -> None:
     ).fetchall()
     expected = {
         ("ingest", "BASE TABLE", 8),
-        ("core", "BASE TABLE", 75),
-        ("mart", "VIEW", 9),
+        ("core", "BASE TABLE", 81),
+        ("mart", "VIEW", 13),
         ("feature", "BASE TABLE", 5),
         ("insight", "BASE TABLE", 4),
     }
@@ -33,7 +33,7 @@ def check_structure(db: duckdb.DuckDBPyConnection) -> None:
         "SELECT count(*), count(column_comment) FROM information_schema.columns "
         "WHERE table_schema IN ('ingest', 'core', 'feature', 'insight')"
     ).fetchone()
-    if columns != (774, 774):
+    if columns != (822, 822):
         raise ValueError(f"Unexpected column count or missing comments: {columns}")
     for schema, table in db.execute(
         "SELECT table_schema, table_name FROM information_schema.tables "
@@ -60,10 +60,10 @@ def verify(ddl: str) -> None:
                 if result.fetchall() != [("通过",)]:
                     raise ValueError(f"Failed check {passed + 1}")
                 passed += 1
-        if passed != 10:
-            raise ValueError(f"Expected 10 checks, got {passed}")
+        if passed != 20:
+            raise ValueError(f"Expected 20 checks, got {passed}")
         check_structure(db)
-    print("OK: 92 tables, 774 columns, 9 views, 10 checks passed; all tables empty.")
+    print("OK: 98 tables, 822 columns, 13 views, 20 checks passed; all tables empty.")
 
 
 def create_empty(ddl: str, target: Path) -> None:
