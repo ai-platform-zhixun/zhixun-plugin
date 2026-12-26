@@ -24,16 +24,20 @@ def check_structure(db: duckdb.DuckDBPyConnection) -> None:
         ("ingest", "BASE TABLE", 8),
         ("core", "BASE TABLE", 81),
         ("mart", "VIEW", 13),
-        ("feature", "BASE TABLE", 5),
-        ("insight", "BASE TABLE", 4),
     }
+    schemas = db.execute(
+        "SELECT schema_name FROM information_schema.schemata "
+        "WHERE schema_name IN ('feature', 'insight', 'app', 'config', 'metric', 'profile')"
+    ).fetchall()
+    if schemas:
+        raise ValueError(f"Unexpected application schema: {schemas}")
     if set(inventory) != expected:
         raise ValueError(f"Unexpected schema inventory: {inventory}")
     columns = db.execute(
         "SELECT count(*), count(column_comment) FROM information_schema.columns "
-        "WHERE table_schema IN ('ingest', 'core', 'feature', 'insight')"
+        "WHERE table_schema IN ('ingest', 'core')"
     ).fetchone()
-    if columns != (822, 822):
+    if columns != (739, 739):
         raise ValueError(f"Unexpected column count or missing comments: {columns}")
     for schema, table in db.execute(
         "SELECT table_schema, table_name FROM information_schema.tables "
@@ -63,7 +67,7 @@ def verify(ddl: str) -> None:
         if passed != 20:
             raise ValueError(f"Expected 20 checks, got {passed}")
         check_structure(db)
-    print("OK: 98 tables, 822 columns, 13 views, 20 checks passed; all tables empty.")
+    print("OK: 89 tables, 739 columns, 13 views, 20 checks passed; all tables empty.")
 
 
 def create_empty(ddl: str, target: Path) -> None:

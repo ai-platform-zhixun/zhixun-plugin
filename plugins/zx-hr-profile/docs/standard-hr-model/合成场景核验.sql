@@ -1,6 +1,6 @@
 -- 仅配合结构设计.sql 在空的内存连接执行。全部为合成记录，核验完成后回滚。
 BEGIN TRANSACTION;
-INSERT INTO ingest.release VALUES ('demo','1.1','m1','v1','2026-12-19','2026-12-19 00:00:00+00','2026-12-19 01:00:00+00','Asia/Shanghai','TEST',NULL,1);
+INSERT INTO ingest.release VALUES ('demo','1.2','m1','v1','2026-12-19','2026-12-19 00:00:00+00','2026-12-19 01:00:00+00','Asia/Shanghai','TEST',NULL,1);
 INSERT INTO ingest.batch VALUES ('b','demo','LOCAL','EXAMPLE','test','FULL','20261219',NULL,'2026-12-19 00:00:00+00','2026-12-19 00:00:00+00','v1','fixture',1);
 INSERT INTO ingest.source_row VALUES ('r','b','synthetic','1','UPSERT',NULL,'fixture','{"sample":true}',NULL,'TEST');
 INSERT INTO ingest.lineage VALUES ('l','example',NULL);
