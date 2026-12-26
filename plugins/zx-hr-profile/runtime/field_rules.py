@@ -47,6 +47,8 @@ def field_paths(opt):
         paths.update((table+'.from_on',table+'.until_on'))
     if mode == 'closed':
         paths.add(table+'.closed')
+    if table=='core.trip':
+        paths.update(('core.trip.until_at','core.trip.state'))
     if mode == 'employer':
         paths.update(('core.employment.employer_id','mart.org_membership.unit_id'))
     if mode == 'job':
@@ -85,6 +87,17 @@ def field_ops(path, kind):
     return ops + ['distinct']
 
 
+def dated_field_issue(db, table, col):
+    mode, date_col, _ = FIELD_SOURCES[table]
+    if mode != 'finished':
+        return ''
+    if db.execute(f'SELECT 1 FROM {table} WHERE "{col}" IS NOT NULL AND {date_col}<=? LIMIT 1',
+                  [ASOF]).fetchone():
+        return ''
+    label = {'finish_on':'毕业日期', 'issued_on':'发证日期', 'from_on':'开始日期'}[date_col]
+    return f'{label}缺失或晚于基准日'
+
+
 def describe_fields(db, bindings):
     counts = {t['name']+'.'+k:n for t in analysis_catalog(db)['sources']
               for k,n in t['populated'].items()}
@@ -102,6 +115,8 @@ def describe_fields(db, bindings):
             rule['reason'] = '本批全空'
         elif path not in FIELD_PATHS:
             rule['reason'] = '未开放取值或缺少对象关联'
+        elif issue := dated_field_issue(db,table,col):
+            rule['reason'] = issue
         else:
             rule.update(ops=field_ops(path,b['kind']),periods=periods[table])
     return bindings
@@ -125,6 +140,8 @@ def check_source_option(opt, subject):
 def validate_source_option(db,opt):
     table, col = FIELD_PATHS[opt['path']]
     mode = FIELD_SOURCES[table][0]
+    issue = dated_field_issue(db,table,col)
+    require_tag(not issue,issue)
     kind = dictionary(db)[1][table,col][0]
     require_tag(opt['op'] in field_ops(opt['path'],kind),'取值方式不适用于当前字段')
     periods = field_periods(db,table)
@@ -137,6 +154,9 @@ def source_rows(db,opt):
     table,col = FIELD_PATHS[opt['path']]
     mode,period,_ = FIELD_SOURCES[table]
     value = f't."{col}"'
+    # Distinct timestamps need only their instant. Keep timezone handling inside DuckDB.
+    if table=='core.trip' and col in ('from_at','until_at'):
+        value = f'epoch_us({value})'
     if opt['op']=='years':
         value = f"CASE WHEN {value}<=m.basis THEN date_sub('year',{value},m.basis) END"
     other = 't.hours' if opt['op']=='percent' else 'NULL'
@@ -157,6 +177,8 @@ def source_rows(db,opt):
             match += ' AND t.closed'
     if mode in ('events','finished'):
         match += f' AND t.{period}::date<=m.basis'
+    if table=='core.trip':
+        match += " AND t.until_at::date<=m.basis AND t.from_at<=t.until_at AND t.state='RECORDED'"
     if mode=='events':
         match += f' AND year(t.{period})=?'
         args.append(int(opt['period']))

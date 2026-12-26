@@ -8,7 +8,7 @@
 
 P0 验收以性别、年龄、项目及学习工时占比与独立 SQL 相符为准。检查部门聚合、下游引用、错误字段、失效选择、回到草稿和验证范围变更。缺数据、无权限及尚未建立关联的字段给出原因，不放开任意跨表连接。
 
-1.0.5 本地规则覆盖 75 个字段。完整目录还列出全空、追溯及未接通的字段。工时饱和度新保存版本采用未按显示位数舍入的百分比供下游判断，旧发布版本保留原口径。回归时在独立工作目录下设置 `HR_LAYOUT=engine` 与 `HR_ENGINE_FIELDS=1`，运行 `node scripts/portrait-electron.mjs` 验证三个字段案例。用内置 Python 运行 `data/python/Scripts/python.exe -PB -X utf8 tests/field_rules_test.py` 复核计算和发布结果。
+1.0.5 当前批次开放 74 个计算字段。缺发证日期的证书等级在选择时提示原因。出差按基准日前已登记且起止有效的行程计算，时间点在库内转换为微秒去重。完整目录还列出全空、追溯及未接通的字段。工时饱和度新保存版本采用未按显示位数舍入的百分比供下游判断，旧发布版本保留原口径。回归时在独立工作目录下设置 `HR_LAYOUT=engine` 与 `HR_ENGINE_FIELDS=1`，运行 `node scripts/portrait-electron.mjs` 验证三个字段案例。用内置 Python 运行 `data/python/Scripts/python.exe -PB -X utf8 tests/field_rules_test.py` 复核计算和发布结果。
 
 ### P15 · 前台统一使用 V1.3 双库
 

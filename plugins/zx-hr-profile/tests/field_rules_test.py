@@ -41,6 +41,13 @@ with TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only=True) as
     fields = call('list')['bindings']
     assert len(fields) == 912 and all('rule' in b for b in fields)
     print('Fields',len(fields),'executable',sum(bool(b['rule']['ops']) for b in fields))
+    for name in ('from_at', 'until_at'):
+        field = next(b for b in fields if b['source']=='core.trip' and b['column']==name)
+        result = run(save('出差'+name, 'core.trip.'+name, 'distinct', month=field['rule']['periods'][0]))
+        assert result['task']['missing'] < result['task']['count']
+    level = next(b for b in fields if b['source']=='core.credential' and b['column']=='level_code')
+    assert level['rule']['count']==2 and not level['rule']['ops'] and '发证日期' in level['rule']['reason']
+    assert save('证书等级','core.credential.level_code','distinct').get('error')
     sex = 'core.person_version.sex_code'
     birth = 'core.person_version.birth_date'
     work = 'core.work_month.'
