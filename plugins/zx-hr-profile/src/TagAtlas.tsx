@@ -1,7 +1,7 @@
 import { Fragment, useId, useState, type CSSProperties } from 'react'
-import { categories, configOf, tagStatus, type Group, type Tag } from './tag-model'
+import { taxonomy, categories, configOf, tagStatus, type Group, type Tag } from './tag-model'
 
-const dimensions=['业务分组','业务类型','适用对象','发布状态'] as const
+const dimensions=['业务分组','标签类型','适用对象','发布状态'] as const
 const colors=['#4676ef','#15ae99','#9663ea','#e79438','#cf5594','#58768c']
 export const otherGroups='rest'
 export const audience=(tag:Tag)=>configOf(tag).subject==='person'?'person':'org'
@@ -16,7 +16,7 @@ type Node={key:string; name:string; center:number; count:number; color:string}
 type Column={nodes:Node[]; keys:string[]}
 type Props={
   tags:Tag[]; groups:Group[]; sorted:Group[]; selected:string[]; pick:(axis:number,key:string)=>void
-  collapsed:boolean; toggle:()=>void
+  collapsed:boolean; toggle:()=>void; templates:number; showTemplates:()=>void; viewing:boolean
 }
 
 function column(choices:Group[],keys:string[],palette:string[]):Column {
@@ -59,7 +59,7 @@ function Ribbons({a,b,highlight,unit}:{a:Column;b:Column;highlight:boolean[]|nul
   </svg>
 }
 
-export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle}:Props){
+export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,templates,showTemplates,viewing}:Props){
   const [hover,preview]=useState<[number,string]>()
   const overflow=sorted.length>5
   const buckets=overflow?[...sorted.slice(0,4),{id:otherGroups,name:'其余分组'}]:sorted
@@ -67,7 +67,7 @@ export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle}:Pro
   const options=(labels:string[])=>labels.map(name=>({id:name,name}))
   const columns=[
     column(buckets,tags.map(t=>keys.has(t.group)?t.group:otherGroups),colors),
-    column(options(['规则标签','计算指标','洞察结论','基础属性']),tags.map(t=>categories[configOf(t).kind]),['#4575ed','#8c63df','#e49532','#1caca1']),
+    column(options(taxonomy.map(t=>t.title)),tags.map(t=>categories[configOf(t).kind]),colors),
     column([{id:'person',name:'人员标签'},{id:'org',name:'组织标签'}],tags.map(audience),['#387bdc','#1ead99']),
     column(options(['已发布','草稿','已停用']),tags.map(tagStatus),['#10a183','#587be0','#8c99aa']),
   ]
@@ -79,16 +79,28 @@ export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle}:Pro
       <span>标签总数 <strong>{tags.length}</strong></span>
       <span>业务分组 <strong>{groups.length}</strong></span>
       <span>未分组 <strong>{tags.filter(t=>!t.group).length}</strong></span>
+      {templates>0&&<button className="flow-template" aria-pressed={viewing} onClick={showTemplates}>本地摘要模板 {templates}</button>}
       <button aria-expanded={!collapsed} onClick={()=>{preview(undefined);toggle()}}>{collapsed?'展开分布':'收起分布'}
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d={collapsed?'M3 6l5 5 5-5':'M3 10l5-5 5 5'}/></svg>
       </button>
     </div>
-    {!collapsed&&!!tags.length&&<div className="flow-map" onMouseLeave={()=>preview(undefined)}>
+    {collapsed&&<div className="six-counts">
+      {taxonomy.map(({title,icon},i)=>{
+        const count=columns[1].nodes[i].count
+        return <button key={title} aria-pressed={selected[1]===title} aria-label={title+' '+count}
+          onClick={()=>pick(1,title)} style={{'--tone':colors[i]} as CSSProperties}>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>
+          <span>{title}</span><strong>{count}</strong>
+          <i><b style={{width:(100*count/Math.max(1,tags.length))+'%'}}/></i>
+        </button>
+      })}
+    </div>}
+    {!collapsed&&<div className="flow-map" onMouseLeave={()=>preview(undefined)}>
       {columns.map((column,i)=><Fragment key={i}>
         {i>0&&<Ribbons a={columns[i-1]} b={column} highlight={mask} unit={unit}/>}
         <div className="flow-column">
           <h3>{dimensions[i]}</h3>
-          {column.nodes.map(n=><button key={n.key} aria-pressed={selected[i]===n.key} disabled={!n.count}
+          {column.nodes.map(n=><button key={n.key} aria-pressed={selected[i]===n.key} disabled={!n.count&&i!==1}
             aria-label={dimensions[i]+' '+n.name+' '+n.count} title={n.name+' · '+n.count+' 个标签'}
             style={{'--tone':n.color,'--center':n.center+'%','--bar':n.count*unit+'%'} as CSSProperties}
             onMouseEnter={()=>preview([i,n.key])} onMouseLeave={()=>preview(undefined)}

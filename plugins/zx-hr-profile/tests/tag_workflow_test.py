@@ -96,4 +96,70 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     assert not call('groupRemove',id=created,previous='更名').get('error')
     assert not any(g['id']==created for g in call('list')['groups'])
     assert call('save',id='',stamp=0,config=dict(draft,name='missing group'),group=created).get('error')
+    def pins(*items, op='all', value=''):
+        return dict(refs=[[t['id'],t['version']] for t in items],op=op,value=value)
+
+    def configured(kind, name, option, subject='person', text=''):
+        return dict(draft, kind=kind, name=name, option=option, subject=subject, text=text, fields=[])
+
+    def make(config):
+        response=call('save',id='',stamp=0,config=config)
+        assert 'current' in response, response.get('error')
+        return response['current']
+
+    def release(item, scope=''):
+        checked=validate(item)
+        assert 'current' in checked, checked.get('error')
+        result=call('publish', **ref(checked['current']), scope=scope,
+                    approved=[r['key'] for r in checked['sample']])
+        assert 'task' in result, result.get('error')
+        return result['current']
+
+    def rejected(config, item=None):
+        result=call('save',**(ref(item) if item else dict(id='',stamp=0)),config=config)
+        assert result.get('error')
+        return result['error']
+
+    metric=release(make(configured('ratio','load metric',[11,7],'department')))
+    def rule(name, threshold, op='ge'):
+        return configured('condition',name,pins(metric,op=op,value=threshold),'department')
+
+    high=release(make(rule('high','100')))
+    low=release(make(rule('low','100','lt')))
+    combination=make(configured('combine','either',pins(high,low,op='any'),'department'))
+    checked=validate(combination)
+    assert all(r['missing'] or r['value']=='命中' for r in checked['sample'])
+    assert all('v1' in r['evidence'][0] for r in checked['sample'])
+    combined=release(checked['current'])
+    hits=call('run',**ref(combined))['task']
+    assert hits['hits']+hits['missing']==hits['count']
+    assert '循环' in rejected(configured('condition','high',pins(combined,op='eq',value='命中'),'department'),high)
+    rejected(configured('condition','self',pins(low,op='eq',value='命中'),'department'),low)
+    rejected(configured('condition','scope',pins(metric,op='ge',value='10')))
+    rejected(configured('condition','invalid',pins(metric,op='ge',value='abc'),'department'))
+    rejected(configured('combine','dup',pins(low,low),'department'))
+    rejected(configured('condition','forged',dict(refs=[['0'*32,1]],op='ge',value='2')))
+    arithmetic=make(configured('formula','factor',pins(metric,op='mul',value='2'),'department'))
+    pending=validate(arithmetic)
+    assert pending['sample'][0]['evidence']
+    disabled=call('toggle',**ref(metric))['current']
+    assert call('run',**ref(high)).get('error')
+    metric=call('toggle',**ref(disabled))['current']
+    metric=release(call('save',**ref(metric),config=dict(metric['live'],option=[10,7]))['current'])
+    assert call('publish',**ref(pending['current']),scope='',approved=[r['key'] for r in pending['sample']]).get('error')
+    assert call('run',**ref(high)).get('error')
+    manual=release(make(configured('manual','approved',['+'+keys[0],'-'+keys[1]],text='verified')))
+    flag=make(configured('condition','approved flag',pins(manual,op='eq',value='命中')))
+    assert [r['value'] for r in validate(flag)['sample']]==['命中','未命中','资料不足']
+    scoped=release(make(configured('field','tenure','tenure')),state['units'][0])
+    derived=make(configured('condition','years flag',pins(scoped,op='ge',value='1')))
+    local,remote=state['units'][:2]
+    inside,outside=[call('pick',subject='person',query='',scope=u)['options'][0] for u in [local,remote]]
+    assert inside['unit']==local and outside['unit']==remote
+    assert call('validate',**ref(derived),keys=[outside['key']]).get('error')
+    valid=call('validate',**ref(derived),keys=[inside['key']])
+    assert not valid.get('error')
+    assert call('publish',**ref(valid['current']),scope='',approved=[inside['key']]).get('error')
+    assert call('publish',**ref(valid['current']),scope=local,approved=[inside['key']])['task']['scope']==local
+    print('PASS references, units, conditions, combinations, manual decisions, cycles and stale versions')
 print('PASS draft persistence, stale writes, approval, releases, three-year denominator and DuckDB result retrieval')

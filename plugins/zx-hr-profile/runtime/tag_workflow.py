@@ -1,4 +1,5 @@
 """Local tag definitions. The source connection is always opened read-only."""
+from decimal import Decimal
 import os
 import re
 import sqlite3
@@ -9,7 +10,7 @@ TAG_FIELDS = {
     "education": "画像学历分组", "post": "岗位", "reviews": "三年考核",
     "hours": "月度工时", "outputs": "成果采用", "tenure": "司龄"
 }
-TAG_KINDS = ("education", "reviews", "ratio", "field", "insight", "ai")
+TAG_KINDS = ("education", "reviews", "ratio", "field", "insight", "ai", "formula", "condition", "combine", "manual")
 TAG_SUBJECTS = ("person", "department", "unit", "group")
 
 
@@ -22,17 +23,160 @@ def require_tag(condition, message="配置无效，请检查输入"):
         raise TagError(message)
 
 
+BOOLEAN_TAGS = ("education", "reviews", "condition", "combine", "manual")
+COMPARISONS = {"ge":"≥", "gt":">", "le":"≤", "lt":"<", "eq":"=", "ne":"≠"}
+OPERATIONS = {"add":"+", "sub":"−", "mul":"×", "div":"÷"}
+
+
+def tag_links(c):
+    option=c["option"]
+    return option["refs"] if isinstance(option,dict) else []
+
+
+def tag_link_config(c):
+    opt=c["option"]
+    require_tag(isinstance(opt,dict) and set(opt)=={"refs","op","value"})
+    links,op,value=opt["refs"],opt["op"],opt["value"]
+    require_tag(isinstance(op,str) and isinstance(value,str) and len(value)<=100)
+    require_tag(isinstance(links,list) and len(links)<=10 and all(
+        isinstance(pair,list) and len(pair)==2 and isinstance(pair[0],str) and
+        re.fullmatch(r"[a-f0-9]{32}",pair[0]) and type(pair[1]) is int and pair[1]>0
+        for pair in links), "引用格式无效")
+    require_tag(len({k for k,_ in links})==len(links),"不能重复引用同一个标签")
+    kind=c["kind"]
+    if kind=="combine":
+        require_tag(op in ("all","any") and not value)
+    elif kind=="ai":
+        require_tag(not op and not value)
+    else:
+        require_tag(len(links)<=1 and op in (OPERATIONS if kind=="formula" else COMPARISONS))
+
+
+def tag_number(text):
+    require_tag(re.fullmatch(r"[+-]?[0-9]{1,12}(?:\.[0-9]{1,8})?",text.strip()),
+                "请输入有效数值，百分比按百分数填写")
+    return Decimal(text.strip())
+
+
+def tag_dependencies(config, root, tags, ready=True):
+    """Validate the complete published graph even if a downstream version is pinned."""
+    rows={t["id"]:t for t in tags}
+    visiting={root}
+    resolved={}
+    scopes=set()
+
+    def visit(c):
+        links=tag_links(c)
+        if ready:
+            tag_check_ready(c)
+        for key,version in links:
+            require_tag(key not in visiting,"标签之间存在循环引用，请重新选择")
+            source=rows.get(key)
+            require_tag(source and source["live"],"引用的标签未发布或已不存在")
+            up=source["live"]
+            name=up["name"]
+            require_tag(source["enabled"],name+" 已停用，不能引用")
+            require_tag(source["version"]==version,name+" 已换版，请在规则配置中重新选择并验证")
+            require_tag(up["subject"]==c["subject"],name+" 与当前标签的适用对象不同")
+            require_tag(up["kind"] not in ("insight","ai"),"只能引用已发布的结构化标签")
+            if source["scope"]:
+                scopes.add(source["scope"])
+            if key not in resolved:
+                require_tag(len(visiting)<32,"引用层数过多，请拆分规则")
+                visiting.add(key)
+                visit(up)
+                visiting.remove(key)
+                resolved[key]=source
+            numeric=up["kind"] in ("ratio","formula") or (up["kind"]=="field" and up["option"]=="tenure")
+            if c["kind"]=="combine":
+                require_tag(up["kind"] in BOOLEAN_TAGS,"组合规则只接受命中或未命中的标签")
+            if c["kind"]=="formula":
+                require_tag(numeric,"公式只接受数值标签")
+            if c["kind"]=="condition":
+                opt=c["option"]
+                if not numeric:
+                    require_tag(opt["op"] in ("eq","ne"),"文本或判定结果只能比较相等或不等")
+                if opt["value"].strip():
+                    if numeric:
+                        tag_number(opt["value"])
+                    elif up["kind"] in BOOLEAN_TAGS:
+                        require_tag(opt["value"] in ("命中","未命中"),"请选择命中或未命中")
+    visit(config)
+    require_tag(len(scopes)<=1,"所选标签的发布单位没有交集")
+    return resolved, next(iter(scopes),"")
+
+
+def tag_derive(c, inputs, info):
+    opt=c["option"]
+    op=opt["op"]
+    evidence=[f"{name} v{version} · {row['value']}" for name,version,row in inputs]
+    value=None
+    if c["kind"]=="combine":
+        evidence.append("全部满足" if op=="all" else "任一满足")
+        states=[None if r["missing"] else r["value"]=="命中" for _,_,r in inputs]
+        # Unknown can only be ignored if another input determines the result.
+        decisive=op=="any"
+        if decisive in states or None not in states:
+            value="命中" if (any(states) if decisive else all(states)) else "未命中"
+    else:
+        row=inputs[0][2]
+        symbol=(OPERATIONS if c["kind"]=="formula" else COMPARISONS)[op]
+        evidence.append(f"{symbol} {opt['value']}")
+        if not row["missing"]:
+            x=row["value"]
+            y=opt["value"].strip()
+            if "numeric" in row:
+                x,y=Decimal(row["numeric"]),tag_number(y)
+            if c["kind"]=="formula":
+                answer={"add":lambda:x+y,"sub":lambda:x-y,"mul":lambda:x*y,"div":lambda:x/y}[op]()
+                value=format(answer.normalize(),"f")
+            else:
+                match={"eq":x==y,"ne":x!=y,"gt":x>y,"lt":x<y,"ge":x>=y,"le":x<=y}[op]
+                value="命中" if match else "未命中"
+    result=dict(**info,value=value or "资料不足",missing=value is None,evidence=evidence)
+    if c["kind"]=="formula" and value is not None:
+        result["numeric"]=value
+    return result
+
+
+def tag_evaluate(db, config, root, tags, groups, scope=None):
+    upstream,limit=tag_dependencies(config,root,tags)
+    if limit:
+        require_tag((scope is None or scope==limit) and all(v[0]["unit"]==limit for v in groups.values()),
+                    "所选对象或运行范围超出引用标签的单位："+limit)
+    memo={}
+    def calculate(c):
+        links=tag_links(c)
+        if not links:
+            return tag_calculate(db,c,groups)
+        data=[]
+        for key,version in links:
+            up=upstream[key]["live"]
+            if key not in memo:
+                memo[key]={r["key"]:r for r in calculate(up)}
+            data.append((up["name"],version,memo[key]))
+        return [tag_derive(c,[(name,v,results[k]) for name,v,results in data],info)
+                for k,(info,_) in groups.items()]
+    return calculate(config)
+
+
 def tag_config(c):
     require_tag(isinstance(c, dict) and set(c) == {"name","subject","kind","description","option","fields","text"})
     for key, size in (("name",48),("description",200),("text",1200)):
         require_tag(isinstance(c[key],str) and len(c[key]) <= size and "\x00" not in c[key])
     require_tag(c["name"].strip() == c["name"] and c["name"], "请输入标签名称")
     kind, subject, choice = c["kind"], c["subject"], c["option"]
-    require_tag(kind in TAG_KINDS and subject in TAG_SUBJECTS and (kind == "ratio" or subject == "person"))
+    require_tag(kind in TAG_KINDS and subject in TAG_SUBJECTS and (kind in ("ratio","formula","condition","combine","manual") or subject == "person"))
     fields = c["fields"]
     require_tag(isinstance(fields,list) and all(isinstance(f,str) and f in TAG_FIELDS for f in fields))
     require_tag(len(set(fields)) == len(fields))
-    if kind == "education":
+    if kind in ("condition","combine","formula") or (kind=="ai" and choice!=""):
+        tag_link_config(c)
+    elif kind=="manual":
+        require_tag(isinstance(choice,list) and len(choice)<=80 and
+                    all(isinstance(v,str) and re.fullmatch(r"[+-][0-9a-f]{24}",v) for v in choice) and
+                    len({v[1:] for v in choice})==len(choice),"认定对象无效或重复")
+    elif kind == "education":
         require_tag(isinstance(choice,list) and choice and all(x in ("博士","硕士","本科","其他") for x in choice))
     elif kind == "reviews":
         require_tag(type(choice) is int and 1 <= choice <= 3)
@@ -46,7 +190,17 @@ def tag_config(c):
 
 
 def tag_check_ready(config):
-    require_tag(config["kind"] != "ai", "当前文件版未接入模型，提示词可保存为草稿。请切换到本地模板后验证。")
+    require_tag(config["kind"] != "ai", "当前文件版未接入模型，提示词可保存为草稿。")
+    kind,opt=config["kind"],config["option"]
+    if kind=="manual":
+        require_tag(opt and config["text"].strip(),"请选择认定对象并填写认定依据")
+    if kind=="combine":
+        require_tag(len(tag_links(config))>=2,"请选择至少两个不同的判定标签")
+    if kind in ("condition","formula"):
+        require_tag(len(tag_links(config))==1 and opt["value"].strip(),"请选择引用标签并配置比较值或操作数")
+        if kind=="formula":
+            value=tag_number(opt["value"])
+            require_tag(opt["op"]!="div" or value!=0,"除数不能为零")
     if config["kind"]=="insight":
         labels = [TAG_FIELDS[f] for f in config["fields"]]
         text = config["text"]
@@ -128,7 +282,13 @@ def tag_calculate(db, config, groups):
         grades="、".join(str(y)+" 年 "+(v or "资料不足") for y,v in enumerate(raw,2023))
         evidence=[]
         value=None
-        if kind=="ratio":
+        if kind=="manual":
+            if "+"+info["key"] in option:
+                value="命中"
+            elif "-"+info["key"] in option:
+                value="未命中"
+            evidence=[config["text"] if value else "未登记认定结论"]
+        elif kind=="ratio":
             valid=[monthly[m[0]] for m in members if m[0] in monthly]
             hours=sum(v[0] for v in valid)
             days=sum(v[1] for v in valid)
@@ -158,21 +318,24 @@ def tag_calculate(db, config, groups):
                     evidence.append(TAG_FIELDS[f]+"："+content)
                 if any(facts[f] for f in fields):
                     value=text
-        result.append(dict(**info,value=value or "资料不足",missing=not value,evidence=evidence))
+        row=dict(**info,value=value or "资料不足",missing=not value,evidence=evidence)
+        if value and (kind=="ratio" or (kind=="field" and option=="tenure")):
+            row["numeric"]=value.removesuffix("%").removesuffix(" 年")
+        result.append(row)
     return result
 
 
-def tag_execute(db, state, target, row, revision, action):
+def tag_execute(db, state, target, row, revision, action, tags):
     config=row["live"]
     subjects=tag_subjects(db,config["subject"])
     scope=row["scope"]
     require_tag(not scope or config["subject"]!="group")
     chosen={k:v for k,v in subjects.items() if not scope or v[0]["unit"]==scope}
     require_tag(chosen,"运行范围内没有符合条件的对象")
-    results=tag_calculate(db,config,chosen)
+    results=tag_evaluate(db,config,row["id"],tags,chosen,scope)
     task=dict(id=uuid.uuid4().hex, name=config["name"], version=row["version"], time=tag_time(),
               revision=revision, scope=scope, count=len(results), missing=sum(r["missing"] for r in results),
-              hits=sum(r["value"]=="命中" for r in results) if config["kind"] in ("reviews","education") else None,
+              hits=sum(r["value"]=="命中" for r in results) if config["kind"] in BOOLEAN_TAGS else None,
               action=action)
     # Isolate this derived store from the read-only source. Only committed task IDs can be looked up.
     with duckdb.connect(str(target),config={"enable_external_access":False,"threads":2}) as dest:
@@ -244,6 +407,10 @@ def tag_process(db, state, target, revision, b):
     if action=="pick":
         term=b["query"].strip().lower()
         group=tag_subjects(db,b["subject"])
+        if b.get("scope"):
+            group={k:v for k,v in group.items() if v[0]["unit"]==b["scope"]}
+        if "keys" in b:
+            return dict(options=[group[k][0] for k in b["keys"] if k in group])
         return dict(options=[i for i,_ in group.values() if term in (i["name"]+" "+i["detail"]).lower()][:30])
     if action=="results":
         require_tag(state.execute("SELECT 1 FROM tasks WHERE id=?",(b["task"],)).fetchone(),"未找到运行记录")
@@ -268,6 +435,11 @@ def tag_process(db, state, target, revision, b):
     if action=="save":
         config=b["config"]
         tag_config(config)
+        if tag_links(config):
+            tag_dependencies(config,b["id"],tags,ready=False)
+        if config["kind"]=="manual" and config["option"]:
+            members=tag_subjects(db,config["subject"])
+            require_tag(all(v[1:] in members for v in config["option"]),"有认定对象已不在本批次，请重新选择")
         require_tag(not any(c and c["name"].casefold()==config["name"].casefold()
                     for other in tags if other!=row for c in (other["live"],other["draft"])),"标签名称已存在")
         if new:
@@ -282,7 +454,7 @@ def tag_process(db, state, target, revision, b):
         subjects=tag_subjects(db,row["draft"]["subject"])
         keys=b["keys"]
         require_tag(1<=len(keys)<=20 and len(set(keys))==len(keys) and all(k in subjects for k in keys),"请重新选择验证对象")
-        answer["sample"]=tag_calculate(db,row["draft"],{k:subjects[k] for k in keys})
+        answer["sample"]=tag_evaluate(db,row["draft"],row["id"],tags,{k:subjects[k] for k in keys})
         row["checked"]=dict(keys=keys,revision=revision)
     elif action=="publish":
         checked=row["checked"]
@@ -291,10 +463,10 @@ def tag_process(db, state, target, revision, b):
         if row["live"]:
             row["history"].append(dict(version=row["version"],config=row["live"],scope=row["scope"]))
         row.update(live=row["draft"],draft=None,version=row["version"]+1,scope=b["scope"],checked=None,enabled=True)
-        answer["task"]=tag_execute(db,state,target,row,revision,action)
+        answer["task"]=tag_execute(db,state,target,row,revision,action,tags)
     elif action=="run":
         require_tag(row["live"] and row["enabled"], "标签尚未启用")
-        answer["task"]=tag_execute(db,state,target,row,revision,action)
+        answer["task"]=tag_execute(db,state,target,row,revision,action,tags)
     elif action=="toggle":
         require_tag(row["live"],"请先发布")
         row["enabled"]=not row["enabled"]

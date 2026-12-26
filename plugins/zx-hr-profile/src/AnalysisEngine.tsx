@@ -124,7 +124,7 @@ export function AnalysisEngine({ back }: { back: () => void }) {
         <Library workspace={workspace} busy={busy} invoke={invoke} error={error} clear={()=>{fail('');tell('')}}
           edit={e=>{tell('');fail('');edit(e)}}/>
       </div>}
-      {editor?<TagWizard edit={editor} busy={busy} units={workspace?.units||[]} groups={workspace?.groups||[]} invoke={invoke}
+      {editor?<TagWizard tags={workspace?.tags||[]} edit={editor} busy={busy} units={workspace?.units||[]} groups={workspace?.groups||[]} invoke={invoke}
           error={error} clear={()=>fail('')} close={()=>{edit(undefined);fail('')}}/>:
         page===1?<section key="sources"><div className="ae-tools"><h2>数据源管理</h2><button className="tg-secondary" disabled={busy}
           onClick={()=>void invoke('source')}>重新读取</button></div>

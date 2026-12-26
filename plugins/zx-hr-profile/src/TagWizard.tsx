@@ -1,5 +1,6 @@
+import { References, TagRules } from './TagRules'
 import { useEffect, useRef, useState } from 'react'
-import { categories, fields, initial, kinds, methods, ruleSummary, subjects, type Config, type Field,
+import { categories, linked, multiSubject, fields, initial, kinds, methods, ruleSummary, subjects, type Config, type Field,
   type Group, type Kind, type Member, type Result, type Subject, type Tag } from './tag-model'
 import { Dialog, Results, type Action } from './TagViews'
 
@@ -24,29 +25,28 @@ function Definition({c,change,groups,group,choose}:Form & {
       </select></label>
     </div>
     <div className="mgr-subject"><span>适用对象</span><div>
-      {entries(subjects).map(([k,label])=><button key={k} aria-pressed={c.subject===k} onClick={()=>{
-        if(k!=='person'&&c.kind!=='ratio') change({...initial('ratio'),name:c.name,description:c.description,subject:k})
-        else change({subject:k})
+      {entries(subjects).map(([k,label])=><button key={k} aria-pressed={c.subject===k} disabled={k!=='person'&&!multiSubject(c.kind)} onClick={()=>{
+        if(k!==c.subject) change({subject:k,option:c.kind==='ratio'?c.option:initial(c.kind).option})
       }}>{label}</button>)}
     </div></div>
     <label>业务口径<textarea rows={3} value={c.description} placeholder="说明业务含义、统计范围和判断条件" maxLength={200}
       onChange={e=>change({description:e.target.value})}/></label>
     <h3>计算与生成</h3>
     <div className="tg-grid">
-      <label>业务类型<select value={categories[c.kind]} onChange={e=>{
-        const k=entries(categories).find(x=>x[1]===e.target.value)![0]
-        change({...initial(k),name:c.name,description:c.description,subject:c.subject})
+      <label>标签类型<input readOnly value={categories[c.kind]}/></label>
+      <label>规则方式<select value={c.kind} onChange={e=>{
+        const kind=e.target.value as Kind
+        change({...initial(kind),name:c.name,description:c.description,subject:multiSubject(kind)?c.subject:'person'})
       }}>
-        {Array.from(new Set(Object.values(categories))).map(v=><option key={v} disabled={c.subject!=='person'&&v!=='计算指标'}>{v}</option>)}
-      </select></label>
-      <label>生成方式<select value={c.kind} onChange={e=>change({...initial(e.target.value as Kind),name:c.name,description:c.description,subject:c.subject})}>
         {entries(kinds).filter(([k])=>categories[k]===categories[c.kind]).map(([k,v])=><option key={k} value={k}>{methods[k]} · {v}</option>)}
       </select></label>
     </div>
   </div>
 }
 
-function Configure({c,change}:Form) {
+function Configure(props:Form & {tags:Tag[]; id?:string; invoke:Action}) {
+  const {c,change}=props
+  if(['formula','condition','combine','manual'].includes(c.kind))return <TagRules {...props}/>
   const ratio=c.option as number[]
   const levelsSelected=c.option as string[]
   const custom=c.kind==='ai'||c.kind==='insight'
@@ -72,6 +72,7 @@ function Configure({c,change}:Form) {
       })}
     </div>
     <div className="tg-block tg-config">
+      {c.kind==='ai'&&<References {...props}/>}
       <h3>{c.kind==='ai'?'提取提示词':c.kind==='insight'?'洞察模板':kinds[c.kind]}</h3>
       <div className="tg-chips">{selected.map(f=><span key={f}>{fields[f]}</span>)}</div>
       {c.kind==='education'&&<>
@@ -100,15 +101,15 @@ function Configure({c,change}:Form) {
       {c.kind==='field'&&<p>使用在册员工的{fields[c.option as Field]}作为标签值。缺失时返回资料不足。</p>}
       {custom&&<>
         <textarea aria-label={c.kind==='ai'?'提示词':'模板内容'} maxLength={1200} rows={10} value={c.text} onChange={e=>change({text:e.target.value})}/>
-        {c.kind==='ai'?<div className="tg-error">当前文件版未接入模型。可保存提示词草稿，或选择本地洞察模板运行。</div>:
+        {c.kind==='ai'?<div className="tg-error">当前文件版未接入模型。可保存提示词和引用配置。</div>:
           <p>用双花括号插入已选字段。月度工时取 2026 年 11 月，成果统计年内已采用的记录。</p>}
       </>}
     </div>
   </div>
 }
 
-export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
-  edit:Edit; busy:boolean;units:string[];groups:Group[];invoke:Action;error:string;clear:()=>void;close:()=>void
+export function TagWizard({tags,edit,busy,units,groups,invoke,error,clear,close}:{
+  tags:Tag[];edit:Edit; busy:boolean;units:string[];groups:Group[];invoke:Action;error:string;clear:()=>void;close:()=>void
 }) {
   const [row,store]=useState(edit.row)
   const [c,set]=useState(edit.config)
@@ -123,9 +124,10 @@ export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
   const [approved,pass]=useState<string[]>([])
   const [leave,confirm]=useState(false)
   const body=useRef<HTMLDivElement>(null)
+  const limit=linked(c).refs.map(([key])=>tags.find(t=>t.id===key)?.scope).find(Boolean)
   const checked=rows.length>0&&approved.length===rows.length
   const version=(row?.version||0)+1
-  const dirty=group!==(row?.group??edit.group)||JSON.stringify(row?.draft??row?.live??initial('education'))!==JSON.stringify(c)
+  const dirty=group!==(row?.group??edit.group)||JSON.stringify(row?.draft??row?.live??edit.config)!==JSON.stringify(c)
   const steps=['标签定义',c.kind==='ai'?'提示词调优':c.kind==='insight'?'模板配置':'规则配置','验证','发布与运行']
   const ref={id:row?.id||'',stamp:row?.stamp||0}
   useEffect(()=>{body.current?.scrollTo(0,0)},[step])
@@ -148,20 +150,33 @@ export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
     if(work) {store(work.current);set(config);reset();return work.current}
   }
   async function load(term:string, preset=false) {
-    const reply=await invoke('pick',{subject:c.subject,query:term})
+    const reply=await invoke('pick',{subject:c.subject,query:term,...limit?{scope:limit}:{}})
     if(!reply) return false
     pick(reply.options)
-    if(preset) select(reply.options.slice(0,3))
+    if(preset||targets.some(t=>limit&&t.unit!==limit)) select(reply.options.slice(0,3))
     return true
   }
   async function next() {
     hint('');clear()
     if(step<2) {
+      const {refs,value}=linked(c)
+      if(step===0&&c.name.trim()&&refs.some(([key,v])=>!tags.some(t=>t.id===key&&t.enabled&&t.version===v))){
+        go(1);return
+      }
+      if(step===1) {
+        if(c.kind==='combine'&&refs.length<2){hint('请选择至少两个不同的判定标签');return}
+        if(['condition','formula'].includes(c.kind)&&(!refs.length||!value.trim())){hint('请选择引用标签并填写比较值或操作数');return}
+        if(c.kind==='manual'&&(!(c.option as string[]).length||!c.text.trim())){hint('请选择认定对象并填写依据');return}
+      }
       const saved=await save()
       if(!saved)return
       if(step===1) {
         if(c.kind==='ai') {hint('已保存提示词草稿，当前没有可用模型');return}
-        if(!await load('',!targets.length))return
+        if(c.kind==='manual'){
+          const reply=await invoke('pick',{subject:c.subject,query:'',keys:(c.option as string[]).map(v=>v.slice(1))})
+          if(!reply)return
+          pick(reply.options);select(reply.options.slice(0,3))
+        } else if(!await load('',!targets.length))return
         search('')
       }
       go(step+1)
@@ -169,7 +184,7 @@ export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
       if(checked)go(3)
     } else {
       if(!checked)return
-      const response=await invoke('publish',{...ref,scope,approved:rows.map(r=>r.key)})
+      const response=await invoke('publish',{...ref,scope:limit||scope,approved:rows.map(r=>r.key)})
       if(response)close()
     }
   }
@@ -183,7 +198,7 @@ export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
   return <fieldset className="tg-wizard" disabled={busy}>
     <div className="ae-tools">
       <button className="tg-secondary" onClick={()=>dirty?confirm(true):close()}>← 标签管理</button>
-      <h2>{edit.row?'编辑':'新增'}{subjects[c.subject]}标签</h2>
+      <h2>{edit.row?'编辑标签':'新建标签'} · {categories[c.kind]}</h2>
       <span className="tg-version">v{version} · 草稿</span>
     </div>
     <div className="tg-steps">{steps.map((title,i)=><button key={i} disabled={i>=step} onClick={()=>previous(i)}
@@ -191,7 +206,7 @@ export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
         <span>{i<step?'✓':i+1}</span>{title}</button>)}</div>
     <div className="tg-scroll" ref={body}>
       {step===0&&<Definition c={c} change={change} groups={groups} group={group} choose={choose}/>}
-      {step===1&&<Configure c={c} change={change}/>}
+      {step===1&&<Configure tags={tags} id={row?.id} invoke={invoke} c={c} change={change}/>}
       {step===2&&<>
         <div className="tg-block">
           <div className="ae-tools"><h3>① 选择验证{noun}　{targets.length} / 20</h3>
@@ -220,9 +235,9 @@ export function TagWizard({edit,busy,units,groups,invoke,error,clear,close}:{
       {step===3&&<div className="tg-block">
         <h3>发布配置</h3>
         <dl>{[['标签名称',c.name],['所属分组',groups.find(g=>g.id===group)?.name||'未分组'],['版本','v'+version],['适用对象',subjects[c.subject]],['生成方式',kinds[c.kind]],
-          ['生效规则',ruleSummary(c)],['业务口径',c.description||'未填写'],['验证结果',approved.length+' 项全部复核通过'],['运行方式','发布后立即运行，后续手动刷新']].map(([k,v])=>
+          ['生效规则',ruleSummary(c,tags)],['业务口径',c.description||'未填写'],['验证结果',approved.length+' 项全部复核通过'],['运行方式','发布后立即运行，后续手动刷新']].map(([k,v])=>
           <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        <label>运行范围<select value={scope} onChange={e=>range(e.target.value)}>
+        <label>运行范围<select disabled={!!limit} value={limit||scope} onChange={e=>range(e.target.value)}>
           <option value="">{c.subject==='group'?'集团整体':'集团全部'+noun}</option>
           {c.subject!=='group'&&units.map(u=><option key={u}>{u}</option>)}</select></label>
       </div>}
