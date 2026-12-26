@@ -1,182 +1,177 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { request } from './Scope'
-import { catalog, trial, type EngineData } from './engine'
+import { Datasets } from './Datasets'
+import type { EngineData } from './engine'
+import { categories, configOf, initial, methods, subjects, tagStatus, type Config, type Tag, type Workspace,
+  ruleSummary, type Result, type Task, type Version } from './tag-model'
+import { TagWizard, type Edit } from './TagWizard'
+import { Dialog, Results, type Action } from './TagViews'
 
-const modules = [
-  ['数据集管理', 'M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
-  ['指标管理', 'M4 4v16h16M9 15v-4m5 4V5m5 10V8'],
-  ['标签管理', 'M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
-  ['洞察管理', 'M10 18c0-3-5-4-5-9a7 7 0 0 1 14 0c0 5-5 6-5 9ZM10 21h4'],
-  ['任务中心', 'M9 4H4v17h16V4h-5M9 3h6v4H9zM8 14l3 3 5-6'],
+const menus = [
+  ['标签管理','M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
+  ['数据源管理','M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
+  ['任务中心','M9 4H4v17h16V4h-5M9 3h6v4H9zM8 14l3 3 5-6'],
 ]
-const num = (n: number) => n.toLocaleString('zh-CN')
-const pct = (n: number, total: number) => total ? (100 * n / total).toFixed(1) + '%' : '暂无分母'
-type Task = { name: string; detail: string; version: string; time: string; failed: boolean }
-function record(name: string, detail: string, data?: EngineData): Task {
-  return { name, detail, version: data ? data.revision.slice(0, 8) : '—',
-    time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), failed: !data }
-}
-function Fields({ source }: { source: EngineData['sources'][number] }) {
-  return <div className="ae-fields">
-    <b>{source.name}</b>
-    <div>{source.fields.map(([field, kind]) => <code key={field}>{field} {kind}</code>)}</div>
-  </div>
-}
+const blank:Workspace={tags:[],tasks:[],units:[]}
 
-function Datasets({ data }: { data: EngineData }) {
-  const [tab, change] = useState(0)
+function Library({workspace,edit,invoke,busy}:{workspace:Workspace;edit:(x:Edit)=>void;invoke:Action;busy:boolean}) {
   const [query, search] = useState('')
-  const match = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase())
-  const items = catalog.filter(row => match(row.join(' ')))
-  const sources = data.sources.filter(s => match([s.name,s.usage,s.note,...s.fields.flat()].join(' ')))
-  const c = data.checks
-  const result = trial(data.datasets.staff[1], data.histogram, 2)
-  const audits = [
-    ['组织归属', c.missingOrg, '人缺少归属', num(c.departments) + ' 个部门名称对应 ' + num(c.pairs) + ' 个单位与部门组合。汇总时需同时保留所属单位。'],
-    ['考核完整性', result.unknown, '人资料不足', '三年均有唯一有效记录的员工共 ' + num(result.eligible) + ' 人。存在重复年度或空等级的共 ' + num(c.invalid) + ' 人。'],
-    ['项目工时', c.monthDiff, '个人月待核', '按员工与月份对比项目明细合计和月表登记的项目工时。'],
-    ['出差次数', c.tripMismatch, '人不一致', '按人核对年内已完成的出差次数与月表累计次数。'],
-    ['预存出差标签', c.legacyDiff, '人不一致', '原标签覆盖 ' + num(c.legacyCount) + ' 人，按行程重算覆盖 ' + num(data.datasets.trips[1]) + ' 人。差异按人员逐一比对，不直接覆盖原标签。'],
-  ] as const
+  const [scope, choose] = useState(0)
+  const [status, filter] = useState('')
+  const [history, view] = useState<Tag>()
+  const tags=workspace.tags.filter(t=>{
+    const c=configOf(t)
+    return (!scope || (c.subject==='person')===(scope===1)) &&
+      (!status || (status==='草稿'? t.draft :tagStatus(t)===status)) &&
+      [c.name,c.description,t.live?.name,categories[c.kind],methods[c.kind]].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  })
+  function copy(config:Config) { edit({config:{...config,name:config.name.slice(0,43)+' 副本'}}) }
   return <>
     <div className="ae-tools">
-      <div className="ae-tabs">{['业务数据集','来源表','质量检查'].map((title,i) =>
-        <button key={title} aria-pressed={tab === i} onClick={() => { change(i); search('') }}>
-          {title} {[catalog.length,data.sources.length,audits.length][i]}
-        </button>)}</div>
-      {tab !== 2 && <input type="search" aria-label="搜索目录" value={query} onChange={e => search(e.target.value)}
-        placeholder={tab ? '搜索表名、字段或用途' : '搜索数据集或来源表'} />}
+      <h2>标签管理</h2>
+      <button className="tg-primary" onClick={()=>edit({config:initial('education')})}>＋ 新建标签</button>
     </div>
     <div className="ae-panel">
-      {tab === 0 && <>
-        <div className="ae-line ae-head"><span>数据集 / 记录粒度</span><span>统计范围</span><span>记录数</span><span>覆盖人数</span></div>
-        {items.map(([key,title,grain,period,names,note]) => <details key={key}>
-          <summary className="ae-line">
-            <span><b>{title}</b><span className="ae-detail">{grain}</span></span><span>{period}</span>
-            <span>{num(data.datasets[key][0])}</span><span>{num(data.datasets[key][1])}</span>
-          </summary>
-          <div className="ae-body"><p>{note}</p>
-            {data.sources.filter(s => names.split(' ').includes(s.name)).map(s => <Fields key={s.name} source={s}/>)}
-          </div>
-        </details>)}
-      </>}
-      {tab === 1 && sources.map(s => <details key={s.name}>
-        <summary className="ae-source"><span><b>{s.name}</b><span className="ae-detail">{s.note}</span></span>
-          <span>{s.usage}</span><span>{num(s.rows)} 行 · {s.fields.length} 字段</span></summary>
-        <div className="ae-body"><Fields source={s}/></div>
-      </details>)}
-      {tab === 2 && audits.map(([name,count,unit,note]) => <div key={name} className="ae-row">
-        <div><b>{name}</b><span className="ae-detail">{note}</span></div><strong className={count ? 'ae-warn' : ''}>{count ? num(count) + ' ' + unit : '核对通过'}</strong>
-      </div>)}
-      {((tab === 0 && !items.length) || (tab === 1 && !sources.length)) &&
-        <div className="ae-body">没有匹配结果。<button onClick={() => search('')}>清空搜索</button></div>}
+      <div className="tg-filters">
+        <div className="tg-tabs">{['全部标签','人员标签','组织标签'].map((s,i)=>
+          <button key={s} aria-pressed={scope===i} onClick={()=>choose(i)}>{s}</button>)}</div>
+        <select aria-label="筛选状态" value={status} onChange={e=>filter(e.target.value)}>
+          <option value="">全部状态</option>{['草稿','已发布','已停用'].map(s=><option key={s}>{s}</option>)}
+        </select>
+        <input type="search" aria-label="搜索标签" placeholder="搜索标签名称或口径" value={query} onChange={e=>search(e.target.value)}/>
+      </div>
+      <div className="tg-table"><table aria-label="标签清单">
+        <thead><tr>{['标签名称','适用对象','业务类型','生成方式','版本','状态','操作'].map(v=><th key={v}>{v}</th>)}</tr></thead>
+        <tbody>{tags.map(t=>{
+          const c=configOf(t)
+          const version=t.version+Number(!!t.draft)
+          return <tr key={t.id}>
+            <td><button className="tg-name" onClick={()=>edit({config:c,row:t})}>{c.name}</button>
+              {t.live&&t.live.name!==c.name&&<div>当前运行 · {t.live.name}</div>}</td>
+            <td>{subjects[c.subject]}</td><td>{categories[c.kind]}</td><td>{methods[c.kind]}</td>
+            <td>{t.live?<button className="tg-link" onClick={()=>view(t)}>v{t.version} ▾</button>:'v1'}</td>
+            <td><span className={'tg-pill '+(t.enabled?'good':'')}>{tagStatus(t)}</span>
+              {t.draft&&t.live&&<div>v{version} 草稿</div>}</td>
+            <td><div className="tg-actions">
+              <button onClick={()=>edit({config:c,row:t})}>编辑</button>
+              <button onClick={()=>copy(c)}>复制</button>
+              {t.enabled&&<button disabled={busy} onClick={()=>void invoke('run',{id:t.id,stamp:t.stamp})}>运行</button>}
+              {t.live&&<button disabled={busy} onClick={()=>void invoke('toggle',{id:t.id,stamp:t.stamp})}>{t.enabled?'停用':'启用'}</button>}
+            </div></td>
+          </tr>
+        })}</tbody>
+      </table></div>
+      {!tags.length&&<div className="tg-empty">未找到符合条件的标签</div>}
     </div>
+    {history&&history.live&&<Dialog title="已发布版本" close={()=>view(undefined)}>
+      {([{config:history.live,version:history.version,scope:history.scope},...history.history.slice().reverse()] as Version[]).map(v=>
+        <article className="tg-block" key={v.version}>
+          <h3>v{v.version} · {v.config.name}</h3>
+          <p>{subjects[v.config.subject]} · {v.scope||'全部范围'} · {methods[v.config.kind]}</p>
+          <p>{v.config.description}</p>
+          <p>{ruleSummary(v.config)}</p>
+          <button className="tg-link" onClick={()=>copy(v.config)}>复制为新标签</button>
+        </article>)}
+    </Dialog>}
   </>
 }
 
-function Review({ data, page, limit, run, go }: {
-  data: EngineData; page: number; limit: number; run: (n: number) => void; go: (page: number) => void
-}) {
-  const [draft, edit] = useState(limit)
-  const total = data.datasets.staff[1]
-  const { eligible, unknown, hit, miss } = trial(total, data.histogram, limit)
-  const metrics = [
-    ['集团在册人数', num(total) + ' 人', '基准日在册，按工号去重'],
-    ['考核有记录人数', num(data.datasets.reviews[1]) + ' 人', '2023—2025 年至少出现一个考核年度'],
-    ['三年资料完整率', pct(eligible,total), num(eligible) + ' 人资料完整 ÷ ' + num(total) + ' 人在册'],
-    ['优秀达标占比', pct(hit,eligible), num(hit) + ' 人至少 ' + limit + ' 次优秀 ÷ ' + num(eligible) + ' 人资料完整'],
-  ]
+function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
+  const [detail, show]=useState<{task:Task; offset:number; rows:Result[]}>()
+  async function open(task:Task,offset:number) {
+    const work=await invoke('results',{task:task.id,offset})
+    if(work) show({task,offset,rows:work.rows})
+  }
   return <>
-    {page === 1 && <div className="ae-panel">{metrics.map(([title,value,text]) =>
-      <div className="ae-row" key={title}><div><b>{title}</b><span className="ae-detail">{text}</span></div><strong>{value}</strong></div>)}</div>}
-    {page === 2 && <div className="ae-panel ae-body">
-      <h3>三年考核优秀次数</h3>
-      <p>只评估三个年度各有一条有效考核记录的在册员工。选择命中条件后试算。</p>
-      <div className="ae-tools"><div className="ae-tabs">{[1,2,3].map(n =>
-        <button key={n} aria-pressed={draft === n} onClick={() => edit(n)}>至少 {n} 次</button>)}</div>
-        <button className="ae-primary" onClick={() => run(draft)}>运行试算</button></div>
-      <b aria-live="polite">当前结果 · 至少 {limit} 次优秀{draft !== limit && '（新条件尚未试算）'}</b>
-      <div className="ae-stats">{[['命中',hit],['未命中',miss],['资料不足',unknown]].map(([name,n]) =>
-        <div key={name}>{name}<strong>{num(Number(n))} 人</strong></div>)}</div>
-      <button className="ae-link" onClick={() => go(3)}>查看这次试算的集团解读 →</button>
-    </div>}
-    {page === 3 && <div className="ae-panel ae-body">
-      <b className="ae-eyebrow">集团 · 规则解读</b>
-      <h3>{eligible ? '三年内至少 ' + limit + ' 次优秀的员工占可评估人员的 ' + pct(hit,eligible) : '目前没有可评估人员'}</h3>
-      <p>在册 {num(total)} 人中，有 {num(eligible)} 人三年资料完整，其中 {num(hit)} 人达到当前条件。
-        {unknown > 0 && '另有 ' + num(unknown) + ' 人资料不足，单独列示。'}</p>
-      <p>这项比例只描述考核记录完整的人群。比较不同单位前，先核对各单位资料覆盖率和考核标准。</p>
-      <button className="ae-link" onClick={() => go(2)}>调整标签条件 →</button>
-    </div>}
-    <div className="ae-panel ae-body">
-      <h3>2023—2025 年优秀次数分布</h3>
-      <p>来源于员工年度考核 · 共 {num(eligible)} 名可评估员工</p>
-      {data.histogram.map((n,i) => <div className="ae-bar" key={i}><span>{i} 次</span>
-        <div><i style={{ width: (eligible ? 100*n/eligible : 0) + '%', background: i >= limit ? 'var(--jade)' : 'var(--secondary)' }}/></div>
-        <b>{num(n)} 人</b></div>)}
+    <h2>任务中心</h2>
+    <div className="ae-panel">
+      {!tasks.length&&<div className="tg-empty">暂无运行记录</div>}
+      {tasks.map(t=><div key={t.id} className="ae-row">
+        <div><b>{t.name} · v{t.version}</b><span className="ae-detail">{t.time} · {t.scope||'全部范围'} · {t.action==='publish'?'发布并运行':'手动运行'}</span></div>
+        <span>共 {t.count} 项{t.hits!==null&&' · 命中 '+t.hits} · 资料不足 {t.missing}
+          {t.hits!==null&&t.count>t.missing&&' · 有效样本命中率 '+(100*t.hits/(t.count-t.missing)).toFixed(1)+'%'}</span>
+        <button className="tg-link" onClick={()=>void open(t,0)}>查看结果</button>
+      </div>)}
     </div>
+    {detail&&<Dialog title={detail.task.name+' · v'+detail.task.version} close={()=>show(undefined)}>
+      <div className="ae-tools"><span>批次 {detail.task.revision.slice(0,8)} · 共 {detail.task.count} 项</span>
+        <div><button disabled={!detail.offset} onClick={()=>void open(detail.task,detail.offset-20)}>上一页</button>
+        <button disabled={detail.offset+20>=detail.task.count} onClick={()=>void open(detail.task,detail.offset+20)}>下一页</button></div>
+      </div>
+      <Results rows={detail.rows}/>
+    </Dialog>}
   </>
 }
 
 export function AnalysisEngine({ back }: { back: () => void }) {
   const [page, go] = useState(0)
-  const [batch, reload] = useState(0)
-  const [limit, setLimit] = useState(2)
-  const [data, set] = useState<EngineData>()
-  const [failed, fail] = useState(false)
-  const [tasks, log] = useState<Task[]>([])
-  const loading = !data && !failed
-  function refresh() { set(undefined); fail(false); reload(n => n+1) }
-  useEffect(() => {
-    const controller = new AbortController()
-    const action = batch ? '重新读取' : '载入分析数据'
-    request({ op: 'analysis' }, controller.signal).then((d: EngineData) => {
-      if (controller.signal.aborted) return
-      const initial = trial(d.datasets.staff[1], d.histogram, 2)
-      const task = record(action, '集团全体在册 · ' + d.date + ' · ' + d.version + ' · ' + d.sources.length + ' 张来源表 · 默认至少 2 次优秀，命中 ' + num(initial.hit) + ' 人', d)
-      setLimit(2)
-      set(d)
-      log(list => [task,...list])
-    }).catch(() => {
-      if (controller.signal.aborted) return
-      fail(true)
-      log(list => [record(action, '读取失败，请检查本地数据文件及版本'),...list])
-    })
-    return () => controller.abort()
-  }, [batch])
-  function run(n: number) {
-    if (!data) return
-    const result = trial(data.datasets.staff[1], data.histogram, n)
-    const task = record('三年考核试算', '至少 ' + n + ' 次优秀，命中 ' + num(result.hit) + ' 人', data)
-    log(list => [task,...list])
-    setLimit(n)
+  const [workspace,set]=useState<Workspace>()
+  const [data,source]=useState<EngineData>()
+  const [editor,edit]=useState<Edit>()
+  const [busy,wait]=useState(false)
+  const [error,fail]=useState('')
+  const [notice,tell]=useState('')
+  const active=useRef<AbortController|null>(null)
+  const invoke:Action=async(action,params={})=>{
+    if(active.current) return
+    const controller=new AbortController()
+    active.current=controller
+    wait(true); fail(''); tell('')
+    try {
+      const response=await request(action==='source'?{op:'analysis'}:{op:'tag',action,...params},controller.signal)
+      if(controller.signal.aborted) return
+      if(action==='source') { source(response);return }
+      const w=response.work
+      if(!w||w.error) throw new Error(w?.error||'标签服务不可用')
+      if(action==='list') set(w)
+      if(w.current) set(prev=>{
+        const before=prev||blank
+        const tags=before.tags.filter(x=>x.id!==w.current.id)
+        return {...before,tags:[w.current,...tags],tasks:w.task?[w.task,...before.tasks].slice(0,100):before.tasks}
+      })
+      if(w.task) tell(w.task.name+' v'+w.task.version+' 已完成 · 共 '+w.task.count+' 项'+(w.task.hits!==null?' · 命中 '+w.task.hits:'')+' · 资料不足 '+w.task.missing)
+      return w
+    } catch(e) {
+      if(!controller.signal.aborted) {
+        if(action==='source') source(undefined)
+        fail(e instanceof Error?e.message:'操作失败，请重试')
+      }
+    } finally {
+      if(active.current===controller) { active.current=null; wait(false) }
+    }
   }
-  return <div className="ae">
-    <header><button onClick={back}>← 工作台首页</button><b>AI 分析引擎</b>
-    </header>
+  useEffect(()=>{
+    void invoke('list')
+    return ()=>{active.current?.abort();active.current=null}
+  },[])
+  function navigate(i:number) {
+    go(i); fail(''); tell('')
+    if(i===1&&!data) void invoke('source')
+    else if(i!==1&&!workspace) void invoke('list')
+  }
+  const messages=<>
+    {!!error&&<div className="tg-error" role="alert">{error}</div>}
+    {!!notice&&<div className="tg-notice" role="status">{notice}</div>}
+  </>
+  return <div className="ae tg" aria-busy={busy}>
+    <header><button onClick={back} disabled={busy||!!editor}>← 工作台首页</button><b>AI 分析引擎</b></header>
     <div className="ae-shell">
-      <nav aria-label="分析模块">{modules.map(([title,path], i) =>
-        <button key={title} aria-label={title} aria-current={page === i ? 'page' : undefined} onClick={() => go(i)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>
-          <span>{title}</span><span className="ae-short">{title.replace(/管理|中心$/, '')}</span>
+      <nav aria-label="分析模块">{menus.map(([title,path],i)=>
+        <button key={title} disabled={busy||!!editor} aria-current={page===i?'page':undefined} onClick={()=>navigate(i)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>{title}
         </button>)}</nav>
-      <main key={page}>
-        <section>
-          <div className="ae-tools"><h2>{modules[page][0]}</h2>
-            <button className="ae-refresh" disabled={loading} onClick={refresh}>{loading ? '读取中' : '重新读取'}</button></div>
-          {page === 4 ? <>
-            <div className="ae-panel">
-              {loading && <div className="ae-body" role="status">正在读取本地数据…</div>}
-              {tasks.map((task,i) => <div key={i} className="ae-row"><div><b>{task.name}</b>
-                <span className="ae-detail">{task.time} · 批次 {task.version} · {task.detail}</span></div>
-                <strong className={task.failed ? 'ae-warn' : ''}>{task.failed ? '失败' : '完成'}</strong></div>)}
-            </div>
-          </> : data ? page === 0 ? <Datasets data={data}/> :
-            <Review page={page} data={data} limit={limit} run={run} go={go}/> :
-            <div className="ae-panel ae-body" role="status">{failed ? <>
-              <h3>未能读取分析数据</h3><p>请检查插件 data 目录中的数据文件、版本与本地运行环境，再重新读取。</p>
-            </> : '正在检查数据来源与统计范围…'}</div>}
-        </section>
+      <main key={editor?'edit':page}>
+        {editor?<TagWizard edit={editor} busy={busy} units={workspace?.units||[]} invoke={invoke}
+          error={error} clear={()=>fail('')} close={()=>{edit(undefined);fail('')}}/>:
+          <section>
+            {messages}
+            {page===1?<><div className="ae-tools"><h2>数据源管理</h2><button className="tg-secondary" disabled={busy}
+              onClick={()=>void invoke('source')}>重新读取</button></div>
+              {data&&<><div>DuckDB · hr-profile.duckdb · {data.date} · {data.version}</div><Datasets data={data}/></>}
+            </>:workspace?page===0?<Library workspace={workspace} busy={busy} invoke={invoke} edit={e=>{tell('');fail('');edit(e)}}/>:
+                <Tasks tasks={workspace.tasks} invoke={invoke}/>:!busy&&<button className="tg-secondary" onClick={()=>void invoke('list')}>重新读取</button>}
+            {busy&&<div className="tg-wait" role="status">正在处理…</div>}
+          </section>}
       </main>
     </div>
   </div>

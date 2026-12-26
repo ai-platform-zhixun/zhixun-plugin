@@ -35,14 +35,16 @@ def read_profile(db, body):
     if not isinstance(revision, str) or len(revision) != 32:
         raise ValueError("Snapshot revision missing")
     db.execute("SET default_null_order='NULLS_LAST_ON_ASC_FIRST_ON_DESC'")
-    db.execute("CREATE TEMP MACRO hr_clock(minutes) AS "
+    db.execute("CREATE OR REPLACE TEMP MACRO hr_clock(minutes) AS "
                "printf('%02d:%02d', floor(minutes/60)::BIGINT, minutes::BIGINT%60)")
     request = body
     path = body.get("path", [])
     tags = [TAGS[i] for i in body.get("tags", [])]
     out = dict(edition=edition, version=version, date=basis.isoformat(), revision=revision,
                path=path, tags=body.get("tags", []), cacheHit=False)
-    if body == {"op": "analysis"}:
+    if body.get("op") == "tag":
+        out["work"] = tag_workflow(db, revision, body)
+    elif body == {"op": "analysis"}:
         out.update(analysis_catalog(db))
     elif body.get("op") == "directory":
         directory(db)

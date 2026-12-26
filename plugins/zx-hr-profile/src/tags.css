@@ -1,0 +1,181 @@
+.zx-hr .tg {
+  --brand: #385be6;
+  --action: #2e4bcc;
+  --hint: #edf1ff;
+  --grid: #e2e6f0;
+  --canvas: #f5f6fb;
+  --raised: #f7f8fc;
+  --secondary: #58637b;
+  --ink: #17213a;
+  --accent-bg: var(--hint);
+  --jadeText: var(--action);
+  --warn: #ab3c1c;
+  --good: #087c60;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.zx-hr[data-dark=true] .tg {
+  --action: #a6bbff;
+  --hint: #263357;
+  --grid: #373d4e;
+  --canvas: #15181f;
+  --raised: #292e3b;
+  --secondary: #bfcae0;
+  --ink: #f4f7ff;
+  --warn: #ffbe9e;
+  --good: #64dbbb;
+}
+.zx-hr .tg main { padding: 24px 28px }
+.zx-hr .tg main > section { max-width: 1480px; gap: 20px }
+.zx-hr .tg button:not(:disabled):hover { color: var(--action); background: var(--hint) }
+.zx-hr .tg button { font-weight: 500 }
+.zx-hr .tg nav button { padding: 12px 13px }
+.zx-hr .tg nav button:disabled { opacity: 1 }
+.zx-hr .tg header button { color: var(--secondary) }
+.zx-hr .tg .tg-primary,.zx-hr .tg .tg-secondary {
+  border: 1px solid var(--grid); background: var(--surface); padding: 9px 18px; line-height: 1.5;
+  border-radius: 8px; white-space: nowrap;
+}
+.zx-hr .tg .tg-primary { background: var(--brand); color: white; border-color: transparent; font-weight: 600 }
+.zx-hr .tg .tg-primary:not(:disabled):hover { background: #2a48ce; color: white }
+.zx-hr .tg .tg-secondary:not(:disabled):hover { border-color: var(--action) }
+.zx-hr .tg select,.zx-hr .tg textarea,.zx-hr .tg input:not([type=checkbox]):not([type=radio]) {
+  background: var(--surface); color: var(--ink); border-radius: 8px; border: 1px solid var(--grid);
+  min-height: 40px; font: inherit; line-height: 1.55; padding: 8px 12px; width: 100%; min-width: 0; max-width: 100%;
+}
+.zx-hr .tg :is(input,select,textarea):focus-visible { outline: 2px solid var(--brand); outline-offset: 1px }
+.zx-hr .tg textarea { line-height: 1.85; resize: vertical; white-space: pre-wrap }
+.zx-hr .tg .tg-filters, .zx-hr .tg-tabs, .zx-hr .tg-actions, .zx-hr .tg-picker, .zx-hr .tg-run, .zx-hr .tg-footer, .zx-hr .tg-multi {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.zx-hr .tg .tg-filters { padding: 18px 22px }
+.zx-hr .tg-tabs { margin-right: auto; gap: 5px }
+.zx-hr .tg .tg-tabs button { padding: 8px 14px; color: var(--secondary) }
+.zx-hr .tg .tg-tabs button[aria-pressed=true] { background: var(--hint); color: var(--action); font-weight: 600 }
+.zx-hr .tg .tg-filters select { width: 132px }
+.zx-hr .tg .tg-filters input[type=search] { width: 220px }
+.zx-hr .tg .ae-tools > input[type=search] { width: 230px }
+.zx-hr .tg-table { overflow-x: auto; min-width: 0 }
+.zx-hr .tg table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; line-height: 1.55 }
+.zx-hr .tg :is(th,td) { padding: 17px 14px; white-space: nowrap; text-align: left; border: none; vertical-align: middle }
+.zx-hr .tg :is(th,td):first-child { padding-left: 22px }
+.zx-hr .tg :is(th,td):last-child { padding-right: 22px }
+.zx-hr .tg th { padding-block: 13px; background: var(--raised); font-weight: 600; color: var(--secondary) }
+.zx-hr .tg td { border-bottom: 1px solid var(--grid) }
+.zx-hr .tg tr:last-child td { border: none }
+.zx-hr .tg tbody tr:hover { background: color-mix(in srgb,var(--hint) 50%,transparent) }
+.zx-hr .tg .tg-link, .zx-hr .tg td button, .zx-hr .tg .tg-actions button {
+  color: var(--action); padding: 4px 2px; text-align: left; border-radius: 4px;
+}
+.zx-hr .tg td .tg-name { color: var(--ink); font-size: 15px; font-weight: 600; max-width: 240px; white-space: normal }
+.zx-hr .tg .tg-actions { flex-wrap: nowrap; gap: 10px }
+.zx-hr .tg td .tg-evidence, .zx-hr .tg td .tg-value {
+  display: block; white-space: nowrap; max-width: min(300px,26vw); text-overflow: ellipsis; overflow: hidden;
+}
+.zx-hr .tg td .tg-evidence { color: var(--secondary) }
+.zx-hr .tg .tg-pill,.zx-hr .tg .tg-version,.zx-hr .tg-chips span {
+  display: inline-block; font-weight: 500; padding: 3px 10px; border-radius: 6px; color: var(--secondary); background: var(--raised);
+}
+.zx-hr .tg .good, .zx-hr .tg .approved, .zx-hr .tg-notice { color: var(--good); background: color-mix(in srgb,var(--good) 10%,var(--surface)) }
+.zx-hr .tg-error, .zx-hr .tg-footer [role=alert] { color: var(--warn) }
+.zx-hr .tg-error,.zx-hr .tg-notice,.zx-hr .tg-wait { padding: 12px 16px; border-radius: 9px }
+.zx-hr .tg-error { background: color-mix(in srgb,var(--warn) 8%,var(--surface)) }
+.zx-hr .tg-empty { padding: 46px 15px; text-align: center; color: var(--secondary) }
+.zx-hr .tg-wizard {
+  width: 100%; max-width: 1480px; min-inline-size: 0; height: 100%; min-height: 450px;
+  display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) auto;
+  gap: 16px; margin: 0 auto; padding: 0; border: 0;
+}
+.zx-hr .tg-wizard > .ae-tools { justify-content: flex-start }
+.zx-hr .tg-wizard > .ae-tools > h2 { font-size: 20px }
+.zx-hr .tg-wizard .tg-version { margin-left: auto; border: 1px solid var(--grid); background: var(--surface) }
+.zx-hr .tg-steps,.zx-hr .tg-block,.zx-hr .tg-footer {
+  border: 1px solid var(--grid); background: var(--surface); border-radius: 12px; min-width: 0;
+  box-shadow: 0 2px 5px #19295603;
+}
+.zx-hr .tg-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: hidden }
+.zx-hr .tg .tg-steps button {
+  border-radius: 0; text-align: left; display: flex; align-items: center; gap: 12px; opacity: 1;
+  padding: 20px clamp(10px,1.6vw,32px); color: var(--secondary); font-size: 16px; font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.zx-hr .tg .tg-steps button + button { border-left: 1px solid var(--grid) }
+.zx-hr .tg .tg-steps button span, .zx-hr .tg-people b {
+  display: grid; place-items: center; width: 30px; height: 30px; background: var(--raised); border-radius: 50%; flex: none;
+}
+.zx-hr .tg .tg-steps button[aria-current=step] { color: var(--action); background: var(--hint); border-bottom-color: var(--brand) }
+.zx-hr .tg .tg-steps button[aria-current=step] span { background: var(--brand); color: white }
+.zx-hr .tg .tg-steps .done { color: var(--ink) }
+.zx-hr .tg .tg-steps .done span { background: #099876; color: white }
+.zx-hr .tg-scroll { min-height: 0; overflow: auto; padding: 0 2px 3px 0 }
+.zx-hr .tg-block { padding: 22px 24px; display: grid; align-content: start; gap: 18px; grid-template-columns: minmax(0,1fr) }
+.zx-hr .tg-block + .tg-block { margin-top: 16px }
+.zx-hr .tg-block h3 { font-size: 17px; line-height: 1.5 }
+.zx-hr .tg-block p { white-space: pre-line; line-height: 1.85 }
+.zx-hr .tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px }
+.zx-hr .tg label { display: grid; gap: 7px; font-weight: 500; min-width: 0 }
+.zx-hr .tg-kinds { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px }
+.zx-hr .tg .tg-kinds button {
+  padding: 14px 16px; border: 1px solid var(--grid); text-align: left; border-radius: 10px;
+  display: flex; gap: 4px; flex-direction: column;
+}
+.zx-hr .tg .tg-kinds b { font-size: 16px }
+.zx-hr .tg .tg-kinds span { color: var(--secondary) }
+.zx-hr .tg .tg-kinds button[aria-pressed=true] { color: var(--action); background: var(--hint); border-color: var(--brand) }
+.zx-hr .tg-columns { display: grid; grid-template-columns: minmax(220px,25%) 1fr; gap: 16px; min-height: 100% }
+.zx-hr .tg-columns .tg-block { margin-top: 0 }
+.zx-hr .tg .tg-sources label,.zx-hr .tg .tg-multi label { display: flex; gap: 9px; align-items: center; padding-block: 5px }
+.zx-hr .tg-sources p { color: var(--secondary); margin-bottom: 5px }
+.zx-hr .tg input:is([type=checkbox],[type=radio]) { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); flex-shrink: 0 }
+.zx-hr .tg-chips { display: flex; gap: 8px; flex-wrap: wrap }
+.zx-hr .tg-chips span,.zx-hr .tg-people b,.zx-hr .tg-formula { background: var(--hint); color: var(--action) }
+.zx-hr .tg-formula { padding: 16px; border-radius: 8px; font-size: 16px }
+.zx-hr .tg-people { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(244px,100%),1fr)); gap: 12px }
+.zx-hr .tg-people > div { display: flex; align-items: center; gap: 10px; border: 1px solid var(--grid); border-radius: 10px; padding: 12px }
+.zx-hr .tg-people strong { display: block; color: var(--ink); font-size: 16px }
+.zx-hr .tg-people span { color: var(--secondary) }
+.zx-hr .tg-people button { margin-left: auto; font-size: 18px }
+.zx-hr .tg .tg-picker > :is(input[type=search],select) { width: 180px }
+.zx-hr .tg-run { border-top: 1px solid var(--grid); padding-top: 16px }
+.zx-hr .tg dl { margin: 0 }
+.zx-hr .tg dl div { display: grid; grid-template-columns: 136px 1fr; padding-block: 10px; border-bottom: 1px solid var(--grid) }
+.zx-hr .tg dt { color: var(--secondary) }
+.zx-hr .tg dd { margin: 0; white-space: pre-line }
+.zx-hr .tg-footer { justify-content: flex-end; padding: 14px 20px }
+.zx-hr .tg-footer span { margin-right: auto }
+.zx-hr .tg dialog { color: var(--ink); background: var(--surface); border: 1px solid var(--grid); border-radius: 14px;
+  width: min(850px,92%); max-height: 85%; padding: 24px; box-shadow: 0 14px 80px #19295629; font-size: 14px }
+.zx-hr .tg dialog > * + * { margin-top: 15px }
+.zx-hr .tg dialog::backdrop { background: #101c3444 }
+@container hr (max-width: 1020px) {
+  .zx-hr .tg main { padding: 16px }
+  .zx-hr .tg .tg-steps button { font-size: 14px; padding: 16px 10px; gap: 6px }
+  .zx-hr .tg .tg-filters { padding: 12px }
+  .zx-hr .tg .tg-filters input[type=search] { flex: 1; min-width: 135px }
+  .zx-hr .tg .tg-tabs { width: 100% }
+  .zx-hr .tg-kinds { grid-template-columns: repeat(2,1fr) }
+}
+@container hr (max-width: 720px) {
+  .zx-hr .tg main { padding: 10px }
+  .zx-hr .tg nav button { padding: 7px 6px }
+  .zx-hr .tg-wizard { gap: 9px }
+  .zx-hr .tg .tg-steps button { padding: 10px 1px; flex-direction: column; text-align: center }
+  .zx-hr .tg .tg-steps button span { width: 24px; height: 24px }
+  .zx-hr .tg .tg-steps button[aria-current=step] { font-weight: bold }
+  .zx-hr .tg .tg-primary,.zx-hr .tg .tg-secondary { padding: 8px 9px }
+  .zx-hr .tg .tg-tabs button { padding: 6px 9px }
+  .zx-hr .tg-tabs,.zx-hr .tg-footer,.zx-hr .tg-wizard > .ae-tools { gap: 6px }
+  .zx-hr .tg-wizard > .ae-tools > h2 { font-size: 16px }
+  .zx-hr .tg-wizard .tg-version { padding: 3px 5px }
+  .zx-hr .tg-footer { padding: 9px }
+  .zx-hr .tg-block { padding: 15px 12px }
+  .zx-hr .tg-columns,.zx-hr .tg-grid { grid-template-columns: minmax(0,1fr); gap: 10px }
+  .zx-hr .tg .tg-sources { display: flex; flex-wrap: wrap; gap: 18px }
+  .zx-hr .tg .tg-sources h3 { width: 100% }
+  .zx-hr .tg .tg-kinds button { padding: 10px }
+  .zx-hr .tg .tg-kinds b { font-size: 14px }
+  .zx-hr .tg .tg-picker > :is(input[type=search],select) { flex: 1; min-width: 120px }
+  .zx-hr .tg dl div { grid-template-columns: 94px 1fr }
+  .zx-hr .tg .tg-table table[aria-label=标签清单] :is(td,th):first-child { padding: 9px; max-width: 124px; position: sticky; left: 0; background: var(--surface) }
+  .zx-hr .tg td .tg-evidence,.zx-hr .tg td .tg-value { max-width: 145px }
+}

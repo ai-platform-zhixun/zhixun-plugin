@@ -18,6 +18,7 @@ const out = process.env.HR_EVIDENCE
 const interactive=process.env.HR_LAYOUT==='inspect'
 const smoke=interactive && process.argv.includes('--smoke')
 let app, release, page, api, live
+if (process.env.HR_LAYOUT === 'engine' || (interactive && smoke)) process.env.ZHIXUN_HR_TAG_HOME = folder
 try {
   if (out) await mkdir(out, { recursive: true })
   const env = Object.fromEntries(
@@ -224,7 +225,7 @@ try {
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: 'AI 分析引擎' }).click()
-    await page.locator('.ae summary').first().waitFor({ timeout: 40000 })
+    await page.getByRole('table',{name:'标签清单'}).waitFor({ timeout: 40000 })
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
       await page.waitForEvent('close', { timeout: 0 })
@@ -1204,7 +1205,7 @@ try {
   }
   }
 } catch (e) {
-  if (out && page) await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
+  if (out && page && process.env.HR_LAYOUT !== 'engine') await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
   throw e
 } finally {
   try {

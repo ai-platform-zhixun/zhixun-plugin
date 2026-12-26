@@ -4,6 +4,7 @@ import { validGeneration } from './generation.ts'
 import { isPrompt } from './semantic.ts'
 import { requestOK } from './studio.ts'
 import { query } from './bridge.mjs'
+import { validTagRequest } from './tag-model.ts'
 
 export const name = 'zx-hr-profile'
 export const inject = ['connection']
@@ -45,7 +46,9 @@ export function apply(ctx: Context) {
         // The host's model registry and adapters are outside the local file boundary.
         if (body.op === 'models' && Object.keys(body).length === 1) return json([])
         if (validGeneration(body) || isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
-        if (body.op === 'analysis') {
+        if (body.op === 'tag') {
+          if (!validTagRequest(body)) return json(null, 400)
+        } else if (body.op === 'analysis') {
           if (Object.keys(body).length !== 1) return json(null, 400)
         } else {
           if (body.refresh === true) delete body.refresh

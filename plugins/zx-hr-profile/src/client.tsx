@@ -17,6 +17,7 @@ import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
 import engine from './engine.css'
+import tags from './tags.css'
 import workspace from './workspace.css'
 import views from './views.css'
 export const name = 'zx-hr-profile'
@@ -69,7 +70,7 @@ export function apply(ctx: Client) {
       layout +
       '\n' +
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
-    node.textContent += '\n' + engine
+    node.textContent += '\n' + engine + '\n' + tags
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

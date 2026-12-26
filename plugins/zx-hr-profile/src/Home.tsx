@@ -280,7 +280,7 @@ export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dar
                 {engine && (
                   <button type="button" className="vw-welcome-action" onClick={engine} aria-label="AI 分析引擎">
                     <span className="vw-welcome-action-icon"><I k="ai" /></span>
-                    <span><strong>AI 分析引擎</strong><small>核对数据集、试算标签与查看洞察</small></span>
+                    <span><strong>AI 分析引擎</strong></span>
                     <I k="arrow" />
                   </button>
                 )}
