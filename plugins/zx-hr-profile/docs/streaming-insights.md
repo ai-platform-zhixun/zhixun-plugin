@@ -1,5 +1,36 @@
 # P15 人力画像流式问答与数据图
 
+## 1.0.0 本地文件版 · 常规画像对话需求评审
+
+员工在组织或员工画像内追问时，希望单次输入就能阅读主会话同款消息。P0 为原生编辑器、用户气泡、正文、停止和对象隔离。可展开的思考、时间、复制和用量只呈现本轮实际收到的字段。无思考时不出现空行。普通本地结果直接展示，专业解读继续完整校验。九维演示和独立洞察不变。
+
+本轮只用合成流测试。正式接口 models 必须返回空数组，generate 仍为 403。禁止接入主会话历史、文件和通用工具。输入法确认不发送，空白不可发，停止保留已收到内容，重试清除旧思考，换对象和新建不串话。验收观察一次发送、增量更新、零真实调用和零跨对象残留，未评估效率收益。
+
+### 设计与实施顺序
+
+F315、H092 通过根作用域工厂复用桌面聊天组件，编辑器独立保存草稿。K199 持有对象、快捷问题和依据，画像接口继续沿用 H089/H090 的本地限制。先验证协议及禁用边界，再接入编辑和消息，最后在隔离 Electron 中检查模拟流、停止和回退。旧宿主缺少工厂时保留插件输入和消息。以下模型调用记录只适用于历史版本。
+
+### 复验
+
+Windows、Node 24、RC2 和插件 1.0.0 源码。先接入桌面 P15 的 F315/H092 工厂，再装配 K199。未更新安装包。运行 `npm.cmd run typecheck` 和 `npm.cmd test`，176 项通过。接口禁用由 tests/local-data.test.mjs 独立检查。Windows 本机已有离线依赖及本地快照时，在插件目录执行以下命令。
+
+```powershell
+$desktop = (Resolve-Path ../../../zhixun-desktop).Path
+$env:HR_ELECTRON = Join-Path $desktop 'apps/desktop/node_modules/electron/dist/electron.exe'
+$env:HR_LAYOUT = 'conversation'
+$env:ZHIXUN_HR_PYTHON = (Resolve-Path data/python/Scripts/python.exe).Path
+$env:HR_CHAT_FIXTURE = Join-Path $desktop 'packages/client/ui-chat/tests/scoped-electron.mjs'
+try {
+  node scripts/portrait-electron.mjs
+  if ($LASTEXITCODE) { throw 'Native conversation check failed' }
+} finally {
+  Remove-Item Env:HR_CHAT_FIXTURE -ErrorAction SilentlyContinue
+}
+node scripts/portrait-electron.mjs
+```
+
+两次均通过。脚本在浏览器测试层提供合成目录和 NDJSON，分别检查桌面源组件与独立回退。原生路径展开思考、检查正文两次更新和 105 个模拟 token，测试停止、失败重试、回底、新建清草稿和切换员工。测试适配器不进入插件包。未验证正式打包、Web 或 Linux。
+
 ## 0.1.40 · 画像专用会话
 
 组织和员工画像各保留一个会话框，继续按当前画像、选卡、视角和提问胶囊操作。宿主提供 conversation.scoped 时使用主会话的输入卡片、按钮图形和嵌入式布局。旧宿主或单独运行时使用插件内的输入框。两条路径共用同一份草稿、当前模型和消息，均不打开普通会话、不接入附件和通用工具。看板模式仍无对话。模型身份按实际目录选择在本地回答。超出范围时引导回到画像，缺少可用指标不再触发无效重试。

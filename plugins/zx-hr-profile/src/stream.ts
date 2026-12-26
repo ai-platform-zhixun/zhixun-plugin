@@ -2,8 +2,27 @@ import type { Result } from './generation'
 import type { Spec } from './explore'
 
 export type Copy = Pick<Result, 'title' | 'analysis' | 'advice'>
+export type Usage = {
+  totalTokens: number
+  uncachedInputTokens: number
+  outputTokens: number
+  reasoningTokens?: number
+  routes?: { provider: string; model: string }[]
+}
+
+function validUsage(value: Usage) {
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0
+  return value && count(value.totalTokens) && count(value.uncachedInputTokens) && count(value.outputTokens)
+    && value.totalTokens === value.uncachedInputTokens + value.outputTokens
+    && (value.reasoningTokens === undefined || (count(value.reasoningTokens) && value.reasoningTokens <= value.outputTokens))
+    && (value.routes === undefined || (Array.isArray(value.routes) && value.routes.length <= 8 &&
+      value.routes.every(r => r && [r.provider, r.model].every(s => typeof s === 'string' && s.length <= 240))))
+}
+
 export type Progress =
-  { kind: 'lookup' | 'planning' | 'writing' | 'retry' } | { kind: 'chart'; queries: Spec[] } | ({ kind: 'text' } & Copy)
+  | { kind: 'thinking'; delta: string }
+  | { kind: 'usage'; usage: Usage }
+  | { kind: 'lookup' | 'planning' | 'writing' | 'retry' } | { kind: 'chart'; queries: Spec[] } | ({ kind: 'text' } & Copy)
 type Frame = Progress | { kind: 'error'; error: string } | { kind: 'done'; result: Result }
 export const media = 'application/x-ndjson'
 export const failure = (e: unknown) => {
@@ -84,6 +103,7 @@ export async function readAnswer(
   if (!reader) throw Error('incomplete')
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let pending = ''
+  let thoughtSize = 0
   try {
     while (true) {
       const { value, done } = await reader.read()
@@ -95,10 +115,20 @@ export async function readAnswer(
         pending = pending.slice(end + 1)
         if (!row.trim()) continue
         const frame = JSON.parse(row) as Frame
-        if (frame.kind === 'done' && frame.result) return frame.result
+        if (frame.kind === 'done') {
+          if (!frame.result) throw Error('format')
+          return frame.result
+        }
         if (frame.kind === 'error') return { error: frame.error }
-        if (!['lookup', 'planning', 'chart', 'writing', 'retry', 'text'].includes(frame.kind)) throw Error('format')
-        onProgress(frame as Progress)
+        if (frame.kind === 'thinking') {
+          if (typeof frame.delta !== 'string' || /[<>]/.test(frame.delta)) throw Error('format')
+          thoughtSize += frame.delta.length
+          if (thoughtSize > 16000) throw Error('format')
+        } else if (frame.kind === 'usage') {
+          if (!validUsage(frame.usage)) throw Error('format')
+        } else if (frame.kind === 'retry') thoughtSize = 0
+        else if (!['lookup', 'planning', 'chart', 'writing', 'text'].includes(frame.kind)) throw Error('format')
+        onProgress(frame)
       }
       if (pending.length > 65536) throw Error('format')
     }

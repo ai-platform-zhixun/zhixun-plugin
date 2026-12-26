@@ -54,7 +54,7 @@
   font-variant-numeric: tabular-nums;
   background: var(--canvas);
   height: 100%;
-  & button {
+  & button:where(:not([data-scoped-turn] *, [data-composer-card] > * > button)) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -62,7 +62,7 @@
     color: inherit;
     white-space: nowrap;
   }
-  & button:hover:not(:disabled) {
+  & button:where(:not([data-scoped-turn] *, [data-composer-card] > * > button)):hover:not(:disabled) {
     box-shadow: none;
     background: var(--raised);
     color: var(--blueText);

@@ -52,6 +52,10 @@ test('the local route accepts fixed scopes and never opens the host model catalo
     assert.equal((await s.post(req)).status, 400)
   }
   assert.deepEqual(await (await s.post({ op: 'models' })).json(), [])
+  const denied = await s.post({ op: 'generate', provider: 'local', model: 'test', question: '统计人员状态',
+    tab: 2, focus: ['status'], scope: { path: [], tags: [] } })
+  assert.equal(denied.status, 403)
+  assert.deepEqual(await denied.json(), { error: 'model' })
   await s.stop()
   assert.ok(s.closed())
 })
