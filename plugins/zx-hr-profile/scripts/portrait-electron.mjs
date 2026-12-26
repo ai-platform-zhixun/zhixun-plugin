@@ -265,6 +265,8 @@ try {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (conversation) {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
+  } else if(process.env.HR_LAYOUT === 'executive'){
+    await (await import('./executive-check.mjs')).checkExecutive({page,desk,capture,app})
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
@@ -304,7 +306,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['executive','insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'engine') {
     await (await import('./engine-check.mjs')).checkEngine({ page, app, desk, out })

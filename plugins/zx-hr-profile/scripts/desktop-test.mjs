@@ -252,6 +252,8 @@ try {
   console.log('PASS Windows RC2 drawer and main panel', expected)
   if (process.env.HR_LAYOUT === 'conversation-demo') {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
+  } else if (process.env.HR_LAYOUT === 'executive') {
+    await (await import('./executive-check.mjs')).checkExecutive({page, desk:desk.locator('.hr-container:visible'), capture})
   } else if (process.env.HR_LAYOUT === 'insight') {
     await (await import('./insight-check.mjs')).checkInsights({page, desk:desk.locator('.hr-container:visible'), capture})
   } else if (process.env.HR_LAYOUT === 'entry') {

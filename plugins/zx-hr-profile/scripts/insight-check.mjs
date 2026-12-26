@@ -80,7 +80,9 @@ export async function checkInsights({ page, desk, capture, app }) {
   assert.match(await canvas.innerText(), /本科及以上/)
   assert.match(await canvas.innerText(), /40 岁以下/)
   assert.match(await canvas.innerText(), /已轮岗 5 人/)
-  assert.match(await canvas.innerText(), /行政服务公司本级 117\.9%/)
+  assert.match(await canvas.innerText(), /行政服务公司 117\.9%/)
+  const admin = ix.locator('.ix-benchmark-row').filter({ hasText: '行政服务公司' })
+  assert.equal(await admin.locator('b').innerText(), '117.9%')
   assert.doesNotMatch(await canvas.innerText(), /优先核对.+的工作安排/)
   const watch = canvas.locator('.ix-finds [data-watch="true"]')
   assert.ok(await watch.locator('strong.ix-finding-title').count())
@@ -149,13 +151,16 @@ export async function checkInsights({ page, desk, capture, app }) {
   await waitForGeneration()
   await topicWait('出差与调配')
   assert.match(await ix.locator('.ix-question-chart').innerText(), /出差较频繁部门/)
-  assert.match(await canvas.innerText(), /商品一部出差 21 次/)
+  assert.match(await canvas.innerText(), /商品一部出差 17 次/)
   assert.match(await canvas.innerText(), /期货衍生品部/)
   await shot('部门出差对照')
   await click('回到本期洞察')
   await topic('编制与缺口')
   await topicWait('编制与缺口')
-  assert.match(await ix.innerText(), /1,556/)
+  // Model 1.3 intentionally suppresses the older synthetic quota.
+  assert.match(await canvas.innerText(), /当前在册 1,532 人，在岗 1,430 人/)
+  assert.match(await canvas.innerText(), /核准编制未接入，暂不能计算缺编人数/)
+  assert.doesNotMatch(await ix.innerText(), /1,556/)
   await click('返回全景')
   await ready()
   await ix
@@ -173,10 +178,10 @@ export async function checkInsights({ page, desk, capture, app }) {
     assert.ok(await ix.locator('.ix-structure-root').innerText())
     if (unit === '集团本部 洞察') {
       const department = ix.locator('.ix-structure-nodes button')
-      assert.equal(await department.count(), 3)
+      assert.equal(await department.count(), 23)
       const names = await department.evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
       await shot('本部结构')
-      for (const name of names) {
+      for (const name of names.slice(0, 3)) {
         await ix.locator('.ix-structure').getByRole('button', { name, exact: true }).click()
         await ready()
         assert.match(await ix.locator('.ix-kpi').first().innerText(), /折算饱和度/)
@@ -185,7 +190,7 @@ export async function checkInsights({ page, desk, capture, app }) {
           name.startsWith('信息科技二部') ? '工时投入' : undefined)
         assert.match(await canvas.innerText(), /本科及以上.*集团整体/s)
         assert.match(await canvas.innerText(), /折算饱和度.*集团内部门中位数/s)
-        assert.match(await canvas.innerText(), /轮岗.*集团整体/s)
+        assert.match(await canvas.innerText(), /年内已轮岗 .*未来轮岗计划未登记/s)
         if (name.startsWith('信息科技二部')) {
           assert.match(await canvas.innerText(), /核对投入偏高人员的任务安排/)
           assert.match(await canvas.innerText(), /127.3%/)
@@ -224,20 +229,20 @@ export async function checkInsights({ page, desk, capture, app }) {
     await ready()
     assert.deepEqual((await desk.locator('.hw-tabs button').allTextContents()).slice(0, 2), ['智询洞察', '概览'])
     assert.ok(await canvas.locator('.ix-summary li').count())
-    await checkCrossDimensions(['基本信息','关键历练','能力素质','成就信息','工作投入'], ['岗位与历练','核心优势','待发展与关注'],
+    await checkCrossDimensions(['基本信息','关键历练','能力素质','成就信息','工作投入'], ['岗位与历练','能力与成果','面谈关注'],
       i === 0 ? '能力素质' : undefined)
-    assert.match(await canvas.innerText(), /同部门其他员工中位数/)
-    assert.match(await canvas.innerText(), /分角色反馈指出的改进重点/)
+    assert.match(await canvas.innerText(), /同部门其他员工中位数|部门可比样本不足/)
+    assert.match(await canvas.innerText(), /分角色反馈未登记/)
     assert.ok(await canvas.locator('.ix-finds [data-watch="true"] strong.ix-finding-title').count())
-    if (i === 0) assert.match(await canvas.innerText(), /下级 5 人/)
-    if (i === 1) assert.match(await canvas.innerText(), /连续 4 年考核良好及以上/)
-    if (i === 2) assert.match(await canvas.innerText(), /最近 3 年为优秀/)
+    assert.match(await canvas.innerText(), /核对投入与阶段交付/)
+    assert.doesNotMatch(await canvas.innerText(), /下级 5 人|上级 3 人/)
     await shot('员工画布-' + (i + 1))
     if (i === 0) {
       await ix.locator('.ix-follow').getByRole('button', { name: '考核与 360 反馈怎样？' }).click()
       await waitForGeneration()
       await topicWait('考核与 360')
-      assert.match(await ix.locator('.ix-question-chart').innerText(), /本轮分角色反馈覆盖/)
+      assert.match(await canvas.innerText(), /考核与 360 · 智询总结/)
+      assert.equal(await ix.locator('.ix-question-chart').count(), 0)
       await shot('员工360生成')
       await click('回到本期洞察')
     }
@@ -258,13 +263,13 @@ export async function checkInsights({ page, desk, capture, app }) {
   }
   assert.equal(employees.size, 3)
   await desk.locator('.rg-person').nth(3).click()
-  await desk.locator('.ly.person-home').waitFor()
-  assert.equal(await ix.count(), 0)
+  await ready()
+  assert.equal(await ix.locator('.ix-leader').count(), 1)
   await click('返回花名册')
   await click('返回首页')
   assert.equal(calls, 0)
   if (app) assert.equal(await page.evaluate(() => window.profileReads.includes('generate')), false)
   console.log(
-    'PASS one canvas, group, seven units, three departments, first three directory employees and zero model calls',
+    'PASS one canvas, group, seven units, three departments, four directory employees and zero model calls',
   )
 }

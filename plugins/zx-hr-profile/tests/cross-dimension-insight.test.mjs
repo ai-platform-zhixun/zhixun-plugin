@@ -56,3 +56,21 @@ test('员工优势和发展项连接五维，按有效样本与同部门比较',
   assert.match(prose(report), /119\.9%，同部门其他员工中位数为 117\.0%，高 2\.9 个百分点/)
   assert.equal(crossDimensionInsight({...x, facts:{}},true), undefined)
 })
+
+test('1.3 没有分角色反馈，仍能从面谈要点核查五维，不能推断评价', () => {
+  const x = {
+    ...snapshot, model:'1.3', path:[],
+    person:{ 基本信息:{ 登记岗位:'项目经理', 现岗整月:12 }, 关键历练:{} },
+    facts:{
+      months:[{ 月份:'2026-11', 工时:168, 工作日:20 }],
+      annual:[{ 年度:'2025', 等级:'良好' }],
+      skills:[{ 技能:'调度', 等级:'掌握' }],
+    },
+  }
+  const report = crossDimensionInsight(x,true)
+  assert.deepEqual(dimensions(report), [1,2,3,4,5])
+  assert.match(prose(report), /调度/)
+  assert.match(prose(report), /分角色反馈未登记/)
+  assert.doesNotMatch(prose(report), /上级 . 人|下级 . 人|同级 . 人|undefined/)
+  assert.equal(crossDimensionInsight({...x, facts:{}},true), undefined)
+})

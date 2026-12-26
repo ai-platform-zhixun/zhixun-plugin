@@ -91,7 +91,7 @@ function departments(x: Data): CrossInsight | undefined {
 
 function employee(x: Data): CrossInsight | undefined {
   const feedback = scriptedFeedback(x)
-  if (!feedback.length) return
+  if (!feedback.length && x.model !== '1.3') return
   const { assignment, annualLine, annual } = staffEvidence(x)
   const position = dimensionInsight(x, 1)
   const experience = dimensionInsight(x, 2)
@@ -104,6 +104,29 @@ function employee(x: Data): CrossInsight | undefined {
       : percent(latest.work) + '。当前月份的部门可比样本不足。') +
       (work.above >= 2 ? '连续 ' + work.above + ' 个完整月高于该部门参照。' : '')
     : '本期工时记录不足以建立完整月比较。'
+  if (x.model === '1.3') {
+    if (!annual && !assignment && !latest) return
+    const competency = dimensionInsight(x, 3)
+    const review = annualLine || '尚无可比年度考核。'
+    return {
+      summary: [review, assignment, '面谈时请结合近期项目，核对本人承担的工作和实际交付。'].filter(Boolean).join(' '),
+      groups: [
+        { name: '岗位与历练', icon: 'work', findings: [
+          finding(position.title, position.analysis, 1),
+          finding(experience.title, experience.analysis, 2),
+        ] },
+        { name: '能力与成果', icon: 'trend', findings: [
+          finding(annual?.run && annual.run.length >= 2 ? '考核表现具有连续性' : '考核与项目分工',
+            [review, assignment].filter(Boolean).join(' '), 4, 2),
+          finding('技能与项目应用', competency.analysis, 3),
+        ] },
+        { name: '面谈关注', icon: 'pin', attention: true, findings: [
+          finding('核对投入与阶段交付', comparisons + '结合项目节点确认当前分工及下一阶段安排。', 5, 2),
+          finding('核实技能应用', '分角色反馈未登记。可请本人选一项近期交付，说明如何运用专业技能解决问题。', 3),
+        ] },
+      ],
+    }
+  }
   const messages = feedback.map(r => r.role + ' ' + r.count + ' 人反馈' + r.strength + '。').join(' ')
   const development = feedback.map(r => r.role + '反馈建议' + r.improvement + '。').join(' ')
   return {

@@ -357,7 +357,7 @@ function Reading({
   const toggle = (v: string) => set(panel === v ? '' : v)
   const draftKey = readingKey(id, panel)
   return (
-    <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
+    <div className="ly-reading" data-specialist={tab>0} data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
         <span className="ly-ai">{tab ? '智询洞察' : 'AI'}</span>
       </div>

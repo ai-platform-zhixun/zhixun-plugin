@@ -1,3 +1,4 @@
+import { LeaderBrief } from './LeaderBrief'
 import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
@@ -347,6 +348,15 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   }))
   const [item, open] = useState<Indicator>()
   const [panel, toggle] = useState(false)
+  const [presenting, setPresenting] = useState(false)
+  useEffect(() => {
+    if (!presenting) return
+    const exit = (event:KeyboardEvent) => {
+      if (event.key === 'Escape' && !item) setPresenting(false)
+    }
+    window.addEventListener('keydown',exit)
+    return () => window.removeEventListener('keydown',exit)
+  },[presenting,item])
   const [draft, edit] = useState('')
   const [past, save] = useState<Turn[]>([])
   const [stack, history] = useState<View[]>([])
@@ -510,6 +520,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   return (
     <div
       className="ix"
+      data-presenting={presenting}
       ref={top}
       data-topic={topic}
       data-generating={pending?.reason}
@@ -581,6 +592,9 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             {name}
             {person ? ' · ' + String(x.person?.基本信息.登记岗位 ?? '') : ''}
           </span>
+          <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
+            <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
+          </button>
           <details className="ix-data">
             <summary>数据说明</summary>
             <div>
@@ -637,6 +651,9 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
         ) : (
           current && (
             <div className="ix-result" key={current.generation}>
+              {topic==='全景' && !question && <LeaderBrief x={x} report={r} cross={cross}
+                evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab,true)}
+                discuss={()=>toggle(true)}/>}
               <article className="ix-canvas" aria-label="智询洞察画布" data-cross-dimension={!!cross}>
                 <section className="ix-summary">
                   <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>

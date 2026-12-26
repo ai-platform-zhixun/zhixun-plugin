@@ -1114,7 +1114,9 @@ function addOrganizationPosition(
     '大连商品交易所行政服务有限责任公司',
   ]
   const selectedUnits = layout.flatMap((unit) => {
+    // The local model may supply display labels instead of registered names.
     const row = peers.units.find((item) => item.unit === unit)
+      ?? peers.units.find((item) => item.unit === unitName(unit).replace(/本级$/, ''))
     return row ? [unitName(row.unit) + ' ' + pct(row.work)] : []
   })
   const position =

@@ -42,7 +42,7 @@ const unitLabels: Record<string, string> = {
   北京大商所期货与期权研究中心有限公司: '研究中心',
 }
 
-const shortUnit = (label: string) => unitLabels[label] ?? label
+export const shortUnit = (label: string) => unitLabels[label] ?? label
 
 function completeMonths(x: Data) {
   return (x.facts?.months ?? [])
