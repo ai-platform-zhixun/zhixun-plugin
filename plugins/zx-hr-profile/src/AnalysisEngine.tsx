@@ -154,7 +154,7 @@ export function AnalysisEngine({ back }: { back: () => void }) {
   }
   return <div className="ae">
     <header><button onClick={back}>← 工作台首页</button><b>AI 分析引擎</b>
-      <span>{data ? (data.edition === 'simulation' ? '模拟数据 · ' : '本地数据 · ') : ''}只读试算</span>
+      <span>只读试算</span>
     </header>
     <div className="ae-shell">
       <nav aria-label="分析模块">{modules.map(([title,path], i) =>

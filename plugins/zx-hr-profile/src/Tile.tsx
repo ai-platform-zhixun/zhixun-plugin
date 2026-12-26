@@ -333,7 +333,7 @@ export function CardHeader({
               ))}
             </div>
             {local ? (
-              <small>{title.endsWith(' · 示例')?'示例展示':'仅本地核对'}</small>
+              !title.endsWith(' · 示例') && <small>仅本地核对</small>
             ) : (
               <>
                 <button

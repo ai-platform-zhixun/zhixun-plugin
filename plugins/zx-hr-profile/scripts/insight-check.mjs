@@ -137,7 +137,7 @@ export async function checkInsights({ page, desk, capture, app }) {
   await ix.locator('.ix-question-chart').getByText('集团各单位的工时饱和度对照').waitFor()
   await ix.locator('.ix-question-chart').getByRole('button', { name: '下钻生成 集团本部', exact: true }).click()
   await waitForGeneration()
-  await ix.locator('.ix-question-chart').getByText('本部三个演示部门的工时饱和度').waitFor()
+  await ix.locator('.ix-question-chart').getByText('本部三个部门的工时饱和度').waitFor()
   await shot('图表下钻生成')
   await ix.locator('.ix-question-chart').getByRole('button', { name: '下钻生成 信息科技二部', exact: true }).click()
   await waitForGeneration()

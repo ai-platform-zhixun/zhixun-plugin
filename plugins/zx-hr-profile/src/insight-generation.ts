@@ -144,7 +144,7 @@ function organizationWorkPlot(
     const first = rows[0]
     if (first)
       return {
-        title: '本部三个演示部门的工时饱和度',
+        title: '本部三个部门的工时饱和度',
         period: period(latest) + ' · 单位加权值 ' + p(current),
         unit: '%',
         rows,
@@ -335,7 +335,7 @@ function reviewPlot(x: Data, complete: boolean): InsightPlot | undefined {
   if (feedback.length)
     return {
       title: '本轮分角色反馈覆盖',
-      period: '固定演示反馈 · 按角色汇总',
+      period: '预设反馈 · 按角色汇总',
       unit: '人',
       rows: feedback.map((row) => ({ label: row.role, value: row.count, detail: row.strength })),
       note:

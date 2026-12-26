@@ -474,7 +474,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
         ...list.slice(-19),
         {
           question,
-          reply: '这个问题暂未配置演示。可以选下面的问题生成洞察。',
+          reply: '暂不支持这个问题。可以选下面的问题生成洞察。',
           view: { topic },
         },
       ])

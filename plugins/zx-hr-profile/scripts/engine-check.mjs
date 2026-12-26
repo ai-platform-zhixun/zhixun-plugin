@@ -6,8 +6,13 @@ export async function checkEngine({page,app,desk,out}) {
   const click = name => page.getByRole('button', { name, exact: typeof name === 'string' }).click()
   const resize = width => app.evaluate(({BrowserWindow}, w) => BrowserWindow.getAllWindows()[0].setContentSize(w,840), width)
   const main = page.locator('.ae main')
+  const checkCopy = async () => {
+    assert.equal(await page.locator('.ae header span').innerText(), '只读试算')
+    assert.doesNotMatch(await page.locator('.ae').innerText(), /模拟|拟真|演示数据|示例数据|仅供演示/)
+  }
   const has = text => main.getByText(text).first().waitFor()
   const shot = async name => {
+    await checkCopy()
     assert.ok(await main.evaluate(e => e.scrollWidth <= e.clientWidth + 1),name)
     if (out) await page.screenshot({path:join(out,name + '.png')})
   }
@@ -26,6 +31,7 @@ export async function checkEngine({page,app,desk,out}) {
   await has('考核等级')
   await click(/来源表 29/)
   assert.equal(await main.locator('summary').count(),29)
+  await checkCopy()
   await search.fill('考核年度')
   await has('hr.t07')
   await click(/质量检查/)
@@ -33,6 +39,7 @@ export async function checkEngine({page,app,desk,out}) {
   await shot('质量检查')
   await click('指标管理')
   await has('13.1%')
+  await checkCopy()
   await click('标签管理')
   await has('168 人')
   await has('250 人')
@@ -49,6 +56,7 @@ export async function checkEngine({page,app,desk,out}) {
   await has('3.7%')
   await click('任务中心')
   await has(/命中 47 人/)
+  await checkCopy()
   assert.equal(await reads(),1)
   await page.evaluate(()=>document.body.toggleAttribute('data-ds-dark-theme',true))
   await resize(390)

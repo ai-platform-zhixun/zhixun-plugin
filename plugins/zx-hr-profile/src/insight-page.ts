@@ -1370,7 +1370,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
       '本轮 360 分角色反馈',
       String(feedback.reduce((n, row) => n + row.count, 0)),
       '人',
-      '本机固定演示反馈 · 2026 年 12 月',
+      '预设反馈 · 2026 年 12 月',
       feedback.flatMap((row) => [
         row.role + ' · ' + row.count + ' 人。肯定：' + row.strength + '。',
         '建议：' + row.improvement + '。',
