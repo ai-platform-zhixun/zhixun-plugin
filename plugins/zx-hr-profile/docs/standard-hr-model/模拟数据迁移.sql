@@ -21,19 +21,7 @@ FROM s_person p LEFT JOIN s_display d ON d.emp=p.工号 AND d.active;
 INSERT INTO links SELECT p.rid,d.rid,'SEX' FROM s_person p JOIN s_display d ON d.emp=p.工号 AND d.active;
 
 -- 人员范围以当前名册和 active 的双向集合校验为准。未结历史不能单独令人员在册。
--- 同一部门号与同名在整批内部经历中只有一个已知单位，才可作测试归并。
-CREATE TEMP TABLE resolved AS
-WITH mapping AS (
-    SELECT dept_id,department,min(employer) AS mapped_unit,min(rid) AS proof
-    FROM s_history WHERE scope='GROUP_INTERNAL' AND employer IS NOT NULL AND dept_id IS NOT NULL
-    GROUP BY dept_id,department HAVING count(DISTINCT employer)=1
-)
-SELECT h.* REPLACE(coalesce(h.employer,m.mapped_unit) AS employer),
-       IF(h.employer IS NULL,m.proof,NULL) AS supporting_row
-FROM s_history h LEFT JOIN mapping m USING(dept_id,department)
-WHERE h.scope='GROUP_INTERNAL';
-INSERT INTO links SELECT rid,supporting_row,'DEPARTMENT_UNIT' FROM resolved WHERE supporting_row IS NOT NULL;
-INSERT INTO flags SELECT rid,'UNIT_BY_DEPARTMENT','assignment','SIM_INFERRED' FROM resolved WHERE supporting_row IS NOT NULL;
+-- 只接受本条内部任职记录明确提供的单位，不用部门名称、同事或其他时期推定。
 CREATE TEMP TABLE internal AS
 SELECT h.*,ends+1 AS stop_on,
     CASE WHEN employer IS NULL THEN 'NO_EMPLOYER'
@@ -42,7 +30,7 @@ SELECT h.*,ends+1 AS stop_on,
              SELECT 1 FROM s_history n WHERE n.emp=h.emp AND n.scope=h.scope
                 AND n.assignment=h.assignment AND n.starts>h.starts AND n.starts<=h.ends
          ) THEN 'EARLIER_PRIMARY_OVERLAP' END AS problem
-FROM resolved h LEFT JOIN s_roster r USING(emp);
+FROM s_history h LEFT JOIN s_roster r USING(emp) WHERE h.scope='GROUP_INTERNAL';
 INSERT INTO flags SELECT rid,problem,'assignment','HOLD' FROM internal WHERE problem IS NOT NULL;
 INSERT INTO flags SELECT rid,'SECONDMENT_UNVERIFIED','secondment','HOLD' FROM s_history
 WHERE scope='EXTERNAL_SECONDMENT';

@@ -78,9 +78,9 @@ def attach(db: Connection, source: Path) -> None:
 
 def transfer(db: Connection, checksum: str) -> None:
     schema, edition, version, basis, revision = db.execute("SELECT * FROM raw.main.snapshot_meta").fetchone()
-    batch = "SIM-1.2-" + checksum
+    batch = "SIM-1.2-SOURCE-" + checksum
     db.execute("""
-        INSERT INTO ingest.release SELECT ?, '1.2','P1-test-v1','SIM_UNVERIFIED',?,
+        INSERT INTO ingest.release SELECT ?, '1.2','P1-source-only-v2','SIM_UNVERIFIED',?,
             ((?::DATE+1)::TIMESTAMP AT TIME ZONE 'Asia/Shanghai') - INTERVAL 1 MICROSECOND,
             current_timestamp,'Asia/Shanghai','SIMULATION_ONLY',NULL,1
     """, [batch, basis, basis])
@@ -99,7 +99,7 @@ def transfer(db: Connection, checksum: str) -> None:
             FROM (SELECT rowid::VARCHAR AS num,to_json(t) AS body FROM raw.{name} t)
         """, [revision])
         print(f"Read {name}: {n}", flush=True)
-    db.execute("INSERT INTO ingest.lineage SELECT id,'P1-test-v1',NULL FROM ingest.source_row")
+    db.execute("INSERT INTO ingest.lineage SELECT id,'P1-source-only-v2',NULL FROM ingest.source_row")
     db.execute("INSERT INTO ingest.lineage_input SELECT id,id,id,'MAIN' FROM ingest.source_row")
     for stmt in db.extract_statements((ROOT / "模拟数据迁移.sql").read_text(encoding="utf-8")):
         db.execute(stmt)
@@ -114,7 +114,7 @@ def audit(db: Connection, checksum: str) -> None:
     require(set(inventory) == {("ingest", "BASE TABLE", 8), ("core", "BASE TABLE", 81),
                                ("mart", "VIEW", 13)}, "Wrong database boundary")
     require(scalar(db, "SELECT count(*) FROM ingest.release WHERE model='1.2' AND "
-                   f"id='SIM-1.2-{checksum}' AND scope='SIMULATION_ONLY'") == 1, "Snapshot mismatch")
+                   f"id='SIM-1.2-SOURCE-{checksum}' AND scope='SIMULATION_ONLY'") == 1, "Snapshot mismatch")
     counts = dict(db.execute("SELECT batch_id,count(*) FROM ingest.source_row GROUP BY 1").fetchall())
     batches = db.execute("SELECT dataset,id,row_count,digest FROM ingest.batch").fetchall()
     require(len(batches) == len(TABLES), "Unexpected number of source batches")
@@ -141,13 +141,24 @@ def audit(db: Connection, checksum: str) -> None:
     count("core.credential_period", 0)
     count("core.skill_review", 0)
     count("core.project", 1404)
-    count("mart.active_assignment", 1586)
+    count("mart.active_assignment", 1585)
     count("mart.foundation_issues", 0)
-    count("core.assignment", 4508)
+    count("core.assignment", 4498)
     count("core.task_role", 2160)
     count("core.reporting", 1531)
     count("mart.roster WHERE admin_org_id IS DISTINCT FROM org_id", 324)
-    count("ingest.quality_issue WHERE rule_code='UNIT_BY_DEPARTMENT'", 10)
+    count("ingest.quality_issue WHERE rule_code='NO_EMPLOYER' AND disposition='HOLD'", 138)
+    count("ingest.quality_issue WHERE disposition='SIM_INFERRED'", 0)
+    count("ingest.source_row WHERE batch_id IN ('display','registered') AND payload IS NOT NULL", 0)
+    count("ingest.release WHERE mapping='P1-source-only-v2'", 1)
+    zero("SELECT 1 FROM core.assignment a JOIN s_history h ON h.rid=a.id "
+         "WHERE h.employer IS NULL", "inferred employer")
+    same("SELECT a.id,e.person_id,o.name,j.title,a.from_on,a.until_on "
+         "FROM core.assignment a JOIN core.employment e ON e.id=a.employment_id "
+         "JOIN core.org_version o ON o.org_id=e.employer_id JOIN core.job_version j ON j.job_id=a.job_id",
+         "SELECT h.rid,'P:'||sha256(h.emp),h.employer,h.post,h.starts,h.ends+1 FROM s_history h "
+         "WHERE h.scope='GROUP_INTERNAL' AND NOT EXISTS (SELECT 1 FROM ingest.quality_issue q "
+         "WHERE q.row_id=h.rid AND q.impact='assignment' AND q.disposition='HOLD')", "job evidence")
     count("ingest.quality_issue WHERE rule_code='NO_ASSESSMENT_DATE'", 2627)
     count("ingest.quality_issue WHERE rule_code='CREDENTIAL_STATUS_UNKNOWN'", 1352)
     count("ingest.source_row WHERE payload IS NULL", 1576)
@@ -164,7 +175,12 @@ def audit(db: Connection, checksum: str) -> None:
     same("SELECT person_id,kind,job_id FROM mart.active_assignment",
          "SELECT 'P:'||sha256(emp),if(assignment='主要任职','PRIMARY','SECONDARY'),'J:'||sha256(post) "
          "FROM s_history JOIN s_roster USING(emp) CROSS JOIN s_meta WHERE scope='GROUP_INTERNAL' "
-         "AND starts<=basis AND (ends IS NULL OR ends>=basis)", "current jobs")
+         "AND employer IS NOT NULL AND starts<=basis AND (ends IS NULL OR ends>=basis)", "current jobs")
+    count("mart.active_assignment WHERE kind='PRIMARY'", 1532)
+    count("mart.active_assignment WHERE kind='SECONDARY'", 53)
+    count("s_history JOIN s_roster USING(emp) CROSS JOIN s_meta WHERE scope='GROUP_INTERNAL' "
+          "AND assignment='兼职任职' AND starts<=basis AND (ends IS NULL OR ends>=basis) "
+          "AND employer IS NULL", 1)
     same("SELECT person_id,admin_org_id FROM mart.roster",
          "SELECT 'P:'||sha256(emp),'D:'||sha256(to_json([unit,dept])) FROM s_roster", "administrative org")
     same("SELECT person_id,school,major,education_level,degree,start_on,finish_on FROM core.education",
@@ -195,7 +211,7 @@ def audit(db: Connection, checksum: str) -> None:
         "AND table_schema='core' ORDER BY 1").fetchall()]
     refs = " UNION ALL ".join(f'SELECT lineage_id FROM core."{t}"' for t in tables)
     zero(f"SELECT 1 FROM ({refs}) facts ANTI JOIN ingest.lineage l ON facts.lineage_id=l.id", "missing lineage")
-    print("Verified 29 batches, 1393953 source rows, 1653 people, 1532 current, 1586 assignments.")
+    print("Verified 29 batches, 1393953 source rows, 1653 people, 1532 current, 1585 assignments.")
 
 
 def run(source: Path, target: Path, check: bool) -> None:
