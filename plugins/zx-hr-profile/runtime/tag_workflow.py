@@ -184,6 +184,61 @@ def tag_execute(db, state, target, row, revision, action):
     return task
 
 
+def init_tag_groups(state):
+    # Create the directory once, including for existing workspaces. Never recreate deleted folders.
+    if state.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tag_groups'").fetchone():
+        return
+    state.execute("CREATE TABLE tag_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+    names = {"education":"人员基础","reviews":"绩效考核","ratio":"工时投入","insight":"人才发展"}
+    ids = {kind:uuid.uuid4().hex for kind in names}
+    state.executemany("INSERT INTO tag_groups VALUES (?,?)", [(ids[k],v) for k,v in names.items()])
+    seeds = {(c["kind"],c["name"]):ids[c["kind"]] for c in tag_seeds()}
+    for key, payload in state.execute("SELECT id,payload FROM tags").fetchall():
+        row = json.loads(payload)
+        config = row["draft"] or row["live"]
+        row["group"] = seeds.get((config["kind"],config["name"]), "")
+        state.execute("UPDATE tags SET payload=? WHERE id=?", (json.dumps(row),key))
+
+
+def group_list(state):
+    return [dict(id=k,name=n) for k,n in state.execute("SELECT id,name FROM tag_groups ORDER BY rowid")]
+
+
+def change_tag_group(state, tags, b):
+    action = b["action"]
+    groups = {g["id"]:g["name"] for g in group_list(state)}
+    if action == "move":
+        target, pairs = b["group"], b["items"]
+        require_tag(target=="" or target in groups, "目标分组已变更，请刷新")
+        rows = {r["id"]:r for r in tags}
+        require_tag(1<=len(pairs)<=50 and len(dict(pairs))==len(pairs))
+        require_tag(all(key in rows and rows[key]["stamp"]==stamp for key,stamp in pairs),
+                    "标签已变更，本次未移动任何标签，请刷新")
+        for key,_ in pairs:
+            item = rows[key]
+            if item["group"]!=target:
+                item.update(group=target,stamp=item["stamp"]+1,updated=tag_time())
+                state.execute("UPDATE tags SET payload=? WHERE id=?", (json.dumps(item),key))
+    else:
+        target = uuid.uuid4().hex if action=="groupAdd" else b["id"]
+        if action!="groupAdd":
+            require_tag(groups.get(target)==b["previous"], "分组已变更，请刷新")
+        if action=="groupRemove":
+            require_tag(not any(t["group"]==target for t in tags), "请先移走组内标签，再删除空分组")
+            state.execute("DELETE FROM tag_groups WHERE id=?", (target,))
+        else:
+            name = b["name"].strip()
+            require_tag(0<len(name)<=24 and name.isprintable(), "请输入 1 至 24 个可见字符")
+            require_tag(name not in ("全部标签","未分组") and
+                        not any(k!=target and n.casefold()==name.casefold() for k,n in groups.items()),
+                        "分组名称已存在，请换一个名称")
+            state.execute("INSERT INTO tag_groups VALUES (?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name",
+                          (target,name))
+    for item in tags:
+        item["checked"]=None
+    return dict(tags=tags,groups=group_list(state),groupId=target)
+
+
 def tag_process(db, state, target, revision, b):
     action=b["action"]
     if action=="pick":
@@ -197,13 +252,15 @@ def tag_process(db, state, target, revision, b):
                                  [b["task"], b["offset"]]).fetchall()
         return dict(rows=[json.loads(r[0]) for r in records])
     tags=[json.loads(r[0]) for r in state.execute("SELECT payload FROM tags ORDER BY rowid")]
+    if action in ("move","groupAdd","groupRename","groupRemove"):
+        return change_tag_group(state,tags,b)
     if action=="list":
         units=[r[0] for r in db.execute("""SELECT DISTINCT unit FROM hr_plus.people JOIN
             profile_v1.display_facts USING(emp) WHERE active AND unit IS NOT NULL ORDER BY 1""").fetchall()]
         for item in tags:
             item["checked"]=None
         tasks=[json.loads(r[0]) for r in state.execute("SELECT payload FROM tasks ORDER BY rowid DESC LIMIT 100")]
-        return dict(tags=tags,tasks=tasks,units=units)
+        return dict(tags=tags,tasks=tasks,units=units,groups=group_list(state))
     row=next((t for t in tags if t["id"]==b["id"]),None)
     new=action=="save" and not b["id"] and b["stamp"]==0
     require_tag(new or (row and b["stamp"]==row["stamp"]), "标签已被修改，请刷新列表后重新打开")
@@ -217,6 +274,9 @@ def tag_process(db, state, target, revision, b):
             row=tag_row(config)
         else:
             row.update(draft=config,checked=None)
+        group=b.get("group",row.get("group",""))
+        require_tag(group=="" or any(g["id"]==group for g in group_list(state)), "分组已变更，请刷新")
+        row["group"]=group
     elif action=="validate":
         require_tag(row["draft"],"请先保存草稿")
         subjects=tag_subjects(db,row["draft"]["subject"])
@@ -262,6 +322,7 @@ def tag_workflow(db, revision, body):
                 for config in tag_seeds():
                     row=tag_row(config)
                     state.execute("INSERT INTO tags VALUES (?,?)",(row["id"], json.dumps(row)))
+            init_tag_groups(state)
             return tag_process(db,state,home/"results.duckdb",revision,body)
     except TagError as exc:
         return dict(error=str(exc))

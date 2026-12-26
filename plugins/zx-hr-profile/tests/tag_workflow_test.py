@@ -18,6 +18,14 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         return context['read_profile'](db, dict(op='tag', action=action, **kwargs))['work']
     state = call('list')
     assert len(state['tags']) >= 4
+    assert len(state['groups'])==4 and len({t['group'] for t in state['tags']})==4
+    assert call('groupAdd',name='  ').get('error')
+    assert call('groupAdd',name='未分组').get('error')
+    assert call('groupAdd',name=state['groups'][0]['name']).get('error')
+    created=call('groupAdd',name='测试分类')['groupId']
+    assert call('groupRename',id=created,previous='旧名',name='更名').get('error')
+    changed=call('groupRename',id=created,previous='测试分类',name='更名')
+    assert any(g['id']==created and g['name']=='更名' for g in changed['groups'])
     def ref(row):
         return dict(id=row['id'], stamp=row['stamp'])
     seed = next(t for t in state['tags'] if t['draft']['kind']=='education')
@@ -71,5 +79,21 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         if item['draft']['kind']=='ratio':
             assert result['task']['count']==82
         assert result['task']['count']>0
-    assert call('list')['tasks']
+    before=call('list')
+    chosen=[t for t in before['tags'] if t['live']][:2]
+    pairs=[[t['id'],t['stamp']] for t in chosen]
+    assert call('move',group=created,items=[pairs[0],[pairs[1][0],0]]).get('error')
+    assert call('list')['tags']==before['tags']
+    moved=call('move',group=created,items=pairs)
+    assert sum(t['group']==created for t in moved['tags'])==2
+    assert call('groupRemove',id=created,previous='更名').get('error')
+    again=call('list')
+    assert again['tasks']==before['tasks']
+    tagged=[t for t in again['tags'] if t['group']==created]
+    for a,b in zip(tagged,chosen):
+        assert a['version']==b['version'] and a['live']==b['live'] and a['draft']==b['draft']
+    call('move',group='',items=[[t['id'],t['stamp']] for t in tagged])
+    assert not call('groupRemove',id=created,previous='更名').get('error')
+    assert not any(g['id']==created for g in call('list')['groups'])
+    assert call('save',id='',stamp=0,config=dict(draft,name='missing group'),group=created).get('error')
 print('PASS draft persistence, stale writes, approval, releases, three-year denominator and DuckDB result retrieval')
