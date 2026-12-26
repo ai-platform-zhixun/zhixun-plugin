@@ -13,7 +13,9 @@ PROFILE_CONFIG = {'enable_external_access':False,'autoinstall_known_extensions':
 def profile_path(source):
     root=Path(os.environ.get('ZHIXUN_HR_TAG_HOME') or os.environ['LOCALAPPDATA'])
     require_tag(root.is_absolute())
-    home=root/'Zhixun'/'hr-profile'/hashlib.sha256(str(source).casefold().encode()).hexdigest()[:24]
+    # A packaged preview extracts into a different directory at each launch.
+    identity='desktop-zx-hr-profile' if os.environ.get('ZHIXUN_HR_BUNDLED')=='1' else str(source).casefold()
+    home=root/'Zhixun'/'hr-profile'/hashlib.sha256(identity.encode()).hexdigest()[:24]
     home.mkdir(parents=True,exist_ok=True)
     target=home/'hr-profile.duckdb'
     require_tag(not target.is_symlink(),'标签库路径异常')
@@ -183,12 +185,78 @@ def published_portrait(db,body,result,release,basis):
         verify_profile(state)
         if not state.execute("SELECT 1 FROM information_schema.tables WHERE table_schema='app' AND table_name='tags'").fetchone():
             return []
-        return select(state,"""SELECT d.title AS label,d.revision AS version,
-            CASE WHEN o.state<>'KNOWN' THEN NULL WHEN o.value_bool THEN '命中'
-              WHEN NOT o.value_bool THEN '未命中' ELSE coalesce(o.value_text,cast(o.value_num AS VARCHAR)) END AS value
-            FROM feature.observation o JOIN feature.definition d ON d.id=o.definition_id
-            JOIN app.tags t ON t.id=d.definition_key AND (t.payload->>'version')=d.revision
-            WHERE (t.payload->>'enabled')='true' AND d.target_type=? AND o.subject_id=?
-              AND o.source_release_id=? AND o.from_on<=? AND ?<o.until_on
+        tags=[json.loads(r[0]) for r in state.execute("SELECT payload FROM app.tags").fetchall()]
+        active={}
+        for tag in tags:
+            if not tag['enabled'] or not tag['live']:
+                continue
+            try:
+                tag_dependencies(tag['live'],tag['id'],tags)
+            except TagError:
+                continue
+            active[tag['id']]=tag['live']
+        if not active:
+            return []
+        tables=""" FROM feature.observation o JOIN feature.definition d ON d.id=o.definition_id
+            JOIN app.tags t ON t.id=d.definition_key AND (t.payload->>'version')=d.revision"""
+        current=""" WHERE (t.payload->>'enabled')='true' AND o.source_release_id=? AND o.from_on<=? AND ?<o.until_on
               AND o.scope_key=coalesce(nullif(t.payload->>'scope',''),'ALL')
-            ORDER BY d.title,d.id""",[kind,row[0],release,basis,basis])
+              AND d.definition_key IN (SELECT unnest(?::VARCHAR[]))"""
+        params=[release,basis,basis,list(active)]
+        personal=state.execute("""SELECT d.title,d.revision,r.result,r.evidence """+
+            tables+" JOIN app.tag_results r ON r.task=o.run_ref AND o.id=r.task||':'||r.position"+current+
+            " AND d.target_type=? AND o.subject_id=? ORDER BY d.title,d.id",params+[kind,row[0]]).fetchall()
+        if kind!='person':
+            rules=[k for k,c in active.items() if c['subject']=='person' and c['kind'] in BOOLEAN_TAGS]
+            if rules:
+                records=state.execute("SELECT d.definition_key,d.title,d.revision,o.subject_id,o.value_bool "+
+                    tables+current+" AND d.target_type='person' ORDER BY d.title,d.id",params[:-1]+[rules]).fetchall()
+                result['tagAnalysis']=tag_breakdown(db,path,records,active,result)
+        return [dict(label=name,version=rev,value=value,evidence=json.loads(data)['evidence'])
+                for name,rev,value,data in personal]
+
+
+def tag_breakdown(db,path,records,active,result):
+    """Denominators follow roster membership, including people outside the run."""
+    if not records:
+        return []
+    query="SELECT person_id,unit,dept,emp,alias FROM members"
+    args=[]
+    if path:
+        args.append(result['units'][path[0]]['label'])
+        query+=" WHERE unit=?"
+    if len(path)==2:
+        args.append(result['depts'][path[1]]['label'])
+        query+=" AND dept=?"
+    members=db.execute(query+" ORDER BY emp",args).fetchall()
+    values={}
+    for key,label,version,pid,value in records:
+        values.setdefault((key,label,version),{})[pid]=value
+
+    def counts(label):
+        return dict(label=label,hits=0,known=0,unknown=0,total=0,uncovered=0)
+
+    summaries=[]
+    for (key,label,version),mapping in values.items():
+        summary=counts(label)
+        groups={}
+        people=[]
+        for pid,unit,dept,emp,name in members:
+            value=mapping.get(pid)
+            missing=pid not in mapping
+            targets=[summary]
+            if len(path)<2:
+                group=unit if not path else dept or '部门待核'
+                targets.append(groups.setdefault(group,counts(group)))
+            else:
+                status='未覆盖' if missing else '资料不足' if value is None else '命中' if value else '未命中'
+                people.append(dict(code=emp,name=name,status=status))
+            for item in targets:
+                item['total']+=1
+                item['uncovered']+=int(missing)
+                item['unknown']+=int(not missing and value is None)
+                item['known']+=int(value is not None)
+                item['hits']+=int(value is True)
+        summaries.append(dict(**summary,id=key,version=version,description=active[key]['description'],
+                              groups=list(groups.values()),people=people))
+    return summaries

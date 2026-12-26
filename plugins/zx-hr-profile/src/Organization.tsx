@@ -1764,7 +1764,7 @@ export function Studio({
             />
           )}
           {insightState.active ? (
-            <InsightPage {...{x, name, insight: insightState, goto}} enter={enter} />
+            <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} enter={enter} />
           ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (
@@ -1921,7 +1921,9 @@ export function Studio({
                   <dl aria-label="已发布标签" className="portrait-results">
                     {x.published.map((item, i) => (
                       <div key={i} title={'版本 ' + item.version}>
-                        <dt>{item.label}</dt><dd>{item.value ?? '未登记'}</dd>
+                        <dt>{item.label}</dt><dd>{item.value ?? '资料不足'}
+                            {!!item.evidence?.length && <details><summary>查看依据 · v{item.version}</summary>{item.evidence.join(' · ')}</details>}
+                          </dd>
                       </div>
                     ))}
                   </dl>

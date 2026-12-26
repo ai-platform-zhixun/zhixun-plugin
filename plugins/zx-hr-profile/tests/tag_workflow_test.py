@@ -93,7 +93,16 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         AND (e.until_on IS NULL OR e.until_on>m.basis) ORDER BY e.staff_no LIMIT 1''').fetchone()[0]
     profile=context['read_profile'](db,dict(employee=staff))
     assert profile['published'][0]['label']==draft['name']
-    assert context['read_profile'](db,dict(path=[]))['published']==[]
+    assert profile['published'][0]['evidence']
+    group=context['read_profile'](db,dict(path=[]))
+    assert group['published']==[]
+    summary=group['tagAnalysis'][0]
+    assert [summary[k] for k in ('hits','known','unknown','total')]==[592,1509,23,1532]
+    assert sum(g['hits'] for g in summary['groups'])==592 and not summary['people']
+    branch=context['read_profile'](db,dict(path=[0]))['tagAnalysis'][0]
+    assert sum(g['total'] for g in branch['groups'])==branch['total']
+    leaf=context['read_profile'](db,dict(path=[0,0]))['tagAnalysis'][0]
+    assert len(leaf['people'])==leaf['total']
     assert live['version']==1 and not live['draft']
     edited=call('save', **ref(live), config=dict(draft, name='new v2'))['current']
     assert edited['live']['name']=='new test' and edited['version']==1

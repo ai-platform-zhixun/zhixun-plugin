@@ -74,8 +74,8 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   const departments = await nav.locator('.ix-structure-nodes button').evaluateAll(items =>
     items.map(item => item.getAttribute('aria-label')),
   )
-  assert.equal(departments.length, 3)
-  for (const [index, name] of departments.entries()) {
+  assert.equal(departments.length, 23)
+  for (const [index, name] of departments.slice(0, 3).entries()) {
     await nav.getByRole('button', { name, exact: true }).click()
     await ready()
     for (const [dimension, expected] of dimensions) {

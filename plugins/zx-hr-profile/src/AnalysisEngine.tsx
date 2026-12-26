@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { request } from './Scope'
+import { request, useSnapshots } from './Scope'
 import { Datasets } from './Datasets'
 import type { EngineData } from './engine'
 import {preset,sourceKey} from './field-dictionary'
@@ -43,6 +43,7 @@ function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
 }
 
 export function AnalysisEngine({ back }: { back: () => void }) {
+  const pool=useSnapshots()
   const [page, go] = useState(1)
   const [workspace,set]=useState<Workspace>()
   const [data,source]=useState<EngineData>()
@@ -69,6 +70,7 @@ export function AnalysisEngine({ back }: { back: () => void }) {
       }
       const w=response.work
       if(!w||w.error) throw new Error(w?.error||'标签服务不可用')
+      if(['publish','toggle','run'].includes(action)) pool.reset(true)
       if(w.profile) source(prev=>prev&&({...prev,profile:w.profile}))
       if(action==='list') set(w)
       else if(action==='define'){

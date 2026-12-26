@@ -863,3 +863,16 @@
 [data-hours] .portrait-results > div { display: flex; align-items: baseline; gap: 8px; max-width: 100%; border-inline-start: 3px solid var(--blue); padding-inline-start: 8px; overflow-wrap: anywhere; }
 [data-hours] .portrait-results dt { opacity: .8; }
 [data-hours] .portrait-results dd { margin: 0; font-weight: 600; }
+
+.ix .ix-tags {
+  padding: 16px 0;
+  border-block: 1px solid var(--grid);
+  & header { flex-wrap: wrap; gap: 12px; }
+  & select { font: inherit; max-width: 100%; color: var(--ink); background: var(--surface); border: 1px solid var(--grid); padding: 5px 10px; border-radius: 6px; }
+  & p { margin: 8px 0; font-size: 13px; }
+  & > strong { color: var(--blueText); font-size: 16px; }
+  & > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 8px; max-height: 300px; overflow: auto; }
+  & button { display: grid; gap: 4px; padding: 10px; text-align: left; font-size: 13px; border: 1px solid var(--grid); border-radius: 8px; }
+  & button:enabled:hover { border-color: var(--blue); color: var(--blueText); }
+}
+.portrait-results summary { cursor: pointer; font-size: 12px; color: var(--blueText); }

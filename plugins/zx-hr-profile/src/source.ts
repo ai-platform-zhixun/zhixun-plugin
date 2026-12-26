@@ -16,9 +16,14 @@ export type Point = {
   ins: number
   outs: number
 }
+export type Counts = { label: string; hits: number; known: number; unknown: number; uncovered: number; total: number }
 export type Snapshot = {
+  tagAnalysis?: (Counts & {
+    id: string; version: string; description: string; groups: Counts[]
+    people: { code: string; name: string; status: string }[]
+  })[]
   model?: string
-  published?: { label: string; version: string; value: string | null }[]
+  published?: { label: string; version: string; value: string | null; evidence?: string[] }[]
   date: string
   version: string
   path: number[]

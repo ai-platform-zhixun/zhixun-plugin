@@ -12,7 +12,11 @@ import { canComplete, insightQuestions, insightReport, insightTopics, type Indic
 import { crossDimensionInsight } from './cross-dimension-insight'
 import { tabs } from './studio'
 
+import { TagAnalysis } from './TagAnalysis'
+
 export type InsightState = {
+  tagId: string
+  setTagId: (id: string) => void
   active: boolean
   available: boolean
   setInsights: (v: boolean) => void
@@ -21,6 +25,7 @@ export type InsightState = {
 }
 
 type Props = {
+  openEmployee: (code: string) => void
   x: Data
   name: string
   insight: InsightState
@@ -268,7 +273,6 @@ function Structure({ x, name, enter, goto }: Pick<Props, 'x' | 'name' | 'enter' 
   const [unit] = x.path
   const branch = x.path.length === 1
   const department = x.path.length === 2
-  const headquarters = branch && x.units[unit]?.label === '集团本部'
   const groups = (branch ? x.depts : x.units).flatMap((g, index) =>
     g.label && g.count > 0 && (branch || !x.rollups?.some((r) => r.index === index))
       ? [{ label: g.label, count: g.count, index }]
@@ -295,21 +299,19 @@ function Structure({ x, name, enter, goto }: Pick<Props, 'x' | 'name' | 'enter' 
         </div>
       ) : (
         <div className="ix-structure-nodes">
-          {groups.map((g, i) => {
-            const path = !branch ? [g.index] : headquarters && i < 3 ? [unit, g.index] : undefined
+          {groups.map((g) => {
+            const path = !branch ? [g.index] : [unit, g.index]
             const node = (
               <>
                 <strong>{g.label}</strong>
                 <small>{g.count} 人</small>
               </>
             )
-            return path ? (
+            return (
               <button key={g.index} aria-label={g.label + ' 洞察'} onClick={() => enter(path)}>
                 {node}
                 <I k="right" s={13} />
               </button>
-            ) : (
-              <span key={g.index}>{node}</span>
             )
           })}
         </div>
@@ -330,7 +332,7 @@ const patterns: [RegExp, string][] = [
   [/项目|成果|重点工作|跟进|研究/, '重点工作'],
   [/近期|变化/, '近期变化'],
 ]
-export function InsightPage({ x, name, insight, goto, enter }: Props) {
+export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Props) {
   const person = !!x.person
   const full = canComplete(x)
   const topics = insightTopics(person)
@@ -653,7 +655,9 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       {x.published.map((item, i) => (
                         <div key={i} title={'版本 ' + item.version}>
                           <dt>{item.label}</dt>
-                          <dd>{item.value ?? '未登记'}</dd>
+                          <dd>{item.value ?? '资料不足'}
+                            {!!item.evidence?.length && <details><summary>查看依据 · v{item.version}</summary>{item.evidence.join(' · ')}</details>}
+                          </dd>
                         </div>
                       ))}
                     </dl>
@@ -665,6 +669,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                     </p>
                   )}
                 </section>
+                {!!x.tagAnalysis?.length && <TagAnalysis selected={insight.tagId} choose={insight.setTagId} x={x} enter={drillScope} employee={openEmployee} />}
                 {plot && (
                   <QuestionChart plot={plot} showReading={!question} drill={(path) => drillScope(path, '工作投入')} />
                 )}
