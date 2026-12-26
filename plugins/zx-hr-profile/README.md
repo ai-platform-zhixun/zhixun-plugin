@@ -1,8 +1,8 @@
 # 人力画像工作台
 
-`zx-hr-profile` **1.0.1** 是面向智询 Windows 桌面 DSH 0.3.0-rc.2 的人力画像工作台。花名册、组织和员工画像、九维明细及本地洞察均从本机 DuckDB 快照读取。
+`zx-hr-profile` **1.0.2** 是面向智询 Windows 桌面 DSH 0.3.0-rc.2 的人力画像工作台。花名册、组织和员工画像、九维明细及本地洞察均从本机 DuckDB 快照读取。
 
-[原生会话和演示范围](docs/streaming-insights.md) · 1.0.1 全工作台固定本地演示。使用主界面的输入框、消息、过程和停止控件，按对象隔离。模型目录为空，生成接口拒绝调用。旧版本的模型选择说明仅适用于相应历史版本。
+[原生会话和演示范围](docs/streaming-insights.md) · 1.0.2 全工作台固定本地演示，输入框和计算依据不显示模式标签。使用主界面的输入框、消息、过程和停止控件，按对象隔离。模型目录为空，生成接口拒绝调用。旧版本的模型选择说明仅适用于相应历史版本。
 
 - [安装使用说明](docs/install.md)包括 Windows 离线版启动、查看画像、更新数据和常见问题。
 - [本地数据文件](docs/local-data.md)记录快照格式与开发验收方式。
@@ -65,6 +65,6 @@
 
 ## 本地构建和验证
 
-使用 Node.js 24.9 或更高版本。首次在插件目录使用已有缓存执行 `npm.cmd ci --offline`，然后执行 `npm.cmd run typecheck`、`npm.cmd test` 和 `npm.cmd run pack:release`。归档输出为 `release/zx-hr-profile-1.0.1.tgz`。Windows 自包含包的构建与验收入口见[安装使用说明](docs/install.md#为开发者构建)。
+使用 Node.js 24.9 或更高版本。首次在插件目录使用已有缓存执行 `npm.cmd ci --offline`，然后执行 `npm.cmd run typecheck`、`npm.cmd test` 和 `npm.cmd run pack:release`。归档输出为 `release/zx-hr-profile-1.0.2.tgz`。Windows 自包含包的构建与验收入口见[安装使用说明](docs/install.md#为开发者构建)。
 
 [需求与实施计划](docs/plan.md)

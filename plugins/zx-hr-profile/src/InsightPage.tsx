@@ -354,7 +354,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   const [partial, showPartial] = useState('')
   function demoInfo(job: Job): TurnInfo {
     return { id: job.id, started: job.started, modelTurn: true,
-      reasoning: '本地演示 · 按当前画像的“' + job.target.topic + '”预设和统计数据整理。' }
+      reasoning: '按当前画像的“' + job.target.topic + '”预设和统计数据整理。' }
   }
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
@@ -483,7 +483,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
         {
           question,
           info: { id: ++id.current, started: Date.now(), ended: Date.now() },
-          reply: '这个问题暂未配置演示。可以选下面的问题生成洞察。',
+          reply: '暂不支持这个问题。可以选下面的问题生成洞察。',
           view: { topic },
         },
       ])
@@ -533,7 +533,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
             busy={!!pending}
             submit={() => ask(draft)}
             cancel={stop}
-            tools={<span>本地演示</span>}
+            tools={null}
           >
             <div className="hr-transcript">
               <div className="hr-chat" ref={log} role="log">
