@@ -63,11 +63,13 @@ export function AnalysisEngine({ back }: { back: () => void }) {
       if(action==='source') {
         const directory=await request({op:'tag',action:'list'},controller.signal)
         if(controller.signal.aborted)return
-        if(!directory.work?.bindings||response.revision!==directory.revision)throw new Error('无法核对字段目录，请重新读取')
-        set(directory.work);source(response);return
+        if(directory.work?.error)throw new Error(directory.work.error)
+        if(!directory.work?.bindings||!directory.work.profile||response.release!==directory.release)throw new Error('无法核对字段目录，请重新读取')
+        set(directory.work);source({...response,profile:directory.work.profile});return
       }
       const w=response.work
       if(!w||w.error) throw new Error(w?.error||'标签服务不可用')
+      if(w.profile) source(prev=>prev&&({...prev,profile:w.profile}))
       if(action==='list') set(w)
       else if(action==='define'){
         set(prev=>({...prev||blank,bindings:w.bindings}))
@@ -88,8 +90,8 @@ export function AnalysisEngine({ back }: { back: () => void }) {
       return w
     } catch(e) {
       if(!controller.signal.aborted) {
-        if(action==='source') source(undefined)
-        fail(e instanceof Error?e.message:'操作失败，请重试')
+        if(action==='source') {source(undefined);set(undefined)}
+        fail(action==='source'&&e instanceof Error&&e.message==='读取失败'?'分析引擎连接失败，请核对 data/engine 下的业务库和标签库。':e instanceof Error?e.message:'操作失败，请重试')
       }
     } finally {
       if(active.current===controller) { active.current=null; wait(false) }
@@ -147,7 +149,7 @@ export function AnalysisEngine({ back }: { back: () => void }) {
           error={error} clear={()=>fail('')} close={()=>{edit(undefined);fail('')}}/>:
         page===1?<section key="sources" className="source-page">
           <div className="ae-tools"><h2>数据源管理</h2>
-            {data&&<span className="source-file">DuckDB　hr-profile.duckdb　·　{data.date}</span>}
+            {data&&<span className="source-file">业务库　{data.file}　V{data.model}　·　标签库　{data.profileFile}　·　{data.date}</span>}
             <button className="tg-secondary" disabled={busy} onClick={()=>void invoke('source')}>重新读取</button>
           </div>
           {data&&workspace&&<Datasets data={data} bindings={workspace.bindings} busy={busy} error={error}

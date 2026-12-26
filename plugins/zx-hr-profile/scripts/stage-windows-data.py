@@ -49,6 +49,31 @@ def stage(source, output):
         shutil.copyfile(source, copied)
         if digest(copied) != source_digest or digest(source) != source_digest:
             raise RuntimeError("The HR file changed while staging the installer")
+        # Only the business release and an empty label template may be bundled.
+        engine = data / "engine"
+        engine.mkdir()
+        import duckdb as local_duckdb
+        for name in ("hr-data.duckdb","hr-profile.duckdb"):
+            original = source.parent / "engine" / name
+            if original.is_symlink() or not original.is_file() or Path(str(original)+".wal").exists():
+                raise ValueError("Missing or unclosed analysis database: "+name)
+            candidate = engine / name
+            shutil.copyfile(original,candidate)
+            if digest(candidate) != digest(original):
+                raise ValueError("Analysis data changed during packaging")
+            with local_duckdb.connect(str(candidate),read_only=True,config={"enable_external_access":False}) as check:
+                if name == "hr-data.duckdb":
+                    if check.execute("SELECT model,mapping,scope FROM ingest.release").fetchall() != [
+                            ('1.3','P1-org-v13-1','SIMULATION_ONLY')]:
+                        raise ValueError("Unexpected business release")
+                else:
+                    objects = check.execute("SELECT table_schema,table_name FROM information_schema.tables").fetchall()
+                    expected = {"feature.semantic_field","feature.definition","feature.dependency",
+                                "feature.support","feature.observation","insight.analysis_step",
+                                "insight.finding","insight.citation","insight.status_event"}
+                    if {s+"."+t for s,t in objects} != expected or any(
+                            check.execute("SELECT 1 FROM "+t+" LIMIT 1").fetchone() for t in expected):
+                        raise ValueError("Only the empty profile template may be staged")
         python = data / "python"
         duckdb = copy_python(python)
         environment = {key: value for key, value in os.environ.items() if not key.upper().startswith("PYTHON")}

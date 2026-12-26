@@ -12,14 +12,15 @@ const entries=<T extends Record<string,string>>(obj:T)=>Object.entries(obj) as [
 const levels=['博士','硕士','本科','其他']
 const toggle=<T,>(list:T[],value:T)=>list.includes(value)?list.filter(x=>x!==value):[...list,value]
 const sourceGroups:[string,Field[]][]=[
-  ['基础信息',['education','post','tenure']],['考核信息',['reviews']],['工作投入',['hours']],['成果信息',['outputs']]
+  ['组织归属',['unit','department','orgPath']],['基础信息',['education','post','tenure']],['考核信息',['reviews']],['工作投入',['hours']],['成果信息',['outputs']]
 ]
 const availableKinds=(c:Config)=>entries(kinds).filter(([k])=>
   outputKey(k)===outputKey(c.kind)&&(c.subject==='person'||multiSubject(k)))
 function setMethod(c:Config,kind:Kind,subject=c.subject):Config {
   return {...initial(kind),name:c.name,description:c.description,subject}
 }
-function BindingPicker({bindings,c,change}:Form & {bindings:Binding[]}){
+function BindingPicker({bindings:all,c,change}:Form & {bindings:Binding[]}){
+  const bindings=all.filter(b=>!b.source.startsWith('ingest.'))
   const [query,search]=useState('')
   const ids=c.bindings??[]
   const [table,select]=useState(()=>bindings.find(b=>ids.includes(b.id))?.source??'')
@@ -97,11 +98,11 @@ function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invo
   const ai=c.kind==='ai'
   const refs=ai?bound(c,bindings):ruleSources(c,bindings)
   const label=(f:Field)=>!ai&&refs.find(b=>b&&sourceKey(b)===fieldPaths[f])?.label||fields[f]
-  const days=refs.find(b=>b&&sourceKey(b)==='hr_plus.monthly.workdays')?.label??'工作日'
+  const days=refs.find(b=>b&&sourceKey(b)==='core.work_month.workdays')?.label??'工作日'
   const invalid=refs.some(b=>!b?.valid)
   const paths=refs.flatMap(b=>b?[sourceKey(b)]:[])
   const needsMonth=ai&&/变化|趋势|逐月|环比|同比/.test(c.name+c.description)&&
-    (c.fields.includes('hours')||paths.some(p=>p.startsWith('hr_plus.monthly.')))&&!paths.includes('hr_plus.monthly.month')
+    (c.fields.includes('hours')||paths.some(p=>p.startsWith('core.work_month.')))&&!paths.includes('core.work_month.month_on')
   const stale=ai&&c.text.startsWith('# 分析目标')&&c.text.includes('# 已选资料')&&c.text!==draftPrompt(c,bindings,props.tags)
   const ratio=c.option as number[]
   const levelsSelected=c.option as string[]
@@ -127,13 +128,13 @@ function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invo
         {ai&&<BindingPicker {...props}/>}
         {(!ai||selected.length>0)&&<h3>{ai?'原有引用':'引用字段'}</h3>}
         {sourceGroups.map(([name,group])=>{
-          const available=group.filter(f=>!ai||selected.includes(f)).filter(f=>custom||(c.kind==='field'?['education','post','tenure'].includes(f):selected.includes(f)))
+          const available=group.filter(f=>!ai||selected.includes(f)).filter(f=>custom||(c.kind==='field'?['education','post','tenure','unit','department','orgPath'].includes(f):selected.includes(f)))
           if(!available.length) return null
           return <div key={name}><p>{name}</p>{available.map(f=>
             <label key={f}><input aria-label={label(f)} type={c.kind==='field'?'radio':'checkbox'} checked={selected.includes(f)}
               disabled={!custom&&c.kind!=='field'||ai&&refs.some(b=>b&&sourceKey(b)===fieldPaths[f])} name={c.kind==='field'?'mapping':undefined}
               onChange={()=>selectField(f)}/><span>{label(f)}{!custom&&<code className="source-path">{fieldPaths[f]}</code>}</span></label>)}
-            {c.kind==='ratio'&&<label><input type="checkbox" disabled checked/><span>{days}<code className="source-path">hr_plus.monthly.workdays</code></span></label>}</div>
+            {c.kind==='ratio'&&<label><input type="checkbox" disabled checked/><span>{days}<code className="source-path">core.work_month.workdays</code></span></label>}</div>
         })}
       </>}
       {(fromTags||c.kind==='ai')&&<References {...props} section="sources"/>}
@@ -153,12 +154,12 @@ function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invo
       {fromTags&&<References {...props} section="config"/>}
       {manual&&<Manual {...props}/>}
       {c.kind==='education'&&<>
-        <p>画像学历分组属于以下任意一项时命中</p>
+        <p>登记学历分组属于以下任意一项时命中</p>
         <div className="tg-multi">{levels.map(level=><label key={level}>
           <input type="checkbox" checked={levelsSelected.includes(level)} onChange={()=>{
             change({option:toggle(levelsSelected,level)})
           }}/>{level}</label>)}</div>
-        <p>使用画像分组，兼含学历与学位信息。未登记时返回“资料不足”。</p>
+        <p>按截至基准日已结束的教育经历分组。硕博按学位记录判定，大学或学士计入本科，资料不足时不作判断。</p>
       </>}
       {c.kind==='reviews'&&<>
         <label>2023—2025 年优秀次数<select value={Number(c.option)} onChange={e=>change({option:Number(e.target.value)})}>
@@ -177,7 +178,7 @@ function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invo
       </>}
       {c.kind==='field'&&<p>使用在册员工的{fields[c.option as Field]}作为标签值。缺失时返回资料不足。</p>}
       {custom&&<>
-        {needsMonth&&<p className="reference-note">分析跨月变化还需要统计月份，请引用月度工时表的 month 字段。</p>}
+        {needsMonth&&<p className="reference-note">分析跨月变化还需要统计月份，请引用月度工时表的 month_on 字段。</p>}
         {stale&&<p className="reference-note">提示词与当前草案有差异，请核对口径与引用。手动编辑的内容已保留。</p>}
         {draft&&<Dialog title="提示词草案" close={()=>preview('')}>
           <p>根据业务口径与引用在本机整理。采用后会替换编辑框中的内容。</p>

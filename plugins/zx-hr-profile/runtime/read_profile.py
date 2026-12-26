@@ -27,6 +27,22 @@ def encode_record(value):
 
 def read_profile(db, body):
     global request, path, tags, out
+    if body.get("op") in ("analysis","tag"):
+        release, model, mapping, basis, scope = db.execute(
+            "SELECT id,model,mapping,basis,scope FROM ingest.release").fetchone()
+        if (model,mapping,basis,scope) != ("1.3","P1-org-v13-1",ASOF,"SIMULATION_ONLY"):
+            raise ValueError("Incompatible business release")
+        db.execute("SET TimeZone='Asia/Shanghai'")
+        revision=hashlib.sha256(release.encode()).hexdigest()[:32]
+        info=dict(edition="simulation",version="P1-20261219.1",model=model,release=release,
+                  date=basis.isoformat(),revision=revision,path=[],tags=[],cacheHit=False,
+                  file="hr-data.duckdb",profileFile="hr-profile.duckdb")
+        if body["op"]=="analysis":
+            info.update(analysis_catalog(db))
+        else:
+            dictionary(db)
+            info["work"]=tag_workflow(db,revision,body)
+        return info
     edition, version, basis, revision = db.execute(
         "SELECT edition,version,basis,revision FROM snapshot_meta WHERE schema_version=1"
     ).fetchone()
@@ -42,11 +58,7 @@ def read_profile(db, body):
     tags = [TAGS[i] for i in body.get("tags", [])]
     out = dict(edition=edition, version=version, date=basis.isoformat(), revision=revision,
                path=path, tags=body.get("tags", []), cacheHit=False)
-    if body.get("op") == "tag":
-        out["work"] = tag_workflow(db, revision, body)
-    elif body == {"op": "analysis"}:
-        out.update(analysis_catalog(db))
-    elif body.get("op") == "directory":
+    if body.get("op") == "directory":
         directory(db)
     elif "employee" in body or "find" in body:
         person(db)

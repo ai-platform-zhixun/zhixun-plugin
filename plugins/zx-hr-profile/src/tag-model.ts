@@ -3,7 +3,7 @@ export const kinds = {
   formula:'引用数值运算',condition:'引用标签判定',combine:'标签组合',manual:'人工认定',
 }
 export const subjects = { person:'员工', department:'部门', unit:'单位', group:'集团' }
-export const fields = { education:'画像学历分组', post:'岗位', reviews:'三年考核', hours:'月度工时', outputs:'成果采用', tenure:'司龄' }
+export const fields = { education:'登记学历分组', post:'岗位', reviews:'三年考核', hours:'月度工时', outputs:'成果采用', tenure:'现单位任职年限',unit:'登记单位简称',department:'行政部门名称',orgPath:'人员组织路径' }
 export const methods = {
   education:'条件规则', reviews:'条件规则', ratio:'公式计算', field:'字段映射', insight:'本地模板', ai:'提示词',
   formula:'数值运算',condition:'标签比较',combine:'逻辑组合',manual:'人工认定',
@@ -97,7 +97,7 @@ export function ruleSummary(c:Config,tags:Tag[]=[]) {
   if(c.kind==='condition'||c.kind==='formula')return [names[0],(c.kind==='formula'?operators:comparisons)[op],value].join(' ')
 
   if(c.kind==='reviews') return '2023—2025 年至少 '+c.option+' 次优秀'
-  if(c.kind==='education') return '画像学历分组属于'+(c.option as string[]).join('、')
+  if(c.kind==='education') return '登记学历分组属于'+(c.option as string[]).join('、')
   if(c.kind==='field') return fields[c.option as Field]
   if(c.kind==='ratio') {
     const [month,hours]=c.option as number[]

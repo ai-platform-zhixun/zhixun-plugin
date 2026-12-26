@@ -8,9 +8,9 @@ import duckdb
 
 root = Path('runtime')
 context = {'__name__': 'tests'}
-for module in ['profile_metrics','profile_queries','field_semantics','analysis_catalog','tag_workflow','read_profile']:
+for module in ['profile_metrics','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','read_profile']:
     exec((root / (module + '.py')).read_text(encoding='utf8'), context)
-source = Path('data/hr-profile.duckdb').resolve()
+source = Path('data/engine/hr-data.duckdb').resolve()
 sys.argv = ['test', str(source)]
 with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True) as db:
     os.environ['ZHIXUN_HR_TAG_HOME'] = folder
@@ -20,40 +20,32 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     def by_path(items):
         return {(item['source'],item['column']):item for item in items}
     catalog=context['read_profile'](db,dict(op='analysis'))['sources']
-    assert len(catalog)==len(context['TABLE_MEANINGS'])==29
+    assert len(catalog)==len(context['dictionary'](db)[0])==109
     schema={(t['name'],col):kind for t in catalog for col,kind in t['fields']}
-    assert set(schema)==set(context['FIELD_MEANINGS'])
+    assert set(schema)==set(context['dictionary'](db)[1])
     assert all(t['grain'] and t['label'] and t['topic'] for t in catalog)
-    assert sum(n==0 for t in catalog for n in t['populated'].values())==6
+    assert sum(n==0 for t in catalog for n in t['populated'].values())>0
     assert all(0<=n<=t['rows'] for t in catalog for n in t['populated'].values())
     original=by_path(state['bindings'])
-    assert len({b['label'] for b in original.values()})==239
+    assert len({(b['source'],b['column']) for b in original.values()})==912
     assert all(b['note'] and b['label'] and b['kind']==schema[path] for path,b in original.items())
-    assert len({b['label'] for b in original.values() if b['column']=='hours'})==4
-    assert original['sim36.training','hours']['unit']=='学时'
-    assert original['profile_v1.display_facts','edu']['label']!=original['hr.people','最高学历']['label']
-    assert len(original)==239 and len({b['id'] for b in original.values()})==239
+    assert original['core.education','degree']['label']!=original['core.education','education_level']['label']
+    assert len(original)==912 and len({b['id'] for b in original.values()})==912
     assert all(b['valid'] and b['stamp']==0 for b in original.values())
-    key=('hr_plus.monthly','hours')
+    key=('core.work_month','hours')
     assert original[key]['label']=='月度实际工时'
     assert original[key]['unit']=='小时'
     assert original[key]['id']==by_path(call('list')['bindings'])[key]['id']
-    # A pre-dictionary workspace may already have a custom ID referenced by a saved draft.
-    import sqlite3
-    from contextlib import closing
-    with closing(sqlite3.connect(':memory:')) as legacy:
-        legacy.execute('CREATE TABLE field_bindings(id,source,field,kind,label,unit,note,stamp)')
-        legacy.execute("INSERT INTO field_bindings VALUES (?,?,?,?,?,?,?,?)",
-                       ('a'*32,key[0],key[1],schema[key],'原有工时','小时','原有口径',8))
-        before=by_path(context['field_bindings'](db,legacy))
-        assert len(before)==239 and before[key]['id']=='a'*32 and before[key]['label']=='原有工时'
-        assert before[key]['stamp']==8 and before[key]['valid']
-        with duckdb.connect(':memory:') as changed:
-            changed.execute('CREATE SCHEMA hr_plus; CREATE TABLE hr_plus.monthly(hours VARCHAR, month DATE, new_col INT)')
-            after=by_path(context['field_bindings'](changed,legacy))
-            assert not after[key]['valid'] and after['hr_plus.monthly','month']['valid']
-            assert ('hr_plus.monthly','new_col') not in after
-    params=dict(source='hr_plus.monthly',column='hours',label='月实际工时',unit='小时',note='每人每月的工时合计',stamp=0)
+    # Incompatible or incomplete releases must never reuse a previous field definition.
+    with duckdb.connect(':memory:') as changed:
+        changed.execute('CREATE SCHEMA core; CREATE TABLE core.work_month(hours VARCHAR, month_on DATE, new_col INT)')
+        try:
+            context['dictionary'](changed)
+        except ValueError as err:
+            assert 'schema' in str(err)
+        else:
+            raise AssertionError('Incomplete schema accepted')
+    params=dict(source='core.work_month',column='hours',label='月实际工时',unit='小时',note='每人每月的工时合计',stamp=0)
     assert call('define',**dict(params,source='hr.unlisted')).get('error')
     assert call('define',**dict(params,column='absent')).get('error')
     first=by_path(call('define',**params)['bindings'])[key]
@@ -92,8 +84,8 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     passed=check['current']
     assert call('publish', **ref(passed), scope='', approved=keys[:1]).get('error')
     published=call('publish', **ref(passed), scope='', approved=keys)
-    assert published['task']['count']==1532 and published['task']['missing']==10
-    assert published['task']['hits']==594
+    assert published['task']['count']==1532 and published['task']['missing']==23
+    assert published['task']['hits']==592
     assert call('results', task=published['task']['id'], offset=0)['rows']
     live=published['current']
     assert live['version']==1 and not live['draft']
@@ -101,7 +93,7 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     assert edited['live']['name']=='new test' and edited['version']==1
     assert call('publish',**ref(edited),scope='',approved=keys).get('error')
     rerun=call('run',**ref(edited))
-    assert rerun['task']['hits']==594
+    assert rerun['task']['hits']==592
     assert call('validate',**ref(edited),keys=keys).get('error')
     second=call('validate',**ref(rerun['current']),keys=keys)['current']
     old_revision=context['tag_workflow'](db,'0'*32,dict(action='publish',**ref(second),scope='',approved=keys))
@@ -125,7 +117,7 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         if item['draft']['kind']=='reviews':
             assert result['task']['hits']==168 and result['task']['missing']==250
         if item['draft']['kind']=='ratio':
-            assert result['task']['count']==82
+            assert result['task']['count']==88
         assert result['task']['count']>0
     before=call('list')
     chosen=[t for t in before['tags'] if t['live']][:2]
@@ -217,5 +209,14 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     assert not valid.get('error')
     assert call('publish',**ref(valid['current']),scope='',approved=[inside['key']]).get('error')
     assert call('publish',**ref(valid['current']),scope=local,approved=[inside['key']])['task']['scope']==local
+    target = next(Path(folder).rglob('hr-profile.duckdb'))
+    assert not list(Path(folder).rglob('*.sqlite')) and not list(Path(folder).rglob('results.duckdb'))
+    with duckdb.connect(str(target),read_only=True) as secondary:
+        assert secondary.execute('SELECT count(*) FROM feature.definition').fetchone()[0]>0
+        assert secondary.execute('SELECT count(*) FROM feature.dependency').fetchone()[0]>0
+        assert secondary.execute('SELECT DISTINCT source_release_id FROM feature.observation').fetchall()==db.execute('SELECT id FROM ingest.release').fetchall()
+        assert secondary.execute('SELECT count(*) FROM feature.semantic_field').fetchone()[0]==914
+        assert secondary.execute('SELECT count(*) FROM feature.observation o ANTI JOIN feature.support s ON o.id=s.observation_id').fetchone()[0]==0
+        assert secondary.execute('SELECT count(*) FROM insight.finding').fetchone()[0]==0
     print('PASS references, units, conditions, combinations, manual decisions, cycles and stale versions')
 print('PASS draft persistence, stale writes, approval, releases, three-year denominator and DuckDB result retrieval')

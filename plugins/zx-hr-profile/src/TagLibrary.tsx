@@ -34,9 +34,10 @@ type Popup = {type:'add'} | {type:'rename'; group:Group} | {type:'move'; rows:Ta
 type Props = {workspace:Workspace; edit:(e:Edit)=>void; invoke:Action; busy:boolean; error:string; clear:()=>void}
 const pageSizes=[10,20,50]
 const sources:Record<Field,string>={
-  education:'profile_v1.display_facts.edu', post:'hr_plus.people.display_post',
-  tenure:'profile_v1.display_facts.company_years',reviews:'hr.t07 · 考核年度、考核等级',
-  hours:'hr_plus.monthly · hours、workdays',outputs:'hr_plus.outputs · status、adopted',
+  unit:'mart.org_membership.unit_name',department:'mart.org_membership.dept_name',orgPath:'mart.org_membership.display_path',
+  education:'core.education · education_level、degree、finish_on', post:'core.job_version.title',
+  tenure:'core.employment.from_on',reviews:'mart.review_history · review_year、grade',
+  hours:'core.work_month · hours、workdays',outputs:'core.acceptance · state、occurred_at',
 }
 function references(c:Config):Field[]{
   if(c.kind==='field')return [c.option as Field]

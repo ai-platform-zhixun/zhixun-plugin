@@ -37,7 +37,7 @@ const count=(n:number)=>n.toLocaleString('zh-CN')
 
 export function SourceFields(props:SourceProps & {data:EngineData;query:string;resetSearch:()=>void}){
   const {data,bindings,query,clear,create,resetSearch}=props
-  const [picked,select]=useState('hr_plus.monthly')
+  const [picked,select]=useState('mart.org_membership')
   const [row,edit]=useState<Row>()
   const [use,choose]=useState<Binding>()
   const [topic,filterTopic]=useState('')
@@ -80,7 +80,7 @@ export function SourceFields(props:SourceProps & {data:EngineData;query:string;r
     <div className="source-tree">
       <div className="source-topics">
         <select aria-label="筛选业务主题" value={topic} onChange={e=>filterTopic(e.target.value)}>
-          <option value="">全部业务主题（{data.sources.length} 张表）</option>
+          <option value="">全部主题（{data.sources.length}）</option>
           {topics.map(name=><option key={name} value={name}>{name}</option>)}
         </select>
       </div>
@@ -93,6 +93,7 @@ export function SourceFields(props:SourceProps & {data:EngineData;query:string;r
     <div className="source-fields">
       <div className="source-stats">
         <span>字段语义 <b>{valid} / {all.length}</b></span>
+        <span>表 {data.sources.filter(s=>!s.view).length}　视图 {data.sources.filter(s=>s.view).length}</span>
         <span>本批全空 <b>{empty}</b></span>
         <span>本机修订 <b>{changed}</b></span>
         <select aria-label="筛选语义状态" value={status} onChange={e=>filterStatus(e.target.value as Status)}>
@@ -105,7 +106,7 @@ export function SourceFields(props:SourceProps & {data:EngineData;query:string;r
       {current?<><div className="source-toolbar">
         <div>
           <h3>{current.label}<code>{current.name}</code></h3>
-          <div>{current.topic}　·　{count(current.rows)} 行　·　{current.fields.length} 个字段</div>
+          <div>{current.view?'视图':'表'}　·　{current.topic}　·　{count(current.rows)} 行　·　{current.fields.length} 个字段</div>
         </div>
         <input aria-label="筛选当前字段" type="search" placeholder="筛选本表字段" value={term} onChange={e=>search(e.target.value)}/>
       </div>
@@ -121,8 +122,8 @@ export function SourceFields(props:SourceProps & {data:EngineData;query:string;r
             </td>
             <td>{b?.unit&&<span className="source-unit">{b.unit}</span>}{b?.note||'尚未填写口径'}</td>
             <td title={'共 '+count(current.rows)+' 行'}>{item.populated?count(item.populated):<em>本批全空</em>}</td>
-            <td><button onClick={()=>{clear();edit(item)}}>{b?'编辑语义':'添加语义'}</button>
-              {b?.valid&&<button onClick={()=>choose(b)}>用于标签</button>}</td></tr>
+            <td>{current.usage==='追溯'?'仅供追溯':<><button onClick={()=>{clear();edit(item)}}>{b?'编辑语义':'添加语义'}</button>
+              {b?.valid&&<button onClick={()=>choose(b)}>用于标签</button>}</>}</td></tr>
         })}</tbody></table>
         {!shown.length&&<div className="tg-empty">没有匹配字段 <button onClick={()=>search('')}>清空筛选</button></div>}
       </div></>:<div className="tg-empty">没有符合条件的字段 <button className="tg-link" onClick={reset}>清空筛选</button></div>}

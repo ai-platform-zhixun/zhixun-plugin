@@ -18,22 +18,27 @@ export function Datasets(props:SourceProps & {data:EngineData}) {
   const c = data.checks
   const result = trial(data.datasets.staff[1], data.histogram, 2)
   const audits = [
-    ['组织归属', c.missingOrg, '人缺少归属', num(c.departments) + ' 个部门名称对应 ' + num(c.pairs) + ' 个单位与部门组合。汇总时需同时保留所属单位。'],
+    ['组织归属', c.missingOrg, '人部门待核', num(c.departments) + ' 个部门名称对应 ' + num(c.pairs) + ' 个不同的归属编号。跨单位同名部门按编号区分，待核人员计入单位。'],
     ['考核完整性', result.unknown, '人资料不足', '三年均有唯一有效记录的员工共 ' + num(result.eligible) + ' 人。存在重复年度或空等级的共 ' + num(c.invalid) + ' 人。'],
     ['项目工时', c.monthDiff, '个人月待核', '按员工与月份对比项目明细合计和月表登记的项目工时。'],
-    ['出差次数', c.tripMismatch, '人不一致', '按人核对年内已完成的出差次数与月表累计次数。'],
-    ['预存出差标签', c.legacyDiff, '人不一致', '原标签覆盖 ' + num(c.legacyCount) + ' 人，按行程重算覆盖 ' + num(data.datasets.trips[1]) + ' 人。差异按人员逐一比对，不直接覆盖原标签。'],
+    ['基础关系', c.issues, '条异常', '核对主岗、行政归属、借调、职责重叠及期间冲突。'],
+    ['资料覆盖', c.emptyTables, '张业务表暂无记录', '仅统计核心业务表。空表表示尚无对应资料，不能推断员工不符合条件。'],
   ] as const
   return <>
     <div className="ae-tools">
-      <div className="ae-tabs">{[1,0,2].map(i =>
+      <div className="ae-tabs">{[1,0,2,3].map(i =>
         <button key={i} aria-pressed={tab === i} onClick={() => { change(i); search('') }}>
-          {['业务数据集','来源表','质量检查'][i]} {[catalog.length,data.sources.length,audits.length][i]}
+          {['业务数据集','业务库','质量检查','标签库'][i]} {[catalog.length,data.sources.length,audits.length,data.profile.length][i]}
         </button>)}</div>
-      {tab !== 2 && <input type="search" aria-label={tab?"搜索来源表":"搜索目录"} value={query} onChange={e => search(e.target.value)}
+      {tab < 2 && <input type="search" aria-label={tab?"搜索来源表":"搜索目录"} value={query} onChange={e => search(e.target.value)}
         placeholder={tab ? '搜索表名、字段或语义' : '搜索数据集或来源表'} />}
     </div>
     {tab===1?<SourceFields {...props} query={query} resetSearch={()=>search('')}/>:<div className="ae-panel">
+      {tab === 3 && <>
+        <div className="ae-line"><b>标签库　{data.profileFile}</b><span>语义、规则、结果与洞察</span></div>
+        {data.profile.map(t=><div className="ae-row" key={t.name}><div><b>{t.note}</b>
+          <span className="ae-detail">{t.name}</span></div><strong>{num(t.rows)} 条</strong></div>)}
+      </>}
       {tab === 0 && <>
         <div className="ae-line ae-head"><span>数据集 / 记录粒度</span><span>统计范围</span><span>记录数</span><span>覆盖人数</span></div>
         {items.map(([key,title,grain,period,names,note]) => <details key={key}>

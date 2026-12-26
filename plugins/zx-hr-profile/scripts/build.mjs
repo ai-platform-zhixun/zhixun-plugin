@@ -10,7 +10,7 @@ const demo = process.argv[2] === '--demo-faces'
 const dist = demo?.dist ?? 'dist'
 const { name } = JSON.parse(await readFile('package.json', 'utf8'))
 const fileReader = (await Promise.all(
-  ['profile_metrics.py', 'profile_queries.py', 'field_semantics.py', 'analysis_catalog.py', 'tag_workflow.py', 'read_profile.py'].map((file) =>
+  ['profile_metrics.py', 'profile_queries.py', 'standard_semantics.py', 'standard_catalog.py', 'profile_store.py', 'tag_workflow.py', 'read_profile.py'].map((file) =>
     readFile(new URL('../runtime/' + file, import.meta.url), 'utf8'),
   ),
 )).join('\n').replaceAll('\r\n', '\n')
