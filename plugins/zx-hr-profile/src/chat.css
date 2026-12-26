@@ -38,6 +38,12 @@
     text-align: left;
     font-weight: 500;
   }
+  & [data-scoped-turn] {
+    --dsw-alias-bg-base: var(--surface);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin-bottom: 16px;
+  }
   & .hr-messages .hw-chat {
     gap: 4px;
     margin-bottom: 20px;

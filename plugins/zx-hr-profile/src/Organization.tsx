@@ -1,5 +1,5 @@
-import { PortraitConversation } from './PortraitConversation'
-import { appendTurn, chatReply, scopeHint } from './portrait-chat'
+import { PortraitConversation, PortraitTurn } from './PortraitConversation'
+import { appendTurn, chatReply, scopeHint, type Turn, type TurnInfo } from './portrait-chat'
 import { ReadingBody } from './ReadingBody'
 import { readingSections } from './reading-sections'
 import { proofLines } from './reading'
@@ -31,7 +31,7 @@ import {
   type Plan,
 } from './studio'
 import { localAlias } from './canvas'
-import { ModelPicker, Generated, useModels } from './ModelPicker'
+import { ModelPicker, Generated, useDirectory } from './ModelPicker'
 import type { Result } from './generation'
 import { currentGrid, mode, modes, insight, sheet, peers, type Data } from './analysis'
 import {
@@ -55,6 +55,7 @@ import { Tile } from './Tile'
 import { snapshotAnswer } from './snapshot-answer'
 import { Layered,type RegionExtras } from './Layered'
 import { dimensionAnswer, dimensionQuestions, hasDimensionDemo } from './dimension-insights'
+import { playDemo } from './demo-playback'
 import { generationDelay } from './insight-generation'
 import { Loading } from './Loading'
 import { useSnapshots,type Scope } from './Scope'
@@ -113,8 +114,21 @@ export function Studio({
   const [active, focus] = useState<Key>()
   const [evidenceTab, showEvidenceTab] = useState<number>()
   const [draft, edit] = useState(''),
-    [q, say] = useState(''),
-    [response, answer] = useState<string[]>()
+    [q, setQuestion] = useState(''),
+    [response, setResponse] = useState<string[]>()
+  const [conversationId, newConversation] = useState(0)
+  const sequence = useRef(0)
+  const [info, setInfo] = useState<TurnInfo>()
+  function say(question: string) {
+    setQuestion(question)
+    setInfo(question ? { id: ++sequence.current, started: Date.now() } : undefined)
+  }
+  function answer(lines?: string[], interrupted = false) {
+    setResponse(lines)
+    if (!lines) return
+    const ended = Date.now()
+    setInfo(current => current && { ...current, ended, interrupted })
+  }
   const [busy, waiting] = useState(false)
   const [subject, mention] = useState('')
   const [reportType, write] = useState('')
@@ -245,7 +259,7 @@ export function Studio({
       document.removeEventListener('keydown', esc)
     }
   }, [])
-  const [turns, rememberTurns] = useState<{ question: string; lines: string[] }[]>([])
+  const [turns, rememberTurns] = useState<Turn[]>([])
   const following = useRef(true)
   const retrying = useRef(false)
   const [detached, detach] = useState(false)
@@ -255,8 +269,8 @@ export function Studio({
     last.current = response
     const retry = retrying.current
     retrying.current = false
-    rememberTurns(rows => appendTurn(rows, { question: q, lines: response }, retry))
-  }, [q, response])
+    rememberTurns(rows => appendTurn(rows, { question: q, lines: response, info }, retry))
+  }, [q, response, info])
   const priorTurns = q && response && turns.at(-1)?.lines === response ? turns.slice(0, -1) : turns
   function followLatest() {
     following.current = true
@@ -274,8 +288,9 @@ export function Studio({
     resize.observe(el)
     if (el.firstElementChild) resize.observe(el.firstElementChild)
     return () => resize.disconnect()
-  }, [rail, board, insightState.active])
-  const { selected, choices: directory } = useModels()
+  }, [rail, board, insightState.active, conversationId])
+  const chatModels = useDirectory(true)
+  const { selected, choices: directory } = chatModels
   const [generated, renderResult] = useState<Result>()
   const [localTurn, setLocalTurn] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -286,8 +301,20 @@ export function Studio({
   const [liveCharts, setLiveCharts] = useState<Spec[]>([])
   useLayoutEffect(() => {
     if (following.current && chat.current) chat.current.scrollTop = chat.current.scrollHeight
-  }, [liveCopy, turns, busy, q, response, rail])
+  }, [liveCopy, info?.reasoning, turns, busy, q, response, rail])
   function updateStream(event: Progress) {
+    if (event.kind === 'thinking') {
+      setInfo(current => current && { ...current, reasoning: (current.reasoning ?? '') + event.delta })
+      return
+    }
+    if (event.kind === 'attempts') {
+      setInfo(current => current && { ...current, attempts: event.attempts })
+      return
+    }
+    if (event.kind === 'usage') {
+      setInfo(current => current && { ...current, usage: event.usage })
+      return
+    }
     if (event.kind === 'text') {
       streamCopy(event)
       return
@@ -296,7 +323,10 @@ export function Studio({
       setLiveCharts(event.queries)
       return
     }
-    if (event.kind === 'retry') streamCopy(undefined)
+    if (event.kind === 'retry') {
+      streamCopy(undefined)
+      setInfo(current => current && { id: current.id, started: current.started, modelTurn: current.modelTurn })
+    }
     setStage(
       {
         lookup: '正在读取本地数据',
@@ -483,14 +513,13 @@ export function Studio({
     )
       main.current?.scrollTo(0, 0)
     if (!selected) {
-      answer([
-        directory?.length ? '请在输入框下方选择模型' : '当前仅支持本地统计和规则解读',
-        '当前可查看本地统计。',
-      ])
+      if (!directory?.length) return playLocal(['当前问题暂无预设解读，请选择下方问题。'])
+      answer(['请在输入框下方选择模型'])
       return
     }
     const c = new AbortController()
     cancel.current = c
+    setInfo(current => current && { ...current, modelTurn: true })
     setSeconds(0)
     waiting(true)
     try {
@@ -536,6 +565,7 @@ export function Studio({
           return
         }
         setFailed(true)
+        setInfo(current => current && { ...current, failed: true })
         answer([
           messages[v?.error] ?? (r.status === 429 ? '分析请求较多，请稍后重试' : '生成失败，请检查本地数据文件'),
           '已保留当前画布。',
@@ -582,6 +612,7 @@ export function Studio({
     } catch {
       if (!c.signal.aborted) {
         setFailed(true)
+        setInfo(current => current && { ...current, failed: true })
         answer(['未能连接画像服务', '请检查客户端连接后重试。'])
       }
     } finally {
@@ -600,15 +631,23 @@ export function Studio({
     setLocalTurn(true)
     say(question)
     answer(undefined)
-    waiting(true)
+    playLocal(dimensionAnswer(x, tab, question))
+  }
+  function playLocal(lines: string[]) {
     const task = new AbortController()
     cancel.current = task
-    const timer = window.setTimeout(() => {
-      cancel.current = undefined
-      answer(dimensionAnswer(x, tab, question))
-      waiting(false)
-    }, generationDelay.question)
-    task.signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
+    setLocalTurn(true)
+    setInfo(turn => turn && { ...turn, modelTurn: true,
+      reasoning: '本地演示 · 依据当前画像的统计快照与预设规则，数据日期为 ' + x.date + '。' })
+    waiting(true)
+    const cancelPlayback = playDemo(lines.join('\n\n'), generationDelay.question,
+      title => streamCopy({ title, analysis: '', advice: '' }), () => {
+        cancel.current = undefined
+        streamCopy(undefined)
+        answer(lines)
+        waiting(false)
+      })
+    task.signal.addEventListener('abort', cancelPlayback, { once: true })
   }
   function stop() {
     setStage('正在读取本地数据')
@@ -657,7 +696,11 @@ export function Studio({
     setLocalTurn(false)
     focus(id)
     say(question)
-    answer(lines)
+    if (!directory?.length) {
+      cancel.current?.abort()
+      answer(undefined)
+      playLocal(lines)
+    } else answer(lines)
     show(true)
     requestAnimationFrame(() => {
       following.current = true
@@ -891,8 +934,19 @@ export function Studio({
       setFailed(false)
       setLocalTurn(true)
       say(value.trim())
-      answer(localReply)
+      if (directory?.length) answer(localReply)
+      else {
+        answer(undefined)
+        playLocal(localReply)
+      }
       return
+    }
+    if (!directory?.length && !emp && /人员状态|在岗人数|在岗占比|在岗率/.test(text)) {
+      clear()
+      const count = x.status.在岗 ?? 0
+      const rate = x.count ? '，在岗率 ' + (count * 100 / x.count).toFixed(1) + '%' : ''
+      return feedback(value.trim(), ['当前组织在册 ' + x.count + ' 人，在岗 ' + count + ' 人' + rate + '。',
+        ...Object.entries(x.status).filter(([status]) => status !== '在岗').map(([status, n]) => status + ' ' + n + ' 人')])
     }
     const cachedAnswer = snapshotAnswer(x,text)
     if (cachedAnswer) {
@@ -1331,6 +1385,7 @@ export function Studio({
                     clear()
                     followLatest()
                     rememberTurns([])
+                    newConversation(id => id + 1)
                     edit('')
                   }}
                 >
@@ -1341,16 +1396,16 @@ export function Studio({
                 </button>
               </div>
             </div>
-            <PortraitConversation draft={draft} edit={edit} busy={busy} submit={() => void ask()}
+            <PortraitConversation key={conversationId} native draft={draft} edit={edit} busy={busy} submit={() => void ask()}
               cancel={() => {
                 stop()
                 const partial = liveCopy ? [liveCopy.title, liveCopy.analysis, liveCopy.advice].filter(Boolean) : []
-                answer([...partial, '已停止生成'])
+                answer([...partial, '已停止生成'], true)
               }}
               placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab))}
               tools={<div className="hr-chat-tools">
                 <span title={name}>{name}</span>
-                {!dimensionDemo && <ModelPicker reset={clear} />}
+                {dimensionDemo ? <span className="px-model">本地演示</span> : <ModelPicker reset={clear} directory={chatModels} />}
               </div>}>
             <div className="hr-transcript">
             <div
@@ -1367,7 +1422,8 @@ export function Studio({
             >
               <div className="hr-messages">
               {priorTurns.map((turn, i) => (
-                <div className="hw-chat past-turn" key={i}>
+                <PortraitTurn historical key={turn.info?.id ?? i} question={turn.question} lines={turn.lines} info={turn.info}>
+                <div className="hw-chat past-turn">
                   <p>{turn.question}</p>
                   <b>
                     <img src={brand} width={20} alt="" />
@@ -1376,8 +1432,12 @@ export function Studio({
                   <div className="past-title">{turn.lines[0]}</div>
                   <div className="past-body">{turn.lines.slice(1).join('\n')}</div>
                 </div>
+                </PortraitTurn>
               ))}
               {q ? (
+                <div key={info?.id}>
+                <PortraitTurn question={q} info={info} running={busy}
+                  lines={busy && liveCopy ? [liveCopy.title, liveCopy.analysis, liveCopy.advice] : response ?? []}>
                 <div className="hw-chat">
                   <p>{q}</p>
                   <b>
@@ -1397,6 +1457,15 @@ export function Studio({
                       {liveCopy.advice && <p>{liveCopy.advice}</p>}
                     </div>
                   )}
+                  {!busy && (generated && !localTurn ? (
+                    <div className="iq-answer">
+                      {generated.skills.length ? <ReadingBody result={generated} /> : (
+                        <>{generated.analysis}<p>{generated.advice}</p></>
+                      )}
+                    </div>
+                  ) : response?.slice(1).filter(Boolean).map((line, i) => <p key={i}>{line}</p>))}
+                </div>
+                </PortraitTurn>
                   {failed && (
                     <button
                       type="button"
@@ -1406,12 +1475,7 @@ export function Studio({
                       重新生成
                     </button>
                   )}
-                  {!busy &&
-                    (generated && !localTurn ? (
-                      <div className="iq-answer">
-                        {generated.skills.length ? <ReadingBody result={generated} /> : (
-                          <>{generated.analysis}<p>{generated.advice}</p></>
-                        )}
+                  {!busy && generated && !localTurn && (
                         <div className="hr-proof-links" aria-label="查看解读依据">
                           {generated.panels ? <span>依据 · {[...generated.panels,...retryFocus.current.map(id=>catalog[id].title)].join('、')} · {x.date}</span> : generated.sources.map((id) => (
                             <button key={id} type="button" aria-pressed={proof === id} onClick={() => {
@@ -1422,10 +1486,7 @@ export function Studio({
                             </button>
                           ))}
                         </div>
-                      </div>
-                    ) : (
-                      response?.slice(1).filter(Boolean).map((line, i) => <p key={i}>{line}</p>)
-                    ))}
+                    )}
                 </div>
               ) : (
                 !turns.length && (

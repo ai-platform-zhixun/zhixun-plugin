@@ -86,7 +86,7 @@ test('WeKnora lookup precedes plan, calculated chart and genuine partial text be
   const task = {
     ...target,
     op: 'generate',
-    question: '按人员状态统计人数占比',
+    question: '统计在册状态分布占比',
     tab: 2,
     focus: ['status'],
     scope: { path: [], tags: [] },
@@ -242,4 +242,19 @@ test('management follow-up about a rotation plan reuses the focused source witho
   assert.equal(calls, 1)
   assert.equal(r.analysis, '根据轮岗计划制定计划')
   assert.deepEqual(r.sources, ['rotation'])
+})
+
+test('scoped UI accepts display-only thinking and exact usage, rejects invalid metadata', async () => {
+  const read = async frames => {
+    const events = []
+    const all = [...frames, {kind:'done', result:{title:'已核对'}}]
+    await readAnswer(new Response(all.map(frame=>JSON.stringify(frame)+'\n').join('')), e=>events.push(e))
+    return events
+  }
+  const frames = [{kind:'thinking', delta:'核对'}, {kind:'thinking',delta:'在岗人数'},
+    {kind:'usage', usage:{uncachedInputTokens:7,outputTokens:5,totalTokens:12}}]
+  assert.deepEqual(await read(frames), frames)
+  for(const frame of [{kind:'thinking',delta:17},{kind:'thinking',delta:'<signature>private'},
+    {kind:'usage',usage:{totalTokens:-1}},{kind:'reasoning-delta',text:'hidden'}])
+    await assert.rejects(read([frame]), /format/)
 })

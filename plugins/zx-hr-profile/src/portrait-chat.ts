@@ -1,6 +1,18 @@
 import type { Selection } from './generation'
+import type { Attempt, Usage } from './stream'
 
-export type Turn = { question: string; lines: string[] }
+export type TurnInfo = {
+  id: number
+  started: number
+  modelTurn?: boolean
+  failed?: boolean
+  ended?: number
+  reasoning?: string
+  interrupted?: boolean
+  usage?: Usage
+  attempts?: Attempt[]
+}
+export type Turn = { question: string; lines: string[]; info?: TurnInfo }
 
 export function appendTurn(rows: Turn[], next: Turn, retry: boolean): Turn[] {
   const prior = retry && rows.at(-1)?.question === next.question ? rows.slice(0, -1) : rows

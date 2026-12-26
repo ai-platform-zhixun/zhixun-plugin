@@ -11,7 +11,7 @@ import { verifyWeKnora } from './weknora-desktop.mjs'
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
   (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','dimension-insights'].includes(process.env.HR_LAYOUT))
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
-const { apply } = await import(pathToFileURL(join(dist, 'index.js')).href)
+const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))
 const out = process.env.HR_EVIDENCE
@@ -48,10 +48,11 @@ try {
  import {createRoot} from 'react-dom/client'
  import * as jsx from 'react/jsx-runtime'
  window.__ModuleLoader__={load({factory}){
- const plugin=factory(k=>({'react':React,'react/jsx-runtime':jsx})[k])
+ const ui=window.chatFixture||{React,jsx,createRoot}
+ const plugin=factory(k=>({'react':ui.React,'react/jsx-runtime':ui.jsx})[k])
  plugin.apply({effect:f=>f(),get:()=>undefined,on:()=>()=>{},slots:{inject:(name,f)=>f(),register:(o,C)=>{
  if(o.name==='main'){
-   window.openPortrait=()=>{const root=document.createElement('div');root.style.height='100%';document.body.append(root);createRoot(root).render(React.createElement(C))}
+   window.openPortrait=()=>{const root=document.createElement('div');root.style.height='100%';document.body.append(root);ui.createRoot(root).render(ui.React.createElement(C,{renderFactorySlot:ui.renderFactorySlot}))}
    if(!window.deferEntry)window.openPortrait()
  }
  return ()=>{}
@@ -67,7 +68,10 @@ try {
      start(c){
       window[id]=c
       window.liveProfile(id,opt.body).catch(e=>c.error(e)).finally(()=>delete window[id])
-      opt.signal?.addEventListener('abort',()=>window.stopProfile(id),{once:true})
+      opt.signal?.addEventListener('abort',()=>{
+        if (window[id]) c.error(new DOMException('Stopped','AbortError'))
+        window.stopProfile(id)
+      },{once:true})
      },
      cancel(){return window.stopProfile(id)}
    })
@@ -84,19 +88,17 @@ try {
     write: false,
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  if (process.env.HR_LAYOUT === 'conversation') {
-    live = { dispose() {}, get: k => k === 'modelController' ? { catalog: async () => ({
-      default: { provider:'test', model:'a' },
-      groups: [{ id:'test', name:'测试目录', models: [{ id:'a', name:'测试 A' },{ id:'b', name:'测试 B' }] }],
-    }) } : undefined }
-  } else if (process.env.HR_LIVE === '1') {
+  const conversation = process.env.HR_LAYOUT === 'conversation'
+  const compare = conversation && process.env.HR_LIVE === '1'
+  if (compare) assert.ok(process.env.HR_CHAT_FIXTURE && out, 'Specify the native fixture and evidence folder')
+  if (process.env.HR_LIVE === '1') {
     try { live = await (await import('./live-model.mjs')).liveHost(process.env.HR_CHECKOUT) }
     catch (error) {
       if (!interactive) throw error
       console.warn('Development model unavailable. Showing cached data only.')
     }
   }
-  apply({
+  const host = {
     get: (k) =>
       k !== 'connection'
         ? live?.get(k)
@@ -111,12 +113,27 @@ try {
     effect: (f) => {
       release = f()
     },
-  })
+  }
+  const trace = []
+  if (compare) {
+    const { syntheticScope } = await import('./conversation-live.mjs')
+    registerProfile(host, true, syntheticScope)
+  } else apply(host)
   app = await electron.launch({ executablePath: process.env.HR_ELECTRON, args: [file], env, timeout: 15000 })
   page = await app.firstWindow()
   page.on('pageerror', (e) => console.error(e.message.slice(0, 220)))
   await page.waitForLoadState()
+  const demo = process.env.HR_LAYOUT === 'conversation-demo'
+  if ((conversation || demo) && process.env.HR_CHAT_FIXTURE) {
+    const fixture = await import(pathToFileURL(process.env.HR_CHAT_FIXTURE).href)
+    await fixture.installChatFixture(page)
+  }
   await page.exposeFunction('readProfile', async (body) => {
+    if (conversation && !compare && JSON.parse(body).op === 'models') {
+      const options = ['a','b'].map(model => ({provider:'test', model, group:'模拟目录',
+        label:'测试 ' + model.toUpperCase(), primary:false}))
+      return {text: JSON.stringify(options), status:200}
+    }
     if (process.env.HR_LAYOUT === 'entry-wait' && JSON.parse(body).path?.length === 0)
       await new Promise(resolve => setTimeout(resolve, 2100))
     if (process.env.HR_LAYOUT === 'loading' && JSON.parse(body).op === 'directory')
@@ -131,18 +148,37 @@ try {
     return { text: await r.text(), status: r.status }
   })
   const streams = new Map()
+  let rejectedOnce = false
   await page.exposeFunction('stopProfile', (id) => streams.get(id)?.abort())
   await page.exposeFunction('liveProfile', async (id, body) => {
     const c = new AbortController()
     streams.set(id, c)
     try {
-      if (process.env.HR_LAYOUT === 'conversation') {
+      if (compare) {
+        const task = JSON.parse(body)
+        assert.equal(task.model, 'mimo-v2.6-flash')
+        assert.equal(task.tab, 0)
+        assert.equal(task.question, (await import('./conversation-live.mjs')).question)
+      }
+      if (conversation && !compare) {
         const emit = frame => page.evaluate(([id, frame]) => window[id]?.enqueue(new TextEncoder().encode(JSON.stringify(frame) + '\n')), [id, frame])
+        const task = JSON.parse(body)
+        assert.equal(task.provider, 'test')
+        if (!rejectedOnce && task.question === '分析人员变化并给出建议') {
+          rejectedOnce = true
+          await emit({kind:'thinking',delta:'本轮模拟中断'})
+          await emit({kind:'error',error:'incomplete'})
+          return
+        }
+        await emit({kind:'thinking', delta:'先核对统计范围。'})
+        await emit({kind:'thinking', delta:'再比较同口径的人数。'})
         for (const analysis of ['第一段', '第一段。第二段']) {
           await emit({ kind:'text', title:'流式回答', analysis, advice:'' })
-          await new Promise(resolve => setTimeout(resolve, 550))
+          await new Promise(resolve => setTimeout(resolve, 1000))
           if (c.signal.aborted) return
         }
+        await emit({kind:'usage',usage:{uncachedInputTokens:70,outputTokens:35,totalTokens:105,
+          reasoningTokens:12,routes:[{provider:'test',model:'b'}]}})
         await emit({ kind:'done', result:{ title:'流式回答', analysis:'第一段。第二段。', advice:'', skills:[], terms:['人员'], sources:[], cards:[] } })
         return
       }
@@ -157,6 +193,10 @@ try {
       assert.equal(response.status, 200)
       for await (const data of response.body) {
         if (c.signal.aborted) break
+        if (compare) {
+          const frame = JSON.parse(new TextDecoder().decode(data))
+          trace.push({kind:frame.kind, attempts:frame.attempts, error:frame.error})
+        }
         await page.evaluate(([id, bytes]) => window[id]?.enqueue(Uint8Array.from(bytes)), [id, [...data]])
       }
       if (!c.signal.aborted) await page.evaluate((id) => window[id]?.close(), id)
@@ -216,10 +256,14 @@ try {
   if (process.env.HR_LAYOUT) {
     await page.locator('.vw-welcome-dashboard .donut').waitFor()
     assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
-    if (out && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
+    if (out && !compare && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (process.env.HR_LAYOUT === 'conversation') {
-    await (await import('./conversation-check.mjs')).checkConversation({page, desk, out})
+  if (compare) {
+    await (await import('./conversation-live.mjs')).checkLive({page, desk, out, trace, live})
+  } else if (demo) {
+    await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
+  } else if (conversation) {
+    await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if(interactive){
@@ -251,7 +295,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'ribbon') {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })

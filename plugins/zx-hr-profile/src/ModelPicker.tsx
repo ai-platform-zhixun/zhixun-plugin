@@ -9,7 +9,7 @@ import { proofLines } from './reading'
 import { specTitle } from './explore'
 import { I } from './Charts'
 const id = (m: Selection) => JSON.stringify([m.provider, m.model])
-function useDirectory() {
+export function useDirectory(portrait = false) {
   const [choices, set] = useState<Selection[]>(),
     [picked, choose] = useState<string>(),
     [attempt, refresh] = useState(0)
@@ -20,7 +20,7 @@ function useDirectory() {
     fetch('api/zx-hr-profile/v1', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ op: 'models' }),
+      body: JSON.stringify(portrait ? { op: 'models', scope: 'portrait' } : { op: 'models' }),
       signal: c.signal,
       cache: 'no-store',
     })
@@ -37,7 +37,7 @@ function useDirectory() {
       c.abort()
       clearTimeout(timer)
     }
-  }, [attempt])
+  }, [attempt, portrait])
   const selected = choices?.find((m) => (picked === undefined ? m.primary : id(m) === picked))
   return {
     choices,
@@ -55,9 +55,10 @@ export function ModelProvider({ children }: { children: ReactNode }) {
   return <Models.Provider value={value}>{children}</Models.Provider>
 }
 export const useModels = () => useContext(Models)!
-export function ModelPicker({ reset }: { reset: () => void }) {
-  const { choices, selected, choose, reload } = useModels()
-  if (choices && !choices.length) return <span className="px-model">本地统计</span>
+export function ModelPicker({ reset, directory }: { reset: () => void; directory?: ReturnType<typeof useDirectory> }) {
+  const defaults = useModels()
+  const { choices, selected, choose, reload } = directory ?? defaults
+  if (choices && !choices.length) return <span className="px-model" title="仅使用当前画像的本地数据和预设问题">本地演示</span>
   if (!choices)
     return (
       <span className="px-model">读取分析设置中</span>

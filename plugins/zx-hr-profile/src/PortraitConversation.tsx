@@ -1,7 +1,9 @@
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { I } from './Charts'
+import type { TurnInfo } from './portrait-chat'
 
 type Input = {
+  draft?: { value: string; edit: (value: string) => void; label: string; placeholder: string; limit: number }
   transcript: ReactNode
   editor: ReactNode
   tools: ReactNode
@@ -12,10 +14,33 @@ type Input = {
   send: () => void
   stop: () => void
 }
-export type HostConversation = (slot: 'conversation.scoped', input: Input, options: { fallback: ReactNode }) => ReactNode
+type TurnInput = Omit<TurnInfo, 'id' | 'modelTurn'> & {turnId?: number; historical?: boolean; question: string; text: string; running: boolean}
+export type HostConversation = {
+  (slot: 'conversation.scoped', input: Input, options: { fallback: ReactNode }): ReactNode
+  (slot: 'conversation.chat.scoped-turn', input: TurnInput, options: { fallback: ReactNode }): ReactNode
+}
 export const ConversationHost = createContext<HostConversation | undefined>(undefined)
 
-export function PortraitConversation({ children, draft, edit, placeholder, tools, busy, submit, cancel }: {
+export function PortraitTurn({ children, question, lines, info, historical = false, running = false }: {
+  children: ReactNode
+  question: string
+  lines: string[]
+  info?: TurnInfo
+  running?: boolean
+  historical?: boolean
+}) {
+  const host = useContext(ConversationHost)
+  if (!host || !info) return <>{children}</>
+  const { started, ended, reasoning, interrupted, usage, attempts } = info
+  const content = interrupted ? lines.slice(0, -1) : lines
+  const text = content.filter(Boolean).join('\n\n')
+  return <>{host('conversation.chat.scoped-turn',
+    { question, text, started, ended, reasoning, interrupted, running, usage, attempts,
+      turnId: info.modelTurn ? info.id : undefined, historical, failed: info.failed }, { fallback: children })}</>
+}
+
+export function PortraitConversation({ children, draft, edit, placeholder, tools, busy, submit, cancel, native = false }: {
+  native?: boolean
   children: ReactNode
   draft: string
   edit: (value: string) => void
@@ -57,7 +82,8 @@ export function PortraitConversation({ children, draft, edit, placeholder, tools
         }
       }} />
   )
-  const input = { transcript: children, editor, tools, busy, disabled, sendLabel: '提问', stopLabel: '停止生成', send, stop }
+  const input: Input = { transcript: children, editor, tools, busy, disabled, sendLabel: '提问', stopLabel: '停止生成', send, stop }
+  if (native) input.draft = { value: draft, edit, label: '输入画像问题', placeholder, limit: 240 }
   const fallback = (
     <>
       {children}

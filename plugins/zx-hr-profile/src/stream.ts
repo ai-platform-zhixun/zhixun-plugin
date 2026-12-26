@@ -2,8 +2,61 @@ import type { Result } from './generation'
 import type { Spec } from './explore'
 
 export type Copy = Pick<Result, 'title' | 'analysis' | 'advice'>
+export type Attempt = {
+  provider: string
+  model: string
+  usage: {
+    inputTokens: number
+    outputTokens: number
+    totalTokens?: number
+    cacheReadTokens?: number
+    cacheWriteTokens?: number
+    reasoningTokens?: number
+  }
+}
+
+// Never copy provider metadata or replay envelopes into the transcript.
+export function sampleUsage(value: Attempt['usage']): Attempt['usage'] {
+  const { inputTokens, outputTokens, totalTokens, cacheReadTokens, cacheWriteTokens, reasoningTokens } = value
+  return {
+    inputTokens, outputTokens,
+    ...(totalTokens === undefined ? {} : {totalTokens}),
+    ...(cacheReadTokens === undefined ? {} : {cacheReadTokens}),
+    ...(cacheWriteTokens === undefined ? {} : {cacheWriteTokens}),
+    ...(reasoningTokens === undefined ? {} : {reasoningTokens}),
+  }
+}
+
+export function validAttempt(value: Attempt) {
+  if (!value?.usage || ![value.provider, value.model].every(s => typeof s === 'string' && s.trim() && s.length <= 240))
+    return false
+  const sample = sampleUsage(value.usage)
+  return Number.isSafeInteger(sample.inputTokens) && Number.isSafeInteger(sample.outputTokens)
+    && Object.values(sample).every(n => n === undefined || (Number.isSafeInteger(n) && n >= 0))
+}
+
+export type Usage = {
+  totalTokens: number
+  uncachedInputTokens: number
+  outputTokens: number
+  reasoningTokens?: number
+  routes?: { provider: string; model: string }[]
+}
+
+function validUsage(value: Usage) {
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0
+  return value && count(value.totalTokens) && count(value.uncachedInputTokens) && count(value.outputTokens)
+    && value.totalTokens === value.uncachedInputTokens + value.outputTokens
+    && (value.reasoningTokens === undefined || (count(value.reasoningTokens) && value.reasoningTokens <= value.outputTokens))
+    && (value.routes === undefined || (Array.isArray(value.routes) && value.routes.length <= 8 &&
+      value.routes.every(r => r && [r.provider, r.model].every(s => typeof s === 'string' && s.length <= 240))))
+}
+
 export type Progress =
-  { kind: 'lookup' | 'planning' | 'writing' | 'retry' } | { kind: 'chart'; queries: Spec[] } | ({ kind: 'text' } & Copy)
+  | { kind: 'thinking'; delta: string }
+  | { kind: 'usage'; usage: Usage }
+  | { kind: 'attempts'; attempts: Attempt[] }
+  | { kind: 'lookup' | 'planning' | 'writing' | 'retry' } | { kind: 'chart'; queries: Spec[] } | ({ kind: 'text' } & Copy)
 type Frame = Progress | { kind: 'error'; error: string } | { kind: 'done'; result: Result }
 export const media = 'application/x-ndjson'
 export const failure = (e: unknown) => {
@@ -13,6 +66,19 @@ export const failure = (e: unknown) => {
   )
     ? reason
     : 'unavailable'
+}
+
+// Only the model's explicit public basis may enter the disclosure. Never parse private chunks as prose.
+export function publicCopy(raw: string, known: Set<number>) {
+  const start = raw.replace(/^\s*(?:\x60{3}(?:json)?\s*)?\{\s*/i, '')
+  const key = start.match(/^"basis"\s*:\s*"/)
+  if (!key) return { basis: '', copy: partialText(raw, known) }
+  const tail = start.slice(key[0].length)
+  const encoded = tail.match(/^(?:[^"\\\x00-\x1F]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*/)?.[0] ?? ''
+  const rest = tail.slice(encoded.length)
+  const value: string = JSON.parse('"' + encoded + '"')
+  const basis = /^[\p{Script=Han}，。！？、；：\s]+$/u.test(value) && value.length <= 240 ? value : ''
+  return { basis, copy: partialText(rest.startsWith('"') ? rest.replace(/^"\s*,\s*/, '{') : '', known) }
 }
 
 // Only read the leading top-level prose fields. Never forward tool JSON or reasoning blocks.
@@ -84,6 +150,7 @@ export async function readAnswer(
   if (!reader) throw Error('incomplete')
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let pending = ''
+  let thoughtSize = 0
   try {
     while (true) {
       const { value, done } = await reader.read()
@@ -95,10 +162,24 @@ export async function readAnswer(
         pending = pending.slice(end + 1)
         if (!row.trim()) continue
         const frame = JSON.parse(row) as Frame
-        if (frame.kind === 'done' && frame.result) return frame.result
+        if (frame.kind === 'done') {
+          if (!frame.result) throw Error('format')
+          return frame.result
+        }
         if (frame.kind === 'error') return { error: frame.error }
-        if (!['lookup', 'planning', 'chart', 'writing', 'retry', 'text'].includes(frame.kind)) throw Error('format')
-        onProgress(frame as Progress)
+        if (frame.kind === 'thinking') {
+          if (typeof frame.delta !== 'string' || /[<>]/.test(frame.delta)) throw Error('format')
+          thoughtSize += frame.delta.length
+          if (thoughtSize > 16000) throw Error('format')
+        } else if (frame.kind === 'attempts') {
+          if (!Array.isArray(frame.attempts) || frame.attempts.length > 16 || !frame.attempts.every(validAttempt))
+            throw Error('format')
+          frame.attempts = frame.attempts.map(({provider, model, usage}) => ({provider, model, usage:sampleUsage(usage)}))
+        } else if (frame.kind === 'usage') {
+          if (!validUsage(frame.usage)) throw Error('format')
+        } else if (frame.kind === 'retry') thoughtSize = 0
+        else if (!['lookup', 'planning', 'chart', 'writing', 'text'].includes(frame.kind)) throw Error('format')
+        onProgress(frame)
       }
       if (pending.length > 65536) throw Error('format')
     }
