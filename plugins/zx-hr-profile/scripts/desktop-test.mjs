@@ -125,7 +125,11 @@ try {
   runner.stdout.on('data', (data) => {
     output += data
   })
+  let startupIssue = ''
   runner.stderr.on('data', (data) => {
+    if (String(data).includes('does not support isolated release previews')) {
+      startupIssue = 'Check the application ID. The offline HR package uses --bundled-local and cannot replace the desktop preview.'
+    }
     if (String(data).includes('已有预览在运行')) console.error('已有预览在运行')
     if (/^Error:/m.test(String(data)))
       console.error(
@@ -136,7 +140,7 @@ try {
       )
   })
   for (let i = 0; i < 200; i++) {
-    assert.ok(runner.exitCode === null, 'Desktop exited before startup')
+    assert.equal(runner.exitCode, null, startupIssue || 'Desktop exited before startup')
     if (
       await fetch(address + '/json/version', { signal: AbortSignal.timeout(800) }).then(
         (r) => r.ok,
@@ -254,6 +258,11 @@ try {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (process.env.HR_LAYOUT === 'executive') {
     await (await import('./executive-check.mjs')).checkExecutive({page, desk:desk.locator('.hr-container:visible'), capture})
+    await click('返回花名册')
+    await desk.locator('.rg-person').first().waitFor()
+    await click('返回首页')
+    if (bundledLocal) assert.equal(createHash('sha256').update(await readFile(bundledData)).digest('hex'), bundledDigest)
+    console.log('PASS executive view, evidence, organization drill, employee review and directory return')
   } else if (process.env.HR_LAYOUT === 'insight') {
     await (await import('./insight-check.mjs')).checkInsights({page, desk:desk.locator('.hr-container:visible'), capture})
   } else if (process.env.HR_LAYOUT === 'entry') {

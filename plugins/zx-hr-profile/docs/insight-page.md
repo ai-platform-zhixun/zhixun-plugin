@@ -14,6 +14,12 @@
 
 Node 24.22.2，本机已有依赖。运行 `npm.cmd run typecheck`、`npm.cmd test`、`node scripts/verify-evidence.mjs`、`npm.cmd run build`。设置 HR_ELECTRON 为 RC2 的 apps/desktop/node_modules/electron/dist/electron.exe，HR_LIVE 为 0，HR_LAYOUT 分别为 executive、insight 和 dimension-insights，运行 `node scripts/portrait-electron.mjs`。独立窗口通过 1440×900、1366×768、980×820、深浅色、依据、下钻、回到全景、专题及重新生成，覆盖 27 个维度页面与 78 个图组。完整洞察回归覆盖集团、七个单位、本部三个部门和四名员工，未调用模型。188 项测试通过。综合包从工作台抽屉复核用 HR_LAYOUT=executive 和 scripts/desktop-test.mjs。未验证生产环境。
 
+### 桌面候选与离线包的验收边界
+
+桌面快捷方式使用 `pnpm.cmd run package:desktop:win:x64:pilot` 生成的综合预览。先在独立目录核对 app.asar 中的 dshDesktopAppId 为 com.dceharness.desktop，检查八项插件和客户端摘要，再设 HR_LAYOUT=executive，从本地桌面预览入口执行 `node scripts/desktop-test.mjs "$env:HR_CHECKOUT" "$env:HR_INSTALLER" "$env:HR_SHA256"`。核对集团、汇报、工时依据、机构、员工、返回花名册、返回首页及返回主会话。保留可用旧包。程序摘要和启动路径均核验通过后才可切换。
+
+带 `--hr-local-data` 的综合离线版使用 com.dceharness.desktop.offlinehr，仅在独立目录追加 `--bundled-local` 验证随包数据。即使单独运行成功也不能用于默认预览。两种验收均使用隔离目录，不清空用户数据。
+
 ## 需求评审
 
 组织负责人会前希望先看涉及的人员、时间和下一步核实项。人力专员需要从员工的考核、经历和项目核实面谈要点。2026-12-25 确认在 Windows 工作台交付两类首屏，保留原概览、九维、全部信息、传统看板和旧专题。沿用本机《人力画像工作台 · 智询洞察独立页设计方案》第 2、4、8 至 12 章。此次只做固定演示，不调用真实模型，不另交 HTML。首屏首要验收是无需输入就能读到当前对象的关键判断，点击依据可以回查口径。时间收益待实测。
