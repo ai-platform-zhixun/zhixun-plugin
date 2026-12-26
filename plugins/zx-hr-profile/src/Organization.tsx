@@ -638,7 +638,7 @@ export function Studio({
     cancel.current = task
     setLocalTurn(true)
     setInfo(turn => turn && { ...turn, modelTurn: true,
-      reasoning: '本地演示 · 依据当前画像的统计快照与预设规则，数据日期为 ' + x.date + '。' })
+      reasoning: '依据当前画像的统计快照与预设规则，数据日期为 ' + x.date + '。' })
     waiting(true)
     const cancelPlayback = playDemo(lines.join('\n\n'), generationDelay.question,
       title => streamCopy({ title, analysis: '', advice: '' }), () => {
@@ -1405,7 +1405,7 @@ export function Studio({
               placeholder={'询问' + (active ? def.title : (area?.name ?? currentTab))}
               tools={<div className="hr-chat-tools">
                 <span title={name}>{name}</span>
-                {dimensionDemo ? <span className="px-model">本地演示</span> : <ModelPicker reset={clear} directory={chatModels} />}
+                {!dimensionDemo && <ModelPicker reset={clear} directory={chatModels} />}
               </div>}>
             <div className="hr-transcript">
             <div

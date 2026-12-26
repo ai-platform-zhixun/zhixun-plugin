@@ -58,7 +58,7 @@ export const useModels = () => useContext(Models)!
 export function ModelPicker({ reset, directory }: { reset: () => void; directory?: ReturnType<typeof useDirectory> }) {
   const defaults = useModels()
   const { choices, selected, choose, reload } = directory ?? defaults
-  if (choices && !choices.length) return <span className="px-model" title="仅使用当前画像的本地数据和预设问题">本地演示</span>
+  if (choices && !choices.length) return null
   if (!choices)
     return (
       <span className="px-model">读取分析设置中</span>

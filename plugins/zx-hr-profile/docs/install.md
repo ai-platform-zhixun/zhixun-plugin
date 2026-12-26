@@ -1,6 +1,6 @@
-# 人力画像工作台 1.0.1 安装使用说明
+# 人力画像工作台 1.0.2 安装使用说明
 
-输入框下方显示本地演示。使用预设问题或在组织概览询问人员状态。无模型开关或用量。
+组织和员工画像使用本机数据，输入框不显示模式标签。使用预设问题或在组织概览询问人员状态。无模型开关或用量。
 
 Windows x64 离线安装包使用智询桌面 DSH 0.3.0-rc.2，自带 Python 3.13.5、DuckDB 1.5.1 和交付时选定的画像快照。使用时无需安装其他运行环境、启动 WeKnora 或数据库服务，也无需登录或填写员工 Key。
 
@@ -41,7 +41,7 @@ npm.cmd test
 npm.cmd run pack:release
 ```
 
-`release/zx-hr-profile-1.0.1.tgz` 是装入兼容智询宿主的插件归档。构建自包含 Windows 包时，准备[兼容的 data 快照和本机运行环境](local-data.md)，在已固定本版本归档摘要的配套智询桌面 RC2 仓库根目录执行以下命令。
+`release/zx-hr-profile-1.0.2.tgz` 是装入兼容智询宿主的插件归档。构建自包含 Windows 包时，准备[兼容的 data 快照和本机运行环境](local-data.md)，在已固定本版本归档摘要的配套智询桌面 RC2 仓库根目录执行以下命令。
 
 ```powershell
 pnpm.cmd run package:desktop:win:x64:pilot --hr-local-data
