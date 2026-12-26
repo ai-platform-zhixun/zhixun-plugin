@@ -7,8 +7,11 @@ export async function checkEngine({page,app,desk,out}) {
   const resize = width => app.evaluate(({BrowserWindow}, w) => BrowserWindow.getAllWindows()[0].setContentSize(w,840), width)
   const main = page.locator('.ae main')
   const checkCopy = async () => {
-    assert.equal(await page.locator('.ae header span').innerText(), '只读试算')
-    assert.doesNotMatch(await page.locator('.ae').innerText(), /模拟|拟真|演示数据|示例数据|仅供演示/)
+    assert.deepEqual(await page.locator('.ae header > *').allTextContents(), ['← 工作台首页', 'AI 分析引擎'])
+    assert.equal(await page.locator('.ae small, .ae .ae-note').count(), 0)
+    assert.doesNotMatch(await page.locator('.ae').innerText(), /只读试算|模拟|拟真|演示数据|示例数据|仅供演示/)
+    assert.ok(await page.locator('.ae').evaluate(root => Array.from(root.querySelectorAll('*')).every(el =>
+      !el.getClientRects().length || parseFloat(getComputedStyle(el).fontSize) >= 14)))
   }
   const has = text => main.getByText(text).first().waitFor()
   const shot = async name => {
@@ -29,6 +32,7 @@ export async function checkEngine({page,app,desk,out}) {
   assert.equal(await main.locator('summary').count(),1)
   await main.locator('summary').click()
   await has('考核等级')
+  await checkCopy()
   await click(/来源表 29/)
   assert.equal(await main.locator('summary').count(),29)
   await checkCopy()

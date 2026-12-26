@@ -16,7 +16,6 @@
   padding: 14px 24px; justify-content: flex-start;
 }
 .zx-hr .ae header b { padding-left: 18px; border-left: 1px solid var(--grid); font-size: 18px }
-.zx-hr .ae header span { margin-left: auto; color: var(--jadeText); font-size: 13px }
 .zx-hr .ae button { padding: 6px 12px; border-radius: 7px }
 .zx-hr .ae button:hover:not(:disabled) { background: var(--raised); box-shadow: none; color: var(--jadeText) }
 .zx-hr .ae-shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 192px minmax(0,1fr) }
@@ -31,9 +30,8 @@
 .zx-hr .ae main > section { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 20px }
 .zx-hr .ae h2 { font-size: 24px; letter-spacing: .02em }
 .zx-hr .ae h3 { font-size: 18px; line-height: 1.6 }
-.zx-hr .ae small, .zx-hr .ae-note { display: block; margin-top: 4px; color: var(--secondary); font-size: 13px }
+.zx-hr .ae-detail { display: block; margin-top: 4px; color: var(--secondary); }
 .zx-hr .ae-tabs { gap: 3px; justify-content: flex-start; padding: 4px; border-radius: 10px; background: var(--raised); border: 1px solid var(--grid) }
-.zx-hr .ae-tabs small { display: inline; color: inherit }
 .zx-hr .ae-tabs button[aria-pressed=true] { color: var(--jadeText); background: var(--surface); box-shadow: 0 1px 4px #15283a14; font-weight: 600 }
 .zx-hr .ae input, .zx-hr .ae .ae-refresh { border: 1px solid var(--grid); background: var(--surface); padding: 9px 14px; border-radius: 8px; max-width: 100% }
 .zx-hr .ae input { width: 240px }
@@ -45,7 +43,7 @@
 }
 .zx-hr .ae-source { grid-template-columns: 1fr auto auto 18px }
 .zx-hr .ae-line > span:nth-child(n+3) { text-align: right; font-weight: 600 }
-.zx-hr .ae-head { font-size: 13px; color: var(--secondary); background: var(--raised); padding-block: 12px }
+.zx-hr .ae-head { color: var(--secondary); background: var(--raised); padding-block: 12px }
 .zx-hr .ae summary { cursor: pointer; list-style: none }
 .zx-hr .ae summary:hover, .zx-hr .ae details[open] summary { background: var(--accent-bg) }
 .zx-hr .ae summary::after { content: ''; width: 7px; height: 7px; justify-self: center; border: solid var(--secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) }
@@ -60,8 +58,7 @@
 .zx-hr .ae .ae-primary { background: #04765f; color: white; padding: 10px 22px }
 .zx-hr .ae-body p { color: var(--secondary); line-height: 1.8; margin: 6px 0 }
 .zx-hr .ae-body .ae-tools, .zx-hr .ae-fields { margin: 18px 0 }
-.zx-hr .ae-fields code { display: inline-block; max-width: 100%; background: var(--raised); border-radius: 5px; padding: 4px 8px; margin: 6px 6px 0 0 }
-.zx-hr .ae-fields small { display: inline; font-size: 11px }
+.zx-hr .ae-fields code { font-size: 14px; display: inline-block; max-width: 100%; background: var(--raised); border-radius: 5px; padding: 4px 8px; margin: 6px 6px 0 0 }
 .zx-hr .ae-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; gap: 10px }
 .zx-hr .ae-stats > div { padding: 16px; border-radius: 10px; background: var(--raised); color: var(--secondary) }
 .zx-hr .ae-stats strong { display: block; margin-top: 4px; font-size: 24px; color: var(--ink) }
@@ -79,16 +76,15 @@
   .zx-hr .ae header b { font-size: 16px; padding-left: 10px }
 }
 @container hr (max-width: 640px) {
-  .zx-hr .ae nav button { flex: 1; flex-direction: column; padding: 7px 3px; gap: 4px; font-size: 13px }
+  .zx-hr .ae nav button { flex: 1; flex-direction: column; padding: 7px 3px; gap: 4px; }
   .zx-hr .ae nav span { display: none }
   .zx-hr .ae nav .ae-short { display: inline }
   .zx-hr .ae main { padding: 12px }
-  .zx-hr .ae header span { font-size: 12px }
   .zx-hr .ae main > section { gap: 12px }
   .zx-hr .ae-body, .zx-hr .ae-row { padding: 15px }
   .zx-hr .ae h2 { font-size: 20px }
   .zx-hr .ae input { width: 100% }
-  .zx-hr .ae-line, .zx-hr .ae-source { grid-template-columns: 1fr auto 16px; gap: 6px; padding: 13px; font-size: 13px }
+  .zx-hr .ae-line, .zx-hr .ae-source { grid-template-columns: 1fr auto 16px; gap: 6px; padding: 13px; }
   .zx-hr .ae .ae-head { display: none }
   .zx-hr .ae-line > span:first-child, .zx-hr .ae-source > span:first-child { grid-column: 1 / 3 }
   .zx-hr .ae summary::after { grid-row: 1; grid-column: 3 }
@@ -96,7 +92,7 @@
   .zx-hr .ae-line > span:nth-child(4) { grid-column: 2; grid-row: 3 }
   .zx-hr .ae-line > span:nth-child(4)::after { content: ' 人' }
   .zx-hr .ae-stats { gap: 4px }
-  .zx-hr .ae-stats > div { padding: 8px; font-size: 12px }
+  .zx-hr .ae-stats > div { padding: 8px; }
   .zx-hr .ae-stats strong { font-size: 16px }
-  .zx-hr .ae-tabs button { padding: 6px; font-size: 13px }
+  .zx-hr .ae-tabs button { padding: 6px; }
 }

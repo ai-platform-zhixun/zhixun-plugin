@@ -19,7 +19,7 @@ function record(name: string, detail: string, data?: EngineData): Task {
 function Fields({ source }: { source: EngineData['sources'][number] }) {
   return <div className="ae-fields">
     <b>{source.name}</b>
-    <div>{source.fields.map(([field, kind]) => <code key={field}>{field} <small>{kind}</small></code>)}</div>
+    <div>{source.fields.map(([field, kind]) => <code key={field}>{field} {kind}</code>)}</div>
   </div>
 }
 
@@ -42,7 +42,7 @@ function Datasets({ data }: { data: EngineData }) {
     <div className="ae-tools">
       <div className="ae-tabs">{['业务数据集','来源表','质量检查'].map((title,i) =>
         <button key={title} aria-pressed={tab === i} onClick={() => { change(i); search('') }}>
-          {title} <small>{[catalog.length,data.sources.length,audits.length][i]}</small>
+          {title} {[catalog.length,data.sources.length,audits.length][i]}
         </button>)}</div>
       {tab !== 2 && <input type="search" aria-label="搜索目录" value={query} onChange={e => search(e.target.value)}
         placeholder={tab ? '搜索表名、字段或用途' : '搜索数据集或来源表'} />}
@@ -52,7 +52,7 @@ function Datasets({ data }: { data: EngineData }) {
         <div className="ae-line ae-head"><span>数据集 / 记录粒度</span><span>统计范围</span><span>记录数</span><span>覆盖人数</span></div>
         {items.map(([key,title,grain,period,names,note]) => <details key={key}>
           <summary className="ae-line">
-            <span><b>{title}</b><small>{grain}</small></span><span>{period}</span>
+            <span><b>{title}</b><span className="ae-detail">{grain}</span></span><span>{period}</span>
             <span>{num(data.datasets[key][0])}</span><span>{num(data.datasets[key][1])}</span>
           </summary>
           <div className="ae-body"><p>{note}</p>
@@ -61,17 +61,16 @@ function Datasets({ data }: { data: EngineData }) {
         </details>)}
       </>}
       {tab === 1 && sources.map(s => <details key={s.name}>
-        <summary className="ae-source"><span><b>{s.name}</b><small>{s.note}</small></span>
+        <summary className="ae-source"><span><b>{s.name}</b><span className="ae-detail">{s.note}</span></span>
           <span>{s.usage}</span><span>{num(s.rows)} 行 · {s.fields.length} 字段</span></summary>
         <div className="ae-body"><Fields source={s}/></div>
       </details>)}
       {tab === 2 && audits.map(([name,count,unit,note]) => <div key={name} className="ae-row">
-        <div><b>{name}</b><small>{note}</small></div><strong className={count ? 'ae-warn' : ''}>{count ? num(count) + ' ' + unit : '核对通过'}</strong>
+        <div><b>{name}</b><span className="ae-detail">{note}</span></div><strong className={count ? 'ae-warn' : ''}>{count ? num(count) + ' ' + unit : '核对通过'}</strong>
       </div>)}
       {((tab === 0 && !items.length) || (tab === 1 && !sources.length)) &&
         <div className="ae-body">没有匹配结果。<button onClick={() => search('')}>清空搜索</button></div>}
     </div>
-    <p className="ae-note">{['点击数据集查看统计口径和来源字段。覆盖人数按在册工号去重。','表行数包含范围外记录，业务数据集会按人员范围与期间重新筛选。','检查结果仅供核对，原始文件保持只读。'][tab]}</p>
   </>
 }
 
@@ -89,7 +88,7 @@ function Review({ data, page, limit, run, go }: {
   ]
   return <>
     {page === 1 && <div className="ae-panel">{metrics.map(([title,value,text]) =>
-      <div className="ae-row" key={title}><div><b>{title}</b><small>{text}</small></div><strong>{value}</strong></div>)}</div>}
+      <div className="ae-row" key={title}><div><b>{title}</b><span className="ae-detail">{text}</span></div><strong>{value}</strong></div>)}</div>}
     {page === 2 && <div className="ae-panel ae-body">
       <h3>三年考核优秀次数</h3>
       <p>只评估三个年度各有一条有效考核记录的在册员工。选择命中条件后试算。</p>
@@ -134,7 +133,7 @@ export function AnalysisEngine({ back }: { back: () => void }) {
     request({ op: 'analysis' }, controller.signal).then((d: EngineData) => {
       if (controller.signal.aborted) return
       const initial = trial(d.datasets.staff[1], d.histogram, 2)
-      const task = record(action, d.sources.length + ' 张来源表 · 默认至少 2 次优秀，命中 ' + num(initial.hit) + ' 人', d)
+      const task = record(action, '集团全体在册 · ' + d.date + ' · ' + d.version + ' · ' + d.sources.length + ' 张来源表 · 默认至少 2 次优秀，命中 ' + num(initial.hit) + ' 人', d)
       setLimit(2)
       set(d)
       log(list => [task,...list])
@@ -154,7 +153,6 @@ export function AnalysisEngine({ back }: { back: () => void }) {
   }
   return <div className="ae">
     <header><button onClick={back}>← 工作台首页</button><b>AI 分析引擎</b>
-      <span>只读试算</span>
     </header>
     <div className="ae-shell">
       <nav aria-label="分析模块">{modules.map(([title,path], i) =>
@@ -164,16 +162,15 @@ export function AnalysisEngine({ back }: { back: () => void }) {
         </button>)}</nav>
       <main key={page}>
         <section>
-          <div className="ae-tools"><div><h2>{modules[page][0]}</h2>
-            <small>{data ? '集团全体在册 · ' + data.date + ' · ' + data.version : '本地 DuckDB'}</small>
-          </div><button className="ae-refresh" disabled={loading} onClick={refresh}>{loading ? '读取中' : '重新读取'}</button></div>
+          <div className="ae-tools"><h2>{modules[page][0]}</h2>
+            <button className="ae-refresh" disabled={loading} onClick={refresh}>{loading ? '读取中' : '重新读取'}</button></div>
           {page === 4 ? <>
             <div className="ae-panel">
               {loading && <div className="ae-body" role="status">正在读取本地数据…</div>}
               {tasks.map((task,i) => <div key={i} className="ae-row"><div><b>{task.name}</b>
-                <small>{task.time} · 批次 {task.version} · {task.detail}</small></div>
+                <span className="ae-detail">{task.time} · 批次 {task.version} · {task.detail}</span></div>
                 <strong className={task.failed ? 'ae-warn' : ''}>{task.failed ? '失败' : '完成'}</strong></div>)}
-            </div><p className="ae-note">只记录本次进入分析引擎后的操作。重新读取将恢复默认条件，返回工作台首页后清空记录。</p>
+            </div>
           </> : data ? page === 0 ? <Datasets data={data}/> :
             <Review page={page} data={data} limit={limit} run={run} go={go}/> :
             <div className="ae-panel ae-body" role="status">{failed ? <>
