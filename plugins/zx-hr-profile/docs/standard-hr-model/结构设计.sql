@@ -1,10 +1,8 @@
--- 标准人力 DuckDB 结构设计 V1.1。仅在全新空环境执行，遇已有同名结构即失败。
+-- 第一库 hr-data.duckdb 标准业务结构 V1.3。仅在全新空环境执行，遇已有同名结构即失败。
 BEGIN TRANSACTION;
 CREATE SCHEMA ingest;
 CREATE SCHEMA core;
 CREATE SCHEMA mart;
-CREATE SCHEMA feature;
-CREATE SCHEMA insight;
 
 CREATE TABLE ingest.release (
     "id" VARCHAR PRIMARY KEY,
@@ -68,31 +66,34 @@ COMMENT ON COLUMN ingest.batch."schema_rev" IS '源结构版';
 COMMENT ON COLUMN ingest.batch."digest" IS '输入摘要';
 COMMENT ON COLUMN ingest.batch."row_count" IS '输入行数';
 
-CREATE TABLE ingest.source_row (
-    "id" VARCHAR PRIMARY KEY,
-    "batch_id" VARCHAR NOT NULL REFERENCES ingest.batch(id),
-    "source_key" VARCHAR NOT NULL,
-    "revision" VARCHAR NOT NULL,
-    "op" VARCHAR NOT NULL,
-    "changed_at" TIMESTAMPTZ,
-    "digest" VARCHAR NOT NULL,
-    "payload" JSON,
-    "locator" VARCHAR,
-    "access_class" VARCHAR NOT NULL,
-    UNIQUE ("batch_id", "source_key", "revision"),
-    CHECK (op IN ('UPSERT','DELETE') AND (op='DELETE' OR payload IS NOT NULL OR locator IS NOT NULL))
+-- 源文件摘要由批次持有。原始行号只在当前快照和表内有效，允许非连续行号。
+CREATE TABLE ingest.row_ref (
+    "batch_id" VARCHAR NOT NULL,
+    "row_no" BIGINT NOT NULL CHECK (row_no>=0)
 );
-COMMENT ON TABLE ingest.source_row IS '一条源记录的一次修订';
-COMMENT ON COLUMN ingest.source_row."id" IS '本表稳定记录号';
-COMMENT ON COLUMN ingest.source_row."batch_id" IS '来源批';
-COMMENT ON COLUMN ingest.source_row."source_key" IS '源记录键';
-COMMENT ON COLUMN ingest.source_row."revision" IS '源修订';
-COMMENT ON COLUMN ingest.source_row."op" IS '动作';
-COMMENT ON COLUMN ingest.source_row."changed_at" IS '源变更时刻';
-COMMENT ON COLUMN ingest.source_row."digest" IS '内容摘要';
-COMMENT ON COLUMN ingest.source_row."payload" IS '获准保留的原值';
-COMMENT ON COLUMN ingest.source_row."locator" IS '外部受控定位符';
-COMMENT ON COLUMN ingest.source_row."access_class" IS '密级';
+COMMENT ON TABLE ingest.row_ref IS '源表内的物理行号';
+COMMENT ON COLUMN ingest.row_ref."batch_id" IS '来源批';
+COMMENT ON COLUMN ingest.row_ref."row_no" IS '原文件表内行号';
+
+CREATE TABLE ingest.source_detail (
+    "batch_id" VARCHAR NOT NULL REFERENCES ingest.batch(id),
+    "row_no" BIGINT NOT NULL CHECK (row_no>=0),
+    "payload" JSON NOT NULL,
+    PRIMARY KEY (batch_id,row_no)
+);
+COMMENT ON TABLE ingest.source_detail IS '需要在库内复核的来源片段';
+COMMENT ON COLUMN ingest.source_detail."batch_id" IS '来源批';
+COMMENT ON COLUMN ingest.source_detail."row_no" IS '原文件表内行号';
+COMMENT ON COLUMN ingest.source_detail."payload" IS '获准留存的原值';
+
+CREATE VIEW ingest.source_row AS
+SELECT b.id||':'||r.row_no AS id,b.id AS batch_id,r.row_no::VARCHAR AS source_key,
+       b.watermark AS revision,'UPSERT' AS op,NULL::TIMESTAMPTZ AS changed_at,
+       sha256(d.payload) AS digest,d.payload,b.dataset||'#'||r.row_no AS locator,
+       x.scope AS access_class
+FROM ingest.row_ref r JOIN ingest.batch b ON b.id=r.batch_id
+JOIN ingest.release x ON x.id=b.release_id
+LEFT JOIN ingest.source_detail d ON d.batch_id=r.batch_id AND d.row_no=r.row_no;
 
 CREATE TABLE ingest.identity_map (
     "id" VARCHAR PRIMARY KEY,
@@ -140,33 +141,30 @@ COMMENT ON COLUMN ingest.code_map."code" IS '目标码';
 COMMENT ON COLUMN ingest.code_map."from_on" IS '起日';
 COMMENT ON COLUMN ingest.code_map."until_on" IS '止界';
 
-CREATE TABLE ingest.lineage (
-    "id" VARCHAR PRIMARY KEY,
-    "rule_rev" VARCHAR NOT NULL,
-    "note" VARCHAR
+-- 主来源按行号还原；只有额外依据需要存储。
+CREATE TABLE ingest.input_link (
+    "lineage_id" VARCHAR NOT NULL,
+    "row_id" VARCHAR NOT NULL,
+    "purpose" VARCHAR NOT NULL CHECK (purpose<>'MAIN')
 );
-COMMENT ON TABLE ingest.lineage IS '一组加工证据';
-COMMENT ON COLUMN ingest.lineage."id" IS '本表稳定记录号';
-COMMENT ON COLUMN ingest.lineage."rule_rev" IS '转换规则版本';
-COMMENT ON COLUMN ingest.lineage."note" IS '更正或合并说明';
+COMMENT ON TABLE ingest.input_link IS '复杂转换的补充来源';
+COMMENT ON COLUMN ingest.input_link."lineage_id" IS '证据组';
+COMMENT ON COLUMN ingest.input_link."row_id" IS '输入修订';
+COMMENT ON COLUMN ingest.input_link."purpose" IS '补充依据类型';
 
-CREATE TABLE ingest.lineage_input (
-    "id" VARCHAR PRIMARY KEY,
-    "lineage_id" VARCHAR NOT NULL REFERENCES ingest.lineage(id),
-    "row_id" VARCHAR NOT NULL REFERENCES ingest.source_row(id),
-    "purpose" VARCHAR NOT NULL,
-    UNIQUE ("lineage_id", "row_id", "purpose")
-);
-COMMENT ON TABLE ingest.lineage_input IS '一条标准记录的一项输入依据';
-COMMENT ON COLUMN ingest.lineage_input."id" IS '本表稳定记录号';
-COMMENT ON COLUMN ingest.lineage_input."lineage_id" IS '证据组';
-COMMENT ON COLUMN ingest.lineage_input."row_id" IS '输入修订';
-COMMENT ON COLUMN ingest.lineage_input."purpose" IS '主来源或补证';
+CREATE VIEW ingest.lineage AS
+SELECT r.batch_id||':'||r.row_no AS id,x.mapping AS rule_rev,NULL::VARCHAR AS note
+FROM ingest.row_ref r JOIN ingest.batch b ON b.id=r.batch_id JOIN ingest.release x ON x.id=b.release_id;
+
+CREATE VIEW ingest.lineage_input AS
+SELECT id,id AS lineage_id,id AS row_id,'MAIN' AS purpose FROM ingest.lineage
+UNION ALL SELECT 'extra:'||lineage_id||':'||row_id||':'||purpose,lineage_id,row_id,purpose
+FROM ingest.input_link;
 
 CREATE TABLE ingest.quality_issue (
     "id" VARCHAR PRIMARY KEY,
     "batch_id" VARCHAR NOT NULL REFERENCES ingest.batch(id),
-    "row_id" VARCHAR REFERENCES ingest.source_row(id),
+    "row_id" VARCHAR,
     "rule_code" VARCHAR NOT NULL,
     "severity" VARCHAR NOT NULL,
     "impact" VARCHAR NOT NULL,
@@ -841,8 +839,8 @@ COMMENT ON COLUMN core.authorization."state" IS '授权状态';
 COMMENT ON COLUMN core.authorization."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.review (
-    "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
+    "id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
     "review_year" INTEGER NOT NULL,
     "scheme" VARCHAR NOT NULL,
     "eligible" BOOLEAN,
@@ -851,8 +849,7 @@ CREATE TABLE core.review (
     "score" DECIMAL(28,8),
     "state" VARCHAR NOT NULL,
     "confirmed_on" DATE,
-    "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("person_id", "review_year", "scheme")
+    "lineage_id" VARCHAR NOT NULL
 );
 COMMENT ON TABLE core.review IS '应考范围中一人一年度一方案';
 COMMENT ON COLUMN core.review."id" IS '本表稳定记录号';
@@ -868,16 +865,15 @@ COMMENT ON COLUMN core.review."confirmed_on" IS '确认日';
 COMMENT ON COLUMN core.review."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.assessment (
-    "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
+    "id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
     "session_key" VARCHAR NOT NULL,
     "indicator" VARCHAR NOT NULL,
     "assessed_on" DATE,
     "scale" VARCHAR NOT NULL,
     "score" DECIMAL(28,8),
     "grade" VARCHAR,
-    "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("person_id", "session_key", "indicator")
+    "lineage_id" VARCHAR NOT NULL
 );
 COMMENT ON TABLE core.assessment IS '一人一次测评的一项分项';
 COMMENT ON COLUMN core.assessment."id" IS '本表稳定记录号';
@@ -1030,10 +1026,10 @@ COMMENT ON COLUMN core.task_version."until_on" IS '止界';
 COMMENT ON COLUMN core.task_version."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.task_role (
-    "id" VARCHAR PRIMARY KEY,
-    "task_id" VARCHAR NOT NULL REFERENCES core.task(id),
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
-    "duty_id" VARCHAR REFERENCES core.duty(id),
+    "id" VARCHAR NOT NULL,
+    "task_id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
+    "duty_id" VARCHAR,
     "role_code" VARCHAR NOT NULL,
     "from_on" DATE NOT NULL,
     "until_on" DATE,
@@ -1052,16 +1048,15 @@ COMMENT ON COLUMN core.task_role."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.project_effort (
     "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
-    "project_id" VARCHAR NOT NULL REFERENCES core.project(id),
-    "home_id" VARCHAR REFERENCES core.org(id),
-    "service_id" VARCHAR REFERENCES core.org(id),
+    "person_id" VARCHAR NOT NULL,
+    "project_id" VARCHAR NOT NULL,
+    "home_id" VARCHAR,
+    "service_id" VARCHAR,
     "month_on" DATE NOT NULL,
     "role_code" VARCHAR NOT NULL,
     "hours" DECIMAL(20,6) NOT NULL,
     "allocation_key" VARCHAR NOT NULL,
     "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("person_id", "project_id", "month_on", "role_code", "allocation_key"),
     CHECK (day(month_on) = 1),
     CHECK ("hours" >= 0)
 );
@@ -1079,7 +1074,7 @@ COMMENT ON COLUMN core.project_effort."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.deliverable (
     "id" VARCHAR PRIMARY KEY,
-    "task_id" VARCHAR NOT NULL REFERENCES core.task(id),
+    "task_id" VARCHAR NOT NULL,
     "title" VARCHAR NOT NULL,
     "delivered_on" DATE,
     "lineage_id" VARCHAR NOT NULL
@@ -1092,13 +1087,12 @@ COMMENT ON COLUMN core.deliverable."delivered_on" IS '交付日';
 COMMENT ON COLUMN core.deliverable."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.contributor (
-    "id" VARCHAR PRIMARY KEY,
-    "deliverable_id" VARCHAR NOT NULL REFERENCES core.deliverable(id),
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
+    "id" VARCHAR NOT NULL,
+    "deliverable_id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
     "role_code" VARCHAR NOT NULL,
     "contribution_ref" VARCHAR,
-    "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("deliverable_id", "person_id", "role_code")
+    "lineage_id" VARCHAR NOT NULL
 );
 COMMENT ON TABLE core.contributor IS '一个成果的一名参与者及角色';
 COMMENT ON COLUMN core.contributor."id" IS '本表稳定记录号';
@@ -1129,7 +1123,7 @@ COMMENT ON COLUMN core.acceptance."outcome_ref" IS '效果凭据';
 COMMENT ON COLUMN core.acceptance."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.evidence (
-    "id" VARCHAR PRIMARY KEY,
+    "id" VARCHAR NOT NULL,
     "target_table" VARCHAR NOT NULL,
     "target_id" VARCHAR NOT NULL,
     "document_ref" VARCHAR NOT NULL,
@@ -1208,9 +1202,9 @@ COMMENT ON COLUMN core.shift."state" IS '批准状态';
 COMMENT ON COLUMN core.shift."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.attendance (
-    "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
-    "shift_id" VARCHAR REFERENCES core.shift(id),
+    "id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
+    "shift_id" VARCHAR,
     "work_on" DATE NOT NULL,
     "clock_in" TIMESTAMPTZ,
     "clock_out" TIMESTAMPTZ,
@@ -1284,8 +1278,8 @@ COMMENT ON COLUMN core.leave_balance."unit" IS '小时或天';
 COMMENT ON COLUMN core.leave_balance."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.trip (
-    "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
+    "id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
     "trip_key" VARCHAR NOT NULL,
     "leg_key" VARCHAR NOT NULL,
     "from_at" TIMESTAMPTZ NOT NULL,
@@ -1294,7 +1288,6 @@ CREATE TABLE core.trip (
     "occupies" BOOLEAN,
     "purpose_code" VARCHAR,
     "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("person_id", "trip_key", "leg_key"),
     CHECK (from_at < until_at)
 );
 COMMENT ON TABLE core.trip IS '一人一行程的一段';
@@ -1310,8 +1303,8 @@ COMMENT ON COLUMN core.trip."purpose_code" IS '用途分类';
 COMMENT ON COLUMN core.trip."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.work_month (
-    "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
+    "id" VARCHAR NOT NULL,
+    "person_id" VARCHAR NOT NULL,
     "month_on" DATE NOT NULL,
     "scheme" VARCHAR NOT NULL,
     "workdays" DECIMAL(20,6),
@@ -1323,7 +1316,6 @@ CREATE TABLE core.work_month (
     "leave_hours" DECIMAL(20,6),
     "closed" BOOLEAN NOT NULL,
     "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("person_id", "month_on", "scheme"),
     CHECK (day(month_on) = 1),
     CHECK ("workdays" >= 0),
     CHECK ("hours" >= 0),
@@ -1350,15 +1342,14 @@ COMMENT ON COLUMN core.work_month."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.training (
     "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
+    "person_id" VARCHAR NOT NULL,
     "session_key" VARCHAR NOT NULL,
     "course" VARCHAR NOT NULL,
-    "mentor_id" VARCHAR REFERENCES core.person(id),
+    "mentor_id" VARCHAR,
     "learned_on" DATE NOT NULL,
     "hours" DECIMAL(20,6),
     "outcome" VARCHAR,
     "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("person_id", "session_key"),
     CHECK ("hours" >= 0)
 );
 COMMENT ON TABLE core.training IS '一人参加一场学习活动';
@@ -1374,11 +1365,10 @@ COMMENT ON COLUMN core.training."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.training_skill (
     "id" VARCHAR PRIMARY KEY,
-    "training_id" VARCHAR NOT NULL REFERENCES core.training(id),
-    "skill_id" VARCHAR NOT NULL REFERENCES core.skill(id),
+    "training_id" VARCHAR NOT NULL,
+    "skill_id" VARCHAR NOT NULL,
     "objective" VARCHAR,
-    "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("training_id", "skill_id")
+    "lineage_id" VARCHAR NOT NULL
 );
 COMMENT ON TABLE core.training_skill IS '活动覆盖的技能及目标';
 COMMENT ON COLUMN core.training_skill."id" IS '本表稳定记录号';
@@ -1389,12 +1379,12 @@ COMMENT ON COLUMN core.training_skill."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.practice (
     "id" VARCHAR PRIMARY KEY,
-    "person_id" VARCHAR NOT NULL REFERENCES core.person(id),
-    "task_id" VARCHAR NOT NULL REFERENCES core.task(id),
-    "skill_id" VARCHAR NOT NULL REFERENCES core.skill(id),
+    "person_id" VARCHAR NOT NULL,
+    "task_id" VARCHAR NOT NULL,
+    "skill_id" VARCHAR NOT NULL,
     "practiced_on" DATE NOT NULL,
     "role_code" VARCHAR NOT NULL,
-    "test_id" VARCHAR REFERENCES core.qualification_test(id),
+    "test_id" VARCHAR,
     "lineage_id" VARCHAR NOT NULL
 );
 COMMENT ON TABLE core.practice IS '一次任务中的一项技能实践';
@@ -1408,13 +1398,12 @@ COMMENT ON COLUMN core.practice."test_id" IS '独立验证';
 COMMENT ON COLUMN core.practice."lineage_id" IS '转换证据组';
 
 CREATE TABLE core.practice_link (
-    "id" VARCHAR PRIMARY KEY,
-    "training_skill_id" VARCHAR NOT NULL REFERENCES core.training_skill(id),
-    "practice_id" VARCHAR NOT NULL REFERENCES core.practice(id),
+    "id" VARCHAR NOT NULL,
+    "training_skill_id" VARCHAR NOT NULL,
+    "practice_id" VARCHAR NOT NULL,
     "basis" VARCHAR NOT NULL,
     "confirmed" BOOLEAN,
-    "lineage_id" VARCHAR NOT NULL,
-    UNIQUE ("training_skill_id", "practice_id")
+    "lineage_id" VARCHAR NOT NULL
 );
 COMMENT ON TABLE core.practice_link IS '一段培训与一次实践的匹配';
 COMMENT ON COLUMN core.practice_link."id" IS '本表稳定记录号';
@@ -1993,222 +1982,6 @@ COMMENT ON COLUMN core.development_intent."state" IS '状态';
 COMMENT ON COLUMN core.development_intent."eligible" IS '资格核准';
 COMMENT ON COLUMN core.development_intent."evidence_ref" IS '受限依据';
 COMMENT ON COLUMN core.development_intent."lineage_id" IS '转换证据组';
-
-CREATE TABLE feature.semantic_field (
-    "id" VARCHAR PRIMARY KEY,
-    "semantic_key" VARCHAR NOT NULL,
-    "revision" VARCHAR NOT NULL,
-    "object_name" VARCHAR NOT NULL,
-    "column_name" VARCHAR NOT NULL,
-    "meaning" VARCHAR NOT NULL,
-    "grain" VARCHAR NOT NULL,
-    "unit" VARCHAR,
-    "time_basis" VARCHAR NOT NULL,
-    "join_path" VARCHAR NOT NULL,
-    "null_rule" VARCHAR NOT NULL,
-    "access_class" VARCHAR NOT NULL,
-    UNIQUE ("semantic_key", "revision")
-);
-COMMENT ON TABLE feature.semantic_field IS '一条已确认的语义字段快照';
-COMMENT ON COLUMN feature.semantic_field."id" IS '本表稳定记录号';
-COMMENT ON COLUMN feature.semantic_field."semantic_key" IS '语义标识';
-COMMENT ON COLUMN feature.semantic_field."revision" IS '语义版本';
-COMMENT ON COLUMN feature.semantic_field."object_name" IS '来源表或视图';
-COMMENT ON COLUMN feature.semantic_field."column_name" IS '字段';
-COMMENT ON COLUMN feature.semantic_field."meaning" IS '业务释义';
-COMMENT ON COLUMN feature.semantic_field."grain" IS '对象及行含义';
-COMMENT ON COLUMN feature.semantic_field."unit" IS '单位';
-COMMENT ON COLUMN feature.semantic_field."time_basis" IS '时间口径';
-COMMENT ON COLUMN feature.semantic_field."join_path" IS '允许的关联路径';
-COMMENT ON COLUMN feature.semantic_field."null_rule" IS '空值处理';
-COMMENT ON COLUMN feature.semantic_field."access_class" IS '使用范围';
-
-CREATE TABLE feature.definition (
-    "id" VARCHAR PRIMARY KEY,
-    "definition_key" VARCHAR NOT NULL,
-    "revision" VARCHAR NOT NULL,
-    "kind" VARCHAR NOT NULL,
-    "title" VARCHAR NOT NULL,
-    "target_type" VARCHAR NOT NULL,
-    "rule_ref" VARCHAR NOT NULL,
-    "rule_digest" VARCHAR NOT NULL,
-    "privacy" VARCHAR NOT NULL,
-    UNIQUE ("definition_key", "revision"),
-    CHECK (kind IN ('METRIC','TAG'))
-);
-COMMENT ON TABLE feature.definition IS '一份已发布的只读定义摘要';
-COMMENT ON COLUMN feature.definition."id" IS '本表稳定记录号';
-COMMENT ON COLUMN feature.definition."definition_key" IS '定义号';
-COMMENT ON COLUMN feature.definition."revision" IS '版本';
-COMMENT ON COLUMN feature.definition."kind" IS '指标或标签';
-COMMENT ON COLUMN feature.definition."title" IS '业务名称';
-COMMENT ON COLUMN feature.definition."target_type" IS '适用对象';
-COMMENT ON COLUMN feature.definition."rule_ref" IS '规则存档定位';
-COMMENT ON COLUMN feature.definition."rule_digest" IS '规则摘要';
-COMMENT ON COLUMN feature.definition."privacy" IS '敏感级别';
-
-CREATE TABLE feature.dependency (
-    "id" VARCHAR PRIMARY KEY,
-    "definition_id" VARCHAR NOT NULL REFERENCES feature.definition(id),
-    "field_id" VARCHAR REFERENCES feature.semantic_field(id),
-    "upstream_id" VARCHAR REFERENCES feature.definition(id),
-    CHECK ((field_id IS NULL) <> (upstream_id IS NULL) AND (upstream_id IS NULL OR upstream_id<>definition_id))
-);
-COMMENT ON TABLE feature.dependency IS '定义对语义字段或另一项定义的依赖';
-COMMENT ON COLUMN feature.dependency."id" IS '本表稳定记录号';
-COMMENT ON COLUMN feature.dependency."definition_id" IS '使用方';
-COMMENT ON COLUMN feature.dependency."field_id" IS '输入字段';
-COMMENT ON COLUMN feature.dependency."upstream_id" IS '上游定义';
-
-CREATE TABLE feature.observation (
-    "id" VARCHAR PRIMARY KEY,
-    "definition_id" VARCHAR NOT NULL REFERENCES feature.definition(id),
-    "scope_key" VARCHAR NOT NULL,
-    "subject_id" VARCHAR NOT NULL,
-    "from_on" DATE NOT NULL,
-    "until_on" DATE NOT NULL,
-    "value_num" DECIMAL(28,8),
-    "value_text" VARCHAR,
-    "value_bool" BOOLEAN,
-    "state" VARCHAR NOT NULL,
-    "denominator" DECIMAL(20,6),
-    "covered" DECIMAL(20,6),
-    "calculated_at" TIMESTAMPTZ NOT NULL,
-    "run_ref" VARCHAR NOT NULL,
-    UNIQUE ("definition_id", "scope_key", "subject_id", "from_on", "until_on"),
-    CHECK (state IN ('KNOWN','UNKNOWN','CONFLICT','NA','PENDING') AND (CASE WHEN value_num IS NULL THEN 0 ELSE 1 END + CASE WHEN value_text IS NULL THEN 0 ELSE 1 END + CASE WHEN value_bool IS NULL THEN 0 ELSE 1 END)=CASE WHEN state='KNOWN' THEN 1 ELSE 0 END),
-    CHECK (from_on < until_on),
-    CHECK ("denominator" >= 0),
-    CHECK ("covered" >= 0)
-);
-COMMENT ON TABLE feature.observation IS '同口径同对象同窗口一条正式计算结果';
-COMMENT ON COLUMN feature.observation."id" IS '本表稳定记录号';
-COMMENT ON COLUMN feature.observation."definition_id" IS '定义';
-COMMENT ON COLUMN feature.observation."scope_key" IS '组织归属及样本口径';
-COMMENT ON COLUMN feature.observation."subject_id" IS '对象稳定号';
-COMMENT ON COLUMN feature.observation."from_on" IS '窗口起日';
-COMMENT ON COLUMN feature.observation."until_on" IS '窗口止界';
-COMMENT ON COLUMN feature.observation."value_num" IS '数值';
-COMMENT ON COLUMN feature.observation."value_text" IS '分类结果';
-COMMENT ON COLUMN feature.observation."value_bool" IS '布尔结果';
-COMMENT ON COLUMN feature.observation."state" IS '结果状态';
-COMMENT ON COLUMN feature.observation."denominator" IS '分母';
-COMMENT ON COLUMN feature.observation."covered" IS '覆盖量';
-COMMENT ON COLUMN feature.observation."calculated_at" IS '计算时刻';
-COMMENT ON COLUMN feature.observation."run_ref" IS '运行编号';
-
-CREATE TABLE feature.support (
-    "id" VARCHAR PRIMARY KEY,
-    "observation_id" VARCHAR NOT NULL REFERENCES feature.observation(id),
-    "source_table" VARCHAR NOT NULL,
-    "source_id" VARCHAR NOT NULL,
-    "role_code" VARCHAR NOT NULL,
-    "evidence_ref" VARCHAR
-);
-COMMENT ON TABLE feature.support IS '结果的一项原始依据或上游结果';
-COMMENT ON COLUMN feature.support."id" IS '本表稳定记录号';
-COMMENT ON COLUMN feature.support."observation_id" IS '本次结果';
-COMMENT ON COLUMN feature.support."source_table" IS '证据表';
-COMMENT ON COLUMN feature.support."source_id" IS '记录编号';
-COMMENT ON COLUMN feature.support."role_code" IS '支持反证或缺口';
-COMMENT ON COLUMN feature.support."evidence_ref" IS '授权定位';
-
-CREATE TABLE insight.finding (
-    "id" VARCHAR PRIMARY KEY,
-    "issue_key" VARCHAR NOT NULL,
-    "audience" VARCHAR NOT NULL,
-    "subject_type" VARCHAR NOT NULL,
-    "subject_id" VARCHAR NOT NULL,
-    "topic" VARCHAR NOT NULL,
-    "question_code" VARCHAR NOT NULL,
-    "primary_value" VARCHAR NOT NULL,
-    "finding_type" VARCHAR NOT NULL,
-    "from_on" DATE NOT NULL,
-    "until_on" DATE NOT NULL,
-    "grade" VARCHAR NOT NULL,
-    "display_mode" VARCHAR NOT NULL,
-    "headline" VARCHAR NOT NULL,
-    "boundary" VARCHAR NOT NULL,
-    "proposal" VARCHAR,
-    "generation_ref" VARCHAR NOT NULL,
-    "approved_by" VARCHAR NOT NULL,
-    "approved_at" TIMESTAMPTZ NOT NULL,
-    "next_on" DATE,
-    "case_id" VARCHAR,
-    UNIQUE ("issue_key", "audience", "subject_type", "subject_id", "from_on", "until_on"),
-    CHECK (grade IN ('VERIFIED','LEAD','GAP') AND primary_value IN ('A','B','C','D','E','F','G','H') AND display_mode IN ('STANDING','DYNAMIC','TOPIC')),
-    CHECK (from_on < until_on)
-);
-COMMENT ON TABLE insight.finding IS '某个事项针对一个读者范围的一次研判';
-COMMENT ON COLUMN insight.finding."id" IS '本表稳定记录号';
-COMMENT ON COLUMN insight.finding."issue_key" IS '跨版事项号';
-COMMENT ON COLUMN insight.finding."audience" IS '读者范围';
-COMMENT ON COLUMN insight.finding."subject_type" IS '对象类型';
-COMMENT ON COLUMN insight.finding."subject_id" IS '对象编号';
-COMMENT ON COLUMN insight.finding."topic" IS '主题号';
-COMMENT ON COLUMN insight.finding."question_code" IS '业务问题';
-COMMENT ON COLUMN insight.finding."primary_value" IS '主要管理价值';
-COMMENT ON COLUMN insight.finding."finding_type" IS '发现类型';
-COMMENT ON COLUMN insight.finding."from_on" IS '起日';
-COMMENT ON COLUMN insight.finding."until_on" IS '止界';
-COMMENT ON COLUMN insight.finding."grade" IS '判断级别';
-COMMENT ON COLUMN insight.finding."display_mode" IS '呈现方式';
-COMMENT ON COLUMN insight.finding."headline" IS '结论摘要';
-COMMENT ON COLUMN insight.finding."boundary" IS '证据边界';
-COMMENT ON COLUMN insight.finding."proposal" IS '下一步';
-COMMENT ON COLUMN insight.finding."generation_ref" IS '规则或模型运行版本';
-COMMENT ON COLUMN insight.finding."approved_by" IS '复核方';
-COMMENT ON COLUMN insight.finding."approved_at" IS '确认时刻';
-COMMENT ON COLUMN insight.finding."next_on" IS '复查日';
-COMMENT ON COLUMN insight.finding."case_id" IS '关联管理事项';
-
-CREATE TABLE insight.analysis_step (
-    "id" VARCHAR PRIMARY KEY,
-    "finding_id" VARCHAR NOT NULL REFERENCES insight.finding(id),
-    "method" VARCHAR NOT NULL,
-    "applied" BOOLEAN NOT NULL,
-    "detail" VARCHAR NOT NULL,
-    UNIQUE ("finding_id", "method"),
-    CHECK (method IN ('COMPARE','DECOMPOSE','LINK','GAP'))
-);
-COMMENT ON TABLE insight.analysis_step IS '一条洞察对一种分析方法的核对';
-COMMENT ON COLUMN insight.analysis_step."id" IS '本表稳定记录号';
-COMMENT ON COLUMN insight.analysis_step."finding_id" IS '研判';
-COMMENT ON COLUMN insight.analysis_step."method" IS '分析动作';
-COMMENT ON COLUMN insight.analysis_step."applied" IS '是否适用';
-COMMENT ON COLUMN insight.analysis_step."detail" IS '操作口径及结果或不适用原因';
-
-CREATE TABLE insight.citation (
-    "id" VARCHAR PRIMARY KEY,
-    "step_id" VARCHAR NOT NULL REFERENCES insight.analysis_step(id),
-    "source_table" VARCHAR NOT NULL,
-    "source_id" VARCHAR NOT NULL,
-    "kind" VARCHAR NOT NULL,
-    "locator" VARCHAR
-);
-COMMENT ON TABLE insight.citation IS '某项分析的一份依据或反证';
-COMMENT ON COLUMN insight.citation."id" IS '本表稳定记录号';
-COMMENT ON COLUMN insight.citation."step_id" IS '分析步骤';
-COMMENT ON COLUMN insight.citation."source_table" IS '来源表';
-COMMENT ON COLUMN insight.citation."source_id" IS '记录编号';
-COMMENT ON COLUMN insight.citation."kind" IS '证据角色';
-COMMENT ON COLUMN insight.citation."locator" IS '受控定位';
-
-CREATE TABLE insight.status_event (
-    "id" VARCHAR PRIMARY KEY,
-    "finding_id" VARCHAR NOT NULL REFERENCES insight.finding(id),
-    "changed_at" TIMESTAMPTZ NOT NULL,
-    "state" VARCHAR NOT NULL,
-    "reason" VARCHAR NOT NULL,
-    "review_ref" VARCHAR
-);
-COMMENT ON TABLE insight.status_event IS '同一事项的一次跟踪变化';
-COMMENT ON COLUMN insight.status_event."id" IS '本表稳定记录号';
-COMMENT ON COLUMN insight.status_event."finding_id" IS '洞察';
-COMMENT ON COLUMN insight.status_event."changed_at" IS '变化时刻';
-COMMENT ON COLUMN insight.status_event."state" IS '跟踪解除延期或重开';
-COMMENT ON COLUMN insight.status_event."reason" IS '变化依据';
-COMMENT ON COLUMN insight.status_event."review_ref" IS '管理复查';
 
 -- 基准日视图。所有期间含起不含止。发布须先清除受影响范围的 foundation_issues。
 CREATE VIEW mart.active_assignment AS
