@@ -57,7 +57,7 @@ export type Kind = keyof typeof kinds
 export type Subject = keyof typeof subjects
 export type Field = keyof typeof fields
 export interface Binding {
-  id:string;source:string;column:string;kind:string;label:string;unit:string;note:string;stamp:number;valid:boolean
+  id:string;source:string;tableName:string;column:string;kind:string;label:string;unit:string;note:string;stamp:number;valid:boolean
 }
 export interface Config {
   bindings?:string[]

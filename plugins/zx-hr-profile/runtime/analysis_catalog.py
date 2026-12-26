@@ -7,7 +7,7 @@ ANALYSIS_SOURCES = (
     ("hr_plus.people", "首批", "当前组织路径、岗位族、条线。不作为历史组织归属"),
     ("hr.people", "首批", "人员主档。按工号补充授权属性，保留范围外记录"),
     ("hr.t07", "首批", "年度考核。按员工和考核年度核唯一性"),
-    ("hr_plus.monthly", "首批", "月工时、工作日、差旅汇总。未结束月单列"),
+    ("hr_plus.monthly", "首批", "按完整月分析。项目工时已计入总工时，日均值排除无效工作日"),
     ("sim36.project_month", "首批", "项目月度参与。保留项目编号、月份、角色及投入"),
     ("hr_plus.trips", "首批", "行程起止与目的。按已完成口径核对月表"),
     ("hr_plus.outputs", "首批", "项目贡献与采用状态。按人、项目、角色和日期查证"),
@@ -22,7 +22,7 @@ ANALYSIS_SOURCES = (
     ("hr.t05", "限用", "历史年末汇总标注部分完整，不复原人员名单"),
     ("hr.t12", "限用", "奖惩登记。需核撤销和资料时效"),
     ("hr_plus.career", "限用", "经历方向。起止覆盖需与任职履历核对"),
-    ("hr_plus.quota", "限用", "个人额度，不能代表组织编制"),
+    ("hr_plus.quota", "限用", "年假参考天数，不能代表核定余额或组织编制"),
     ("profile_v1.assessment", "限用", "测评与分项，不能混入年度考核"),
     ("profile_v1.display_days", "限用", "短期打卡展示数据，不用于全年工时"),
     ("profile_v1.documents", "限用", "材料关联，记录数不能等同于独立成果数"),
@@ -44,9 +44,13 @@ def analysis_catalog(db):
     sources = []
     for name, usage, note in ANALYSIS_SOURCES:
         if name in columns:
-            # Identifiers come exclusively from ANALYSIS_SOURCES, never from the client.
-            count = db.execute("SELECT count(*) FROM " + name).fetchone()[0]
-            sources.append(dict(name=name, usage=usage, note=note, rows=count, fields=columns[name]))
+            # Only configured tables can be queried. Column identifiers come from the local schema.
+            label, topic, grain = TABLE_MEANINGS[name]
+            counts = ['count("' + field.replace('"', '""') + '")' for field, _ in columns[name]]
+            row = db.execute("SELECT count(*)," + ",".join(counts) + " FROM " + name).fetchone()
+            sources.append(dict(name=name, label=label, topic=topic, grain=grain, usage=usage,
+                                note=note, rows=row[0], fields=columns[name],
+                                populated={field: n for (field, _), n in zip(columns[name], row[1:])}))
 
     db.execute("""
         CREATE OR REPLACE TEMP VIEW engine_people AS

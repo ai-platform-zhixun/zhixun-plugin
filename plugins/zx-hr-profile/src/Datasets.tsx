@@ -33,7 +33,7 @@ export function Datasets(props:SourceProps & {data:EngineData}) {
       {tab !== 2 && <input type="search" aria-label={tab?"搜索来源表":"搜索目录"} value={query} onChange={e => search(e.target.value)}
         placeholder={tab ? '搜索表名、字段或语义' : '搜索数据集或来源表'} />}
     </div>
-    {tab===1?<SourceFields {...props} query={query}/>:<div className="ae-panel">
+    {tab===1?<SourceFields {...props} query={query} resetSearch={()=>search('')}/>:<div className="ae-panel">
       {tab === 0 && <>
         <div className="ae-line ae-head"><span>数据集 / 记录粒度</span><span>统计范围</span><span>记录数</span><span>覆盖人数</span></div>
         {items.map(([key,title,grain,period,names,note]) => <details key={key}>

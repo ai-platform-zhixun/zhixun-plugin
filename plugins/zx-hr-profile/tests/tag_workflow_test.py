@@ -8,7 +8,7 @@ import duckdb
 
 root = Path('runtime')
 context = {'__name__': 'tests'}
-for module in ['profile_metrics','profile_queries','analysis_catalog','tag_workflow','read_profile']:
+for module in ['profile_metrics','profile_queries','field_semantics','analysis_catalog','tag_workflow','read_profile']:
     exec((root / (module + '.py')).read_text(encoding='utf8'), context)
 source = Path('data/hr-profile.duckdb').resolve()
 sys.argv = ['test', str(source)]
@@ -17,16 +17,53 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     def call(action, **kwargs):
         return context['read_profile'](db, dict(op='tag', action=action, **kwargs))['work']
     state = call('list')
+    def by_path(items):
+        return {(item['source'],item['column']):item for item in items}
+    catalog=context['read_profile'](db,dict(op='analysis'))['sources']
+    assert len(catalog)==len(context['TABLE_MEANINGS'])==29
+    schema={(t['name'],col):kind for t in catalog for col,kind in t['fields']}
+    assert set(schema)==set(context['FIELD_MEANINGS'])
+    assert all(t['grain'] and t['label'] and t['topic'] for t in catalog)
+    assert sum(n==0 for t in catalog for n in t['populated'].values())==6
+    assert all(0<=n<=t['rows'] for t in catalog for n in t['populated'].values())
+    original=by_path(state['bindings'])
+    assert len({b['label'] for b in original.values()})==239
+    assert all(b['note'] and b['label'] and b['kind']==schema[path] for path,b in original.items())
+    assert len({b['label'] for b in original.values() if b['column']=='hours'})==4
+    assert original['sim36.training','hours']['unit']=='学时'
+    assert original['profile_v1.display_facts','edu']['label']!=original['hr.people','最高学历']['label']
+    assert len(original)==239 and len({b['id'] for b in original.values()})==239
+    assert all(b['valid'] and b['stamp']==0 for b in original.values())
+    key=('hr_plus.monthly','hours')
+    assert original[key]['label']=='月度实际工时'
+    assert original[key]['unit']=='小时'
+    assert original[key]['id']==by_path(call('list')['bindings'])[key]['id']
+    # A pre-dictionary workspace may already have a custom ID referenced by a saved draft.
+    import sqlite3
+    from contextlib import closing
+    with closing(sqlite3.connect(':memory:')) as legacy:
+        legacy.execute('CREATE TABLE field_bindings(id,source,field,kind,label,unit,note,stamp)')
+        legacy.execute("INSERT INTO field_bindings VALUES (?,?,?,?,?,?,?,?)",
+                       ('a'*32,key[0],key[1],schema[key],'原有工时','小时','原有口径',8))
+        before=by_path(context['field_bindings'](db,legacy))
+        assert len(before)==239 and before[key]['id']=='a'*32 and before[key]['label']=='原有工时'
+        assert before[key]['stamp']==8 and before[key]['valid']
+        with duckdb.connect(':memory:') as changed:
+            changed.execute('CREATE SCHEMA hr_plus; CREATE TABLE hr_plus.monthly(hours VARCHAR, month DATE, new_col INT)')
+            after=by_path(context['field_bindings'](changed,legacy))
+            assert not after[key]['valid'] and after['hr_plus.monthly','month']['valid']
+            assert ('hr_plus.monthly','new_col') not in after
     params=dict(source='hr_plus.monthly',column='hours',label='月实际工时',unit='小时',note='每人每月的工时合计',stamp=0)
     assert call('define',**dict(params,source='hr.unlisted')).get('error')
     assert call('define',**dict(params,column='absent')).get('error')
-    first=call('define',**params)['bindings'][0]
+    first=by_path(call('define',**params)['bindings'])[key]
+    assert first['id']==original[key]['id']
     assert first['label']==params['label'] and first['stamp']==1
     assert call('define',**params).get('error')
     assert call('define',**dict(params,column='workdays')).get('error')
-    new=call('define',**dict(params,stamp=1,label='月度实际工时'))['bindings'][0]
+    new=by_path(call('define',**dict(params,stamp=1,label='月度实际工时'))['bindings'])[key]
     assert new['id']==first['id'] and new['stamp']==2 and new['valid']
-    assert call('list')['bindings']==[new]
+    assert by_path(call('list')['bindings'])=={**original,key:new}
     assert len(state['tags']) >= 4
     assert len(state['groups'])==4 and len({t['group'] for t in state['tags']})==4
     assert call('groupAdd',name='  ').get('error')

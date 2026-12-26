@@ -6,6 +6,7 @@ from datetime import date
 import duckdb
 
 catalog = runpy.run_path("runtime/analysis_catalog.py", init_globals={
+    **runpy.run_path("runtime/field_semantics.py"),
     "defaultdict": defaultdict, "date": date, "ASOF": date(2026, 12, 19)
 })["analysis_catalog"]
 

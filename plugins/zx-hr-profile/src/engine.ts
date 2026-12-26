@@ -19,7 +19,7 @@ export interface EngineData {
   edition: 'simulation' | 'local'
   revision: string
   date: string
-  sources: {name: string; usage: string; note: string; rows: number; fields: [string, string][]}[]
+  sources: {name: string; label:string; topic:string; grain:string; populated:Record<string,number>; usage: string; note: string; rows: number; fields: [string, string][]}[]
   datasets: Record<DatasetKey, [number, number]>
   checks: {
     departments: number

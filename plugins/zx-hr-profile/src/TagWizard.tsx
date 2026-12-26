@@ -22,19 +22,28 @@ function setMethod(c:Config,kind:Kind,subject=c.subject):Config {
 function BindingPicker({bindings,c,change}:Form & {bindings:Binding[]}){
   const [query,search]=useState('')
   const ids=c.bindings??[]
+  const [table,select]=useState(()=>bindings.find(b=>ids.includes(b.id))?.source??'')
   const taken=c.fields.map(key=>fieldPaths[key])
-  const visible=bindings.filter(b=>[b.label,sourceKey(b),b.note].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const tables=new Map(bindings.map(b=>[b.source,b.tableName]))
+  const term=query.trim().toLowerCase()
+  const visible=bindings.filter(b=>term?[b.label,b.tableName,sourceKey(b),b.note].join(' ').toLowerCase().includes(term):
+    table?b.source===table:ids.includes(b.id))
+  const selected=ids.filter(id=>!visible.some(b=>b.id===id))
   return <div className="binding-picker">
-    <h3>已确认字段</h3>
-    {bindings.length>5&&<input type="search" aria-label="搜索已确认字段" placeholder="搜索字段或业务名称" value={query} onChange={e=>search(e.target.value)}/>}
-    {!bindings.length?<p>请在数据源管理中为字段添加语义。</p>:!visible.length&&<p>没有匹配字段</p>}
-    {visible.map(b=><label key={b.id} title={b.note}>
+    <h3>语义字段 · 已选 {ids.length} / 20</h3>
+    <input type="search" aria-label="搜索语义字段" placeholder="跨表搜索业务名称或字段" value={query} onChange={e=>search(e.target.value)}/>
+    <select aria-label="选择字段来源表" value={table} onChange={e=>{select(e.target.value);search('')}}>
+      <option value="">已选字段</option>
+      {Array.from(tables,([source,name])=><option key={source} value={source}>{name}</option>)}
+    </select>
+    {!bindings.length?<p>请在数据源管理中为字段添加语义。</p>:!visible.length&&<p>{term?'没有匹配字段':'选择来源表，或在全部字段中搜索。'}</p>}
+    <div className="binding-list">{visible.map(b=><label key={b.id} title={b.note}>
       <input type="checkbox" aria-label={b.label} checked={ids.includes(b.id)}
         disabled={!ids.includes(b.id)&&(!b.valid||ids.length>=20||taken.includes(sourceKey(b)))}
         onChange={()=>change({bindings:toggle(ids,b.id)})}/>
-      <span>{b.label}{b.unit?'（'+b.unit+'）':''}{!b.valid&&' · 待复核'}<code>{sourceKey(b)}</code></span>
-    </label>)}
-    {ids.filter(id=>!bindings.some(b=>b.id===id)).map(id=><button key={id} onClick={()=>change({bindings:toggle(ids,id)})}>移除失效引用</button>)}
+      <span>{b.label}{b.unit?'（'+b.unit+'）':''}{!b.valid&&' · 待复核'}<code>{term?b.tableName+' · ':''}{b.column}</code></span>
+    </label>)}</div>
+    {selected.filter(id=>!bindings.some(b=>b.id===id)).map(id=><button key={id} onClick={()=>change({bindings:toggle(ids,id)})}>移除失效引用</button>)}
   </div>
 }
 function Definition({bindings,c,change,groups,group,choose}:Form & {
@@ -116,9 +125,9 @@ function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invo
     <div className="tg-block tg-sources">
       {manual?<><h3>认定范围</h3><p>{subjects[c.subject]} · 已选择 {(c.option as string[]).length} 项</p></>:!fromTags&&<>
         {ai&&<BindingPicker {...props}/>}
-        <h3>{ai?'预置字段':'引用字段'}</h3>
+        {(!ai||selected.length>0)&&<h3>{ai?'原有引用':'引用字段'}</h3>}
         {sourceGroups.map(([name,group])=>{
-          const available=group.filter(f=>!ai||selected.includes(f)||!bindings.some(b=>b.valid&&sourceKey(b)===fieldPaths[f])).filter(f=>custom||(c.kind==='field'?['education','post','tenure'].includes(f):selected.includes(f)))
+          const available=group.filter(f=>!ai||selected.includes(f)).filter(f=>custom||(c.kind==='field'?['education','post','tenure'].includes(f):selected.includes(f)))
           if(!available.length) return null
           return <div key={name}><p>{name}</p>{available.map(f=>
             <label key={f}><input aria-label={label(f)} type={c.kind==='field'?'radio':'checkbox'} checked={selected.includes(f)}

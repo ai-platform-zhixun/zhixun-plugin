@@ -89,6 +89,7 @@ function Inspector({bindings,tags,row,group,close,edit,copy,move,invoke,busy,err
   const [v,pick]=useState(history&&row.live?row.version:variants[0].version)
   const current=variants.find(item=>item.version===v)!
   const c=current.config
+  const semantics=c.kind==='ai'?bound(c,bindings):ruleSources(c,bindings)
   const draft=v>row.version
   const referencedBy=tags.flatMap(t=>[t.live,t.draft].flatMap((item,i)=>
     item&&linked(item).refs.some(([key,ver])=>key===row.id&&ver===v)
@@ -109,11 +110,13 @@ function Inspector({bindings,tags,row,group,close,edit,copy,move,invoke,busy,err
         <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
       {linked(c).refs.length>0&&<><h3>引用标签</h3>{linked(c).refs.map(pin=><p key={pin[0]}>{pinName(pin,tags)}</p>)}</>}
       {referencedBy.length>0&&<><h3>被引用 · {referencedBy.length}</h3>{referencedBy.map(name=><p key={name}>{name}</p>)}</>}
-      {(c.kind==='ai'?bound(c,bindings):ruleSources(c,bindings)).map((b,i)=><dl key={i}><div>
-        <dt>{b?.label??'字段待复核'}</dt><dd>{b?.valid?sourceKey(b)+' '+b.note:'请在数据源管理中复核'}</dd>
-      </div></dl>)}
-      {references(c).length>0&&<><h3>引用字段</h3>
-      <dl>{references(c).map(f=><div key={f}><dt>{fields[f]}</dt><dd>{sources[f]}</dd></div>)}</dl></>}
+      {(references(c).length>0||semantics.length>0)&&<><h3>引用字段</h3>
+        <dl>{references(c).map(f=><div key={f}><dt>{fields[f]}</dt><dd>{sources[f]}</dd></div>)}
+          {semantics.map((b,i)=><div key={i}>
+            <dt>{b?.label??'字段待复核'}</dt>
+            <dd>{b?.valid?<>{c.kind==='ai'&&<div>{sourceKey(b)}</div>}{b.note}</>:'请在数据源管理中复核'}</dd>
+          </div>)}
+        </dl></>}
       {error&&<div role="alert" className="tg-error">{error}</div>}
       <div className="lib-buttons">
         {row.live&&v===row.version&&<button disabled={busy} className="tg-secondary" onClick={async()=>{

@@ -413,10 +413,23 @@ def field_schema(db):
 
 def field_bindings(db,state):
     schema=field_schema(db)
-    rows=state.execute("SELECT id,source,field,kind,label,unit,note,stamp FROM field_bindings ORDER BY rowid")
-    return [dict(id=key,source=source,column=column,kind=kind,label=label,unit=unit,note=note,
-                 stamp=stamp,valid=schema.get((source,column))==kind)
-            for key,source,column,kind,label,unit,note,stamp in rows]
+    # Only edits live in SQLite. Retain existing workspace IDs so earlier drafts remain usable.
+    entries = {}
+    for (source, column), kind in schema.items():
+        spec = FIELD_MEANINGS.get((source, column))
+        if not spec:
+            continue
+        expected, label, unit, note = spec
+        key = uuid.uuid5(uuid.NAMESPACE_URL, f"zx-hr-profile/field/{source}/{column}").hex
+        entries[source, column] = dict(id=key, source=source, column=column, kind=expected,
+            label=label, unit=unit, note=note, stamp=0, valid=kind==expected,
+            tableName=TABLE_MEANINGS[source][0])
+    rows = state.execute("SELECT id,source,field,kind,label,unit,note,stamp FROM field_bindings ORDER BY rowid")
+    for key, source, column, kind, label, unit, note, stamp in rows:
+        entries[source, column] = dict(id=key, source=source, column=column, kind=kind, label=label,
+            unit=unit, note=note, stamp=stamp, valid=schema.get((source, column))==kind,
+            tableName=TABLE_MEANINGS[source][0] if source in TABLE_MEANINGS else source)
+    return list(entries.values())
 
 
 def define_field(db,state,b):
