@@ -17,6 +17,16 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     def call(action, **kwargs):
         return context['read_profile'](db, dict(op='tag', action=action, **kwargs))['work']
     state = call('list')
+    params=dict(source='hr_plus.monthly',column='hours',label='月实际工时',unit='小时',note='每人每月的工时合计',stamp=0)
+    assert call('define',**dict(params,source='hr.unlisted')).get('error')
+    assert call('define',**dict(params,column='absent')).get('error')
+    first=call('define',**params)['bindings'][0]
+    assert first['label']==params['label'] and first['stamp']==1
+    assert call('define',**params).get('error')
+    assert call('define',**dict(params,column='workdays')).get('error')
+    new=call('define',**dict(params,stamp=1,label='月度实际工时'))['bindings'][0]
+    assert new['id']==first['id'] and new['stamp']==2 and new['valid']
+    assert call('list')['bindings']==[new]
     assert len(state['tags']) >= 4
     assert len(state['groups'])==4 and len({t['group'] for t in state['tags']})==4
     assert call('groupAdd',name='  ').get('error')
@@ -31,6 +41,7 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     seed = next(t for t in state['tags'] if t['draft']['kind']=='education')
     draft = dict(seed['draft'], name='new test')
     row = call('save', id='', stamp=0, config=draft)['current']
+    assert call('list')['tags'][0]['id']==row['id']
     assert call('save', **ref(row), config=seed['draft']).get('error')
     assert call('publish', **ref(row), scope='', approved=[]).get('error')
     def validate(item):
@@ -120,6 +131,14 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         assert result.get('error')
         return result['error']
 
+    prompt=configured('ai','semantic prompt',pins(op=''),text='read assigned fields')
+    rejected(dict(prompt,bindings=['0'*32]))
+    rejected(dict(prompt,bindings=[new['id'],new['id']]))
+    rejected(dict(draft,bindings=[new['id']],name='invalid output'))
+    bound=make(dict(prompt,bindings=[new['id']]))
+    assert bound['draft']['bindings']==[new['id']]
+    assert validate(bound).get('error')
+    print('PASS schema-bound definitions, stale writes, invalid references and AI drafts')
     metric=release(make(configured('ratio','load metric',[11,7],'department')))
     def rule(name, threshold, op='ge'):
         return configured('condition',name,pins(metric,op=op,value=threshold),'department')

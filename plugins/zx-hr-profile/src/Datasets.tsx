@@ -1,3 +1,4 @@
+import {SourceFields,type SourceProps} from './SourceFields'
 import { useState } from 'react'
 import { catalog, trial, type EngineData } from './engine'
 const num = (n: number) => n.toLocaleString('zh-CN')
@@ -8,12 +9,12 @@ function Fields({ source }: { source: EngineData['sources'][number] }) {
   </div>
 }
 
-export function Datasets({ data }: { data: EngineData }) {
-  const [tab, change] = useState(0)
+export function Datasets(props:SourceProps & {data:EngineData}) {
+  const {data}=props
+  const [tab, change] = useState(1)
   const [query, search] = useState('')
   const match = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase())
   const items = catalog.filter(row => match(row.join(' ')))
-  const sources = data.sources.filter(s => match([s.name,s.usage,s.note,...s.fields.flat()].join(' ')))
   const c = data.checks
   const result = trial(data.datasets.staff[1], data.histogram, 2)
   const audits = [
@@ -25,14 +26,14 @@ export function Datasets({ data }: { data: EngineData }) {
   ] as const
   return <>
     <div className="ae-tools">
-      <div className="ae-tabs">{['业务数据集','来源表','质量检查'].map((title,i) =>
-        <button key={title} aria-pressed={tab === i} onClick={() => { change(i); search('') }}>
-          {title} {[catalog.length,data.sources.length,audits.length][i]}
+      <div className="ae-tabs">{[1,0,2].map(i =>
+        <button key={i} aria-pressed={tab === i} onClick={() => { change(i); search('') }}>
+          {['业务数据集','来源表','质量检查'][i]} {[catalog.length,data.sources.length,audits.length][i]}
         </button>)}</div>
-      {tab !== 2 && <input type="search" aria-label="搜索目录" value={query} onChange={e => search(e.target.value)}
-        placeholder={tab ? '搜索表名、字段或用途' : '搜索数据集或来源表'} />}
+      {tab !== 2 && <input type="search" aria-label={tab?"搜索来源表":"搜索目录"} value={query} onChange={e => search(e.target.value)}
+        placeholder={tab ? '搜索表名、字段或语义' : '搜索数据集或来源表'} />}
     </div>
-    <div className="ae-panel">
+    {tab===1?<SourceFields {...props} query={query}/>:<div className="ae-panel">
       {tab === 0 && <>
         <div className="ae-line ae-head"><span>数据集 / 记录粒度</span><span>统计范围</span><span>记录数</span><span>覆盖人数</span></div>
         {items.map(([key,title,grain,period,names,note]) => <details key={key}>
@@ -45,16 +46,11 @@ export function Datasets({ data }: { data: EngineData }) {
           </div>
         </details>)}
       </>}
-      {tab === 1 && sources.map(s => <details key={s.name}>
-        <summary className="ae-source"><span><b>{s.name}</b><span className="ae-detail">{s.note}</span></span>
-          <span>{s.usage}</span><span>{num(s.rows)} 行 · {s.fields.length} 字段</span></summary>
-        <div className="ae-body"><Fields source={s}/></div>
-      </details>)}
       {tab === 2 && audits.map(([name,count,unit,note]) => <div key={name} className="ae-row">
         <div><b>{name}</b><span className="ae-detail">{note}</span></div><strong className={count ? 'ae-warn' : ''}>{count ? num(count) + ' ' + unit : '核对通过'}</strong>
       </div>)}
-      {((tab === 0 && !items.length) || (tab === 1 && !sources.length)) &&
+      {(tab === 0 && !items.length) &&
         <div className="ae-body">没有匹配结果。<button onClick={() => search('')}>清空搜索</button></div>}
-    </div>
+    </div>}
   </>
 }

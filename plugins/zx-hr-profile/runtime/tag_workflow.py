@@ -161,7 +161,9 @@ def tag_evaluate(db, config, root, tags, groups, scope=None):
 
 
 def tag_config(c):
-    require_tag(isinstance(c, dict) and set(c) == {"name","subject","kind","description","option","fields","text"})
+    required={"name","subject","kind","description","option","fields","text"}
+    require_tag(isinstance(c,dict) and (set(c)==required or
+                (c.get("kind")=="ai" and set(c)==required|{"bindings"})))
     for key, size in (("name",48),("description",200),("text",1200)):
         require_tag(isinstance(c[key],str) and len(c[key]) <= size and "\x00" not in c[key])
     require_tag(c["name"].strip() == c["name"] and c["name"], "请输入标签名称")
@@ -402,8 +404,47 @@ def change_tag_group(state, tags, b):
     return dict(tags=tags,groups=group_list(state),groupId=target)
 
 
+def field_schema(db):
+    allowed={name for name,_,_ in ANALYSIS_SOURCES}
+    return {(schema+"."+table,column):kind for schema,table,column,kind in db.execute(
+        "SELECT table_schema,table_name,column_name,data_type FROM information_schema.columns"
+    ).fetchall() if schema+"."+table in allowed}
+
+
+def field_bindings(db,state):
+    schema=field_schema(db)
+    rows=state.execute("SELECT id,source,field,kind,label,unit,note,stamp FROM field_bindings ORDER BY rowid")
+    return [dict(id=key,source=source,column=column,kind=kind,label=label,unit=unit,note=note,
+                 stamp=stamp,valid=schema.get((source,column))==kind)
+            for key,source,column,kind,label,unit,note,stamp in rows]
+
+
+def define_field(db,state,b):
+    for key,limit in (("source",128),("column",128),("label",48),("unit",16),("note",240)):
+        require_tag(isinstance(b.get(key),str) and len(b[key])<=limit and "\x00" not in b[key])
+    source,field=b["source"],b["column"]
+    kind=field_schema(db).get((source,field))
+    require_tag(kind,"字段不在本批来源目录，请重新读取")
+    label=b["label"].strip()
+    require_tag(label,"请填写业务名称")
+    entries=field_bindings(db,state)
+    old=next((m for m in entries if (m["source"],m["column"])==(source,field)),None)
+    require_tag(type(b["stamp"]) is int and b["stamp"]==(old["stamp"] if old else 0),
+                "字段语义已更新，请重新读取后编辑")
+    require_tag(not any(m!=old and m["label"].casefold()==label.casefold() for m in entries),
+                "业务名称已使用，请补充范围或时间粒度区分")
+    key=old["id"] if old else uuid.uuid4().hex
+    state.execute("""INSERT INTO field_bindings VALUES (?,?,?,?,?,?,?,?)
+                     ON CONFLICT(source,field) DO UPDATE SET kind=excluded.kind,label=excluded.label,
+                     unit=excluded.unit,note=excluded.note,stamp=excluded.stamp""",
+                  (key,source,field,kind,label,b["unit"].strip(),b["note"].strip(),b["stamp"]+1))
+    return dict(bindings=field_bindings(db,state))
+
+
 def tag_process(db, state, target, revision, b):
     action=b["action"]
+    if action=="define":
+        return define_field(db,state,b)
     if action=="pick":
         term=b["query"].strip().lower()
         group=tag_subjects(db,b["subject"])
@@ -418,7 +459,7 @@ def tag_process(db, state, target, revision, b):
             records=dest.execute("SELECT evidence FROM tag_results WHERE task=? ORDER BY position LIMIT 20 OFFSET ?",
                                  [b["task"], b["offset"]]).fetchall()
         return dict(rows=[json.loads(r[0]) for r in records])
-    tags=[json.loads(r[0]) for r in state.execute("SELECT payload FROM tags ORDER BY rowid")]
+    tags=[json.loads(r[0]) for r in state.execute("SELECT payload FROM tags ORDER BY rowid DESC")]
     if action in ("move","groupAdd","groupRename","groupRemove"):
         return change_tag_group(state,tags,b)
     if action=="list":
@@ -427,7 +468,7 @@ def tag_process(db, state, target, revision, b):
         for item in tags:
             item["checked"]=None
         tasks=[json.loads(r[0]) for r in state.execute("SELECT payload FROM tasks ORDER BY rowid DESC LIMIT 100")]
-        return dict(tags=tags,tasks=tasks,units=units,groups=group_list(state))
+        return dict(tags=tags,tasks=tasks,units=units,groups=group_list(state),bindings=field_bindings(db,state))
     row=next((t for t in tags if t["id"]==b["id"]),None)
     new=action=="save" and not b["id"] and b["stamp"]==0
     require_tag(new or (row and b["stamp"]==row["stamp"]), "标签已被修改，请刷新列表后重新打开")
@@ -435,6 +476,12 @@ def tag_process(db, state, target, revision, b):
     if action=="save":
         config=b["config"]
         tag_config(config)
+        if "bindings" in config:
+            ids=config["bindings"]
+            valid={m["id"] for m in field_bindings(db,state) if m["valid"]}
+            require_tag(isinstance(ids,list) and len(ids)<=20 and
+                        all(isinstance(k,str) and k in valid for k in ids) and len(set(ids))==len(ids),
+                        "引用字段失效或重复，请重新选择")
         if tag_links(config):
             tag_dependencies(config,b["id"],tags,ready=False)
         if config["kind"]=="manual" and config["option"]:
@@ -491,9 +538,13 @@ def tag_workflow(db, revision, body):
             state.execute("CREATE TABLE IF NOT EXISTS tags(id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
             state.execute("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
             if not state.execute("SELECT 1 FROM tags LIMIT 1").fetchone():
-                for config in tag_seeds():
+                for config in reversed(list(tag_seeds())):
                     row=tag_row(config)
                     state.execute("INSERT INTO tags VALUES (?,?)",(row["id"], json.dumps(row)))
+            state.execute("""CREATE TABLE IF NOT EXISTS field_bindings(
+                id TEXT PRIMARY KEY,source TEXT NOT NULL,field TEXT NOT NULL,kind TEXT NOT NULL,
+                label TEXT NOT NULL,unit TEXT NOT NULL,note TEXT NOT NULL,stamp INTEGER NOT NULL,
+                UNIQUE(source,field))""")
             init_tag_groups(state)
             return tag_process(db,state,home/"results.duckdb",revision,body)
     except TagError as exc:

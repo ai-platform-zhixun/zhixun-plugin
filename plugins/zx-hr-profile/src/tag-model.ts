@@ -56,7 +56,11 @@ export function feeds(source:Tag, target:string|undefined, tags:Tag[],seen=new S
 export type Kind = keyof typeof kinds
 export type Subject = keyof typeof subjects
 export type Field = keyof typeof fields
+export interface Binding {
+  id:string;source:string;column:string;kind:string;label:string;unit:string;note:string;stamp:number;valid:boolean
+}
 export interface Config {
+  bindings?:string[]
   name:string; description:string; kind:Kind; subject:Subject
   option:string | number | string[] | number[] | LinkRule; fields:Field[]; text:string
 }
@@ -73,13 +77,13 @@ export interface Task {
   count:number; missing:number; hits:number|null; action:'publish'|'run'
 }
 export interface Group { id:string; name:string }
-export interface Workspace {tags:Tag[]; tasks:Task[]; units:string[]; groups:Group[]}
+export interface Workspace {bindings:Binding[];tags:Tag[]; tasks:Task[]; units:string[]; groups:Group[]}
 
 export function initial(kind:Kind):Config {
   const option = {education:['硕士','博士'],reviews:2,ratio:[11,7],field:'education',insight:'',ai:{refs:[],op:'',value:''},
     formula:{refs:[],op:'mul',value:''},condition:{refs:[],op:'ge',value:''},combine:{refs:[],op:'all',value:''},manual:[]}[kind]
   const text = kind === 'insight' ? '岗位：{{岗位}}\n考核表现：{{三年考核}}\n成果：{{成果采用}}' :
-    kind === 'ai' ? '# 分析目标\n根据所选记录，归纳员工的优势和待发展项。\n\n# 判断口径\n1. 区分岗位职责和具体成果，优先使用能核对的事实。\n2. 每条结论给出字段名称、记录时间和关键证据。\n3. 资料不足时明确说明，不推测原因。\n\n# 输出格式\n先给出简要总结，再按优势、待发展项分别列出结论和依据。' : ''
+    ''
   return {name:'',description:'',kind,subject:kind==='ratio'?'department':'person',option,text,fields:text?['post','reviews','outputs']:[]}
 }
 export const configOf = (row:Tag) => row.draft ?? row.live!
@@ -107,6 +111,12 @@ export function validTagRequest(b:Record<string,unknown>) {
   const id=(x:unknown) => typeof x==='string' && /^[0-9a-f]{32}$/.test(x)
   const sample=(x:unknown)=>Array.isArray(x) && x.length>0 && x.length<=20 &&
     x.every(k=>typeof k==='string' && /^[0-9a-f]{24}$/.test(k))
+  if (b.action==='define') return only('source','column','label','unit','note','stamp')&&
+    Number.isSafeInteger(b.stamp)&&Number(b.stamp)>=0&&
+    Object.entries({source:128,column:128,label:48,unit:16,note:240}).every(([key,max])=>{
+      const v=b[key]
+      return typeof v==='string'&&v.length<=max&&!v.includes('\0')&&(['note','unit'].includes(key)||!!v.trim())
+    })
   if (b.action==='list') return only()
   const groupName=(v:unknown)=>typeof v==='string' && v.length<=48 && !!v.trim()
   if (b.action==='groupAdd') return only('name') && groupName(b.name)
@@ -132,7 +142,10 @@ export function validTagRequest(b:Record<string,unknown>) {
         !Array.isArray(x.refs)||x.refs.length>10||!x.refs.every(pin=>Array.isArray(pin)&&pin.length===2&&id(pin[0])&&Number.isSafeInteger(pin[1])&&pin[1]>0))return false
     }
     if(c.kind==='manual'&&(!Array.isArray(c.option)||c.option.length>80||!c.option.every(k=>typeof k==='string'&&/^[+-][0-9a-f]{24}$/.test(k))))return false
-    return Object.keys(c).length===7 && typeof c.name==='string' && typeof c.description==='string' &&
+    const withRefs=Object.hasOwn(c,'bindings')
+    if(withRefs&&(c.kind!=='ai'||!Array.isArray(c.bindings)||c.bindings.length>20||
+        !c.bindings.every(id)||new Set(c.bindings).size!==c.bindings.length))return false
+    return Object.keys(c).length===(withRefs?8:7) && typeof c.name==='string' && typeof c.description==='string' &&
       typeof c.text==='string' && Array.isArray(c.fields) && c.fields.every(f=>typeof f==='string' && Object.hasOwn(fields,f)) &&
       typeof c.kind==='string' && Object.hasOwn(kinds,c.kind) && typeof c.subject==='string' &&
       Object.hasOwn(subjects,c.subject) && Object.hasOwn(c,'option')

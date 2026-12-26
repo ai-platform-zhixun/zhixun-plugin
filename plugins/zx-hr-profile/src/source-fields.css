@@ -1,0 +1,52 @@
+.zx-hr .manager main>.source-page {height:100%;max-width:1600px;grid-template-rows:auto auto minmax(0,1fr);gap:14px}
+.zx-hr .source-page>.ae-panel {overflow:auto}
+.zx-hr .manager .source-page h2 {font-size:21px}
+.zx-hr .source-file {margin-right:auto;color:var(--secondary)}
+.zx-hr .source-browser {display:grid;grid-template-columns:clamp(235px,23%,320px) minmax(0,1fr);min-height:0;background:var(--surface);border:1px solid var(--grid);border-radius:9px;overflow:hidden}
+.zx-hr .source-tree {border-right:1px solid var(--grid);display:flex;flex-direction:column;min-height:0}
+.zx-hr .source-tree h3 {display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid var(--grid)}
+.zx-hr .source-tree h3 span,.zx-hr .source-tree button span:last-child {color:var(--secondary);font-size:14px;font-weight:400}
+.zx-hr .source-tree>div {overflow:auto;padding:9px}
+.zx-hr .manager .source-tree button {display:grid;align-items:center;grid-template-columns:16px minmax(0,1fr) auto;gap:9px;width:100%;padding:10px;text-align:left;border-radius:5px;font-size:14px;overflow-wrap:anywhere}
+.zx-hr .source-tree svg {color:var(--folder)}
+.zx-hr .manager .source-tree button[aria-pressed=true] {background:var(--hint);font-weight:600;color:var(--action)}
+.zx-hr .source-tree button[aria-pressed=true] svg {color:inherit}
+.zx-hr .source-fields {display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0;min-width:0;padding:20px 22px 0}
+.zx-hr .source-toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between;color:var(--secondary)}
+.zx-hr .source-toolbar h3 {color:var(--ink);font-size:18px;margin-bottom:4px}
+.zx-hr .manager .source-toolbar input[type=search] {width:225px;max-width:100%}
+.zx-hr .source-fields>p {margin:8px 0 16px;color:var(--secondary)}
+.zx-hr .source-grid {overflow:auto}
+.zx-hr .source-grid table {width:100%;text-align:left;white-space:nowrap;border-spacing:0}
+.zx-hr .source-grid :is(td,th) {height:49px;text-align:left;font-size:14px;border-bottom:1px solid var(--grid);padding:6px 12px}
+.zx-hr .source-grid :is(td,th):last-child {width:166px}
+.zx-hr .source-grid th {position:sticky;top:0;color:var(--secondary);height:42px;background:var(--raised)}
+.zx-hr .source-grid tr:hover {background:var(--raised)}
+.zx-hr .manager .source-grid button {color:var(--action);padding:6px 0}
+.zx-hr .manager .source-grid button+button {margin-left:16px}
+.zx-hr .manager :is(.source-page,.source-form,.tg-sources) code {font:14px/1.5 'Cascadia Mono',Consolas,monospace}
+.zx-hr .manager dialog:has(.source-form) {width:min(570px,94%)}
+.zx-hr .source-form {display:grid;gap:18px;margin-top:18px}
+.zx-hr .source-form p,.zx-hr .source-pair code {color:var(--secondary)}
+.zx-hr .source-pair,.zx-hr .bound-summary {background:var(--raised);border-radius:6px;padding:12px 16px}
+.zx-hr .source-pair code {margin-left:14px}
+.zx-hr .bound-summary {display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.zx-hr .bound-summary span {color:var(--secondary)}
+.zx-hr .manager .tg-sources code {display:block;color:var(--secondary);overflow-wrap:anywhere;white-space:normal}
+.zx-hr .binding-picker {display:grid;gap:7px;min-width:0;border-bottom:1px solid var(--grid);padding-bottom:8px}
+.zx-hr .manager dialog:has(.prompt-preview) {width:min(720px,94%)}
+.zx-hr .prompt-preview {white-space:pre-wrap;overflow:auto;max-height:54vh;padding:16px;border:1px solid var(--grid);background:var(--raised);border-radius:6px;font:inherit;line-height:1.65;margin:14px 0}
+@container hr (max-width:900px) {
+  .zx-hr .manager main>.source-page {height:auto}
+  .zx-hr .source-browser {grid-template-columns:minmax(0,1fr)}
+  .zx-hr .source-tree {height:190px;border-bottom:1px solid var(--grid);border-right:none}
+  .zx-hr .source-tree h3 {padding:10px 16px}
+  .zx-hr .source-fields {padding:14px;max-height:70vh}
+  .zx-hr .source-file {order:3;width:100%}
+}
+
+.zx-hr .manager .source-tree button code {display:block;color:var(--secondary);line-height:1.35;margin-top:2px;font-family:inherit}
+.zx-hr .manager .source-tree button {padding-block:8px}
+.zx-hr .manager .source-tree button[aria-pressed=true] code {color:inherit;font-weight:400}
+.zx-hr .source-grid .suggestion {color:var(--secondary)}
+.zx-hr .manager .tg-config .reference-note {color:var(--warn);margin:0}

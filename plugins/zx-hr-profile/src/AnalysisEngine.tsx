@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { request } from './Scope'
 import { Datasets } from './Datasets'
 import type { EngineData } from './engine'
-import type { Result, Task, Workspace } from './tag-model'
+import {preset,sourceKey} from './field-dictionary'
+import { initial, type Result, type Task, type Workspace, type Binding } from './tag-model'
 import { Icon, Library } from './TagLibrary'
 import { TagWizard, type Edit } from './TagWizard'
 import { Dialog, Results, type Action } from './TagViews'
@@ -12,7 +13,7 @@ const menus = [
   ['数据源管理','M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
   ['任务中心','M9 4H4v17h16V4h-5M9 3h6v4H9zM8 14l3 3 5-6'],
 ]
-const blank:Workspace={tags:[],tasks:[],units:[],groups:[]}
+const blank:Workspace={bindings:[],tags:[],tasks:[],units:[],groups:[]}
 
 function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
   const [detail, show]=useState<{task:Task; offset:number; rows:Result[]}>()
@@ -42,10 +43,11 @@ function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
 }
 
 export function AnalysisEngine({ back }: { back: () => void }) {
-  const [page, go] = useState(0)
+  const [page, go] = useState(1)
   const [workspace,set]=useState<Workspace>()
   const [data,source]=useState<EngineData>()
   const [editor,edit]=useState<Edit>()
+  const [directoryKey,resetDirectory]=useState(0)
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
   const [notice,tell]=useState('')
@@ -58,10 +60,19 @@ export function AnalysisEngine({ back }: { back: () => void }) {
     try {
       const response=await request(action==='source'?{op:'analysis'}:{op:'tag',action,...params},controller.signal)
       if(controller.signal.aborted) return
-      if(action==='source') { source(response);return }
+      if(action==='source') {
+        const directory=await request({op:'tag',action:'list'},controller.signal)
+        if(controller.signal.aborted)return
+        if(!directory.work?.bindings||response.revision!==directory.revision)throw new Error('无法核对字段目录，请重新读取')
+        set(directory.work);source(response);return
+      }
       const w=response.work
       if(!w||w.error) throw new Error(w?.error||'标签服务不可用')
       if(action==='list') set(w)
+      else if(action==='define'){
+        set(prev=>({...prev||blank,bindings:w.bindings}))
+        tell('字段语义已保存')
+      }
       else if(w.groups) {
         set(prev=>({...prev||blank,groups:w.groups,tags:w.tags}))
         tell(({move:'已移动标签',groupAdd:'已新建分组',groupRename:'已更新分组名称',groupRemove:'已删除空分组'} as Record<string,string>)[action])
@@ -85,9 +96,17 @@ export function AnalysisEngine({ back }: { back: () => void }) {
     }
   }
   useEffect(()=>{
-    void invoke('list')
+    void invoke('source')
     return ()=>{active.current?.abort();active.current=null}
   },[])
+  function useSource(field:Binding,ai:boolean) {
+    const rule=preset(sourceKey(field))
+    if(!ai&&!rule)return
+    const config=initial(ai?'ai':rule!.kind)
+    if(ai){config.fields=[];config.bindings=[field.id];config.text=''}
+    else if(rule?.field)config.option=rule.field
+    resetDirectory(k=>k+1);go(0);fail('');tell('');edit({config,group:''})
+  }
   function navigate(i:number) {
     go(i); fail(''); tell('')
     if(i===1) { if(!data) void invoke('source') }
@@ -114,21 +133,25 @@ export function AnalysisEngine({ back }: { back: () => void }) {
     </header>
     <div className="mgr-shell">
     <nav aria-label="分析模块">
+      {menu(1)}
       {menu(0)}
       {menu(2)}
-      {menu(1)}
     </nav>
     <main data-page={editor?'edit':page}>
       {!editor&&<div className="mgr-feedback">{messages}{busy&&<div className="tg-wait" role="status">正在处理…</div>}</div>}
       {workspace&&<div className="mgr-directory" hidden={!!editor||page!==0}>
-        <Library workspace={workspace} busy={busy} invoke={invoke} error={error} clear={()=>{fail('');tell('')}}
+        <Library key={directoryKey} workspace={workspace} busy={busy} invoke={invoke} error={error} clear={()=>{fail('');tell('')}}
           edit={e=>{tell('');fail('');edit(e)}}/>
       </div>}
-      {editor?<TagWizard tags={workspace?.tags||[]} edit={editor} busy={busy} units={workspace?.units||[]} groups={workspace?.groups||[]} invoke={invoke}
+      {editor?<TagWizard bindings={workspace?.bindings||[]} tags={workspace?.tags||[]} edit={editor} busy={busy} units={workspace?.units||[]} groups={workspace?.groups||[]} invoke={invoke}
           error={error} clear={()=>fail('')} close={()=>{edit(undefined);fail('')}}/>:
-        page===1?<section key="sources"><div className="ae-tools"><h2>数据源管理</h2><button className="tg-secondary" disabled={busy}
-          onClick={()=>void invoke('source')}>重新读取</button></div>
-          {data&&<><div>DuckDB · hr-profile.duckdb · {data.date} · {data.version}</div><Datasets data={data}/></>}
+        page===1?<section key="sources" className="source-page">
+          <div className="ae-tools"><h2>数据源管理</h2>
+            {data&&<span className="source-file">DuckDB　hr-profile.duckdb　·　{data.date}</span>}
+            <button className="tg-secondary" disabled={busy} onClick={()=>void invoke('source')}>重新读取</button>
+          </div>
+          {data&&workspace&&<Datasets data={data} bindings={workspace.bindings} busy={busy} error={error}
+             invoke={invoke} create={useSource} clear={()=>fail('')}/>}
         </section>:!workspace&&!busy?<button className="tg-secondary" onClick={()=>void invoke('list')}>重新读取</button>:
           workspace&&page===2?<section key="tasks"><Tasks tasks={workspace.tasks} invoke={invoke}/></section>:null}
     </main></div>

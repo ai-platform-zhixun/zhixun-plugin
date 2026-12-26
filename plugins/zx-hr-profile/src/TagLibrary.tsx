@@ -1,3 +1,4 @@
+import {bound,ruleSources,sourceKey} from './field-dictionary'
 import { TagAtlas, audience, groupBuckets, otherGroups } from './TagAtlas'
 import { useEffect, useRef, useState } from 'react'
 import { taxonomy, outputLabel, linked, pinName, configOf, subjects, categories, methods, fields, ruleSummary, tagStatus, initial, type Tag, type Group, type Field,
@@ -81,8 +82,8 @@ function GroupDialog({dialog,workspace,invoke,error,busy,clear,cancel,done}:
   </Dialog>
 }
 
-function Inspector({tags,row,group,close,edit,copy,move,invoke,busy,error,history}:
-  Pick<Props,'invoke'|'busy'|'error'> & {tags:Tag[];row:Tag;group:string;close:()=>void;edit:()=>void;copy:(c:Config)=>void;move:()=>void;history:boolean}) {
+function Inspector({bindings,tags,row,group,close,edit,copy,move,invoke,busy,error,history}:
+  Pick<Props,'invoke'|'busy'|'error'> & {bindings:Workspace['bindings'];tags:Tag[];row:Tag;group:string;close:()=>void;edit:()=>void;copy:(c:Config)=>void;move:()=>void;history:boolean}) {
   const variants:Version[]=[...(row.draft?[{config:row.draft,version:row.version+1,scope:''}]:[]),
     ...(row.live?[{config:row.live,version:row.version,scope:row.scope}]:[]),...row.history.slice().reverse()]
   const [v,pick]=useState(history&&row.live?row.version:variants[0].version)
@@ -108,6 +109,9 @@ function Inspector({tags,row,group,close,edit,copy,move,invoke,busy,error,histor
         <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
       {linked(c).refs.length>0&&<><h3>引用标签</h3>{linked(c).refs.map(pin=><p key={pin[0]}>{pinName(pin,tags)}</p>)}</>}
       {referencedBy.length>0&&<><h3>被引用 · {referencedBy.length}</h3>{referencedBy.map(name=><p key={name}>{name}</p>)}</>}
+      {(c.kind==='ai'?bound(c,bindings):ruleSources(c,bindings)).map((b,i)=><dl key={i}><div>
+        <dt>{b?.label??'字段待复核'}</dt><dd>{b?.valid?sourceKey(b)+' '+b.note:'请在数据源管理中复核'}</dd>
+      </div></dl>)}
       {references(c).length>0&&<><h3>引用字段</h3>
       <dl>{references(c).map(f=><div key={f}><dt>{fields[f]}</dt><dd>{sources[f]}</dd></div>)}</dl></>}
       {error&&<div role="alert" className="tg-error">{error}</div>}
@@ -313,7 +317,7 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
     {popup&&<GroupDialog dialog={popup} workspace={workspace} error={error} clear={clear} busy={busy} invoke={invoke} cancel={cancel}
       done={id=>{findGroup('');if(popup.type==='add'||(popup.type==='rename'&&id===all&&popup.group.id===group))enter(id)
         check([]);open(undefined)}}/>}
-    {inspector&&<Inspector tags={tags} key={inspector.row.id+String(inspector.history)+inspector.row.stamp} {...inspector} group={groupName(inspector.row.group)} error={error}
+    {inspector&&<Inspector bindings={workspace.bindings} tags={tags} key={inspector.row.id+String(inspector.history)+inspector.row.stamp} {...inspector} group={groupName(inspector.row.group)} error={error}
       edit={()=>start(inspector.row)} copy={c=>start(inspector.row,c)} busy={busy} invoke={invoke} close={cancel}
       move={()=>{open({type:'move',rows:[inspector.row]});inspect(undefined)}}/>}
   </div>

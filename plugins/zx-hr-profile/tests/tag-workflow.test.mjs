@@ -11,6 +11,8 @@ test('tag endpoint rejects unknown actions, query injection and forged validatio
       {action:'pick',subject:'person',query:'',scope:5},
       {action:'save',id:'',stamp:0,config:{name:'bad',description:'',text:'',fields:[],kind:'condition',
         subject:'person',option:{refs:[['a'.repeat(32),0]],op:'ge',value:'10'}}},
+      {action:'define',source:'hr_plus.monthly',column:'hours',label:'',unit:'',note:'',stamp:0},
+      {action:'define',source:'hr_plus.monthly',column:'hours',label:'月工时',unit:'',note:'',stamp:0,sql:'invalid'},
       {action:'query'}, {action:'move',employee:'x'}, {action:'list',sql:'select 1'}, {action:'list',path:'x'},
       {action:'groupAdd',name:' '}, {action:'groupRename',id:'x',name:'x'},
       {action:'move',group:'',items:[]}, {action:'move',group:'',items:[['bad',1]]},

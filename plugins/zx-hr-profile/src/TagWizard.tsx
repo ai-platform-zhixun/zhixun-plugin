@@ -1,3 +1,5 @@
+import {bound,draftPrompt,fieldPaths,ruleSources,sourceKey} from './field-dictionary'
+import type {Binding} from './tag-model'
 import { References, Manual } from './TagRules'
 import { useEffect, useRef, useState } from 'react'
 import { outputTypes, outputKey, outputLabel, pinName, linked, multiSubject, fields, initial, kinds, methods, ruleSummary, subjects, type Config, type Field,
@@ -17,10 +19,29 @@ const availableKinds=(c:Config)=>entries(kinds).filter(([k])=>
 function setMethod(c:Config,kind:Kind,subject=c.subject):Config {
   return {...initial(kind),name:c.name,description:c.description,subject}
 }
-function Definition({c,change,groups,group,choose}:Form & {
-  groups:Group[];group:string;choose:(id:string)=>void
+function BindingPicker({bindings,c,change}:Form & {bindings:Binding[]}){
+  const [query,search]=useState('')
+  const ids=c.bindings??[]
+  const taken=c.fields.map(key=>fieldPaths[key])
+  const visible=bindings.filter(b=>[b.label,sourceKey(b),b.note].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  return <div className="binding-picker">
+    <h3>已确认字段</h3>
+    {bindings.length>5&&<input type="search" aria-label="搜索已确认字段" placeholder="搜索字段或业务名称" value={query} onChange={e=>search(e.target.value)}/>}
+    {!bindings.length?<p>请在数据源管理中为字段添加语义。</p>:!visible.length&&<p>没有匹配字段</p>}
+    {visible.map(b=><label key={b.id} title={b.note}>
+      <input type="checkbox" aria-label={b.label} checked={ids.includes(b.id)}
+        disabled={!ids.includes(b.id)&&(!b.valid||ids.length>=20||taken.includes(sourceKey(b)))}
+        onChange={()=>change({bindings:toggle(ids,b.id)})}/>
+      <span>{b.label}{b.unit?'（'+b.unit+'）':''}{!b.valid&&' · 待复核'}<code>{sourceKey(b)}</code></span>
+    </label>)}
+    {ids.filter(id=>!bindings.some(b=>b.id===id)).map(id=><button key={id} onClick={()=>change({bindings:toggle(ids,id)})}>移除失效引用</button>)}
+  </div>
+}
+function Definition({bindings,c,change,groups,group,choose}:Form & {
+  bindings:Binding[];groups:Group[];group:string;choose:(id:string)=>void
 }) {
   const output=outputKey(c.kind)
+  const refs=c.kind==='ai'?bound(c,bindings):ruleSources(c,bindings)
   const legacy=output==='insight'
   const range={education:'命中、未命中或资料不足',ratio:'计算值或资料不足',field:'所选字段的原值或资料不足',
     ai:'结构化结论、依据与来源',insight:'按模板输出文本'}
@@ -50,6 +71,10 @@ function Definition({c,change,groups,group,choose}:Form & {
           .map(([k,title])=><option key={k} value={k}>{title}{k==='ai'?'（AI 提示词）':''}</option>)}
       </select></label>
     </div>
+    {(refs.length>0||c.kind==='ai')&&<div className="bound-summary">
+      <b>引用字段</b>{refs.map((b,i)=><span key={i}>{b?.valid?b.label+' · '+sourceKey(b):'字段待复核'}</span>)}
+      {c.kind==='ai'&&<span>下一步可增减字段与已发布标签，起草提示词。</span>}
+    </div>}
     <h3>口径与取值</h3>
     <label>业务口径<textarea rows={3} value={c.description} placeholder="说明业务含义、统计范围和判断条件" maxLength={200}
       onChange={e=>change({description:e.target.value})}/></label>
@@ -57,8 +82,18 @@ function Definition({c,change,groups,group,choose}:Form & {
   </div>
 }
 
-function Configure(props:Form & {tags:Tag[]; id?:string; invoke:Action}) {
-  const {c,change}=props
+function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invoke:Action}) {
+  const {c,change,bindings}=props
+  const [draft,preview]=useState('')
+  const ai=c.kind==='ai'
+  const refs=ai?bound(c,bindings):ruleSources(c,bindings)
+  const label=(f:Field)=>!ai&&refs.find(b=>b&&sourceKey(b)===fieldPaths[f])?.label||fields[f]
+  const days=refs.find(b=>b&&sourceKey(b)==='hr_plus.monthly.workdays')?.label??'工作日'
+  const invalid=refs.some(b=>!b?.valid)
+  const paths=refs.flatMap(b=>b?[sourceKey(b)]:[])
+  const needsMonth=ai&&/变化|趋势|逐月|环比|同比/.test(c.name+c.description)&&
+    (c.fields.includes('hours')||paths.some(p=>p.startsWith('hr_plus.monthly.')))&&!paths.includes('hr_plus.monthly.month')
+  const stale=ai&&c.text.startsWith('# 分析目标')&&c.text.includes('# 已选资料')&&c.text!==draftPrompt(c,bindings,props.tags)
   const ratio=c.option as number[]
   const levelsSelected=c.option as string[]
   const custom=c.kind==='ai'||c.kind==='insight'
@@ -80,25 +115,31 @@ function Configure(props:Form & {tags:Tag[]; id?:string; invoke:Action}) {
   return <div className="tg-columns" data-prompt={custom}>
     <div className="tg-block tg-sources">
       {manual?<><h3>认定范围</h3><p>{subjects[c.subject]} · 已选择 {(c.option as string[]).length} 项</p></>:!fromTags&&<>
-        <h3>引用字段</h3>
+        {ai&&<BindingPicker {...props}/>}
+        <h3>{ai?'预置字段':'引用字段'}</h3>
         {sourceGroups.map(([name,group])=>{
-          const available=group.filter(f=>custom||(c.kind==='field'?['education','post','tenure'].includes(f):selected.includes(f)))
+          const available=group.filter(f=>!ai||selected.includes(f)||!bindings.some(b=>b.valid&&sourceKey(b)===fieldPaths[f])).filter(f=>custom||(c.kind==='field'?['education','post','tenure'].includes(f):selected.includes(f)))
           if(!available.length) return null
           return <div key={name}><p>{name}</p>{available.map(f=>
-            <label key={f}><input type={c.kind==='field'?'radio':'checkbox'} checked={selected.includes(f)}
-              disabled={!custom&&c.kind!=='field'} name={c.kind==='field'?'mapping':undefined}
-              onChange={()=>selectField(f)}/>{fields[f]}</label>)}</div>
+            <label key={f}><input aria-label={label(f)} type={c.kind==='field'?'radio':'checkbox'} checked={selected.includes(f)}
+              disabled={!custom&&c.kind!=='field'||ai&&refs.some(b=>b&&sourceKey(b)===fieldPaths[f])} name={c.kind==='field'?'mapping':undefined}
+              onChange={()=>selectField(f)}/><span>{label(f)}{!custom&&<code className="source-path">{fieldPaths[f]}</code>}</span></label>)}
+            {c.kind==='ratio'&&<label><input type="checkbox" disabled checked/><span>{days}<code className="source-path">hr_plus.monthly.workdays</code></span></label>}</div>
         })}
       </>}
       {(fromTags||c.kind==='ai')&&<References {...props} section="sources"/>}
     </div>
     <div className="tg-block tg-config">
       <div className="rule-heading"><h3>{panelTitle}</h3>
+        {ai&&<button className="tg-secondary" disabled={invalid||!(inputs.length+refs.length+pins.length)}
+          onClick={()=>preview(draftPrompt(c,bindings,props.tags))}>根据引用起草</button>}
         {techniques.length>1&&<label>规则方式<select value={c.kind} onChange={e=>change(setMethod(c,e.target.value as Kind))}>
           {techniques.map(([k,v])=><option value={k} key={k}>{v}</option>)}
         </select></label>}
       </div>
-      {(custom||inputs.length+pins.length>0)&&<div className="tg-chips"><b>已引用</b>{!inputs.length&&!pins.length&&<span>未选择字段或标签</span>}{inputs.map(f=><span key={f}>{fields[f]}</span>)}
+      {(custom||inputs.length+pins.length>0)&&<div className="tg-chips"><b>已引用</b>{!inputs.length&&!pins.length&&!refs.length&&<span>未选择字段或标签</span>}{inputs.map(f=><span key={f}>{label(f)}</span>)}
+        {c.kind==='ratio'&&<span>{days}</span>}
+        {ai&&refs.map((b,i)=><span key={i} title={b?.note}>{b?.valid?b.label:'字段待复核'}</span>)}
         {pins.map(pin=><span key={pin[0]}>{pinName(pin,props.tags)}</span>)}</div>}
       {fromTags&&<References {...props} section="config"/>}
       {manual&&<Manual {...props}/>}
@@ -127,7 +168,16 @@ function Configure(props:Form & {tags:Tag[]; id?:string; invoke:Action}) {
       </>}
       {c.kind==='field'&&<p>使用在册员工的{fields[c.option as Field]}作为标签值。缺失时返回资料不足。</p>}
       {custom&&<>
-        <textarea aria-label={c.kind==='ai'?'提示词':'模板内容'} maxLength={1200} rows={10} value={c.text} onChange={e=>change({text:e.target.value})}/>
+        {needsMonth&&<p className="reference-note">分析跨月变化还需要统计月份，请引用月度工时表的 month 字段。</p>}
+        {stale&&<p className="reference-note">提示词与当前草案有差异，请核对口径与引用。手动编辑的内容已保留。</p>}
+        {draft&&<Dialog title="提示词草案" close={()=>preview('')}>
+          <p>根据业务口径与引用在本机整理。采用后会替换编辑框中的内容。</p>
+          <pre className="prompt-preview">{draft}</pre>
+          {draft.length>1200&&<p role="alert">超过 1200 字，请精简字段或业务口径后再起草。</p>}
+          <div className="lib-buttons"><button className="tg-secondary" onClick={()=>preview('')}>取消</button>
+            <button className="tg-primary" disabled={draft.length>1200} onClick={()=>{change({text:draft});preview('')}}>采用草案</button></div>
+        </Dialog>}
+        <textarea placeholder={ai?'从左侧勾选字段，点击「根据引用起草」，或在这里直接编写提示词。':undefined} aria-label={c.kind==='ai'?'提示词':'模板内容'} maxLength={1200} rows={10} value={c.text} onChange={e=>change({text:e.target.value})}/>
         {c.kind==='ai'?<div className="rule-model">
           <label>运行模型<select disabled><option>未连接模型</option></select></label>
           <span>当前文件版未接入模型，可保存草稿。</span>
@@ -138,8 +188,8 @@ function Configure(props:Form & {tags:Tag[]; id?:string; invoke:Action}) {
   </div>
 }
 
-export function TagWizard({tags,edit,busy,units,groups,invoke,error,clear,close}:{
-  tags:Tag[];edit:Edit; busy:boolean;units:string[];groups:Group[];invoke:Action;error:string;clear:()=>void;close:()=>void
+export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,clear,close}:{
+  bindings:Binding[];tags:Tag[];edit:Edit; busy:boolean;units:string[];groups:Group[];invoke:Action;error:string;clear:()=>void;close:()=>void
 }) {
   const [row,store]=useState(edit.row)
   const [c,set]=useState(edit.config)
@@ -175,7 +225,11 @@ export function TagWizard({tags,edit,busy,units,groups,invoke,error,clear,close}
       const last=savedForms.current.get((v.subject??c.subject)+'/'+(v.kind??c.kind))
       if(last)v={...last,name:c.name,description:c.description}
     }
-    reset();set(prev=>({...prev,...v}))
+    reset();set(prev=>{
+      const next={...prev,...v}
+      if(next.kind!=='ai')delete next.bindings
+      return next
+    })
   }
   function previous(i:number) {clear();hint('');go(i)}
   async function save() {
@@ -201,6 +255,7 @@ export function TagWizard({tags,edit,busy,units,groups,invoke,error,clear,close}
     hint('');clear()
     if(step<2) {
       const {refs,value}=linked(c)
+      if(step===0&&c.kind==='ai'&&bound(c,bindings).some(b=>!b?.valid)){go(1);return}
       if(step===0&&c.name.trim()&&refs.some(([key,v])=>!tags.some(t=>t.id===key&&t.enabled&&t.version===v))){
         go(1);return
       }
@@ -249,8 +304,8 @@ export function TagWizard({tags,edit,busy,units,groups,invoke,error,clear,close}
       aria-current={i===step?'step':undefined} className={i<step?'done':''}>
         <span>{i<step?'✓':i+1}</span><div><b>{title}</b><em>{caption}</em></div></button>)}</div>
     <div className="tg-scroll" data-step={step} ref={body}>
-      {step===0&&<Definition c={c} change={change} groups={groups} group={group} choose={choose}/>}
-      {step===1&&<Configure tags={tags} id={row?.id} invoke={invoke} c={c} change={change}/>}
+      {step===0&&<Definition bindings={bindings} c={c} change={change} groups={groups} group={group} choose={choose}/>}
+      {step===1&&<Configure bindings={bindings} tags={tags} id={row?.id} invoke={invoke} c={c} change={change}/>}
       {step===2&&<>
         <div className="tg-block">
           <div className="ae-tools"><h3>① 选择验证{noun}</h3>
