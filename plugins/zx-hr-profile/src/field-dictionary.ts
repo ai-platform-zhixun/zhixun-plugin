@@ -1,4 +1,4 @@
-import { fields, linked, pinName, subjects, type Binding, type Config, type Field, type Kind, type Tag } from './tag-model'
+import { sourceOption, fields, linked, pinName, subjects, type Binding, type Config, type Field, type Kind, type Tag } from './tag-model'
 
 export const sourceKey=(b:Binding)=>b.source+'.'+b.column
 export const bound=(c:Config,bindings:Binding[])=> (c.bindings??[]).map(id=>bindings.find(b=>b.id===id))
@@ -23,6 +23,10 @@ export const fieldPaths:Record<Field,string>={
   hours:'core.work_month.hours',outputs:'core.acceptance.state'
 }
 export function ruleSources(c:Config,bindings:Binding[]){
+  if(c.kind==='source'){
+    const r=sourceOption(c)
+    return bindings.filter(b=>[r.path,r.other].includes(sourceKey(b)))
+  }
   const keys=c.kind==='ratio'?[fieldPaths.hours,'core.work_month.workdays']:
     c.kind==='field'?[fieldPaths[c.option as Field]]:
     c.kind==='reviews'||c.kind==='education'?[fieldPaths[c.kind]]:[]

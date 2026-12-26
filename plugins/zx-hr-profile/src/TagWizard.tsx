@@ -1,3 +1,5 @@
+import { DirectoryPicker, FieldRuleEditor } from './FieldRuleEditor'
+import { sourceOption } from './tag-model'
 import {bound,draftPrompt,fieldPaths,ruleSources,sourceKey} from './field-dictionary'
 import type {Binding} from './tag-model'
 import { References, Manual } from './TagRules'
@@ -53,7 +55,7 @@ function Definition({bindings,c,change,groups,group,choose}:Form & {
   const output=outputKey(c.kind)
   const refs=c.kind==='ai'?bound(c,bindings):ruleSources(c,bindings)
   const legacy=output==='insight'
-  const range={education:'命中、未命中或资料不足',ratio:'计算值或资料不足',field:'所选字段的原值或资料不足',
+  const range={source:'下一步选择保留取值，或设置命中条件',education:'命中、未命中或资料不足',ratio:'计算值或资料不足',field:'所选字段的原值或资料不足',
     ai:'结构化结论、依据与来源',insight:'按模板输出文本'}
   return <div className="tg-block mgr-definition">
     <h3>基本信息</h3>
@@ -77,11 +79,13 @@ function Definition({bindings,c,change,groups,group,choose}:Form & {
         const kind=e.target.value as Kind
         change(setMethod(c,kind==='education'&&c.subject!=='person'?'condition':kind))
       }}>
-        {entries(outputTypes).filter(([k])=>legacy?k==='insight':k!=='insight'&&(c.subject==='person'||['education','ratio'].includes(k)))
+        {entries(outputTypes).filter(([k])=>legacy?k==='insight':k!=='insight'&&(c.subject==='person'||['source','education','ratio'].includes(k)))
           .map(([k,title])=><option key={k} value={k}>{title}{k==='ai'?'（AI 提示词）':''}</option>)}
       </select></label>
     </div>
-    {(refs.length>0||c.kind==='ai')&&<div className="bound-summary">
+    {c.kind==='source' ? <DirectoryPicker {...{bindings,c,change}}/> :
+      !legacy && <button type="button" className="tg-link" onClick={()=>change(setMethod(c,'source'))}>从完整字段目录制作</button>}
+    {c.kind!=='source'&&(refs.length>0||c.kind==='ai')&&<div className="bound-summary">
       <b>引用字段</b>{refs.map((b,i)=><span key={i}>{b?.valid?b.label+' · '+sourceKey(b):'字段待复核'}</span>)}
       {c.kind==='ai'&&<span>下一步可增减字段与已发布标签，起草提示词。</span>}
     </div>}
@@ -95,6 +99,7 @@ function Definition({bindings,c,change,groups,group,choose}:Form & {
 function Configure(props:Form & {bindings:Binding[];tags:Tag[]; id?:string; invoke:Action}) {
   const {c,change,bindings}=props
   const [draft,preview]=useState('')
+  if(c.kind==='source')return <FieldRuleEditor {...props}/>
   const ai=c.kind==='ai'
   const refs=ai?bound(c,bindings):ruleSources(c,bindings)
   const label=(f:Field)=>!ai&&refs.find(b=>b&&sourceKey(b)===fieldPaths[f])?.label||fields[f]
@@ -220,10 +225,11 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
   const savedForms=useRef(new Map<string,Config>())
   const body=useRef<HTMLDivElement>(null)
   const limit=linked(c).refs.map(([key])=>tags.find(t=>t.id===key)?.scope).find(Boolean)
+  const coverage=!(limit||scope)||rows.some(r=>r.unit===(limit||scope))
   const checked=rows.length>0&&approved.length===rows.length
   const version=(row?.version||0)+1
   const dirty=group!==(row?.group??edit.group)||JSON.stringify(row?.draft??row?.live??edit.config)!==JSON.stringify(c)
-  const steps=[['标签定义','名称、口径与取值'],['提示词调优','字段、规则与模型'],['验证','小范围测试与复核'],['运行','正式运行范围']]
+  const steps=[['标签定义','名称、口径与取值'],[c.kind==='ai'?'提示词调优':'规则配置',c.kind==='ai'?'字段、规则与模型':'取值、条件与范围'],['验证','小范围测试与复核'],['运行','正式运行范围']]
   const ref={id:row?.id||'',stamp:row?.stamp||0}
   useEffect(()=>{body.current?.scrollTo(0,0)},[step])
   function reset() {show([]);pass([]);clear();hint('')}
@@ -245,6 +251,7 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
   async function save() {
     const config={...c,name:c.name.trim()}
     if(!config.name) {hint('请填写标签名称');return}
+    if(config.kind==='source'&&!sourceOption(config).path){hint('请选择用于计算的业务字段');return}
     if(config.kind==='education'&&!(config.option as string[]).length) {hint('请至少选中一种学历');return}
     if(config.kind==='ratio') {
       const hours=(config.option as number[])[1]
@@ -252,10 +259,11 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
     }
     if(row?.group===group&&JSON.stringify(row?.draft)===JSON.stringify(config)) return row
     const work=await invoke('save',{...ref,config,group})
-    if(work) {store(work.current);set(config);reset();return work.current}
+    if(work) {store(work.current);set(work.current.draft??config);reset();return work.current}
   }
   async function load(term:string, preset=false) {
-    const reply=await invoke('pick',{subject:c.subject,query:term,...limit?{scope:limit}:{}})
+    const selectedUnit=limit||scope
+    const reply=await invoke('pick',{subject:c.subject,query:term,...selectedUnit?{scope:selectedUnit}:{}})
     if(!reply) return false
     pick(reply.options)
     if(preset||targets.some(t=>limit&&t.unit!==limit)) select(reply.options.slice(0,3))
@@ -270,6 +278,7 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
         go(1);return
       }
       if(step===1) {
+        if(c.kind==='source'&&sourceOption(c).cmp&&!sourceOption(c).value.trim()){hint('请填写比较值');return}
         if(c.kind==='combine'&&refs.length<2){hint('请选择至少两个不同的判定标签');return}
         if(['condition','formula'].includes(c.kind)&&(!refs.length||!value.trim())){hint('请选择引用标签并填写比较值或操作数');return}
         if(c.kind==='manual'&&(!(c.option as string[]).length||!c.text.trim())){hint('请选择认定对象并填写依据');return}
@@ -344,9 +353,12 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
             <div className="tg-empty">尚未运行验证</div>}</div>
       </>}
       {step===3&&<div className="tg-block tg-publish">
+        {!coverage&&<div role="alert" className="tg-error">验证样本没有覆盖所选单位。
+          <button type="button" className="tg-link" onClick={async()=>{reset();if(await load('',true))go(2)}}>重新选择验证样本</button>
+        </div>}
         <h3>发布配置</h3>
         <dl>{[['标签名称',c.name],['所属分组',groups.find(g=>g.id===group)?.name||'未分组'],['版本','v'+version],['适用对象',subjects[c.subject]],['输出形式',outputLabel(c)],['生成方式',kinds[c.kind]],
-          ['生效规则',ruleSummary(c,tags)],['业务口径',c.description||'未填写'],['验证结果',approved.length+' 项全部复核通过'],['运行方式','发布后立即运行，后续手动刷新']].map(([k,v])=>
+          ['生效规则',ruleSummary(c,tags,bindings)],['业务口径',c.description||'未填写'],['验证结果',approved.length+' 项全部复核通过'],['运行方式','发布后立即运行，后续手动刷新']].map(([k,v])=>
           <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <label>运行范围<select disabled={!!limit} value={limit||scope} onChange={e=>range(e.target.value)}>
           <option value="">{c.subject==='group'?'集团整体':'集团全部'+noun}</option>
@@ -357,7 +369,7 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
       {(error||message)?<span role="alert">{error||message}</span>:busy?<span role="status">正在处理…</span>:null}
       <button className="tg-secondary" onClick={async()=>{if(await save())close()}}>保存草稿</button>
       <button className="tg-secondary" disabled={!step} onClick={()=>previous(step-1)}>上一步</button>
-      <button className="tg-primary" disabled={(step>=2&&!checked)||(step===1&&c.kind==='ai')} onClick={()=>void next()}>
+      <button className="tg-primary" disabled={(step===3&&!coverage)||(step>=2&&!checked)||(step===1&&c.kind==='ai')} onClick={()=>void next()}>
         {['保存并继续','保存并继续','继续配置发布','发布并运行'][step]}</button>
     </div>
     {comparison!==undefined&&compared&&row?.live&&<Dialog title="查看版本" close={()=>compare(undefined)}>

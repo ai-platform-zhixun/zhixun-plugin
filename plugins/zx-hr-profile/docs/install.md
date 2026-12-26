@@ -41,7 +41,7 @@ npm.cmd test
 npm.cmd run pack:release
 ```
 
-`release/zx-hr-profile-1.0.4.tgz` 是装入兼容智询宿主的插件归档。构建自包含 Windows 包时，准备[兼容的双库文件和本机运行环境](local-data.md)，在已固定本版本归档摘要的配套智询桌面 RC2 仓库根目录执行以下命令。
+`release/zx-hr-profile-1.0.5.tgz` 是装入兼容智询宿主的插件归档。构建自包含 Windows 包时，准备[兼容的双库文件和本机运行环境](local-data.md)，在已固定本版本归档摘要的配套智询桌面 RC2 仓库根目录执行以下命令。
 
 ```powershell
 pnpm.cmd run package:desktop:win:x64:pilot --hr-local-data

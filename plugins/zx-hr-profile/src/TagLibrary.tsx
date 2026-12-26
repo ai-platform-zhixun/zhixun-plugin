@@ -1,7 +1,7 @@
 import {bound,ruleSources,sourceKey} from './field-dictionary'
 import { TagAtlas, audience, groupBuckets, otherGroups } from './TagAtlas'
 import { useEffect, useRef, useState } from 'react'
-import { taxonomy, outputLabel, linked, pinName, configOf, subjects, categories, methods, fields, ruleSummary, tagStatus, initial, type Tag, type Group, type Field,
+import { taxonomy, outputLabel, linked, pinName, configOf, subjects, categoryOf, methods, fields, ruleSummary, tagStatus, initial, type Tag, type Group, type Field,
   type Workspace, type Config, type Version } from './tag-model'
 import { Dialog, type Action } from './TagViews'
 import type { Edit } from './TagWizard'
@@ -105,8 +105,8 @@ function Inspector({bindings,tags,row,group,close,edit,copy,move,invoke,busy,err
       <div className="lib-caption"><h3>{c.name}</h3><select aria-label="查看版本" value={v} onChange={e=>pick(Number(e.target.value))}>
         {variants.map(item=><option key={item.version} value={item.version}>v{item.version} · {item.version>row.version?'草稿':item.version===row.version?tagStatus(row):'历史版本'}</option>)}
       </select></div>
-      <dl>{[['标签分组',group],['适用对象',subjects[c.subject]],['标签类型',categories[c.kind]],['输出形式',outputLabel(c)],['生成方式',methods[c.kind]],
-        ['业务口径',c.description||'未填写'],['规则内容',ruleSummary(c,tags)||'未填写'],
+      <dl>{[['标签分组',group],['适用对象',subjects[c.subject]],['标签类型',categoryOf(c)],['输出形式',outputLabel(c)],['生成方式',methods[c.kind]],
+        ['业务口径',c.description||'未填写'],['规则内容',ruleSummary(c,tags,bindings)||'未填写'],
         ['运行范围',draft?'发布时指定':current.scope||'全部范围'],['标签更新',row.updated]].map(([k,x])=>
         <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
       {linked(c).refs.length>0&&<><h3>引用标签</h3>{linked(c).refs.map(pin=><p key={pin[0]}>{pinName(pin,tags)}</p>)}</>}
@@ -115,7 +115,7 @@ function Inspector({bindings,tags,row,group,close,edit,copy,move,invoke,busy,err
         <dl>{references(c).map(f=><div key={f}><dt>{fields[f]}</dt><dd>{sources[f]}</dd></div>)}
           {semantics.map((b,i)=><div key={i}>
             <dt>{b?.label??'字段待复核'}</dt>
-            <dd>{b?.valid?<>{c.kind==='ai'&&<div>{sourceKey(b)}</div>}{b.note}</>:'请在数据源管理中复核'}</dd>
+            <dd>{b?.valid?<>{(c.kind==='ai'||c.kind==='source')&&<div>{sourceKey(b)}</div>}{b.note}</>:'请在数据源管理中复核'}</dd>
           </div>)}
         </dl></>}
       {error&&<div role="alert" className="tg-error">{error}</div>}
@@ -163,9 +163,9 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
   const result=shown.filter(t=>{
     const c=configOf(t)
     return (group===all||group===t.group||(group===otherGroups&&tail.has(t.group)))&&
-      (!category||categories[c.kind]===category)&&
+      (!category||categoryOf(c)===category)&&
       (!status||tagStatus(t)===status)&&(!mode||methods[c.kind]===mode)&&
-      [c.name,c.description,t.live?.name,groupName(t.group),categories[c.kind]].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+      [c.name,c.description,t.live?.name,groupName(t.group),categoryOf(c)].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   })
   if(order!=='default')result.sort((a,b)=>order==='name'?configOf(a).name.localeCompare(configOf(b).name,'zh-CN'):
     (order==='recent'?-1:1)*a.updated.localeCompare(b.updated))
@@ -193,9 +193,10 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
   function start(row?:Tag,c?:Config) {
     cancel();check([])
     if(!row){
-      const config=initial(scope==='org'?'ratio':category==='智能洞察'?'ai':
-        category==='基础属性'?'field':category==='计算指标'?'ratio':'education')
+      const config=initial(!category||category==='基础属性'?'source':scope==='org'?'ratio':category==='智能洞察'?'ai':
+        category==='计算指标'?'ratio':'education')
       if(scope==='person')config.subject='person'
+      if(scope==='org')config.subject='department'
       if(scope==='org'&&category==='特征判定')Object.assign(config,initial('condition'),{subject:'department'})
       templates(false);filters()
       if(group===otherGroups)choose(all)

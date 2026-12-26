@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { request, useSnapshots } from './Scope'
 import { Datasets } from './Datasets'
 import type { EngineData } from './engine'
+import {selectSource} from './FieldRuleEditor'
 import {preset,sourceKey} from './field-dictionary'
 import { initial, type Result, type Task, type Workspace, type Binding } from './tag-model'
 import { Icon, Library } from './TagLibrary'
@@ -103,11 +104,12 @@ export function AnalysisEngine({ back }: { back: () => void }) {
     void invoke('source')
     return ()=>{active.current?.abort();active.current=null}
   },[])
-  function useSource(field:Binding,ai:boolean) {
+  function useSource(field:Binding,ai:boolean|'source') {
     const rule=preset(sourceKey(field))
     if(!ai&&!rule)return
-    const config=initial(ai?'ai':rule!.kind)
-    if(ai){config.fields=[];config.bindings=[field.id];config.text=''}
+    const config=initial(ai==='source'?'source':ai?'ai':rule!.kind)
+    if(ai==='source')config.option=selectSource(field,'person')
+    else if(ai){config.fields=[];config.bindings=[field.id];config.text=''}
     else if(rule?.field)config.option=rule.field
     resetDirectory(k=>k+1);go(0);fail('');tell('');edit({config,group:''})
   }

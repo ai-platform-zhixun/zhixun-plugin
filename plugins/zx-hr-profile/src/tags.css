@@ -179,3 +179,36 @@
   .zx-hr .tg .tg-table table[aria-label=标签清单] :is(td,th):first-child { padding: 9px; max-width: 124px; position: sticky; left: 0; background: var(--surface) }
   .zx-hr .tg td .tg-evidence,.zx-hr .tg td .tg-value { max-width: 145px }
 }
+
+.zx-hr .fr-directory { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.zx-hr .fr-heading,.zx-hr .fr-pages { display:flex; align-items:center; gap:12px; flex-wrap:wrap; color:var(--secondary); font-size:14px }
+.zx-hr .fr-heading h3 { color:var(--ink) }
+.zx-hr .tg .fr-heading label { margin-left:auto; display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap }
+.zx-hr .tg .fr-heading input { width:16px; height:16px; padding:0; accent-color:var(--brand) }
+.zx-hr .fr-search { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:12px }
+.zx-hr .tg .fr-search :is(input,select) { min-width:0; width:100% }
+.zx-hr .fr-list { max-height:245px; overflow:auto; border:1px solid var(--grid); border-radius:9px; overscroll-behavior:contain }
+.zx-hr .fr-list p { padding:16px }
+.zx-hr .tg .fr-list > button {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(95px,15%) minmax(100px,21%); text-align:left;
+  width:100%; border-radius:0; padding:8px 14px; min-height:60px; align-items:center; gap:10px;
+  font-size:14px; color:var(--secondary); background:var(--surface); border-bottom:1px solid var(--grid);
+  white-space:normal; overflow-wrap:anywhere; line-height:1.55;
+}
+.zx-hr .tg .fr-list > button:disabled { opacity:1; color:var(--secondary); background:var(--raised); cursor:default }
+.zx-hr .tg .fr-list > button b { color:var(--ink); font-size:14px }
+.zx-hr .tg .fr-list > button .fr-origin { display:block; font-size:14px }
+.zx-hr .tg .fr-list > button > span:last-child { text-align:right }
+.zx-hr .tg .fr-list > button:enabled > span:last-child { color:var(--action); font-weight:600 }
+.zx-hr .tg .fr-list > button:is([aria-pressed=true],:enabled:hover) { background:var(--hint) }
+.zx-hr .tg .fr-list > button[aria-pressed=true] { box-shadow:inset 3px 0 var(--brand) }
+.zx-hr .fr-choice { color:var(--action); padding:8px 12px; border-radius:6px; background:var(--hint); overflow-wrap:anywhere }
+.zx-hr .fr-pages span:first-child { margin-right:auto }
+.zx-hr .tg .fr-pages button { border:1px solid var(--grid); padding:4px 10px; border-radius:5px }
+.zx-hr .fr-fact { display:grid; gap:4px; color:var(--secondary); overflow-wrap:anywhere; font-size:14px; min-width:0 }
+.zx-hr .fr-fact strong { color:var(--ink); font-size:15px }
+.zx-hr .fr-fact code { color:var(--action); white-space:normal }
+@container hr (max-width: 680px) {
+  .zx-hr .tg .fr-list > button { grid-template-columns:minmax(0,1fr) 95px; padding:8px; gap:4px }
+  .zx-hr .tg .fr-list > button > span:first-child { grid-column:1/-1 }
+}

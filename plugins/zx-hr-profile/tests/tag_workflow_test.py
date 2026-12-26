@@ -8,7 +8,7 @@ import duckdb
 
 root = Path('runtime')
 context = {'__name__': 'tests'}
-for module in ['profile_metrics','portrait_source','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','read_profile']:
+for module in ['profile_metrics','portrait_source','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','field_rules','read_profile']:
     exec((root / (module + '.py')).read_text(encoding='utf8'), context)
 source = Path('data/engine/hr-data.duckdb').resolve()
 sys.argv = ['test', str(source)]
@@ -114,7 +114,11 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     old_revision=context['tag_workflow'](db,'0'*32,dict(action='publish',**ref(second),scope='',approved=keys))
     assert old_revision.get('error')
     assert call('publish',**ref(second),scope='nonexistent',approved=keys).get('error')
-    v2=call('publish',**ref(second),scope=state['units'][0],approved=keys)
+    outside=next(u for u in state['units'] if u not in second['checked']['units'])
+    assert '覆盖' in call('publish',**ref(second),scope=outside,approved=keys)['error']
+    scoped_keys=[r['key'] for r in call('pick',subject='person',query='',scope=state['units'][0])['options'][:3]]
+    second=call('validate',**ref(second),keys=scoped_keys)['current']
+    v2=call('publish',**ref(second),scope=state['units'][0],approved=scoped_keys)
     assert v2['current']['version']==2 and v2['current']['history'][0]['config']==draft
     assert 0<v2['task']['count']<1532
     off=call('toggle',**ref(v2['current']))['current']
@@ -164,7 +168,11 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         return response['current']
 
     def release(item, scope=''):
-        checked=validate(item)
+        if scope:
+            chosen=call('pick',subject=item['draft']['subject'],query='',scope=scope)['options'][:3]
+            checked=call('validate',**ref(item),keys=[o['key'] for o in chosen])
+        else:
+            checked=validate(item)
         assert 'current' in checked, checked.get('error')
         result=call('publish', **ref(checked['current']), scope=scope,
                     approved=[r['key'] for r in checked['sample']])

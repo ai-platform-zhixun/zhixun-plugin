@@ -9,7 +9,7 @@ TAG_FIELDS = {
     "hours": "月度工时", "outputs": "成果采用", "tenure": "现单位任职年限",
     "unit":"登记单位简称","department":"行政部门名称","orgPath":"人员组织路径"
 }
-TAG_KINDS = ("education", "reviews", "ratio", "field", "insight", "ai", "formula", "condition", "combine", "manual")
+TAG_KINDS = ("source", "education", "reviews", "ratio", "field", "insight", "ai", "formula", "condition", "combine", "manual")
 TAG_SUBJECTS = ("person", "department", "unit", "group")
 
 
@@ -27,7 +27,19 @@ COMPARISONS = {"ge":"≥", "gt":">", "le":"≤", "lt":"<", "eq":"=", "ne":"≠"}
 OPERATIONS = {"add":"+", "sub":"−", "mul":"×", "div":"÷"}
 
 
+def is_boolean(c):
+    return c["kind"] in BOOLEAN_TAGS or (c["kind"]=="source" and bool(c["option"]["cmp"]))
+
+
+def is_numeric(c):
+    if c['kind']=='source':
+        return not is_boolean(c) and c['option']['op']!='raw'
+    return c['kind'] in ('formula','ratio') or (c['kind']=='field' and c['option']=='tenure')
+
+
 def tag_links(c):
+    if c['kind']=='source':
+        return []
     option=c["option"]
     return option["refs"] if isinstance(option,dict) else []
 
@@ -86,9 +98,9 @@ def tag_dependencies(config, root, tags, ready=True):
                 visit(up)
                 visiting.remove(key)
                 resolved[key]=source
-            numeric=up["kind"] in ("ratio","formula") or (up["kind"]=="field" and up["option"]=="tenure")
+            numeric=is_numeric(up)
             if c["kind"]=="combine":
-                require_tag(up["kind"] in BOOLEAN_TAGS,"组合规则只接受命中或未命中的标签")
+                require_tag(is_boolean(up),"组合规则只接受命中或未命中的标签")
             if c["kind"]=="formula":
                 require_tag(numeric,"公式只接受数值标签")
             if c["kind"]=="condition":
@@ -98,7 +110,7 @@ def tag_dependencies(config, root, tags, ready=True):
                 if opt["value"].strip():
                     if numeric:
                         tag_number(opt["value"])
-                    elif up["kind"] in BOOLEAN_TAGS:
+                    elif is_boolean(up):
                         require_tag(opt["value"] in ("命中","未命中"),"请选择命中或未命中")
     visit(config)
     require_tag(len(scopes)<=1,"所选标签的发布单位没有交集")
@@ -167,11 +179,14 @@ def tag_config(c):
         require_tag(isinstance(c[key],str) and len(c[key]) <= size and "\x00" not in c[key])
     require_tag(c["name"].strip() == c["name"] and c["name"], "请输入标签名称")
     kind, subject, choice = c["kind"], c["subject"], c["option"]
-    require_tag(kind in TAG_KINDS and subject in TAG_SUBJECTS and (kind in ("ratio","formula","condition","combine","manual") or subject == "person"))
+    require_tag(kind in TAG_KINDS and subject in TAG_SUBJECTS and (kind in ("source","ratio","formula","condition","combine","manual") or subject == "person"))
     fields = c["fields"]
     require_tag(isinstance(fields,list) and all(isinstance(f,str) and f in TAG_FIELDS for f in fields))
     require_tag(len(set(fields)) == len(fields))
-    if kind in ("condition","combine","formula") or (kind=="ai" and choice!=""):
+    if kind=="source":
+        require_tag(not fields and not c["text"])
+        check_source_option(choice,subject)
+    elif kind in ("condition","combine","formula") or (kind=="ai" and choice!=""):
         tag_link_config(c)
     elif kind=="manual":
         require_tag(isinstance(choice,list) and len(choice)<=80 and
@@ -182,7 +197,7 @@ def tag_config(c):
     elif kind == "reviews":
         require_tag(type(choice) is int and 1 <= choice <= 3)
     elif kind == "ratio":
-        require_tag(isinstance(choice,list) and len(choice)==2 and type(choice[0]) is int and 1<=choice[0]<=11
+        require_tag(isinstance(choice,list) and (len(choice)==2 or (len(choice)==3 and choice[2]=="exact")) and type(choice[0]) is int and 1<=choice[0]<=11
                     and type(choice[1]) in (float,int) and 1<=choice[1]<=24)
     elif kind == "field":
         require_tag(choice in ("education","post","tenure","unit","department","orgPath"))
@@ -193,6 +208,12 @@ def tag_config(c):
 def tag_check_ready(config):
     require_tag(config["kind"] != "ai", "当前文件版未接入模型，提示词可保存为草稿。")
     kind,opt=config["kind"],config["option"]
+    if kind=="source":
+        check_source_option(opt,config['subject'])
+        if opt['cmp']:
+            require_tag(opt['value'].strip(),'请填写判断条件')
+            if opt['op']!='raw':
+                tag_number(opt['value'])
     if kind=="manual":
         require_tag(opt and config["text"].strip(),"请选择认定对象并填写认定依据")
     if kind=="combine":
@@ -235,6 +256,8 @@ def tag_time():
 
 def tag_calculate(db, config, groups):
     tag_check_ready(config)
+    if config['kind']=='source':
+        return source_calculate(db,config,groups)
     kind, option = config["kind"], config["option"]
     fields = set(config["fields"]) if kind=="insight" else {option if kind=="field" else kind}
     reviews, monthly, outputs = defaultdict(dict), {}, {}
@@ -246,7 +269,7 @@ def tag_calculate(db, config, groups):
             reviews[emp][year] = rating if records==1 else None
     if kind=="ratio" or "hours" in fields:
         month=option[0] if kind=="ratio" else 11
-        monthly={emp:(float(hours),float(days)) for emp,hours,days in db.execute("""
+        monthly={emp:((Decimal(str(hours)),Decimal(str(days))) if kind=="ratio" and len(option)==3 else (float(hours),float(days))) for emp,hours,days in db.execute("""
             SELECT person_id,sum(hours),sum(workdays) FROM core.work_month
             WHERE closed AND month_on=? AND hours>=0 AND workdays>0 GROUP BY person_id HAVING count(*)=1
         """,[date(2026,month,1)]).fetchall()}
@@ -276,7 +299,8 @@ def tag_calculate(db, config, groups):
             hours=sum(v[0] for v in valid)
             days=sum(v[1] for v in valid)
             if days:
-                value=f"{hours*100/(days*option[1]):.1f}%"
+                rate=hours*100/(days*(Decimal(str(option[1])) if len(option)==3 else option[1]))
+                value=f"{rate:.1f}%"
             evidence=[f"2026 年 {month} 月 · 有效 {len(valid)} / {len(members)} 人",
                       f"{hours:g} 小时 ÷（{days:g} 工作日 × {option[1]} 小时）× 100%"]
         elif kind=="reviews":
@@ -304,6 +328,9 @@ def tag_calculate(db, config, groups):
         row=dict(**info,value=value or "资料不足",missing=not value,evidence=evidence)
         if value and (kind=="ratio" or (kind=="field" and option=="tenure")):
             row["numeric"]=value.removesuffix("%").removesuffix(" 年")
+        if value and kind=="ratio" and len(option)==3:
+            row["numeric"]=format(rate.normalize(),"f")
+            evidence.append("判定用原值 "+row["numeric"]+"%")
         result.append(row)
     return result
 
@@ -318,7 +345,7 @@ def tag_execute(db, state, row, revision, action, tags):
     results=tag_evaluate(db,config,row["id"],tags,chosen,scope)
     task=dict(id=uuid.uuid4().hex, name=config["name"], version=row["version"], time=tag_time(),
               revision=revision, scope=scope, count=len(results), missing=sum(r["missing"] for r in results),
-              hits=sum(r["value"]=="命中" for r in results) if config["kind"] in BOOLEAN_TAGS else None,
+              hits=sum(r["value"]=="命中" for r in results) if is_boolean(config) else None,
               action=action)
     publish_features(db,state,row,task,results)
     return task
@@ -422,7 +449,7 @@ def define_field(db,state,b):
     state.execute("INSERT INTO feature.semantic_field VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         semantic_record(source,field,label,b["unit"].strip(),b["note"].strip(),b["stamp"]+1,
                         dictionary(db)[0][source]["grain"]))
-    return dict(bindings=field_bindings(db,state))
+    return dict(bindings=describe_fields(db,field_bindings(db,state)))
 
 
 def profile_summary(state):
@@ -459,7 +486,7 @@ def tag_process(db, state, revision, b):
             item["checked"]=None
         tasks=[json.loads(r[0]) for r in state.execute("SELECT payload FROM tasks ORDER BY rowid DESC LIMIT 100").fetchall()]
         return dict(tags=tags,tasks=tasks,units=units,groups=group_list(state),
-                    bindings=field_bindings(db,state),profile=profile_summary(state))
+                    bindings=describe_fields(db,field_bindings(db,state)),profile=profile_summary(state))
     row=next((t for t in tags if t["id"]==b["id"]),None)
     new=action=="save" and not b["id"] and b["stamp"]==0
     require_tag(new or (row and b["stamp"]==row["stamp"]), "标签已被修改，请刷新列表后重新打开")
@@ -467,6 +494,11 @@ def tag_process(db, state, revision, b):
     if action=="save":
         config=b["config"]
         tag_config(config)
+        # Earlier published versions use their displayed precision for comparisons.
+        if config['kind']=='ratio' and len(config['option'])==2:
+            config=dict(config,option=[*config['option'],'exact'])
+        if config['kind']=='source':
+            validate_source_option(db,config['option'])
         if "bindings" in config:
             ids=config["bindings"]
             valid={m["id"] for m in field_bindings(db,state) if m["valid"] and not m["source"].startswith("ingest.")}
@@ -493,11 +525,12 @@ def tag_process(db, state, revision, b):
         keys=b["keys"]
         require_tag(1<=len(keys)<=20 and len(set(keys))==len(keys) and all(k in subjects for k in keys),"请重新选择验证对象")
         answer["sample"]=tag_evaluate(db,row["draft"],row["id"],tags,{k:subjects[k] for k in keys})
-        row["checked"]=dict(keys=keys,revision=revision)
+        row["checked"]=dict(keys=keys,revision=revision,units=[subjects[k][0]["unit"] for k in keys])
     elif action=="publish":
         checked=row["checked"]
         require_tag(row["draft"] and checked and checked["revision"]==revision and checked["keys"]==b["approved"],
                     "请按当前数据和配置完成验证与复核")
+        require_tag(not b["scope"] or b["scope"] in checked.get("units",[]),"验证样本没有覆盖发布单位，请重新验证")
         if row["live"]:
             row["history"].append(dict(version=row["version"],config=row["live"],scope=row["scope"]))
         row.update(live=row["draft"],draft=None,version=row["version"]+1,scope=b["scope"],checked=None,enabled=True)

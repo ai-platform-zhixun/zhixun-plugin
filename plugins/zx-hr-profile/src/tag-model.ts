@@ -1,10 +1,19 @@
+export const sourceOps = {
+  raw:'字段原值', number:'原始数值', years:'截至基准日满年数', percent:'占月度实际工时比例',
+  sum:'合计', avg:'平均值', min:'最小值', max:'最大值', distinct:'按人员和字段值去重计数',
+}
+export type SourceOp = keyof typeof sourceOps
+export type SourceRule = {path:string; op:SourceOp; other:string; period:string; cmp:string; value:string}
+export const sourceOption = (c:Config) => c.option as SourceRule
 export const kinds = {
+  source:'按字段制作',
   education:'学历判定', reviews:'考核优秀次数', ratio:'工时饱和度', field:'字段映射', insight:'本地洞察模板', ai:'AI 提示词',
   formula:'引用数值运算',condition:'引用标签判定',combine:'标签组合',manual:'人工认定',
 }
 export const subjects = { person:'员工', department:'部门', unit:'单位', group:'集团' }
 export const fields = { education:'登记学历分组', post:'岗位', reviews:'三年考核', hours:'月度工时', outputs:'成果采用', tenure:'现单位任职年限',unit:'登记单位简称',department:'行政部门名称',orgPath:'人员组织路径' }
 export const methods = {
+  source:'业务字段',
   education:'条件规则', reviews:'条件规则', ratio:'公式计算', field:'字段映射', insight:'本地模板', ai:'提示词',
   formula:'数值运算',condition:'标签比较',combine:'逻辑组合',manual:'人工认定',
 }
@@ -19,22 +28,25 @@ export const taxonomy=[
 export const template='本地摘要模板'
 const [attr,calc,decide,ai]=taxonomy.map(t=>t.title)
 export const categories:Record<Kind,string>={
-  field:attr,ratio:calc,formula:calc,condition:decide,education:decide,reviews:decide,combine:decide,manual:decide,ai,insight:template,
+  source:attr,field:attr,ratio:calc,formula:calc,condition:decide,education:decide,reviews:decide,combine:decide,manual:decide,ai,insight:template,
 }
+export const categoryOf=(c:Config)=>c.kind!=='source'?categories[c.kind]:
+  booleanTag(c)?decide:numeric(c)?calc:attr
 export const outputTypes={
+  source:'从数据源选字段',
   education:'命中判定',ratio:'数值计算',field:'字段值',ai:'结构化分析',insight:'文本摘要',
 }
 export function outputKey(kind:Kind):keyof typeof outputTypes {
-  if(kind==='field'||kind==='insight'||kind==='ai')return kind
+  if(kind==='source'||kind==='field'||kind==='insight'||kind==='ai')return kind
   return kind==='formula'||kind==='ratio'?'ratio':'education'
 }
-export const outputLabel=(c:Config)=>outputTypes[outputKey(c.kind)]
+export const outputLabel=(c:Config)=>c.kind==='source' ? (booleanTag(c)?'命中判定':numeric(c)?'数值计算':'字段值') : outputTypes[outputKey(c.kind)]
 export const comparisons:Record<string,string>={ge:'≥',gt:'>',le:'≤',lt:'<',eq:'等于',ne:'不等于'}
 export const operators:Record<string,string>={add:'加',sub:'减',mul:'乘',div:'除以'}
-export const linked=(c:Config):LinkRule=>typeof c.option==='object'&&!Array.isArray(c.option)?c.option:{refs:[],op:'',value:''}
-export const numeric=(c:Config)=>c.kind==='ratio'||c.kind==='formula'||(c.kind==='field'&&c.option==='tenure')
-export const booleanTag=(c:Config)=>['condition','combine','manual','education','reviews'].includes(c.kind)
-export const multiSubject=(kind:Kind)=>['ratio','condition','formula','combine','manual'].includes(kind)
+export const linked=(c:Config):LinkRule=>typeof c.option==='object'&&!Array.isArray(c.option)&&'refs' in c.option?c.option:{refs:[],op:'',value:''}
+export const numeric=(c:Config)=>c.kind==='source'? !sourceOption(c).cmp && sourceOption(c).op!=='raw':c.kind==='ratio'||c.kind==='formula'||(c.kind==='field'&&c.option==='tenure')
+export const booleanTag=(c:Config)=>c.kind==='source'?!!sourceOption(c).cmp:['condition','combine','manual','education','reviews'].includes(c.kind)
+export const multiSubject=(kind:Kind)=>['source','ratio','condition','formula','combine','manual'].includes(kind)
 export function pinName([key,v]:Pin,tags:Tag[]){
   const row=tags.find(t=>t.id===key)
   const name=row?.version===v?row.live?.name:row?.history.find(h=>h.version===v)?.config.name
@@ -57,12 +69,13 @@ export type Kind = keyof typeof kinds
 export type Subject = keyof typeof subjects
 export type Field = keyof typeof fields
 export interface Binding {
+  rule?: { count:number; ops:SourceOp[]; periods:string[]; reason:string }
   id:string;source:string;tableName:string;column:string;kind:string;label:string;unit:string;note:string;stamp:number;valid:boolean
 }
 export interface Config {
   bindings?:string[]
   name:string; description:string; kind:Kind; subject:Subject
-  option:string | number | string[] | number[] | LinkRule; fields:Field[]; text:string
+  option:string | number | string[] | number[] | [number,number,"exact"] | LinkRule | SourceRule; fields:Field[]; text:string
 }
 export type Version = {version:number; config:Config; scope:string}
 export interface Tag {
@@ -80,7 +93,7 @@ export interface Group { id:string; name:string }
 export interface Workspace {bindings:Binding[];tags:Tag[]; tasks:Task[]; units:string[]; groups:Group[]}
 
 export function initial(kind:Kind):Config {
-  const option = {education:['硕士','博士'],reviews:2,ratio:[11,7],field:'education',insight:'',ai:{refs:[],op:'',value:''},
+  const option = {source:{path:'',op:'raw',other:'',period:'',cmp:'',value:''} as SourceRule,education:['硕士','博士'],reviews:2,ratio:[11,7],field:'education',insight:'',ai:{refs:[],op:'',value:''},
     formula:{refs:[],op:'mul',value:''},condition:{refs:[],op:'ge',value:''},combine:{refs:[],op:'all',value:''},manual:[]}[kind]
   const text = kind === 'insight' ? '岗位：{{岗位}}\n考核表现：{{三年考核}}\n成果：{{成果采用}}' :
     ''
@@ -89,7 +102,12 @@ export function initial(kind:Kind):Config {
 export const configOf = (row:Tag) => row.draft ?? row.live!
 export const tagStatus = (row:Tag) => row.live ? row.enabled ? '已发布' : '已停用' : '草稿'
 
-export function ruleSummary(c:Config,tags:Tag[]=[]) {
+export function ruleSummary(c:Config,tags:Tag[]=[],bindings:Binding[]=[]) {
+  if(c.kind==='source'){
+    const r=sourceOption(c)
+    const field=bindings.find(b=>b.source+'.'+b.column===r.path)
+    return [field?.label||r.path,r.period,sourceOps[r.op],r.cmp&&comparisons[r.cmp],r.value].filter(Boolean).join(' · ')
+  }
   const {refs,op,value}=linked(c)
   const names=refs.map(pin=>pinName(pin,tags))
   if(c.kind==='manual')return '认定对象 '+(c.option as string[]).length+' 项 · '+c.text
@@ -140,6 +158,13 @@ export function validTagRequest(b:Record<string,unknown>) {
       const x=c.option as LinkRule
       if(!x||typeof x!=='object'||Object.keys(x).length!==3||typeof x.op!=='string'||typeof x.value!=='string'||
         !Array.isArray(x.refs)||x.refs.length>10||!x.refs.every(pin=>Array.isArray(pin)&&pin.length===2&&id(pin[0])&&Number.isSafeInteger(pin[1])&&pin[1]>0))return false
+    }
+    if(c.kind==='source'){
+      const r=sourceOption(c)
+      if(!r||typeof r!=='object'||Object.keys(r).length!==6||
+        ![r.path,r.op,r.other,r.period,r.cmp,r.value].every(x=>typeof x==='string'&&x.length<=128)||
+        !Object.hasOwn(sourceOps,r.op)||!(/^(core|mart)\.[a-z_]+\.[a-z_]+$/.test(r.path))||
+        (r.cmp!==''&&!Object.hasOwn(comparisons,r.cmp)))return false
     }
     if(c.kind==='manual'&&(!Array.isArray(c.option)||c.option.length>80||!c.option.every(k=>typeof k==='string'&&/^[+-][0-9a-f]{24}$/.test(k))))return false
     const withRefs=Object.hasOwn(c,'bindings')

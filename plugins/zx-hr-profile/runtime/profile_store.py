@@ -116,7 +116,7 @@ def publish_features(db,state,row,task,results):
     identifier=row['id']+':'+str(row['version'])
     release,basis=db.execute('SELECT id,basis FROM ingest.release').fetchone()
     encoded=json.dumps(config,ensure_ascii=False,sort_keys=True)
-    metric=kind in ('formula','ratio') or (kind=='field' and config['option']=='tenure')
+    metric=is_numeric(config)
     if task['action']=='publish':
         state.execute("INSERT INTO feature.definition VALUES (?,?,?,?,?,?,?,?,?)",
             [identifier,row['id'],str(row['version']),'METRIC' if metric else 'TAG',config['name'],
@@ -124,6 +124,8 @@ def publish_features(db,state,row,task,results):
         fields=config['fields'] if kind=='insight' else [config['option'] if kind=='field'
                 else 'hours' if kind=='ratio' else kind]
         paths={p for f in fields for p in FEATURE_PATHS.get(f,[])}
+        if kind=='source':
+            paths.update(field_paths(config['option']))
         if config['subject'] in ('unit','department'):
             paths.add('mart.org_membership.'+('unit_id' if config['subject']=='unit' else 'dept_id'))
         for path in sorted(paths):
@@ -150,8 +152,8 @@ def publish_features(db,state,row,task,results):
               IF(? AND NOT missing,result='命中',NULL),
               IF(missing,'UNKNOWN','KNOWN'),NULL,NULL,current_timestamp,task
             FROM (SELECT *, (evidence->>'missing')::BOOLEAN AS missing FROM tag_results WHERE task=?)""",
-            [release,identifier,task['scope'] or 'ALL',basis,basis,metric,metric,kind in BOOLEAN_TAGS,
-             kind in BOOLEAN_TAGS,task['id']])
+            [release,identifier,task['scope'] or 'ALL',basis,basis,metric,metric,is_boolean(config),
+             is_boolean(config),task['id']])
         state.execute("""INSERT INTO feature.support SELECT id,id,'app.tag_results',id,'EVIDENCE',run_ref
             FROM feature.observation WHERE run_ref=?""",[task['id']])
     task['sourceReleaseId']=release
@@ -207,7 +209,7 @@ def published_portrait(db,body,result,release,basis):
             tables+" JOIN app.tag_results r ON r.task=o.run_ref AND o.id=r.task||':'||r.position"+current+
             " AND d.target_type=? AND o.subject_id=? ORDER BY d.title,d.id",params+[kind,row[0]]).fetchall()
         if kind!='person':
-            rules=[k for k,c in active.items() if c['subject']=='person' and c['kind'] in BOOLEAN_TAGS]
+            rules=[k for k,c in active.items() if c['subject']=='person' and is_boolean(c)]
             if rules:
                 records=state.execute("SELECT d.definition_key,d.title,d.revision,o.subject_id,o.value_bool "+
                     tables+current+" AND d.target_type='person' ORDER BY d.title,d.id",params[:-1]+[rules]).fetchall()

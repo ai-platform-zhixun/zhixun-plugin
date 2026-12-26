@@ -4,7 +4,7 @@ import type {EngineData} from './engine'
 import {preset, sourceKey} from './field-dictionary'
 import type {Binding} from './tag-model'
 
-export type SourceProps={bindings:Binding[];invoke:Action;busy:boolean;error:string;clear:()=>void;create:(b:Binding,ai:boolean)=>void}
+export type SourceProps={bindings:Binding[];invoke:Action;busy:boolean;error:string;clear:()=>void;create:(b:Binding,ai:boolean|'source')=>void}
 type Row={source:string;column:string;kind:string;populated:number;record?:Binding}
 
 function Definition({row,close,invoke,error,busy,clear,saved}:SourceProps & {row:Row;close:()=>void;saved:()=>void}){
@@ -137,8 +137,10 @@ export function SourceFields(props:SourceProps & {data:EngineData;query:string;r
         <div className="source-pair"><b>{use.label}</b><code>{sourceKey(use)}</code></div>
         <p>{use.note}</p>
         {current?.populated[use.column]===0&&<p role="alert">本批该字段全部为空，不能据此判断业务状态。</p>}
+        {use.rule?.ops.length?<button className="tg-primary" onClick={()=>create(use,'source')}>按字段制作标签</button>:
+          <p>{use.rule?.reason}</p>}
         {local&&<button className="tg-secondary" onClick={()=>create(use,false)}>使用本地规则 · {local.name}</button>}
-        <button className="tg-primary" onClick={()=>create(use,true)}>使用 AI 提示词</button>
+        <button className="tg-secondary" onClick={()=>create(use,true)}>使用 AI 提示词</button>
         <p>AI 提取支持配置字段和保存提示词草稿，当前未连接模型。</p>
       </div>
     </Dialog>}

@@ -1,5 +1,5 @@
 import { Fragment, useId, useState, type CSSProperties } from 'react'
-import { taxonomy, categories, configOf, tagStatus, type Group, type Tag } from './tag-model'
+import { taxonomy, categoryOf, configOf, tagStatus, type Group, type Tag } from './tag-model'
 
 const dimensions=['业务分组','标签类型','适用对象','发布状态'] as const
 const colors=['#4167df','#0b9987','#cc771c','#8158d6','#cf5594','#58768c']
@@ -67,7 +67,7 @@ export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,temp
   const options=(labels:string[])=>labels.map(name=>({id:name,name}))
   const columns=[
     column(buckets,tags.map(t=>keys.has(t.group)?t.group:otherGroups),colors),
-    column(options(taxonomy.map(t=>t.title)),tags.map(t=>categories[configOf(t).kind]),colors),
+    column(options(taxonomy.map(t=>t.title)),tags.map(t=>categoryOf(configOf(t))),colors),
     column([{id:'person',name:'员工标签'},{id:'org',name:'组织标签'}],tags.map(audience),['#387bdc','#1ead99']),
     column(options(['已发布','草稿','已停用']),tags.map(tagStatus),['#10a183','#587be0','#8c99aa']),
   ]
