@@ -195,7 +195,7 @@ export function Coverage({ x, select }: { x: Data; select?: (i: number) => void 
       )}
       <footer>
         <span>资格登记 {format(x.qualified)} 人</span>
-        <span>360 测评 {format(x.reviews)} 人</span>
+        <span>360 测评 {x.reviews == null ? '未登记' : format(x.reviews) + ' 人'}</span>
       </footer>
     </div>
   )

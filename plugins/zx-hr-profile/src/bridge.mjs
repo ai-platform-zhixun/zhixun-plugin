@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { isAbsolute, join, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 
-async function localSource(env, engine) {
+async function localSource(env) {
   const primary = env.DSH_PRIMARY_RUNTIME
   const packaged = primary && isAbsolute(primary)
     ? resolve(primary, '..', '..', 'zhixun-hr-profile', 'data')
@@ -20,14 +20,14 @@ async function localSource(env, engine) {
   const executable = (!fallback && env.ZHIXUN_HR_PYTHON) ||
     (bundled && join(packaged, 'python', 'python.exe')) || env.ZHIXUN_HR_PYTHON
   if (!isAbsolute(dir) || (executable && !isAbsolute(executable))) throw Error('local configuration')
-  return { file: engine ? join(dir, 'engine', 'hr-data.duckdb') : join(dir, 'hr-profile.duckdb'), executable: executable || 'python.exe' }
+  return { file: join(dir, 'engine', 'hr-data.duckdb'), executable: executable || 'python.exe' }
 }
 
 // Only the local host chooses the interpreter and data directory.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
   signal.throwIfAborted()
-  const { file, executable } = await localSource(process.env, request.op === 'analysis' || request.op === 'tag')
+  const { file, executable } = await localSource(process.env)
   const input = Buffer.from(JSON.stringify(request)).toString('base64')
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PYTHON/i.test(key)))
   const output = await new Promise((resolve, reject) => {
@@ -43,7 +43,7 @@ export async function query(request, signal) {
   const value = JSON.parse(output)
   if (
     !['simulation', 'local'].includes(value.edition) ||
-    value.version !== 'P1-20261219.1' ||
+    value.version !== 'V1.3-20261219' || value.model !== '1.3' ||
     value.date !== '2026-12-19' ||
     !/^[0-9a-f]{32}$/.test(value.revision) ||
     JSON.stringify(value.path) !== JSON.stringify(request.path ?? []) ||

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { crossDimensionInsight } from '../src/cross-dimension-insight.ts'
 
-const snapshot = { date: '2026-12-19', version: 'P1-20261219.1', edition: 'simulation', tags: [] }
+const snapshot = { date: '2026-12-19', version: 'V1.3-20261219', edition: 'simulation', tags: [] }
 const dimensions = report => [...new Set(report.groups.flatMap(g => g.findings.flatMap(f => f.dimensions)))].sort()
 const prose = report => report.groups.flatMap(g => g.findings.map(f => f.text)).join(' ')
 const group = {

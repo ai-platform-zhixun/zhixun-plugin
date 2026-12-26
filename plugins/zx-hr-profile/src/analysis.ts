@@ -12,7 +12,7 @@ export type Peer = Snapshot['units'][number] & {
   trips: number
   leave: number
   qualified: number
-  reviews: number
+  reviews: number | null
   present: number
 }
 export type Data = Snapshot & import("./layered-cache").Extension & {
@@ -293,11 +293,11 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
     ]
   if (id === 'coverage' && !i)
     return [
-      '资格登记 ' + x.qualified + ' 人，共 ' + x.certificates + ' 条，与 360 测评交集 ' + a!.资格与360交集 + ' 人',
+      '资格登记 ' + x.qualified + ' 人，共 ' + x.certificates + ' 条，与 360 测评交集 ' + fmt(a!.资格与360交集 as V, ' 人'),
       d.basis,
     ]
   if (id === 'reviews' && !i)
-    return ['历史 360 测评覆盖 ' + x.reviews + ' 人，占 ' + percent(x.reviews, x.count), d.basis]
+    return x.reviews == null ? ['未登记 360 测评', '专项测评未标明评价来源。'] : ['历史 360 测评覆盖 ' + x.reviews + ' 人，占 ' + percent(x.reviews, x.count), d.basis]
   if (id === 'retirement')
     return [
       '未来三年预计退休 ' + fmt(x.retire, ' 人') + (top ? '，' + top[0] + ' 年最多，' + top[1] + ' 人' : ''),

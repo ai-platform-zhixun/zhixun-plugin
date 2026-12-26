@@ -94,8 +94,8 @@ export function intervalOrder(label: string) {
   if (/未登记|其他|未知/.test(label)) return Infinity
   return Number(label.match(/\d+/)?.[0] ?? Infinity)
 }
-export function coverageMatrix(count: number, cert: number, review: number, both: unknown) {
-  if (typeof both !== 'number' || ![count, cert, review, both].every((n) => Number.isSafeInteger(n) && n >= 0))
+export function coverageMatrix(count: number, cert: number, review: number | null, both: unknown) {
+  if (review == null || typeof both !== 'number' || ![count, cert, review, both].every((n) => Number.isSafeInteger(n) && n >= 0))
     return null
   const values = [both, cert - both, review - both, count - cert - review + both]
   return values.every((n) => n >= 0) ? values : null

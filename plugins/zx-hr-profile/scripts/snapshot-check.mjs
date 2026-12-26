@@ -62,7 +62,7 @@ try {
   assert.ok(sample.data.entries[0].emp !== list.entries[0].emp)
   const scoped = await read({ ...req, segment: 3 })
   assert.ok(
-    scoped.data.total === list.counts[3] &&
+    list.counts[3] === null && list.counts[4] === null && scoped.data.total === 0 &&
       scoped.data.entries.every((r) => r.rotation_due > list.date && r.rotation_due <= '2027-12-31'),
   )
   const org = await check('org', { path: [], tags: [] })

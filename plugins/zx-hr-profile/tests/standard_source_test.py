@@ -7,7 +7,7 @@ import tempfile
 import duckdb
 
 reader = {'__name__':'tests'}
-for module in ('profile_metrics','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','read_profile'):
+for module in ('profile_metrics','portrait_source','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','read_profile'):
     exec(Path('runtime',module+'.py').read_text(encoding='utf-8'),reader)
 source = Path('data/engine/hr-data.duckdb').resolve()
 sys.argv = ['test',str(source)]
@@ -47,7 +47,8 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source),read_only=
     assert not any(r['rows'] for r in work['profile'] if r['name']!='feature.semantic_field')
     assert call('define',source='ingest.source_detail',column='payload',stamp=0,
                 label='错误输入',unit='',note='').get('error')
-    with duckdb.connect('data/hr-profile.duckdb',read_only=True) as old:
+    with duckdb.connect(':memory:') as old:
+        old.execute('CREATE TABLE snapshot_meta (schema_version INTEGER)')
         try:
             reader['verify_profile'](old)
         except reader['TagError']:

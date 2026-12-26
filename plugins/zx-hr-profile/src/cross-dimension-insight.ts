@@ -35,7 +35,7 @@ function departments(x: Data): CrossInsight | undefined {
   const named = readNamedWorkload(x, time, current.work)
   const staffing = x.org?.[1]
   const intersections = staffing?.轮岗与预计退休交集
-  const groupPlanGap = difference(current.plan, group.plan)
+  const groupPlanGap = current.plan == null || group.plan == null ? undefined : difference(current.plan, group.plan)
   const learning = dimensionInsight(x, 3)
 
   let change = '本期记录 ' + format(current.hours) + ' 小时，有效工作日合计 ' + format(current.days) + ' 天。'
@@ -48,7 +48,7 @@ function departments(x: Data): CrossInsight | undefined {
       '，累计工作日由 ' + format(previous.工作日) + ' 天变为 ' + format(current.days) +
       ' 天，日均工时由 ' + priorAvg.toFixed(2) + ' 小时变为 ' + todayAvg.toFixed(2) + ' 小时。'
   }
-  const rotation = '年内已轮岗 ' + current.rotated + ' 人，至次年末计划轮岗 ' + current.planned +
+  const rotation = current.plan == null || group.plan == null ? '年内已轮岗 ' + current.rotated + ' 人，未来轮岗计划未登记。' : '年内已轮岗 ' + current.rotated + ' 人，至次年末计划轮岗 ' + current.planned +
     ' 人，占在册 ' + against(current.plan,group.plan,'集团整体') +
     (numeric(intersections) && intersections > 0 ? '其中 ' + intersections + ' 人同时列入预计退休名单。' : '')
   const active = numeric(x.status?.在岗) ? '，当日在岗 ' + x.status.在岗 + ' 人' : ''
@@ -58,14 +58,14 @@ function departments(x: Data): CrossInsight | undefined {
   const handover = numeric(intersections) && intersections > 0
   const summary = handover
     ? '优先确认轮岗与退休名单重合人员的接手安排，再结合队伍结构、项目实践和近期工时核对岗位覆盖。'
-    : groupPlanGap >= 5
+    : groupPlanGap != null && groupPlanGap >= 5
       ? '计划轮岗比例高于集团整体。优先确认关键岗位备份和交接时间，再核对同期工作安排。'
       : named.length
         ? '部门总量与同层中位数的差异之外，个别员工投入偏高。优先核对任务集中度和备份。'
         : '结合集团内部对照判断队伍所处位置，并用工作日、项目参与和轮岗进度核对下一阶段安排。'
   const staffingRisk = handover
     ? '轮岗和退休名单重合 ' + intersections + ' 人，按人逐一落实接手人、走查资料与截止日期。'
-    : current.planned > 0
+    : current.planned != null && current.planned > 0
       ? '结合 ' + current.planned + ' 人的计划轮岗名单，明确交接人，并用工作组及项目分工核对关键任务覆盖。'
       : '以工作组和项目分工核对关键岗位备份，确认已有人员和后续任务的衔接。'
   const loadRisk = named.length

@@ -81,7 +81,8 @@ async function launchBundledInstaller() {
   }
   const bundle = join(program, 'resources', 'zhixun-hr-profile')
   const manifest = JSON.parse(await readFile(join(bundle, 'manifest.json'), 'utf8'))
-  bundledData = join(bundle, 'data', 'hr-profile.duckdb')
+  bundledData = join(bundle, 'data', 'engine', 'hr-data.duckdb')
+  assert.equal(createHash('sha256').update(await readFile(join(bundle, 'data', 'engine', 'hr-profile.duckdb'))).digest('hex'), manifest.profileSha256)
   bundledDigest = createHash('sha256').update(await readFile(bundledData)).digest('hex')
   assert.equal(bundledDigest, manifest.sha256)
   const python = join(bundle, 'data', 'python', 'python.exe')

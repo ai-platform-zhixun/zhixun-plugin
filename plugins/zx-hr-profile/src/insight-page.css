@@ -858,3 +858,8 @@
     box-shadow: 0 5px 28px #10244538;
   }
 }
+
+[data-hours] .portrait-results { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0; }
+[data-hours] .portrait-results > div { display: flex; align-items: baseline; gap: 8px; max-width: 100%; border-inline-start: 3px solid var(--blue); padding-inline-start: 8px; overflow-wrap: anywhere; }
+[data-hours] .portrait-results dt { opacity: .8; }
+[data-hours] .portrait-results dd { margin: 0; font-weight: 600; }

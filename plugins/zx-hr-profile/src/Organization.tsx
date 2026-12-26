@@ -925,6 +925,20 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text || busy) return
     if (value === draft) edit('')
+    if (x.model === '1.3') {
+      const unavailable = [
+        [/360|分角色反馈/, '360 测评'],
+        [/计划轮岗|轮岗计划|待轮岗/, '轮岗计划'],
+        [/预计退休|退休日期|退休人数/, '预计退休日期'],
+        [/编制|空编|缺编/, '核定编制'],
+        [/签报|研究文稿/, '签报和研究文稿分类'],
+      ] as const
+      const missing = unavailable.find(([pattern]) => pattern.test(text))
+      if (missing) {
+        clear()
+        return feedback(value.trim(), [missing[1] + '未登记，无法按当前数据回答。'])
+      }
+    }
     if (dimensionDemo) return askDimension(value.trim())
     const localReply = chatReply(text, selected, !!directory)
     if (localReply) {
@@ -1902,6 +1916,15 @@ export function Studio({
                           </details>
                         ))}
                   </section>
+                )}
+                {home && !!x.published?.length && (
+                  <dl aria-label="已发布标签" className="portrait-results">
+                    {x.published.map((item, i) => (
+                      <div key={i} title={'版本 ' + item.version}>
+                        <dt>{item.label}</dt><dd>{item.value ?? '未登记'}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}

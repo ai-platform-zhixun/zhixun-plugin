@@ -35,7 +35,7 @@ const plan = { cards: [{ id: 'status', mode: 'table' }] }
 const answer = { title: '在岗人数', analysis: '在岗 8 人。', advice: '请对照当日记录。', sources: ['status'] }
 const query = async () => ({
   edition: 'simulation',
-  version: 'P1-20261219.1',
+  version: 'V1.3-20261219',
   date: '2026-12-19',
   org: [{}, {}, {}, {}],
   count: 10,

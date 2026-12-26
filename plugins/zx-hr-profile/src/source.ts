@@ -17,6 +17,8 @@ export type Point = {
   outs: number
 }
 export type Snapshot = {
+  model?: string
+  published?: { label: string; version: string; value: string | null }[]
   date: string
   version: string
   path: number[]
@@ -35,8 +37,8 @@ export type Snapshot = {
   retire: number | null
   qualified: number
   certificates: number
-  reviews: number
-  reports: number
+  reviews: number | null
+  reports: number | null
   tasks: number
   hours: number | null
   weeks: number
@@ -66,7 +68,7 @@ export function useSnapshot(path: number[], enabled = true) {
         if (!res.ok) throw Error()
         const x: Snapshot = await res.json()
         if (
-          x.version !== 'P1-20261219.1' ||
+          x.version !== 'V1.3-20261219' ||
           x.date !== '2026-12-19' ||
           JSON.stringify(x.path) !== key ||
           !(x.count > 0) ||

@@ -154,3 +154,41 @@ def publish_features(db,state,row,task,results):
             FROM feature.observation WHERE run_ref=?""",[task['id']])
     task['sourceReleaseId']=release
     state.execute('INSERT INTO tasks VALUES (?,?)',[task['id'],json.dumps(task)])
+
+
+def published_portrait(db,body,result,release,basis):
+    """Only return the enabled live version for the selected object and release."""
+    if body.get('tags'):
+        return []
+    path=body.get("path",[])
+    if 'employee' in body:
+        kind='person'
+        row=db.execute("SELECT person_id FROM members WHERE emp=?",[body['employee']]).fetchone()
+    elif not path:
+        kind='group'
+        row=db.execute("SELECT org_id FROM mart.org_directory WHERE kind='GROUP'").fetchone()
+    else:
+        unit=result['units'][path[0]]['label']
+        if len(path)==1:
+            kind='unit'
+            row=db.execute("SELECT DISTINCT unit_id FROM members WHERE unit=?",[unit]).fetchone()
+        else:
+            kind='department'
+            dept=result['depts'][path[1]]['label']
+            row=db.execute("SELECT DISTINCT dept_id FROM members WHERE unit=? AND dept=?",[unit,dept]).fetchone()
+    if not row or not row[0]:
+        return []
+    target=profile_path(Path(sys.argv[1]).resolve())
+    with open_store(target) as state:
+        verify_profile(state)
+        if not state.execute("SELECT 1 FROM information_schema.tables WHERE table_schema='app' AND table_name='tags'").fetchone():
+            return []
+        return select(state,"""SELECT d.title AS label,d.revision AS version,
+            CASE WHEN o.state<>'KNOWN' THEN NULL WHEN o.value_bool THEN '命中'
+              WHEN NOT o.value_bool THEN '未命中' ELSE coalesce(o.value_text,cast(o.value_num AS VARCHAR)) END AS value
+            FROM feature.observation o JOIN feature.definition d ON d.id=o.definition_id
+            JOIN app.tags t ON t.id=d.definition_key AND (t.payload->>'version')=d.revision
+            WHERE (t.payload->>'enabled')='true' AND d.target_type=? AND o.subject_id=?
+              AND o.source_release_id=? AND o.from_on<=? AND ?<o.until_on
+              AND o.scope_key=coalesce(nullif(t.payload->>'scope',''),'ALL')
+            ORDER BY d.title,d.id""",[kind,row[0],release,basis,basis])

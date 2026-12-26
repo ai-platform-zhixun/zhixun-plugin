@@ -38,23 +38,19 @@ def copy_python(destination):
 
 
 def stage(source, output):
-    if source.name != "hr-profile.duckdb" or not source.is_file() or source.is_symlink():
-        raise ValueError("Expected the plugin's regular hr-profile.duckdb file")
+    if source.name != "hr-data.duckdb" or not source.is_file() or source.is_symlink():
+        raise ValueError("Expected the plugin's regular engine/hr-data.duckdb file")
     source_digest = digest(source)
     with tempfile.TemporaryDirectory(prefix=".hr-payload-", dir=output.parent) as temporary:
         payload = Path(temporary) / "payload"
         data = payload / "data"
         data.mkdir(parents=True)
-        copied = data / source.name
-        shutil.copyfile(source, copied)
-        if digest(copied) != source_digest or digest(source) != source_digest:
-            raise RuntimeError("The HR file changed while staging the installer")
         # Only the business release and an empty label template may be bundled.
         engine = data / "engine"
         engine.mkdir()
         import duckdb as local_duckdb
         for name in ("hr-data.duckdb","hr-profile.duckdb"):
-            original = source.parent / "engine" / name
+            original = source.parent / name
             if original.is_symlink() or not original.is_file() or Path(str(original)+".wal").exists():
                 raise ValueError("Missing or unclosed analysis database: "+name)
             candidate = engine / name
@@ -82,20 +78,21 @@ def stage(source, output):
             "import duckdb,json,pathlib,sys;"
             "assert pathlib.Path(duckdb.__file__).is_relative_to(pathlib.Path(sys.prefix));"
             "db=duckdb.connect(sys.argv[1],read_only=True,config={'enable_external_access':False});"
-            "meta=db.execute('SELECT edition,version,CAST(basis AS VARCHAR),revision "
-            "FROM snapshot_meta WHERE schema_version=1').fetchall();"
-            "assert len(meta)==1 and meta[0][0] in ('simulation','local') "
-            "and meta[0][1:3]==('P1-20261219.1','2026-12-19');"
-            "print(json.dumps({'edition':meta[0][0],'revision':meta[0][3],"
+            "meta=db.execute('SELECT model,mapping,CAST(basis AS VARCHAR),id FROM ingest.release').fetchall();"
+            "assert len(meta)==1 and meta[0][:3]==('1.3','P1-org-v13-1','2026-12-19');"
+            "print(json.dumps({'model':meta[0][0],'revision':meta[0][3],"
             "'python':sys.version.split()[0],'duckdb':duckdb.__version__}));db.close()"
         )
         manifest = json.loads(subprocess.check_output(
-            [str(python / "python.exe"), "-IB", "-c", probe, str(copied)],
+            [str(python / "python.exe"), "-IB", "-c", probe, str(engine / "hr-data.duckdb")],
             cwd=temporary, env=environment, text=True, timeout=30,
         ))
         if manifest["duckdb"] != duckdb:
             raise RuntimeError("The packaged DuckDB version does not match the installed distribution")
+        if digest(engine / "hr-data.duckdb") != source_digest:
+            raise ValueError("Business release changed")
         manifest["sha256"] = source_digest
+        manifest["profileSha256"] = digest(engine / "hr-profile.duckdb")
         (payload / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         payload.rename(output)
     return manifest

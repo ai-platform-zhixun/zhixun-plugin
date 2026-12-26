@@ -1,0 +1,184 @@
+"""Session-local projections of V1.3. No persistent views, external sources or raw payloads."""
+
+def prepare_portrait(db):
+    if db.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary AND table_name='portrait_staff'").fetchone()[0]:
+        return
+    db.execute("""
+    CREATE TEMP TABLE members AS
+    WITH education AS (
+      SELECT *,CASE WHEN degree LIKE '%博士%' THEN 4 WHEN degree LIKE '%硕士%' THEN 3
+        WHEN degree LIKE '%学士%' OR education_level='大学' THEN 2
+        WHEN education_level IN ('中专','高中','初中','大专') THEN 1 END AS lvl
+      FROM core.education WHERE finish_on<=DATE '2026-12-19'
+      QUALIFY row_number() OVER(PARTITION BY person_id ORDER BY lvl DESC NULLS LAST,finish_on DESC,id)=1
+    )
+    SELECT m.person_id,m.unit_id,m.dept_id,m.basis,e.staff_no emp,v.display_name AS alias,
+      m.unit_name AS unit,CASE WHEN m.pending THEN NULL
+        ELSE split_part(m.display_path,' / '||m.unit_name||' / ',2) END AS dept,
+      CASE WHEN u.depth>2 THEN parent.display_name ELSE u.display_name END parent_org,
+      v.sex_code sex,v.birth_date,v.work_start,date_sub('year',v.birth_date,m.basis) AS years,
+      e.from_on joined_company,date_sub('year',e.from_on,m.basis) company_years,
+      j.title post,j.family,a.from_on post_start,date_sub('year',a.from_on,m.basis) post_years,
+      af.from_on dept_start,gh.grade,gh.from_on grade_start,
+      CASE ed.lvl WHEN 4 THEN '博士' WHEN 3 THEN '硕士' WHEN 2 THEN '本科'
+        WHEN 1 THEN '其他' END edu,ed.major,ed.school,ed.degree,
+      l.name sector,a.id assignment_id
+    FROM mart.org_membership m JOIN mart.roster r USING(person_id)
+    JOIN core.person_version v ON v.person_id=m.person_id AND v.from_on<=m.basis AND (v.until_on IS NULL OR m.basis<v.until_on)
+    JOIN core.employment e ON e.person_id=m.person_id AND e.employer_id=m.unit_id
+        AND e.from_on<=m.basis AND (e.until_on IS NULL OR m.basis<e.until_on)
+    JOIN mart.org_directory u ON u.org_id=m.unit_id
+    LEFT JOIN mart.org_directory parent ON parent.org_id=u.parent_id
+    LEFT JOIN mart.active_assignment aa ON aa.person_id=m.person_id AND aa.kind='PRIMARY'
+    LEFT JOIN core.assignment a ON a.id=aa.assignment_id
+    LEFT JOIN core.job_version j ON j.job_id=r.job_id AND j.from_on<=m.basis AND (j.until_on IS NULL OR m.basis<j.until_on)
+    LEFT JOIN core.admin_affiliation af ON af.employment_id=e.id AND af.org_id=m.dept_id
+        AND af.from_on<=m.basis AND (af.until_on IS NULL OR m.basis<af.until_on)
+    LEFT JOIN core.grade_history gh ON gh.person_id=m.person_id AND gh.from_on<=m.basis
+        AND (gh.until_on IS NULL OR m.basis<gh.until_on)
+    LEFT JOIN education ed ON ed.person_id=m.person_id
+    LEFT JOIN mart.active_line l ON l.target_id=m.person_id;
+
+    CREATE TEMP TABLE portrait_people AS SELECT m.emp,m.alias,m.unit,m.dept,m.parent_org,
+      m.dept_start,m.family,m.sector,m.major AS major_group,b.emp boss,
+      NULL::VARCHAR AS team,NULL::VARCHAR AS core_skill
+    FROM members m LEFT JOIN core.reporting t ON t.member_id=m.assignment_id
+      AND t.from_on<=m.basis AND (t.until_on IS NULL OR t.until_on>m.basis)
+    LEFT JOIN members b ON t.manager_id=b.assignment_id;
+
+    CREATE TEMP VIEW identity_card AS SELECT emp 工号,alias 姓名,years 周岁,post 主档岗位,grade 职级,
+      edu 最高学历,degree 最高学位,school 最高学历院校,major 专业,work_start 参加工作日期,
+      joined_company 加入公司日期,birth_date 出生日期 FROM members;
+
+    CREATE TEMP TABLE attendance_window AS SELECT m.emp,a.work_on work_day,a.clock_in::TIMESTAMP::TIME day_in,
+      a.clock_out::TIMESTAMP::TIME day_out,a.hours,replace(a.state,'SIM:','') AS activity
+    FROM core.attendance a JOIN members m USING(person_id)
+    WHERE work_on BETWEEN '2026-12-07' AND '2026-12-19';
+    CREATE TEMP VIEW work_week AS SELECT * FROM attendance_window WHERE work_day<='2026-12-13';
+
+    CREATE TEMP TABLE journeys AS SELECT m.emp,t.from_at::DATE b,t.until_at::DATE e,
+      NULL::VARCHAR destination,t.purpose_code purpose,'出差登记' origin
+    FROM core.trip t JOIN members m USING(person_id) WHERE t.until_at::DATE<=m.basis
+      AND t.from_at<=t.until_at AND t.state='RECORDED';
+
+    CREATE TEMP TABLE leave_days_detail AS
+      SELECT m.emp,a.work_on d,replace(a.state,'SIM:','') activity,'出勤登记' origin,
+        1 AS leave_days FROM core.attendance a JOIN members m USING(person_id)
+      WHERE a.state IN ('SIM:年假','SIM:事假','SIM:已批休假') AND a.work_on<=m.basis;
+
+    CREATE TEMP TABLE monthly_work AS
+    WITH trips AS (SELECT emp,date_trunc('month',e) mo,count(*) n FROM journeys GROUP BY ALL),
+    absence AS (SELECT emp,date_trunc('month',d) mo,count(distinct d) AS days,
+      count(distinct d) FILTER(WHERE activity='年假') annual FROM leave_days_detail GROUP BY ALL),
+    courses AS (SELECT person_id,date_trunc('month',learned_on) mo,count(*) n FROM core.training
+      WHERE learned_on<='2026-12-19' GROUP BY ALL)
+    SELECT m.emp,w.month_on AS month,w.workdays,w.hours,w.project_hours,w.study_hours,w.trip_hours,
+      coalesce(t.n,0) trips,coalesce(a.days,0) leave_days,coalesce(a.annual,0) annual,
+      p.projects,c.n courses
+    FROM core.work_month w JOIN members m USING(person_id)
+    LEFT JOIN trips t ON t.emp=m.emp AND t.mo=w.month_on
+    LEFT JOIN absence a ON a.emp=m.emp AND a.mo=w.month_on
+    LEFT JOIN mart.project_by_month p ON p.person_id=w.person_id AND p.month_on=w.month_on
+    LEFT JOIN courses c ON c.person_id=w.person_id AND c.mo=w.month_on
+    WHERE w.month_on<=m.basis;
+
+    CREATE TEMP VIEW qualifications AS SELECT m.emp 工号,c.credential_type 资格类型,
+      c.credential_type 资格名称,c.level_code 资格等级,c.issued_on 颁发日期,
+      NULL::INT 到期年度,NULL::INT 撤销年度 FROM core.credential c JOIN members m USING(person_id)
+      WHERE c.issued_on IS NULL OR c.issued_on<=m.basis;
+    CREATE TEMP VIEW annual_reviews AS SELECT m.emp 工号,r.review_year 考核年度,r.grade 考核等级,
+      r.confirmed_on 考核日期,r.score 绩效分数 FROM core.review r JOIN members m USING(person_id);
+    CREATE TEMP VIEW grade_changes AS SELECT m.emp 工号,g.grade 职级,g.from_on 生效日期,g.until_on 截止日期,
+      g.from_on 职级起始日期,g.id row_no FROM core.grade_history g JOIN members m USING(person_id);
+    CREATE TEMP VIEW schooling AS SELECT m.emp,e.school,e.major,e.education_level education,e.degree,
+      e.start_on start_date,e.finish_on finish FROM core.education e JOIN members m USING(person_id)
+      WHERE e.start_on IS NULL OR e.start_on<=m.basis;
+    CREATE TEMP VIEW assessments AS SELECT m.emp,a.session_key assessment_id,'专项测评' kind,
+      a.assessed_on period_start,NULL::DATE period_end,a.assessed_on assessment_date,
+      NULL::VARCHAR dimension,a.indicator,a.score,a.grade FROM core.assessment a JOIN members m USING(person_id)
+      WHERE a.assessed_on IS NULL OR a.assessed_on<=m.basis;
+    CREATE TEMP VIEW recognitions AS SELECT m.emp 工号,r.kind 记录类型,r.occurred_on 发生日期,
+      CASE WHEN revoked_on<=m.basis THEN 'Y' ELSE 'N' END 撤销标记,NULL::VARCHAR 记录名称,
+      r.level_code 记录等级,r.id row_no FROM core.recognition r JOIN members m USING(person_id);
+    CREATE TEMP VIEW movements AS SELECT m.emp,x.effective_on event_day,x.effective_on effective_day,
+      x.reason,x.kind,x.id event_no,NULL::VARCHAR old_department,NULL::VARCHAR new_department,
+      NULL::VARCHAR old_post,NULL::VARCHAR new_post,NULL::VARCHAR old_grade
+      FROM core.movement x JOIN members m USING(person_id) WHERE x.effective_on<=m.basis;
+    CREATE TEMP VIEW job_history AS
+      SELECT m.emp,'GROUP_INTERNAL' AS scope,CASE a.kind WHEN 'PRIMARY' THEN '主要任职' ELSE '兼任' END AS assignment,
+        a.from_on AS starts,a.until_on-1 AS ends,u.name employer,o.name org,o.name department,j.title post,
+        NULL::VARCHAR grade,NULL::VARCHAR change_type,a.org_id dept_id
+      FROM core.assignment a JOIN core.employment e ON e.id=a.employment_id
+      JOIN members m ON m.person_id=e.person_id
+      LEFT JOIN core.org_version u ON u.org_id=e.employer_id
+      LEFT JOIN core.org_version o ON o.org_id=a.org_id
+      LEFT JOIN core.job_version j ON j.job_id=a.job_id WHERE a.from_on<=m.basis
+      UNION ALL SELECT m.emp,'PRE_ENTRY','入职前',x.from_on,x.until_on-1,x.employer,NULL,NULL,x.title,NULL,NULL,NULL
+      FROM core.experience x JOIN members m USING(person_id) WHERE x.from_on<=m.basis;
+    CREATE TEMP VIEW specialties AS SELECT m.emp,x.specialty focus,x.from_on AS starts,x.until_on-1 AS ends
+      FROM core.experience x JOIN members m USING(person_id) WHERE x.specialty IS NOT NULL;
+    CREATE TEMP VIEW assignments AS SELECT m.emp,t.task_code task_name,r.role_code responsibility_role,
+      r.from_on assigned_date,NULL::DATE actual_end_date,NULL::VARCHAR task_status_source
+      FROM core.task_role r JOIN members m USING(person_id) JOIN core.task t ON t.id=r.task_id
+      WHERE r.from_on<=m.basis;
+    CREATE TEMP VIEW coursework AS SELECT m.emp,t.learned_on on_day,t.course,t.hours,s.name skill,
+      NULL::VARCHAR AS level,NULL::DOUBLE score FROM core.training t JOIN members m USING(person_id)
+      LEFT JOIN core.training_skill ts ON ts.training_id=t.id LEFT JOIN core.skill s ON s.id=ts.skill_id;
+    CREATE TEMP VIEW project_months AS SELECT m.emp,p.project_id,j.project_code AS project,p.month_on AS month,
+      p.month_on start_day,least(last_day(p.month_on),m.basis) end_day,p.role_code AS role,
+      NULL::VARCHAR result,p.hours FROM core.project_effort p JOIN members m USING(person_id)
+      JOIN core.project j ON j.id=p.project_id WHERE p.month_on<=m.basis;
+    CREATE TEMP VIEW work_products AS SELECT m.emp,d.id project_id,d.title,d.delivered_on AS starts,d.delivered_on AS ends,
+      c.role_code AS role,NULL::VARCHAR status,NULL::VARCHAR contribution,
+      NULL::VARCHAR reviewed,NULL::VARCHAR adopted FROM core.deliverable d
+      JOIN core.contributor c ON d.id=c.deliverable_id JOIN members m USING(person_id);
+    CREATE TEMP VIEW applied_skills AS SELECT m.emp,t.learned_on on_day,s.name skill,p.practiced_on practice_day,
+      NULL::VARCHAR title,p.role_code AS role,NULL::VARCHAR observation
+      FROM core.practice_link l JOIN core.practice p ON p.id=l.practice_id JOIN members m USING(person_id)
+      JOIN core.training_skill ts ON ts.id=l.training_skill_id JOIN core.training t ON t.id=ts.training_id
+      JOIN core.skill s ON s.id=p.skill_id WHERE l.confirmed;
+    CREATE TEMP VIEW assessed_skills AS SELECT m.emp,s.family skill_category,s.name skill_name,
+      r.rating skill_level,r.assessed_on assessed_date FROM core.skill_review r JOIN members m USING(person_id)
+      JOIN core.skill s ON s.id=r.skill_id;
+    CREATE TEMP VIEW leave_quota AS SELECT m.emp,year(l.from_on) y,l.quota FROM core.leave_balance l
+      JOIN members m USING(person_id) WHERE l.kind='年假';
+
+    CREATE TEMP TABLE portrait_staff AS
+    WITH week AS (SELECT emp,sum(hours) total_hours,count(day_out) punches,
+        sum(floor(epoch(day_out)/60))::BIGINT minutes_sum FROM work_week WHERE hours BETWEEN 0 AND 24 GROUP BY emp),
+    travel AS (SELECT emp,count(*) trips FROM journeys WHERE b>='2026-01-01' GROUP BY emp),
+    leave_total AS (SELECT emp,count(DISTINCT d) leave_days FROM leave_days_detail WHERE d>='2026-01-01' GROUP BY emp),
+    jobs AS (SELECT emp,count(distinct post) posts FROM job_history WHERE assignment='主要任职' GROUP BY emp),
+    moves AS (SELECT emp,count(*) FILTER(WHERE reason='晋升') promoted,
+      count(*) FILTER(WHERE reason='轮岗') rotated FROM movements GROUP BY emp)
+    SELECT m.*,true AS active,
+      CASE WHEN ends_with(post,'副总监') THEN 1 WHEN ends_with(post,'总监') THEN 0 ELSE 2 END org_rank,
+      CASE WHEN years IS NULL THEN NULL WHEN years<30 THEN '30岁以下' WHEN years<40 THEN '30–39岁'
+        WHEN years<50 THEN '40–49岁' ELSE '50岁及以上' END band,
+      grade grade_group,CASE WHEN activity IN ('事假','年假','已批休假') THEN '休假'
+        WHEN activity IN ('出差','在岗') THEN activity ELSE '未登记' END work_status,
+      NULL::DATE retirement,NULL::DATE rotation_due,NULL::VARCHAR ethnic,NULL::VARCHAR birthplace,
+      NULL::VARCHAR category,NULL::VARCHAR affiliation,NULL::INTEGER reports,NULL::INTEGER papers,
+      CASE WHEN company_years IS NULL THEN NULL WHEN company_years<3 THEN '不足3年'
+        WHEN company_years<5 THEN '3至不足5年' WHEN company_years<10 THEN '5至不足10年'
+        WHEN company_years<15 THEN '10至不足15年' ELSE '15年以上' END tenure_band,
+      date_sub('month',joined_company,basis) tenure_months,
+      coalesce(trips,0) trips,coalesce(leave_days,0) leave_days,minutes_sum,punches,total_hours,
+      (total_hours IS NOT NULL)::INT AS weeks,true has_profile,true is_demo,
+      coalesce(posts,0) posts,coalesce(promoted,0) promoted,coalesce(rotated,0) rotated,
+      list_filter([IF(company_years>=10,'入司满10年',NULL),IF(post_years>=5,'现岗满5年',NULL),
+        IF(posts>1,'有多岗经历',NULL),IF(promoted>0,'有晋升记录',NULL),IF(rotated>0,'有轮岗记录',NULL),
+        IF(emp IN (SELECT 工号 FROM qualifications),'有资格登记',NULL),
+        IF(emp IN (SELECT 工号 FROM recognitions WHERE 记录类型 IN ('党内奖励','奖励','竞赛获奖','各类表彰')
+           AND 撤销标记='N' AND 发生日期<=DATE '2026-12-19'),'有历史奖励表彰记录',NULL),
+        IF(trips>0,'年内有已完成出差',NULL)], x -> x IS NOT NULL) AS tags
+    FROM members m LEFT JOIN week USING(emp) LEFT JOIN travel USING(emp)
+      LEFT JOIN leave_total USING(emp) LEFT JOIN jobs USING(emp) LEFT JOIN moves USING(emp)
+      LEFT JOIN (SELECT emp,activity FROM attendance_window WHERE work_day='2026-12-19') today USING(emp);
+    """)
+    count = db.execute('SELECT count(*) FROM mart.roster').fetchone()[0]
+    if db.execute("""SELECT count(*),count(DISTINCT emp),count(DISTINCT person_id),
+        count(*) FILTER(WHERE dept_id IS NOT NULL AND coalesce(dept,'')='') FROM portrait_staff""").fetchone() != (count,count,count,0):
+        raise ValueError("Invalid active employment or administrative scope")
+    if db.execute("SELECT count(*) FROM portrait_people").fetchone()[0]!=count:
+        raise ValueError("Ambiguous reporting relation")

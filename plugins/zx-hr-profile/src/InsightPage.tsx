@@ -648,6 +648,16 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       </li>
                     ))}
                   </ol>
+                  {!!x.published?.length && (
+                    <dl className="portrait-results" aria-label="已发布标签">
+                      {x.published.map((item, i) => (
+                        <div key={i} title={'版本 ' + item.version}>
+                          <dt>{item.label}</dt>
+                          <dd>{item.value ?? '未登记'}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                   {r.notice && (
                     <p className="ix-notice">
                       <I k="report" s={16} />

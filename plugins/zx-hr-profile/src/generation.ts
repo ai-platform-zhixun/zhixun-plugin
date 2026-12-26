@@ -249,7 +249,7 @@ export async function generate(
   if (
     (t.revision!==undefined && t.revision!==x.revision) ||
     x.edition !== 'simulation' ||
-    x.version !== 'P1-20261219.1' ||
+    x.version !== 'V1.3-20261219' ||
     x.date !== '2026-12-19' ||
     (kind === 'person'
       ? !x.person || x.person.基本信息.工号 !== scope.employee

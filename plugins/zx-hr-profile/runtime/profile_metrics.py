@@ -1,4 +1,4 @@
-"""Statistical rules from the P1 read-only HR adapter, evaluated over the local file."""
+"""Statistical rules for V1.3 administrative membership."""
 from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
@@ -10,8 +10,20 @@ EXCLUDED_MAJORS = {"", "无", "学习", "其他", "未知", "未登记", "不详
 
 
 
-def select(cur,sql,params=()):
+def execute_portrait(cur,sql,params):
+    # Bind one JSON array instead of converting each employee id through the
+    # embedded Python driver on every aggregate. SQL still owns all identifiers.
+    if params and isinstance(params[0],list) and len(params[0])>32:
+        for token in ("?::VARCHAR[]","?::text[]"):
+            if token in sql and "?::" not in sql.partition(token)[0]:
+                sql=sql.replace(token,"?::JSON::VARCHAR[]",1)
+                params=(json.dumps(params[0]),*params[1:])
+                break
     cur.execute(sql,params)
+
+
+def select(cur,sql,params=()):
+    execute_portrait(cur,sql,params)
     names = [column[0] for column in cur.description]
     return [dict(zip(names, row)) for row in cur.fetchall()]
 
@@ -31,7 +43,7 @@ def covered_days(spans):
 
 
 def assessment(cur,ids,full=False,year=None):
-    base=" FROM profile_v1.assessment WHERE emp=ANY(?::VARCHAR[])"
+    base=" FROM assessments WHERE emp=ANY(?::VARCHAR[])"
     params=(ids,)
     if year is not None:
         base+=" AND extract(year from period_start)=?"
@@ -47,7 +59,7 @@ def assessment(cur,ids,full=False,year=None):
     data["按起始年度"]=select(cur,"""SELECT kind "类型",extract(year from period_start)::int "起始年",
         count(distinct emp) "人数",count(distinct assessment_id) "记录数",count(score) "分数条数",
         count(grade) "等级条数",round(avg(score),2) "分项均分" """+base+" GROUP BY 1,2 ORDER BY 1,2",params)
-    data["说明"]="年度按期间起始日。结束日期不齐，不推断结束时间。人数跨年去重。360数值分项等权，文字等级单列。旧154号分类兜底为工作能力，不能认定当前胜任或晋升资格。"
+    data["说明"]="年度按期间起始日。结束日期不齐，不推断结束时间。人数跨年去重。360数值分项等权，文字等级单列。专项测评口径未登记，不能认定当前胜任或晋升资格。"
     if year is not None:
         data["限定起始年"]=year
     if not data["按起始年度"]:
@@ -59,30 +71,21 @@ def assessment(cur,ids,full=False,year=None):
         data["指标"]=select(cur,"""SELECT kind "测评类型",indicator "指标",count(distinct emp) "人数",
             count(score) "分数条数",round(avg(score),2) "均分",grade "文字等级",count(grade) "等级条数" """
             +base+" GROUP BY kind,indicator,grade ORDER BY 1,4 DESC,2,6",params)
-    data["来源"]="T_HR_PERSON_SPECIAL_ASSESSMENT + DETAIL，按专项考核编号"
+    data["来源"]="core.assessment，按登记场次"
     return data
 
 
 def outputs(cur,ids,global_scope=False):
-    data=select(cur,"""SELECT count(distinct doc) filter(where origin='E9') "关联签报份数",
-        count(distinct doc) filter(where origin='MKPAAS') "关联研究文稿份数",
-        count(distinct emp) "关联人数",count(*) "署名关联行数",
-        count(distinct doc) filter(where origin='E9' and document_date>='2026-01-01') "本年关联签报份数",
-        count(distinct doc) filter(where origin='MKPAAS' and document_date>='2026-01-01') "本年关联研究文稿份数",
-        min(document_date) "首份日期",max(document_date) "最近日期"
-        FROM profile_v1.documents WHERE emp=ANY(?::VARCHAR[])""",(ids,))[0]
-    if global_scope:
-        data.update(select(cur,"""SELECT count(distinct doc) filter(where origin='E9') "签报材料总数",
-            count(distinct doc) filter(where origin='MKPAAS') "研究文稿材料总数",
-            count(*) filter(where emp is null) "未关联工号行数",count(*) "材料登记行数"
-            FROM profile_v1.documents""")[0])
-    data["任务"]=select(cur,"""SELECT count(*) "登记条数",count(distinct "工号") "涉及人数",count("角色") "有角色条数",
-        count("分配日期") "有分配日期条数" FROM hr.t19 WHERE "工号"=ANY(?::VARCHAR[])""",(ids,))[0]
+    # The standard model records deliverables without E9/MKPAAS document categories.
+    data=dict.fromkeys(["关联签报份数","关联研究文稿份数","关联人数","本年关联签报份数","本年关联研究文稿份数"])
+    data["任务"]=select(cur,"""SELECT count(*) "登记条数",count(distinct emp) "涉及人数",
+        count(responsibility_role) "有角色条数",count(assigned_date) "有分配日期条数"
+        FROM assignments WHERE emp=ANY(?::VARCHAR[])""",(ids,))[0]
     data["奖惩"]=select(cur,"""SELECT "记录类型",count(*) "登记条数",count(*) filter(where "撤销标记"='Y') "已撤销",
         count(*) filter(where "发生日期" is null) "日期缺失",
         count(*) filter(where "撤销标记"='N' and "发生日期" between '2024-01-01' and '2026-12-19') "近三年未撤销条数"
-        FROM hr.t12 WHERE "工号"=ANY(?::VARCHAR[]) AND ("发生日期" is null or "发生日期"<='2026-12-19') GROUP BY 1 ORDER BY 1""",(ids,))
-    data["说明"]="T_HR_PERSON_DOCUMENT按READY来源E9签报、MKPAAS研究文稿及文档编号去重。全库材料总数包含未关联记录，不能累加个人署名推算。另查任务和奖惩，角色、署名或任务完成状态均不能单独认定个人贡献。"
+        FROM recognitions WHERE "工号"=ANY(?::VARCHAR[]) AND ("发生日期" is null or "发生日期"<='2026-12-19') GROUP BY 1 ORDER BY 1""",(ids,))
+    data["说明"]="成果未按签报和研究文稿分类，材料数未登记。"
     return data
 
 
@@ -90,16 +93,16 @@ def timeline(cur,key):
     jobs=select(cur,"""SELECT scope "范围",assignment "任职类型",starts "开始",ends "登记结束",
       CASE WHEN starts is not null THEN least(ends,DATE '2026-12-19') END "计至",employer "雇主",org "组织",
       department "部门",post "岗位",grade "职级",change_type "变动"
-      FROM profile_v1.history WHERE emp=? ORDER BY starts DESC NULLS LAST,ends DESC,org,post""",(key,))
+      FROM job_history WHERE emp=? ORDER BY starts DESC NULLS LAST,ends DESC,org,post""",(key,))
     movement=select(cur,"""SELECT event_day "业务日",effective_day "生效日",reason "原因",kind "类别",
         old_department "原部门",new_department "新部门",old_post "原岗位",new_post "新岗位",old_grade "原职级"
-        FROM profile_v1.movement WHERE emp=? ORDER BY effective_day DESC,event_day DESC,event_no DESC""",(key,))
-    grades=select(cur,"""SELECT "职级","生效日期","截止日期","职级起始日期" FROM hr.t17
+        FROM movements WHERE emp=? ORDER BY effective_day DESC,event_day DESC,event_no DESC""",(key,))
+    grades=select(cur,"""SELECT "职级","生效日期","截止日期","职级起始日期" FROM grade_changes
         WHERE "工号"=? AND "生效日期"<=date '2026-12-19' ORDER BY "生效日期" DESC,row_no DESC""",(key,))
     summary=select(cur,"""SELECT
         count(distinct dept_id) filter(where scope='GROUP_INTERNAL' and assignment='主要任职') "主任职有编号部门数",
         count(*) filter(where scope='EXTERNAL_SECONDMENT') "外派履历条数",
-        count(*) filter(where starts is null) "缺起始日条数" FROM profile_v1.history WHERE emp=?""",(key,))[0]
+        count(*) filter(where starts is null) "缺起始日条数" FROM job_history WHERE emp=?""",(key,))[0]
     spans = [(v["开始"], v["计至"]) for v in jobs if v["开始"] and v["计至"]
              and v["范围"] == "GROUP_INTERNAL" and v["任职类型"] == "主要任职"]
     summary["内部主任职去重日数"] = covered_days(spans) if spans else None
@@ -198,7 +201,7 @@ def staffing(cur,staff,ids):
             "截至次年末计划轮岗人数":sum(d<=date(2027,12,31) for d in rotation) if rotation else None,
             "计划日早于快照人数":sum(d<ASOF for d in rotation) if rotation else None,
             "无计划日期人数":len(staff)-len(rotation),"无个人快照人数":sum(not s["has_profile"] for s in staff),
-            "轮岗日期有效人数":len(rotation),"当前抽调人数":sum(s["dispatched"] for s in staff),
+            "轮岗日期有效人数":len(rotation),"当前抽调人数":None,
             "未来三年预计退休人数":future,"未来三年预计退休占比%":ratio(future,len(staff)) if future is not None else None,
             "预计退休日期缺失人数":len(staff)-len(retire)}
     result.update(select(cur,"""SELECT count(distinct emp) filter(where kind='EMPENROLL') "本年入职且当前在册人数",
@@ -209,7 +212,7 @@ def staffing(cur,staff,ids):
         count(distinct emp) filter(where reason in ('晋升','干部任职','提拔')
          and regexp_matches(new_post,'总监([（(].*[）)])?$') and old_post is not null
          and NOT regexp_matches(old_post,'总监([（(].*[）)])?$')) "年内提拔中层有证人数"
-        FROM profile_v1.movement WHERE emp=ANY(?::VARCHAR[]) and event_day>='2026-01-01'""",(ids,))[0])
+        FROM movements WHERE emp=ANY(?::VARCHAR[]) and event_day>='2026-01-01'""",(ids,))[0])
     result["说明"]="年内按业务日且已生效、当前在册去重，非历史部门归属。抽调按最近启停记录，预计返回不算结束。计划轮岗按同日计划日期累计含过期，不认定实际逾期。退休按未来满三年。无核定编制与完整晋升条件，不提供空缺、待晋升人数。"
     return result
 
@@ -230,9 +233,9 @@ def workload(staff):
 def credentials(cur,ids):
     data=select(cur,"""SELECT count(*) "资格记录数",count(distinct "工号") "有资格登记人数",
         count("到期年度") "到期年度有值条数",count("撤销年度") "撤销年度有值条数"
-        FROM hr.t11 WHERE "工号"=ANY(?::VARCHAR[])""",(ids,))[0]
+        FROM qualifications WHERE "工号"=ANY(?::VARCHAR[])""",(ids,))[0]
     data["资格类别"]=select(cur,"""SELECT coalesce("资格类型",'未登记') "类型",count(*) "记录数",
-        count(distinct "工号") "人数" FROM hr.t11 WHERE "工号"=ANY(?::VARCHAR[]) GROUP BY 1 ORDER BY 2 DESC,1""",(ids,))
+        count(distinct "工号") "人数" FROM qualifications WHERE "工号"=ANY(?::VARCHAR[]) GROUP BY 1 ORDER BY 2 DESC,1""",(ids,))
     data["边界"]="资格登记不证明有效或实际胜任。岗位要求、培训和成果验收未提供；无记录不等于无能力。"
     return data
 
@@ -240,7 +243,7 @@ def credentials(cur,ids):
 def history_grades(cur,ids,person):
     # 只用明确考核年度，年内多条时不擅自决定最终等级。
     return select(cur,'''SELECT "考核年度" "年度","考核等级" "登记等级",
-      count(*) "条数",count(distinct "工号") "人数" FROM hr.t07
+      count(*) "条数",count(distinct "工号") "人数" FROM annual_reviews
       WHERE "工号"=ANY(?::VARCHAR[]) AND "考核年度" BETWEEN 1900 AND 2026
       AND ("考核日期" IS NULL OR "考核日期"<='2026-12-19') AND "考核等级" IS NOT NULL
       GROUP BY 1,2 ORDER BY 1 DESC,2''',(ids,))
@@ -257,10 +260,10 @@ def work(cur,staff,ids,detail):
     if detail:
         if len(ids)==1:
             result["日班登记"]=select(cur,'''SELECT work_day "日期",day_in "上班",day_out "下班",hours "登记小时"
-              FROM profile_v1.display_days WHERE emp=? AND hours BETWEEN 0 AND 24 ORDER BY work_day''',(ids[0],))
+              FROM work_week WHERE emp=? AND hours BETWEEN 0 AND 24 ORDER BY work_day''',(ids[0],))
         else:
             result["日班登记"]=select(cur,'''SELECT work_day "日期",count(*) "有记录人数",
-              round(avg(hours),2) "登记日均小时" FROM profile_v1.display_days
+              round(avg(hours),2) "登记日均小时" FROM work_week
               WHERE emp=ANY(?::VARCHAR[]) AND hours BETWEEN 0 AND 24 GROUP BY 1 ORDER BY 1''',(ids,))
     return result
 
@@ -271,14 +274,14 @@ def individual(cur,s,d):
     parts={}
     if not d or d==PEOPLE[0]:
         basic=select(cur,'''SELECT "姓名","工号","周岁","主档岗位" "登记岗位","职级","最高学历","最高学位",
-          "最高学历院校","专业","参加工作日期","加入公司日期" FROM hr.people WHERE "工号"=?''',(emp,))[0]
+          "最高学历院校","专业","参加工作日期","加入公司日期" FROM identity_card WHERE "工号"=?''',(emp,))[0]
         if basic.get("专业") in EXCLUDED_MAJORS:
             basic.pop("专业")
         basic.update(司龄整月=months(s["joined_company"]),现岗整月=months(s["post_start"]),
                      现职级整月=months(s["grade_start"]),预计退休日=s["retirement"],计划轮岗日=s["rotation_due"])
         if d:
             basic["教育经历"]=select(cur,'''SELECT school "学校",major "专业",education "学历",degree "学位",
-              start_date "起始",finish "截至" FROM profile_v1.education WHERE emp=? ORDER BY start_date NULLS LAST''',(emp,))
+              start_date "起始",finish "截至" FROM schooling WHERE emp=? ORDER BY start_date NULLS LAST''',(emp,))
             for school in basic["教育经历"]:
                 if school.get("专业") in EXCLUDED_MAJORS:
                     school.pop("专业")
@@ -292,10 +295,10 @@ def individual(cur,s,d):
     if not d or d==PEOPLE[2]:
         parts[PEOPLE[2]]={"资格登记条数":credentials(cur,ids)["资格记录数"]}
         if d:
-            parts[PEOPLE[2]]["资格"]=select(cur,'''SELECT "资格名称","资格等级","颁发日期" FROM hr.t11 WHERE "工号"=? ORDER BY "颁发日期" DESC NULLS LAST''',(emp,))
+            parts[PEOPLE[2]]["资格"]=select(cur,'''SELECT "资格名称","资格等级","颁发日期" FROM qualifications WHERE "工号"=? ORDER BY "颁发日期" DESC NULLS LAST''',(emp,))
         parts[PEOPLE[2]]["测评登记"]=evaluations(cur,ids,bool(d))
         if True:
-            parts[PEOPLE[2]]["模拟自述技能"]=select(cur,'SELECT skill_name "技能",skill_level "自述程度" FROM profile_v1.sim_skills WHERE emp=? ORDER BY skill_name',(emp,))
+            parts[PEOPLE[2]]["模拟自述技能"]=select(cur,'SELECT skill_name "技能",skill_level "自述程度" FROM assessed_skills WHERE emp=? ORDER BY skill_name',(emp,))
     if not d or d==PEOPLE[3]:
         acts=outputs(cur,ids)
         parts[PEOPLE[3]]={k:v for k,v in acts.items() if k in ["关联签报份数","关联研究文稿份数","本年关联签报份数","本年关联研究文稿份数","奖惩"]}
@@ -305,9 +308,7 @@ def individual(cur,s,d):
         for item in part["奖惩"]:
             item.pop("近三年未撤销条数",None)
         if d:
-            part["任务登记"]=select(cur,'''SELECT DISTINCT "任务名称" FROM hr.t19 WHERE "工号"=? AND "任务名称" IS NOT NULL ORDER BY 1''',(emp,))
-            if True:
-                part["任务登记"]=select(cur,'SELECT task_name "任务名称",responsibility_role "角色",assigned_date "分配日",actual_end_date "完成日",task_status_source "状态" FROM profile_v1.sim_tasks WHERE emp=? ORDER BY assigned_date DESC,task_name',(emp,))
+            part["任务登记"]=select(cur,'SELECT task_name "任务名称",responsibility_role "角色",assigned_date "分配日",actual_end_date "完成日",task_status_source "状态" FROM assignments WHERE emp=? ORDER BY assigned_date DESC,task_name',(emp,))
     if not d or d==PEOPLE[4]:
         parts[PEOPLE[4]]=work(cur,[s],ids,bool(d))
     return parts
@@ -315,11 +316,11 @@ def individual(cur,s,d):
 
 def evaluations(cur,ids,detail):
     a=assessment(cur,ids)
-    r={"360受评人数":a["360受评人数"],"按起始年度":a["按起始年度"]}
+    r={"360受评人数":None,"按起始年度":a["按起始年度"]}
     if detail:
         r["分项"]=select(cur,'''SELECT extract(year from period_start)::int "起始年",kind "类型",indicator "分项",
           count(distinct emp) "人数",count(score) "分数条数",round(avg(score),2) "分项均分",grade "等级"
-          FROM profile_v1.assessment WHERE emp=ANY(?::VARCHAR[]) GROUP BY 1,2,3,7 ORDER BY 1 DESC,2,3,7''',(ids,))
+          FROM assessments WHERE emp=ANY(?::VARCHAR[]) GROUP BY 1,2,3,7 ORDER BY 1 DESC,2,3,7''',(ids,))
     return r
 
 
@@ -331,7 +332,7 @@ def organization(cur,staff,d):
         part={k:s[k] for k in ("在册人数","性别","基本年龄段","学历分类","平均年龄","年龄有效人数","职级未登记人数")}
         if d:
             part.update({k:s[k] for k in ("最小周岁","最大周岁","六档年龄","职级分类","党群分类","民族分类")})
-            majors=select(cur,'''SELECT "专业",count(*) "人数" FROM hr.people WHERE "工号"=ANY(?::VARCHAR[])
+            majors=select(cur,'''SELECT "专业",count(*) "人数" FROM identity_card WHERE "工号"=ANY(?::VARCHAR[])
                 AND "专业" IS NOT NULL AND "专业"<>ALL(?::VARCHAR[]) GROUP BY 1 ORDER BY 2 DESC,1''',(ids,sorted(EXCLUDED_MAJORS)))
             part["专业名称前十"]=majors[:10]
             part["专业名称可列人数"]=sum(r["人数"] for r in majors)
@@ -348,10 +349,10 @@ def organization(cur,staff,d):
         part=staffing(cur,staff,ids)
         part.pop("说明")
         part["状态"]=distribution(staff,"work_status")
-        part["快照次日至次年末计划轮岗人数"]=sum("至明年底有轮岗计划" in s["tags"] for s in staff)
+        part["快照次日至次年末计划轮岗人数"]=None
         part["轮岗提示"]="累计包含早于快照的计划日，非待办或逾期。"
         part["未来三年预计退休分年"]=dict(sorted(Counter(s["retirement"].year for s in staff if s["retirement"] and ASOF<s["retirement"]<=date(2029,12,19)).items()))
-        part["预计日已至仍在册人数"]=sum(bool(s["retirement"] and s["retirement"]<=ASOF) for s in staff)
+        part["预计日已至仍在册人数"]=None
         parts[COMPANY[1]]=part
     if not d or d==COMPANY[2]:
         cert=credentials(cur,ids)
@@ -359,13 +360,13 @@ def organization(cur,staff,d):
         part={k:cert[k] for k in ("资格记录数","有资格登记人数")}
         part.update({k:acts[k] for k in ("关联签报份数","关联研究文稿份数","关联人数")})
         part.update(任务登记条数=acts["任务"]["登记条数"],任务登记人数=acts["任务"]["涉及人数"],
-                    历史360受评人数=sum("有360测评" in s["tags"] for s in staff))
+                    历史360受评人数=None)
         if d:
             part["资格类别"]=cert["资格类别"]
             part["测评登记"]=evaluations(cur,ids,True)["按起始年度"]
             part["有明确年度的考核登记"]=history_grades(cur,ids,False)
         if True:
-            part["模拟技能登记人数"]=select(cur,"SELECT count(DISTINCT emp) n FROM profile_v1.sim_skills WHERE emp=ANY(?::VARCHAR[])",(ids,))[0]["n"]
+            part["模拟技能登记人数"]=select(cur,"SELECT count(DISTINCT emp) n FROM assessed_skills WHERE emp=ANY(?::VARCHAR[])",(ids,))[0]["n"]
         parts[COMPANY[2]]=part
     if not d or d==COMPANY[3]:
         parts[COMPANY[3]]=work(cur,staff,ids,bool(d))

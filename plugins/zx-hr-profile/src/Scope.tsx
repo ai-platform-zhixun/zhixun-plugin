@@ -21,7 +21,7 @@ export async function request(body: unknown, signal: AbortSignal, fresh = false)
   )
   if (!r.ok) throw Error('读取失败')
   const data = await r.json()
-  if (!['simulation', 'local'].includes(data.edition) || data.version !== 'P1-20261219.1' || data.date !== '2026-12-19')
+  if (!['simulation', 'local'].includes(data.edition) || data.version !== 'V1.3-20261219' || data.date !== '2026-12-19')
     throw Error('快照不匹配')
   return data
 }

@@ -40,7 +40,7 @@ export type DirectoryPage = {
   entries: Staff[]
   units: Record<string, number>
   departments: Record<string, number>
-  counts: number[]
+  counts: (number | null)[]
   headcount: number
   total: number
   size: number

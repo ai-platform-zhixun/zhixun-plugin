@@ -1,5 +1,5 @@
 import { intervalOrder } from './display'
-import { additions } from './profile-additions'
+
 import { Columns, Composition, spectrum } from './Visuals'
 import { CardHeader } from './Tile'
 import { I } from './Charts'
@@ -528,7 +528,7 @@ export function Layered({
   const homeCharts = emp ? ['专业资格'] : ['未来三年预计退休']
   const cardsForSection = page.sections.map((g, i) => {
     const group = zones.filter((z) => position(kind, tab, z.ids[0], ready) === i)
-    const cards = [...g.cards, ...additions(g.name, ready, hr)].flatMap((c, j) => {
+    const cards = g.cards.flatMap((c, j) => {
       const ref = [tab, Number(ready), i, j].join('.')
       const item = { ref, title: c.title }
       if (c.kind === 'tree') return tree ? [{ c, item }] : []

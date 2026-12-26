@@ -1,4 +1,4 @@
-"""Use the supplied P1 file read-only. No identifiable values in test output."""
+"""Use the supplied V1.3 business file read-only. No identifiable values in test output."""
 import os
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ import duckdb
 
 root = Path('runtime')
 context = {'__name__': 'tests'}
-for module in ['profile_metrics','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','read_profile']:
+for module in ['profile_metrics','portrait_source','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','read_profile']:
     exec((root / (module + '.py')).read_text(encoding='utf8'), context)
 source = Path('data/engine/hr-data.duckdb').resolve()
 sys.argv = ['test', str(source)]
@@ -88,6 +88,12 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     assert published['task']['hits']==592
     assert call('results', task=published['task']['id'], offset=0)['rows']
     live=published['current']
+    staff=db.execute('''SELECT e.staff_no FROM mart.org_membership m JOIN core.employment e
+        ON e.person_id=m.person_id AND e.employer_id=m.unit_id AND e.from_on<=m.basis
+        AND (e.until_on IS NULL OR e.until_on>m.basis) ORDER BY e.staff_no LIMIT 1''').fetchone()[0]
+    profile=context['read_profile'](db,dict(employee=staff))
+    assert profile['published'][0]['label']==draft['name']
+    assert context['read_profile'](db,dict(path=[]))['published']==[]
     assert live['version']==1 and not live['draft']
     edited=call('save', **ref(live), config=dict(draft, name='new v2'))['current']
     assert edited['live']['name']=='new test' and edited['version']==1
@@ -103,6 +109,7 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
     assert v2['current']['version']==2 and v2['current']['history'][0]['config']==draft
     assert 0<v2['task']['count']<1532
     off=call('toggle',**ref(v2['current']))['current']
+    assert context['read_profile'](db,dict(employee=staff))['published']==[]
     assert call('run',**ref(off)).get('error')
     assert call('toggle',**ref(off))['current']['enabled']
     prompt=call('save',id='',stamp=0,config=dict(draft,name='prompt',kind='ai',option='',text='test'))['current']

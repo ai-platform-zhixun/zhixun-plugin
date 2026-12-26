@@ -6,7 +6,7 @@ import { readAnswer, streamResponse } from '../src/stream.ts'
 const route = { provider:'local', model:'test' }
 const task = { ...route, op:'generate', scope:{path:[],tags:[]}, tab:0, focus:['status'],
   question:'模拟在册10人，其中在岗8人、出差2人。按人员状态统计人数占比，并给出一条简短建议。' }
-const sample = { edition:'simulation', version:'P1-20261219.1', date:'2026-12-19', ...task.scope,
+const sample = { edition:'simulation', version:'V1.3-20261219', date:'2026-12-19', ...task.scope,
   org:[{},{},{},{}], count:10, status:{在岗:8,出差:2} }
 const answer = { basis:'按快照日在册范围统计。', title:'人员状态', analysis:'这是当日快照。', advice:'核对交接安排。', sources:['status'] }
 function fake(replies) {

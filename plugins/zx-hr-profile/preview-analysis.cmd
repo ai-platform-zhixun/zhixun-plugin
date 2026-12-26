@@ -11,7 +11,11 @@ set "HR_FACE_PACKAGE="
 set "HR_EVIDENCE="
 node scripts/build.mjs
 if errorlevel 1 goto failed
-node scripts/portrait-electron.mjs --engine %1
+if /i "%~1"=="--portrait" (
+  node scripts/portrait-electron.mjs %2
+) else (
+  node scripts/portrait-electron.mjs --engine %1
+)
 if not errorlevel 1 exit /b 0
 :failed
 echo HR development preview failed. Check docs/analysis-engine.md.

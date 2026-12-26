@@ -2,7 +2,7 @@
 
 组织和员工画像使用本机数据，输入框不显示模式标签。使用预设问题或在组织概览询问人员状态。无模型开关或用量。
 
-Windows x64 离线安装包使用智询桌面 DSH 0.3.0-rc.2，自带 Python 3.13.5、DuckDB 1.5.1 和交付时选定的画像快照。使用时无需安装其他运行环境、启动 WeKnora 或数据库服务，也无需登录或填写员工 Key。
+Windows x64 离线安装包使用智询桌面 DSH 0.3.0-rc.2，自带 Python 3.13.5、DuckDB 1.5.1 和V1.3 业务库和标签库模板。使用时无需安装其他运行环境、启动 WeKnora 或数据库服务，也无需登录或填写员工 Key。
 
 ## 安装与启动
 
@@ -24,11 +24,11 @@ GitHub 仓库提供源代码和本说明。画像快照与含快照的安装包�
 
 ## 更新数据与排查
 
-1. 退出离线版，并将当前 `<安装目录>\resources\zhixun-hr-profile\data\hr-profile.duckdb` 备份到授权位置。
-2. 由维护方提供采用兼容 P1 格式、带新 revision 的完整 DuckDB 文件。保留原文件名 `hr-profile.duckdb`，在同一位置替换。
-3. 重开应用，核对花名册和组织人数。若提示数据不可用，检查文件名、路径、读取权限和快照格式。需要回退时，退出应用后恢复备份。
+1. 退出程序，备份安装目录内 `resources/zhixun-hr-profile/data/engine` 与用户标签工作库。
+2. 在原位置更新受控的 V1.3 业务库 `hr-data.duckdb`。同一目录的 `hr-profile.duckdb` 必须为空模板。不要把用户的工作库作为模板分发。
+3. 重开后核对行政人数和数据批次。批次变化后原有结果不会跨批展示，需要重新验证与运行。文件异常时检查[双库说明](local-data.md)和本机读写权限。
 
-DuckDB 在工作台中以只读方式打开文件。能直接读取该文件的操作系统用户可以访问整份快照，交付范围和文件权限应与数据授权一致。
+使用操作系统权限限制文件访问范围。正式安装包需另行构建和验收。
 
 ## 为开发者构建
 
@@ -41,7 +41,7 @@ npm.cmd test
 npm.cmd run pack:release
 ```
 
-`release/zx-hr-profile-1.0.2.tgz` 是装入兼容智询宿主的插件归档。构建自包含 Windows 包时，准备[兼容的 data 快照和本机运行环境](local-data.md)，在已固定本版本归档摘要的配套智询桌面 RC2 仓库根目录执行以下命令。
+`release/zx-hr-profile-1.0.3.tgz` 是装入兼容智询宿主的插件归档。构建自包含 Windows 包时，准备[兼容的双库文件和本机运行环境](local-data.md)，在已固定本版本归档摘要的配套智询桌面 RC2 仓库根目录执行以下命令。
 
 ```powershell
 pnpm.cmd run package:desktop:win:x64:pilot --hr-local-data

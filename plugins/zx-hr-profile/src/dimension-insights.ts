@@ -84,7 +84,7 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
       const reviewLine = review.map(r => r.role + ' ' + r.count + ' 人反馈' + r.strength + '。').join(' ')
       return finish(review.length ? (review[0].strength + '，是本轮反馈中可结合项目核对的优势') : '把专业登记与实际分工放在一起看',
         [mastered.length ? '登记为掌握的技能涉及' + mastered.slice(0,3).join('、') + '。' : undefined,
-          assignment, reviewLine],
+          assignment, reviewLine || '分角色反馈未登记。'],
         review.length ? review.slice(0,2).map(r => r.role + '反馈中提到' + r.improvement + '。').join(' ') : '选一项实际任务核对技能如何用于交付。',
         ['技能、资格及项目分工', ...(review.length ? ['本轮分角色固定反馈 · 与已有测评分项分列'] : [])])
     }
@@ -126,7 +126,7 @@ function organizationDimension(x: Data, tab: number): DimensionCopy {
   const cross = prep.轮岗与预计退休交集
   const year = num(x.transfers) ? '年内已轮岗 ' + x.transfers + ' 人。' : ''
   const planned = num(plan) ? '到 2027 年底计划轮岗 ' + plan + ' 人' +
-    (current && group ? '，占在册 ' + compare(current.plan,group.plan,'集团整体') : '。') : ''
+    (current?.plan != null && group?.plan != null ? '，占在册 ' + compare(current.plan,group.plan,'集团整体') : '。') : '未来轮岗计划未登记。'
   switch (tab) {
     case 1:
       return finish('组织结构要同时看构成和责任覆盖',
@@ -135,7 +135,7 @@ function organizationDimension(x: Data, tab: number): DimensionCopy {
     case 2:
       return finish(num(cross) && cross > 0 ? '先核对轮岗和退休重合人员的交接' : '把实际轮岗与未来岗位安排分开看',
         [basics[0], year, planned, num(cross) ? '同时在计划轮岗和预计退休名单中有 ' + cross + ' 人。' : undefined],
-        '按计划生效月份核对负责人、关键岗位备份和交接节点。', ['实际轮岗按年内去重', '未来轮岗与退休按各自时间范围统计'])
+        num(plan) ? '按计划生效月份核对负责人、关键岗位备份和交接节点。' : '先核实轮岗计划与预计退休日期，再判断交接需求。', ['实际轮岗按年内去重', '未来轮岗与退休按各自时间范围统计'])
     case 3: {
       const trained = month?.培训人数
       const involved = month?.项目人数
@@ -186,6 +186,7 @@ export function dimensionQuestions(person: boolean, tab: number) {
 
 export function dimensionAnswer(x: Data, tab: number, question: string) {
   if (x.person && /评价|360|反馈/.test(question)) {
+    if (x.model === '1.3') return ['分角色反馈未登记。', '现有专项测评未区分上级、同级和下级，无法按评价来源作答。']
     const feedback = scriptedFeedback(x)
     if (feedback.length) return [
       '分角色反馈与待发展项',

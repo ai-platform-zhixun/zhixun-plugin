@@ -7,7 +7,7 @@ export const question = '模拟在册10人，其中在岗8人、出差2人。按
 // Never use the file reader as a source for the live model.
 export async function syntheticScope(scope) {
   assert.deepEqual(scope, {path:[], tags:[]})
-  return {edition:'simulation',version:'P1-20261219.1',date:'2026-12-19',path:[],tags:[],
+  return {edition:'simulation',version:'V1.3-20261219',date:'2026-12-19',path:[],tags:[],
     count:10,org:[{},{},{},{}],status:{在岗:8,出差:2}}
 }
 

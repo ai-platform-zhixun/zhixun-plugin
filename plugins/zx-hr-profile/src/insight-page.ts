@@ -50,7 +50,7 @@ export type Insight = {
 }
 export const canComplete = (x: Data) =>
   (x as Data & { edition?: string }).edition === 'simulation' &&
-  x.version === 'P1-20261219.1' &&
+  x.version === 'V1.3-20261219' &&
   x.date === '2026-12-19' &&
   !x.tags?.length
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -188,10 +188,11 @@ function orgDemo(x: Data) {
 
 export function insightReport(x: Data, topic: string, complete: boolean): Insight {
   const r: Insight = { lines: [], cards: [], pros: [], changes: [], watch: [], notice: '', charts: [] }
-  const full = complete && canComplete(x)
+  const available = complete && canComplete(x)
+  const full = available && x.model !== '1.3'
   const h = hours(x)
   const p = x.person
-  const peers = !p && h && full ? organizationPosition(x, h.b.date) : undefined
+  const peers = !p && h && available ? organizationPosition(x, h.b.date) : undefined
   if (h && peers) {
     h.ratio.caption = '集团内' + peers.level + '中位数 ' + pct(peers.work)
     h.ratio.details.push(...positionNotes(peers), '中位数按各可比较' + peers.level + '的同月折算值计算，各对象等权。')
@@ -234,7 +235,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   }
   if (!p) {
     const group = x.path.length === 0
-    const demo = orgDemo(x)
+    const demo = full ? orgDemo(x) : undefined
     const scope = x.org?.[1]
     const rotate = scope?.快照次日至次年末计划轮岗人数,
       retire = scope?.未来三年预计退休人数,
@@ -263,7 +264,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
           '当前部门共 ' +
             fmt(x.count) +
             ' 人。' +
-            (chain
+            (chain?.工作组 != null
               ? '已登记 ' + String(chain.工作组 ?? '—') + ' 个工作组，具体分工可进入组织结构核对。'
               : '工作组资料暂不齐全。'),
         )
@@ -294,10 +295,10 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     const quota = full
       ? card(
           '核准编制',
-          fmt(x.count + demo.vacancy),
+          fmt(x.count + demo!.vacancy),
           '个',
           '已占用 ' + fmt(x.count) + ' 个',
-          ['主岗一人占编一个', '在册 ' + fmt(x.count) + ' 人', '空编 ' + demo.vacancy + ' 个', '在岗状态不影响占编。'],
+          ['主岗一人占编一个', '在册 ' + fmt(x.count) + ' 人', '空编 ' + demo!.vacancy + ' 个', '在岗状态不影响占编。'],
           2,
         )
       : undefined
@@ -323,7 +324,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
           fmt(x.count) +
           ' 人' +
           (num(present) ? '，在岗 ' + fmt(present) + ' 人，在岗率 ' + rate(present, x.count) + '。' : '。') +
-          (quota ? '核准编制 ' + quota.value + ' 个，尚有 ' + demo.vacancy + ' 个未占用。' : ''),
+          (quota ? '核准编制 ' + quota.value + ' 个，尚有 ' + demo!.vacancy + ' 个未占用。' : ''),
       )
       if (staff) {
         show(r, [people, quota, h?.daily])
@@ -379,7 +380,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     }
     if (general || next) {
       if (cross && num(both)) {
-        const pending = demo.pending && both > 0 ? 1 : 0
+        const pending = demo?.pending && both > 0 ? 1 : 0
         const hand =
           full && both > 0
             ? pending
@@ -471,21 +472,21 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       if (full) {
         const focus = card(
           '本月重点工作',
-          demo.priority,
+          demo!.priority,
           '',
           '12 月 26 日复核',
           ['当前节点　分工确认', '责任岗位　业务协调岗', '复核日期　12 月 26 日'],
           3,
         )
-        r.lines.push(demo.priority + '已进入分工确认阶段，需在 12 月 26 日前核对负责人和备份岗位。')
+        r.lines.push(demo!.priority + '已进入分工确认阶段，需在 12 月 26 日前核对负责人和备份岗位。')
         show(r, [focus])
         r.watch.push(finding(focus, '核实值班与备份安排', '确认关键岗位在任务节点前后均有人承接。'))
       } else r.notice = '组织级重点工作清单未接入，暂不能确认哪些项目属于重点工作。'
       if (projects.length) {
-        r.lines.push('当前可查到 ' + projects.length + ' 条项目参与摘要，可按分工和阶段核对。')
+        r.lines.push('当前列出 ' + projects.length + ' 条成果登记，可按参与分工核对。')
         r.cards.push(
           card(
-            '可见项目摘要',
+            '可见成果摘要',
             String(projects.length),
             '条',
             '按分工查看',
@@ -576,7 +577,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
         r.charts = [dist, ...[h?.sum, coverage].filter((a): a is Indicator => !!a)]
       } else if (general && x.path.length === 2) {
         const chain = x.facts?.chain?.[0]
-        if (chain)
+        if (chain?.工作组 != null)
           r.charts.push(
             card(
               '部门结构',
@@ -598,7 +599,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   } else {
     employeeReport(x, p, r, topic, full, h)
   }
-  if (!p && h && (general || work || topic === '出差与调配')) addOrganizationReading(x, r, h, topic, full)
+  if (!p && h && (general || work || topic === '出差与调配')) addOrganizationReading(x, r, h, topic, available)
   if (h?.a && (general || work) && !r.changes.some((item) => item.basis === h.daily || item.basis === h.sum)) {
     r.changes.push(finding(h.daily, p ? '与本人前一个可比月对照' : '近两期工作投入变化', h.text))
   }
@@ -1167,17 +1168,20 @@ function addOrganizationPosition(
         '，' +
         against(cur.age, (isGroup ? peers.age : group.age)!, isGroup ? reference : '集团整体') +
         '。'
-  const rotation =
-    '年内已轮岗 ' +
+  const rotation = cur.planned == null || cur.plan == null || group.plan == null || (isGroup && peers.plan == null)
+    ? '年内已轮岗 ' + fmt(cur.rotated) + ' 人。未来轮岗计划未登记。'
+    : '年内已轮岗 ' +
     fmt(cur.rotated) +
     ' 人；从快照次日起至 2027 年底计划轮岗 ' +
     fmt(cur.planned) +
     ' 人，占在册 ' +
     pct(cur.plan) +
     '，' +
-    against(cur.plan, isGroup ? peers.plan : group.plan, isGroup ? reference : '集团整体') +
+    against(cur.plan, isGroup ? peers.plan! : group.plan, isGroup ? reference : '集团整体') +
     '。'
-  const rotationBasis = card(
+  const rotationBasis = cur.planned == null || group.planned == null || group.plan == null
+    ? card('实际轮岗', String(cur.rotated), '人', '本年登记', [rotation], 2)
+    : card(
     '轮岗进展与计划',
     String(cur.planned),
     '人',
@@ -1258,7 +1262,7 @@ function addOrganizationPosition(
     finding(structureBasis, '团队学历与年龄位置', educational + age),
     ...r.changes.slice(1),
   ]
-  if (!r.watch.some((f) => /交接|轮岗/.test(f.title)) && cur.planned > 0) {
+  if (!r.watch.some((f) => /交接|轮岗/.test(f.title)) && cur.planned != null && cur.planned > 0) {
     r.watch.push(
       finding(
         rotationBasis,
@@ -1563,7 +1567,7 @@ function employeeReport(
   if (main || project) {
     const result = outputs.length
       ? card(
-          '本年项目进展',
+          '本年成果登记',
           String(outputs.length),
           '条',
           '按评审状态查看',
@@ -1590,7 +1594,7 @@ function employeeReport(
           (accepted ? '《' + accepted.项目 + '》已采用，' : '') + '《' + returned.项目 + '》退回完善。' + follow,
         )
       } else if (accepted) r.lines.push('参与的《' + accepted.项目 + '》已采用。')
-      else if (project) r.lines.push('目前可核实 ' + outputs.length + ' 条项目进展。')
+      else if (project) r.lines.push('目前可核实 ' + outputs.length + ' 条成果登记。')
     }
     if (project) {
       show(r, [result, cases, h?.project])

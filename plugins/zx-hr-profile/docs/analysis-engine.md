@@ -2,9 +2,16 @@
 
 ## 本轮需求评审
 
+### P15 · 前台统一使用 V1.3 双库
+
+人力专员在花名册选人，查看集团、单位、部门或个人画像，切换九维洞察并追问时范围不得漂移。只从业务库读取当前在册人员及登记事实，按有效任职关联工号，按单位和完整部门路径区分同名，待核人员留在单位。标签库按业务发布批次、对象、日期和正式版本读取，不用验证样本或其他组织的值补缺。字段未采集显示未登记，缺少材料类型时不能从成果标题推断。旧库不参与运行、打包或失败恢复。
+
+验收在没有外层数据库的目录执行，逐级核人数、明细、标签和缺失值，验证缺库及错库拒绝、恢复后可重读。数据文件和个人工作区不进入代码备份。独立桌面、安装包和生产验收分开记录。
+
+
 ### K201 · 当前标签数据源 V1.3
 
-人力专员打开数据源，首先按登记单位、行政部门和完整路径理解人员归属，核对组织人数，或选择人员月度工时等字段制作标签。P0 验收要求目录、引用、选人、验证、批量计算使用同一批 hr-data.duckdb。现有员工和组织画像继续读取旧快照。数据文件由本机提供，运行时不从外部下载，禁止由客户端提交文件名、查询或连接配置。
+人力专员打开数据源，首先按登记单位、行政部门和完整路径理解人员归属，核对组织人数，或选择人员月度工时等字段制作标签。P0 验收要求目录、引用、选人、验证、批量计算使用同一批 hr-data.duckdb。花名册与所有画像共用同一批行政归属和工时。数据文件由本机提供，运行时不从外部下载，禁止由客户端提交文件名、查询或连接配置。
 
 目录覆盖 89 张表和 20 个视图，保留全部空列。实体表使用库内注释，视图按业务粒度补充含义、单位和使用限制。采集追溯层仅提供字段说明与覆盖数量，不得引用原值、载荷或定位符制作标签。人员按唯一在册身份，单位按登记单位，部门按直接归属编号，未定部门不虚构分组。保留版本化的本地修订、引用验证和用户复核机制。不同文件使用隔离工作区，旧规则和历史结果不自动套用到新库。
 
@@ -17,7 +24,7 @@
 | data/engine/hr-data.duckdb | 业务库 V1.3，映射 P1-org-v13-1 | 只读。核对版本、基准日和结构。来源 89 表的 730 列直接读取中文注释，20 个视图的 182 列由 standard_semantics.py 补齐说明。|
 | data/engine/hr-profile.duckdb | 第二库空模板，feature 五表、insight 四表 | 首次按来源路径复制到用户目录，核对角色、结构和空表，不修改模板。不从旧画像复制既有标签。 |
 | 用户目录 Zhixun/hr-profile/来源路径摘要/hr-profile.duckdb | 分析引擎唯一可写库 | feature 保存语义、定义、依赖、观测及证据。app 同库保存分组、草稿、修订、任务和每次运行明细。insight 留给后续经确认的洞察。 |
-| data/hr-profile.duckdb | 原 P1 画像快照 | 仅原前台使用。两个同名文件不得交换。 |
+
 
 用户目录默认取 LOCALAPPDATA，隔离验收可设 ZHIXUN_HR_TAG_HOME。标签页与数据源页核对相同的第一库版本，读取失败不回退到旧文件。保留旧工作区，不迁移旧 SQLite 的定义、草稿和结果。每次标签操作在第二库一次事务内完成，失败回滚。重新运行保留新任务及证据，同一来源版、定义版本、范围、对象和统计日只保留一条正式观测。源文件换版时重新验证草稿。模板拒绝带入用户数据。安装装配需提供两份独立来源，应用程序升级不覆盖用户工作库。数据文件不提交 Git。
 
@@ -57,7 +64,7 @@ P0 目录面向数据源和员工提示词共用。预置定义绑定到表、�
 - 提示词。month 已定义为工时统计月份。从 hours 选择“用于标签 → 使用 AI 提示词”，填写要判断的业务问题。也可从标签管理新建员工标签并选择结构化分析。第二步选择来源表或跨表搜索字段，也能引用已发布的员工标签。跨月工时变化缺少月份时有本地提示。点击“根据引用起草”检查口径、单位、字段路径和输出要求。确认采用才替换原文。草案最多 1200 字，过长需精简。手动改稿或语义变动不会自动覆盖原文。
 - 每个 AI 草稿最多保存 20 个语义引用和 10 个上游标签。语义按源表和列定位，编辑时沿用原标识。list 返回 bindings，define 校验白名单、列类型、名称和更新序号。若列类型改变，原语义需复核。若列被移除，可在提示词调优取消失效引用。编辑旧草稿时仍保留原预置字段。
 - 本轮只准备提示词，未连接标签模型。草案由本地模板构造，未将员工数据送入模型。AI 标签不能验证或发布。未来接入时先让模型根据表结构和口径推荐字段，核准后再用限定样本验证，人数、工时等由确定的规则计算。
-- Windows 预览用 Node 24 执行 npm.cmd run typecheck、npm.cmd test 和 npm.cmd run build。使用插件自带 Python 运行 tests/tag_workflow_test.py 与 tests/analysis_catalog_test.py。scripts/portrait-electron.mjs 的 HR_LAYOUT=engine 路径在独立工作目录校验新增语义、引用、保存重开和本地验证。日常 preview-analysis.cmd 沿用用户工作区，preview-analysis.cmd --smoke 使用隔离目录。
+- Windows 预览用 Node 24 执行 npm.cmd run typecheck、npm.cmd test 和 npm.cmd run build。使用插件自带 Python 运行 tests/tag_workflow_test.py 与 tests/standard_source_test.py。scripts/portrait-electron.mjs 的 HR_LAYOUT=engine 路径在独立工作目录校验新增语义、引用、保存重开和本地验证。日常 preview-analysis.cmd 沿用用户工作区，preview-analysis.cmd --smoke 使用隔离目录。
 
 ### 标签管理与统一制作流程
 
@@ -125,7 +132,7 @@ TagRules.tsx 和 tag-model.ts 负责编辑和候选过滤。tag_workflow.py 核�
 
 ## 操作说明
 
-Windows 源码环境沿用 Node 24、已安装的插件依赖、同级桌面仓的 Electron、本地 `data/hr-profile.duckdb` 和 `data/python/Scripts/python.exe`。在插件目录双击 `preview-analysis.cmd` 即可构建并直接进入分析页。关闭窗口释放隔离目录。该脚本用于开发机，不会替换综合预览或安装包。
+Windows 源码环境沿用 Node 24、已安装的插件依赖、同级桌面仓的 Electron、本地 `data/engine/` 双库 和 `data/python/Scripts/python.exe`。在插件目录双击 `preview-analysis.cmd` 即可构建并直接进入分析页。关闭窗口释放隔离目录。该脚本用于开发机，不会替换综合预览或安装包。
 
 1. 进入数据源管理查看本批表结构，或直接切换到标签管理。首次建立硕博人员（画像分组）、三年考核优秀、工时饱和度和员工履历与表现摘要四份可编辑草稿，均未发布。默认按新建顺序倒序展示，重读后仍可在首行找回最新创建的标签。可筛选、复制或新建。版本列可打开已发布版本并复制。
 2. 点击新建标签，直接填写名称、分组、适用对象、口径和输出形式。切换组织标签后默认选择部门。原有六类入口已移除。保存并继续会持久保存本步草稿，退出编辑不会删除先前已保存的内容。已有版本在新草稿发布前保持生效。
@@ -154,7 +161,7 @@ $env:ZHIXUN_HR_DATA_DIR = (Resolve-Path data).Path
 $env:ZHIXUN_HR_PYTHON = (Resolve-Path data/python/Scripts/python.exe).Path
 $env:ZHIXUN_HR_PREVIEW_FALLBACK = '0'
 npm.cmd test
-& $env:ZHIXUN_HR_PYTHON -PB -X utf8 tests/analysis_catalog_test.py
+& $env:ZHIXUN_HR_PYTHON -PB -X utf8 tests/standard_source_test.py
 & $env:ZHIXUN_HR_PYTHON -PB -X utf8 tests/tag_workflow_test.py
 node scripts/snapshot-check.mjs
 $env:HR_ELECTRON = (Resolve-Path ../../../zhixun-desktop/apps/desktop/node_modules/electron/dist/electron.exe).Path

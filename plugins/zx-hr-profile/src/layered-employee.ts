@@ -147,18 +147,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     return c(limit === 7 ? '近七年考核 · 分' : '历年考核分数', data, '年度 分数', 'line', 4)
   }
   const projectTime = c('项目投入 · 近三年', projects, '项目 小时', 'bar', 2)
-  const projectKinds = projects.some((r) => r.类型)
-    ? c('项目类型与占比', distribution(projects, '类型', '类型', '项目数'), '类型 项目数 占比', 'table', 2)
-    : c(
-        '项目类型与占比 · 示例',
-        [
-          { 类型: '监测分析', 项目数: 3, 占比: '60%' },
-          { 类型: '研究分析', 项目数: 2, 占比: '40%' },
-        ],
-        '类型 项目数 占比',
-        'table',
-        2,
-      )
+  const projectKinds = c('项目类型与占比', distribution(projects.filter(r => r.类型), '类型', '类型', '项目数'), '类型 项目数 占比', 'table', 2)
   const projectRoles = c(
     '项目角色与占比',
     distribution(projects, '角色', '分工', '项目数'),

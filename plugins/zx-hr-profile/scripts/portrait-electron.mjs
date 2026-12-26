@@ -417,10 +417,12 @@ try {
     console.log('Name size, visible rows', ...size)
     assert.equal(size[0], '12px')
     assert.ok(size[1] >= 12)
-    await desk.locator('.rg-metrics button').nth(3).click()
-    await rows.first().waitFor()
-    assert.match(await desk.locator('thead').innerText(),/计划轮岗日/)
-    await shots('近期轮岗')
+    for (const index of [3,4]) {
+      const item = desk.locator('.rg-metrics button').nth(index)
+      assert.equal(await item.isDisabled(), true)
+      assert.match(await item.innerText(), /未登记/)
+    }
+    await shots('计划缺失')
     await desk.locator('.rg-metrics button').first().click()
     await rows.first().waitFor()
     await desk.locator('aside button').filter({hasText:'集团本部'}).click()

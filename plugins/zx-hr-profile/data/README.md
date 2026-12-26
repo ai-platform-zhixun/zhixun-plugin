@@ -1,7 +1,9 @@
 # 人力画像本地数据
 
-分析引擎从 `engine/hr-data.duckdb` 只读获取 V1.3 组织标准化业务数据。首次在用户目录初始化独立标签库，模板为 `engine/hr-profile.duckdb`。用户修订和标签结果保存在用户工作库。详见[双库连接说明](../docs/analysis-engine.md)。
+花名册、组织和员工画像、洞察、问答与分析引擎共用以下文件。
 
-前台画像从此目录只读打开 `hr-profile.duckdb`。安装到只读目录时，可通过宿主环境变量 `ZHIXUN_HR_DATA_DIR` 指向独立的本机 `data` 目录。
+- `engine/hr-data.duckdb` 为 V1.3 只读业务库。
+- `engine/hr-profile.duckdb` 是标签库空模板。首次使用复制到当前用户数据目录，后续只读写用户副本。
+- `python/` 存放 Windows 离线运行环境。
 
-本目录的数据文件由使用方本地保管，独立于源码和插件包。迁移、部署与复验见 [本地文件模式](../docs/local-data.md)。
+禁止从外层单库、CSV 或网络回退。数据库、用户副本和 Python 运行环境不随源码提交。见[部署和复验](../docs/local-data.md)。

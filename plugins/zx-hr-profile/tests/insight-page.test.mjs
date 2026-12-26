@@ -4,7 +4,7 @@ import { insightReport, insightTopics } from '../src/insight-page.ts'
 
 const org = {
   edition: 'simulation',
-  version: 'P1-20261219.1',
+  version: 'V1.3-20261219',
   date: '2026-12-19',
   path: [],
   tags: [],
