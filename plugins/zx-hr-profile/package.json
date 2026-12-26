@@ -21,6 +21,7 @@
     "data/README.md",
     "docs/install.md",
     "docs/local-data.md",
+    "docs/analysis-engine.md",
     "cordis.patch.yml",
     "README.md"
   ],

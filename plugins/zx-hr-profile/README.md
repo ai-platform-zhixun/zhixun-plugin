@@ -4,6 +4,7 @@
 
 - [安装使用说明](docs/install.md)包括 Windows 离线版启动、查看画像、更新数据和常见问题。
 - [本地数据文件](docs/local-data.md)记录快照格式与开发验收方式。
+- [AI 分析引擎初版](docs/analysis-engine.md)为 Windows 开发预览，支持数据核对、三年考核标签试算和集团规则解读。
 
 ## 既往版本
 

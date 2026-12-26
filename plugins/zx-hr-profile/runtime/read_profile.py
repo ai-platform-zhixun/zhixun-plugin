@@ -42,7 +42,9 @@ def read_profile(db, body):
     tags = [TAGS[i] for i in body.get("tags", [])]
     out = dict(edition=edition, version=version, date=basis.isoformat(), revision=revision,
                path=path, tags=body.get("tags", []), cacheHit=False)
-    if body.get("op") == "directory":
+    if body == {"op": "analysis"}:
+        out.update(analysis_catalog(db))
+    elif body.get("op") == "directory":
         directory(db)
     elif "employee" in body or "find" in body:
         person(db)

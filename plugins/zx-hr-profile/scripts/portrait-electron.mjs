@@ -222,6 +222,14 @@ try {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out})
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
+  } else if (interactive && process.argv.includes('--engine')) {
+    await page.getByRole('button', { name: 'AI 分析引擎' }).click()
+    await page.locator('.ae summary').first().waitFor({ timeout: 40000 })
+    if (!smoke) {
+      await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
+      await page.waitForEvent('close', { timeout: 0 })
+    }
+    console.log('PASS interactive analysis preview')
   } else if(interactive){
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
     await desk.locator('.ix').waitFor({timeout:45000})
@@ -253,6 +261,8 @@ try {
   }
   if (interactive || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
+  } else if (process.env.HR_LAYOUT === 'engine') {
+    await (await import('./engine-check.mjs')).checkEngine({ page, app, desk, out })
   } else if (process.env.HR_LAYOUT === 'ribbon') {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })
   } else if (entryMode) {

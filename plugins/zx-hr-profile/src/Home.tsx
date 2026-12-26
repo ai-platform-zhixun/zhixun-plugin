@@ -257,7 +257,7 @@ function Preview({ emp }: { emp: boolean }) {
     </section>
   )
 }
-export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boolean }) {
+export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dark: boolean; engine?: () => void }) {
   const [kind, preview] = useState<Kind>('组织')
   return (
     <div className="vw-gallery-shell" data-preview-theme={dark ? 'dark' : 'light'}>
@@ -266,7 +266,7 @@ export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boole
           <div className="vw-gallery-welcome">
             <div className="vw-welcome-intro">
               <h1>人力画像</h1>
-              <p>选择组织或员工，查看 AI 分析和数据看板。</p>
+              <p>{engine ? '查看组织与员工画像，或进入分析引擎核对数据。' : '选择组织或员工，查看 AI 分析和数据看板。'}</p>
               <div className="vw-welcome-actions">
                 {(['组织', '员工'] as const).map((k) => (
                   <Entry
@@ -277,6 +277,13 @@ export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boole
                     start={() => start(k)}
                   />
                 ))}
+                {engine && (
+                  <button type="button" className="vw-welcome-action" onClick={engine} aria-label="AI 分析引擎">
+                    <span className="vw-welcome-action-icon"><I k="ai" /></span>
+                    <span><strong>AI 分析引擎</strong><small>核对数据集、试算标签与查看洞察</small></span>
+                    <I k="arrow" />
+                  </button>
+                )}
               </div>
             </div>
             {kind === '员工' ? (

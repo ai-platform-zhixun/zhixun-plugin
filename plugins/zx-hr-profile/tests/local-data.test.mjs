@@ -63,10 +63,12 @@ test('missing or corrupt local data returns no diagnostic payload and the route 
   try {
     process.env[key] = home
     const check = async () => {
-      const result = await api.post({ path: [] })
-      assert.equal(result.status, 503)
-      assert.equal(result.headers.get('cache-control'), 'no-store')
-      assert.equal(await result.text(), 'null')
+      for (const body of [{ path: [] }, { op: 'analysis' }]) {
+        const result = await api.post(body)
+        assert.equal(result.status, 503)
+        assert.equal(result.headers.get('cache-control'), 'no-store')
+        assert.equal(await result.text(), 'null')
+      }
     }
     await check()
     await writeFile(join(home, 'hr-profile.duckdb'), 'Invalid DuckDB content')
