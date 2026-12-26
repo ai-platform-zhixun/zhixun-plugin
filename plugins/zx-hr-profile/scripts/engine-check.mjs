@@ -12,7 +12,11 @@ export async function checkEngine({page,app,desk,out}) {
   const groupName=page.getByRole('textbox',{name:'分组名称'})
   const search=main.getByRole('searchbox',{name:'搜索标签'})
   const shot=async (name,save=true)=>{
-    assert.equal(await page.locator('.ae header b').textContent(),'人力画像')
+    const nav=page.getByRole('navigation',{name:'分析模块'})
+    assert.deepEqual(await nav.locator('button').allTextContents(),['标签管理','任务中心','数据源管理'])
+    assert.doesNotMatch(await nav.textContent(),/前台|后台|底座/)
+    assert.equal(await page.locator('.ae header b').innerText(),'AI 分析引擎')
+    assert.ok(await nav.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
     assert.equal(await page.locator('.ae small, .ae .ae-note').count(),0)
     assert.doesNotMatch(await page.locator('.ae').innerText(),/只读试算|模拟数据|拟真数据|演示数据|示例数据|仅供演示/)
     assert.ok(await page.locator('.ae').evaluate(root=>Array.from(root.querySelectorAll('*')).every(el=>

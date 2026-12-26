@@ -1,7 +1,5 @@
 .zx-hr .manager .mgr-shell { display:flex; flex:1; min-height:0; position:relative }
-.zx-hr .manager .mgr-name { font-size:16px; color:var(--secondary) }
-.zx-hr .manager .mgr-shell>nav { display:flex; flex-direction:column; width:170px; border-right:1px solid var(--grid); padding:6px 10px; flex:none }
-.zx-hr .manager .mgr-shell>nav span { color:var(--subtle); margin:20px 14px 8px }
+.zx-hr .manager .mgr-shell>nav { display:flex; flex-direction:column; width:158px; border-right:1px solid var(--grid); padding:17px 10px; flex:none }
 .zx-hr .manager .mgr-shell>nav button { margin:1px 0; padding:0 14px; display:flex; align-items:center; justify-content:flex-start; gap:9px; font-size:15px; min-height:45px; border-radius:7px; width:100%; color:var(--ink) }
 .zx-hr .manager .mgr-shell>nav button[aria-current] { background:var(--hint); color:var(--action); font-weight:600 }
 .zx-hr .manager .mgr-shell>nav svg { fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round; width:18px; height:18px }
@@ -13,7 +11,6 @@
 @container hr (max-width:1120px){
  .zx-hr .manager .mgr-shell{flex-direction:column}
  .zx-hr .manager .mgr-shell>nav{flex-direction:row;width:auto;padding:2px 8px;gap:5px;overflow-x:auto;border-bottom:1px solid var(--grid)}
- .zx-hr .manager .mgr-shell>nav span{display:none}
  .zx-hr .manager .mgr-shell>nav button{width:auto;min-height:38px;white-space:nowrap;flex:none;font-size:14px}
 }
 
@@ -93,7 +90,7 @@
 .zx-hr .manager .lib-pane .lib-inspector h3+dl{padding:6px 12px}
 .zx-hr .flow-column button span {min-width:0}
 @container hr (max-width:780px){
- .zx-hr .manager .mgr-shell>nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:3px}
+ .zx-hr .manager .mgr-shell>nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:3px}
  .zx-hr .manager .mgr-shell>nav button{flex-direction:column;align-items:center;gap:3px;padding:4px 0;min-width:0;white-space:normal}
  .zx-hr .manager .flow-head span{font-size:14px}
  .zx-hr .manager .lib-title>span{display:none}

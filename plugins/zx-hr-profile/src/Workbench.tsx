@@ -593,7 +593,7 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
     <SnapshotProvider entry={entry}>
       <div className="zx-hr" data-dark={dark}>
         {active === 'engine' ? (
-          <AnalysisEngine back={() => open(null)} profile={open} />
+          <AnalysisEngine back={() => open(null)} />
         ) : active ? (
           <ModelProvider>
             <ScopePage person={active === '员工'} back={() => open(null)} />

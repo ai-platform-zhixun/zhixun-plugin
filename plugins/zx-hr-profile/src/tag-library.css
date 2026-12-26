@@ -42,15 +42,6 @@
 .zx-hr .manager > header { flex: none; background: var(--surface); padding: 0 22px; gap: 0; flex-wrap: nowrap; min-height: 58px }
 .zx-hr .manager > header b { padding: 0 30px 0 14px; margin-left: 9px; border-left: 1px solid var(--control); white-space: nowrap; font-size: 18px }
 .zx-hr .manager .mgr-back { padding: 9px }
-.zx-hr .manager header nav {
-  display: flex; align-self: stretch; gap: 14px; flex: 1; overflow: auto; border: none; padding: 0; align-items: stretch;
-}
-.zx-hr .manager header nav button {
-  display: inline-flex; flex: none; flex-direction: row; gap: 8px; font-size: 15px; position: relative;
-  color: var(--secondary); width: auto; padding: 0 12px; margin: 0; border-radius: 0;
-}
-.zx-hr .manager header nav button[aria-current] { background: transparent; color: var(--action); font-weight: 600 }
-.zx-hr .manager header nav button[aria-current]::after { content: ''; position: absolute; left: 8px; bottom: 0; right: 8px; height: 3px; background: currentColor }
 .zx-hr .manager main { position: relative; flex: 1; min-height: 0; padding: 20px 24px; background: var(--canvas) }
 .zx-hr .manager main[data-page="0"] { padding: 0; background: var(--surface) }
 .zx-hr .manager .mgr-directory { height: 100% }
@@ -179,8 +170,6 @@
 @container hr (max-width: 820px) {
   .zx-hr .manager > header { min-height: auto; padding-inline: 10px }
   .zx-hr .manager > header b { padding-right: 14px; padding-left: 9px; font-size: 16px; margin-left: 0 }
-  .zx-hr .manager header nav { gap: 2px }
-  .zx-hr .manager header nav button { font-size: 14px; padding: 12px 8px }
   .zx-hr .library .lib-filters { display: grid; grid-template-columns: 1fr 1fr 1fr auto auto; padding-bottom: 12px }
   .zx-hr .manager .lib-search { grid-column: 1/-1; width: 100% }
   .zx-hr .manager .lib-filters select { min-width: 0; width: 100%; padding-inline: 4px }
@@ -206,8 +195,6 @@
 }
 @container hr (max-width: 580px) {
   .zx-hr .manager > header { padding-inline: 6px }
-  .zx-hr .manager > header b,.zx-hr .manager header nav svg { display: none }
-  .zx-hr .manager header nav button { flex: 1; align-items: center; justify-content: center; padding-inline: 4px }
   .zx-hr .library .lib-filters { grid-template-columns: 1fr 1fr 1fr }
   .zx-hr .library .lib-search { grid-column: 1/3 }
   .zx-hr .library .lib-refresh { display: none }

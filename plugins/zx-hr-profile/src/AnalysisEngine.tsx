@@ -41,7 +41,7 @@ function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
   </>
 }
 
-export function AnalysisEngine({ back, profile }: { back: () => void; profile:(kind:'员工'|'组织')=>void }) {
+export function AnalysisEngine({ back }: { back: () => void }) {
   const [page, go] = useState(0)
   const [workspace,set]=useState<Workspace>()
   const [data,source]=useState<EngineData>()
@@ -110,15 +110,13 @@ export function AnalysisEngine({ back, profile }: { back: () => void; profile:(k
   return <div className="ae tg manager" aria-busy={busy}>
     <header>
       <button className="mgr-back" title="工作台首页" aria-label="工作台首页" onClick={back} disabled={busy||!!editor}><Icon name="back"/></button>
-      <b>人力画像</b><span className="mgr-name">AI 分析引擎</span>
+      <b>AI 分析引擎</b>
     </header>
     <div className="mgr-shell">
     <nav aria-label="分析模块">
-      <span>前台</span>
-      <button disabled={busy||!!editor} onClick={()=>profile('员工')}><Icon name="person"/>员工画像</button>
-      <button disabled={busy||!!editor} onClick={()=>profile('组织')}><Icon name="org"/>组织画像</button>
-      <span>后台</span>{menu(0)}{menu(2)}
-      <span>底座</span>{menu(1)}
+      {menu(0)}
+      {menu(2)}
+      {menu(1)}
     </nav>
     <main data-page={editor?'edit':page}>
       {!editor&&<div className="mgr-feedback">{messages}{busy&&<div className="tg-wait" role="status">正在处理…</div>}</div>}
