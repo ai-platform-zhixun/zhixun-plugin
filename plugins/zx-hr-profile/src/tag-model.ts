@@ -2,7 +2,7 @@ export const kinds = {
   education:'学历判定', reviews:'考核优秀次数', ratio:'工时饱和度', field:'字段映射', insight:'本地洞察模板', ai:'AI 提示词',
   formula:'引用数值运算',condition:'引用标签判定',combine:'标签组合',manual:'人工认定',
 }
-export const subjects = { person:'人员', department:'部门', unit:'单位', group:'集团' }
+export const subjects = { person:'员工', department:'部门', unit:'单位', group:'集团' }
 export const fields = { education:'画像学历分组', post:'岗位', reviews:'三年考核', hours:'月度工时', outputs:'成果采用', tenure:'司龄' }
 export const methods = {
   education:'条件规则', reviews:'条件规则', ratio:'公式计算', field:'字段映射', insight:'本地模板', ai:'提示词',
@@ -11,18 +11,24 @@ export const methods = {
 export type Pin=[id:string,version:number]
 export type LinkRule={ refs:Pin[]; op:string; value:string }
 export const taxonomy=[
-  {title:'基础属性类',kind:'field',example:'直接引用岗位、司龄、画像学历分组',icon:'M4 4h16v16H4z M4 10h16M10 10v10'},
-  {title:'计算规则类',kind:'ratio',example:'计算工时饱和度，或对数值标签做运算',icon:'M20 5H6l7 7-7 7h14M20 5v3m0 8v3'},
-  {title:'条件判定类',kind:'condition',example:'设置学历、考核条件，或比较标签值',icon:'M4 5h16v14H4z M8 12l3 3 5-6'},
-  {title:'组合规则类',kind:'combine',example:'要求多个标签全部命中或任一命中',icon:'M3 3h6v6H3zM3 15h6v6H3zM16 9h6v6h-6zM9 6h3v12H9M12 12h4'},
-  {title:'人工认定类',kind:'manual',example:'选择对象，登记认定结论与依据',icon:'M4 20h4L21 7l-4-4L4 16z M14 6l4 4M13 20h8'},
-  {title:'AI 提取类',kind:'ai',example:'选择字段和引用标签，编写提取提示词',icon:'M4 3h11l5 5v13H4z M14 3v6h6M8 12h8M8 16h5'},
+  {title:'基础属性',icon:'M4 4h16v16H4z M4 10h16M10 10v10'},
+  {title:'计算指标',icon:'M20 5H6l7 7-7 7h14M20 5v3m0 8v3'},
+  {title:'特征判定',icon:'M3 5h18v14H3z M8 12l3 3 5-6'},
+  {title:'智能洞察',icon:'M9 18h6m-5 3h4M8 15c0-2-3-2-3-6a7 7 0 1 1 14 0c0 4-3 4-3 6H8zM12 15v-5'},
 ] as const
 export const template='本地摘要模板'
-const [attr,calc,decide,combine,manual,ai]=taxonomy.map(t=>t.title)
+const [attr,calc,decide,ai]=taxonomy.map(t=>t.title)
 export const categories:Record<Kind,string>={
-  field:attr,ratio:calc,formula:calc,condition:decide,education:decide,reviews:decide,combine,manual,ai,insight:template,
+  field:attr,ratio:calc,formula:calc,condition:decide,education:decide,reviews:decide,combine:decide,manual:decide,ai,insight:template,
 }
+export const outputTypes={
+  education:'命中判定',ratio:'数值计算',field:'字段值',ai:'结构化分析',insight:'文本摘要',
+}
+export function outputKey(kind:Kind):keyof typeof outputTypes {
+  if(kind==='field'||kind==='insight'||kind==='ai')return kind
+  return kind==='formula'||kind==='ratio'?'ratio':'education'
+}
+export const outputLabel=(c:Config)=>outputTypes[outputKey(c.kind)]
 export const comparisons:Record<string,string>={ge:'≥',gt:'>',le:'≤',lt:'<',eq:'等于',ne:'不等于'}
 export const operators:Record<string,string>={add:'加',sub:'减',mul:'乘',div:'除以'}
 export const linked=(c:Config):LinkRule=>typeof c.option==='object'&&!Array.isArray(c.option)?c.option:{refs:[],op:'',value:''}
@@ -73,7 +79,7 @@ export function initial(kind:Kind):Config {
   const option = {education:['硕士','博士'],reviews:2,ratio:[11,7],field:'education',insight:'',ai:{refs:[],op:'',value:''},
     formula:{refs:[],op:'mul',value:''},condition:{refs:[],op:'ge',value:''},combine:{refs:[],op:'all',value:''},manual:[]}[kind]
   const text = kind === 'insight' ? '岗位：{{岗位}}\n考核表现：{{三年考核}}\n成果：{{成果采用}}' :
-    kind === 'ai' ? '请根据所选记录总结员工的优势与待发展项。每条结论列出依据及时间。证据不足时标为资料不足，不推测原因。' : ''
+    kind === 'ai' ? '# 分析目标\n根据所选记录，归纳员工的优势和待发展项。\n\n# 判断口径\n1. 区分岗位职责和具体成果，优先使用能核对的事实。\n2. 每条结论给出字段名称、记录时间和关键证据。\n3. 资料不足时明确说明，不推测原因。\n\n# 输出格式\n先给出简要总结，再按优势、待发展项分别列出结论和依据。' : ''
   return {name:'',description:'',kind,subject:kind==='ratio'?'department':'person',option,text,fields:text?['post','reviews','outputs']:[]}
 }
 export const configOf = (row:Tag) => row.draft ?? row.live!

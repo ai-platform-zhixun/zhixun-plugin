@@ -5,7 +5,7 @@ import type { Action } from './TagViews'
 
 type Props={c:Config; change:(v:Partial<Config>)=>void; tags:Tag[]; id?:string; invoke:Action}
 
-export function References({c,change,tags,id}:Props) {
+export function References({c,change,tags,id,section}:Props & {section:"config"|"sources"}) {
   const rule=linked(c)
   const {refs,op,value}=rule
   const set=(v:Partial<LinkRule>)=>change({option:{...rule,...v}})
@@ -18,12 +18,12 @@ export function References({c,change,tags,id}:Props) {
   const remove=(key:string)=>set({refs:refs.filter(([k])=>k!==key)})
   const name=(t:Tag)=>t.live!.name+' · v'+t.version+(t.scope?' · '+t.scope:'')
   const allowed=formula?'数值':c.kind==='combine'?'判定结果':'结构化'
-  return <div className="rule-links">
+  if(section==="sources")return <div className="rule-links">
     <h3>引用标签{multi?' · 已选 '+refs.length+' / 10':''}</h3>
-    <p>{subjects[c.subject]} · {allowed}标签 · 仅列出可引用的已发布版本</p>
+    {candidates.length>0&&<p>{subjects[c.subject]} · 已发布的{allowed}标签</p>}
     {invalid.map(pin=><div className="tg-error" key={pin[0]}>{pinName(pin,tags)}，请重新选择
       <button onClick={()=>remove(pin[0])}>移除</button></div>)}
-    {!candidates.length?<div className="tg-empty">暂无可引用的标签，请先发布同一适用对象的{allowed}标签。</div>:
+    {!candidates.length?<div className="tg-empty">暂无可引用的{allowed}标签</div>:
       multi?<><input type="search" aria-label="搜索引用标签" placeholder="搜索标签名称" value={term} onChange={e=>search(e.target.value)}/>
         <div className="rule-options">{candidates.filter(t=>name(t).includes(term.trim())).map(t=>{
           const checked=refs.some(([k,v])=>k===t.id&&v===t.version)
@@ -35,6 +35,9 @@ export function References({c,change,tags,id}:Props) {
             value:t&&booleanTag(t.live!)?'命中':''})
         }}><option value="">请选择标签</option>
         {candidates.map(t=><option key={t.id} value={t.id}>{name(t)}</option>)}</select>}
+  </div>
+  return <div className="rule-links">
+    {!refs.length&&<div className="tg-empty">{c.kind==='combine'?'请从引用标签中选择至少两个判定结果':'请选择要引用的标签'}</div>}
     {c.kind==='combine'&&<label>组合方式<select value={op} onChange={e=>set({op:e.target.value})}>
       <option value="all">全部满足（且）</option><option value="any">任一满足（或）</option></select></label>}
     {!multi&&selected&&<>
@@ -53,7 +56,7 @@ export function References({c,change,tags,id}:Props) {
   </div>
 }
 
-function Manual({c,change,invoke}:Props) {
+export function Manual({c,change,invoke}:Props) {
   const keys=c.option as string[]
   const [members,list]=useState<Member[]>([])
   const [choices,show]=useState<Member[]>([])
@@ -94,8 +97,4 @@ function Manual({c,change,invoke}:Props) {
     <label>认定依据<textarea rows={4} maxLength={200} value={c.text} onChange={e=>change({text:e.target.value})}/></label>
     <p>未认定的对象记为资料不足。</p>
   </div>
-}
-
-export function TagRules(props:Props){
-  return <div className="tg-block mgr-definition">{props.c.kind==='manual'?<Manual {...props}/>:<References {...props}/>}</div>
 }

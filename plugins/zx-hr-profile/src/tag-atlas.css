@@ -14,7 +14,7 @@
  .zx-hr .manager .mgr-shell>nav button{width:auto;min-height:38px;white-space:nowrap;flex:none;font-size:14px}
 }
 
-.zx-hr .manager .tag-atlas {grid-area:summary;display:block;padding:0 22px;background:linear-gradient(115deg,var(--surface) 5%,color-mix(in srgb,var(--hint) 34%,var(--surface)),var(--surface))}
+.zx-hr .manager .tag-atlas {grid-area:summary;display:block;padding:0 22px;background:var(--surface)}
 .zx-hr .flow-head {display:flex;align-items:center;gap:24px;min-height:58px;flex-wrap:wrap}
 .zx-hr .flow-head h2 {font-size:20px;font-weight:600;margin-right:6px}
 .zx-hr .flow-head span {display:inline-flex;gap:10px;color:var(--secondary);align-items:center}
@@ -99,36 +99,124 @@
 .zx-hr .manager .flow-head .flow-template+button {margin-left:0}
 .zx-hr .manager .flow-head .flow-template {color:var(--secondary)}
 .zx-hr .manager .flow-head .flow-template[aria-pressed=true] {background:var(--hint);color:var(--action)}
-.zx-hr .six-counts {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:4px 0 15px}
-.zx-hr .manager .six-counts button {display:grid;grid-template-columns:24px 1fr;gap:5px 9px;color:var(--ink);text-align:left;align-items:center;padding:10px clamp(8px,1.2cqw,22px);font-weight:500}
-.zx-hr .six-counts svg,.zx-hr .six-types svg {stroke:var(--tone,var(--action));stroke-width:1.75;fill:none;stroke-linejoin:round;stroke-linecap:round}
-.zx-hr .six-counts strong {font:600 30px/1.15 "Segoe UI",sans-serif;grid-column:2}
-.zx-hr .six-counts i {grid-column:1/-1;background:var(--grid);border-radius:3px;height:4px;margin-top:3px}
-.zx-hr .six-counts b {display:block;background:var(--tone);height:100%;border-radius:3px}
-.zx-hr .manager .six-counts button:is(:hover,[aria-pressed=true]) {background:color-mix(in srgb,var(--tone) 10%,var(--surface))}
-.zx-hr .manager .six-counts button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--tone)}
-.zx-hr .manager dialog:has(.six-types) {width:min(720px,95%);max-width:95%}
-.zx-hr .six-types {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
-.zx-hr .manager .six-types button {display:grid;grid-template-columns:30px 1fr;align-content:start;gap:6px 12px;padding:18px;text-align:left;white-space:normal;border:1px solid var(--grid);border-radius:8px;color:var(--ink)}
-.zx-hr .manager .six-types button:hover {border-color:var(--action);background:var(--hint)}
-.zx-hr .six-types b {font-size:16px;line-height:25px}
-.zx-hr .six-types span {grid-column:2;color:var(--secondary);line-height:1.6}
+.zx-hr .atlas-tabs {display:flex;gap:28px;border-bottom:1px solid var(--grid)}
+.zx-hr .manager .atlas-tabs button {padding:6px 0 12px;color:var(--secondary);display:flex;align-items:center;gap:8px;border-radius:0;font-size:15px;border-bottom:3px solid transparent;margin-bottom:-1px}
+.zx-hr .atlas-tabs b {font-size:14px;font-weight:500;padding:0 7px;background:var(--raised);border-radius:5px}
+.zx-hr .manager .atlas-tabs [aria-selected=true] {border-color:var(--brand);color:var(--action);font-weight:600}
+.zx-hr .atlas-tabs [aria-selected=true] b {background:var(--hint)}
+.zx-hr .type-counts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:16px 0}
+.zx-hr .manager .type-counts button {display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:9px 12px;color:var(--ink);text-align:left;padding:11px 16px 14px;font-size:16px;font-weight:500;border:1px solid var(--grid);border-radius:8px}
+.zx-hr .type-counts svg {stroke:var(--tone);stroke-width:1.7;fill:none;stroke-linejoin:round;stroke-linecap:round;width:38px;height:38px;padding:8px;border-radius:9px;background:color-mix(in srgb,var(--tone) 10%,var(--surface))}
+.zx-hr .type-counts strong {font:600 28px/1.2 "Segoe UI",sans-serif}
+.zx-hr .type-counts i {grid-column:1/-1;background:var(--grid);border-radius:3px;height:4px}
+.zx-hr .type-counts b {display:block;background:var(--tone);height:100%;border-radius:3px}
+.zx-hr .manager .type-counts button:is(:hover,[aria-pressed=true]) {background:color-mix(in srgb,var(--tone) 7%,var(--surface));border-color:var(--tone)}
 .zx-hr .rule-links {display:grid;gap:14px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
 .zx-hr .rule-links p {color:var(--secondary);margin:0}
 .zx-hr .rule-options {max-height:230px;overflow:auto;border:1px solid var(--grid);border-radius:6px}
 .zx-hr .manager .rule-options label {display:flex;flex-direction:row;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
 .zx-hr .rule-options label:hover,.zx-hr .rule-options label:has(:checked) {background:var(--hint)}
 .zx-hr .manual-row {display:grid;grid-template-columns:1fr 105px auto;align-items:center;gap:12px}
-@container hr (min-width:781px){
- .zx-hr .manager .flow-column:nth-child(3) button {height:16.66%}
+.zx-hr .manager .tg-wizard {max-width:1560px;gap:15px}
+.zx-hr .manager .tg-wizard .wizard-name {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:33%;color:var(--secondary)}
+.zx-hr .manager .tg-wizard .tg-version {padding:6px 16px;border-radius:6px;border:1px solid var(--grid);background:var(--surface)}
+.zx-hr .manager .tg-steps button {align-items:flex-start;padding:20px clamp(12px,2cqw,36px);border-bottom-width:3px}
+.zx-hr .manager .tg-steps button span {width:28px;height:28px;flex-shrink:0}
+.zx-hr .tg-steps b {font-size:16px;font-weight:600;line-height:28px}
+.zx-hr .tg-steps em {display:block;font-size:14px;font-style:normal;font-weight:400;color:var(--secondary);margin-top:2px}
+.zx-hr .manager :is(.tg-block,.tg-footer,.tg-steps){border-radius:10px}
+.zx-hr .manager .mgr-definition {padding:24px clamp(18px,3cqw,52px);min-height:0;gap:18px}
+.zx-hr .manager .mgr-definition .tg-grid {gap:30px}
+.zx-hr .manager .mgr-definition h3 {font-size:17px}
+.zx-hr .manager .mgr-definition textarea {resize:vertical}
+.zx-hr .manager .mgr-subject>div {display:flex}
+.zx-hr .manager .mgr-subject button {min-width:0;flex:1;min-height:40px}
+.zx-hr .definition-range,.zx-hr .rule-model,.zx-hr .rule-model label,.zx-hr .rule-heading,.zx-hr .rule-heading label {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.zx-hr .rule-heading {justify-content:space-between}
+.zx-hr .rule-heading label,.zx-hr .rule-model label {white-space:nowrap;flex-wrap:nowrap}
+.zx-hr .manager .rule-heading select,.zx-hr .manager .rule-model select {width:auto;min-width:160px}
+.zx-hr .definition-range span,.zx-hr .rule-model span,.zx-hr .sample-count,.zx-hr .review-context {color:var(--secondary)}
+.zx-hr .manager .tg-columns {grid-template-columns:clamp(248px,23cqw,360px) minmax(0,1fr);gap:15px}
+.zx-hr .manager .tg-sources {gap:15px;padding:20px}
+.zx-hr .manager .tg-sources .rule-links {gap:8px}
+.zx-hr .manager .tg-sources>div+.rule-links {border-top:1px solid var(--grid);padding-top:14px}
+.zx-hr .manager .tg-sources .tg-empty {padding:10px 0;text-align:left}
+.zx-hr .manager :is(.tg-sources,.tg-multi) label {cursor:pointer}
+.zx-hr .manager .tg-chips {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.zx-hr .tg-chips b {font-weight:500;color:var(--secondary)}
+.zx-hr .manager .tg-chips span {color:var(--action);background:var(--hint);overflow-wrap:anywhere}
+.zx-hr .manager .tg-config {gap:16px}
+.zx-hr .manager .tg-columns[data-prompt=true] .tg-config {grid-template-rows:auto auto minmax(230px,1fr) auto;align-content:stretch}
+.zx-hr .manager .tg-columns[data-prompt=true] textarea {height:100%;resize:none;line-height:1.9;padding:14px 18px;font-size:15px}
+.zx-hr .manager .tg-config .tg-formula {overflow-wrap:anywhere}
+.zx-hr .manager .sample-count {margin-top:-10px}
+.zx-hr .manager .tg-people {grid-template-columns:repeat(auto-fill,minmax(min(252px,100%),1fr))}
+.zx-hr .manager .tg-people>div {background:var(--raised);border-radius:8px}
+.zx-hr .manager .tg-people b {display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;padding:0;border-radius:50%;color:var(--action);background:var(--hint);font-size:16px}
+.zx-hr .manager .tg-people span {overflow-wrap:anywhere}
+.zx-hr .manager .review-source {display:inline-block;color:var(--action);background:var(--hint);padding:2px 8px;border-radius:4px}
+.zx-hr .manager .tg-table tbody tr {cursor:pointer}
+.zx-hr .manager .tg-table tbody tr:hover {background:var(--raised)}
+.zx-hr .manager .review-context {display:flex;flex-wrap:wrap;gap:8px 18px}
+.zx-hr .manager .review-output p {font-size:17px;white-space:pre-line;overflow-wrap:anywhere}
+.zx-hr .manager .review-evidence p {padding-top:12px;display:flex;gap:14px;overflow-wrap:anywhere;border-top:1px dashed var(--grid)}
+.zx-hr .review-evidence b {flex-shrink:0;display:grid;place-items:center;color:var(--action);background:var(--hint);width:26px;height:26px;border-radius:50%}
+.zx-hr .manager .tg-publish dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.zx-hr .manager .tg-publish dl div {grid-template-columns:105px minmax(0,1fr);overflow-wrap:anywhere}
+.zx-hr .manager .tg-publish dl div:nth-child(n+7) {grid-column:1/-1}
+.zx-hr .manager .tg-footer button:first-of-type {margin-right:auto}
+@container hr (max-width:1120px){
+ .zx-hr .type-counts{gap:8px}
+ .zx-hr .manager .type-counts button{padding:10px;gap:6px;font-size:14px;grid-template-columns:27px 1fr auto}
+ .zx-hr .type-counts svg{width:27px;height:27px;padding:4px}
+ .zx-hr .type-counts strong{font-size:22px}
+ .zx-hr .manager .tg-steps button{padding:12px 8px;gap:8px}
+ .zx-hr .manager .tg-steps em{line-height:1.5}
+ .zx-hr .manager .mgr-definition .tg-grid{gap:16px}
 }
-@container hr (max-width:1080px){
- .zx-hr .six-counts {grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
- .zx-hr .manager .six-counts button {grid-template-columns:22px 1fr auto;gap:4px;padding:6px 10px}
- .zx-hr .six-counts strong {grid-column:3;font-size:22px}
+@container hr (max-width:920px){
+ .zx-hr .manager .tg-steps em{display:none}
+ .zx-hr .manager .tg-steps b{font-size:14px}
+ .zx-hr .manager .tg-wizard .wizard-name {display:none}
+ .zx-hr .manager .tg-publish dl{grid-template-columns:minmax(0,1fr)}
+ .zx-hr .manager .tg-columns {grid-template-columns:minmax(0,1fr)}
+}
+@container hr (max-width:780px){
+ .zx-hr .manager .tg-wizard{gap:8px}
+ .zx-hr .manager .tg-steps button{align-items:center;justify-content:center;padding:8px 1px;gap:3px}
+ .zx-hr .manager .tg-steps button span{height:22px;width:22px}
+ .zx-hr .manager .tg-footer button{padding:8px 10px}
+ .zx-hr .manager .tg-wizard .tg-version{padding:3px 5px;margin-left:0}
+ .zx-hr .manager .mgr-definition{padding:15px}
+ .zx-hr .manager .tg-sources{padding:14px}
+ .zx-hr .manager .tg-columns[data-prompt=true] textarea{padding:12px}
 }
 @container hr (max-width:650px){
- .zx-hr .six-counts {grid-template-columns:repeat(2,minmax(0,1fr))}
- .zx-hr .six-types {grid-template-columns:minmax(0,1fr);gap:7px}
- .zx-hr .manager .six-types button {padding:10px}
+ .zx-hr .type-counts{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px 0}
+ .zx-hr .atlas-tabs {gap:0;justify-content:space-between}
+ .zx-hr .manager .atlas-tabs button {font-size:14px;gap:5px}
+ .zx-hr .manager .tg-publish dl div{grid-template-columns:82px minmax(0,1fr)}
+ .zx-hr .manager .tg-footer [role=alert]{flex-basis:100%}
+ .zx-hr .manager .tg-steps b{line-height:1.6}
+}
+
+.zx-hr .manager .version-tools {display:flex;align-items:center;gap:12px;margin-left:auto}
+.zx-hr .manager .version-tools button {color:var(--action)}
+.zx-hr .manager .tg-scroll[data-step="2"] .tg-block {gap:12px;padding:16px 22px}
+.zx-hr .manager .tg-scroll[data-step="2"] .tg-people>div {padding:9px 12px}
+.zx-hr .manager .tg-scroll[data-step="2"] .tg-run {padding-top:12px}
+.zx-hr .manager .tg-scroll[data-step="2"] .tg-table :is(td,th){padding-top:8px;padding-bottom:8px}
+.zx-hr .manager .tg-scroll[data-step="2"] .sample-count {margin-top:-6px}
+.zx-hr .manager .tg-sources .rule-links .rule-options {max-height:none;overflow:visible}
+@container hr (min-width:921px){
+  .zx-hr .manager .tg-columns {height:100%;grid-template-rows:minmax(0,1fr)}
+  .zx-hr .manager .tg-columns>.tg-block {overflow:auto;min-height:0}
+  .zx-hr .manager .tg-sources {gap:10px}
+  .zx-hr .manager .tg-sources label {padding-block:4px}
+  .zx-hr .manager .tg-sources .rule-options label {padding:8px 12px}
+  .zx-hr .manager .tg-columns[data-prompt=true] .tg-config {grid-template-rows:auto auto minmax(155px,1fr) auto}
+}
+@container hr (max-width:580px){
+  .zx-hr .manager .tg-wizard .version-tools {gap:6px}
+  .zx-hr .manager .tg-scroll[data-step="2"] .tg-block {padding:12px}
 }

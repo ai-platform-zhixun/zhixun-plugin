@@ -1,6 +1,6 @@
 import { TagAtlas, audience, groupBuckets, otherGroups } from './TagAtlas'
 import { useEffect, useRef, useState } from 'react'
-import { taxonomy, template, linked, pinName, configOf, subjects, categories, methods, fields, ruleSummary, tagStatus, initial, type Tag, type Group, type Field,
+import { taxonomy, outputLabel, linked, pinName, configOf, subjects, categories, methods, fields, ruleSummary, tagStatus, initial, type Tag, type Group, type Field,
   type Workspace, type Config, type Version } from './tag-model'
 import { Dialog, type Action } from './TagViews'
 import type { Edit } from './TagWizard'
@@ -102,7 +102,7 @@ function Inspector({tags,row,group,close,edit,copy,move,invoke,busy,error,histor
       <div className="lib-caption"><h3>{c.name}</h3><select aria-label="查看版本" value={v} onChange={e=>pick(Number(e.target.value))}>
         {variants.map(item=><option key={item.version} value={item.version}>v{item.version} · {item.version>row.version?'草稿':item.version===row.version?tagStatus(row):'历史版本'}</option>)}
       </select></div>
-      <dl>{[['标签分组',group],['适用对象',subjects[c.subject]],['标签类型',categories[c.kind]],['生成方式',methods[c.kind]],
+      <dl>{[['标签分组',group],['适用对象',subjects[c.subject]],['标签类型',categories[c.kind]],['输出形式',outputLabel(c)],['生成方式',methods[c.kind]],
         ['业务口径',c.description||'未填写'],['规则内容',ruleSummary(c,tags)||'未填写'],
         ['运行范围',draft?'发布时指定':current.scope||'全部范围'],['标签更新',row.updated]].map(([k,x])=>
         <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
@@ -128,12 +128,12 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
   const [group,choose]=useState(all)
   const [category,classify]=useState('')
   const [hideChart,hide]=useState(true)
-  const [creating,create]=useState(false)
   const [viewing,templates]=useState(false)
-  const definitions=tags.filter(t=>configOf(t).kind!=='insight')
-  const shown=tags.filter(t=>(configOf(t).kind==='insight')===viewing)
   const [query,search]=useState('')
   const [scope,subject]=useState('')
+  const definitions=tags.filter(t=>configOf(t).kind!=='insight')
+  const scoped=definitions.filter(t=>!scope||audience(t)===scope)
+  const shown=viewing?tags.filter(t=>configOf(t).kind==='insight'):scoped
   const [mode,method]=useState('')
   const [status,filter]=useState('')
   const [checked,check]=useState<string[]>([])
@@ -147,7 +147,7 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
   const scroll=useRef<HTMLDivElement>(null)
   const selectAll=useRef<HTMLInputElement>(null)
   const catalog=[{id:all,name:viewing?'全部模板':'全部标签'},...groups,{id:'',name:'未分组'}]
-  const sorted=groupBuckets(definitions,groups)
+  const sorted=groupBuckets(scoped,groups)
   const tail=new Set(sorted.slice(4).map(g=>g.id))
   const groupName=(id:string)=>id===otherGroups?'其余分组':catalog.find(g=>g.id===id)?.name||'未分组'
   const counts=new Map<string,number>()
@@ -155,7 +155,7 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
   const result=shown.filter(t=>{
     const c=configOf(t)
     return (group===all||group===t.group||(group===otherGroups&&tail.has(t.group)))&&
-      (!category||categories[c.kind]===category)&&(!scope||audience(t)===scope)&&
+      (!category||categories[c.kind]===category)&&
       (!status||tagStatus(t)===status)&&(!mode||methods[c.kind]===mode)&&
       [c.name,c.description,t.live?.name,groupName(t.group),categories[c.kind]].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   })
@@ -172,18 +172,28 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
   useEffect(()=>{scroll.current?.scrollTo(0,0)},[query,scope,group,mode,status,order,current,size,category])
   useEffect(()=>{if(group===otherGroups?sorted.length<=5:group!==all&&group&&!groups.some(g=>g.id===group))choose(all)},[group,groups,sorted.length])
   function reset(index=1){inspect(undefined);check([]);setPage(index);clear()}
-  function filters(){classify('');search('');filter('');method('');subject('');reset()}
+  function filters(){classify('');search('');filter('');method('');reset()}
   function enter(id:string){choose(id);filters()}
   const axes=[group===all?'*':group,category||'*',scope||'*',status||'*']
   function pickAxis(axis:number,key:string){
     const clear=axes[axis]===key
     templates(false);enter(all)
     if(!clear)[choose,classify,subject,filter][axis](key)
+    else if(axis===2)subject('')
   }
   function cancel(){open(undefined);inspect(undefined);clear()}
   function start(row?:Tag,c?:Config) {
     cancel();check([])
-    if(!row){create(true);return}
+    if(!row){
+      const config=initial(scope==='org'?'ratio':category==='智能洞察'?'ai':
+        category==='基础属性'?'field':category==='计算指标'?'ratio':'education')
+      if(scope==='person')config.subject='person'
+      if(scope==='org'&&category==='特征判定')Object.assign(config,initial('condition'),{subject:'department'})
+      templates(false);filters()
+      if(group===otherGroups)choose(all)
+      edit({config,group:activeGroup?.id||''})
+      return
+    }
     const config=c?{...c,name:c.name.slice(0,43)+' 副本'}:configOf(row)
     edit({row:c?undefined:row,config,group:row.group})
   }
@@ -205,20 +215,10 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
       cancel()
       scroll.current?.querySelector<HTMLButtonElement>('tr[data-current=true] .lib-name')?.focus()
     }}}>
-    {creating&&<Dialog title="选择标签类型" close={()=>create(false)}>
-      <div className="six-types">{taxonomy.map(({title,example,kind,icon})=>
-        <button key={kind} aria-label={title} onClick={()=>{
-          const config=initial(kind)
-          if(scope==='org'&&['condition','combine','manual'].includes(kind))config.subject='department'
-          create(false);templates(false);filters()
-          edit({config,group:activeGroup?.id||''})
-        }}>
-          <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>
-          <b>{title}</b><span>{example}</span>
-        </button>)}</div>
-    </Dialog>}
-    <TagAtlas tags={definitions} viewing={viewing} templates={tags.length-definitions.length}
-      showTemplates={()=>{templates(!viewing);enter(all)}} groups={groups} sorted={sorted} selected={axes} pick={pickAxis}
+    <TagAtlas tags={scoped} all={definitions} scope={scope}
+      switchScope={value=>{subject(value);templates(false);enter(all)}}
+      viewing={viewing} templates={tags.length-definitions.length}
+      showTemplates={()=>{subject('');templates(!viewing);enter(all)}} groups={groups} sorted={sorted} selected={axes} pick={pickAxis}
       collapsed={hideChart||!!inspector} toggle={()=>{if(inspector)cancel();hide(inspector?false:!hideChart)}}/>
     <aside aria-label="标签分组">
       <div className="lib-heading"><h2>标签分组</h2><button title="新建分组" aria-label="新建分组" onClick={()=>open({type:'add'})}><Icon name="plus"/></button></div>
@@ -240,9 +240,6 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
         {viewing&&<button onClick={()=>{templates(false);enter(all)}}>返回标签</button>}
         <label className="lib-search"><Icon name="search"/><input type="search" aria-label="搜索标签" placeholder="搜索名称、分组或业务口径"
           value={query} onChange={e=>{search(e.target.value);reset()}}/></label>
-        <select aria-label="适用对象" value={scope} onChange={e=>{subject(e.target.value);reset()}}>
-          <option value="">全部对象</option><option value="person">人员标签</option><option value="org">组织标签</option>
-        </select>
         {!viewing&&<select aria-label="筛选标签类型" value={category} onChange={e=>{classify(e.target.value);reset()}}>
           <option value="">标签类型</option>{taxonomy.map(({title})=><option key={title}>{title}</option>)}
         </select>}
@@ -272,7 +269,7 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
             <th className="lib-select"><input type="checkbox" aria-label="全选本页" ref={selectAll} disabled={!rows.length}
               checked={!!rows.length&&selected.length===rows.length} onChange={e=>check(e.target.checked?rows.map(r=>r.id):[])}/></th>
             <th>{sortButton('name','标签名称')}</th>
-            <th>所属分组</th><th>对象</th><th>标签类型</th><th>状态</th><th>版本</th>
+            <th>所属分组</th><th>对象</th><th>输出形式</th><th>状态</th><th>版本</th>
             <th>{sortButton('recent','更新时间')}</th><th>操作</th>
           </tr></thead>
           <tbody>{rows.map(t=>{
@@ -285,7 +282,7 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
                 <span>{c.name}</span></button>
                 {t.live&&t.live.name!==c.name&&<div className="lib-live">生效中 · {t.live.name}</div>}</td>
               <td data-field="分组">{groupName(t.group)}</td><td data-field="对象">{subjects[c.subject]}</td>
-              <td data-field="类型" title={methods[c.kind]}>{categories[c.kind]}</td>
+              <td data-field="输出" title={methods[c.kind]}>{outputLabel(c)}</td>
               <td data-field="状态"><span className={'lib-state '+(t.enabled?'enabled':t.live?'stopped':'draft')}>{state}</span>
                 {t.live&&t.draft&&<div>v{t.version+1} 草稿</div>}</td>
               <td data-field="版本"><button className="lib-version" aria-label={'查看版本 '+c.name} onClick={()=>inspect({id:t.id,history:true})}>v{t.version||1}</button></td>
@@ -301,7 +298,7 @@ export function Library({workspace,edit,invoke,busy,error,clear}:Props) {
         </table>
         {!rows.length&&<div className="lib-empty"><Icon name="inbox"/>
           {category&&!query&&!scope&&!status&&!mode?<><p>暂时没有{category}标签</p>
-          <button onClick={()=>start()}>选择类型并新建</button></>:query||category||scope||status||mode?<><p>没有符合筛选条件的标签</p><button onClick={filters}>清空筛选</button></>:
+          <button onClick={()=>start()}>创建标签</button></>:query||category||status||mode?<><p>没有符合筛选条件的标签</p><button onClick={filters}>清空筛选</button></>:
           <><p>此分组还没有标签</p><button onClick={()=>start()}>在此分组新建标签</button></>}</div>}
       </div>
       <div className="lib-pages">

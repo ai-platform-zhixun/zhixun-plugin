@@ -2,7 +2,7 @@ import { Fragment, useId, useState, type CSSProperties } from 'react'
 import { taxonomy, categories, configOf, tagStatus, type Group, type Tag } from './tag-model'
 
 const dimensions=['业务分组','标签类型','适用对象','发布状态'] as const
-const colors=['#4676ef','#15ae99','#9663ea','#e79438','#cf5594','#58768c']
+const colors=['#4167df','#0b9987','#cc771c','#8158d6','#cf5594','#58768c']
 export const otherGroups='rest'
 export const audience=(tag:Tag)=>configOf(tag).subject==='person'?'person':'org'
 export function groupBuckets(tags:Tag[],groups:Group[]){
@@ -16,7 +16,7 @@ type Node={key:string; name:string; center:number; count:number; color:string}
 type Column={nodes:Node[]; keys:string[]}
 type Props={
   tags:Tag[]; groups:Group[]; sorted:Group[]; selected:string[]; pick:(axis:number,key:string)=>void
-  collapsed:boolean; toggle:()=>void; templates:number; showTemplates:()=>void; viewing:boolean
+  collapsed:boolean; toggle:()=>void; templates:number; showTemplates:()=>void; viewing:boolean; all:Tag[]; scope:string; switchScope:(value:string)=>void
 }
 
 function column(choices:Group[],keys:string[],palette:string[]):Column {
@@ -59,7 +59,7 @@ function Ribbons({a,b,highlight,unit}:{a:Column;b:Column;highlight:boolean[]|nul
   </svg>
 }
 
-export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,templates,showTemplates,viewing}:Props){
+export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,templates,showTemplates,viewing,all,scope,switchScope}:Props){
   const [hover,preview]=useState<[number,string]>()
   const overflow=sorted.length>5
   const buckets=overflow?[...sorted.slice(0,4),{id:otherGroups,name:'其余分组'}]:sorted
@@ -68,7 +68,7 @@ export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,temp
   const columns=[
     column(buckets,tags.map(t=>keys.has(t.group)?t.group:otherGroups),colors),
     column(options(taxonomy.map(t=>t.title)),tags.map(t=>categories[configOf(t).kind]),colors),
-    column([{id:'person',name:'人员标签'},{id:'org',name:'组织标签'}],tags.map(audience),['#387bdc','#1ead99']),
+    column([{id:'person',name:'员工标签'},{id:'org',name:'组织标签'}],tags.map(audience),['#387bdc','#1ead99']),
     column(options(['已发布','草稿','已停用']),tags.map(tagStatus),['#10a183','#587be0','#8c99aa']),
   ]
   const active=hover||selected.flatMap((key,i):[number,string][]=>key==='*'?[]:[[i,key]])[0]
@@ -84,7 +84,14 @@ export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,temp
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d={collapsed?'M3 6l5 5 5-5':'M3 10l5-5 5 5'}/></svg>
       </button>
     </div>
-    {collapsed&&<div className="six-counts">
+    <div className="atlas-tabs" role="tablist" aria-label="标签对象">
+      {['','person','org'].map((value,i)=>{
+        const name=['全部标签','员工标签','组织标签'][i]
+        return <button key={value} role="tab" aria-label={name} aria-selected={!viewing&&scope===value}
+          onClick={()=>switchScope(value)}>{name}<b>{value?all.filter(t=>audience(t)===value).length:all.length}</b></button>
+      })}
+    </div>
+    {collapsed&&<div className="type-counts">
       {taxonomy.map(({title,icon},i)=>{
         const count=columns[1].nodes[i].count
         return <button key={title} aria-pressed={selected[1]===title} aria-label={title+' '+count}
