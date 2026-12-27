@@ -57,7 +57,9 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
     assert (root['education']['硕士'],root['education']['博士'])==(523,70)
     assert sum(item['硕士']+item['博士'] for item in root['facts']['coverage'])==root['masters']
     assert sum(item['人次'] for item in root['facts']['tripPurpose'])==287
-    assert root['published']==[] and root['facts']['future']==[]
+    assert root['published']==[]
+    assert root['facts']['future']==[{'年度':2027,'事项':'计划轮岗','人数':135}]
+    assert root['org'][1]['轮岗与预计退休交集']==4
     assert root['reports'] is None and root['reviews'] is None
     assert len(root['days'])==5 and root['hours']>0
     hq=next(i for i,u in enumerate(root['units']) if u['label']=='集团本部')

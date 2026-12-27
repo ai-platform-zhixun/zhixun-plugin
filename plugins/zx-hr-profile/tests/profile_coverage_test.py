@@ -49,6 +49,13 @@ def run():
         assert str(gao["日期"])==str(person_plan["person"]["基本信息"]["计划轮岗日"])=="2027-03-01"
         assert not gao["已定"] and "交易系统" in gao["方向"]
         assert not read(employee=next(r for r in read(find="张晨")["matches"] if r["dept"]=="信息科技二部")["code"])["facts"]["rotation"]
+        trade=read(path=hq["path"]+[next(i for i,r in enumerate(hq["depts"]) if r["label"]=="交易部")])
+        changes=trade["facts"]["rotation"]
+        assert {r["工号"] for r in changes if r["计划"]}=={"DCEE00345","DCEE00464"}
+        assert sum(r["生效"] for r in changes)==1 and sum(r["已定"] for r in changes)==1
+        for r in changes:
+            assert read(employee=r["工号"])["facts"]["rotation"]==[r]
+        assert read(employee="DCEE00350")["facts"]["rotation"][0]["计划"]==1
         distinct=set()
         for item in people[:20]:
             record=read(employee=item["emp"])

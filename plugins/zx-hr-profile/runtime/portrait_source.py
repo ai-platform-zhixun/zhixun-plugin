@@ -160,12 +160,13 @@ def rotation_schedule(db,release):
                  WHEN unit='物业公司' AND dept='工程部' AND post='强电技工' THEN '设备'
                  ELSE '' END scenario
           FROM members m JOIN quota q USING(unit)
-          WHERE coalesce(dept,'')<>'' AND post_years>=1 AND (insight_actor IS NULL OR insight_actor IN ('高帆','林沐'))
+          WHERE coalesce(dept,'')<>'' AND post_years>=1
             AND post NOT LIKE '%试用%' AND emp NOT IN
             (SELECT emp FROM movements WHERE reason='轮岗' AND event_day BETWEEN '2026-01-01' AND '2026-12-19')
         ), ranked AS (
           SELECT *,row_number() OVER(PARTITION BY unit,dept ORDER BY scenario<>'' DESC,emp) AS turn
           FROM candidates
+          WHERE insight_actor IS NULL OR scenario<>''
         ), selected AS (
           SELECT *,row_number() OVER(PARTITION BY unit ORDER BY
             (scenario IN ('交流','演练','设施','交易','人事') OR scenario='设备' AND turn=1) DESC,turn,dept,emp) AS rn
