@@ -1,10 +1,42 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {preset,validateBinding,requestFor,toDraft,valueText} from '../src/tag-mcp.ts'
+import {preset,validateBinding,requestFor,toDraft,valueText,initialSystems,project,sourceDraft,sourcePreset,buildSource,exampleFor} from '../src/tag-mcp.ts'
 import {catalogPlans,scopeRows,promptFor,blockers} from '../src/demo-rules.ts'
 import {executeNow} from '../src/demo-queue.ts'
 import {entries} from '../src/demo-results.ts'
 const base=catalogPlans()[1]
+test('A single managed system projects two independent tag snapshots by subject, scope and field',()=>{
+  const [travel,finance]=initialSystems()
+  const org=project(travel,'组织',subjects,['travel_days'])
+  const staff=project(travel,'员工',scopeRows(catalogPlans()[0]).map(s=>s.subject),['trips'])
+  assert.equal(org.sourceId,staff.sourceId)
+  assert.deepEqual(org.fields.map(f=>f.key),['travel_days'])
+  assert.ok(staff.rows.length&&staff.rows.every(row=>row.code.startsWith('staff-')))
+  assert.match(staff.fields[0].meaning,/出差/)
+  assert.throws(()=>project(travel,'组织',[subjects[0]],['travel_days']),/有效值/)
+  assert.equal(finance.bindings.length,2)
+  const edited=sourceDraft(travel)
+  edited.fields[0].meaning='按已审批单据汇总'
+  const next=buildSource(edited,travel.id,2)
+  assert.notEqual(next.bindings[0].fields[0].meaning,staff.fields[0].meaning)
+  assert.equal(staff.revision,1)
+  assert.equal(project(next,'组织',subjects,['trips']).revision,2)
+  assert.throws(()=>project(next,'组织',subjects,['unknown']))
+})
+test('Custom system stores only selected values, and refuses missing semantics and wrong audience',()=>{
+  const d={...sourcePreset('custom','组织'),name:'采购系统',endpoint:'https://order.example/mcp',tool:'get_orders'}
+  d.fields[0].meaning='已登记订单数'
+  d.response=d.response.replace('"count": 1','"count": 5, "private": "sensitive"')
+  const source=buildSource(d,'custom-1',1)
+  assert.doesNotMatch(JSON.stringify(source),/sensitive/)
+  const custom={...d,month:'2026-12',fields:[{...d.fields[0],key:'orders'}],selected:['orders']}
+  const result=buildSource({...custom,response:exampleFor(custom)},'p',1)
+  assert.equal(result.bindings[0].fields[0].key,'orders')
+  assert.throws(()=>project(source,'员工',subjects,['count']))
+  assert.match(sourceDraft(source).response,/"count": 5/)
+  assert.throws(()=>buildSource({...d,fields:[{...d.fields[0],meaning:' '}]},'custom-1',2),/语义/)
+})
+
 const subjects=scopeRows(base).map(s=>s.subject)
 const draft=preset('travel','组织')
 const check=(p=draft)=>validateBinding(p,'组织',subjects)

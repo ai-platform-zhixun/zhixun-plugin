@@ -30,7 +30,7 @@ const client=await build({
   loader:{'.png':'dataurl'},jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},bundle:true,write:false,
   platform:'browser',format:'iife',target:'chrome104',minify:true,metafile:true,legalComments:'inline'
 })
-const allowed=/^src\/((tag-mcp|McpConfig|reading-basis|employee-evidence|portrait-fields|reading-examples|group-insights|portrait-tags|TagGallery|tag-condition|ResultLibrary|demo-results|TaskConsole|demo-queue|AnalysisDemo|DemoWizard|DemoAssistant|DemoArt|TagViews|demo-catalog|demo-rules|demo-assistant)\.tsx?|brand\.png|group-performance\.json)$/
+const allowed=/^src\/((tag-mcp|SourceBrowser|McpConfig|reading-basis|employee-evidence|portrait-fields|reading-examples|group-insights|portrait-tags|TagGallery|tag-condition|ResultLibrary|demo-results|TaskConsole|demo-queue|AnalysisDemo|DemoWizard|DemoAssistant|DemoArt|TagViews|demo-catalog|demo-rules|demo-assistant)\.tsx?|brand\.png|group-performance\.json)$/
 for(const file of Object.keys(client.metafile.inputs))if(file.startsWith('src/'))assert.match(file,allowed)
 const style=`
 *{box-sizing:border-box}
@@ -54,4 +54,5 @@ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 await mkdir(dest,{recursive:true})
 const path=join(dest,'AI分析引擎.html')
 await writeFile(path,html,'utf8')
+await writeFile(join(dest,'数据源管理.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 数据源管理</title><meta http-equiv="refresh" content="0; url=AI分析引擎.html#sources"><a href="AI分析引擎.html#sources">打开数据源管理</a></html>','utf8')
 console.log(path, Buffer.byteLength(html),'bytes')

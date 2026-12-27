@@ -60,7 +60,7 @@ export function scopeRows(p:Plan){
 }
 export function promptFor(p:Plan){
   const instructions=basePrompt(p)
-  return p.mcp?.length?instructions+'\n补充依据（MCP 本地校验）　'+p.mcp.map(bindingText).join('；')+'。仅核对同一对象的来源数据，缺失留空，不改变标签判断。':instructions
+  return p.mcp?.length?instructions+'\n补充依据（MCP 本地校验）　'+p.mcp.map(link=>bindingText(link)+'（'+link.fields.map(f=>f.label+'：'+(f.meaning??f.key)).join('，')+'）').join('；')+'。仅核对同一对象的来源数据，缺失留空，不改变标签判断。':instructions
 }
 function basePrompt(p:Plan){
   if(p.condition)return '按「'+conditionText(p.condition)+'」生成「'+p.names[p.focus]+'」。逐一列出对象、原始取值、判断结果和证据。资料不足时保留待核对。'+(p.purpose==='只看事实'?'仅陈述事实。':'补充核对建议。')

@@ -1,4 +1,6 @@
-import {McpConfig,McpSummary} from './McpConfig'
+import {meaningOf} from './SourceBrowser'
+import type {Directory} from './tag-mcp'
+import {McpFields,McpSummary,stale} from './McpConfig'
 import {themeOf,dimensions,dimensionOf} from './portrait-tags'
 import {derive,sourceStage,sourceOptions,supportsCondition,conditionError,conditionText,type Condition} from './tag-condition'
 import {useRef,useState} from 'react'
@@ -8,14 +10,15 @@ import {Dialog} from './TagViews'
 import {degreeOptions, isOrg, meanings, scenario, topics, type Degree, type Topic, type Story} from './demo-catalog'
 import {blockers,displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,sameTag,scopeRows,signalError,signalFor,signalRule,withSignal,weekDays,type Plan} from './demo-rules'
 
-export type Draft={plan:Plan; fresh:boolean}
-type Props={gallery:boolean;draft:Draft; plans:Plan[]; cancel:()=>void; save:(d:Draft)=>void; publish:(p:Plan,immediate?:boolean)=>void}
+export type Draft={preferred?:string;plan:Plan; fresh:boolean}
+type Props={directory:Directory;gallery:boolean;draft:Draft; plans:Plan[]; cancel:()=>void; save:(d:Draft)=>void; publish:(p:Plan,immediate?:boolean)=>void}
 const steps=['标签定义','规则配置','验证与复核','发布与运行']
 
-const descriptions=['业务场景与取值','字段、MCP 与提示词','样本验证与人工复核','刷新方式与生成任务']
+const descriptions=['业务场景与取值','选择字段与提示词','样本验证与人工复核','刷新方式与生成任务']
 
-export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
+export function DemoWizard({directory,draft,plans,gallery,cancel,save,publish}:Props){
   const [p,set]=useState(draft.plan)
+  const [external,switchFields]=useState(!!draft.preferred||!!draft.plan.mcp?.length)
   const [step,go]=useState(0)
   const [leaving,leave]=useState(false)
   const [sample,inspect]=useState<Story>()
@@ -92,8 +95,12 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
   function next(immediate=false){
     const issue=validate()
     if(issue){fail(issue);return}
+    if(step>=1&&stale(p.mcp??[],directory.systems)){
+      switchFields(true)
+      fail('外部字段已更新，请移除旧版后重新选择。');return
+    }
     if(step===1&&stage.fields.some(f=>!p.inputs.includes(f))){
-      fail('该规则还需要以下字段　'+stage.fields.filter(f=>!p.inputs.includes(f)).join('、'));return
+      switchFields(false);fail('该规则还需要以下字段　'+stage.fields.filter(f=>!p.inputs.includes(f)).join('、'));return
     }
     if(step===2&&!verified){fail('请先运行验证并复核所有选中对象。');return}
     fail('')
@@ -140,7 +147,7 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
           <label>运行范围<select value={p.scope} onChange={e=>change({scope:e.target.value})}>
             {(!condition||condition.base.scope==='全部对象')&&<option>全部对象</option>}{recipe.stories.filter(r=>stage.target==='员工'||isOrg(r.subject)).map(r=><option key={r.subject}>{r.subject}</option>)}</select></label>
         </div>
-        {!!p.mcp?.length&&<p>切换规则或运行范围后，请在下一步重新校验 MCP 字段。</p>}
+        {!!p.mcp?.length&&<p>切换规则或运行范围后，请在下一步重新选择外部字段。</p>}
         {condition&&<div className="ga-rule">
           <b>命中条件</b><span>{condition.base.names[condition.base.focus]}</span>
           {unit?<><select aria-label="判定方式" value={condition.op} onChange={e=>setCondition({op:e.target.value as Condition['op']})}>
@@ -179,14 +186,20 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
       </>}
       {step===1&&<div className="dm-config">
         <div className="dm-card">
+          <div className="ds-switch" role="group" aria-label="字段来源">
+            <button aria-pressed={!external} onClick={()=>switchFields(false)}>业务字段 · {p.inputs.length}</button>
+            <button aria-pressed={external} onClick={()=>switchFields(true)} aria-label="外部系统">外部系统 · {p.mcp?.reduce((n,b)=>n+b.fields.length,0)??0}</button>
+          </div>
+          {!external&&<>
           {condition&&<><h3>引用标签</h3><p className="ga-input">{condition.base.names[condition.base.focus]} · v{condition.base.version}</p>
             <p>{displayRule(condition.base,condition.base.focus)}</p></>}
           <div className="dm-head"><h3>引用字段</h3>
           {missing.length>0&&<button className="tg-secondary da-ai" onClick={()=>change({inputs:stage.fields,prompt:''})}><Brand size={20}/>智询补齐字段</button>}</div><p className="da-origin"><Mark name="source"/>{stage.source}</p>
-          {stage.fields.map(f=><label className="dm-fact" key={f}><input type="checkbox" checked={p.inputs.includes(f)}
-            onChange={()=>change({inputs:p.inputs.includes(f)?p.inputs.filter(v=>v!==f):[...p.inputs,f],prompt:''})}/>{f}</label>)}
-          <McpConfig target={stage.target} subjects={samples.filter(row=>isOrg(row.subject)===(stage.target==='组织')).map(r=>r.subject)}
-            links={p.mcp??[]} update={mcp=>change({mcp,prompt:''})}/>
+          {stage.fields.map(f=><label className="dm-fact" key={f}><input type="checkbox" aria-label={f} checked={p.inputs.includes(f)}
+            onChange={()=>change({inputs:p.inputs.includes(f)?p.inputs.filter(v=>v!==f):[...p.inputs,f],prompt:''})}/><span>{f}<small>{meaningOf(directory,stage.source,f)}</small></span></label>)}
+          </>}
+          {external&&<McpFields systems={directory.systems} preferred={draft.preferred} target={stage.target} subjects={samples.filter(row=>isOrg(row.subject)===(stage.target==='组织')).map(r=>r.subject)}
+            links={p.mcp??[]} update={mcp=>change({mcp,prompt:''})}/>}
           {!condition&&<><h3 className="da-divider-top">引用标签</h3>
           {stage.refs.length?stage.refs.map(i=><div key={i} className="dm-fact"><b>↳</b>{p.names[i]}</div>):<p>由源字段直接生成</p>}</>}
         </div>

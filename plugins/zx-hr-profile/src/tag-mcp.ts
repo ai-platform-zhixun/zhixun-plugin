@@ -2,10 +2,10 @@ import {scenarios} from './reading-examples.ts'
 
 export type SubjectType='组织'|'员工'
 export type SystemType='travel'|'finance'|'custom'
-export type Field={key:string;label:string;unit:string}
+export type Field={meaning?:string;key:string;label:string;unit:string}
 type SystemConfig={kind:SystemType;name:string;endpoint:string;tool:string;month:string;key:string}
 export type McpDraft=SystemConfig&{fields:Field[];selected:string[];response:string}
-export type Binding=SystemConfig&{sample?:boolean;fields:Field[];rows:{code:string;values:(number|null)[]}[]}
+export type Binding=SystemConfig&{sourceId?:string;revision?:number;sample?:boolean;fields:Field[];rows:{code:string;values:(number|null)[]}[]}
 export const systems={travel:'差旅系统',finance:'财务系统',custom:'自定义系统'}
 export const keyFor=(target:SubjectType)=>target==='组织'?'org_code':'employee_no'
 
@@ -92,12 +92,84 @@ export function validateBinding(d:McpDraft,target:SubjectType,subjects:string[])
   return {kind:d.kind,name,endpoint:url.href,tool,month:d.month,key:d.key,fields,rows,sample:d.response===sampleResponse(d.kind,target)}
 }
 
-export const bindingText=(link:Binding)=>link.name+' · '+link.tool+' · '+link.month+' · '+link.fields.map(f=>f.label).join('、')
+
+export type Audience=SubjectType|'组织与员工'
+export type SourceDraft=McpDraft&{audience:Audience}
+export type ManagedSource={id:string;revision:number;bindings:Binding[]}
+export type Directory={systems:ManagedSource[];notes:Record<string,string>}
+const targets=(a:Audience):SubjectType[]=>a==='组织与员工'?['组织','员工']:[a]
+const meanings:Record<string,string>={
+  trips:'统计月内已完成的出差人次，按出差单去重',
+  travel_days:'按实际出差日期汇总人天，跨月按日期拆分',
+  claims:'统计月内已提交的报销单数，不含撤回单据',
+  pending:'月末仍处于审核流程中的报销单数',
+  count:'统计月内有效记录的数量'
+}
+function mergeResponses(texts:string[]){
+  const rows=texts.flatMap(parseRows)
+  return JSON.stringify({jsonrpc:'2.0',id:1,result:{structuredContent:{rows}}},null,2)
+}
+export function sourcePreset(kind:SystemType,audience:Audience='组织与员工'):SourceDraft{
+  const d=preset(kind,targets(audience)[0])
+  const fields=d.fields.map(f=>({...f,meaning:meanings[f.key]}))
+  const response=mergeResponses(targets(audience).map(t=>sampleResponse(kind,t)))
+  return {...d,fields,audience,response,selected:fields.map(f=>f.key)}
+}
+// Generate a new local example only on explicit request. Never merge it into a pasted response.
+export function exampleFor(d:SourceDraft){
+  const rows=parseRows(sourcePreset(d.kind,d.audience).response).map((row,i)=>{
+    const key='org_code' in row?'org_code':'employee_no'
+    const values=Object.fromEntries(d.fields.filter(f=>d.selected.includes(f.key)).map((f,j)=>
+      [f.key,d.kind==='custom'?(i+1)*(j+1):row[f.key]]))
+    return {...values,[key]:row[key],month:d.month}
+  })
+  return JSON.stringify({jsonrpc:'2.0',id:1,result:{structuredContent:{rows}}},null,2)
+}
+export function sourceDraft(s:ManagedSource):SourceDraft{
+  const b=s.bindings[0]
+  const audience=s.bindings.length===2?'组织与员工':b.key==='org_code'?'组织':'员工'
+  const d=sourcePreset(b.kind,audience)
+  const fields=b.kind==='custom'?b.fields:d.fields.map(f=>b.fields.find(x=>x.key===f.key)??f)
+  const response=mergeResponses(s.bindings.map(v=>toDraft(v,v.key==='org_code'?'组织':'员工').response))
+  return {...d,name:b.name,tool:b.tool,endpoint:b.endpoint,month:b.month,
+    selected:b.fields.map(f=>f.key),fields:fields.map(f=>({...f})),response}
+}
+export function buildSource(d:SourceDraft,id:string,revision:number):ManagedSource{
+  const fields=d.fields.filter(f=>d.selected.includes(f.key))
+  if(fields.some(f=>!f.meaning?.trim()||f.meaning.length>100))throw new Error('请填写所选字段的业务语义，最多 100 字。')
+  if(new Set(fields.map(f=>f.label.trim())).size!==fields.length)throw new Error('字段名称不能重复。')
+  const all=parseRows(d.response)
+  const types=targets(d.audience)
+  if(all.some(r=>types.filter(t=>typeof r[keyFor(t)]==='string').length!==1||
+    ('org_code' in r&&'employee_no' in r)))throw new Error('每条记录须提供一个对应的组织编码或员工编号。')
+  const bindings=types.map(t=>{
+    const key=keyFor(t)
+    const rows=all.filter(r=>typeof r[key]==='string')
+    if(!rows.length)throw new Error('缺少'+t+'记录，请核对适用对象。')
+    const response=JSON.stringify({jsonrpc:'2.0',id:1,result:{structuredContent:{rows}}},null,2)
+    const b=validateBinding({...d,key,response},t,cases.filter(c=>c.type===t).map(c=>c.name))
+    return {...b,sourceId:id,revision}
+  })
+  return {id,revision,bindings}
+}
+export const initialSystems=()=>[buildSource(sourcePreset('travel'),'travel',1),buildSource(sourcePreset('finance'),'finance',1)]
+export function project(source:ManagedSource,target:SubjectType,subjects:string[],selected:string[]):Binding{
+  const data=source.bindings.find(b=>b.key===keyFor(target))
+  if(!data)throw new Error('系统不支持当前标签对象。')
+  const cols=data.fields.map((f,i)=>selected.includes(f.key)?i:-1).filter(i=>i>=0)
+  if(!cols.length||cols.length!==selected.length)throw new Error('字段已变更，请重新选择。')
+  const codes=new Set(subjects.map(codeFor))
+  const rows=data.rows.filter(r=>codes.has(r.code)).map(r=>({code:r.code,values:cols.map(i=>r.values[i])}))
+  if(cols.some((_,i)=>!rows.some(r=>r.values[i]!==null)))throw new Error('当前范围没有有效值。')
+  return {...data,fields:cols.map(i=>({...data.fields[i]})),rows}
+}
+
+export const bindingText=(link:Binding)=>link.name+(link.revision?' v'+link.revision:'')+' · '+link.tool+' · '+link.month+' · '+link.fields.map(f=>f.label).join('、')
 export function valueText(link:Binding,subject:string){
   const row=link.rows.find(v=>v.code===codeFor(subject))
   return row?link.fields.map((f,i)=>
     f.label+' '+(row.values[i]==null?'未提供':row.values[i]+f.unit)).join('，'):'未匹配'
 }
 export function evidenceFor(link:Binding,subject:string){
-  return link.name+'（'+link.month+'，'+link.tool+'）'+valueText(link,subject)
+  return link.name+(link.revision?' v'+link.revision:'')+'（'+link.month+'，'+link.tool+'）'+valueText(link,subject)
 }

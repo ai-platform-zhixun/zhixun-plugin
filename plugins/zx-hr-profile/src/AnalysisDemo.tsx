@@ -10,6 +10,8 @@ import {Dialog} from './TagViews'
 import {DemoAssistant} from './DemoAssistant'
 import {reviewAdvice} from './demo-assistant'
 import {DemoWizard,type Draft} from './DemoWizard'
+import {SourceBrowser} from './SourceBrowser'
+import {initialSystems,type Directory} from './tag-mcp'
 import {McpSummary} from './McpConfig'
 import {dimensionOf,originTerms,origins,themeOf,type Dimension} from './portrait-tags'
 import {topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
@@ -27,52 +29,6 @@ const glyphs=[
 type Pick={id:string;index:number}
 function rowsOf(plans:Plan[]){
   return plans.map(plan=>({plan,stage:flow(plan)[plan.focus],index:plan.focus}))
-}
-const fieldMeanings:Record<string,string>={
-  画像对象:'按画像中的组织或员工确定记录归属',原文标签:'保留画像中使用的短语，合并同一口径下的不同取值',洞察依据:'同一对象的维度小结、证据或重点发现，未提及的情况不作判断',
-  员工编号:'关联同一员工的履历与在册信息，统计时按人去重',最高学历:'按已毕业的最高学历判断是否符合学历范围',毕业日期:'筛选统计基准日及以前已毕业的记录',
-  行政归属:'按在册人员的行政组织分组，兼岗人员只计一次',在册状态:'确定统计基准日的在册范围',
-  考核年度:'核对考核年份是否连续、完整',考核等级:'逐年核对是否达到优秀等级',
-  牵头人:'关联承担项目牵头责任的员工',首次牵头日期:'判断首次带队发生的时间',项目级别:'筛选纳入统计范围的重点项目',
-  项目编号:'关联项目与验收记录',验收状态:'区分已验收与尚未验收的项目',
-  月份:'识别连续的完整统计月',实际工时:'计算当月日均工时的分子',有效工作日:'计算日均工时的分母，为零时不计算',
-  预计退休日:'判断是否进入未来十二个月的退休窗口',主岗:'定位需交接的主要岗位',
-  带教人:'识别经验传授人',学员:'关联参加带教和演练的员工',演练纪要:'查找演练角色与实际操作的原文依据',独立主持记录:'核对是否独立主持过整场恢复',
-  关键任务:'确定需要接手的工作',交接要求:'核对接替人应当具备的独立操作记录',
-  成果编号:'关联同一成果的登记与使用记录，按成果去重',所属组织:'按牵头单位归集成果',登记日期:'判断成果是否在本期登记',
-  使用状态:'区分正式采纳、已使用、试用和待评审',使用单位:'核对成果的实际使用方',
-}
-function SourceBrowser({plans,start,assist}:{plans:Plan[];assist:(p:Plan)=>void;start:(p:Plan,i:number)=>void}){
-  const rows=rowsOf(plans.filter(p=>!p.condition))
-  const [selection,pick]=useState(0)
-  const origin=rows[selection]??rows[0]
-  const {source,fields,method,target}=origin.stage
-  const sources=Array.from(new Set(rows.map(r=>r.stage.source)))
-  const related=rows.filter(r=>r.stage.source===source)
-  return <>
-    <div className="dm-head"><h2>数据源管理</h2><span>{sources.length} 个数据来源　·　{rows.length} 个关联标签</span></div>
-    <div className="dm-split">
-      <div className="dm-card dm-index da-sources">{sources.map(key=>{
-        const group=rows.filter(r=>r.stage.source===key)
-        return <button key={key} aria-pressed={source===key} onClick={()=>pick(rows.indexOf(group[0]))}>
-          <Mark name="source"/><b>{key}</b><span>{group.length}</span>
-        </button>
-      })}</div>
-      <div className="dm-card dm-detail da-dictionary">
-        <div className="dm-head"><h3>{source}</h3><span>{recipeOf(origin.plan).period}</span>
-          <div className="da-creation"><button className="tg-secondary da-ai" onClick={()=>assist(origin.plan)}><Brand size={20}/>智询推荐标签</button>
-            <button className="tg-primary" onClick={()=>start(origin.plan,origin.index)}><Mark name="plus"/>用这些字段新建标签</button></div></div>
-        <h4>关联标签</h4>
-        <div className="da-fields">{related.map(r=><button key={r.plan.id+'-'+r.index} aria-pressed={r===origin}
-          onClick={()=>pick(rows.indexOf(r))}><Mark name="tag" size={15}/>{r.stage.name}</button>)}</div>
-        <div className="dm-head"><h4>引用字段</h4><span>{fields.length} 项</span></div>
-        <div className="dm-table"><table aria-label="字段用途"><thead><tr><th>字段名称</th><th>业务用途</th></tr></thead>
-          <tbody>{fields.map(f=><tr key={f}><td><b>{f}</b></td><td>{fieldMeanings[f]}</td></tr>)}</tbody></table></div>
-        <div className="dm-head"><h4>生成规则</h4><span>{target}标签</span><Method kind={method}/></div>
-        <div className="dm-note">{displayRule(origin.plan,origin.index)}</div>
-      </div>
-    </div>
-  </>
 }
 function Drawer({children,close,advisor=false}:{children:ReactNode;close:()=>void;advisor?:boolean}){
   const title=advisor?'智询建标签':'标签详情'
@@ -127,8 +83,9 @@ function JobDetail({job,plans,advance,open}:{job:Task;plans:Plan[];advance:()=>v
 }
 
 export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
-  const [page,go]=useState<Nav>(()=>!leave&&location.hash==='#tasks'?'任务中心':!leave&&location.hash==='#results'?'洞察结果':!leave&&location.hash==='#tags'?'标签总览':'标签管理')
+  const [page,go]=useState<Nav>(()=>!leave&&location.hash==='#sources'?'数据源管理':!leave&&location.hash==='#tasks'?'任务中心':!leave&&location.hash==='#results'?'洞察结果':!leave&&location.hash==='#tags'?'标签总览':'标签管理')
   const [recent,highlight]=useState<Job>()
+  const [directory,setDirectory]=useState<Directory>(()=>({systems:initialSystems(),notes:{}}))
   const [saved,setPlans]=useState(catalogPlans)
   const plans=saved.map(p=>resolvePlan(p,saved))
   const [deleting,removeDraft]=useState<Draft>()
@@ -248,7 +205,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
         <button className="da-collapse" aria-label={fold?'展开侧栏':'收起侧栏'} title={fold?'展开侧栏':'收起侧栏'} onClick={()=>collapse(!fold)}><Mark name="fold"/><span>收起侧栏</span></button>
       </nav>
       <main ref={main} data-results={page==='洞察结果'} data-console={page==='任务中心'&&!selectedJob} data-library={page==='标签管理'&&!editor}>
-        {editor?<DemoWizard draft={editor} plans={plans} gallery={page==='标签总览'} cancel={()=>navigate(page==='标签总览'?'标签总览':'标签管理')} publish={publish}
+        {editor?<DemoWizard directory={directory} draft={editor} plans={plans} gallery={page==='标签总览'} cancel={()=>navigate(page==='标签总览'?'标签总览':'标签管理')} publish={publish}
           save={d=>{store([d,...drafts.filter(v=>!sameTag(v.plan,d.plan))]);navigate('标签管理')}}/>:
         <div className="dm-page" key={page}>
           {page==='标签总览'&&<TagGallery plans={plans} recent={recent} create={createFromGallery}
@@ -364,7 +321,13 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                     <button className="tg-primary" disabled={!!issue} onClick={()=>task(focusPlan(p,i))}>创建任务</button></div>
                 </Drawer>
               })()}
-          {page==='数据源管理'&&<SourceBrowser plans={plans} start={start} assist={origin=>assist({origin})}/>}
+          {page==='数据源管理'&&<SourceBrowser plans={plans} drafts={drafts.map(d=>d.plan)} directory={directory} update={setDirectory}
+            create={s=>{
+              const org=s.bindings[0].key==='org_code'
+              const base=plans.find(p=>p.topic==='load'&&p.focus===(org?2:1)&&supportsCondition(p))??
+                plans.find(p=>supportsCondition(p)&&sourceStage(p).target===(org?'组织':'员工'))
+              if(base){edit({fresh:true,plan:derive(base,'copy-'+(++serial.current)),preferred:s.id});top()}
+            }} start={start} assist={origin=>assist({origin})}/>}
           {page==='任务中心'&&<TaskConsole jobs={jobs} plans={plans} active={selectedJob}
             backToResult={originBatch&&originBatch===jobId?()=>navigate('洞察结果'):undefined}
             inspect={id=>{choose(id);top()}} view={view}
