@@ -12,6 +12,12 @@
 - `src/Organization.tsx` 只在洞察页应用紧凑功能栏。移除 SubjectCanvas 分流与关联样式，统一通过 Identity、Layered、GroupBoard、EmployeeOverview 和原生全部信息页显示。原“传统看板”开关独立保留。维度“查看依据”沿用 11 月同口径记录，全面明细保留原有历史月份。测评无起始年时提示年度未登记。
 - 在 Windows 和 Node 24.22.2 下运行 `npm.cmd run build`、`npm.cmd run typecheck`、`npm.cmd test`。使用本地 Electron 运行 `node scripts/portrait-electron.mjs`，分别指定 `HR_LAYOUT` 为 executive、basis、insight、dimension-insights、ribbon，`HR_LIVE=0`。对照输入框、标题标识、汇报、图组下钻、43 个维度入口和 32 条判断，含精简和全面下高帆的同月工时。未发布。
 
+### Windows 开发预览验收 · 2026-12-27
+
+先用本仓 be52dbf 生成两种 1.0.11 插件包，再由 [桌面 cc0ba77db](https://github.com/ai-platform-zhixun/zhixun-desktop/commit/cc0ba77dbae9d0f620d9dc14bac82995064894f1) 记录 F305 装配和 P15、K197、K200 验收。独立 Electron 通过上述五组检查和 193 项测试，九个对象覆盖 43 个维度入口、32 条判断和 78 个图组。Windows RC2 综合候选与默认程序均验证智询标识、原生输入框、员工追问、二部工时和返回。候选另验高帆资料栏、工作投入和 145.2% 的依据。
+
+随后入口更新至 948eaf1 的 1.0.12-portraits.5，沿用相同洞察和维度代码。再次从桌面抽屉进入，复验智询标识、对话、推荐追问、部门工时看板与员工跳转。两次预览均使用隔离数据。未发布，Web 和 Linux 生产待验收。
+
 ## 1.0.10 · K200 首屏和滚动距离
 
 沿用 1.0.9 的内容与完整图文默认值。在组织和员工原入口减少重复标题、层层留白和不齐的图文行。让管理者看到综合评价后能直接扫读前两维并按需跳到投入、发现和追问。保留头像、判断、标签、全部图表、展开收起、分析依据、跨对象返回和汇报。侧栏、窄窗与深浅色可用。不得整体缩放、裁掉正文或在卡片内增加滚动区。
