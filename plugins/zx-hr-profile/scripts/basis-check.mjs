@@ -1,8 +1,49 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {exampleReading,examples} from '../src/executive-reading.ts'
 import {assessment,period,work} from '../src/reading-basis.ts'
 
+// Both depths must keep the original business groups. The optional baseline stays on the test machine.
+async function checkPanels({screen,topics,id,name,title,index,baseline}){
+  const depth=screen.locator('.ly-switch').first()
+  const counts=id.startsWith('staff-')
+    ? (id==='staff-zhang'?[15,17,20,19,18]:[15,17,21,19,19])
+    : [20,31,20,28]
+  const paths=screen.locator('.tp-original')
+  const panels=paths.locator('.wk-grid > *')
+  let reference=baseline?.[name]?.[title]?.全面?.groups
+  if(baseline)assert.ok(reference,name+title+' 旧版图组清单缺失')
+  for(const mode of ['精简','全面']){
+    const key=name+' / '+title+' / '+mode
+    await depth.getByRole('button',{name:mode,exact:true}).click()
+    await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
+    assert.equal(await screen.locator('.tp-insight details[open]').count(),0,key)
+    assert.equal(await screen.locator('.tp-context').count(),mode==='全面'?await topics.count():0,key)
+    assert.equal(await paths.locator('.tp-section').count(),await topics.count(),key+' 子维度必须匹配业务图组')
+    assert.equal(await panels.count(),counts[index],key+' 原图表应和旧版全面一致')
+    const groups=await paths.locator('.wk-region').evaluateAll(nodes=>nodes.map(node=>[
+      node.dataset.area,Array.from(node.querySelectorAll('.wk-grid > *'),panel=>panel.innerText.split('\n')[0]),
+    ]))
+    if(reference)assert.deepEqual(groups,reference,key+' 业务图组、图表标题和顺序')
+    else reference=groups
+    assert.ok(await panels.evaluateAll(items=>items.every(e=>
+      e.offsetWidth>0&&e.offsetHeight>0&&getComputedStyle(e).visibility==='visible')),key)
+    assert.equal(await screen.getByText('相关图表',{exact:true}).count(),0,key)
+    assert.equal(await screen.locator('.tp-nav,.tp-band,.tp-contents').count(),0,key)
+    assert.doesNotMatch(await screen.innerText(),/图表目录|回到目录/,key)
+    assert.ok(await screen.evaluate(e=>{
+      const first=e.querySelector('.tp-original .wk-grid > *')
+      return first && first.getBoundingClientRect().top < e.querySelector('.tp-section').getBoundingClientRect().top
+        && e.scrollWidth<=e.clientWidth+2
+    }),key+' 原图表优先')
+    if(title==='工时投入'&&id==='group')assert.ok(await panels.evaluateAll(items=>
+      items[0].getBoundingClientRect().right<=items[1].getBoundingClientRect().left),key+' 应双列排图')
+  }
+  await depth.getByRole('button',{name:'精简',exact:true}).click()
+}
+
 export async function checkBasis({desk,page,capture,app}){
+  const baseline=process.env.HR_CHART_BASELINE?JSON.parse(await readFile(process.env.HR_CHART_BASELINE,'utf8')):undefined
   page.setDefaultTimeout(25000)
   const click=name=>desk.getByRole('button',{name,exact:true}).click()
   const select=async re=>{
@@ -78,12 +119,13 @@ export async function checkBasis({desk,page,capture,app}){
       await screen.locator('.hw-stats').first().waitFor()
       await screen.locator('.ly-section .wk-region').first().waitFor()
       assert.ok((await screen.locator('.ly-ai').innerText()).includes(d.name+' · 综合洞察'))
+      await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
       const topics=screen.locator('.tp-section')
       assert.ok(await topics.count()>=2)
       topicCount+=await topics.count()
       plotCount+=await topics.locator('.tp-plot').count()
       if(id==='staff-gao'&&i===0){
-        const education=topics.first()
+        const education=screen.locator('.tp-section[data-section="教育与专业背景"]')
         assert.match(await education.locator('.tp-result').innerText(),/网络工程.*工商管理硕士/)
         assert.doesNotMatch(await education.locator('.tp-methods').textContent(),/替班|值守|冲突/)
       }
@@ -106,31 +148,8 @@ export async function checkBasis({desk,page,capture,app}){
         await sub.locator('.tp-table table').first().waitFor()
         await sub.getByText('返回图表',{exact:true}).click()
         await sub.locator('summary').click()
-        const depth=screen.locator('.ly-switch').first()
-        for(const label of ['精简','全面']){
-          await depth.getByRole('button',{name:label,exact:true}).click()
-          await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
-          assert.equal(await screen.locator('.tp-insight details[open]').count(),0)
-          assert.equal(await screen.locator('.tp-context').count(),label==='全面'?await topics.count():0)
-          const original=screen.locator('.tp-original')
-          const charts=original.locator('.wk-grid > *')
-          const totals={group:[20,31,20,28],dept:[20,31,20,28],'staff-gao':[15,17,21,19,19]}
-          const expected=totals[id][i]
-          assert.equal(await charts.count(),expected,id+d.name+label+' 原图表应和旧版全面一致')
-          assert.ok(await charts.evaluateAll(items=>items.every(e=>e.getBoundingClientRect().height>0)))
-          assert.equal(await screen.getByText('相关图表',{exact:true}).count(),0)
-          assert.equal(await screen.locator('.tp-nav,.tp-band,.tp-contents').count(),0)
-          assert.doesNotMatch(await screen.innerText(),/图表目录|回到目录/)
-          assert.ok(await screen.evaluate(e=>{
-            const first=e.querySelector('.tp-original .wk-grid > *')
-            return first && first.getBoundingClientRect().top < e.querySelector('.tp-section').getBoundingClientRect().top
-              && e.scrollWidth<=e.clientWidth+2
-          }),id+d.name+label+' 原图表优先')
-          if(i===3&&id==='group')assert.ok(await charts.evaluateAll(items=>
-            items[0].getBoundingClientRect().right<=items[1].getBoundingClientRect().left))
-        }
-        await depth.getByRole('button',{name:'精简',exact:true}).click()
       }
+      await checkPanels({screen,topics,id,name:r.name,title:d.name,index:i,baseline})
       if(id.startsWith('staff-'))await desk.locator('.px-id .bd-face').waitFor()
       const proof=screen.locator('.ly-proof')
       if(i>0)await screen.locator('.ly-actions').getByText('查看依据',{exact:true}).click()
@@ -191,5 +210,5 @@ export async function checkBasis({desk,page,capture,app}){
   }
   assert.equal(dimensions,43)
   assert.equal(points,45)
-  console.log('PASS',dimensions,'dimension routes,',points,'judgments and evidence,',topicCount,'topic readings,',plotCount,'plots')
+  console.log('PASS',dimensions,'dimension routes,',dimensions*2,'board checks,',points,'judgments and evidence,',topicCount,'topic readings,',plotCount,'plots')
 }
