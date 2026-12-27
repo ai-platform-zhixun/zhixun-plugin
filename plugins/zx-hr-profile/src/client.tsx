@@ -19,6 +19,7 @@ import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
 import engine from './engine.css'
+import demoStyles from './analysis-demo.css'
 import tags from './tags.css'
 import management from './tag-library.css'
 import sourceFields from './source-fields.css'
@@ -76,6 +77,7 @@ export function apply(ctx: Client) {
       '\n' +
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity
+    node.textContent += '\n' + demoStyles
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

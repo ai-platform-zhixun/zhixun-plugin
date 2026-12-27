@@ -18,7 +18,7 @@ const out = process.env.HR_EVIDENCE
 const interactive=process.env.HR_LAYOUT==='inspect'
 const smoke=interactive && process.argv.includes('--smoke')
 let app, release, page, api, live
-if (process.env.HR_LAYOUT === 'engine' || (interactive && smoke)) process.env.ZHIXUN_HR_TAG_HOME = folder
+if (process.env.HR_LAYOUT === 'engine' || process.env.HR_LAYOUT === 'tag-demo' || process.argv.includes('--demo') || (interactive && smoke)) process.env.ZHIXUN_HR_TAG_HOME = folder
 try {
   if (out) await mkdir(out, { recursive: true })
   const env = Object.fromEntries(
@@ -273,7 +273,10 @@ try {
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: 'AI 分析引擎' }).click()
-    await page.getByRole('table',{name:'字段与语义'}).waitFor({ timeout: 40000 })
+    if(process.argv.includes('--demo')){
+      await page.getByRole('button',{name:'进入演示版'}).click()
+      await page.locator('.dm-library').waitFor()
+    } else await page.getByRole('table',{name:'字段与语义'}).waitFor({ timeout: 40000 })
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
       await page.waitForEvent('close', { timeout: 0 })
@@ -311,6 +314,8 @@ try {
   }
   if (interactive || demo || ['basis','executive','insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
+  } else if (process.env.HR_LAYOUT === 'tag-demo') {
+    await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})
   } else if (process.env.HR_LAYOUT === 'engine') {
     await (await import('./engine-check.mjs')).checkEngine({ page, app, desk, out })
   } else if (process.env.HR_LAYOUT === 'ribbon') {

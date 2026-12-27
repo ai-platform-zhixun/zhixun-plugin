@@ -8,6 +8,7 @@ import { initial, type Result, type Task, type Workspace, type Binding } from '.
 import { Icon, Library } from './TagLibrary'
 import { TagWizard, type Edit } from './TagWizard'
 import { Dialog, Results, type Action } from './TagViews'
+import { AnalysisDemo } from './AnalysisDemo'
 
 const menus = [
   ['标签管理','M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
@@ -44,6 +45,12 @@ function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
 }
 
 export function AnalysisEngine({ back }: { back: () => void }) {
+  const [session,setSession]=useState(0)
+  return session ? <AnalysisDemo key={session} back={back} leave={()=>setSession(0)} reset={()=>setSession(session+1)}/> :
+    <LiveEngine back={back} demo={()=>setSession(1)}/>
+}
+
+function LiveEngine({back,demo}:{back:()=>void;demo:()=>void}){
   const pool=useSnapshots()
   const [page, go] = useState(1)
   const [workspace,set]=useState<Workspace>()
@@ -136,6 +143,7 @@ export function AnalysisEngine({ back }: { back: () => void }) {
     <header>
       <button className="mgr-back" title="工作台首页" aria-label="工作台首页" onClick={back} disabled={busy||!!editor}><Icon name="back"/></button>
       <b>AI 分析引擎</b>
+      {!editor&&<button className="dm-enter" disabled={busy&&!!workspace} onClick={demo}>进入演示版</button>}
     </header>
     <div className="mgr-shell">
     <nav aria-label="分析模块">
