@@ -282,7 +282,7 @@
 }
 @container hr (max-width:880px){
   .zx-hr .manager.dm .mgr-shell{flex-direction:column}
-  .zx-hr .manager.dm:is([data-folded]) .mgr-shell>nav{width:100%;display:grid;grid-template-columns:1.15fr repeat(3,1fr);gap:5px;padding:6px 10px;border-bottom:1px solid var(--grid)}
+  .zx-hr .manager.dm:is([data-folded]) .mgr-shell>nav{width:100%;display:grid;grid-template-columns:1.15fr repeat(4,1fr);gap:5px;padding:6px 10px;border-bottom:1px solid var(--grid)}
   .zx-hr .manager.dm:is([data-folded]) .mgr-shell>nav button{flex:1;padding:9px 2px;margin:0;height:auto;font-size:13px}
   .zx-hr .manager.dm:is([data-folded]) .mgr-shell>nav button span{display:inline}
   .zx-hr .manager.dm main{padding:16px}

@@ -26,6 +26,7 @@ const reviewFocus:Record<Topic,string>={
   application:'按成果编号去重。已试用、获奖和已正式采纳需要分开统计。'
 }
 export function colorAdvice(p:Plan){
+  if(p.condition)return {kind:p.signals[p.focus].kind,text:'条件命中时采用所选业务含义，未命中和待核对保留原始判断。'}
   const stage=recipeOf(p).stages[p.focus]
   const configured=p.signals[p.focus]
   if(stage.unit&&configured.kind!=='事实'&&!signalError(p)){

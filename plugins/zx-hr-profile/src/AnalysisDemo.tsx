@@ -1,7 +1,9 @@
+import {TagGallery} from './TagGallery'
+import {derive,supportsCondition,sourceStage} from './tag-condition'
 import {ResultLibrary,initialLibrary} from './ResultLibrary'
 import {entryKey} from './demo-results'
 import {TaskConsole} from './TaskConsole'
-import {control,inPool,initialQueue,issueOf,tick,makeJob,type Task} from './demo-queue'
+import {control,inPool,initialQueue,issueOf,tick,executeNow,makeJob,type Task} from './demo-queue'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {Brand,Mark,MeaningBadge,Method,TopicArt} from './DemoArt'
 import {Dialog} from './TagViews'
@@ -11,10 +13,11 @@ import {DemoWizard,type Draft} from './DemoWizard'
 import {topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
 import {actions,blockers,catalogPlans,completedFor,displayRule,flow,focusPlan,fork,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
 
-type Nav='数据源管理'|'标签管理'|'任务中心'|'洞察结果'
-const pages:Nav[]=['数据源管理','标签管理','任务中心','洞察结果']
+type Nav='标签总览'|'数据源管理'|'标签管理'|'任务中心'|'洞察结果'
+const pages:Nav[]=['数据源管理','标签总览','标签管理','任务中心','洞察结果']
 const glyphs=[
   'M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 1 0 18 0V6M3 12a9 3 0 1 0 18 0',
+  'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   'M3 4h9l9 9-8 8-10-10ZM8 8h.1',
   'M9 4H4v17h16V4h-5M9 3h6v4H9zM8 14l3 3 5-6',
   'M4 3v17h17M8 16v-4m5 4V6m5 10V9',
@@ -37,7 +40,7 @@ const fieldMeanings:Record<string,string>={
   使用状态:'区分正式采纳、已使用、试用和待评审',使用单位:'核对成果的实际使用方',
 }
 function SourceBrowser({plans,start,assist}:{plans:Plan[];assist:(p:Plan)=>void;start:(p:Plan,i:number)=>void}){
-  const rows=rowsOf(plans)
+  const rows=rowsOf(plans.filter(p=>!p.condition))
   const [selection,pick]=useState(0)
   const origin=rows[selection]??rows[0]
   const {source,fields,method,target}=origin.stage
@@ -120,7 +123,8 @@ function JobDetail({job,plans,advance,open}:{job:Task;plans:Plan[];advance:()=>v
 }
 
 export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
-  const [page,go]=useState<Nav>(()=>!leave&&location.hash==='#tasks'?'任务中心':!leave&&location.hash==='#results'?'洞察结果':'标签管理')
+  const [page,go]=useState<Nav>(()=>!leave&&location.hash==='#tasks'?'任务中心':!leave&&location.hash==='#results'?'洞察结果':!leave&&location.hash==='#tags'?'标签总览':'标签管理')
+  const [recent,highlight]=useState<Job>()
   const [saved,setPlans]=useState(catalogPlans)
   const plans=saved.map(p=>resolvePlan(p,saved))
   const [deleting,removeDraft]=useState<Draft>()
@@ -186,20 +190,38 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
     const preferred=candidates.find(p=>!target||flow(p)[p.focus].target===target)??candidates[0]
     start(preferred,preferred.focus)
   }
+  function createFromGallery(topic?:Topic,audience=''){
+    const possible=plans.filter(p=>supportsCondition(p)&&(!topic||p.topic===topic)&&
+      (!audience||sourceStage(p).target===audience))
+    const source=possible.find(p=>sourceStage(p).unit==='%')??possible[0]
+    if(!source){
+      const fallback=plans.find(p=>p.id===p.topic&&(!topic||p.topic===topic)&&(!audience||sourceStage(p).target===audience))
+      if(fallback)start(fallback,fallback.focus)
+      return
+    }
+    edit({fresh:true,plan:derive(source,'copy-'+(++serial.current))})
+    top()
+  }
   function task(plan:Plan){
     const id=jobs[0].id+1
     setJobs(list=>[makeJob(plan,id),...list]);navigate('任务中心',id)
   }
-  function publish(plan:Plan){
-    setPlans(plans.some(p=>sameTag(p,plan))?plans.map(p=>sameTag(p,plan)?plan:p):[plan,...plans])
+  function publish(plan:Plan,immediate=false){
+    const next=plans.some(p=>sameTag(p,plan))?plans.map(p=>sameTag(p,plan)?plan:p):[plan,...plans]
+    const job=immediate?executeNow(plan,jobs[0].id+1,next,Date.now()):undefined
+    setPlans(next)
     store(drafts.filter(d=>!sameTag(d.plan,plan)))
-    clearFilters();task(plan)
+    clearFilters()
+    highlight(job)
+    if(!job){task(plan);return}
+    setJobs(list=>[job,...list])
+    navigate('标签总览')
   }
   function view(job:Job,row:Story){
     setLibrary({...initialLibrary,batch:String(job.id),selected:entryKey(job.id,row.subject)});navigate('洞察结果')
   }
   function locate(p:Plan,index:number){
-    if(page!=='标签管理')navigate('标签管理')
+    if(page!=='标签管理'&&page!=='标签总览')navigate('标签管理')
     select({id:p.id,index})
   }
   return <div className="ae tg manager dm" data-folded={fold}>
@@ -213,18 +235,21 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
     <div className="mgr-shell">
       <nav aria-label="分析模块">
         {pages.map((v,i)=><div key={v}>
-          {i%2===0&&<div className="da-section">{i===0?'数据与标签':'任务与洞察'}</div>}
-          <button aria-label={v} title={v} disabled={!!editor} aria-current={v===page?'page':undefined} onClick={()=>{if(v==='洞察结果')setLibrary(initialLibrary);navigate(v)}}>
+          {(i===0||v==='任务中心')&&<div className="da-section">{i===0?'数据与标签':'任务与洞察'}</div>}
+          <button aria-label={v} title={v} disabled={!!editor} aria-current={v===page?'page':undefined} onClick={()=>{highlight(undefined);if(v==='洞察结果')setLibrary(initialLibrary);navigate(v)}}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={glyphs[i]}/></svg><span>{v}</span>
-            {i===2&&jobs.length>complete.length&&<em>{jobs.length-complete.length}</em>}
+            {v==='任务中心'&&jobs.length>complete.length&&<em>{jobs.length-complete.length}</em>}
           </button>
         </div>)}
         <button className="da-collapse" aria-label={fold?'展开侧栏':'收起侧栏'} title={fold?'展开侧栏':'收起侧栏'} onClick={()=>collapse(!fold)}><Mark name="fold"/><span>收起侧栏</span></button>
       </nav>
       <main ref={main} data-results={page==='洞察结果'} data-console={page==='任务中心'&&!selectedJob} data-library={page==='标签管理'&&!editor}>
-        {editor?<DemoWizard draft={editor} plans={plans} cancel={()=>navigate('标签管理')} publish={publish}
+        {editor?<DemoWizard draft={editor} plans={plans} gallery={page==='标签总览'} cancel={()=>navigate(page==='标签总览'?'标签总览':'标签管理')} publish={publish}
           save={d=>{store([d,...drafts.filter(v=>!sameTag(v.plan,d.plan))]);navigate('标签管理')}}/>:
         <div className="dm-page" key={page}>
+          {page==='标签总览'&&<TagGallery plans={plans} recent={recent} create={createFromGallery}
+            inspect={p=>locate(p,p.focus)} assist={()=>assist({})}
+            result={job=>navigate('任务中心',job.id)}/>}
           {page==='标签管理'&&<>
             <div className="dm-head da-library-head"><h2>标签管理</h2>
               <div className="da-legend" role="group" aria-label="按业务含义筛选">
@@ -292,11 +317,13 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                 <button disabled={currentPage>=last} aria-label="下一页" onClick={()=>turn(currentPage+1)}><Mark name="right"/></button>
               </div>
             </div>
+          </>}
               {item&&(()=>{
                 const {plan:p,index:i,stage:s}=item,recipe=recipeOf(p),enabled=p.enabled[i]
                 const issue=blockers(p,plans)
                 const latest=completedFor(p,complete)
-                const prompt=latest&&scopeRows(latest.plan).find(row=>row.values[i]!==undefined)
+                const results=latest?scopeRows(latest.plan).filter(r=>r.values[i]!==undefined):[]
+                const prompt=results.find(row=>row.values[i]==='命中')??results[0]
                 const pending=jobs.find(j=>sameTag(j.plan,p)&&j.plan.version===p.version&&j.phase<3&&!blockers(j.plan,plans))
                 return <Drawer close={()=>select(undefined)}><div className="dm-detail" key={p.id+i}>
                   <div className="dm-head"><h3>{s.name}</h3><span>v{p.version}</span><button className="dm-link" onClick={()=>start(p,i,false)}>编辑</button></div>
@@ -306,19 +333,27 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                   <h4>来源与字段</h4><div className="da-subline"><Mark name="source"/>{s.source}</div><div className="da-fields">{s.fields.map(v=><span key={v}>{v}</span>)}</div>
                   <h4>标签关系</h4>
                   {s.refs.length>0&&<p>直接引用　{s.refs.map(j=>p.names[j]).join('、')}</p>}
-                  <TagFlow plan={p} active={i} choose={j=>locate(p.id===p.topic||i===j?p:plans.find(v=>v.id===p.topic)!,j)}/>
+                  <TagFlow plan={p} active={i} choose={j=>locate(i===j?p:p.condition&&j===p.condition.base.focus?p.condition.base:plans.find(v=>v.id===p.topic)!,j)}/>
                   <div className="dm-head"><h4>用于「{recipe.title}」</h4>
                     {latest&&prompt&&<button className="dm-link" onClick={()=>view(latest,prompt)}>查看洞察</button>}</div>
-                  {prompt&&latest?<div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}<MeaningBadge kind={signalFor(latest.plan,prompt,i)}/></b><p>{prompt.evidence[i]}</p><span>任务 #{latest.id}</span></div>:
+                  {latest&&p.condition&&<div className="ga-results">
+                    {results.map(row=><button key={row.subject} onClick={()=>view(latest,row)}>
+                      <b>{row.subject}</b><span>{row.values[i-1]}</span><strong>{row.values[i]}</strong>
+                      <MeaningBadge kind={signalFor(latest.plan,row,i)}/><Mark name="right" size={15}/>
+                    </button>)}
+                  </div>}
+                  {prompt&&latest?p.condition?null:<div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}<MeaningBadge kind={signalFor(latest.plan,prompt,i)}/></b><p>{prompt.evidence[i]}</p><span>任务 #{latest.id}</span></div>:
                     <div className="dm-note">当前版本尚未生成洞察</div>}
                   {pending&&<button className="dm-link" onClick={()=>{navigate('任务中心',pending.id)}}>继续任务 #{pending.id} · {phaseLabels[pending.phase]}</button>}
+                  {supportsCondition(p)&&<button className="tg-secondary" onClick={()=>{
+                    select(undefined);edit({fresh:true,plan:derive(p,'copy-'+(++serial.current))});top()
+                  }}>引用此标签新建</button>}
                   {issue&&<p className="dm-alert">{issue}</p>}
                 </div><div className="dm-row"><button className="tg-secondary" onClick={()=>setPlans(plans.map(v=>v===p?{...v,enabled:v.enabled.map((b,k)=>k===i?!b:b)}:v))}>{enabled?'停用':'启用'}</button>
                     <button className="tg-secondary" onClick={()=>start(p,i)}>复制新建</button>
                     <button className="tg-primary" disabled={!!issue} onClick={()=>task(focusPlan(p,i))}>创建任务</button></div>
                 </Drawer>
               })()}
-          </>}
           {page==='数据源管理'&&<SourceBrowser plans={plans} start={start} assist={origin=>assist({origin})}/>}
           {page==='任务中心'&&<TaskConsole jobs={jobs} plans={plans} active={selectedJob}
             backToResult={originBatch&&originBatch===jobId?()=>navigate('洞察结果'):undefined}
@@ -339,7 +374,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
         inspect={plan=>{assist(undefined);locate(plan,plan.focus)}}
         adopt={plan=>{
           assist(undefined)
-          navigate('标签管理')
+          navigate(page==='标签总览'?'标签总览':'标签管理')
           edit({fresh:true,plan:{...plan,id:'copy-'+(++serial.current)}})
         }}/>
     </Drawer>}

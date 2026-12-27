@@ -1,8 +1,10 @@
+import {conditionRecipe,conditionText,type Condition} from './tag-condition.ts'
 import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type Story } from './demo-catalog.ts'
 
 export const refreshModes=['定时','手动'] as const
 export type Signal = {kind:Meaning;op:'≥'|'≤';limit:string}
 export type Plan = {
+  condition?:Condition
   focusOnly?:boolean
   signals:Signal[]
   id:string; topic:Topic; focus:number; names:string[]; enabled:boolean[]; version:number
@@ -18,7 +20,7 @@ export function newPlan(topic:Topic,focus=0):Plan {
     cycle:'每月',day:1,time:'09:00',purpose:'情况与建议',prompt:'',frequency:topic==='performance'||topic==='handover'?'手动':'定时'}
 }
 export const initialPlans=()=>topics.map(t=>newPlan(t))
-export const recipeOf=(p:Plan)=>scenario(p.topic,p.degree)
+export const recipeOf=(p:Plan)=>p.condition&&p.focus===p.names.length-1?conditionRecipe(p,p.condition):scenario(p.topic,p.degree)
 export function flow(p:Plan){
   return recipeOf(p).stages.map((stage,i)=>({...stage,name:p.names[i]}))
 }
@@ -46,6 +48,7 @@ export function scopeRows(p:Plan){
   })
 }
 export function promptFor(p:Plan){
+  if(p.condition)return '按「'+conditionText(p.condition)+'」生成「'+p.names[p.focus]+'」。逐一列出对象、原始取值、判断结果和证据。资料不足时保留待核对。'+(p.purpose==='只看事实'?'仅陈述事实。':'补充核对建议。')
   if(p.focusOnly)return '依据「'+p.names[p.focus]+'」和它引用的标签，回答“'+resultTitle(p)+'”给出源记录与统计口径，资料不足时说明缺口。'
   const recipe=recipeOf(p)
   const base='围绕“'+recipe.question+'”回答。按'+recipe.period+'，引用「'+p.names.join('」「')+'」。'
@@ -57,6 +60,7 @@ export function promptFor(p:Plan){
   return base+'\n核对'+recipe.stages[p.focus].source+'中的'+p.inputs.join('、')+'。'+rule+'\n'+(p.purpose==='情况与建议'?'先给结论，再给出一条可跟进的行动。':'只列可验证事实，不给建议。')
 }
 export function displayRule(p:Plan,idx:number){
+  if(p.condition&&idx===p.focus)return recipeOf(p).stages[idx].rule
   const {stages}=recipeOf(p)
   const {rule,refs}=stages[idx]
   // Only upstream tags may change the rule text. “最高学历” is a source field.
@@ -82,6 +86,7 @@ export function signalRule(p:Plan){
   const {unit,trigger}=recipeOf(p).stages[p.focus]
   const {kind,op,limit}=p.signals[p.focus]
   if(kind==='事实')return '仅记录事实'
+  if(p.condition&&p.focus===p.names.length-1)return '条件命中时标为'+kind
   return unit?'结果 '+op+' '+limit+unit:'员工结果为「'+(trigger??'命中')+'」'
 }
 export function signalFor(p:Plan,row:Story,i:number):Meaning|null{
@@ -89,6 +94,7 @@ export function signalFor(p:Plan,row:Story,i:number):Meaning|null{
   const value=row.values[i]
   if(!value||kind==='事实')return null
   const {target,unit,trigger}=recipeOf(p).stages[i]
+  if(p.condition&&i===p.names.length-1)return value==='命中'?kind:null
   if(target==='员工')return !isOrg(row.subject)&&value===(trigger??'命中')?kind:null
   if(!unit||!isOrg(row.subject)||!value.endsWith(unit)||signalError(focusPlan(p,i)))return null
   const raw=value.slice(0,-unit.length).trim()
@@ -113,12 +119,17 @@ function sameInputs(a:Plan,b:Plan){
   return a.degree===b.degree&&a.names.every((name,i)=>name===b.names[i])
 }
 function sameChain(a:Plan,b:Plan){
-  return sameInputs(a,b)&&a.signals.every((x,i)=>{
+  if(a.condition||b.condition){
+    if(!a.condition||!b.condition||a.condition.op!==b.condition.op||a.condition.value!==b.condition.value||
+      !sameTag(a.condition.base,b.condition.base)||a.condition.base.version!==b.condition.base.version)return false
+  }
+  return a.names.length===b.names.length&&sameInputs(a,b)&&a.signals.every((x,i)=>{
     const y=b.signals[i]
     return x.kind===y.kind&&(x.kind==='事实'||(x.op===y.op&&x.limit===y.limit))
   })
 }
 export function resolvePlan(p:Plan,plans:Plan[]):Plan{
+  if(p.condition)return p
   const inputs=p.names.map((_,i)=>i===p.focus?p:plans.find(v=>v.id===p.topic&&v.focus===i)??p)
   const next={...p,signals:inputs.map((v,i)=>v.signals[i]),names:inputs.map((v,i)=>v.names[i]),enabled:inputs.map((v,i)=>v.enabled[i]),degree:inputs[0].degree}
   return sameInputs(p,next)?next:{...next,prompt:''}
@@ -132,13 +143,21 @@ export function blockers(snapshot:Plan,plans:Plan[]){
   const saved=plans.find(p=>sameTag(p,snapshot))
   const current=saved&&resolvePlan(saved,plans)
   if(!current||current.version!==snapshot.version||!sameChain(snapshot,current))return '标签版本已更新，请从标签管理重新创建任务。'
+  if(current.condition){
+    const {base}=current.condition
+    const savedBase=plans.find(v=>sameTag(v,base))
+    const source=savedBase&&resolvePlan(savedBase,plans)
+    if(!source||source.version!==base.version||!sameChain(source,base))return '引用标签已更新，请编辑当前标签并重新验证。'
+    const disabled=source.names.slice(0,base.focus+1).filter((_,i)=>!source.enabled[i])
+    if(disabled.length)return '请先启用「'+disabled.join('」「')+'」，再运行该任务。'
+  }
   const disabled=current.names.filter((_,i)=>!current.enabled[i])
   return disabled.length?'请先启用「'+disabled.join('」「')+'」，再运行该任务。':''
 }
 export function fork(base:Plan,focus:number,id:string):Plan{
   const names=[...base.names]
   names[focus]+='（新建）'
-  return {...base,id,names,focus,version:1,enabled:names.map(()=>true),scope:'全部对象',prompt:'',inputs:flow(base)[focus].fields}
+  return {...base,id,names,focus,version:1,enabled:base.enabled.map((v,i)=>v||i===focus),scope:base.condition?.base.scope??'全部对象',prompt:'',inputs:flow(base)[focus].fields}
 }
 export function focusPlan(base:Plan,focus:number):Plan{
   if(focus===base.focus)return base

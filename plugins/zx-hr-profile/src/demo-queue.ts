@@ -47,6 +47,12 @@ function finishStep(j:Task,at?:number):Task{
   const phase=j.phase+1
   return log({...j,phase,completedAt:phase===3?at:undefined,seconds:0,mode:phase===3?'idle':j.mode},steps[j.phase]+'完成')
 }
+export function executeNow(plan:Plan,id:number,plans:Plan[],at:number):Task{
+  const issue=blockers(plan,plans)
+  if(issue)throw new Error(issue)
+  const job=log(makeJob(plan,id),'发布后立即运行')
+  return finishStep(finishStep(finishStep(job)),at)
+}
 export function initialQueue():Task[]{
   const jobs=initialPlans().reverse().map((p,i)=>{
     const job=finishStep(finishStep(finishStep(makeJob(p,i+1))))
