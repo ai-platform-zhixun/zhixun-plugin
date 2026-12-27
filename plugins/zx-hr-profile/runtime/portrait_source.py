@@ -13,29 +13,96 @@ INSIGHT_CAST = (
     (49, '张晨', '系统运行助理', '交易系统运行组'),
 )
 
-def apply_insight_cast(db):
-    # One projection feeds the directory, name lookup, organization tree and employee card.
-    # Apply it before user filters, sorting and pagination. Only session-local rows change.
-    staff = db.execute("""SELECT emp FROM members
-        WHERE unit='集团本部' AND dept='信息科技二部' ORDER BY emp""").fetchall()
-    if len(staff) != 52 or len(set(staff)) != 52:
+# This cast belongs to one released simulation. The directory, annual charts, evidence
+# and newly calculated review tags all use the same person keys and calendar years.
+INSIGHT_REVIEWS = {
+    '陈岳': (92.0, 92.6, 93.8),
+    '林嘉宁': (91.8, 92.5, 94.0),
+    '周远航': (91.6, 93.2, 94.5),
+    '林沐': (90.8, 92.4, 94.1),
+}
+
+def prepare_review_history(db, release):
+    if db.execute("SELECT count(*) FROM duckdb_views() WHERE temporary AND view_name='portrait_reviews'").fetchone()[0]:
+        return
+    if release != INSIGHT_RELEASE:
+        db.execute("CREATE TEMP VIEW portrait_reviews AS SELECT * FROM mart.review_history")
+        return
+    staff=db.execute("""SELECT e.staff_no,m.person_id FROM mart.org_membership m
+        JOIN core.employment e ON e.person_id=m.person_id AND e.employer_id=m.unit_id
+          AND e.from_on<=m.basis AND (e.until_on IS NULL OR m.basis<e.until_on)
+        WHERE m.unit_name='集团本部' AND m.dept_name='信息科技二部' ORDER BY e.staff_no""").fetchall()
+    if len(staff)!=52 or len({r[0] for r in staff})!=52 or len({r[1] for r in staff})!=52:
         raise ValueError("Unexpected IT department simulation")
-    actors = [(name, post, team, staff[index-1][0]) for index, name, post, team in INSIGHT_CAST]
-    db.executemany("UPDATE members SET alias=?,post=?,insight_team=? WHERE emp=?", actors)
-    # Project the business-effective start dates before deriving tenure, tags and directory rows.
+    db.execute("""CREATE TEMP TABLE insight_cast AS SELECT e.staff_no emp,e.person_id,
+        NULL::VARCHAR AS actor,NULL::VARCHAR AS post,NULL::VARCHAR AS team
+        FROM core.employment e WHERE false""")
+    db.executemany("INSERT INTO insight_cast VALUES (?,?,?,?,?)",
+        [(*staff[i-1],name,post,team) for i,name,post,team in INSIGHT_CAST])
+    db.execute("CREATE TEMP TABLE insight_scores(actor VARCHAR, y INTEGER, score DOUBLE, PRIMARY KEY(actor,y))")
+    db.executemany("INSERT INTO insight_scores VALUES (?,?,?)",
+        [(name,year,score) for name,series in INSIGHT_REVIEWS.items() for year,score in enumerate(series,2023)])
+    db.execute("""CREATE TEMP VIEW portrait_reviews AS
+        SELECT r.* REPLACE (coalesce(s.score,r.score) AS score,
+          CASE WHEN s.score IS NOT NULL THEN '优秀' ELSE r.grade END AS grade)
+        FROM mart.review_history r LEFT JOIN insight_cast c USING(person_id)
+        LEFT JOIN insight_scores s ON s.actor=c.actor AND s.y=r.review_year
+        WHERE c.actor IS DISTINCT FROM '张晨' OR r.review_year>=2026""")
+
+def apply_insight_cast(db):
+    db.execute("""UPDATE members AS m SET alias=c.actor,post=c.post,insight_team=c.team,insight_actor=c.actor
+        FROM insight_cast c WHERE c.emp=m.emp AND c.person_id=m.person_id""")
+    # Internal transfers keep earlier group records. Only the remapped new hire
+    # starts a new period for attendance, training, projects and reviews.
     db.execute("""UPDATE members SET joined_company=DATE '2026-11-02',company_years=0,
         post_start=DATE '2026-11-02',post_years=0,dept_start=DATE '2026-11-02',
-        grade_start=DATE '2026-11-02' WHERE emp=?""", [staff[48][0]])
-    db.execute("""UPDATE members SET post_start=DATE '2026-07-01',post_years=0
-        WHERE emp=?""", [staff[1][0]])
+        grade_start=DATE '2026-11-02',insight_since=DATE '2026-11-02' WHERE insight_actor='张晨';
+        UPDATE members SET post_start=DATE '2026-07-01',post_years=0,grade_start=DATE '2026-07-01',
+          dept_start=DATE '2026-07-01' WHERE insight_actor='林嘉宁';
+        UPDATE members SET grade='经理',grade_start=DATE '2026-07-01' WHERE insight_actor='林沐';
+        UPDATE members SET major='工商管理' WHERE insight_actor='陈岳'""")
     if db.execute("""SELECT count(*),count(DISTINCT alias) FROM members
-        WHERE alias=ANY(?::VARCHAR[])""", [[v[0] for v in actors]]).fetchone() != (7,7):
+        WHERE alias IN (SELECT actor FROM insight_cast)""").fetchone() != (7,7):
         raise ValueError("Ambiguous simulated employee")
+    db.executemany("INSERT INTO insight_awards VALUES (?,?,?,?)",[
+        ('林沐','2025-12-19','机房设备巡检自动化','技术创新奖'),
+        ('周远航','2025-12-19','交易网关快速恢复方案','科技进步奖'),
+        ('陈岳','2025-12-19','交易系统应急保障','优秀导师'),
+        ('李安','2025-12-19','夜间异常上报与交接','服务保障先进个人'),
+        ('高帆','2025-12-19','交易异常场景检查清单','运行保障先进个人'),
+    ])
+    db.executemany("INSERT INTO insight_contributions VALUES (?,?,?,?,?,?)",[
+        ('林沐','2026-11-18','核心设备更新','牵头人','在推进','本人主持第二批更换，提出逐台核对连接状态，许嘉负责制作检查表'),
+        ('周远航','2026-11-28','交易网关升级','牵头人','已验收','组织切换与恢复演练，整理的操作步骤已纳入组内手册'),
+        ('高帆','2026-11-28','交易网关升级','协调人','已验收','组织交易验证，补充撤单后订单状态检查'),
+        ('林嘉宁','2026-11-28','交易网关升级','协调人','已验收','协调跨组测试人员和切换时间，由周远航组织上线'),
+        ('陈岳','2026-11-28','备用系统切换演练','牵头人','已改期','指导两名接替人独立巡检，恢复指挥尚待验证'),
+        ('李安','2026-11-30','夜间线路值守','经办人','已完成','9 班交接获确认，两次告警按时上报'),
+        ('张晨','2026-11-27','开市前跟岗训练','参与人','已采用','建议在交接表注明接手人，导师已更新练习模板'),
+    ])
+    # Aggregated feedback from the current role. No respondent names or raw comments.
+    db.executemany("INSERT INTO insight_feedback VALUES (?,?,?,?,?)",[
+        ('林嘉宁','上级',3,'跨组任务分工清楚','把线路复测等外部依赖提前排进计划'),
+        ('林嘉宁','同级',5,'能及时协调上线资源','跨组排班前先核对同一人承担的任务'),
+        ('林嘉宁','下级',8,'给骨干独立带队的机会','明确重大故障时谁可以接替指挥'),
+        ('林沐','上级',3,'能把设备更新分批落实','最后两台同时投用前先主持一次故障恢复演练'),
+        ('林沐','同级',4,'逐台检查减少了遗漏','设备验收前明确交易验证的分工'),
+        ('周远航','上级',3,'切换方案完整，首次牵头按期交付','补充交易高峰的实测结果'),
+        ('周远航','同级',5,'切换步骤便于跟随','补足异常时恢复旧版本的条件'),
+        ('高帆','上级',3,'善于识别交易测试遗漏','兼岗任务重叠时提前确认替班'),
+        ('高帆','同级',4,'能说清业务验证的重点','提前发出验证清单，便于其他人接手'),
+        ('陈岳','同级',4,'复杂故障判断及时','把恢复交易的判断条件写入交接清单'),
+        ('陈岳','学员',3,'演练分工明确','增加独立指挥恢复的练习'),
+        ('李安','同级',4,'夜间交接及时清楚','在测试环境独立练习恢复连接'),
+    ])
 
 def prepare_portrait(db, release=None):
     if db.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary AND table_name='portrait_staff'").fetchone()[0]:
         return
     db.execute("""
+    CREATE TEMP TABLE insight_awards(actor VARCHAR,issue_date DATE,title VARCHAR,award VARCHAR);
+    CREATE TEMP TABLE insight_feedback(actor VARCHAR,role_name VARCHAR,respondents INTEGER,strength VARCHAR,development VARCHAR);
+    CREATE TEMP TABLE insight_contributions(actor VARCHAR,event_day DATE,task VARCHAR,role_name VARCHAR,status VARCHAR,contribution VARCHAR);
     CREATE TEMP TABLE members AS
     WITH education AS (
       SELECT *,CASE WHEN degree LIKE '%博士%' THEN 4 WHEN degree LIKE '%硕士%' THEN 3
@@ -54,7 +121,8 @@ def prepare_portrait(db, release=None):
       af.from_on dept_start,gh.grade,gh.from_on grade_start,
       CASE ed.lvl WHEN 4 THEN '博士' WHEN 3 THEN '硕士' WHEN 2 THEN '本科'
         WHEN 1 THEN '其他' END edu,ed.major,ed.school,ed.degree,
-      l.name sector,a.id assignment_id,NULL::VARCHAR AS insight_team
+      l.name sector,a.id assignment_id,NULL::VARCHAR AS insight_team,
+      NULL::DATE AS insight_since,NULL::VARCHAR AS insight_actor
     FROM mart.org_membership m JOIN mart.roster r USING(person_id)
     JOIN core.person_version v ON v.person_id=m.person_id AND v.from_on<=m.basis AND (v.until_on IS NULL OR m.basis<v.until_on)
     JOIN core.employment e ON e.person_id=m.person_id AND e.employer_id=m.unit_id
@@ -72,6 +140,7 @@ def prepare_portrait(db, release=None):
     LEFT JOIN mart.active_line l ON l.target_id=m.person_id;
 
     """)
+    prepare_review_history(db,release)
     if release == INSIGHT_RELEASE:
         apply_insight_cast(db)
     db.execute("""
@@ -95,12 +164,12 @@ def prepare_portrait(db, release=None):
     CREATE TEMP TABLE journeys AS SELECT m.emp,t.from_at::DATE b,t.until_at::DATE e,
       NULL::VARCHAR destination,t.purpose_code purpose,'出差登记' origin
     FROM core.trip t JOIN members m USING(person_id) WHERE t.until_at::DATE<=m.basis
-      AND t.from_at<=t.until_at AND t.state='RECORDED';
+      AND (m.insight_since IS NULL OR t.from_at::DATE>=m.insight_since) AND t.from_at<=t.until_at AND t.state='RECORDED';
 
     CREATE TEMP TABLE leave_days_detail AS
       SELECT m.emp,a.work_on d,replace(a.state,'SIM:','') activity,'出勤登记' origin,
         1 AS leave_days FROM core.attendance a JOIN members m USING(person_id)
-      WHERE a.state IN ('SIM:年假','SIM:事假','SIM:已批休假') AND a.work_on<=m.basis;
+      WHERE a.state IN ('SIM:年假','SIM:事假','SIM:已批休假') AND a.work_on<=m.basis AND (m.insight_since IS NULL OR a.work_on>=m.insight_since);
 
     CREATE TEMP TABLE monthly_work AS
     WITH trips AS (SELECT emp,date_trunc('month',e) mo,count(*) n FROM journeys GROUP BY ALL),
@@ -116,30 +185,45 @@ def prepare_portrait(db, release=None):
     LEFT JOIN absence a ON a.emp=m.emp AND a.mo=w.month_on
     LEFT JOIN mart.project_by_month p ON p.person_id=w.person_id AND p.month_on=w.month_on
     LEFT JOIN courses c ON c.person_id=w.person_id AND c.mo=w.month_on
-    WHERE w.month_on<=m.basis;
+    WHERE w.month_on<=m.basis
+      AND (m.insight_since IS NULL OR w.month_on>=date_trunc('month',m.insight_since));
 
     CREATE TEMP VIEW qualifications AS SELECT m.emp 工号,c.credential_type 资格类型,
       c.credential_type 资格名称,c.level_code 资格等级,c.issued_on 颁发日期,
       NULL::INT 到期年度,NULL::INT 撤销年度 FROM core.credential c JOIN members m USING(person_id)
       WHERE c.issued_on IS NULL OR c.issued_on<=m.basis;
     CREATE TEMP VIEW annual_reviews AS SELECT m.emp 工号,r.review_year 考核年度,r.grade 考核等级,
-      r.confirmed_on 考核日期,r.score 绩效分数 FROM core.review r JOIN members m USING(person_id);
+      r.confirmed_on 考核日期,r.score 绩效分数,r.scheme 考核方案 FROM portrait_reviews r JOIN members m USING(person_id)
+      WHERE (m.insight_since IS NULL OR r.review_year>=year(m.insight_since));
     CREATE TEMP VIEW grade_changes AS SELECT m.emp 工号,g.grade 职级,g.from_on 生效日期,g.until_on 截止日期,
-      g.from_on 职级起始日期,g.id row_no FROM core.grade_history g JOIN members m USING(person_id);
-    CREATE TEMP VIEW schooling AS SELECT m.emp,e.school,e.major,e.education_level education,e.degree,
+      g.from_on 职级起始日期,g.id row_no FROM core.grade_history g JOIN members m USING(person_id)
+      WHERE m.insight_actor IS NULL OR m.insight_actor NOT IN ('林沐','林嘉宁','张晨')
+      UNION ALL SELECT emp,grade,grade_start,NULL,grade_start,'current-'||emp
+      FROM members WHERE insight_actor IN ('林沐','林嘉宁','张晨')
+      UNION ALL SELECT emp,IF(insight_actor='林沐','经理助理','副总监'),
+        IF(insight_actor='林沐',joined_company,DATE '2016-05-20'),grade_start-1,
+        IF(insight_actor='林沐',joined_company,DATE '2016-05-20'),'previous-'||emp
+      FROM members WHERE insight_actor IN ('林沐','林嘉宁');
+    CREATE TEMP VIEW schooling AS SELECT m.emp,e.school,
+      IF(m.insight_actor='陈岳' AND e.degree='工商管理硕士','工商管理',e.major) AS major,e.education_level education,e.degree,
       e.start_on start_date,e.finish_on finish FROM core.education e JOIN members m USING(person_id)
       WHERE e.start_on IS NULL OR e.start_on<=m.basis;
     CREATE TEMP VIEW assessments AS SELECT m.emp,a.session_key assessment_id,'专项测评' kind,
       a.assessed_on period_start,NULL::DATE period_end,a.assessed_on assessment_date,
       NULL::VARCHAR dimension,a.indicator,a.score,a.grade FROM core.assessment a JOIN members m USING(person_id)
-      WHERE a.assessed_on IS NULL OR a.assessed_on<=m.basis;
+      WHERE a.assessed_on IS NULL OR a.assessed_on<=m.basis AND (m.insight_since IS NULL OR a.assessed_on>=m.insight_since);
     CREATE TEMP VIEW recognitions AS SELECT m.emp 工号,r.kind 记录类型,r.occurred_on 发生日期,
       CASE WHEN revoked_on<=m.basis THEN 'Y' ELSE 'N' END 撤销标记,NULL::VARCHAR 记录名称,
-      r.level_code 记录等级,r.id row_no FROM core.recognition r JOIN members m USING(person_id);
+      r.level_code 记录等级,r.id row_no FROM core.recognition r JOIN members m USING(person_id)
+      WHERE (m.insight_since IS NULL OR r.occurred_on>=m.insight_since)
+      UNION ALL SELECT m.emp,'奖励',a.issue_date,'N',a.title,a.award,'award-'||m.emp
+      FROM insight_awards a JOIN members m ON a.actor=m.insight_actor;
     CREATE TEMP VIEW movements AS SELECT m.emp,x.effective_on event_day,x.effective_on effective_day,
       x.reason,x.kind,x.id event_no,NULL::VARCHAR old_department,NULL::VARCHAR new_department,
       NULL::VARCHAR old_post,NULL::VARCHAR new_post,NULL::VARCHAR old_grade
-      FROM core.movement x JOIN members m USING(person_id) WHERE x.effective_on<=m.basis;
+      FROM core.movement x JOIN members m USING(person_id) WHERE x.effective_on<=m.basis AND (m.insight_since IS NULL OR x.effective_on>=m.insight_since)
+      UNION ALL SELECT emp,grade_start,grade_start,'晋升','年度晋升','promotion-'||emp,dept,dept,post,post,'经理助理'
+      FROM members WHERE insight_actor='林沐';
     CREATE TEMP VIEW job_history AS
       SELECT m.emp,'GROUP_INTERNAL' AS scope,CASE a.kind WHEN 'PRIMARY' THEN '主要任职' ELSE '兼任' END AS assignment,
         CASE WHEN a.id=m.assignment_id THEN m.post_start ELSE a.from_on END AS starts,
@@ -158,26 +242,35 @@ def prepare_portrait(db, release=None):
     CREATE TEMP VIEW assignments AS SELECT m.emp,t.task_code task_name,r.role_code responsibility_role,
       r.from_on assigned_date,NULL::DATE actual_end_date,NULL::VARCHAR task_status_source
       FROM core.task_role r JOIN members m USING(person_id) JOIN core.task t ON t.id=r.task_id
-      WHERE r.from_on<=m.basis;
+      WHERE r.from_on<=m.basis AND (m.insight_since IS NULL OR r.from_on>=m.insight_since)
+      UNION ALL SELECT m.emp,i.task,i.role_name,i.event_day,
+        IF(i.status IN ('已验收','已采用','已完成'),i.event_day,NULL),i.status
+      FROM insight_contributions i JOIN members m ON i.actor=m.insight_actor;
     CREATE TEMP VIEW coursework AS SELECT m.emp,t.learned_on on_day,t.course,t.hours,s.name skill,
       NULL::VARCHAR AS level,NULL::DOUBLE score FROM core.training t JOIN members m USING(person_id)
-      LEFT JOIN core.training_skill ts ON ts.training_id=t.id LEFT JOIN core.skill s ON s.id=ts.skill_id;
+      LEFT JOIN core.training_skill ts ON ts.training_id=t.id LEFT JOIN core.skill s ON s.id=ts.skill_id
+      WHERE (m.insight_since IS NULL OR t.learned_on>=m.insight_since);
     CREATE TEMP VIEW project_months AS SELECT m.emp,p.project_id,j.project_code AS project,p.month_on AS month,
       p.month_on start_day,least(last_day(p.month_on),m.basis) end_day,p.role_code AS role,
       NULL::VARCHAR result,p.hours FROM core.project_effort p JOIN members m USING(person_id)
-      JOIN core.project j ON j.id=p.project_id WHERE p.month_on<=m.basis;
+      JOIN core.project j ON j.id=p.project_id WHERE p.month_on<=m.basis
+      AND (m.insight_since IS NULL OR p.month_on>=date_trunc('month',m.insight_since));
     CREATE TEMP VIEW work_products AS SELECT m.emp,d.id project_id,d.title,d.delivered_on AS starts,d.delivered_on AS ends,
       c.role_code AS role,NULL::VARCHAR status,NULL::VARCHAR contribution,
       NULL::VARCHAR reviewed,NULL::VARCHAR adopted FROM core.deliverable d
-      JOIN core.contributor c ON d.id=c.deliverable_id JOIN members m USING(person_id);
+      JOIN core.contributor c ON d.id=c.deliverable_id JOIN members m USING(person_id)
+      WHERE (m.insight_since IS NULL OR d.delivered_on>=m.insight_since)
+      UNION ALL SELECT m.emp,'work-'||i.task,i.task,i.event_day,i.event_day,i.role_name,i.status,i.contribution,
+        IF(i.status='已验收',i.status,NULL),IF(i.status='已采用',i.status,NULL)
+      FROM insight_contributions i JOIN members m ON i.actor=m.insight_actor;
     CREATE TEMP VIEW applied_skills AS SELECT m.emp,t.learned_on on_day,s.name skill,p.practiced_on practice_day,
       NULL::VARCHAR title,p.role_code AS role,NULL::VARCHAR observation
       FROM core.practice_link l JOIN core.practice p ON p.id=l.practice_id JOIN members m USING(person_id)
       JOIN core.training_skill ts ON ts.id=l.training_skill_id JOIN core.training t ON t.id=ts.training_id
-      JOIN core.skill s ON s.id=p.skill_id WHERE l.confirmed;
+      JOIN core.skill s ON s.id=p.skill_id WHERE l.confirmed AND (m.insight_since IS NULL OR t.learned_on>=m.insight_since);
     CREATE TEMP VIEW assessed_skills AS SELECT m.emp,s.family skill_category,s.name skill_name,
       r.rating skill_level,r.assessed_on assessed_date FROM core.skill_review r JOIN members m USING(person_id)
-      JOIN core.skill s ON s.id=r.skill_id;
+      JOIN core.skill s ON s.id=r.skill_id WHERE (m.insight_since IS NULL OR r.assessed_on>=m.insight_since);
     CREATE TEMP VIEW leave_quota AS SELECT m.emp,year(l.from_on) y,l.quota FROM core.leave_balance l
       JOIN members m USING(person_id) WHERE l.kind='年假';
 

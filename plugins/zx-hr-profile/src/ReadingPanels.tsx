@@ -40,7 +40,7 @@ export function profileFields(x:Data,r:Reading){
   const b=x.person?.基本信息
   if(!b)return r.info
   const year=String(b.加入公司日期??'').slice(0,7).replace('-','.')
-  return [...new Set([...r.info,b.职级,b.最高学历,year&&year+' 入职'].filter(Boolean).map(String))]
+  return [...new Set([...r.info,b.职级,b.专业,year&&year+' 入职'].filter(Boolean).map(String))]
 }
 export function ProfileTop({x,r,id,project,open,basic}:{x:Data;r:Reading;id?:string;project:()=>void;open:(s:string)=>void;basic:()=>void}){
   const group=id==='group',division=group||id==='dept'
@@ -52,7 +52,7 @@ export function ProfileTop({x,r,id,project,open,basic}:{x:Data;r:Reading;id?:str
     <div className="rd-profile">
       {x.person&&<button className="rd-open-person" aria-label="查看员工基本资料" onClick={basic}><StaffFace x={x} name={r.name}/></button>}
       <div>
-        <header><h3>{r.name}</h3><Tags tags={r.tags} r={r} open={id?open:undefined}/></header>
+        <header><h3>{r.name}</h3><Tags tags={r.tags} r={r} open={open}/></header>
         {division&&<p>{group?'覆盖集团本部和 6 家所属机构。行政服务公司按本级统计，物业管理公司、商务运营公司分别列示。':'负责核心交易系统运行、基础设施改造与灾备保障。4 项所重点工作由多个专业组协作完成。'}</p>}
         <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong>{k==='在册'&&<small> {group?'年内 +36':'本月 +2'}</small>}</span>):
           profileFields(x,r).map((s,i)=><span key={i}>{s}</span>)}
@@ -75,12 +75,20 @@ export function Cue({r,i,id}:{r:Reading;i:number;id?:string}){
   }
   const logs=id&&pt.index===4?work(id):[]
   const [a,b]=id==='dept'&&r.lead[1].index===2?[[6,4],[9,11],[0,0],[118.5,119],[22,18]][i]:
-    id==='staff-gao'&&i===1||id==='group'&&r.lead[0].title.includes('已有')?[0,0]:
+    id==='staff-gao'&&pt.tag==='兼岗时间冲突'||id==='group'&&r.lead[0].title.includes('已有')?[0,0]:
     data[id??'']?.[i]??[logs.at(-2)?.rate??0,logs.at(-1)?.rate??0]
   const span=Math.max(a,b,1)
   if(id==='group'&&i===4)return <small className="rd-clock">18:20 <i/> 18:44 <I k="right" s={12}/></small>
   return <small>{a>0&&b>0&&<span className="rd-micro" aria-hidden="true">
     <i style={{width:100*a/span+'%'}}/><i style={{width:100*b/span+'%'}}/></span>}{pt.cue}<I k="right" s={13}/></small>
+}
+export function AnnualReview({rows}:{rows:Row[]}){
+  if(!rows.length)return null
+  return <div className="rd-annual" role="list" aria-label="年度绩效">
+    {rows.map(([year,grade,score])=><div role="listitem" key={year}>
+      <span>{year}</span><b data-good={grade==='优秀'}>{grade}</b><span>{score}</span>
+    </div>)}
+  </div>
 }
 export function Records({rows}:{rows:Row[]}){
   return <dl className="rd-records">{rows.map(([k,v,detail],i)=><div key={i}>
@@ -136,7 +144,11 @@ export function Visual({r,id,index:i,unit}:{r:Reading;id:string;index:number;uni
     return <div className="rd-pair">
       <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/></div><Trips id={id}/></div>
   }
-  const a=assessment(id,i)
+  const a=assessment(id,i,r)
+  if(i===3&&r.employee)return <div className="rd-chart">
+    <AnnualReview rows={r.employee.performance.rows}/>
+    <Records rows={a.records.slice(r.employee.performance.rows.length)}/>
+  </div>
   if(i===4){
     const list=work(id)
     return <div className="rd-pair"><div className="rd-chart">
@@ -146,6 +158,8 @@ export function Visual({r,id,index:i,unit}:{r:Reading;id:string;index:number;uni
       <div className="rd-chart"><h5>工作去向 · 占比 %</h5><Distribution parts={r.effort!}/><p>{r.dimensions[i].proof[2]}</p>
       <p>有效工时 <b>{fmt(list.at(-1)!.hours)} 小时</b>，分母为 {list.at(-1)!.days} 个有效工作日 × 7 小时。</p></div></div>
   }
-  if(i===2)return <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/></div>
+  if(i===2)return <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/>
+    {!!r.employee?.feedback.length&&<p><b>360 反馈</b>　{r.employee.feedback[0][1]}。{r.employee.feedback[0][2]}。</p>}
+  </div>
   return <div className="rd-chart rd-cycle"><Records rows={a.records}/></div>
 }

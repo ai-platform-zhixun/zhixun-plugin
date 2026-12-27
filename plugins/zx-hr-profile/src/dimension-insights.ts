@@ -1,3 +1,4 @@
+import { employeeAnswer, employeeEvidence } from './employee-evidence.ts'
 import type { Data } from './analysis'
 import { consecutiveReviews, employeeWorkPosition, organizationPosition, scriptedFeedback } from './insight-profile.ts'
 import { generateInsightPlot } from './insight-generation.ts'
@@ -59,7 +60,8 @@ export function staffEvidence(x: Data) {
 }
 
 function employeeDimension(x: Data, tab: number): DimensionCopy {
-  const { personal, job, previous, annual, annualLine, assignment, projectOutcome } = staffEvidence(x)
+  const { personal, job, previous, annual, assignment, projectOutcome } = staffEvidence(x)
+  const evidence = employeeEvidence(x)
   const jobTitle = value(personal.登记岗位) || '现岗'
   const department = value(personal.部门)
   const tenure = num(personal.现岗整月) ? '现岗任职 ' + fmt(personal.现岗整月) + ' 个月。' : ''
@@ -70,27 +72,26 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
   switch (tab) {
     case 1:
       return finish(department ? '现岗定位：' + department + ' · ' + jobTitle : '现岗与个人背景',
-        [tenure, transition, personal.最高学历 ? '登记最高学历为' + personal.最高学历 +
-          (personal.专业 ? '，专业为' + personal.专业 : '') + '。' : undefined,
+        [tenure, personal.最高学历?'最高学历为'+personal.最高学历+'。':'',evidence.summary.replaceAll('*',''), transition,
           domain ? '当前登记专长为' + domain + '。' : undefined],
         '安排面谈时先结合现岗职责，了解最近一次转岗后新增的业务责任。', ['基本信息 · 当前单位、部门及岗位', '任职详情 · 主岗开始日期', '教育经历 · 按登记学历'])
     case 2:
       return finish(previous && job ? '从' + previous.部门 + '到' + job.部门 + '，关注经验如何迁移' : '现岗经历和项目分工可一起核对',
-        [transition, assignment, !transition ? tenure : undefined],
+        [transition||evidence.career, assignment, !transition&&!evidence.career ? tenure : undefined],
         '挑选一项前后岗位都涉及的工作，说明过去积累的经验如何用于当前分工。', ['任职详情 · 主岗和兼任分别列示', '项目经历及项目角色 · 按本人登记'])
     case 3: {
       const skills = (x.facts?.skills ?? []).filter(r => value(r.技能))
       const mastered = [...new Set(skills.filter(r => r.等级 === '掌握').map(r => value(r.技能)))]
       const reviewLine = review.map(r => r.role + ' ' + r.count + ' 人反馈' + r.strength + '。').join(' ')
       return finish(review.length ? (review[0].strength + '，是本轮反馈中可结合项目核对的优势') : '把专业登记与实际分工放在一起看',
-        [mastered.length ? '登记为掌握的技能涉及' + mastered.slice(0,3).join('、') + '。' : undefined,
+        [...evidence.qualifications.map(row=>row.join(' · ')+'。'),mastered.length ? '登记为掌握的技能涉及' + mastered.slice(0,3).join('、') + '。' : undefined,
           assignment, reviewLine || '分角色反馈未登记。'],
         review.length ? review.slice(0,2).map(r => r.role + '反馈中提到' + r.improvement + '。').join(' ') : '选一项实际任务核对技能如何用于交付。',
         ['技能、资格及项目分工', ...(review.length ? ['本轮分角色固定反馈 · 与已有测评分项分列'] : [])])
     }
     case 4:
       return finish(annual?.run && annual.run.length >= 2 ? '连续考核表现可回查到具体年度' : '按已登记年度看表现，结合项目阶段追踪成果',
-        [annualLine, assignment, projectOutcome ? '项目评审或采用的登记为' + projectOutcome + '。' : undefined],
+        [evidence.performance.summary.replaceAll('*',''), ...evidence.awards.map(row=>row.join(' · ')+'。'), assignment, projectOutcome ? '项目评审或采用的登记为' + projectOutcome + '。' : undefined],
         '下一次项目复盘列清本人负责的产出、交付日期和评审状态。', ['历年考核 · 缺年和同年等级冲突中止连续计算', '项目阶段、本人角色、评审和采用分别核对'])
     default: {
       const work = employeeWorkPosition(x)
@@ -185,6 +186,8 @@ export function dimensionQuestions(person: boolean, tab: number) {
 }
 
 export function dimensionAnswer(x: Data, tab: number, question: string) {
+  const reply = x.person && employeeAnswer(employeeEvidence(x), question)
+  if (reply) return reply.map(text => text.replaceAll('*', ''))
   if (x.person && /评价|360|反馈/.test(question)) {
     if (x.model === '1.3') return ['分角色反馈未登记。', '现有专项测评未区分上级、同级和下级，无法按评价来源作答。']
     const feedback = scriptedFeedback(x)

@@ -264,7 +264,7 @@ def tag_calculate(db, config, groups):
     if "reviews" in fields:
         for emp,year,rating,records in db.execute("""
           SELECT person_id,review_year,min(nullif(trim(grade),'')),count(*)
-          FROM mart.review_history WHERE review_year BETWEEN 2023 AND 2025 GROUP BY 1,2
+          FROM portrait_reviews WHERE review_year BETWEEN 2023 AND 2025 GROUP BY 1,2
         """).fetchall():
             reviews[emp][year] = rating if records==1 else None
     if kind=="ratio" or "hours" in fields:

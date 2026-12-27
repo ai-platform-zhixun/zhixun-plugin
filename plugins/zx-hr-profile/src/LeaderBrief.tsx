@@ -9,7 +9,7 @@ import { leaderView } from './leader'
 import { exampleReading, examples, liveReading, readingReport, type Reading } from './executive-reading'
 import { groupEvents, projects, units } from './reading-examples'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
-import { Cue, ProfileTop, Tags, Text, Visual, Records } from './ReadingPanels'
+import { Cue, ProfileTop, Tags, Text, Visual, Records, AnnualReview } from './ReadingPanels'
 import { assessment, plain, work } from './reading-basis'
 
 type Props = {
@@ -22,7 +22,7 @@ type Props = {
 }
 
 function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
-  const a=assessment(id,index)
+  const a=assessment(id,index,reading)
   return <div className="rd-evidence"><h4>{a.question}</h4>
     <Records rows={a.records}/>
     {reading.dimensions[index].proof.filter(s=>!s.startsWith('依据 ·')).map((s,i)=><p key={i}>{plain(s)}</p>)}
@@ -118,7 +118,7 @@ function DepartmentLink({x,enter}:Pick<Props,'x'|'enter'>){
 
 export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss,prompts,example,visit,alternate,full,depth,folded,fold,topics}:Props){
   const view=useMemo(()=>example?undefined:leaderView(x),[example,x])
-  const r=useMemo(()=>example?exampleReading(example,alternate):liveReading(x,name,view),[x,name,example,alternate,view])
+  const r=useMemo(()=>example?exampleReading(example,alternate,x):liveReading(x,name,view),[x,name,example,alternate,view])
   const [detail,show]=useState<Detail>()
   const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
@@ -163,8 +163,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       return
     }
     if(lead!=null){
-      if(example==='staff-gao'&&lead===1)return plan()
-      if(example==='staff-yue'&&lead===1)return training()
+      if(example==='staff-gao'&&r.lead[lead].tag==='兼岗时间冲突')return plan()
+      if(example==='staff-yue'&&r.lead[lead].tag==='交接待验证')return training()
       if((dept&&lead===0)||(group&&lead===0))return projectList()
       if(group&&(lead===1||lead===2))return openUnit(lead===1?0:3)
       if(dept&&lead===(alternate?4:3))return show({title:'出差与休假',basis:3,lines:[r.lead[lead].text,r.questions[11][1],r.questions[4][1]],people:high.slice(0,2)})
@@ -209,8 +209,13 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         const open=changed.includes(i)?!full:full
         const flip=()=>toggle(items=>items.includes(i)?items.filter(a=>a!==i):[...items,i])
         const chart=example?true:!!d.bars?.length||i===last&&!!view
-        const proof=example?assessment(example,i):undefined
+        const proof=example?assessment(example,i,r):undefined
         const wide=i===last||!person&&i===2
+        const skillStart=r.employee?.qualifications.length??0
+        const rows=proof&&example&&(!person||i===2||i===last)
+          ? person&&i===2?proof.records.slice(skillStart,skillStart+(r.skills?.length??0))
+            :proof.records.slice(i===last?work(example).length:0,i===last?9:wide?10:5)
+          :undefined
         return <section tabIndex={-1} className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
           <header>
             <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
@@ -225,8 +230,9 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
                 example?<Visual r={r} id={example} index={i} unit={openUnit}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
             </div>}
             <div className="rd-analysis">
-              {proof&&example&&(!person||i===2||i===4)?<Records rows={proof.records.slice(i===last?work(example).length:0,i===last?9:wide?10:5)}/>:
-                !proof&&d.proof.slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
+              {!example&&i===3&&r.employee&&<AnnualReview rows={r.employee.performance.rows}/>}
+              {rows?<Records rows={rows}/>:
+                !proof&&d.proof.slice(i===3&&r.employee?r.employee.performance.rows.length:0).slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
               <p className="rd-next">{d.next}</p>
               <div className="rd-links">
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>

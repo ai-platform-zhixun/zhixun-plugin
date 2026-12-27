@@ -145,6 +145,12 @@
   & .rd-stages>div {font-size:13px;text-align:center;color:var(--lb-quiet)}
   & .rd-stages>div+div {border-left:1px solid var(--lb-edge)}
   & .rd-stages b {display:block;color:var(--lb-forest);font-size:19px;margin-top:4px}
+  & .rd-annual {display:flex;align-items:center;gap:3px;padding:3px 0 7px;border-bottom:1px dashed var(--lb-edge)}
+  & .rd-annual>div {flex:1;flex-direction:column;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1px 5px;color:var(--lb-quiet);font-size:12px}
+  & .rd-annual>div+div {border-left:1px solid var(--lb-edge)}
+  & .rd-annual b {font-size:15px;line-height:1.45;color:var(--ink)}
+  & .rd-annual b[data-good=true] {color:var(--lb-forest)}
+  & .rd-annual span {white-space:nowrap;font-variant-numeric:tabular-nums}
   & .rd-records {margin:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
   & .rd-dim[data-wide=true] .rd-records {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
   & .rd-records>div {display:grid;grid-template-columns:5.75em minmax(0,1fr);gap:7px;padding:3px 0;font-size:13px;line-height:1.45}

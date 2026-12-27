@@ -1,3 +1,4 @@
+import { employeeEvidence } from './employee-evidence.ts'
 import type { Data } from './analysis'
 import type { Packet, Row } from './layered-cache'
 import {
@@ -30,7 +31,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     tasks = rows(r.任务登记).filter((v) => String(v.完成日).startsWith(x.date.slice(0, 4)))
   const cert = rows(a.资格),
     last = annual.at(-1),
-    prior = annual.at(-2),
+    review = employeeEvidence(x).performance,
     hour = hours(x, d, hr)
   const months = Number(b.司龄整月)
   const duration = b.司龄整月 == null ? null : Math.floor(months / 12) + '年' + (months % 12) + '个月'
@@ -54,9 +55,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     ' 学时。' +
     (progress.length ? '最近的进阶主题为' + show(progress.at(-1)?.主题) + '。' : '暂无进阶记录。')
   const work = projects.length + ' 个项目累计投入 ' + sum(projects, '小时') + ' 小时。'
-  const performance = last
-    ? String(last.年度) + ' 年考核为' + show(last.等级) + '，分数 ' + show(last.分数) + '。'
-    : '暂无年度考核记录。'
+  const performance = review.summary.replaceAll('*','')
   const practical = hr
     ? '请结合最近一次课程和同期任务，记录实际应用环节与下一次回访日期。'
     : '请选一项近期任务，了解本人承担的判断和最终交付。'
@@ -112,7 +111,8 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
   )
   const edu = f(
     '教育与专业',
-    { 院校: b.最高学历院校, 专业: b.专业, 学历: b.最高学历, 学位: b.最高学位, 毕业: school[0]?.截至 },
+    { 院校: b.最高学历院校, 专业: b.专业, 学历: b.最高学历, 学位: b.最高学位, 毕业: school.slice().reverse().find(v => (b.最高学位 && v.学位 === b.最高学位) ||
+      (!b.最高学位 && v.学历 === b.最高学历))?.截至 },
     1,
   )
   const life: Row[] = [
@@ -142,8 +142,10 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     const end = Number(last?.年度),
       begin = Math.max(end - limit + 1, Number(annual[0]?.年度))
     const data: Row[] = []
-    for (let y = begin; y <= end; y++)
-      data.push(annual.find((v) => Number(v.年度) === y) ?? { 年度: y, 分数: null })
+    for (let y = begin; y <= end; y++) {
+      const year = annual.filter(v => Number(v.年度) === y)
+      data.push(year.length === 1 ? year[0] : { 年度: y, 分数: null })
+    }
     return c(limit === 7 ? '近七年考核 · 分' : '历年考核分数', data, '年度 分数', 'line', 4)
   }
   const projectTime = c('项目投入 · 近三年', projects, '项目 小时', 'bar', 2)
@@ -230,7 +232,9 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
       return {
         title: post,
         metrics: {
-          年龄: b.周岁,
+          最高学历: b.最高学历,
+          最高学位: b.最高学位,
+          专业: b.专业,
           参加工作: b.参加工作日期,
           加入公司: b.加入公司日期,
           现职级起始: profile.职级起始,
@@ -409,6 +413,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             '岗位技能与实践',
             '专业技能按等级列出，项目经历列明实际分工。',
             skillTable,
+            ...(rows(a.分角色反馈).length?[c('本轮 360 反馈',rows(a.分角色反馈),'角色 人数 肯定 建议','table',3)]:[]),
             c('分项评价记录', evaluations, '分项 等级 均分 来源 起始 截至'),
             outcomes,
             training,
@@ -461,14 +466,11 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
       return {
         title: performance,
         metrics: {
-          最近考核: last?.等级,
-          年度得分: last?.分数,
-          较上年:
-            last?.分数 != null && prior?.分数 != null && Number(last.年度) - Number(prior.年度) === 1
-              ? Number((Number(last.分数) - Number(prior.分数)).toFixed(2))
-              : null,
-          本年完成任务: tasks.length,
-          关联签报: r.关联签报份数 as number,
+          最近考核: review.rows.at(-1)?.[1] ?? review.tag,
+          年度得分: review.score ?? null,
+          较上年: review.change ?? null,
+          近三年优秀: review.excellent==null ? '—' : review.excellent + ' 次',
+          累计奖励表彰: awards.filter(v=>/奖励|表彰|荣誉|获奖/.test(String(v.类型))).length + ' 次',
         },
         lead: '知悉',
         note:
@@ -481,6 +483,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           s(
             '近期表现',
             performance + ' 协调、经办与牵头分别登记。',
+            ...(rows(r.个人贡献).length?[c('本人分工与成果', rows(r.个人贡献),'事项 分工 进展 个人贡献','table',4)]:[]),
             roleCounts,
             prizes,
             scores(7),

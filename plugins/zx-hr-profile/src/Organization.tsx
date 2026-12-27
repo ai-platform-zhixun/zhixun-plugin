@@ -643,7 +643,7 @@ export function Studio({
     say(question)
     answer(undefined)
     if(subject){
-      const reading=exampleReading(subject)
+      const reading=exampleReading(subject,false,x)
       playLocal(answerFor(reading,overview?0:tab-1,question))
     }else playLocal(dimensionAnswer(x, tab, question))
   }
@@ -1146,9 +1146,9 @@ export function Studio({
     },
   ) => chips.push([text, fn])
   if(subject){
-    const reading=exampleReading(subject)
+    const reading=exampleReading(subject,false,x)
     if(subject==='dept'&&tab===4)chip('哪些员工投入较高？')
-    if(!overview)chip(assessment(subject,tab-1).question)
+    if(!overview)chip(assessment(subject,tab-1,reading).question)
     for(const [q] of reading.questions.slice(0,5))chip(q)
   } else if (dimensionDemo) {
     for (const text of dimensionQuestions(emp, tab)) chip(text)

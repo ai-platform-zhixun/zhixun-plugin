@@ -1,6 +1,7 @@
 import type { Data } from './analysis'
 import { canComplete } from './insight-page.ts'
-import { consecutiveReviews, organizationPosition } from './insight-profile.ts'
+import { attachEmployee, type EmployeeEvidence } from './employee-evidence.ts'
+import { organizationPosition } from './insight-profile.ts'
 import { leaderView, amount } from './leader.ts'
 import { scenarios } from './reading-examples.ts'
 import { assessment, decorate, period } from './reading-basis.ts'
@@ -14,6 +15,7 @@ type Point = { tag?:string; title:string; text:string; cue:string; index:number 
 export type Reading = {
   name:string; date:string; info:string[]; tags:string[]; colors:Record<string,string>; topic:string
   lead:Point[]; dimensions:Dimension[]; questions:[string,string][]; actions:string[][]
+  employee?:EmployeeEvidence
   skills?:Bars; trend?:(number|null)[]; effort?:Bars
 }
 
@@ -33,23 +35,25 @@ export function selectedExample(x:Data & {release?:string}) {
   if (x.path.length===2 && x.count===52 && x.units[unit]?.label==='集团本部' &&
       x.depts[dept]?.label==='信息科技二部') return 'dept'
 }
-export function exampleReading(id:string, alternate=false):Reading {
+export function exampleReading(id:string, alternate=false, x?:Data):Reading {
   const example=scenarios.find(r=>r.id===id)
   if (!example) throw new RangeError('当前画像对象不存在')
   const {lead,...rest}=example
-  return decorate({...rest,date:period,lead:lead.map(({alternate:[title,text],...point},i)=>{
+  const r=decorate({...rest,date:period,lead:lead.map(({alternate:[title,text],...point},i)=>{
     if(!alternate)return point
     if(id==='dept')return {title,text,index:[0,2,1,3,3][i],cue:['4 / 6 项','9 → 11 人','一线 +3 人','119.0%','22 人天'][i]}
     if(id==='group')return {title,text,index:point.index,cue:['36 / 38 项','缩短 2 天','2,080 万元','16 项应用','119.6%'][i]}
     return {...point,title,text}
   })},id,alternate)
+  if(!x?.person||!id.startsWith('staff-'))return r
+  return attachEmployee(r,x,true)
 }
 export function readingReport(r:Reading, full:boolean) {
   const current=scenarios.find(s=>s.name===r.name&&r.date===period)
   return [r.name+' · 智询洞察　'+r.date,r.info.join('　'),r.tags.join(' · '),'综合评价',
     ...r.lead.map((p,i)=>(i+1)+'．'+p.title+'　'+p.text),
     ...r.dimensions.flatMap((d,i)=>['\n'+d.name+'　'+d.tags.join(' · '),d.summary,...(full?[
-      ...d.proof,...(current?assessment(current.id,i).records.map(row=>row.join('　')):[]),d.next]:[])])
+      ...d.proof,...(current?assessment(current.id,i,r).records.map(row=>row.join('　')):[]),d.next]:[])])
   ].join('\n').replaceAll('*','')
 }
 
@@ -136,9 +140,6 @@ function employee(r:Reading,x:Data) {
   const history=p.关键历练?.任职详情
   const jobs=Array.isArray(history)?history.filter(m=>m.任职类型==='主要任职').sort((a,b)=>String(b.开始).localeCompare(String(a.开始))):[]
   const courses=x.facts?.courses??[],projects=x.facts?.projects??[]
-  const reviews=consecutiveReviews(x)
-  const rating=reviews&&reviews.latestGrades&&reviews.latestGrades.indexOf('、')<0?reviews.latest+' 年考核 *'+reviews.latestGrades+'*':''
-  const sustained=reviews&&reviews.excellent>=2?'连续'+reviews.excellent+'年优秀':''
   const newRole=numeric(b.现岗整月)&&b.现岗整月<12
   const past=jobs.find(j=>label(j.岗位)&&label(j.岗位)!==role)
   const quality=p.能力素质?.资格登记条数
@@ -147,10 +148,8 @@ function employee(r:Reading,x:Data) {
   const achievements=join(value(outcomes?.本年关联签报份数,'本年关联签报 ',' 份'),value(outcomes?.本年关联研究文稿份数,'关联研究文稿 ',' 份'))
   const transition=join(past?'曾任'+label(past.岗位):'',role?'现任*'+role+'*':'',tenure?'在岗 '+tenure:'')
   r.info=[label(b.单位),label(b.部门),role,seniority?'司龄 '+seniority:''].filter(Boolean)
-  r.tags.push(newRole?'到岗不足1年':tenure?'现岗 '+tenure:'',label(b.最高学位)||label(b.最高学历),sustained)
-  if(sustained)r.colors[sustained]='good'
+  r.tags.push(newRole?'到岗不足1年':tenure?'现岗 '+tenure:'',label(b.最高学位)||label(b.最高学历))
   addPoint(r,1,'职责与经历',transition,'看履历')
-  addPoint(r,3,'年度表现',join(rating,sustained||achievements),'看记录')
   addPoint(r,2,task?'项目实践':'专业积累',task?join('参与*'+label(task.项目)+'*',label(task.分工),label(task.进度)):join(qualification,courses.length&&label(courses[0].课程)?'培训涉及*'+label(courses[0].课程)+'*':''),'看实践')
   addDimension(r,'基本信息',[label(b.最高学位)||label(b.最高学历),label(b.职级)],line(join(background,seniority?'加入公司 '+seniority:'',role?'现任'+role:''),''),
     [join(label(b.单位),label(b.部门),role),join(label(b.最高学历院校),background),label(b.加入公司日期)],'结合专业背景和现岗职责，了解哪些经验可以继续发挥。')
@@ -161,10 +160,10 @@ function employee(r:Reading,x:Data) {
     line(join(qualification,courses.length?'培训记录 '+courses.length+' 条':'',task?'近期项目包括*'+task.项目+'*':''),''),
     [...projects.slice(0,4).map(j=>join(j.项目,j.分工,j.进度)),...courses.slice(0,6).map(j=>join(j.日期,j.课程,value(j.学时,'',' 学时'))),qualification],
     '可结合项目分工与现场表现核实课程所学是否已能独立应用。')
-  addDimension(r,'成就信息',[sustained||rating.replaceAll('*',''),numeric(outcomes?.本年关联研究文稿份数)&&outcomes.本年关联研究文稿份数>0?'参与调研':''],
-    line(join(rating,achievements),''),
-    [...(x.facts?.annual??[]).map(y=>join(y.年度,y.等级,value(y.分数,'',' 分'))),achievements],
-    reviews?.missing?'缺少 '+reviews.missing+' 年考核，暂不判断连续表现。':'核对本人在项目或研究中的分工和成果采用情况。')
+  addDimension(r,'成就信息',[numeric(outcomes?.本年关联研究文稿份数)&&outcomes.本年关联研究文稿份数>0?'参与调研':''],
+    line(achievements,''),[achievements],'核对本人在项目或研究中的分工和成果采用情况。')
+  if(!achievements)r.dimensions[3].summary=''
+  attachEmployee(r,x,false)
 }
 
 function work(r:Reading,x:Data,v:ReturnType<typeof leaderView>) {

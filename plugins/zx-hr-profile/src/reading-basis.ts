@@ -4,6 +4,8 @@ import type { Reading } from './executive-reading.ts'
 import type { Indicator, Insight } from './insight-page.ts'
 import type { InsightPlot } from './insight-generation.ts'
 
+import { employeeAnswer } from './employee-evidence.ts'
+
 export const period='2026-11-30'
 export type Row=[string,string,string]
 export type Stack=[string,number][]
@@ -100,7 +102,7 @@ const org:Record<string,Basis[]>={
     {question:'哪些能力已经通过运行和交付验证？',source:'运行记录、操作工单、年度考核、成果应用登记',records:[
       ['业务保障','2 次高峰运行平稳','1—11 月无重大故障，高峰未请外部人员应急接管'],
       ['组织绩效','良好 → 优秀 → 优秀','按 2023—2025 年部门年度考核，2026 年尚未公布'],
-      ['持续表现','43 人三年记录完整','5 人持续高绩效，3 人首次牵头，2 人项目已验收。2 人持续中低绩效'],
+      ['持续表现','43 人三年记录完整','5 人连续三年优秀，3 人首次牵头。周远航负责的网关升级和行情链路扩容已验收，林沐负责的设备更新完成 8 台。2 人持续中低绩效'],
       ['跟岗培养','9 人 → 11 人能独立变更','原有员工 2 人各完成 2 次，4 次均一次通过'],
       ['成果应用','8 项，同类部门中位数 4 项','已使用 5 项、试用 2 项、待评审 1 项。2 项规则由其他部门采用'],
       ['应用效果','首个试用部门跟踪 4 周','无效告警减少 62 次，核对减少 9 小时，仍需核查漏报']
@@ -146,7 +148,7 @@ const labels:Record<string,string[]> = {
   group:['两项延期','研发交付提速','对外签约增长','获奖增多','商务运营负荷高'],
   dept:['交易运行稳定','年轻骨干带队','持续高负荷','联调出差多','灾备交接中'],
   'staff-gao':['补测获采纳','兼岗时间冲突','加班逐月增加'],
-  'staff-mu':['首次带队更新','应急待验证','项目保障并行'],
+  'staff-mu':['首次带项目','应急处置待验证','兼顾日常保障'],
   'staff-jia':['接任后运行平稳','骨干独立带队','带教见效','排班待调整'],
   'staff-zhou':['首次牵头交付','高峰待验证','上线月负荷上升'],
   'staff-yue':['应急指挥骨干','交接待验证','年假两次推迟'],
@@ -156,13 +158,13 @@ const labels:Record<string,string[]> = {
 const extras:Record<string,string[][]>={
   group:[['业务技术为主','硕博近四成','名校经历三成'],['稳步增员','退休集中'],['调研采纳增多','三家连续优秀','骨干带队'],['负荷上升','反复延休','联调调研居多']],
   dept:[['一线技术超八成','硕博超七成'],['交接待验证'],['连续两年优秀','成果跨部门采用'],['两人延休']],
-  'staff-mu':[['年度晋升'],['分批投用'],['独立选型'],['连续三年高绩效'],['负荷上升']],
+  'staff-mu':[['设备更新牵头人'],['年度晋升','分批投用'],['独立选型'],['制定验收方案'],['负荷上升']],
   'staff-jia':[['新任负责人'],['跨组统筹'],['培养骨干'],['两项已交付'],['管理带教过半']],
-  'staff-zhou':[['牵头升级'],['参与全过程'],['独立组织上线'],['连续三年高绩效'],['阶段性高负荷']],
-  'staff-gao':[['运行值守','兼任演练协调','兼岗时间冲突'],['熟悉交易测试'],['独立值守'],['建议纳入清单'],['连续高负荷']],
+  'staff-zhou':[['首次牵头升级'],['参与全过程'],['独立组织上线'],['网关升级验收'],['阶段性高负荷']],
+  'staff-gao':[['运行值守','兼任演练协调','兼岗时间冲突'],['熟悉交易测试'],['独立值守'],['补测获采纳'],['连续高负荷']],
   'staff-li':[['夜间值守'],['协助线路恢复'],['恢复待练习'],['告警上报及时'],['连续高负荷']],
-  'staff-yue':[['灾备技术骨干','临近退休'],['演练改期'],['独立应急处置'],['带教两人'],['连续高负荷']],
-  'staff-zhang':[['本月入职'],['跟岗学习'],['告警待练习'],['改进交班'],['仅有首月记录']]
+  'staff-yue':[['临近退休','灾备技术骨干'],['演练改期'],['独立应急处置'],['带教两人'],['连续高负荷']],
+  'staff-zhang':[['本月入职'],['跟岗学习'],['告警待练习'],['培训表已更新'],['仅有首月记录']]
 }
 export function decorate(r:Reading,id:string,alternate:boolean):Reading{
   const tags=alternate&&id==='dept'?['两项待完成','带教见效','一线增加3人','持续高负荷','联调出差多']
@@ -173,7 +175,7 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
   if(id==='group')important.splice(3,0,'业务技术为主')
   if(id.startsWith('staff-'))important.unshift(r.tags[0])
   if(id==='dept')important.splice(2,0,'连续两年优秀')
-  if(id==='staff-gao')important.splice(1,0,'连续高负荷')
+  if(id==='staff-gao')important.unshift('连续高负荷')
   const uniq=(a:string[])=>[...new Set(a)]
   const dimensions=r.dimensions.map((d,i)=>{
     const signals=subject(id).lead.flatMap((p,j)=>p.index===i?[labels[id][j]]:[])
@@ -188,7 +190,8 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
       if(high)focus.push('连续高负荷')
       if(rising)focus.unshift('加班逐月增加')
       const statement='【11 月折算】'+fmt(end.hours)+' 小时 ÷（'+fmt(end.days)+' 人日 × 7 小时）= '+end.rate.toFixed(1)+'%。'
-      return {...d,tags:uniq(focus),proof:[statement,...d.proof]}
+      const comparison=id.startsWith('staff-')?'11 月饱和度 *'+end.rate.toFixed(1)+'%*，'+(end.rate===119?'与部门持平':'比部门'+(end.rate>119?'高 ':'低 ')+Math.abs(end.rate-119).toFixed(1)+' 个百分点')+'。':''
+      return {...d,tags:uniq(focus),summary:comparison+d.summary,proof:[statement,...d.proof]}
     }
     return {...d,tags:focus}
   })
@@ -222,7 +225,7 @@ export function monthlyProfile(x:Data,id?:string):Data {
   return {...x,facts:{...x.facts,months}}
 }
 
-export function assessment(id:string,index:number):Basis {
+function taskBasis(id:string,index:number):Basis {
   const r=subject(id), employee=assignments[id]
   if(index===r.dimensions.length-1){
     const series=work(id)
@@ -262,11 +265,29 @@ export function assessment(id:string,index:number):Basis {
     records:[['个人贡献',employee.output,employee.impact],['成果记录','贡献与分工',plain(d.proof[0])],['后续核对','应用效果',employee.check]],limit:d.next}
 }
 
+export function assessment(id:string,index:number,r?:Reading):Basis {
+  const base=taskBasis(id,index),e=r?.employee
+  if(!e)return base
+  const rows=base.records
+  if(index===0)return {...base,question:'学了什么专业，在哪些岗位上用过？',source:'教育经历、'+base.source,
+    records:[...e.records,...rows.slice(1,2)]}
+  if(index===1)return {...base,source:'任职履历、'+base.source,records:[...e.milestones,...rows]}
+  if(index===2)return {...base,source:(e.feedback.length?'分角色反馈、':'')+'资格档案、培训登记、'+base.source,records:[...e.qualifications,...rows,...e.feedback]}
+  if(index===3)return {...base,question:'历年绩效有什么变化，本人实际做出了哪些成果？',
+    source:'年度考核、奖励表彰、'+base.source,
+    records:[...e.performance.rows,...e.awards,...rows]}
+  return {...base,records:[...rows,['出差与休假',id==='staff-mu'?'设备验收 1 次，2 天':'本月无出差',
+    id==='staff-yue'?'本月未休假，年假已两次推迟':'本月未休假']]}
+}
+
 export function answerFor(r:Reading,index:number,text:string):string[]{
+  const reply=r.employee&&employeeAnswer(r.employee,text)
+  if(reply)return reply.map(plain)
+  if(r.employee&&/360|上级评价|同级评价|下级评价/.test(text))return ['入职首月尚未开展 360 反馈，先看跟岗和模拟练习记录。']
   const entry=scenarios.find(s=>s.name===r.name)!
   const workIndex=r.dimensions.length-1
   const idx=/工时|加班|负荷|出差|休假|饱和度|排班|值班/.test(text)?workIndex:index
-  const d=r.dimensions[idx],a=assessment(entry.id,idx)
+  const d=r.dimensions[idx],a=assessment(entry.id,idx,r)
   const match=r.questions.find(([q])=>q===text)
   if(match)return [plain(match[1])]
   const pay=work(entry.id)
@@ -280,7 +301,7 @@ export function topicIndex(r:Reading,topic:string){
   if(/投入|出差/.test(topic))return r.dimensions.length-1
   if(/能力培养/.test(topic))return 2
   if(/岗位经历|接续|编制/.test(topic))return 1
-  if(/考核|重点工作/.test(topic))return staff?3:2
+  if(/考核|绩效|重点工作/.test(topic))return staff?3:2
   return 0
 }
 
@@ -288,7 +309,7 @@ export function topicIndex(r:Reading,topic:string){
 export function evidenceReport(id:string,r:Reading,topic:string):Insight{
   const i=topicIndex(r,topic),last=r.dimensions.length-1,all=topic==='全景'
   const logs=work(id),end=logs.at(-1)!,prev=logs.at(-2)
-  const record=(n:number)=>assessment(id,n)
+  const record=(n:number)=>assessment(id,n,r)
   const card=(n:number,title:string,value:string,unit:string,caption:string,series?:number[]):Indicator=>({
     title,value,unit,caption,tab:n+1,series,details:[...record(n).records.map((row,j)=>series&&j<series.length?'2026-'+String(logs[j].month).padStart(2,'0')+'　'+row.slice(1).join('　'):row.join('　')),...r.dimensions[n].proof.map(plain),record(n).limit]
   })
@@ -304,6 +325,7 @@ export function evidenceReport(id:string,r:Reading,topic:string):Insight{
   const lines=all?r.dimensions.map(d=>d.name+'　'+plain(d.summary)):
     topic==='近期变化'?r.lead.map(p=>plain(p.text)):
     [a.question,...a.records.filter(row=>topic!=='出差与调配'||/出差|差旅|休假/.test(row[0])).map(row=>row.join('　')),a.limit]
+  if(topic.includes('360')&&r.employee)lines.push(...answerFor(r,2,'360 反馈'))
   const items=points.map(p=>card(p.index,p.title,p.cue,'',p.tag??''))
   const highlights=all||i===last?[rate,total,...items.filter(p=>p.tab!==last+1).slice(0,2)]:
     items.length?items:[found(i).basis]

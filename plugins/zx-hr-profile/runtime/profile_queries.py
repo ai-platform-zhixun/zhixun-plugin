@@ -287,7 +287,7 @@ def extend(cur,ids,part,person_scope):
               sex AS 性别,affiliation AS 党群,ethnic AS 民族,birthplace AS 出生地,
               strftime("出生日期",'%m-%d') AS 生日 FROM '''+STAFF+''' curr
               JOIN identity_card ON emp="工号" WHERE emp=ANY(?::VARCHAR[])''')
-            rows("annual",'''SELECT "考核年度" AS 年度,"考核等级" AS 等级,"绩效分数" AS 分数
+            rows("annual",'''SELECT "考核年度" AS 年度,"考核等级" AS 等级,"绩效分数" AS 分数,"考核方案" AS 方案
               FROM annual_reviews WHERE "工号"=ANY(?::VARCHAR[]) AND "考核年度"<=2026 AND
               ("考核日期" IS NULL OR "考核日期"<='2026-12-19') ORDER BY 1''')
             rows("courses",'''SELECT on_day AS 日期,course AS 课程,level AS 级别,skill AS 主题,
@@ -385,6 +385,20 @@ def person(cur):
     records["基本信息"].update(单位=s["unit"],部门=s["dept"])
     records["工作投入"].update(年内已完成出差次数=s["trips"],休假天数=s["leave_days"])
     records["基本信息"].update(登记岗位=s["post"])
+    # A handover date in one person's file is not an organization-wide retirement forecast.
+    if s.get("insight_actor")=="陈岳":
+        records["基本信息"]["预计退休日"]="2027-05-31"
+    if s.get("insight_actor"):
+        # Use the designated cohort for the current seven profiles only.
+        if s["school"] in ("大连理工大学","西北工业大学") and s["edu"]=="硕士":
+            records["基本信息"]["名校经历"]=s["school"]
+        records["能力素质"]["分角色反馈"]=select(cur,'''SELECT role_name AS 角色,
+          respondents AS 人数,strength AS 肯定,development AS 建议 FROM insight_feedback
+          WHERE actor=? ORDER BY CASE role_name WHEN '上级' THEN 1 WHEN '同级' THEN 2 ELSE 3 END''',
+          (s["insight_actor"],))
+        records["成就信息"]["个人贡献"]=select(cur,'''SELECT event_day AS 日期,task AS 事项,
+          role_name AS 分工,status AS 进展,contribution AS 个人贡献
+          FROM insight_contributions WHERE actor=? ORDER BY event_day DESC''',(s["insight_actor"],))
     career=records["关键历练"]
     career["任职详情"]=select(cur,'''SELECT CASE scope WHEN 'PRE_ENTRY' THEN '入职前'
       WHEN 'EXTERNAL_SECONDMENT' THEN '外派' ELSE assignment END AS 任职类型,

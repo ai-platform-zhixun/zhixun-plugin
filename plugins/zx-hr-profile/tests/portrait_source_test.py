@@ -40,8 +40,30 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
         match=read(**dict(directory,q=name,unit='集团本部',dept='信息科技二部'))
         assert match['total']==1 and match['entries'][0]['emp']==code
         assert read(find=name)['matches'][0]['code']==code
-        basic=read(employee=code)['person']['基本信息']
+        profile=read(employee=code)
+        basic=profile['person']['基本信息']
         assert (basic['姓名'],basic['工号'],basic['部门'])==(name,code,'信息科技二部')
+        assert profile["person"]["成就信息"]["个人贡献"]
+        reviews=profile["facts"]["annual"]
+        if name in ("林嘉宁","陈岳","周远航","林沐"):
+            assert [(r["年度"],r["等级"]) for r in reviews[-3:]]==[(y,"优秀") for y in range(2023,2026)]
+        if name=="林沐":
+            assert basic["职级"]=="经理" and profile["person"]["关键历练"]["晋升事件数"]>=1
+            assert any("设备" in (r.get("名称") or "") for r in profile["person"]["成就信息"]["奖惩明细"])
+        if name=="高帆":
+            assert [r["分数"] for r in reviews[-3:]]==[81.8,86.7,92.3]
+        if name=="张晨":
+            assert not reviews and not profile["person"]["成就信息"]["历年考核登记"]
+            assert all(str(r["日期"])>="2026-11-02" for r in profile["facts"]["courses"])
+        if name=="林嘉宁":
+            assert len(profile["person"]["能力素质"]["分角色反馈"])==3
+        if name=="陈岳":
+            assert str(basic["预计退休日"]).startswith("2027-05")
+    assert db.execute("""WITH results AS (
+        SELECT 工号,count(*) AS n,count(*) FILTER(WHERE 考核等级='优秀') AS hits
+        FROM annual_reviews JOIN members ON emp=工号
+        WHERE unit='集团本部' AND dept='信息科技二部' AND 考核年度 BETWEEN 2023 AND 2025 GROUP BY 工号)
+        SELECT count(*),count(*) FILTER(WHERE hits=3) FROM results WHERE n=3""").fetchone()==(43,5)
     unit=next(i for i,u in enumerate(root['units']) if u['label']=='飞创公司')
     branch=read(path=[unit])
     assert len({r['label'] for r in branch['depts'] if '综合部' in (r['label'] or '')})>=2

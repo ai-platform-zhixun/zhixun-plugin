@@ -289,12 +289,13 @@ function Reading({
   const generation = useDimensionGeneration()
   const saved = session.readings.get(modelKey)
   const result = !demo && saved && suitableReading(saved) ? saved : undefined
-  const profile = subject && tab ? exampleReading(subject) : undefined
+  const profile = subject && tab ? exampleReading(subject, false, x) : undefined
   const dimension = profile?.dimensions[tab - 1]
-  const basis = subject && dimension ? assessment(subject, tab - 1) : undefined
+  const basis = subject && dimension ? assessment(subject, tab - 1, profile) : undefined
   const demoCopy = profile && dimension && basis ? {
     title: generation.refreshed ? basis.question : dimension.tags.slice(0, 3).join(' · '),
-    analysis: [dimension.summary, ...profile.lead.filter(p => p.index === tab - 1).slice(0, 1).map(p => p.text)]
+    analysis: [dimension.summary, ...profile.lead.filter(p => p.index === tab - 1 &&
+      !(profile.employee && tab === 1) && !dimension.summary.includes(p.text)).slice(0, 1).map(p => p.text)]
       .map(plain).join(' '),
     advice: session.hr ? basis.limit : dimension.next,
     evidence: [basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),

@@ -37,6 +37,7 @@ def read_profile(db, body):
               date=basis.isoformat(),revision=revision,path=[],tags=[],cacheHit=False,
               file="hr-data.duckdb",profileFile="hr-profile.duckdb")
     if body.get("op") in ("analysis","tag"):
+        prepare_review_history(db,release)
         if body["op"]=="analysis":
             info.update(analysis_catalog(db))
         else:

@@ -22,7 +22,7 @@ def analysis_catalog(db):
     for key, query in {
         'hours':"SELECT person_id FROM mart.work_by_month WHERE year(month_on)=2026",
         'projects':"SELECT person_id FROM core.project_effort WHERE month_on>='2026-01-01' AND month_on<'2026-12-01'",
-        'reviews':"SELECT person_id FROM mart.review_history WHERE review_year BETWEEN 2023 AND 2025",
+        'reviews':"SELECT person_id FROM portrait_reviews WHERE review_year BETWEEN 2023 AND 2025",
         'trips':"""SELECT DISTINCT person_id,trip_key FROM core.trip WHERE from_at>=TIMESTAMPTZ '2026-01-01 00:00:00+08'
                  AND until_at<=TIMESTAMPTZ '2026-12-20 00:00:00+08' AND until_at>from_at""",
         'outputs':"SELECT person_id FROM core.contributor",
@@ -33,7 +33,7 @@ def analysis_catalog(db):
         WITH yr AS (
           SELECT person_id,review_year,count(*) AS n,count(nullif(trim(grade),'')) AS known,
                  count(*) FILTER (WHERE trim(grade)='优秀') AS hits
-          FROM mart.review_history SEMI JOIN mart.roster USING(person_id)
+          FROM portrait_reviews SEMI JOIN mart.roster USING(person_id)
           WHERE review_year BETWEEN 2023 AND 2025 GROUP BY 1,2
         ), totals AS (
           SELECT person_id,bool_or(n<>1 OR known<>1) AS bad,

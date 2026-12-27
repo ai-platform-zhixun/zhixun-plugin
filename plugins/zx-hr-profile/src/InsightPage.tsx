@@ -1,5 +1,6 @@
 import { LeaderBrief } from './LeaderBrief'
 import brand from './brand.png'
+import { employeeAnswer, employeeEvidence } from './employee-evidence'
 import { answerFor, evidenceReport, period, plain, workPlot } from './reading-basis'
 import { exampleReading, selectedExample } from './executive-reading'
 import { leaderView } from './leader'
@@ -343,7 +344,7 @@ const patterns: [RegExp, string][] = [
 function profileReply(r: ReturnType<typeof exampleReading>, clean: string) {
   const exact = r.questions.find(([q]) => q === clean)
   if (exact) return plain(exact[1])
-  if (/加班|负荷|饱和度/.test(clean) && r.dimensions.length === 5) return answerFor(r, 4, clean).join(' ')
+  if (/加班|负荷|饱和度|360|上级评价|同级评价|下级评价/.test(clean) && r.dimensions.length === 5) return answerFor(r, 4, clean).join(' ')
   const terms = [...new Set([...clean].slice(1).map((_, i) => clean.slice(i, i + 2)).filter(s => /^[\u4e00-\u9fa5]{2}$/.test(s)))]
   const best = r.questions.map(([title, answer]) => ({
     answer, score: terms.reduce((sum, term) => sum + (title.includes(term) ? 4 : answer.includes(term) ? 1 : 0), 0),
@@ -374,7 +375,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const [folded, fold] = useState(false)
   const [library, setLibrary] = useState(false)
   const [alternate, rephrase] = useState(false)
-  const reading=useMemo(()=>example?exampleReading(example,alternate):undefined,[example,alternate])
+  const reading=useMemo(()=>example?exampleReading(example,alternate,x):undefined,[example,alternate,x])
   const date=example?period:x.date
   const comparison = useMemo(()=>library && example==='group' ? leaderView(x) : undefined,[library,example,x])
   function reportFor(value:string){
@@ -543,7 +544,8 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     const preset = question === compareQuestion ? '工作投入' : topics.find((t) => questionFor(t) === question)
     const destination = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
     const unsupported = /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)
-    const reply = reading && !unsupported && !preset ? profileReply(reading, question) : undefined
+    const records = person && !unsupported && !preset ? employeeAnswer(reading?.employee ?? employeeEvidence(x), question) : undefined
+    const reply = records?.map(plain).join(' ') || (reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
     if (reply || !destination || unsupported) {
       edit('')
       focusChat()

@@ -135,7 +135,8 @@ with TemporaryDirectory() as folder, duckdb.connect(str(source), read_only=True)
         assert check['sample']
         result = call('publish', **ref(check['current']), scope='',approved=[x['key'] for x in check['sample']])
         if item['draft']['kind']=='reviews':
-            assert result['task']['hits']==168 and result['task']['missing']==250
+            # The pinned cohort has four sustained performers and one new starter.
+            assert result['task']['hits']==172 and result['task']['missing']==251
         if item['draft']['kind']=='ratio':
             assert result['task']['count']==88
         assert result['task']['count']>0
