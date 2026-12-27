@@ -6,6 +6,7 @@ export const states=['待执行','执行中','已暂停','异常','已完成','�
 export type Status=typeof states[number]
 export type Action='start'|'pause'|'step'
 export type Task=Job & {
+  completedAt?:number
   mode:'idle'|'running'|'queued'|'paused'
   seconds:number
   elapsed:number
@@ -42,9 +43,9 @@ export function counts(jobs:Task[],plans:Plan[]){
 function log(j:Task,message:string):Task{
   return {...j,log:[...j.log,message]}
 }
-function finishStep(j:Task):Task{
+function finishStep(j:Task,at?:number):Task{
   const phase=j.phase+1
-  return log({...j,phase,seconds:0,mode:phase===3?'idle':j.mode},steps[j.phase]+'完成')
+  return log({...j,phase,completedAt:phase===3?at:undefined,seconds:0,mode:phase===3?'idle':j.mode},steps[j.phase]+'完成')
 }
 export function initialQueue():Task[]{
   const jobs=initialPlans().reverse().map((p,i)=>{
@@ -84,6 +85,11 @@ export function initialQueue():Task[]{
     }
     jobs.push(job)
   })
+  for(const base of catalogPlans()){
+    const p:Plan={...base,focusOnly:true,purpose:'只看事实'}
+    const job=finishStep(finishStep(finishStep(makeJob(p,jobs.length+1))))
+    jobs.push({...job,elapsed:27})
+  }
   return jobs.reverse()
 }
 
@@ -95,23 +101,23 @@ function dispatch(jobs:Task[],plans:Plan[]){
   const next=safe.filter(j=>j.mode==='queued').sort((a,b)=>a.ticket-b.ticket).slice(0,free)
   return safe.map(j=>next.includes(j)?log({...j,mode:'running'},'开始执行'):j)
 }
-export function control(jobs:Task[],plans:Plan[],ids:number[],action:Action){
+export function control(jobs:Task[],plans:Plan[],ids:number[],action:Action,at?:number){
   let ticket=Math.max(0,...jobs.map(j=>j.ticket))
   const selected=new Set(ids)
   const next=jobs.map(j=>{
     if(!selected.has(j.id)||j.phase===3)return j
     if(action==='pause')return inPool(j)?log({...j,mode:'paused'},'已暂停'):j
     if(inPool(j)||blockers(j.plan,plans))return j
-    if(action==='step')return j.fault?j:finishStep({...j,mode:'idle'})
+    if(action==='step')return j.fault?j:finishStep({...j,mode:'idle'},at)
     return log({...j,mode:'queued',ticket:++ticket,fault:''},j.fault?'重试当前步骤':j.mode==='paused'?'继续执行':'进入执行队列')
   })
   return dispatch(next,plans)
 }
-export function tick(jobs:Task[],plans:Plan[]){
+export function tick(jobs:Task[],plans:Plan[],at?:number){
   const next=jobs.map(j=>{
     if(j.mode!=='running'||blockers(j.plan,plans))return j
     const advanced={...j,elapsed:j.elapsed+1,seconds:j.seconds+1}
-    return advanced.seconds>=duration[j.phase]?finishStep(advanced):advanced
+    return advanced.seconds>=duration[j.phase]?finishStep(advanced,at):advanced
   })
   return dispatch(next,plans)
 }

@@ -3,6 +3,7 @@ import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type St
 export const refreshModes=['定时','手动'] as const
 export type Signal = {kind:Meaning;op:'≥'|'≤';limit:string}
 export type Plan = {
+  focusOnly?:boolean
   signals:Signal[]
   id:string; topic:Topic; focus:number; names:string[]; enabled:boolean[]; version:number
   degree:Degree; scope:string; prompt:string; purpose:'情况与建议'|'只看事实'; frequency:typeof refreshModes[number]
@@ -21,10 +22,31 @@ export const recipeOf=(p:Plan)=>scenario(p.topic,p.degree)
 export function flow(p:Plan){
   return recipeOf(p).stages.map((stage,i)=>({...stage,name:p.names[i]}))
 }
+// Archived tag analyses use the same input records as the comprehensive reports.
+const questions:Record<Topic,string[]>={
+  education:['最高学历是否符合统计口径？','高学历人员在组织中的占比是多少？'],
+  performance:['三年考核是否完整且连续优秀？','骨干是否已首次独立牵头？','首次带队的项目是否验收？','首次带队项目的交付率是多少？'],
+  load:['月日均工时是否达到阈值？','高负荷是否持续三个月？','组织内有多少人持续高负荷？'],
+  handover:['未来一年有哪些退休安排？','接替人能否独立主持恢复？','哪些岗位的交接仍需验证？'],
+  application:['哪些成果已经登记？','哪些成果已正式采纳？','成果转化为实际应用的比例是多少？']
+}
+export function resultTitle(p:Plan){
+  return p.focusOnly?questions[p.topic][p.focus]:recipeOf(p).title
+}
 export function scopeRows(p:Plan){
-  return recipeOf(p).stories.filter(s=>s.values.length>p.focus&&(p.scope==='全部对象'||p.scope===s.subject))
+  const rows=recipeOf(p).stories.filter(s=>s.values.length>p.focus&&(p.scope==='全部对象'||p.scope===s.subject))
+  if(!p.focusOnly)return rows
+  return rows.map(row=>{
+    const value=row.values[p.focus]
+    const note=row.evidence[p.focus]
+    const conclusion=/^其中/.test(note)?row.evidence[p.focus-1]+note:note
+    const finding=p.topic==='education'&&p.focus===0&&!isOrg(row.subject)?row.finding:
+      value==='资料不足'||value==='待核对'?value+'。'+conclusion:conclusion
+    return {...row,finding,advice:''}
+  })
 }
 export function promptFor(p:Plan){
+  if(p.focusOnly)return '依据「'+p.names[p.focus]+'」和它引用的标签，回答“'+resultTitle(p)+'”给出源记录与统计口径，资料不足时说明缺口。'
   const recipe=recipeOf(p)
   const base='围绕“'+recipe.question+'”回答。按'+recipe.period+'，引用「'+p.names.join('」「')+'」。'
   const rule=p.topic==='education'?'学历范围为'+p.degree+'，说明分子、分母，不能由学历推断能力。':
@@ -102,7 +124,7 @@ export function resolvePlan(p:Plan,plans:Plan[]):Plan{
   return sameInputs(p,next)?next:{...next,prompt:''}
 }
 export function completedFor(p:Plan,jobs:Job[]){
-  return jobs.find(j=>j.phase===3&&j.plan.id===p.id&&sameChain(j.plan,p)&&
+  return jobs.find(j=>j.phase===3&&!j.plan.focusOnly&&j.plan.id===p.id&&sameChain(j.plan,p)&&
     (sameTag(j.plan,p)?j.plan.version===p.version:p.version===1&&j.plan.scope==='全部对象')&&
     scopeRows(j.plan).some(row=>row.values[p.focus]!==undefined))
 }

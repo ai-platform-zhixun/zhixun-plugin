@@ -20,6 +20,7 @@ import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
 import engine from './engine.css'
+import resultsStyles from './result-library.css'
 import queueStyles from './task-console.css'
 import demoStyles from './analysis-demo.css'
 import tags from './tags.css'
@@ -79,7 +80,7 @@ export function apply(ctx: Client) {
       '\n' +
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard
-    node.textContent += '\n' + demoStyles + '\n' + queueStyles
+    node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

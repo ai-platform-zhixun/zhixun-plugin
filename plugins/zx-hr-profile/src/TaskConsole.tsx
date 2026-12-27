@@ -1,7 +1,7 @@
 import {useState,type ReactNode} from 'react'
 import {Brand,Mark,TopicArt} from './DemoArt'
 import {topics,scenario,type Story} from './demo-catalog'
-import {blockers,recipeOf,scopeRows,type Plan} from './demo-rules'
+import {blockers,resultTitle,scopeRows,type Plan} from './demo-rules'
 import {capacity,counts,inPool,issueOf,jobStatus,progress,states,steps,type Action,type Status,type Task} from './demo-queue'
 
 type Props={
@@ -12,6 +12,7 @@ type Props={
   plan:(p?:Plan)=>void
   run:(ids:number[],action:Action)=>void
   view:(job:Task,row:Story)=>void
+  backToResult?:()=>void
   children?:ReactNode
 }
 const rank:Record<Status,number>={'执行中':0,'异常':1,'已暂停':2,'排队中':3,'待执行':4,'已完成':5}
@@ -31,7 +32,7 @@ function Meter({job}:{job:Task}){
     <progress aria-label="执行进度" value={n} max={100}/></div>
 }
 
-export function TaskConsole({jobs,plans,active,inspect,plan,run,view,children}:Props){
+export function TaskConsole({jobs,plans,active,inspect,plan,run,view,backToResult,children}:Props){
   const [filter,setFilter]=useState<Status|''>('')
   const [keyword,search]=useState('')
   const [topic,theme]=useState('')
@@ -47,7 +48,7 @@ export function TaskConsole({jobs,plans,active,inspect,plan,run,view,children}:P
   const matches=jobs.filter(j=>{
     const p=j.plan
     return (!filter||status(j)===filter)&&(!topic||p.topic===topic)&&(!mode||p.frequency===mode)&&
-      [recipeOf(p).title,p.names[p.focus],p.scope,'#'+j.id].join(' ').includes(keyword.trim())
+      [resultTitle(p),p.names[p.focus],p.scope,'#'+j.id].join(' ').includes(keyword.trim())
   }).sort((a,b)=>sort==='最新创建'?b.id-a.id:
     rank[status(a)]-rank[status(b)]||(a.mode==='queued'&&b.mode==='queued'?a.ticket-b.ticket:b.id-a.id))
   const last=Math.max(0,Math.ceil(matches.length/size)-1)
@@ -74,7 +75,8 @@ export function TaskConsole({jobs,plans,active,inspect,plan,run,view,children}:P
     const issue=issueOf(active,plans)
     return <>
       <div className="dm-head qc-back"><button className="dm-link" onClick={()=>inspect()}><Mark name="back"/>返回看板</button>
-        <span>/</span><h2>{recipeOf(active.plan).title}</h2><span>#{active.id}</span></div>
+        <span>/</span><h2>{resultTitle(active.plan)}</h2><span>#{active.id}</span>
+        {backToResult&&<button className="tg-secondary" onClick={backToResult}>返回洞察结果</button>}</div>
       <div className="qc-detail">
         {children}
         <aside className="qc-monitor dm-card" data-state={status(active)}>
@@ -143,7 +145,7 @@ export function TaskConsole({jobs,plans,active,inspect,plan,run,view,children}:P
             return <tr key={j.id} data-state={status(j)} aria-selected={selected.includes(j.id)}>
               <td><input type="checkbox" aria-label={'选择任务 #'+j.id} checked={selected.includes(j.id)} onChange={e=>toggle([j],e.target.checked)}/></td>
               <td><button className="qc-name" onClick={()=>inspect(j.id)}><TopicArt topic={p.topic}/>
-                <span><b>{recipeOf(p).title}</b><small title={p.names[p.focus]}>#{j.id}　{p.names[p.focus]}</small></span>
+                <span><b>{resultTitle(p)}</b><small title={p.names[p.focus]}>#{j.id}　{p.names[p.focus]}</small></span>
               </button></td>
               <td>{p.scope}</td><td>{p.frequency}</td>
               <td><span className="qc-state">{status(j)}</span></td>
