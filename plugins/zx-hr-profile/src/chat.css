@@ -1,4 +1,23 @@
 .zx-hr .hr-rail {
+  & .hr-chat button.hr-question-toggle {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 3px;
+    padding: 3px 2px;
+    min-height: 26px;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--blueText);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  & .hr-question-toggle:hover { text-decoration: underline; }
+  & .hr-question-toggle:focus-visible { outline: 2px solid var(--blueText); }
+  & .hr-question-toggle[aria-expanded=true] { margin-bottom: 5px; }
   & .hr-transcript {
     display: flex;
     flex: 1;

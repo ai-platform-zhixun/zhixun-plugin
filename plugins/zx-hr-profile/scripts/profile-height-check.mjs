@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkQuestionToggle } from './question-toggle-check.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -77,6 +78,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   }
   await page.getByRole('button',{name:'组织画像',exact:true}).click()
   await desk.locator('.ix-leader .rd-lead').waitFor()
+  await checkQuestionToggle(desk,true,capture)
   const structure28=await tab28('组织结构')
   await structure28.getByText(/35 人/).first().waitFor()
   assert.doesNotMatch(await structure28.locator('.ly-reading').innerText(),/过半在飞创|技术支援/)
@@ -111,6 +113,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   assert.equal(await radar28.locator('.rv-opinion small').filter({hasText:'意见归纳'}).count(),2)
   await radar28.scrollIntoViewIfNeeded()
   await capture('三组评价')
+  await checkQuestionToggle(desk,false,capture)
   await checkBoard('employee')
   const myMap=(await tab28('工作投入')).locator('.hr-travel')
   await myMap.getByRole('button',{name:'1—11 月',exact:true}).click()
