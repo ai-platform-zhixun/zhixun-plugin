@@ -31,9 +31,13 @@ export function promptFor(p:Plan){
   return base+'\n核对'+recipe.stages[p.focus].source+'中的'+p.inputs.join('、')+'。'+rule+'\n'+(p.purpose==='情况与建议'?'先给结论，再给出一条可跟进的行动。':'只列可验证事实，不给建议。')
 }
 export function displayRule(p:Plan,idx:number){
-  let text=recipeOf(p).stages[idx].rule
-  recipeOf(p).stages.forEach((s,i)=>{if(s.name!==p.names[i]) text=text.replaceAll(s.name,p.names[i])})
-  return text
+  const {stages}=recipeOf(p)
+  const {rule,refs}=stages[idx]
+  // Only upstream tags may change the rule text. “最高学历” is a source field.
+  const renamed=new Map(refs.map(i=>[stages[i].name,p.names[i]]))
+  if(!renamed.size)return rule
+  const keys=Array.from(renamed.keys()).sort((a,b)=>b.length-a.length)
+  return rule.replace(new RegExp(keys.join('|'),'g'),name=>renamed.get(name)??name)
 }
 export function chain(p:Plan,row:Story){
   return flow(p).slice(0,row.values.length).map((stage,i)=>({...stage,value:row.values[i],evidence:row.evidence[i]}))

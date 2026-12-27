@@ -24,7 +24,7 @@ const client=await build({
   jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},bundle:true,write:false,
   platform:'browser',format:'iife',target:'chrome104',minify:true,metafile:true,legalComments:'inline'
 })
-const allowed=/^src\/(AnalysisDemo|DemoWizard|TagViews|demo-catalog|demo-rules)\.tsx?$/
+const allowed=/^src\/(AnalysisDemo|DemoWizard|DemoArt|TagViews|demo-catalog|demo-rules)\.tsx?$/
 for(const file of Object.keys(client.metafile.inputs))if(file.startsWith('src/'))assert.match(file,allowed)
 const style=`
 *{box-sizing:border-box}
@@ -35,13 +35,13 @@ button:disabled{cursor:default;opacity:.55}
 h1,h2,h3,h4,p{margin:0}
 .zx-hr{container:hr / inline-size;height:100vh;--surface:#fff}
 .zx-hr[data-dark=true]{color-scheme:dark;--surface:#20242c}
-.zx-hr .manager.dm>header b{margin-left:0;padding-left:0;border-left:0}
+
 `
 const styles=await Promise.all(['engine','tags','tag-library','tag-atlas','analysis-demo'].map(name=>readFile('src/'+name+'.css','utf8')))
 const content=client.outputFiles[0].text.replaceAll(/<\/script/gi,'<\\/script')
 const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>智能人力 · AI 分析引擎</title><style>${style}\n${styles.join('\n')}</style></head>
 <body><div class="zx-hr" id="workbench"></div><script>${content}</script></body></html>`
 await mkdir(dest,{recursive:true})
