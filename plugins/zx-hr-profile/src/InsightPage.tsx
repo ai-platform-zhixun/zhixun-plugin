@@ -2,7 +2,7 @@ import { LeaderBrief } from './LeaderBrief'
 import brand from './brand.png'
 import { employeeAnswer, employeeEvidence } from './employee-evidence'
 import { answerFor, evidenceReport, period, plain, workPlot } from './reading-basis'
-import { hasCoverage, scopeAnswer, scopeRelease } from './scope-insights'
+import { hasCoverage, scopeAnswer, scopeQuestions, scopeRelease } from './scope-insights'
 import { exampleReading, liveReading, recommendedQuestions, selectedExample } from './executive-reading'
 import { leaderView } from './leader'
 import { Comparison } from './ReadingVisuals'
@@ -546,7 +546,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     const destination = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
     const unsupported = /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)
     const records = person && !unsupported && !preset ? employeeAnswer(reading?.employee ?? employeeEvidence(x), question) : undefined
-    const reply = (!unsupported && !preset && scopeAnswer(reading,question)) || records?.map(plain).join(' ') || (example && reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
+    const reply = (!unsupported && (!preset||!example&&reading?.coverage) && scopeAnswer(reading,question)) || records?.map(plain).join(' ') || (example && reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
     if (reply || !destination || unsupported) {
       showPartial('')
       edit('')
@@ -558,7 +558,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     run({ topic: destination, question }, 'question', true)
   }
 
-  const visibleQuestions = [
+  const visibleQuestions = !example&&reading?.coverage&&panorama ? scopeQuestions(reading).slice(0,7) : [
     ...(example==='group'&&reading&&panorama?recommendedQuestions(example,reading).slice(0,4):[]),
     ...(x.path.length === 0 && question !== compareQuestion ? [compareQuestion] : []),
     ...suggested.filter(t=>t!==topic&&(!(example==='group'&&panorama)||['工作投入','出差与调配','近期变化'].includes(t))).map(questionFor),

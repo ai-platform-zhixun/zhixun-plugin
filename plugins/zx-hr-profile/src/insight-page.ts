@@ -1,7 +1,7 @@
 import { review360 } from './review360.ts'
 import type { Data } from './analysis'
 import type { Row } from './layered-cache'
-import { readNamedWorkload, readPeerWorkload, utilization } from './insight-workload.ts'
+import { readNamedWorkload, readPeerWorkload, adjacentMonths, eligibleDays, shortPersonalMonth, utilization } from './insight-workload.ts'
 import { consecutiveReviews, employeeWorkPosition, organizationPosition, scriptedFeedback } from './insight-profile.ts'
 
 const organization = [
@@ -72,6 +72,7 @@ const show = (r: Insight, items: (Indicator | undefined)[]) => {
   r.cards = items.filter((v): v is Indicator => !!v).slice(0, 4)
 }
 function hours(x: Data) {
+  if (shortPersonalMonth(x)) return
   const months = (x.facts?.months ?? [])
     .filter(
       (a) =>
@@ -79,8 +80,7 @@ function hours(x: Data) {
         a.月份 < x.date.slice(0, 7) &&
         num(a.工时) &&
         a.工时 >= 0 &&
-        num(a.工作日) &&
-        a.工作日 > 0,
+        eligibleDays(a.工作日, !!x.person),
     )
     .map((a) => ({
       date: String(a.月份),
@@ -99,7 +99,8 @@ function hours(x: Data) {
     .slice(-6)
   const b = months.at(-1)
   if (!b) return
-  const a = months.at(-2)
+  const previous = months.at(-2)
+  const a = previous && adjacentMonths(previous.date, b.date) ? previous : undefined
   const label = Number(b.date.slice(5)) + ' 月'
   const avg = b.h / b.d
   const growth = a && a.h > 0 ? (b.h / a.h - 1) * 100 : undefined
@@ -204,7 +205,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   const project = topic === '重点工作'
   if (work) {
     if (!h) {
-      r.notice = '当前范围没有完整月的有效工时和工作日记录。'
+      r.notice = p ? '没有达到 10 个有效工作日的完整月，暂不比较个人负荷。' : '当前范围没有完整月的有效工时和工作日记录。'
       return r
     }
     r.lines.push(h.text)

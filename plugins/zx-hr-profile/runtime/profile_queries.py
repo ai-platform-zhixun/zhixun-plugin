@@ -549,7 +549,7 @@ def scope_breakdown(cur, staff):
           AND ("考核日期" IS NULL OR "考核日期"<=DATE '2026-12-19')
         GROUP BY 1 HAVING count(*)=3 AND count(distinct "考核方案")=1
       ), effort AS (
-        SELECT emp,count(*) FILTER(WHERE hours>=8.5*workdays AND workdays>0) busy
+        SELECT emp,count(*) FILTER(WHERE hours>=8.5*workdays AND workdays>=10) busy
         FROM monthly_work WHERE month='2026-11-01' GROUP BY 1
       )
       SELECT unit AS 单位,dept AS 部门,count(*) AS 人数,

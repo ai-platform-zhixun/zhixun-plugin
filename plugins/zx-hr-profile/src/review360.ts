@@ -102,7 +102,10 @@ export function review360(x:Data){
   const fixed=b.单位==='集团本部'&&b.部门==='信息科技二部'?profiles[String(b.姓名)]:undefined
   const assignment=rows(x.person?.成就信息?.个人贡献)[0]
   const novice=Number(b.司龄整月)===0||fixed===profiles.张晨||assignment?.跟岗===1
-  const labels=novice||fixed===profiles.李安||assignment?.带队===0?['上级','同级']:['上级','同级','下级']
+  // Project participation alone does not establish a reporting line.
+  const leads=fixed?fixed.length===3:assignment?.带队!=null?assignment.带队===1:
+    original.some(row=>row.角色==='下级')||assignment?.分工==='牵头人'||/总监|主任|总经理|部长|主管|负责人|组长/.test(String(b.登记岗位??''))
+  const labels=novice||!leads?['上级','同级']:['上级','同级','下级']
   const task=assignment?.事项
   const check=typeof assignment?.跟进==='string'?assignment.跟进:undefined
   const key=fixed?String(b.姓名):String(task??'')

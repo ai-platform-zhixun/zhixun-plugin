@@ -28,6 +28,9 @@ def run():
         assert group["release"] == reader["INSIGHT_RELEASE"]
         assert sum(row["计划"] for row in group["facts"]["rotation"]) == 135
         assert sum(row["已定"] for row in group["facts"]["rotation"]) == 107
+        comparable = db.execute("""SELECT count(DISTINCT emp) FROM monthly_work
+            WHERE month='2026-11-01' AND workdays>=10 AND hours>=8.5*workdays""").fetchone()[0]
+        assert sum(row["本月高负荷"] for row in group["facts"]["coverage"]) == comparable, comparable
         cases = [
             ("集团本部", "商品一部", "执行经理"),
             ("集团本部", "人力资源部（党委组织部）", "高级经理"),
