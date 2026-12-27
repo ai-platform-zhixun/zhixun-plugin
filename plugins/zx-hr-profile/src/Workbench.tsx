@@ -446,6 +446,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   }
   function switchBoard() {
     setReading(null)
+    select({ view: '概览' })
     setBoard(!board)
     if (canvas.current) canvas.current.scrollTop = 0
   }

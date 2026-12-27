@@ -2,7 +2,7 @@ import { hoursSummary } from './attendance.ts'
 export const manager = '周岚'
 export const dimensions = {
   组织: ['组织结构', '人员配置', '组织能力', '工时投入'],
-  员工: ['基本信息', '关键历练', '360评价', '成就信息', '工作投入'],
+  员工: ['基本信息', '关键历练', '能力素质', '成就信息', '工作投入'],
 } as const
 export type Kind = keyof typeof dimensions
 export type Dimension = (typeof dimensions)[Kind][number]
@@ -15,7 +15,7 @@ export const prompts: Record<Dimension, [string, RegExp]> = {
   工时投入: ['部门上下班时间有什么变化？', /工时|上班|下班|打卡|考勤|时长|投入|加班|小时|工作时间/],
   基本信息: ['目前是什么岗位？', /基本|学历|职级|专业|岗位|部门|工龄|上级|主管/],
   关键历练: ['有哪些转岗和晋升经历？', /转岗|轮岗|调动|借调|晋升|经历|履历|历练|职责/],
-  '360评价': ['360评价中哪些表现得到认可？', /360|评价|能力|素质|测评|资格|技能/],
+  '能力素质': ['360评价中哪些表现得到认可？', /360|评价|能力|素质|测评|资格|技能/],
   成就信息: ['近三年获得过哪些奖项？', /成就|成果|绩效|获奖|奖项|项目/],
   工作投入: ['最近上下班时间有变化吗？', /工时|上班|下班|打卡|考勤|投入|时长|工作时间|小时|加班/],
 }
@@ -72,7 +72,7 @@ export function summary(view: View, kind: Kind): [string, string] {
       '从业务部借调半年后正式转岗',
       '2024 年 3 月借调运营支持部，9 月转入交付组，次年 6 月晋升专业四级。',
     ],
-    '360评价': [
+    '能力素质': [
       '2025 年需求分析得分从上年的 4.4 升至 4.6',
       '沟通协作从 4.2 升至 4.3。两年分别收到 6 份和 8 份评价，评价人可能不同。',
     ],
@@ -262,7 +262,7 @@ const actions: Record<Dimension, ReturnType<typeof analysis>[]> = {
       '2025 年 6 月晋升专业四级。',
     ),
   ],
-  '360评价': [
+  '能力素质': [
     analysis(
       'AI 测评解读',
       'report',
@@ -310,7 +310,7 @@ export function toolsFor(kind: Kind, view: View): ProfileTool[] {
       ? [
           { name: 'AI 历练梳理', icon: 'work', view: '关键历练' },
           { name: 'AI 成果盘点', icon: 'medal', view: '成就信息' },
-          { name: 'AI 360评价分析', icon: 'sparkle', view: '360评价' },
+          { name: 'AI 能力素质分析', icon: 'sparkle', view: '能力素质' },
         ]
       : [
           { name: 'AI 结构分析', icon: 'tree', view: '组织结构' },

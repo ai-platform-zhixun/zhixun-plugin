@@ -33,7 +33,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
   }
   await desk.locator('nav.hw-tabs').getByText('概览', { exact:true }).click()
   if (process.env.HR_LAYOUT === 'reading-roles') {
-    const title = emp ? '360评价' : '工时投入'
+    const title = emp ? '能力素质' : '工时投入'
     await desk.locator('nav.hw-tabs').getByText(title, { exact: true }).click()
     const frame = desk.locator('.ly[data-dimension="' + title + '"]')
     const btn = (name) => frame.getByRole('button', { name, exact: true })
@@ -70,7 +70,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
     return
   }
   const dims = emp
-    ? ['员工概览', '基本信息', '关键历练', '360评价', '成就信息', '工作投入']
+    ? ['员工概览', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入']
     : ['组织概览', '组织结构', '人员配置', '组织能力', '工时投入']
   const counts = emp ? [6, 5, 7, 6, 6, 6] : [9, 5, 8, 6, 11]
   for (const [i, title] of dims.entries()) {
@@ -126,7 +126,7 @@ export async function layeredCheck({ page, app, desk, capture, shots }) {
           '转岗前后',
           '跨领域经历',
         ],
-        '360评价': [
+        '能力素质': [
           '岗位专业技能及等级',
           '工作表现评价',
           '课程与任务时间对照',

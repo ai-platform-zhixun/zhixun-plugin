@@ -77,7 +77,7 @@ test('九维判断和全面解读不在正文展示计算口径或操作教程',
     }
   }
   assert.equal(count,43)
-  assert.match(managementBrief('group',2,exampleReading('group')).title,/交付|验收|延期/)
+  assert.match(managementBrief('group',2,exampleReading('group')).title,/16 项.*采纳.*11 项未获奖/)
   assert.match(managementBrief('dept',1,exampleReading('dept')).title,/接替|交接|退休/)
   assert.match(managementBrief('staff-gao',4,exampleReading('staff-gao')).title,/加班|替班/)
 })

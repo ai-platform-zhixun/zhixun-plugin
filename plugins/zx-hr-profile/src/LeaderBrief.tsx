@@ -1,5 +1,6 @@
 import { Generation } from './Loading'
 import { RotationPanel } from './RotationPanel'
+import { TravelMap } from './TravelMap'
 import { ReviewRadar } from './ReviewRadar'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
@@ -284,6 +285,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
               </div>
             </div>
           </div>}
+          {open&&i===last&&<TravelMap key={r.name} x={x}/>}
         </section>
       })}
       </div>

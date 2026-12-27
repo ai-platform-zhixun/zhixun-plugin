@@ -36,7 +36,7 @@ export function signalFor(r:Reading,id:string|undefined,label:string):InsightSig
   const base:InsightSignal={key:'record:'+label,subject:r.name,label,meaning:'事实',dimension:dim?.name??'基本信息',
     period:'截至 '+r.date,source:dim?.name??'当前档案',rule:'按当前对象已登记的信息展示。',fact:plain(dim?.summary||label)}
   const v=r.review, sign=v?.signals.find(s=>s.label===label)
-  if(v&&sign)return {...base,...sign,key:'360/'+label,period:v.period,dimension:'360评价',source:v.source}
+  if(v&&sign)return {...base,...sign,key:'360/'+label,period:v.period,dimension:'能力素质',source:v.source}
   const employee=r.employee
   if(employee){
     const perf=employee.performance

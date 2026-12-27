@@ -425,7 +425,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             '岗位技能与实践',
             '专业技能按等级列出，项目经历列明实际分工。',
             skillTable,
-            ...(rows(a.分角色反馈).length?[c('本轮 360 反馈',rows(a.分角色反馈),'角色 人数 肯定 建议','table',3)]:[]),
+            ...(appraisal?[c('本轮 360 反馈',appraisal.groups.map(g=>({角色:g.label,人数:g.count,反馈类型:g.original?'上级原文':'意见归纳',内容:g.original||g.summary||''})),'角色 人数 反馈类型 内容','table',3)]:rows(a.分角色反馈).length?[c('本轮 360 反馈',rows(a.分角色反馈),'角色 人数 肯定 建议','table',3)]:[]),
             c('分项评价记录', evaluations, '分项 等级 均分 来源 起始 截至'),
             outcomes,
             training,

@@ -4,6 +4,7 @@ import { type Data } from './analysis'
 import { rows, story, type Row } from './employeeStory'
 import { Block } from './BoardViz'
 import { NumbersRow, type Numbers } from './ClassicBoard'
+import { review360, axes } from './review360'
 import { Face } from './Face'
 const months = (n: unknown) => (typeof n === 'number' ? Math.floor(n / 12) + ' 年 ' + (n % 12) + ' 个月' : '—')
 export function EmployeeBoard({ x, goto }: { x: Data; goto: (i: number) => void }) {
@@ -13,6 +14,7 @@ export function EmployeeBoard({ x, goto }: { x: Data; goto: (i: number) => void 
     w = x.person!.工作投入 as Row,
     a = x.person!.成就信息
   const info = story(x)
+  const review = review360(x)
   const roles = rows(a.任务角色)
   const role = (t: string) => roles.find((v) => v.角色 === t)?.件数 ?? 0
   const latest = info.tests.filter((v) => v.起始 === info.tests[0]?.起始 && v.截至 === info.tests[0]?.截至)
@@ -113,15 +115,15 @@ export function EmployeeBoard({ x, goto }: { x: Data; goto: (i: number) => void 
         </>,
       )}
       {title(
-        '360评价',
+        '能力素质',
         3,
         'layers',
         <>
           <div className="bd-note">
-            {latest.length ? String(latest[0].起始) + ' 起 · 360 测评分项均分' : '暂无 360 测评分项'}　专业资格{' '}
+            {review? '360评价 · '+review.count+' 人 · 综合 '+review.overall+' 分' : latest.length ? String(latest[0].起始) + ' 起 · 360 测评分项均分' : '暂无 360 测评分项'}　专业资格{' '}
             {info.certs.length} 项
           </div>
-          {latest.length ? (
+          {review?line('综合评分',axes.map((k,i)=>[k,review.scores[i]])):latest.length ? (
             ['工作业绩', '工作态度', '工作作风', '工作能力'].map((k) =>
               line(
                 k,
@@ -143,7 +145,7 @@ export function EmployeeBoard({ x, goto }: { x: Data; goto: (i: number) => void 
           ) : (
             <div className="bd-empty">尚无有效测评或资格记录</div>
           )}
-          {!latest.length && (
+          {!review && !latest.length && (
             <div className="bd-practice">
               <b>相关任职经历</b>
               {info.roles.slice(0, 3).map((r, i) => (

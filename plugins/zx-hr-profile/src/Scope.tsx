@@ -91,7 +91,7 @@ export function ScopePage({
   const select = (value: Scope) => {
     prime(undefined)
     if (person && !value.employee && origin === '花名册') return back()
-    if (person) nav(0)
+    if (person || board) nav(0)
     set(cached(value))
     fail(false)
     change(value)

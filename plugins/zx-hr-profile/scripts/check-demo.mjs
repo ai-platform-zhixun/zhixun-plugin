@@ -19,7 +19,7 @@ try {
   const click = async (label) => page.locator('#demo-bar').getByText(label, { exact: true }).click()
   for (const [name, dims] of [
     ['集团', ['组织概览', '组织结构', '人员配置', '组织能力', '工时投入']],
-    ['员工画像', ['员工概览', '基本信息', '关键历练', '360评价', '成就信息', '工作投入']],
+    ['员工画像', ['员工概览', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入']],
   ]) {
     await click(name)
     for (const [i, title] of dims.entries()) {
@@ -46,7 +46,7 @@ try {
           assert.equal(await caption.innerText(), 'AI')
         }
         assert.ok(await frame.locator('.wk-tile').count())
-        if (mode === '全面' && ['360评价', '人员配置'].includes(title)) {
+        if (mode === '全面' && ['能力素质', '人员配置'].includes(title)) {
           await frame.locator('[data-panel]').first().scrollIntoViewIfNeeded()
           await page.screenshot({ path: join(dirname(file), title + '演示.png') })
         }

@@ -10,7 +10,7 @@ test('集团、部门及七人共用结论，完整版只增补依据',()=>{
   for (const {id} of examples) {
     const r = exampleReading(id)
     assert.deepEqual(r.dimensions.map(d=>d.name), id.startsWith('staff-') ?
-      ['基本信息','关键历练','360评价','成就信息','工作投入'] : ['组织结构','人员配置','组织能力','工时投入'])
+      ['基本信息','关键历练','能力素质','成就信息','工作投入'] : ['组织结构','人员配置','组织能力','工时投入'])
     const brief = readingReport(r,false)
     const full = readingReport(r,true)
     for (const d of r.dimensions) {

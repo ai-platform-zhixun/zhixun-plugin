@@ -1,4 +1,5 @@
 import { RotationPanel } from './RotationPanel'
+import { TravelMap } from './TravelMap'
 import { ReviewRadar } from './ReviewRadar'
 import { intervalOrder } from './display'
 
@@ -753,6 +754,7 @@ export function Layered({
       {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && <Generation delay={dashboard&&demo?830:0}>{reading}</Generation>}
       {dashboard&&tab===2&&profile?.rotation&&<RotationPanel rotation={profile.rotation} x={x} enter={enter} visit={openEmployee}/>}
+      {dashboard&&tab===(x.person?5:4)&&<TravelMap x={x} key={readingKey('map',x.version,x.revision,scope)}/>}
       {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={readingKey('review',x.version,x.revision,scope)} review={profile.review}/>}
       {loadCharts &&
         !payload?.facts &&

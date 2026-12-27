@@ -51,11 +51,11 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
   const headcount=monthly[id][0].values
   const series=work(id), end=series.at(-1)!, prior=series.at(-2)!
   if(index===0)return group?[
-    topic('岗位与人员分布','业务、技术合计 1,201 人，占 78.4%。技术人员中，超过一半在飞创。',[
+    topic('岗位与人员分布','本部现岗不足三年占 17.7%，比所属机构高 15.1 个百分点。',[
       plot('四类主岗',team,'人','parts'),plot('各单位在册',units.map(u=>[u.name,u.staff]))],[
       ['拆','业务 605 人、技术 596 人，两类相差 9 人。兼岗只计主岗。'],
-      ['联','飞创有 310 名技术人员，本部有 75 名。跨单位支援前还需核对项目排期。']
-    ],source('岗位构成','技术力量')),
+      ['联','本部现岗不足三年的 66 人中，35 人已有三年以上集团经验，31 人加入集团未满三年。']
+    ],source('岗位构成','现岗年限')),
     topic('年龄与专业背景','40 岁以下员工过半。硕博员工中有 321 人具备名校学习经历。',[
       plot('40 岁以下分布',[['本部',166],['所属机构',625]],'人','parts'),
       plot('学历与院校经历',[['硕士',523],['博士',70],['名校经历',472]])],[
@@ -166,7 +166,7 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
       ['联','两次高峰均未请外部人员应急接管。'],
       ['缺','到期 5 项有 4 项完成，灾备演练还需先通过通信线路复测。']
     ],[...source('业务保障'),...pick(assessment(id,0).records,'运行保障')]),
-    topic('部门与员工绩效','部门连续两年优秀。43 人有完整三年考核，5 人连续优秀。',[
+    topic('部门与员工绩效','部门连续两年优秀。44 人有完整三年考核，5 人连续优秀。',[
       matrix('部门年度考核',[['2023 年','良好',''],['2024 年','优秀',''],['2025 年','优秀','']],'timeline')],[
       ['比','2023 年为良好，2024、2025 年均为优秀。2026 年结果尚未公布。'],
       ['拆','员工另按个人考核记录统计，2 人持续处于中低绩效档。']
@@ -344,7 +344,7 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
 // Additional depth should explain consequences. The underlying computations
 // remain available in topic.checks and the detail table.
 const consequences:Record<string,string>={
-  '岗位与人员分布':'飞创集中了 310 名技术人员，集团跨单位技术支援要兼顾飞创的上线任务。',
+  '岗位与人员分布':'本部现岗不足三年的 66 人中有 35 人已在集团工作满三年。可重点核对这批员工独立处理新业务的情况。',
   '年龄与专业背景':'集团 791 名 40 岁以下员工中，625 人在所属机构，166 人在本部。',
   '跨单位协作':'本部、研究中心各有一项到期工作未验收。跨单位任务也要落实最终牵头人。',
   '专业分工与协作':'设备更换完成后，运行组还需验证下单、撤单和成交回报，才能整体验收。',
