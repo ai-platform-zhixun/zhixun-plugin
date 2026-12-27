@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {catalogPlans,scopeRows} from '../src/demo-rules.ts'
+import {initialQueue,jobStatus,control,tick,counts,capacity,progress,makeJob} from '../src/demo-queue.ts'
+
+const plans=catalogPlans()
+const state=j=>jobStatus(j,plans)
+const batch=()=>plans.slice(0,6).map((p,i)=>makeJob(p,i+1))
+test('The board uses distinct scopes and reconciles tasks and insight output',()=>{
+  const jobs=initialQueue()
+  assert.ok(jobs.length>25)
+  assert.equal(new Set(jobs.map(j=>j.id)).size,jobs.length)
+  assert.ok(jobs.every(j=>scopeRows(j.plan).length>0))
+  const summary=counts(jobs,plans)
+  assert.equal(Object.values(summary.states).reduce((a,b)=>a+b,0),jobs.length)
+  assert.ok(Object.values(summary.states).every(Boolean))
+  assert.equal(summary.org+summary.staff,jobs.filter(j=>j.phase===3).reduce((n,j)=>n+scopeRows(j.plan).length,0))
+})
+test('Queued tasks fill available slots, pause and resume from the same phase without duplicate output',()=>{
+  const all=batch(),ids=all.map(j=>j.id)
+  let jobs=control(all,plans,ids,'start')
+  assert.equal(jobs.filter(j=>state(j)==='执行中').length,capacity)
+  jobs=tick(jobs,plans)
+  const before=progress(jobs[0])
+  jobs=control(jobs,plans,[1],'pause')
+  assert.equal(state(jobs[0]),'已暂停')
+  assert.equal(state(jobs[capacity]),'执行中')
+  jobs=tick(jobs,plans)
+  assert.equal(progress(jobs[0]),before)
+  jobs=control(jobs,plans,[1],'start')
+  for(let i=0;i<160;i++)jobs=tick(jobs,plans)
+  assert.ok(jobs.every(j=>state(j)==='已完成'))
+  assert.deepEqual(control(jobs,plans,ids,'start'),jobs)
+})
+test('Retry clears transient errors. Changed dependencies stop the queue until explicitly resumed',()=>{
+  const failed=initialQueue().find(j=>state(j)==='异常')
+  const jobs=control([failed],plans,[failed.id],'start')
+  assert.equal(state(jobs[0]),'执行中')
+  assert.equal(jobs[0].phase,failed.phase)
+  const stopped=tick(jobs,plans.map(p=>({...p,enabled:p.enabled.map(()=>false)})))
+  assert.equal(jobStatus(stopped[0],[]),'异常')
+  assert.equal(state(stopped[0]),'已暂停')
+  assert.equal(progress(stopped[0]),progress(jobs[0]))
+  assert.equal(state(control(stopped,plans,[failed.id],'start')[0]),'执行中')
+})

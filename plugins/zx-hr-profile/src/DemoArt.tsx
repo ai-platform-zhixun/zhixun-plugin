@@ -24,6 +24,7 @@ const icons={
   edit:'m14 5 5 5M4 20l4-.7L21 6l-4-4L4.5 15.5z',
   doc:'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4',
   copy:'M8 8h12v13H8zM4 16H3V3h12v1',
+  pause:'M8 5v14M16 5v14',
   run:'M6 4v16l14-8z',
   grid:'M3 4h18v16H3ZM3 10h18M10 10v10',
   filter:'M4 6h16M7 12h10m-7 6h4',
