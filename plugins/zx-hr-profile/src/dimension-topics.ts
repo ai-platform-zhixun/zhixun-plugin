@@ -1,3 +1,4 @@
+import { net, flow, firstStaff, currentStaff, latestFlow, netMonth, serialChange, professional, totals, techMonth, groupLoad, priority, middle, allocation, workChange, techCompare, teamLoad } from './personnel-rollup.ts'
 import { absence, assessment, delivery, fmt, plain, roles, travel, work, type Row } from './reading-basis.ts'
 import { monthly, units, departments } from './reading-examples.ts'
 import { examples, type Bars, type Reading } from './executive-reading.ts'
@@ -89,10 +90,10 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
     ],source('年轻骨干','运行保障'))
   ]
   if(index===1)return group?[
-    topic('在册增减','年内净增 36 人。近三个月净增 8 人，增量比此前三个月少 5 人。',[
+    topic('在册增减',flow+latestFlow,[
       trend('月末在册',headcount),plot('年内人员变化',[['新增',68],['减少',32]],'人次')],[
-      ['比','年初 1,496 人，11 月末 1,532 人，11 月净增 2 人。'],
-      ['拆','9—11 月分别净增 3、3、2 人，集团内部调动不计入集团净增。']
+      ['比','年初 '+firstStaff+' 人，11 月末 '+currentStaff+' 人，11 月净增 '+netMonth+' 人。'],
+      ['拆','9—11 月分别净增 '+serialChange+' 人，集团内部调动不计入集团净增。']
     ],source('年内净增')),
     topic('编制与空缺','本部、飞创和物业合计空编 19 个，占集团空编的 79.2%。',[
       plot('空编分布',[['本部',9],['飞创',6],['物业',4],['其他',5]],'个')],[
@@ -100,22 +101,22 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
       ['缺','本部空编 9 个，优先核对其中哪些岗位暂时无人承担。']
     ],source('岗位缺口')),
     topic('退休与轮岗接续','物业未来一年有 3 个岗位尚未确定接替人，其中 1 人将先轮岗、后退休。',[
-      plot('未来三年预计退休',[['物业',37],['其他单位',31]],'人','parts'),
-      plot('物业未来一年接续',[['已明确',9],['待明确',3]],'人','parts')],[
+      plot('未来三年预计退休',[['物业',totals.property.retiring],['其他单位',totals.workforce.retiring-totals.property.retiring]],'人','parts'),
+      plot('物业未来一年接续',[['已明确',totals.property.withinYear-totals.property.open],['待明确',totals.property.open]],'人','parts')],[
       ['拆','集团未来三年预计退休 68 人，物业占 54.4%。'],
       ['联','4 人同时在轮岗和退休计划中，不能重复计算。'],
       ['缺','物业有 1 人明年 3 月轮岗、6 月退休，交接应在 3 月前完成。']
     ],source('退休接续','轮岗安排')),
-    topic('年度晋升','年度统一晋升 86 人，约七成走专业技术序列。',[
-      plot('年度晋升序列',[['专业技术',59],['管理',27]],'人','parts')],[
+    topic('年度晋升','年度统一晋升 '+totals.workforce.promotions+' 人，约七成走专业技术序列。',[
+      plot('年度晋升序列',[['专业技术',professional],['管理',totals.promoted]],'人','parts')],[
       ['拆','专业技术序列占 68.6%，管理序列占 31.4%。'],
       ['联','晋升是岗位或职级变化，不计入在册人数增减。']
     ],source('年度晋升'))
   ]:[
     topic('人员增减与去向','本月一线增加 3 人，技术管理组调出 1 人，部门净增 2 人。',[
-      trend('月末在册',headcount),plot('本月异动',[['新入职',2],['交流到岗',1],['调出',1]])],[
+      trend('月末在册',headcount),plot('本月异动',[['新入职',1],['内部到岗',2],['调出',1]])],[
       ['比','全体从 50 人增至 52 人，一线从 41 人增至 44 人。'],
-      ['拆','张晨到交易运行组，刘洋到基础设施组，交流到岗人员到灾备保障组。']
+      ['拆','张晨到交易运行组，两名内部到岗员工分别到基础设施和灾备保障组。']
     ],source('人员变化','新增去向','管理组')),
     topic('退休与接替','未来一年 2 人退休。设备维护已有接替人，灾备恢复的指挥工作仍需验证。',[
       matrix('接替任务',[['设备维护','接替人已明确',''],['日常巡检','2 人可独立完成',''],['恢复指挥','待独立演练','']])],[
@@ -123,7 +124,7 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
       ['缺','陈岳预计 2027 年 5 月退休，两人均未独立主持整场恢复。']
     ],source('退休安排','交接验证')),
     topic('年度晋升','本年度晋升 4 人，3 人在一线。',[
-      plot('晋升人员分布',[['一线',3],['技术管理',1]],'人','parts')],[
+      plot('晋升人员分布',[['一线',totals.tech.promotions-totals.techManagers],['技术管理',totals.techManagers]],'人','parts')],[
       ['拆','按年度统一批次统计。一线占 75%，不把晋升计入本月净增。']
     ],source('年度晋升'))
   ]
@@ -186,23 +187,23 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
   const scale=group?'人次':'人天'
   const groupRate=work('group').at(-1)!.rate
   const load=group
-    ? topic('持续负荷与轮休','39 人连续三个月日均工时达到 8.5 小时，其中商务运营公司有 10 人，3 人已两次延休。',[
-      plot('持续高负荷人员',[['商务运营',10],['其他单位',29]],'人','parts')],[
-      ['联','商务运营的 3 人既持续高负荷又两次推迟年假，其中现场协调岗 2 人、客户服务岗 1 人。'],
+    ? topic('持续负荷与轮休',groupLoad+priority,[
+      plot('持续高负荷人员',Object.entries(totals.units).map(([name,v])=>[name,v.sustained]),'人','parts')],[
+      ['联','商务运营的 3 人既持续高负荷又两次推迟年假，其中洗车场 2 人、运营部主管 1 人。'],
       ['缺','优先核对两个岗位的替班人选与可休时段。']
     ],source('轮休保障','休假安排'))
-    : topic('工时去向与人员负荷','总工时增加 1,703.26 小时，运行保障增加 1,420 小时，项目投入减少 160.5 小时。',[
-      plot('有效工时分配',[['保障',4600],['项目',3100],['其他',1144.21]],'小时','parts'),
-      plot('本月负荷分布',[['高',8],['中等',38],['较低',6]],'人','parts')],[
-      ['拆','保障占比由 44.5% 增至 52.0%。有效人日增加 188，不能把总工时增量都归为个人加班。'],
-      ['联','8 名高负荷员工中，陈岳、高帆、李安连续三个月日均工时均达到 8.5 小时。']
+    : topic('工时去向与人员负荷',workChange+allocation,[
+      plot('有效工时分配',[['项目',techMonth.project],['值守及其他',Number((techMonth.hours-techMonth.project).toFixed(2))]],'小时','parts'),
+      plot('本月负荷分布',[['高',techMonth.busy],['中等',middle],['较低',techMonth.low]],'人','parts')],[
+      ['拆','按日均有效工时分档，高负荷为至少 8.5 小时，中等为 7 至不足 8.5 小时，较低为不足 7 小时。'],
+      ['联',teamLoad+'持续高负荷的员工为陈岳、高帆、李安。']
     ],source('工时去向','环比变化','人员分布'))
   return [
     topic('饱和度与变化',group?'商务运营公司饱和度最高，达 119.6%。日班平均 18:44 下班，比集团晚 24 分钟。':
-      '二部饱和度高于集团 0.5 个百分点，在 6 个同类科技部门中排第 4。',[
+      techCompare,[
       trend('近 3 个月饱和度',series.map(m=>m.rate),'%'),
       {...plot((group?'各单位':'同类部门')+' · 对比集团 '+groupRate+'%',group?units.map(u=>[u.name,u.rate]):departments,'%'),benchmark:groupRate}],[
-      ['比','11 月饱和度 '+end.rate.toFixed(1)+'%，环比提高 '+(end.rate-prior.rate).toFixed(1)+' 个百分点。'+(group?'集团日班平均 18:20 下班。':'集团同期上升 2.4 个百分点，二部增幅略低。')],
+      ['比','11 月饱和度 '+end.rate.toFixed(1)+'%，环比提高 '+(end.rate-prior.rate).toFixed(1)+' 个百分点。'+(group?'集团日班平均 18:20 下班。':'其余五个科技部门按人日加权的饱和度为 '+totals.peer+'%。')],
       ['拆',fmt(end.hours)+' 小时 ÷（'+fmt(end.days)+' 人日 × 7 小时），日均 '+(end.hours/end.days).toFixed(2)+' 小时。']
     ],[...rows.slice(0,series.length),...source('机构比较')]),
     load,
@@ -350,10 +351,10 @@ const consequences:Record<string,string>={
   '专业分工与协作':'设备更换完成后，运行组还需验证下单、撤单和成交回报，才能整体验收。',
   '队伍构成':'12 名年轻骨干中，已有 4 人牵头重点工作。',
   '年轻骨干牵头':'最后一项是核心设备更新，余下两台需要同时投用。',
-  '在册增减':'年内入职 68 人、离开 32 人，11 月净增 2 人。',
+  '在册增减':flow+latestFlow,
   '编制与空缺':'集团 24 个空编中本部占 9 个。物业另有退休交接，招聘安排需和交接时间衔接。',
   '退休与轮岗接续':'设备维护岗明年 3 月轮岗、6 月退休，交接计划需提前到 3 月前。',
-  '人员增减与去向':'新入职 2 人、交流到岗 1 人，分别补到三个一线组。',
+  '人员增减与去向':'新入职 1 人、内部到岗 2 人，分别补到三个一线组。',
   '退休与接替':'两名学员都能独立巡检。陈岳明年 5 月退休前，须确认谁能带队恢复交易。',
   '持续表现与新人':'近三年入职的员工有 19 人至少一次达到良好及以上，可结合交付记录物色项目负责人。',
   '重点工作交付':'本部牵头的 10 项工作已验收 8 项。下一步分别跟踪备用线路复测和产区补访。',
@@ -364,7 +365,7 @@ const consequences:Record<string,string>={
   '部门与员工绩效':'3 名连续优秀员工首次牵头所重点工作，其中 2 人的项目已通过验收。',
   '带教与独立操作':'两人各完成 2 次操作，4 次均一次通过，可逐步分担例行变更。',
   '成果应用':'在其他系统推广前，需观察新规则是否漏报告警、能否减少人工核对时间。',
-  '持续负荷与轮休':'商务运营公司的现场协调和客户服务人员应优先落实替班。',
+  '持续负荷与轮休':'商务运营公司有三人持续高负荷且两次推迟年假，应优先落实替班。',
   '工时去向与人员负荷':'两人连续三个月加班超过 30 小时，另有一人夜班集中，需分别安排分工和轮班。',
 }
 
@@ -373,8 +374,8 @@ function perspective(t:Topic,r:Reading,id:string,index:number){
   if(consequences[t.name])return consequences[t.name]
   const d=r.dimensions[index]
   switch(t.name){
-    case '年度晋升':return group?'专业技术序列晋升 59 人，管理序列 27 人。':'一线三人已晋升，后续可看能否独立承担系统变更或带队交付。'
-    case '饱和度与变化':return group?'集团本月饱和度 118.5%，较上月增加 2.4 个百分点。':'3 人持续高负荷，其中 2 人连续三个月进入集团前 10%。'
+    case '年度晋升':return group?'专业技术序列晋升 '+professional+' 人，管理序列 '+totals.promoted+' 人。':'一线三人已晋升，后续可看能否独立承担系统变更或带队交付。'
+    case '饱和度与变化':return group?'集团本月饱和度 118.5%，较上月增加 2.4 个百分点。':teamLoad
     case '出差目的与变化':return group?'有 6 组行程目的地和时间重合，可先确认同一项目能否合并走访。':'本月出差主要用于系统联合测试，要同时留足现场值守人员。'
     case '休假与替班':return group?'长期病假 9 人，丧假 6 人。先确认岗位替班，再为反复延休的员工确定休假日期。':'长期病假岗位需安排连续替班，两名推迟休假的员工还要重新排期。'
     case '教育与专业背景':return r.employee?.records.find(row=>row[0]==='当前岗位')?.slice(1).filter(Boolean).join('，')||plain(assessment(id,0).records[1][1])+'。'
@@ -427,7 +428,7 @@ export function topicPage(id:string,index:number,r:Reading):TopicPage|undefined 
     const group=id==='group',progress=delivery[id]
     if(index===0)metrics.push(...(group?[['统计单位','7 个'],['在册','1,532 人'],['业务和技术','78.4%'],['硕博','593 人']]:
       [['专业组','4 个'],['在册','52 人'],['业务一线','44 人'],['跨组任务','4 项']]) as TopicPage['metrics'])
-    if(index===1)metrics.push(...(group?[['在册','1,532 人'],['年内净增','36 人'],['空编','24 个'],['年度晋升','86 人']]:
+    if(index===1)metrics.push(...(group?[['在册','1,532 人'],['年内净增',net+' 人'],['空编','24 个'],['年度晋升',totals.workforce.promotions+' 人']]:
       [['在册','52 人'],['本月净增','2 人'],['一线增加','3 人'],['年度晋升','4 人']]) as TopicPage['metrics'])
     if(index===2)metrics.push(['重点工作',progress.total+' 项'],['已验收',progress.done+' 项'],['延期',progress.late+' 项'],
       ['连续三年优秀',(group?ratings.excellent:5)+' 人'])

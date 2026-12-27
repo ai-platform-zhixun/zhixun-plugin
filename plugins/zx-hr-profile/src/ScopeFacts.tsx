@@ -90,6 +90,39 @@ function Contributions({work,openEmployee}:{work:Row[];openEmployee:Navigation['
   </details>
 }
 
+function PersonnelRollup({x,enter,openEmployee,load}:{x:Data;load:boolean}&Navigation){
+  const [continuous,filter]=useState(false)
+  const data=x.facts!.coverage
+  const busy=sum(data,'本月高负荷'),repeat=sum(data,'持续高负荷')
+  const staff='年度晋升 '+sum(data,'年度晋升')+' 人 · 三年内退休 '+sum(data,'预计退休')+' 人'
+  const children=segments(x,data).sort((a,b)=>sum(b.values,'持续高负荷')-sum(a.values,'持续高负荷'))
+  const personal=x.path.length===2
+  const careers=x.facts?.careerPeople??[]
+  const visible=(x.facts?.loadPeople??[]).filter(person=>!continuous||person.持续)
+  const daily=(v:unknown)=>typeof v==='number'?v.toFixed(3):'—'
+  return <details className="sc-work sc-rollup">
+    <summary>{load?'11 月高负荷 '+busy+' 人 · 连续三个月 '+repeat+' 人':staff}　<span>{personal?(load?'核对人员与月度工时':'查看人员与交接'):'查看分布'}</span></summary>
+    {personal&&!load?<>{careers.map(p=><button type="button" className="sc-assignment" key={p.工号} onClick={()=>openEmployee(String(p.工号))}>
+      <b>{p.姓名}</b><span>{p.晋升?'已晋升':''}</span>
+      <span>{p.晋升?p.晋升+'序列　':''}{p.退休?String(p.退休)+' 预计退休 · '+(p.接手?'已明确接手人':'交接待落实'):''}</span>
+      <span>{p.岗位} ›</span>
+    </button>)}{!careers.length&&<p>当前范围内没有年度晋升或未来三年退休记录。</p>}</>:personal?<>{!!busy&&<button type="button" aria-pressed={continuous} onClick={()=>filter(!continuous)}>{continuous?'查看本月全部':'只看连续三个月'}</button>}
+      <div className="sc-month-head"><b>日均有效工时（小时）</b><span className="sc-month-values"><span>9 月</span><span>10 月</span><span>11 月</span><span>年假安排</span></span></div>
+      {visible.map(p=><button type="button" className="sc-assignment sc-month-row" key={p.工号} onClick={()=>openEmployee(String(p.工号))}>
+        <b>{p.姓名}</b><span>{p.持续?'连续':'本月'}</span><span className="sc-month-values"><span>{daily(p.九月)}</span><span>{daily(p.十月)}</span><span>{daily(p.十一月)}</span><span>{p.延休?'延休 '+p.延休+' 次':'—'}</span></span><span>{p.岗位} ›</span>
+      </button>)}
+      {!visible.length&&<p>当前范围内无人达到该标准。</p>}
+      <small>日均工时达到 8.5 小时且有效工作日不少于 10 天计入高负荷。工时栏缺月或不足 10 天显示为 —。</small>
+    </>:children.map(child=>{
+      const n=(k:string)=>sum(child.values,k)
+      return <button className="sc-assignment" type="button" key={child.name} disabled={!child.path} onClick={()=>child.path&&enter(child.path)}>
+        <b>{child.name}</b><span>{n('人数')} 人</span>
+        <span>{load?'本月 '+n('本月高负荷')+' 人 · 连续三个月 '+n('持续高负荷')+' 人':'晋升 '+n('年度晋升')+' 人 · 三年内退休 '+n('预计退休')+' 人 · 一年内 '+n('一年内退休')+' 人'}</span>
+        <span>{load?'连续且两次延休 '+n('持续高负荷两次延休')+' 人':'一年内待接手 '+n('待接手')+' 人'}{child.path?' ›':''}</span>
+      </button>
+    })}</details>
+}
+
 export function ScopeFacts({reading,x,name,index,enter,openEmployee,charts}:SectionProps) {
   const [selected,set]=useState<Highlight>()
   const panel=reading.coverage?.panels[index]??[]
@@ -103,9 +136,12 @@ export function ScopeFacts({reading,x,name,index,enter,openEmployee,charts}:Sect
   }
   const composition=!x.person&&!index&&name==='人员分布'
   const work=!x.person&&index===2&&name==='任务与研究成果'&&x.facts?.directoryWork
-  if(!composition&&!tags.length&&!work)return null
+  const rollup=!x.person&&typeof x.facts?.coverage?.[0]?.持续高负荷==='number'&&
+    (index===3&&name==='新增工时与人员分布'||index===1&&name==='到岗与异动')
+  if(!composition&&!tags.length&&!work&&!rollup)return null
   return <div className="sc-section">
     {composition&&<Composition x={x} enter={enter}/>}
+    {rollup&&<PersonnelRollup x={x} load={index===3} enter={enter} openEmployee={openEmployee}/>}
     {!!tags.length&&<div className="sc-facets" role="group" aria-label={name+'特点'}>{tags.map(t=>
       <button key={t.key} type="button" data-meaning={t.meaning} aria-haspopup="dialog" title="查看标签依据" onClick={()=>set(t)}>{t.label}</button>)}</div>}
     {work&&work.length>0&&<Contributions work={work} openEmployee={openEmployee}/>}

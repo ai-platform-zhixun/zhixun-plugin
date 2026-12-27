@@ -1,0 +1,800 @@
+{
+  "group": [
+    {
+      "month": "2025-12",
+      "staff": 1520,
+      "days": 34124,
+      "hours": 285246.34,
+      "rate": 119.4,
+      "project": 49751.0,
+      "visits": 317,
+      "leave": 832,
+      "annual": 743,
+      "absent": 622,
+      "busy": 422,
+      "sustained": 52,
+      "low": 0,
+      "travelers": 241
+    },
+    {
+      "month": "2026-01",
+      "staff": 1520,
+      "days": 31159,
+      "hours": 253247.33,
+      "rate": 116.1,
+      "project": 49129.5,
+      "visits": 229,
+      "leave": 761,
+      "annual": 665,
+      "absent": 576,
+      "busy": 91,
+      "sustained": 44,
+      "low": 0,
+      "travelers": 180
+    },
+    {
+      "month": "2026-02",
+      "staff": 1520,
+      "days": 22935,
+      "hours": 183272.73,
+      "rate": 114.2,
+      "project": 37266.5,
+      "visits": 148,
+      "leave": 1385,
+      "annual": 1327,
+      "absent": 850,
+      "busy": 47,
+      "sustained": 17,
+      "low": 0,
+      "travelers": 126
+    },
+    {
+      "month": "2026-03",
+      "staff": 1525,
+      "days": 32630,
+      "hours": 269215.12,
+      "rate": 117.9,
+      "project": 47108.0,
+      "visits": 270,
+      "leave": 920,
+      "annual": 810,
+      "absent": 683,
+      "busy": 246,
+      "sustained": 15,
+      "low": 0,
+      "travelers": 223
+    },
+    {
+      "month": "2026-04",
+      "staff": 1525,
+      "days": 31324,
+      "hours": 254641.85,
+      "rate": 116.1,
+      "project": 45848.5,
+      "visits": 263,
+      "leave": 701,
+      "annual": 598,
+      "absent": 548,
+      "busy": 110,
+      "sustained": 15,
+      "low": 0,
+      "travelers": 215
+    },
+    {
+      "month": "2026-05",
+      "staff": 1525,
+      "days": 28400,
+      "hours": 230871.24,
+      "rate": 116.1,
+      "project": 46967.0,
+      "visits": 211,
+      "leave": 576,
+      "annual": 491,
+      "absent": 465,
+      "busy": 103,
+      "sustained": 29,
+      "low": 0,
+      "travelers": 178
+    },
+    {
+      "month": "2026-06",
+      "staff": 1525,
+      "days": 31290,
+      "hours": 258006.08,
+      "rate": 117.8,
+      "project": 49912.0,
+      "visits": 243,
+      "leave": 735,
+      "annual": 652,
+      "absent": 573,
+      "busy": 243,
+      "sustained": 33,
+      "low": 0,
+      "travelers": 201
+    },
+    {
+      "month": "2026-07",
+      "staff": 1525,
+      "days": 32936,
+      "hours": 263304.28,
+      "rate": 114.2,
+      "project": 47387.0,
+      "visits": 283,
+      "leave": 2138,
+      "annual": 2049,
+      "absent": 1099,
+      "busy": 16,
+      "sustained": 4,
+      "low": 0,
+      "travelers": 242
+    },
+    {
+      "month": "2026-08",
+      "staff": 1525,
+      "days": 30088,
+      "hours": 240785.77,
+      "rate": 114.3,
+      "project": 45416.5,
+      "visits": 239,
+      "leave": 1937,
+      "annual": 1858,
+      "absent": 1074,
+      "busy": 20,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 205
+    },
+    {
+      "month": "2026-09",
+      "staff": 1529,
+      "days": 32996,
+      "hours": 272171.96,
+      "rate": 117.8,
+      "project": 55066.0,
+      "visits": 236,
+      "leave": 642,
+      "annual": 560,
+      "absent": 526,
+      "busy": 234,
+      "sustained": 1,
+      "low": 0,
+      "travelers": 188
+    },
+    {
+      "month": "2026-10",
+      "staff": 1529,
+      "days": 26719,
+      "hours": 217120.19,
+      "rate": 116.1,
+      "project": 42334.0,
+      "visits": 199,
+      "leave": 803,
+      "annual": 769,
+      "absent": 615,
+      "busy": 108,
+      "sustained": 6,
+      "low": 0,
+      "travelers": 165
+    },
+    {
+      "month": "2026-11",
+      "staff": 1532,
+      "days": 31270,
+      "hours": 259434.65,
+      "rate": 118.5,
+      "project": 43948.5,
+      "visits": 287,
+      "leave": 864,
+      "annual": 582,
+      "absent": 342,
+      "busy": 312,
+      "sustained": 40,
+      "low": 1,
+      "travelers": 250
+    }
+  ],
+  "team": [
+    {
+      "month": "2025-12",
+      "staff": 51,
+      "days": 1130,
+      "hours": 9528.38,
+      "rate": 120.5,
+      "project": 1756.0,
+      "visits": 6,
+      "leave": 43,
+      "annual": 39,
+      "absent": 29,
+      "busy": 20,
+      "sustained": 3,
+      "low": 0,
+      "travelers": 6
+    },
+    {
+      "month": "2026-01",
+      "staff": 51,
+      "days": 1050,
+      "hours": 8552.14,
+      "rate": 116.4,
+      "project": 2241.0,
+      "visits": 8,
+      "leave": 21,
+      "annual": 19,
+      "absent": 16,
+      "busy": 3,
+      "sustained": 1,
+      "low": 0,
+      "travelers": 6
+    },
+    {
+      "month": "2026-02",
+      "staff": 51,
+      "days": 775,
+      "hours": 6210.7,
+      "rate": 114.5,
+      "project": 1781.5,
+      "visits": 3,
+      "leave": 41,
+      "annual": 41,
+      "absent": 25,
+      "busy": 0,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 3
+    },
+    {
+      "month": "2026-03",
+      "staff": 51,
+      "days": 1084,
+      "hours": 9010.87,
+      "rate": 118.8,
+      "project": 1582.0,
+      "visits": 13,
+      "leave": 38,
+      "annual": 36,
+      "absent": 30,
+      "busy": 10,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 12
+    },
+    {
+      "month": "2026-04",
+      "staff": 51,
+      "days": 1046,
+      "hours": 8502.71,
+      "rate": 116.1,
+      "project": 1820.0,
+      "visits": 8,
+      "leave": 25,
+      "annual": 23,
+      "absent": 17,
+      "busy": 1,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 7
+    },
+    {
+      "month": "2026-05",
+      "staff": 51,
+      "days": 951,
+      "hours": 7749.49,
+      "rate": 116.4,
+      "project": 2037.0,
+      "visits": 4,
+      "leave": 18,
+      "annual": 17,
+      "absent": 17,
+      "busy": 2,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 4
+    },
+    {
+      "month": "2026-06",
+      "staff": 51,
+      "days": 1050,
+      "hours": 8662.27,
+      "rate": 117.9,
+      "project": 2257.5,
+      "visits": 8,
+      "leave": 21,
+      "annual": 21,
+      "absent": 16,
+      "busy": 12,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 8
+    },
+    {
+      "month": "2026-07",
+      "staff": 51,
+      "days": 1100,
+      "hours": 8848.66,
+      "rate": 114.9,
+      "project": 2037.0,
+      "visits": 8,
+      "leave": 73,
+      "annual": 71,
+      "absent": 39,
+      "busy": 2,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 8
+    },
+    {
+      "month": "2026-08",
+      "staff": 51,
+      "days": 1002,
+      "hours": 8073.56,
+      "rate": 115.1,
+      "project": 2039.5,
+      "visits": 7,
+      "leave": 69,
+      "annual": 66,
+      "absent": 38,
+      "busy": 4,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 6
+    },
+    {
+      "month": "2026-09",
+      "staff": 51,
+      "days": 1105,
+      "hours": 9185.94,
+      "rate": 118.8,
+      "project": 2707.5,
+      "visits": 6,
+      "leave": 17,
+      "annual": 15,
+      "absent": 16,
+      "busy": 10,
+      "sustained": 0,
+      "low": 0,
+      "travelers": 5
+    },
+    {
+      "month": "2026-10",
+      "staff": 51,
+      "days": 889,
+      "hours": 7263.6,
+      "rate": 116.7,
+      "project": 2136.5,
+      "visits": 10,
+      "leave": 29,
+      "annual": 28,
+      "absent": 22,
+      "busy": 6,
+      "sustained": 1,
+      "low": 0,
+      "travelers": 10
+    },
+    {
+      "month": "2026-11",
+      "staff": 52,
+      "days": 1056,
+      "hours": 8802.7,
+      "rate": 119.1,
+      "project": 2013.5,
+      "visits": 8,
+      "leave": 36,
+      "annual": 18,
+      "absent": 13,
+      "busy": 9,
+      "sustained": 3,
+      "low": 1,
+      "travelers": 6
+    }
+  ],
+  "units": {
+    "商务运营公司": {
+      "staff": 146,
+      "rate": 119.6,
+      "busy": 47,
+      "sustained": 7,
+      "delayed": 3
+    },
+    "物业公司": {
+      "staff": 280,
+      "rate": 117.4,
+      "busy": 32,
+      "sustained": 1,
+      "delayed": 0
+    },
+    "研究中心": {
+      "staff": 54,
+      "rate": 118.3,
+      "busy": 6,
+      "sustained": 1,
+      "delayed": 0
+    },
+    "行政服务公司": {
+      "staff": 86,
+      "rate": 118.0,
+      "busy": 16,
+      "sustained": 0,
+      "delayed": 0
+    },
+    "集团本部": {
+      "staff": 372,
+      "rate": 118.6,
+      "busy": 78,
+      "sustained": 13,
+      "delayed": 1
+    },
+    "飞创公司": {
+      "staff": 402,
+      "rate": 119.2,
+      "busy": 98,
+      "sustained": 13,
+      "delayed": 1
+    },
+    "飞泰公司": {
+      "staff": 192,
+      "rate": 118.1,
+      "busy": 35,
+      "sustained": 5,
+      "delayed": 0
+    }
+  },
+  "peer": 118.6,
+  "departments": {
+    "信息科技一部": 120.9,
+    "北京分公司 / 开发部": 120.6,
+    "信息科技二部": 119.1,
+    "交易产品一部": 118.7,
+    "系统部": 118.1,
+    "技术测试部": 117.1
+  },
+  "roster": {
+    "values": [
+      1520,
+      1520,
+      1520,
+      1525,
+      1527,
+      1526,
+      1526,
+      1526,
+      1526,
+      1529,
+      1529,
+      1532
+    ],
+    "added": [
+      0,
+      0,
+      0,
+      5,
+      2,
+      2,
+      0,
+      0,
+      0,
+      4,
+      0,
+      3
+    ],
+    "left": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+    ]
+  },
+  "department": {
+    "values": [
+      47,
+      48,
+      48,
+      49,
+      49,
+      50,
+      50,
+      50,
+      50,
+      50,
+      50,
+      52
+    ],
+    "added": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+    ],
+    "left": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "frontline": {
+    "values": [
+      38,
+      39,
+      39,
+      40,
+      40,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      44
+    ],
+    "added": [
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+    ],
+    "left": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "management": {
+    "values": [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      8
+    ],
+    "added": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "left": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "promoted": 27,
+  "techManagers": 1,
+  "shifts": {
+    "周远航": [
+      {
+        "month": 9,
+        "days": 22,
+        "hours": 178.02,
+        "ot": 10
+      },
+      {
+        "month": 10,
+        "days": 16,
+        "hours": 139.22,
+        "ot": 18
+      },
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 194.63,
+        "ot": 24
+      }
+    ],
+    "张晨": [
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 141.71,
+        "ot": 0
+      }
+    ],
+    "李安": [
+      {
+        "month": 9,
+        "days": 21,
+        "hours": 192.86,
+        "ot": 12
+      },
+      {
+        "month": 10,
+        "days": 17,
+        "hours": 160.53,
+        "ot": 10
+      },
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 203.89,
+        "ot": 11
+      }
+    ],
+    "林嘉宁": [
+      {
+        "month": 9,
+        "days": 20,
+        "hours": 160.72,
+        "ot": 9
+      },
+      {
+        "month": 10,
+        "days": 14,
+        "hours": 114.17,
+        "ot": 12
+      },
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 172.28,
+        "ot": 10
+      }
+    ],
+    "林沐": [
+      {
+        "month": 9,
+        "days": 22,
+        "hours": 182.95,
+        "ot": 12
+      },
+      {
+        "month": 10,
+        "days": 18,
+        "hours": 159.01,
+        "ot": 16
+      },
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 200.66,
+        "ot": 26
+      }
+    ],
+    "陈岳": [
+      {
+        "month": 9,
+        "days": 22,
+        "hours": 217.29,
+        "ot": 31
+      },
+      {
+        "month": 10,
+        "days": 15,
+        "hours": 152.04,
+        "ot": 34
+      },
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 218.44,
+        "ot": 36
+      }
+    ],
+    "高帆": [
+      {
+        "month": 9,
+        "days": 22,
+        "hours": 208.52,
+        "ot": 32
+      },
+      {
+        "month": 10,
+        "days": 17,
+        "hours": 166.72,
+        "ot": 35
+      },
+      {
+        "month": 11,
+        "days": 21,
+        "hours": 213.44,
+        "ot": 38
+      }
+    ]
+  },
+  "workforce": {
+    "staff": 1532,
+    "promotions": 86,
+    "retiring": 68,
+    "withinYear": 25,
+    "open": 6,
+    "rotation": 135,
+    "overlap": 4,
+    "deferred": 17,
+    "twice": 5,
+    "masters": 523,
+    "doctors": 70,
+    "young": 791
+  },
+  "property": {
+    "staff": 280,
+    "promotions": 8,
+    "retiring": 37,
+    "withinYear": 12,
+    "open": 3,
+    "rotation": 24,
+    "overlap": 1,
+    "deferred": 2,
+    "twice": 0,
+    "masters": 8,
+    "doctors": 0,
+    "young": 115
+  },
+  "tech": {
+    "staff": 52,
+    "promotions": 4,
+    "retiring": 2,
+    "withinYear": 2,
+    "open": 1,
+    "rotation": 3,
+    "overlap": 0,
+    "deferred": 2,
+    "twice": 1,
+    "masters": 33,
+    "doctors": 4,
+    "young": 16
+  }
+}

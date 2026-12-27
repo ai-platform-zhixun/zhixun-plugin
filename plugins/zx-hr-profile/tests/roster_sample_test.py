@@ -31,6 +31,47 @@ def run():
         comparable = db.execute("""SELECT count(DISTINCT emp) FROM monthly_work
             WHERE month='2026-11-01' AND workdays>=10 AND hours>=8.5*workdays""").fetchone()[0]
         assert sum(row["本月高负荷"] for row in group["facts"]["coverage"]) == comparable, comparable
+        def aggregate(x, column):
+            return sum(row[column] for row in x["facts"]["coverage"])
+
+        def choose(x, name):
+            key = "depts" if x["path"] else "units"
+            i = next(i for i, row in enumerate(x[key]) if row["label"] == name)
+            return read(path=x["path"] + [i])
+
+        repeated = db.execute("""SELECT count(*) FROM (SELECT emp FROM monthly_work
+            WHERE month BETWEEN '2026-09-01' AND '2026-11-01'
+            AND workdays>=10 AND hours>=8.5*workdays GROUP BY emp HAVING count(DISTINCT month)=3)""").fetchone()[0]
+        assert aggregate(group, "持续高负荷") == repeated
+        assert not group["facts"].get("loadPeople")
+        business = choose(group, "商务运营公司")
+        assert aggregate(business, "持续高负荷") == 7
+        assert not business["facts"].get("loadPeople")
+        tech = choose(choose(group, "集团本部"), "信息科技二部")
+        active = tech["facts"]["loadPeople"]
+        assert len(active) == aggregate(tech, "本月高负荷")
+        assert {p["姓名"] for p in active if p["持续"]} == {"陈岳", "高帆", "李安"}
+        gao = next(p for p in active if p["姓名"] == "高帆")
+        individual = read(employee=gao["工号"])
+        month = next(row for row in individual["facts"]["months"] if row["月份"] == "2026-11")
+        assert round(month["工时"] / float(month["工作日"]) / 7 * 100, 1) == 145.2
+        assert month["休假"] == 0 and month["核准加班"]==38
+        assert read(tags=[7],path=[])["count"]==group["retire"]
+        assert read(tags=[6],path=[])["count"]==135
+        assert aggregate(tech, "年度晋升") == tech["promotions"] == 4
+        assert aggregate(group, "年度晋升") == group["promotions"] == 86
+        assert aggregate(group, "预计退休") == group["retire"] == 68
+        assert aggregate(tech, "预计退休") == tech["retire"] == 2
+        careers=tech["facts"]["careerPeople"]
+        assert sum(p["晋升"] is not None for p in careers)==4
+        assert sum(p["退休"] is not None for p in careers)==2
+        assert sum(p["接手"] is False for p in careers)==1
+        assert aggregate(tech, "本年入职")==tech["hired"]==1
+        assert aggregate(group,"本年入职")==group["hired"]==14
+        arch=read(path=[group["rollups"][0]["index"]])
+        raw=[r for r in group["facts"]["coverage"] if r["单位"] in ("商务运营公司","物业公司","行政服务公司")]
+        for label in ("人数","男","女","党员","硕士","博士","本月高负荷","持续高负荷","年度晋升","预计退休"):
+            assert aggregate(arch,label)==sum(r[label] for r in raw), label
         cases = [
             ("集团本部", "商品一部", "执行经理"),
             ("集团本部", "人力资源部（党委组织部）", "高级经理"),

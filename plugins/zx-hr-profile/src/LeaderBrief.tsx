@@ -36,8 +36,11 @@ function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
   </div>
 }
 type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'rotation'|'ratings'|'plan'|'report'|'projects'|'events'|'focus'|'training'}
-const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
+const high=roster.filter(e=>{
+  const months=work(e.id)
+  return months.length===3&&months.every(m=>m.days>=10&&m.hours>=8.5*m.days)
+}).map(e=>e.id)
 function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
@@ -279,7 +282,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
               {!group&&d.next&&<p className="rd-next">{d.next}</p>}
               <div className="rd-links">
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
-                {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:d.proof.filter(line=>line.startsWith('【连续记录】'))})}>查看 3 人</button>}
+                {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 '+high.length+' 人',people:high,lines:d.proof.filter(line=>line.startsWith('【连续记录】'))})}>查看 {high.length} 人</button>}
                 {dept&&i===0&&<button onClick={projectList}>查看六项进度</button>}
                 {(dept&&i===1||example==='staff-yue'&&i===2)&&<button onClick={training}>查看交接进度</button>}
                 {example==='staff-gao'&&i===4&&<button onClick={plan}>替班试排</button>}

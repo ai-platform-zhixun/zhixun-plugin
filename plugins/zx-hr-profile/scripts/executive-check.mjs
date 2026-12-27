@@ -180,7 +180,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   assert.doesNotMatch(await follow.innerText(),/飞创|飞泰|物业|商务运营/)
   await follow.scrollIntoViewIfNeeded()
   await capture('集团推荐追问')
-  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*19 人.*5 人.*10 人/,/现场协调岗 2 人.*客户服务岗 1 人/]
+  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*19 人.*5 人.*10 人/,/商务运营公司有 7 人.*洗车场 2 人.*运营部主管 1 人/]
   for(const [i,q] of mainQuestions.entries()){
     await follow.getByRole('button',{name:q,exact:true}).click()
     await chat.getByText(replies[i]).first().waitFor()
@@ -274,6 +274,15 @@ export async function checkExecutive({page,desk,capture,app}) {
   await desk.locator('.ly .hw-stats').first().waitFor()
   await desk.locator('.ly-section .wk-region').first().waitFor()
   await capture('部门工时分析')
+  const loads=desk.locator('.ly .sc-rollup')
+  await loads.locator('summary').click()
+  assert.equal(await loads.locator('.sc-assignment').count(),9)
+  await loads.getByRole('button',{name:'只看连续三个月'}).click()
+  assert.equal(await loads.locator('.sc-assignment').count(),3)
+  const active=await loads.innerText()
+  for(const person of ['高帆','陈岳','李安'])assert.ok(active.includes(person))
+  await loads.evaluate(n=>n.scrollIntoView({block:'center'}))
+  await capture('部门三个月负荷明细')
   await click('返回首页')
   await page.getByRole('button',{name:'员工画像',exact:true}).click()
   await desk.locator('.rg-person').first().click()

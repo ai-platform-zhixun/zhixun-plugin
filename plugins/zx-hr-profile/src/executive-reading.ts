@@ -1,3 +1,4 @@
+import { techMonth } from './personnel-rollup.ts'
 import { enrich, scopeRelease, type Coverage } from './scope-insights.ts'
 import type { Data } from './analysis'
 import { canComplete } from './insight-page.ts'
@@ -47,7 +48,7 @@ export function exampleReading(id:string, alternate=false, x?:Data):Reading {
   const {lead,...rest}=example
   const r=decorate({...rest,date:period,lead:lead.map(({alternate:[title,text],...point},i)=>{
     if(!alternate)return point
-    if(id==='dept')return {title,text,index:[0,2,1,3,3][i],cue:['4 / 6 项','9 → 11 人','一线 +3 人','119.0%','22 人天'][i]}
+    if(id==='dept')return {title,text,index:[0,2,1,3,3][i],cue:['4 / 6 项','9 → 11 人','一线 +3 人',techMonth.rate+'%','22 人天'][i]}
     if(id==='group')return {title,text,index:point.index,cue:['36 / 38 项','缩短 2 天','2,080 万元','16 项应用','119.6%'][i]}
     return {...point,title,text}
   })},id,alternate)

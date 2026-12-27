@@ -29,7 +29,7 @@ test('全集团推荐追问以管理问题为主，四维均有可回答的问�
     assert.deepEqual(answerFor(r,0,q),[answer])
     return answer
   })
-  for(const [i,test] of [/复测.*补访/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*19 人.*5 人.*10 人/,/现场协调.*2 人.*客户服务.*1 人/].entries())assert.match(answers[i],test)
+  for(const [i,test] of [/复测.*补访/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*19 人.*5 人.*10 人/,/洗车场.*2 人.*运营部主管.*1 人/].entries())assert.match(answers[i],test)
   for(const i of [0,1,2,3]){
     const list=recommendedQuestions('group',r,i)
     assert.ok(list.length&&list.every(q=>shown.includes(q)))
