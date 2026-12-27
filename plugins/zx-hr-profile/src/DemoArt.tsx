@@ -1,3 +1,4 @@
+import brand from './brand.png'
 import type {Topic,Meaning} from './demo-catalog'
 
 export function MeaningBadge({kind}:{kind:Meaning|null}){
@@ -32,13 +33,8 @@ const icons={
 export function Mark({name,size=17}:{name:keyof typeof icons;size?:number}){
   return <svg width={size} height={size} viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" fill="none" aria-hidden="true"><path d={icons[name]}/></svg>
 }
-export function Brand(){
-  return <svg className="dm-logo" aria-hidden="true" width="34" height="34" viewBox="0 0 36 36">
-    <rect width="36" height="36" rx="10" fill="#345df4"/>
-    <path d="m7 23 11-6 11 6-11 6z" fill="#97d5ff"/>
-    <path d="m7 18 11-6 11 6-11 6z" fill="#c7e6ff" stroke="#345df4" strokeWidth="1.8"/>
-    <path d="m7 13 11-6 11 6-11 6z" fill="white" stroke="#345df4" strokeWidth="1.8"/>
-  </svg>
+export function Brand({size=24}:{size?:number}){
+  return <img className="dm-logo" src={brand} alt="" width={size} height={size}/>
 }
 export function Method({kind}:{kind:string}){
   const key=kind==='数值计算'?'calc':kind==='条件判定'?'tag':kind==='组合判定'?'layers':'spark'

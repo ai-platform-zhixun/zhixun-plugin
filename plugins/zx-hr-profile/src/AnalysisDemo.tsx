@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {Brand,Mark,MeaningBadge,Method,TopicArt} from './DemoArt'
 import {Dialog} from './TagViews'
+import {DemoAssistant} from './DemoAssistant'
+import {reviewAdvice} from './demo-assistant'
 import {DemoWizard,type Draft} from './DemoWizard'
 import {isOrg,topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
 import {actions,blockers,catalogPlans,chain,completedFor,displayRule,flow,focusPlan,fork,initialPlans,newPlan,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
@@ -30,7 +32,7 @@ const fieldMeanings:Record<string,string>={
   成果编号:'关联同一成果的登记与使用记录，按成果去重',所属组织:'按牵头单位归集成果',登记日期:'判断成果是否在本期登记',
   使用状态:'区分正式采纳、已使用、试用和待评审',使用单位:'核对成果的实际使用方',
 }
-function SourceBrowser({plans,start}:{plans:Plan[];start:(p:Plan,i:number)=>void}){
+function SourceBrowser({plans,start,assist}:{plans:Plan[];assist:(p:Plan)=>void;start:(p:Plan,i:number)=>void}){
   const rows=rowsOf(plans)
   const [selection,pick]=useState(0)
   const origin=rows[selection]??rows[0]
@@ -48,7 +50,8 @@ function SourceBrowser({plans,start}:{plans:Plan[];start:(p:Plan,i:number)=>void
       })}</div>
       <div className="dm-card dm-detail da-dictionary">
         <div className="dm-head"><h3>{source}</h3><span>{recipeOf(origin.plan).period}</span>
-          <button className="tg-primary" onClick={()=>start(origin.plan,origin.index)}><Mark name="plus"/>用这些字段新建标签</button></div>
+          <div className="da-creation"><button className="tg-secondary da-ai" onClick={()=>assist(origin.plan)}><Brand size={20}/>智询推荐标签</button>
+            <button className="tg-primary" onClick={()=>start(origin.plan,origin.index)}><Mark name="plus"/>用这些字段新建标签</button></div></div>
         <h4>关联标签</h4>
         <div className="da-fields">{related.map(r=><button key={r.plan.id+'-'+r.index} aria-pressed={r===origin}
           onClick={()=>pick(rows.indexOf(r))}><Mark name="tag" size={15}/>{r.stage.name}</button>)}</div>
@@ -61,17 +64,18 @@ function SourceBrowser({plans,start}:{plans:Plan[];start:(p:Plan,i:number)=>void
     </div>
   </>
 }
-function Drawer({children,close}:{children:ReactNode;close:()=>void}){
+function Drawer({children,close,advisor=false}:{children:ReactNode;close:()=>void;advisor?:boolean}){
+  const title=advisor?'智询建标签':'标签详情'
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const node=ref.current!
     node.showModal()
     return ()=>node.close()
   },[])
-  return <dialog ref={ref} className="da-sheet" aria-label="标签详情" onCancel={close}
+  return <dialog ref={ref} className="da-sheet" aria-label={title} onCancel={close}
     onClick={event=>{if(event.target===event.currentTarget)close()}}>
-    <div className="da-drawer"><div className="da-drawer-head"><b>标签详情</b>
-      <button aria-label="关闭详情" onClick={close}><Mark name="close" size={20}/></button></div>
+    <div className="da-drawer"><div className="da-drawer-head"><b>{advisor&&<Brand size={25}/>}{title}</b>
+      <button aria-label={advisor?"关闭智询":"关闭详情"} onClick={close}><Mark name="close" size={20}/></button></div>
       {children}
     </div>
   </dialog>
@@ -87,7 +91,7 @@ function StoryResult({job,row,trace}:{job:Job;row:Story;trace?:()=>void}){
   return <div className="dm-output">
     <div className="dm-head"><h3>{row.subject}</h3><span>{recipe.period}</span>{trace&&<button className="dm-link" onClick={trace}>查看生成任务</button>}</div>
     <div className="dm-conclusion">
-      <b><Mark name="spark" size={20}/>{recipe.title}</b><p>{row.finding}</p>
+      <b><Brand/>智询解读　·　{recipe.title}</b><p>{row.finding}</p>
       {p.purpose==='情况与建议'&&<div><strong>建议跟进</strong>　{row.advice}</div>}
     </div>
     <h3>结论依据</h3>
@@ -109,7 +113,7 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
   const issue=phase<3?blockers(p,plans):''
   return <div className="dm-card dm-job">
     <div className="dm-head"><h3>{p.names[p.focus]} · v{p.version}</h3><span>任务 #{job.id}</span>
-      {phase<3?<button disabled={!!issue} className="tg-primary" onClick={advance}>{actions[phase]}</button>:
+      {phase<3?<button disabled={!!issue} className="tg-primary" onClick={advance}>{phase===2&&<Brand size={20}/>}{actions[phase]}</button>:
         <button className="tg-primary" onClick={()=>open(rows[0])}>查看洞察</button>}</div>
     <p>{p.scope}　·　{recipe.period}　｜　刷新方式 · {refreshText(p)}</p>
     <div className="dm-progress">{['读取字段','生成标签','生成洞察'].map((label,i)=>
@@ -121,12 +125,13 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
         {s.refs.length>0&&<p>引用　{s.refs.map(j=>p.names[j]).join('、')}</p>}</div></div>)}
     </details>}
     {phase>=2&&<><h3>标签结果</h3>
+      <div className="da-tip"><Brand size={22}/><p><b>智询核对</b>{reviewAdvice(p,rows)}</p></div>
       <div className="dm-table"><table><thead><tr><th>对象</th>{p.names.map((n,i)=><th key={i}>{n}</th>)}</tr></thead>
         <tbody>{rows.map(row=><tr key={row.subject}><td>{row.subject}</td>
           {p.names.map((_,i)=><td key={i}>{row.values[i]??'不适用'}<MeaningBadge kind={signalFor(p,row,i)}/></td>)}</tr>)}</tbody></table></div>
       <details className="dm-more"><summary>用于生成洞察的提示词</summary><p>{p.prompt||promptFor(p)}</p></details>
     </>}
-    {phase===3&&<><h3>洞察结果</h3>
+    {phase===3&&<><h3 className="da-ai-label"><Brand/>智询洞察</h3>
       {rows.map(row=><button className="dm-result" key={row.subject} onClick={()=>open(row)}><b>{row.subject}</b><span>{row.finding}</span><strong>查看依据 →</strong></button>)}
     </>}
   </div>
@@ -142,6 +147,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   const [editor,edit]=useState<Draft>()
   const [confirm,ask]=useState<'退出演示'|'重置演示'|'工作台首页'>()
   const [guide,explain]=useState(false)
+  const [advisor,assist]=useState<{origin?:Plan}>()
   const [pick,select]=useState<Pick>()
   const [tone,selectTone]=useState<Meaning|''>('')
   const [method,selectMethod]=useState('')
@@ -215,7 +221,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   }
   return <div className="ae tg manager dm" data-folded={fold}>
     <header>{back&&<button className="mgr-back" aria-label="工作台首页" onClick={()=>ask('工作台首页')}><Mark name="back"/></button>}
-      <Brand/><strong className="da-brand">智询<span>智能人力</span></strong>
+      <Brand size={30}/><strong className="da-brand">智询<span>智能人力</span></strong>
       <i className="da-divider"/><strong className="da-app">AI 分析引擎</strong>
       <span className="dm-badge">演示版</span>
       <div className="dm-actions">
@@ -248,7 +254,10 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
                     (!target||stage.target===target)&&plan.signals[index].kind===kind).length}</span>
                 </button>)}
               </div>
-              <button className="tg-primary" aria-label="新建标签" onClick={create}><Mark name="plus" size={19}/>新建标签</button></div>
+              <div className="da-creation">
+                <button className="tg-secondary" aria-label="新建标签" onClick={create}><Mark name="plus" size={16}/>新建标签</button>
+                <button className="tg-primary da-ai-main" onClick={()=>assist({})}><Brand size={23}/>智询建标签</button>
+              </div></div>
             <div className="dm-cats">{topics.map(k=>{
               const list=all.filter(r=>r.plan.topic===k)
               return <button aria-pressed={theme===k} key={k} onClick={()=>{filter(theme===k?'':k);turn(0)}}>
@@ -330,7 +339,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
                 </Drawer>
               })()}
           </>}
-          {page==='数据源管理'&&<SourceBrowser plans={plans} start={start}/>}
+          {page==='数据源管理'&&<SourceBrowser plans={plans} start={start} assist={origin=>assist({origin})}/>}
           {page==='任务中心'&&<>
             <div className="dm-head"><h2>任务中心</h2><span>{jobs.length-complete.length} 个待处理　·　{complete.length} 个已完成</span>
               <button className="tg-secondary" onClick={()=>navigate('标签管理')}>从标签创建任务</button></div>
@@ -360,6 +369,15 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
         </div>}
       </main>
     </div>
+    {advisor&&<Drawer advisor close={()=>assist(undefined)}>
+      <DemoAssistant origin={advisor.origin} plans={plans} close={()=>assist(undefined)}
+        inspect={plan=>{assist(undefined);locate(plan,plan.focus)}}
+        adopt={plan=>{
+          assist(undefined)
+          navigate('标签管理')
+          edit({fresh:true,plan:{...plan,id:'copy-'+(++serial.current)}})
+        }}/>
+    </Drawer>}
     {guide&&<Dialog title="演示路线" close={()=>explain(false)}>
       <div className="dm-guide">
         <button onClick={()=>{explain(false);navigate('标签管理');start(newPlan('education'),0)}}>

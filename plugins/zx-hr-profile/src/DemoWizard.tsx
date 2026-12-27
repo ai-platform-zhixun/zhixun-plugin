@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react'
-import {Mark,MeaningBadge} from './DemoArt'
+import {colorAdvice,pickSamples,preflight,reviewAdvice} from './demo-assistant'
+import {Brand,Mark,MeaningBadge} from './DemoArt'
 import {Dialog} from './TagViews'
 import {degreeOptions, isOrg, meanings, scenario, topics, type Degree, type Topic, type Story} from './demo-catalog'
 import {displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,sameTag,scopeRows,signalError,signalFor,signalRule,withSignal,weekDays,type Plan} from './demo-rules'
@@ -16,6 +17,8 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
   const [leaving,leave]=useState(false)
   const [sample,inspect]=useState<Story>()
   const [replacing,replace]=useState(false)
+  const [suggesting,suggest]=useState(false)
+  const [sampling,sampleWithAI]=useState(false)
   const [tested,test]=useState(false)
   const [reviewed,approve]=useState<string[]>([])
   const [error,fail]=useState('')
@@ -25,6 +28,9 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
   const samples=scopeRows(p)
   const [selected,select]=useState(samples.map(r=>r.subject))
   const subset=samples.filter(row=>selected.includes(row.subject))
+  const recommendation=colorAdvice(p)
+  const missing=stage.fields.filter(f=>!p.inputs.includes(f))
+  const issues=preflight(p,reviewed.length,subset.length)
   const change=(patch:Partial<Plan>)=>{
     const next={...p,...patch}
     // Preserve authored prompts when applying new filters to the same rule.
@@ -74,7 +80,9 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       data-done={i<step} onClick={()=>{go(i);fail('')}}><b>{i<step?<Mark name="check" size={21}/>:i+1}</b><span>{s}<small>{descriptions[i]}</small></span></button>)}</div>
     <div className="dm-card dm-form" data-stage={step} key={step}>
       {step===0&&<>
-        <h3>基本信息</h3>
+        <div className="dm-head"><h3>基本信息</h3>
+          <button className="tg-secondary da-ai" onClick={()=>suggest(true)}><Brand size={20}/>智询推荐标色</button>
+        </div>
         <div className="dm-cols">
           <label>业务主题<select value={p.topic} disabled={!draft.fresh} onChange={e=>pick(e.target.value as Topic,0)}>
             {topics.map(t=><option value={t} key={t}>{scenario(t).topic}</option>)}</select></label>
@@ -110,7 +118,8 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
 
       </>}
       {step===1&&<div className="dm-config">
-        <div className="dm-card"><h3>引用字段</h3><p className="da-origin"><Mark name="source"/>{stage.source}</p>
+        <div className="dm-card"><div className="dm-head"><h3>引用字段</h3>
+          {missing.length>0&&<button className="tg-secondary da-ai" onClick={()=>change({inputs:stage.fields,prompt:''})}><Brand size={20}/>智询补齐字段</button>}</div><p className="da-origin"><Mark name="source"/>{stage.source}</p>
           {stage.fields.map(f=><label className="dm-fact" key={f}><input type="checkbox" checked={p.inputs.includes(f)}
             onChange={()=>change({inputs:p.inputs.includes(f)?p.inputs.filter(v=>v!==f):[...p.inputs,f],prompt:''})}/>{f}</label>)}
           <h3 className="da-divider-top">引用标签</h3>
@@ -121,20 +130,23 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
           {p.topic==='education'&&p.focus===0&&<label>学历范围<select value={p.degree} onChange={e=>change({degree:e.target.value as Degree,prompt:''})}>
             {degreeOptions.map(s=><option key={s}>{s}</option>)}</select></label>}
           <div className="dm-note">{displayRule(p,p.focus)}</div>
-          <div className="dm-head da-divider-top"><h3>AI 洞察提示词</h3><button className="tg-secondary da-assist" disabled={stage.fields.some(field=>!p.inputs.includes(field))} onClick={generate}><Mark name="spark"/>按规则起草</button></div>
+          <div className="dm-head da-divider-top"><h3>AI 洞察提示词</h3><button className="tg-secondary da-ai" aria-label="按规则起草" disabled={!!missing.length} onClick={generate}><Brand size={20}/>智询按规则起草</button></div>
           <label>输出内容<select value={p.purpose} onChange={e=>change({purpose:e.target.value as Plan['purpose'],prompt:''})}>
             <option>情况与建议</option><option>只看事实</option></select></label>
-          <textarea aria-label="洞察提示词" value={p.prompt} placeholder="点击「按规则起草」生成提示词，或自行填写。" rows={5} maxLength={1200} onChange={e=>change({prompt:e.target.value})}/>
+          <textarea aria-label="洞察提示词" value={p.prompt} placeholder="填写洞察提示词" rows={5} maxLength={1200} onChange={e=>change({prompt:e.target.value})}/>
 
         </div>
       </div>}
       {step===2&&<>
         <div className="dm-head"><h3>选择验证对象</h3><span>已选 {subset.length} 项</span>
-          <button className="tg-primary" disabled={!subset.length} onClick={()=>{test(true);approve([]);fail('')}}>{tested?'重新验证':'运行验证'}</button></div>
+          <div className="da-creation">
+          <button className="tg-secondary da-ai" onClick={()=>sampleWithAI(true)}><Brand size={20}/>智询选样</button>
+          <button className="tg-primary" disabled={!subset.length} onClick={()=>{test(true);approve([]);fail('')}}>{tested?'重新验证':'运行验证'}</button></div></div>
         <div className="dm-list">{samples.map(s=><label key={s.subject}><input type="checkbox" checked={selected.includes(s.subject)} onChange={()=>{
           select(selected.includes(s.subject)?selected.filter(v=>v!==s.subject):[...selected,s.subject]);approve([]);test(false);fail('')
         }}/><i><Mark name={isOrg(s.subject)?'org':'person'}/></i>{s.subject}</label>)}</div>
         <div className="dm-head da-divider-top"><h3>验证结果</h3>{tested&&<span>已复核 {reviewed.length} / {subset.length}</span>}</div>
+        {tested&&<div className="da-tip"><Brand size={22}/><p><b>智询预审</b>{reviewAdvice(p,subset)}</p></div>}
         {!tested?<div className="da-pending"><Mark name="grid" size={32}/>{subset.length?'运行验证后，在这里核对标签取值和判定依据。':'请至少选择一个验证对象。'}</div>:<div className="dm-table">
           <table><thead><tr><th>验证对象</th><th>标签取值</th><th>判定依据</th><th>人工复核</th></tr></thead><tbody>
           {subset.map(row=><tr className="dm-review" key={row.subject}>
@@ -162,6 +174,8 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
             {(p.cycle==='每周'?weekDays:Array.from({length:31},(_,i)=>(i+1)+' 日')).map((s,i)=><option key={s} value={i+1}>{s}</option>)}</select></label>}
           <label>执行时间<input type="time" required value={p.time} onChange={e=>{set({...p,time:e.target.value});fail('')}}/></label>
         </div>}
+        <div className="da-tip"><Brand size={22}/><p><b>智询发布检查</b>
+          {issues.length?issues.join('。'):stage.fields.length+' 个字段已齐备，'+reviewed.length+' 个样本已复核，'+(p.frequency==='手动'?'发布后手动启动。':'已配置'+p.cycle+'刷新。')}</p></div>
         <h3>生成顺序</h3><div className="dm-path">{p.names.map((n,i)=><span key={i} data-hot={p.focus===i} data-parallel={i>0&&!recipe.stages[i].refs.length}>{n}</span>)}<span>{recipe.title}</span></div>
       </>}
     </div>
@@ -169,6 +183,28 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       {error&&<div className="dm-alert" role="alert">{error}</div>}
       {step>0&&<button className="tg-secondary" onClick={()=>{go(step-1);fail('')}}>上一步</button>}
       <button className="tg-primary" onClick={next}>{['保存并继续','选择验证对象','继续配置发布','发布并创建任务'][step]}</button></div>
+    {suggesting&&<Dialog title="智询推荐标色" close={()=>suggest(false)}>
+      <div className="da-tip"><Brand/><p><b>{name}</b>{displayRule(p,p.focus)}</p></div>
+      <div className="da-tone-detail"><MeaningBadge kind={recommendation.kind}/>{recommendation.text}</div>
+      <div className="dm-row"><button className="tg-secondary" onClick={()=>suggest(false)}>保留当前设置</button>
+        <button className="tg-primary" onClick={()=>{
+          if(signal.kind!==recommendation.kind)change(withSignal(p,{kind:recommendation.kind}))
+          suggest(false)
+        }}>采用标色</button></div>
+    </Dialog>}
+    {sampling&&<Dialog title="智询选样" close={()=>sampleWithAI(false)}>
+      <div className="da-tip"><Brand/><p><b>推荐 {pickSamples(p).length} 个样本</b>
+        {pickSamples(p).join('、')}</p></div>
+      <p>保留范围内的组织汇总，每种员工取值选一人。更换样本后需重新验证。</p>
+      <div className="dm-row"><button className="tg-secondary" onClick={()=>sampleWithAI(false)}>取消</button>
+        <button className="tg-primary" onClick={()=>{
+          const chosen=pickSamples(p)
+          if(chosen.length!==subset.length||chosen.some(s=>!selected.includes(s))){
+            select(chosen);approve([]);test(false);fail('')
+          }
+          sampleWithAI(false)
+        }}>采用样本</button></div>
+    </Dialog>}
     {sample&&<Dialog title={sample.subject+' · 验证依据'} close={()=>inspect(undefined)}>
       <div className="dm-verification">
         <div className="dm-conclusion"><b>{name}　{sample.values[p.focus]}<MeaningBadge kind={signalFor(p,sample,p.focus)}/></b><p>{sample.evidence[p.focus]}</p></div>
@@ -176,7 +212,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         {signal.kind!=='事实'&&<p>{signalRule(p)}时标为{signal.kind}</p>}
         <h4>数据来源</h4><p>{stage.source}　·　{stage.fields.join('、')}</p>
         {stage.refs.length>0&&<><h4>引用标签</h4>{stage.refs.map(i=><p key={i}>{p.names[i]}　{sample.values[i]}<MeaningBadge kind={signalFor(p,sample,i)}/>　{sample.evidence[i]}</p>)}</>}
-        <h4>洞察预览</h4><p>{sample.finding}</p>
+        <h4 className="da-ai-label"><Brand size={20}/>智询洞察预览</h4><p>{sample.finding}</p>
         {p.purpose==='情况与建议'&&<p>{sample.advice}</p>}
       </div>
     </Dialog>}

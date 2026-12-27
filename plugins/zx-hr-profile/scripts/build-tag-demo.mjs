@@ -21,10 +21,18 @@ const client=await build({
     dark.addEventListener('change',theme)
     createRoot(node).render(<App/>)
   `},
-  jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},bundle:true,write:false,
+  plugins:[{name:'demo-ratings',setup(builder){
+    builder.onLoad({filter:/[/\\]group-performance\.json$/},async({path})=>{
+      // Only the two group totals referenced by the existing portrait examples.
+      const {complete,excellent}=JSON.parse(await readFile(path,'utf8'))
+      assert.ok(Number.isSafeInteger(complete)&&Number.isSafeInteger(excellent)&&complete>=excellent&&excellent>=0)
+      return {loader:'json',contents:JSON.stringify({complete,excellent})}
+    })
+  }}],
+  loader:{'.png':'dataurl'},jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},bundle:true,write:false,
   platform:'browser',format:'iife',target:'chrome104',minify:true,metafile:true,legalComments:'inline'
 })
-const allowed=/^src\/(AnalysisDemo|DemoWizard|DemoArt|TagViews|demo-catalog|demo-rules)\.tsx?$/
+const allowed=/^src\/((AnalysisDemo|DemoWizard|DemoAssistant|DemoArt|TagViews|demo-catalog|demo-rules|demo-assistant)\.tsx?|brand\.png|group-performance\.json)$/
 for(const file of Object.keys(client.metafile.inputs))if(file.startsWith('src/'))assert.match(file,allowed)
 const style=`
 *{box-sizing:border-box}
