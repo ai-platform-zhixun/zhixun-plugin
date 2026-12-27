@@ -10,7 +10,7 @@
 
 ### 实现和复验
 
-沿用 P15 与 K200。先升级公共插件，再按 F305 更新桌面预装摘要。src/reading-examples.ts 与 src/reading-basis.ts 提供月度记录、标签和判断依据，src/LeaderBrief.tsx、src/ReadingPanels.tsx 和 src/ReadingVisuals.tsx 分别负责首页、明细和图表。src/reading-density.css 复用工作台主题，随容器变为单列。src/Organization.tsx 限定对象，runtime/portrait_source.py 仅在临时会话修正适用的履历有效期，不改原库。src/Face.tsx 复用本地头像，无照片时显示插画。高负荷按连续三个月日均有效工时达到 8.5 小时判断，加班增加单独检查三个月的审批数据。
+沿用 P15 与 K200。先升级公共插件，再按 F305 更新桌面预装摘要。src/reading-examples.ts 与 src/reading-basis.ts 提供月度记录、标签和判断依据，src/LeaderBrief.tsx、src/ReadingPanels.tsx 和 src/ReadingVisuals.tsx 分别负责首页、明细和图表。src/reading-density.css 复用工作台主题，随容器变为单列。src/Organization.tsx 限定对象，runtime/portrait_source.py 仅在临时会话修正适用的履历有效期，不改原库。src/Face.tsx 复用本地头像，无照片时显示插画。趋势数字独立于月份点击区域，千位数单行展示。个人雷达每一轴都能查到对应任务和本人分工，首月只扣除已有月份的趋势行。高负荷按连续三个月日均有效工时达到 8.5 小时判断，加班增加单独检查三个月的审批数据。
 
 Windows Node 24.22.2，沿用现有依赖。执行 npm.cmd run typecheck、npm.cmd test、node scripts/verify-evidence.mjs。HR_ELECTRON 指向 RC2 本地 Electron、HR_LIVE=0，HR_LAYOUT 依次取 basis、executive、dimension-insights、insight，执行 node scripts/portrait-electron.mjs。basis 检查 43 个维度、32 条综合评价、头像和无外溢。tests/reading-basis.test.mjs 复核标签归属、月份、分项合计和改写。独立窗口与桌面成品分开验收，Web 与 Linux 待验，未发布。退出使用上次已验收的完整预览包。
 

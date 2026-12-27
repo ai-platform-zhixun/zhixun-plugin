@@ -89,7 +89,7 @@ function Radar({skills}:{skills:Bars}) {
       {skills.map(([t],i)=>{
         const [x,y]=point(i,66),[tx,ty]=point(i,83)
         return <g key={t}><path d={'M155 94 L'+x+' '+y} stroke="var(--lb-edge)"/>
-          <text x={tx} y={ty+4} fill="var(--ink)" textAnchor="middle" fontSize="12">{t}</text></g>
+          <text x={tx} y={ty+4} fill="var(--ink)" textAnchor={i===1?'start':i===4?'end':'middle'} fontSize="12">{t}</text></g>
       })}
       <polygon points={polygon()} fill="var(--lb-accent)" fillOpacity="0.14" stroke="var(--lb-accent)" strokeWidth="2"/>
       {skills.map(([t,v],i)=><circle key={t} cx={point(i,v*22)[0]} cy={point(i,v*22)[1]} r="3" fill="var(--lb-accent)"/>)}
@@ -126,7 +126,12 @@ export function History({series,children,title}:{series:Series[];children?:React
         const label=(idx?'2026 年 '+idx:'2025 年 12')+' 月'
         return <button key={idx} style={{left:left+'%',width:90/(period-1)+'%'}} aria-pressed={idx===cursor}
           aria-label={label+' '+values[i]+unit} onClick={()=>read(idx)} onFocus={()=>read(idx)}>
-          <i style={{top:top+'%'}}/>{(i===0||idx===cursor||i===Math.floor(period/2))&&<b style={{top:top+'%'}}>{values[i].toLocaleString('zh-CN')}</b>}<span>{idx||12}</span></button>
+          <i style={{top:top+'%'}}/><span>{idx||12}</span></button>
+      })}
+      {points.map(([left,top],i)=>{
+        const distance=Math.abs(i+12-period-cursor)
+        if(distance&&(distance===1||i!==0&&i!==Math.floor(period/2)))return null
+        return <b aria-hidden="true" key={i} style={{top:top+'%',left:left+'%'}}>{values[i].toLocaleString('zh-CN')}</b>
       })}
     </div><p role="status">{cursor?'2026 年 '+cursor:'2025 年 12'} 月　<strong>{metric.values[cursor]} {unit}</strong>
       {metric.added&&metric.left?'　转入或入职 '+metric.added[cursor]+' 人，离开 '+metric.left[cursor]+' 人':''}</p></>:children}

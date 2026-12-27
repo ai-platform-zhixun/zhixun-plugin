@@ -23,6 +23,14 @@ export async function checkExecutive({page,desk,capture,app}) {
   await resize(1440,900)
   await page.getByRole('button',{name:'组织画像',exact:true}).click()
   await ready('group')
+  const values=hero.locator('.rd-trend b')
+  assert.ok(await values.count()>=3)
+  assert.ok(await values.evaluateAll(cells=>cells.every(cell=>{
+    const line=document.createRange()
+    line.selectNodeContents(cell)
+    const tops=Array.from(line.getClientRects(),rect=>rect.top)
+    return tops.length>0&&Math.max(...tops)-Math.min(...tops)<4&&cell.offsetHeight<=18&&cell.offsetWidth>=cell.scrollWidth
+  })),'趋势图数值必须在同一行完整显示')
   await capture('集团洞察')
   await fits()
   assert.match(await hero.innerText(),/飞创/)

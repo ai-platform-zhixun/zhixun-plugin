@@ -23,6 +23,11 @@ test('同一期间覆盖九名对象、43 份维度分析，每条判断及其�
       assert.ok(a.records.length>=2 && a.source && a.question && a.limit,id+d.name)
       assert.ok(a.records.every(row=>row.length===3 && row.every(Boolean)))
       assert.ok(d.tags.length>=2)
+      if(i===2&&r.skills){
+        assert.deepEqual(a.records.map(row=>row[0]),r.skills.map(row=>row[0]))
+        assert.equal(new Set(a.records.map(row=>row[2])).size,r.skills.length)
+        assert.ok(a.records.every(row=>row[2].length>=6))
+      }
       if(!alternate)count++
     }
     const report=readingReport(r,true)

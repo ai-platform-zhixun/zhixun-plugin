@@ -114,7 +114,7 @@
   & .rd-time select,& .rd-chart select {font-size:12px;border-color:var(--lb-edge);border-radius:5px;background:var(--surface);color:var(--ink);padding:3px 6px;margin-right:0}
   & .rd-time .rd-links button {padding:3px 9px;font-size:12px}
   & .rd-trend {height:137px;margin-bottom:2px}
-  & .rd-trend button b {position:absolute;left:50%;transform:translate(-50%,-120%);color:var(--lb-accent)}
+  & .rd-trend>b {position:absolute;width:max-content;white-space:nowrap;pointer-events:none;transform:translate(-50%,-128%);color:var(--lb-accent);font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}
   & .rd-bars>:is(div,button) {grid-template-columns:minmax(5em,8em) minmax(20px,1fr) auto auto;gap:8px;padding:4px 0}
   & .rd-chart .lb-track {height:6px}
   & .rd-plot-key {color:var(--lb-quiet);font-size:12px;margin-block:7px}

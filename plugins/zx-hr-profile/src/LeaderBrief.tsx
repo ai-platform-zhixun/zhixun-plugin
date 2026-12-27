@@ -10,7 +10,7 @@ import { exampleReading, examples, liveReading, readingReport, type Reading } fr
 import { groupEvents, projects, units } from './reading-examples'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
 import { Cue, ProfileTop, Tags, Text, Visual, Records } from './ReadingPanels'
-import { assessment, answerFor, plain } from './reading-basis'
+import { assessment, answerFor, plain, work } from './reading-basis'
 
 type Props = {
   x:Data; name:string; report:Insight; cross?:CrossInsight
@@ -240,7 +240,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
                 example?<Visual r={r} id={example} index={i} unit={openUnit}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
             </div>}
             <div className="rd-analysis">
-              {proof&&(!person||i===2||i===4)?<Records rows={proof.records.slice(i===last?3:0,i===last?9:wide?10:5)}/>:
+              {proof&&example&&(!person||i===2||i===4)?<Records rows={proof.records.slice(i===last?work(example).length:0,i===last?9:wide?10:5)}/>:
                 !proof&&d.proof.slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
               <p className="rd-next">{d.next}</p>
               <div className="rd-links">
