@@ -11,6 +11,37 @@ export async function checkEngine({page,app,desk,out}) {
   const editName=name=>main.getByRole('row').filter({hasText:name}).getByRole('button',{name:'编辑',exact:true}).click()
   const groupName=page.getByRole('textbox',{name:'分组名称'})
   const search=main.getByRole('searchbox',{name:'搜索标签'})
+  const selected = page.locator('.vw-welcome-action[data-creation="single"]')
+  const activeEntry = async name => {
+    await button(name).and(selected).waitFor({timeout:2500})
+    assert.equal(await selected.count(),1)
+    return selected.evaluate(async el=>{
+      await Promise.allSettled(el.getAnimations().map(animation=>animation.finished))
+      return getComputedStyle(el).backgroundColor
+    })
+  }
+  for(const dark of [false,true]){
+    await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
+    await button('组织画像').hover()
+    const green=await activeEntry('组织画像')
+    await button('员工画像').hover()
+    assert.equal(await activeEntry('员工画像'),green)
+    const dashboard=page.locator('.vw-welcome-dashboard')
+    const employee=await dashboard.innerText()
+    await button('AI 分析引擎').hover()
+    assert.equal(await activeEntry('AI 分析引擎'),green)
+    assert.equal(await dashboard.innerText(),employee)
+    await button('组织画像').focus()
+    await activeEntry('组织画像')
+    await page.keyboard.press('Tab')
+    await activeEntry('员工画像')
+    await page.keyboard.press('Tab')
+    assert.equal(await activeEntry('AI 分析引擎'),green)
+    await page.keyboard.press('Shift+Tab')
+    await activeEntry('员工画像')
+    console.log('PASS welcome hover and keyboard',dark?'dark':'light',green)
+  }
+  await page.evaluate(()=>document.body.removeAttribute('data-ds-dark-theme'))
   const shot=async (name,save=true)=>{
     const nav=page.getByRole('navigation',{name:'分析模块'})
     assert.deepEqual(await nav.locator('button').allTextContents(),['数据源管理','标签管理','任务中心'])

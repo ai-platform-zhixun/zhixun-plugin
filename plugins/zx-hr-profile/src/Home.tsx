@@ -23,21 +23,28 @@ const I = ({ k, size = 24 }: { k: keyof typeof paths; size?: number }) => (
     <path d={paths[k]} />
   </svg>
 )
+const entries = {
+  组织: { label: '组织画像', icon: 'group', detail: '看组织结构、人员配置、能力与投入' },
+  员工: { label: '员工画像', icon: 'user', detail: '从花名册查看员工履历、能力与成果' },
+  引擎: { label: 'AI 分析引擎', icon: 'ai', detail: '' },
+} as const
+
 function Entry({
-  emp,
+  kind,
   active,
   preview,
   start,
 }: {
-  emp: boolean
+  kind: keyof typeof entries
   active: boolean
   preview: () => void
   start: () => void
 }) {
+  const { label, icon, detail } = entries[kind]
   return (
     <button
       type="button"
-      aria-label={emp ? '员工画像' : '组织画像'}
+      aria-label={label}
       onPointerEnter={preview}
       onFocus={preview}
       onClick={start}
@@ -45,11 +52,11 @@ function Entry({
       data-creation={active ? 'single' : 'group'}
     >
       <span className="vw-welcome-action-icon">
-        <I k={emp ? 'user' : 'group'} />
+        <I k={icon} />
       </span>
       <span>
-        <strong>{emp ? '员工画像' : '组织画像'}</strong>
-        <small>{emp ? '从花名册查看员工履历、能力与成果' : '看组织结构、人员配置、能力与投入'}</small>
+        <strong>{label}</strong>
+        {detail && <small>{detail}</small>}
       </span>
       <I k="arrow" />
     </button>
@@ -259,6 +266,8 @@ function Preview({ emp }: { emp: boolean }) {
 }
 export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dark: boolean; engine?: () => void }) {
   const [kind, preview] = useState<Kind>('组织')
+  const [engineSelected, selectEngine] = useState(false)
+  const active = engine && engineSelected ? '引擎' : kind
   return (
     <div className="vw-gallery-shell" data-preview-theme={dark ? 'dark' : 'light'}>
       <main className="vw-gallery-main" data-welcome="">
@@ -271,18 +280,17 @@ export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dar
                 {(['组织', '员工'] as const).map((k) => (
                   <Entry
                     key={k}
-                    emp={k === '员工'}
-                    active={kind === k}
-                    preview={() => preview(k)}
+                    kind={k}
+                    active={active === k}
+                    preview={() => {
+                      selectEngine(false)
+                      preview(k)
+                    }}
                     start={() => start(k)}
                   />
                 ))}
                 {engine && (
-                  <button type="button" className="vw-welcome-action" onClick={engine} aria-label="AI 分析引擎">
-                    <span className="vw-welcome-action-icon"><I k="ai" /></span>
-                    <span><strong>AI 分析引擎</strong></span>
-                    <I k="arrow" />
-                  </button>
+                  <Entry kind="引擎" active={active === '引擎'} preview={() => selectEngine(true)} start={engine} />
                 )}
               </div>
             </div>
