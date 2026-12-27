@@ -203,7 +203,9 @@ export async function checkInsights({ page, desk, capture, app }) {
           assert.match(await canvas.innerText(), /折算饱和度.*集团内部门中位数/s)
           assert.match(await canvas.innerText(), /年内已轮岗 \d+ 人.*至次年末计划轮岗 \d+ 人/s)
         }
-        await ix.locator('.ix-prompts').getByRole('button', { name: '部门饱和度怎么变化？' }).click()
+        assert.equal(await ix.locator('.ix-chat').count(),0)
+        await click('展开洞察对话')
+        await ix.locator('.ix-chat .ix-prompts').getByRole('button', { name: '部门饱和度怎么变化？' }).click()
         await topicWait('工作投入')
         assert.match(await canvas.innerText(), /饱和度/)
         await click('回到本期洞察')
@@ -245,6 +247,8 @@ export async function checkInsights({ page, desk, capture, app }) {
     assert.match(await canvas.innerText(), /工作负荷与部门比较/)
     assert.doesNotMatch(await canvas.innerText(), /分角色反馈未登记|预设反馈/)
     await shot('员工画布-' + (i + 1))
+    assert.equal(await ix.locator('.ix-chat').count(),0)
+    await click('展开洞察对话')
     if (i === 0) {
       await ix.locator('.ix-prompts').getByRole('button', { name: '考核与 360 反馈怎样？' }).click()
       await waitForGeneration()

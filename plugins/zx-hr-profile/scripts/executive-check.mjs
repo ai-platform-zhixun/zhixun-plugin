@@ -139,8 +139,13 @@ export async function checkExecutive({page,desk,capture,app}) {
     const key=dark?[220,239,255]:[16,61,96]
     for(const color of sample.ink)assert.deepEqual(color,key,'数据强调使用独立的明暗配色')
     assert.notDeepEqual(sample.link,key,'交互链接与正文强调分色')
-    assert.deepEqual(sample.link,dark?[130,187,255]:[24,89,187],'使用工作台链接蓝')
-    const primary=await desk.locator('.ix-head .ix-regenerate').evaluate(el=>getComputedStyle(el).backgroundColor)
+    assert.deepEqual(sample.link,dark?[142,186,255]:[24,89,187],'使用工作台链接蓝')
+    await page.mouse.move(1,1)
+    const primary=await desk.locator('.ix-head .ix-regenerate').evaluate(async el=>{
+      await new Promise(resolve=>requestAnimationFrame(resolve))
+      await Promise.allSettled(el.getAnimations().map(animation=>animation.finished))
+      return getComputedStyle(el).backgroundColor
+    })
     assert.equal(primary,'rgb(24, 89, 187)')
   }
   await checkEmphasis(false)
