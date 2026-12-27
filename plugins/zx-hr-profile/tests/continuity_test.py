@@ -26,7 +26,20 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
         HAVING max(考核年度)-min(考核年度)+1<>count(DISTINCT 考核年度) OR count(绩效分数)<>count(*)
     )""").fetchone()[0]
     assert not gaps, gaps
+    assert db.execute("""SELECT count(*),count(DISTINCT person_id) FROM (
+        SELECT person_id,scheme,review_year FROM portrait_reviews
+        EXCEPT SELECT person_id,scheme,review_year FROM scenario_ratings
+    )""").fetchone()==(460,399)
+    assert db.execute("""SELECT count(*) FROM portrait_reviews p JOIN scenario_ratings r
+        USING(person_id,scheme,review_year) WHERE (r.score IS NOT NULL AND p.score<>r.score)
+        OR (r.grade IS NOT NULL AND p.grade<>r.grade)""").fetchone()[0]==0
     assert not db.execute("SELECT count(*) FROM journeys WHERE destination IS NULL OR trim(destination)=''").fetchone()[0]
     assert sum(r['人次'] for r in root['facts']['destinations'] if r['月份']=='2026-11')==287
     assert db.execute("SELECT count(*) FROM annual_reviews JOIN members ON emp=工号 WHERE insight_actor='张晨'").fetchone()[0]==0
+    assert db.execute("""SELECT count(*),sum(e-b+1),sum(IF(purpose='联调及上线保障',e-b+1,0))
+        FROM journeys JOIN members USING(emp)
+        WHERE b BETWEEN '2026-11-01' AND '2026-11-30' AND unit='集团本部'
+          AND dept='信息科技二部'""").fetchone()==(8,22,18)
+    assert db.execute("""SELECT count(*),count(*) FILTER(WHERE company_years>=3) FROM portrait_staff
+        WHERE unit='集团本部' AND post_years<3""").fetchone()==(66,35)
     print("PASS annual records and destinations")

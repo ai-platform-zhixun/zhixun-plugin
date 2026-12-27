@@ -40,13 +40,18 @@ async function checkReview(screen,home,id) {
 async function checkPanels({screen,topics,id,name,title,index,baseline}){
   const depth=screen.locator('.ly-switch').first()
   const counts=id.startsWith('staff-')
-    ? (id==='staff-zhang'?[15,17,20,19,18]:[15,17,21,19,19])
+    ? (id==='staff-zhang'?[15,17,21,19,18]:[15,17,21,19,19])
     : [20,31,20,28]
   const paths=screen.locator('.tp-original')
   const panels=paths.locator('.wk-grid > *')
   let reference=baseline?.[name]?.[title]?.全面?.groups
   // The only renamed panel is the personal contribution table. Preserve its exact position.
   reference=reference?.map(([group,titles])=>[group,titles.map(t=>t==='本人分工与成果'?'个人分工与成果':t)])
+  // Follow-up coaching is now visible for Zhang as well. Keep every previous panel in order.
+  if(reference&&id==='staff-zhang'&&title==='能力素质'){
+    const qualifications=reference.find(([group])=>group==='资格记录')[1]
+    if(!qualifications.includes('本轮 360 反馈'))qualifications.splice(2,0,'本轮 360 反馈')
+  }
   if(baseline)assert.ok(reference,name+title+' 旧版图组清单缺失')
   for(const mode of ['精简','全面']){
     const key=name+' / '+title+' / '+mode
