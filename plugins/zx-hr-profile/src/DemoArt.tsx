@@ -1,5 +1,8 @@
-import type {Topic} from './demo-catalog'
+import type {Topic,Meaning} from './demo-catalog'
 
+export function MeaningBadge({kind}:{kind:Meaning|null}){
+  return kind?<span className="da-meaning" data-tone={kind}>{kind}</span>:null
+}
 const icons={
   team:'M15 20v-1a6 5 0 0 0-12 0v1M12.5 7.5a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0ZM16 4.5a3.5 3.5 0 0 1 0 6.6M17 14a5 5 0 0 1 4 5v1',
   chart:'M3 20h18M5 16v-4m6 4v-6m6 6V9M4 8l5-4 4 2 6-4m-4 0h4v4',

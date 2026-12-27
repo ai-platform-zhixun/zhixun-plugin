@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {Brand,Mark,Method,TopicArt} from './DemoArt'
+import {Brand,Mark,MeaningBadge,Method,TopicArt} from './DemoArt'
 import {Dialog} from './TagViews'
 import {DemoWizard,type Draft} from './DemoWizard'
-import {isOrg,topics,scenario,type Topic,type Story} from './demo-catalog'
-import {actions,blockers,catalogPlans,chain,completedFor,displayRule,flow,focusPlan,fork,initialPlans,newPlan,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,type Job,type Plan} from './demo-rules'
+import {isOrg,topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
+import {actions,blockers,catalogPlans,chain,completedFor,displayRule,flow,focusPlan,fork,initialPlans,newPlan,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
 
 type Nav='数据源管理'|'标签管理'|'任务中心'|'洞察结果'
 const pages:Nav[]=['数据源管理','标签管理','任务中心','洞察结果']
@@ -17,7 +17,7 @@ type Pick={id:string;index:number}
 function rowsOf(plans:Plan[]){
   return plans.map(plan=>({plan,stage:flow(plan)[plan.focus],index:plan.focus}))
 }
-const meanings:Record<string,string>={
+const fieldMeanings:Record<string,string>={
   员工编号:'关联同一员工的履历与在册信息，统计时按人去重',最高学历:'按已毕业的最高学历判断是否符合学历范围',毕业日期:'筛选统计基准日及以前已毕业的记录',
   行政归属:'按在册人员的行政组织分组，兼岗人员只计一次',在册状态:'确定统计基准日的在册范围',
   考核年度:'核对考核年份是否连续、完整',考核等级:'逐年核对是否达到优秀等级',
@@ -54,7 +54,7 @@ function SourceBrowser({plans,start}:{plans:Plan[];start:(p:Plan,i:number)=>void
           onClick={()=>pick(rows.indexOf(r))}><Mark name="tag" size={15}/>{r.stage.name}</button>)}</div>
         <div className="dm-head"><h4>引用字段</h4><span>{fields.length} 项</span></div>
         <div className="dm-table"><table aria-label="字段用途"><thead><tr><th>字段名称</th><th>业务用途</th></tr></thead>
-          <tbody>{fields.map(f=><tr key={f}><td><b>{f}</b></td><td>{meanings[f]}</td></tr>)}</tbody></table></div>
+          <tbody>{fields.map(f=><tr key={f}><td><b>{f}</b></td><td>{fieldMeanings[f]}</td></tr>)}</tbody></table></div>
         <div className="dm-head"><h4>生成规则</h4><span>{target}标签</span><Method kind={method}/></div>
         <div className="dm-note">{displayRule(origin.plan,origin.index)}</div>
       </div>
@@ -92,7 +92,7 @@ function StoryResult({job,row,trace}:{job:Job;row:Story;trace?:()=>void}){
     </div>
     <h3>结论依据</h3>
     {chain(p,row).map((s,i)=><div className="dm-proof" key={i}>
-      <div><b><i>{i+1}</i>{s.name}</b><strong>{s.value}</strong></div>
+      <div><b><i>{i+1}</i>{s.name}</b><strong>{s.value}<MeaningBadge kind={signalFor(p,row,i)}/></strong></div>
       <p>{s.evidence}</p>
       <details><summary>{s.source} · 查看字段和口径</summary>
         <p>{s.fields.join('　／　')}</p><p>{displayRule(p,i)}</p>
@@ -123,7 +123,7 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
     {phase>=2&&<><h3>标签结果</h3>
       <div className="dm-table"><table><thead><tr><th>对象</th>{p.names.map((n,i)=><th key={i}>{n}</th>)}</tr></thead>
         <tbody>{rows.map(row=><tr key={row.subject}><td>{row.subject}</td>
-          {p.names.map((_,i)=><td key={i}>{row.values[i]??'不适用'}</td>)}</tr>)}</tbody></table></div>
+          {p.names.map((_,i)=><td key={i}>{row.values[i]??'不适用'}<MeaningBadge kind={signalFor(p,row,i)}/></td>)}</tr>)}</tbody></table></div>
       <details className="dm-more"><summary>用于生成洞察的提示词</summary><p>{p.prompt||promptFor(p)}</p></details>
     </>}
     {phase===3&&<><h3>洞察结果</h3>
@@ -143,6 +143,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   const [confirm,ask]=useState<'退出演示'|'重置演示'|'工作台首页'>()
   const [guide,explain]=useState(false)
   const [pick,select]=useState<Pick>()
+  const [tone,selectTone]=useState<Meaning|''>('')
   const [method,selectMethod]=useState('')
   const [status,selectStatus]=useState('')
   const [offset,turn]=useState(0)
@@ -158,17 +159,18 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   const main=useRef<HTMLElement>(null)
   const serial=useRef(0)
   const all=rowsOf(plans)
-  const matches=all.filter(({plan:p,stage:s,index})=>(!theme||theme===p.topic)&&
+  const candidates=all.filter(({plan:p,stage:s,index})=>(!theme||theme===p.topic)&&
     (!method||s.method===method)&&(!status||p.enabled[index]===(status==='启用'))&&
     [s.name,s.source,s.method,...s.fields].join(' ').includes(term.trim()))
+  const matches=candidates.filter(({plan,index})=>!tone||plan.signals[index].kind===tone)
   const filtered=matches.filter(({stage:s})=>!target||s.target===target)
   const last=Math.max(0,Math.ceil(filtered.length/size)-1),currentPage=Math.min(offset,last)
   const item=pick&&all.find(r=>r.plan.id===pick.id&&r.index===pick.index)
   function clearFilters(){
-    search('');scope('');filter('');selectMethod('');selectStatus('');turn(0)
+    search('');scope('');filter('');selectMethod('');selectStatus('');selectTone('');turn(0)
   }
   const table=useRef<HTMLDivElement>(null)
-  useEffect(()=>{table.current?.scrollTo({top:0})},[offset,target,theme,method,status,term,size])
+  useEffect(()=>{table.current?.scrollTo({top:0})},[offset,target,theme,method,status,term,size,tone])
   const selectedJob=jobs.find(job=>job.id===jobId)??jobs[0]
   const complete=jobs.filter(job=>job.phase===3)
   const evidence=complete.flatMap(job=>scopeRows(job.plan).map(row=>({row,job})))
@@ -238,7 +240,14 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
           save={d=>{store([d,...drafts.filter(v=>!sameTag(v.plan,d.plan))]);navigate('标签管理')}}/>:
         <div className="dm-page" key={page}>
           {page==='标签管理'&&<>
-            <div className="dm-head"><h2>标签管理</h2>
+            <div className="dm-head da-library-head"><h2>标签管理</h2>
+              <div className="da-legend" role="group" aria-label="按业务含义筛选">
+                {meanings.map(kind=><button key={kind} aria-label={kind} aria-pressed={tone===kind} data-tone={kind}
+                  onClick={()=>{selectTone(tone===kind?'':kind);turn(0)}}>
+                  <MeaningBadge kind={kind}/><span>{candidates.filter(({plan,index,stage})=>
+                    (!target||stage.target===target)&&plan.signals[index].kind===kind).length}</span>
+                </button>)}
+              </div>
               <button className="tg-primary" aria-label="新建标签" onClick={create}><Mark name="plus" size={19}/>新建标签</button></div>
             <div className="dm-cats">{topics.map(k=>{
               const list=all.filter(r=>r.plan.topic===k)
@@ -267,13 +276,14 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
               </div>
               <div className="da-scroll" ref={table}>
                 <table className="da-directory" aria-label="标签清单">
-                  <thead><tr>{['标签名称','业务主题','适用对象','生成方式','刷新方式','状态','操作'].map(v=><th key={v}>{v}</th>)}</tr></thead>
+                  <thead><tr>{['标签名称','业务主题','适用对象','生成方式','刷新方式','业务含义','状态','操作'].map(v=><th key={v}>{v}</th>)}</tr></thead>
                   <tbody>{filtered.slice(currentPage*size,(currentPage+1)*size).map(({plan:p,stage:s,index:i})=>
                     <tr key={p.id+'-'+i} className="dm-line" onClick={()=>locate(p,i)}>
                       <td><button className="da-name" title={s.name} onClick={e=>{e.stopPropagation();locate(p,i)}}>{s.name}</button></td>
                       <td>{recipeOf(p).topic}</td>
                       <td><span className={'da-object '+(s.target==='组织'?'org':'person')}><Mark name={s.target==='组织'?'org':'person'} size={15}/>{s.target}</span></td>
                       <td><Method kind={s.method}/></td><td title={refreshText(p)}>{p.frequency}</td>
+                      <td title={signalRule(p)}><MeaningBadge kind={p.signals[i].kind}/></td>
                       <td><button className="da-switch" role="switch" aria-checked={p.enabled[i]} aria-label={s.name+'启用状态'}
                         title={p.enabled[i]?'点击停用':'点击启用'} onClick={e=>{e.stopPropagation();setPlans(plans.map(v=>v===p?{...v,enabled:v.enabled.map((b,k)=>k===i?!b:b)}:v))}}><i/>{p.enabled[i]?'启用':'停用'}</button></td>
                       <td onClick={e=>e.stopPropagation()}><div className="da-actions">
@@ -302,6 +312,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
                 return <Drawer close={()=>select(undefined)}><div className="dm-detail" key={p.id+i}>
                   <div className="dm-head"><h3>{s.name}</h3><span>v{p.version}</span><button className="dm-link" onClick={()=>start(p,i,false)}>编辑</button></div>
                   <div className="da-subline"><span>{recipe.topic}</span><span>{s.target}标签</span><Method kind={s.method}/><span>{refreshText(p)}</span></div>
+                  <div className="da-tone-detail"><MeaningBadge kind={p.signals[i].kind}/>{signalRule(p)}</div>
                   <h4>判断口径</h4><p>{displayRule(p,i)}</p>
                   <h4>来源与字段</h4><div className="da-subline"><Mark name="source"/>{s.source}</div><div className="da-fields">{s.fields.map(v=><span key={v}>{v}</span>)}</div>
                   <h4>标签关系</h4>
@@ -309,7 +320,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
                   <TagFlow plan={p} active={i} choose={j=>locate(p.id===p.topic||i===j?p:plans.find(v=>v.id===p.topic)!,j)}/>
                   <div className="dm-head"><h4>用于「{recipe.title}」</h4>
                     {latest&&prompt&&<button className="dm-link" onClick={()=>view(latest,prompt)}>查看洞察</button>}</div>
-                  {prompt&&latest?<div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}</b><p>{prompt.evidence[i]}</p><span>任务 #{latest.id}</span></div>:
+                  {prompt&&latest?<div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}<MeaningBadge kind={signalFor(latest.plan,prompt,i)}/></b><p>{prompt.evidence[i]}</p><span>任务 #{latest.id}</span></div>:
                     <div className="dm-note">当前版本尚未生成洞察</div>}
                   {pending&&<button className="dm-link" onClick={()=>{choose(pending.id);navigate('任务中心')}}>继续任务 #{pending.id} · {phaseLabels[pending.phase]}</button>}
                   {issue&&<p className="dm-alert">{issue}</p>}

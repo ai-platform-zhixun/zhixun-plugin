@@ -1,7 +1,9 @@
-import { scenario, topics, type Topic, type Degree, type Story } from './demo-catalog.ts'
+import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type Story } from './demo-catalog.ts'
 
 export const refreshModes=['定时','手动'] as const
+export type Signal = {kind:Meaning;op:'≥'|'≤';limit:string}
 export type Plan = {
+  signals:Signal[]
   id:string; topic:Topic; focus:number; names:string[]; enabled:boolean[]; version:number
   degree:Degree; scope:string; prompt:string; purpose:'情况与建议'|'只看事实'; frequency:typeof refreshModes[number]
   inputs:string[]
@@ -10,7 +12,7 @@ export type Plan = {
 export type Job = {id:number; plan:Plan; phase:number}
 export function newPlan(topic:Topic,focus=0):Plan {
   const recipe=scenario(topic)
-  return {topic,id:topic,names:recipe.stages.map(s=>s.name),focus,version:1,
+  return {topic,id:topic,signals:recipe.stages.map(s=>({kind:s.meaning??'事实',op:'≥',limit:''})),names:recipe.stages.map(s=>s.name),focus,version:1,
     enabled:recipe.stages.map(()=>true),degree:'硕士及以上',scope:'全部对象',inputs:recipe.stages[focus].fields,
     cycle:'每月',day:1,time:'09:00',purpose:'情况与建议',prompt:'',frequency:topic==='performance'||topic==='handover'?'手动':'定时'}
 }
@@ -41,6 +43,36 @@ export function displayRule(p:Plan,idx:number){
   const keys=Array.from(renamed.keys()).sort((a,b)=>b.length-a.length)
   return rule.replace(new RegExp(keys.join('|'),'g'),name=>renamed.get(name)??name)
 }
+export function withSignal(p:Plan,patch:Partial<Signal>):Plan{
+  return {...p,signals:p.signals.map((s,i)=>i===p.focus?{...s,...patch}:s)}
+}
+export function signalError(p:Plan){
+  const {unit}=recipeOf(p).stages[p.focus]
+  const {kind,limit}=p.signals[p.focus]
+  if(!unit||kind==='事实')return ''
+  const n=Number(limit)
+  if(!limit.trim()||!Number.isFinite(n)||n<0)return '请填写非负的触发阈值。'
+  if(unit==='%'&&n>100)return '比例阈值应在 0% 至 100% 之间。'
+  if(unit!=='%'&&!Number.isSafeInteger(n))return '数量阈值应为整数。'
+  return ''
+}
+export function signalRule(p:Plan){
+  const {unit,trigger}=recipeOf(p).stages[p.focus]
+  const {kind,op,limit}=p.signals[p.focus]
+  if(kind==='事实')return '仅记录事实'
+  return unit?'结果 '+op+' '+limit+unit:'员工结果为「'+(trigger??'命中')+'」'
+}
+export function signalFor(p:Plan,row:Story,i:number):Meaning|null{
+  const {kind,op,limit}=p.signals[i]
+  const value=row.values[i]
+  if(!value||kind==='事实')return null
+  const {target,unit,trigger}=recipeOf(p).stages[i]
+  if(target==='员工')return !isOrg(row.subject)&&value===(trigger??'命中')?kind:null
+  if(!unit||!isOrg(row.subject)||!value.endsWith(unit)||signalError(focusPlan(p,i)))return null
+  const raw=value.slice(0,-unit.length).trim()
+  if(!raw||!Number.isFinite(Number(raw)))return null
+  return (op==='≥'?Number(raw)>=Number(limit):Number(raw)<=Number(limit))?kind:null
+}
 export function chain(p:Plan,row:Story){
   return flow(p).slice(0,row.values.length).map((stage,i)=>({...stage,value:row.values[i],evidence:row.evidence[i]}))
 }
@@ -55,13 +87,19 @@ export function refreshText(p:Plan){
   const at=p.cycle==='每周'?'每'+weekDays[p.day-1]:p.cycle==='每月'?'每月 '+p.day+' 日':'每日'
   return '定时 · '+at+' '+p.time
 }
+function sameInputs(a:Plan,b:Plan){
+  return a.degree===b.degree&&a.names.every((name,i)=>name===b.names[i])
+}
 function sameChain(a:Plan,b:Plan){
-  return a.degree===b.degree&&a.names.every((n,i)=>n===b.names[i])
+  return sameInputs(a,b)&&a.signals.every((x,i)=>{
+    const y=b.signals[i]
+    return x.kind===y.kind&&(x.kind==='事实'||(x.op===y.op&&x.limit===y.limit))
+  })
 }
 export function resolvePlan(p:Plan,plans:Plan[]):Plan{
   const inputs=p.names.map((_,i)=>i===p.focus?p:plans.find(v=>v.id===p.topic&&v.focus===i)??p)
-  const next={...p,names:inputs.map((v,i)=>v.names[i]),enabled:inputs.map((v,i)=>v.enabled[i]),degree:inputs[0].degree}
-  return sameChain(p,next)?next:{...next,prompt:''}
+  const next={...p,signals:inputs.map((v,i)=>v.signals[i]),names:inputs.map((v,i)=>v.names[i]),enabled:inputs.map((v,i)=>v.enabled[i]),degree:inputs[0].degree}
+  return sameInputs(p,next)?next:{...next,prompt:''}
 }
 export function completedFor(p:Plan,jobs:Job[]){
   return jobs.find(j=>j.phase===3&&j.plan.id===p.id&&sameChain(j.plan,p)&&

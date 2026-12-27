@@ -1,8 +1,8 @@
 import {useRef,useState} from 'react'
-import {Mark} from './DemoArt'
+import {Mark,MeaningBadge} from './DemoArt'
 import {Dialog} from './TagViews'
-import {degreeOptions, isOrg, scenario, topics, type Degree, type Topic, type Story} from './demo-catalog'
-import {displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,sameTag,scopeRows,weekDays,type Plan} from './demo-rules'
+import {degreeOptions, isOrg, meanings, scenario, topics, type Degree, type Topic, type Story} from './demo-catalog'
+import {displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,sameTag,scopeRows,signalError,signalFor,signalRule,withSignal,weekDays,type Plan} from './demo-rules'
 
 export type Draft={plan:Plan; fresh:boolean}
 type Props={draft:Draft; plans:Plan[]; cancel:()=>void; save:(d:Draft)=>void; publish:(p:Plan)=>void}
@@ -21,6 +21,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
   const [error,fail]=useState('')
   const wizard=useRef<HTMLDivElement>(null)
   const recipe=recipeOf(p),stage=flow(p)[p.focus],name=p.names[p.focus]
+  const signal=p.signals[p.focus]
   const samples=scopeRows(p)
   const [selected,select]=useState(samples.map(r=>r.subject))
   const subset=samples.filter(row=>selected.includes(row.subject))
@@ -51,7 +52,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
     if(!name.trim())return '请填写标签名称。'
     if(plans.some(other=>!sameTag(p,other)&&other.names[other.focus]===name.trim())||
       p.names.some((v,i)=>i!==p.focus&&v===name.trim()))return '该名称已使用，请换一个标签名称。'
-    return ''
+    return signalError(p)
   }
   const normalized=()=>({...p,names:p.names.map(n=>n.trim()),prompt:p.prompt.trim()||promptFor(p)})
   function next(){
@@ -82,6 +83,25 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
           <label>标签名称<input value={name} maxLength={36} onChange={e=>rename(e.target.value)}/></label>
           <label>运行范围<select value={p.scope} onChange={e=>change({scope:e.target.value})}>
             <option>全部对象</option>{recipe.stories.filter(r=>stage.target==='员工'||isOrg(r.subject)).map(r=><option key={r.subject}>{r.subject}</option>)}</select></label>
+        </div>
+        <div className="da-signal-config">
+          <div className="da-palette" role="radiogroup" aria-label="业务含义">
+            <span>业务含义</span>
+            {meanings.map(kind=><label key={kind} data-tone={kind}>
+              <input type="radio" name="tag-meaning" checked={signal.kind===kind}
+                onChange={()=>change(withSignal(p,{kind}))}/><MeaningBadge kind={kind}/>
+            </label>)}
+          </div>
+          {signal.kind!=='事实'&&stage.unit?<div className="da-threshold">
+            <span>触发条件</span>
+            <select aria-label="比较方式" value={signal.op} onChange={e=>change(withSignal(p,{op:e.target.value==='≥'?'≥':'≤'}))}>
+              <option value="≥">大于等于</option><option value="≤">小于等于</option>
+            </select>
+            <input aria-label="触发阈值" type="number" min="0" max={stage.unit==='%'?100:undefined}
+              step={stage.unit==='%'?'any':1} value={signal.limit}
+              onChange={e=>change(withSignal(p,{limit:e.target.value}))}/>
+            <span>{stage.unit}</span>
+          </div>:<span>{signalRule(p)}</span>}
         </div>
         <div className="dm-note da-template"><b><Mark name="tag"/>{stage.target}标签　·　{stage.method}</b><p>{recipe.question}</p>
           <p>关联洞察　{recipe.title}　／　{recipe.period}</p></div>
@@ -118,7 +138,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         {!tested?<div className="da-pending"><Mark name="grid" size={32}/>{subset.length?'运行验证后，在这里核对标签取值和判定依据。':'请至少选择一个验证对象。'}</div>:<div className="dm-table">
           <table><thead><tr><th>验证对象</th><th>标签取值</th><th>判定依据</th><th>人工复核</th></tr></thead><tbody>
           {subset.map(row=><tr className="dm-review" key={row.subject}>
-            <td><button className="dm-link" aria-label={'查看'+row.subject+'验证依据'} onClick={()=>inspect(row)}>{row.subject}<Mark name="right" size={13}/></button></td><td><strong>{row.values[p.focus]}</strong></td><td>{row.evidence[p.focus]}</td>
+            <td><button className="dm-link" aria-label={'查看'+row.subject+'验证依据'} onClick={()=>inspect(row)}>{row.subject}<Mark name="right" size={13}/></button></td><td><strong>{row.values[p.focus]}</strong><MeaningBadge kind={signalFor(p,row,p.focus)}/></td><td>{row.evidence[p.focus]}</td>
             <td><button className="tg-secondary" aria-pressed={reviewed.includes(row.subject)} onClick={()=>{
               approve(reviewed.includes(row.subject)?reviewed.filter(v=>v!==row.subject):[...reviewed,row.subject]);fail('')
             }}>{reviewed.includes(row.subject)?'已通过':'复核通过'}</button></td>
@@ -126,7 +146,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       </>}
       {step===3&&<>
         <h3>确认任务配置</h3>
-        <div className="dm-note"><b>{name}　v{p.version}</b><p>{recipe.period}　·　{p.scope}　·　已复核 {reviewed.length} 项</p>
+        <div className="dm-note"><b>{name}　v{p.version}</b><div className="da-tone-detail"><MeaningBadge kind={signal.kind}/>{signalRule(p)}</div><p>{recipe.period}　·　{p.scope}　·　已复核 {reviewed.length} 项</p>
           </div>
         <div className="dm-refresh" role="group" aria-label="刷新方式">
           <span>刷新方式</span>
@@ -151,10 +171,11 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       <button className="tg-primary" onClick={next}>{['保存并继续','选择验证对象','继续配置发布','发布并创建任务'][step]}</button></div>
     {sample&&<Dialog title={sample.subject+' · 验证依据'} close={()=>inspect(undefined)}>
       <div className="dm-verification">
-        <div className="dm-conclusion"><b>{name}　{sample.values[p.focus]}</b><p>{sample.evidence[p.focus]}</p></div>
+        <div className="dm-conclusion"><b>{name}　{sample.values[p.focus]}<MeaningBadge kind={signalFor(p,sample,p.focus)}/></b><p>{sample.evidence[p.focus]}</p></div>
         <h4>判断口径</h4><p>{displayRule(p,p.focus)}</p>
+        {signal.kind!=='事实'&&<p>{signalRule(p)}时标为{signal.kind}</p>}
         <h4>数据来源</h4><p>{stage.source}　·　{stage.fields.join('、')}</p>
-        {stage.refs.length>0&&<><h4>引用标签</h4>{stage.refs.map(i=><p key={i}>{p.names[i]}　{sample.values[i]}　{sample.evidence[i]}</p>)}</>}
+        {stage.refs.length>0&&<><h4>引用标签</h4>{stage.refs.map(i=><p key={i}>{p.names[i]}　{sample.values[i]}<MeaningBadge kind={signalFor(p,sample,i)}/>　{sample.evidence[i]}</p>)}</>}
         <h4>洞察预览</h4><p>{sample.finding}</p>
         {p.purpose==='情况与建议'&&<p>{sample.advice}</p>}
       </div>

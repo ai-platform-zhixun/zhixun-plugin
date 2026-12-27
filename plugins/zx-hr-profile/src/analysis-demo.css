@@ -90,7 +90,7 @@
 .zx-hr .dm table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.5;color:var(--body);text-align:left}
 .zx-hr .dm :is(th,td){padding:10px 13px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--grid);white-space:nowrap}
 .zx-hr .dm th{padding-block:9px;background:var(--raised);font-weight:600;color:var(--secondary);position:sticky;top:0;z-index:1}
-.zx-hr .dm .da-directory :is(th,td):first-child{padding-left:23px;width:21%}
+.zx-hr .dm .da-directory :is(th,td):first-child{padding-left:23px;width:18%}
 .zx-hr .dm .da-directory :is(th,td):last-child{width:1%;padding-right:26px}
 .zx-hr .dm .da-directory tr.dm-line{cursor:pointer}
 .zx-hr .dm .da-directory tr:hover{background:var(--raised)}
@@ -400,3 +400,54 @@
 .zx-hr .dm dialog:not(.da-sheet){background:var(--surface);color:var(--ink);border:1px solid var(--grid);border-radius:8px;width:min(530px,94%);max-height:90%;overflow:auto;padding:20px}
 .zx-hr .dm dialog:not(.da-sheet) .ae-tools{margin-bottom:13px}
 .zx-hr .dm dialog:not(.da-sheet) h2{font-size:16px}
+
+/* The tag's meaning is independent of the enabled switch and the review state. */
+.zx-hr .dm [data-tone="事实"]{--dot:#788599;--tone:#506076;--wash:#eff2f6}
+.zx-hr .dm [data-tone="达标"]{--dot:#109963;--tone:#087548;--wash:#e7f7ef}
+.zx-hr .dm [data-tone="关注"]{--dot:#e2aa04;--tone:#865900;--wash:#fff5d6}
+.zx-hr .dm [data-tone="预警"]{--dot:#dc4351;--tone:#b42738;--wash:#ffedef}
+.zx-hr[data-dark=true] .dm [data-tone="事实"]{--dot:#92a2b8;--tone:#c0cbde;--wash:#2c3646}
+.zx-hr[data-dark=true] .dm [data-tone="达标"]{--dot:#42cc97;--tone:#7be6b2;--wash:#143e34}
+.zx-hr[data-dark=true] .dm [data-tone="关注"]{--dot:#f6c630;--tone:#ffda70;--wash:#493c17}
+.zx-hr[data-dark=true] .dm [data-tone="预警"]{--dot:#ff6b78;--tone:#ffacb4;--wash:#522834}
+.zx-hr .dm .da-meaning{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;white-space:nowrap;color:var(--tone);background:var(--wash);border-radius:4px;padding:2px 8px;font:500 12px/18px "Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+.zx-hr .dm .da-meaning:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--dot);flex:none}
+.zx-hr .dm .da-legend,.zx-hr .dm .da-tone-detail,.zx-hr .dm .da-palette,.zx-hr .dm .da-threshold,.zx-hr .dm .da-signal-config{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zx-hr .dm .da-legend{margin-left:9px;padding-left:16px;border-left:1px solid var(--control);gap:4px}
+.zx-hr .manager.dm .da-legend button{border:1px solid transparent;padding:3px 9px;gap:7px;color:var(--body);font-weight:500}
+.zx-hr .manager.dm .da-legend button[aria-pressed=true],.zx-hr .manager.dm .da-legend button:hover:not(:disabled){color:var(--tone);background:var(--wash);border-color:var(--dot)}
+.zx-hr .dm .da-legend .da-meaning,.zx-hr .dm .da-palette .da-meaning{background:none;padding:0;font-size:13px}
+.zx-hr .dm .da-legend button[aria-pressed=false] .da-meaning{color:var(--body)}
+.zx-hr .dm .da-tone-detail{color:var(--secondary);margin-top:6px}
+.zx-hr .dm .da-signal-config{color:var(--secondary);gap:16px;min-height:36px}
+.zx-hr .dm .da-palette{color:var(--ink)}
+.zx-hr .dm .da-palette>span{margin-right:8px}
+.zx-hr .dm .da-palette label{display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:6px 14px;border:1px solid var(--control);border-radius:5px;min-width:72px}
+.zx-hr .dm .da-palette label:has(:checked),.zx-hr .dm .da-palette label:hover{background:var(--wash);border-color:var(--dot)}
+.zx-hr .dm .da-palette label:focus-within{outline:2px solid var(--action);outline-offset:2px}
+.zx-hr .manager.dm .da-palette input[type=radio]{position:absolute;inset:0;margin:0;height:100%;width:100%;min-height:0;padding:0;opacity:0;cursor:pointer}
+.zx-hr .dm .da-threshold select{width:115px}
+.zx-hr .dm .da-threshold input[type=number]{width:99px}
+.zx-hr .dm .dm-table td .da-meaning,.zx-hr .dm .dm-proof .da-meaning,.zx-hr .dm .dm-note b .da-meaning,.zx-hr .dm .dm-verification p .da-meaning{margin-left:8px}
+@container hr (max-width:1210px){
+  .zx-hr .dm .da-directory :is(th,td){padding-inline:8px}
+  .zx-hr .dm .da-directory :is(th,td):last-child{padding-right:12px}
+}
+@container hr (max-width:960px){
+  .zx-hr .dm .da-directory :is(th,td):nth-child(2){display:none}
+}
+@container hr (max-width:790px){
+  .zx-hr .dm .da-directory :is(th,td):nth-child(4){display:none}
+}
+@container hr (max-width:680px){
+  .zx-hr .dm .da-legend{order:3;flex:1 0 100%;margin:0;padding:0;border:0;justify-content:space-between;gap:1px}
+  .zx-hr .manager.dm .da-legend button{padding:4px 6px;gap:5px}
+  .zx-hr .dm .da-palette>span{width:100%}
+  .zx-hr .dm .da-palette label{min-width:58px;padding-inline:7px}
+  .zx-hr .dm .da-directory :is(td,th):nth-child(3){display:none}
+}
+@container hr (max-width:420px){
+  .zx-hr .dm .da-threshold select{width:103px}
+  .zx-hr .dm .da-threshold input[type=number]{width:74px}
+  .zx-hr .dm .da-threshold{gap:5px}
+}

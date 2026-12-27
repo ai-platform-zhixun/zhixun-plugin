@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {scenario,topics} from '../src/demo-catalog.ts'
-import {blockers,chain,focusPlan,fork,initialPlans,scopeRows,catalogPlans,resolvePlan,refreshText,completedFor} from '../src/demo-rules.ts'
+import {blockers,chain,focusPlan,fork,initialPlans,scopeRows,catalogPlans,resolvePlan,refreshText,completedFor,signalFor,signalError,recipeOf,withSignal} from '../src/demo-rules.ts'
 
 test('Portrait demonstration keeps field requirements and upstream rules attached to each example',()=>{
   const plans=initialPlans()
@@ -50,6 +50,33 @@ test('A tag only links to completed results for its own scope and matching input
   assert.equal(completedFor(copy,[pending,...history]),undefined)
   assert.equal(completedFor({...org,degree:'仅博士'},history),undefined)
   assert.equal(completedFor(copy,[{...pending,phase:3},...history])?.id,2)
+})
+
+const match=(p,row,index)=>signalFor(p,recipeOf(p).stories[row],index)
+
+test('The tag meaning describes a matching result, never a person, missing data or a total',()=>{
+  const [, ,performance,,delivered,,,load]=catalogPlans()
+  assert.equal(match(performance,2,0),'达标')
+  assert.equal(match(performance,0,0),null)
+  assert.equal(match(performance,5,0),null)
+  assert.equal(match(delivered,3,2),null)
+  assert.equal(match(delivered,4,2),null)
+  assert.equal(match(load,2,1),'预警')
+  const next=withSignal(load,{kind:'关注'})
+  assert.equal(match(next,2,1),'关注')
+  assert.equal(match(load,2,1),'预警')
+  assert.equal(completedFor(next,[{id:1,phase:3,plan:load}]),undefined)
+})
+
+test('Numeric tags need an explicit, valid and inclusive boundary to show a signal',()=>{
+  const metric=catalogPlans().at(-1)
+  assert.equal(match(metric,0,metric.focus),null)
+  for(const limit of ['', '-1','101','nan'])assert.ok(signalError(withSignal(metric,{kind:'达标',limit})))
+  const goal=withSignal(metric,{kind:'达标',limit:'62.5',op:'≥'})
+  assert.equal(signalError(goal),'')
+  assert.equal(match(goal,0,2),null)
+  assert.equal(match(goal,1,2),'达标')
+  assert.equal(match(withSignal(goal,{op:'≤',limit:'38.1',kind:'关注'}),0,2),'关注')
 })
 
 test('A task keeps its version and scope when an operator makes another tag or disables a dependency',()=>{
