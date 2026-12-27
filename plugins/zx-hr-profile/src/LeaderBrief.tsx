@@ -149,7 +149,17 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
   const group=example==='group',dept=example==='dept'
+  const page=useRef<HTMLElement>(null)
   const person=r.dimensions.length===5
+  function jump(index:number){
+    const main=page.current?.closest<HTMLElement>('.hr-content')
+    if(!main)return
+    const target=page.current?.querySelectorAll<HTMLElement>('.rd-dim,.rd-findings,.rd-foot')[index]
+    const toolbar=main.querySelector<HTMLElement>('.hw-top')?.offsetHeight??0
+    const top=target?main.scrollTop+target.getBoundingClientRect().top-main.getBoundingClientRect().top-toolbar-5:0
+    main.scrollTo({top:Math.max(0,top)})
+    ;(target??page.current)?.focus({preventScroll:true})
+  }
   const last=r.dimensions.length-1
   const actions=cross?cross.groups.flatMap(g=>g.findings.slice(0,1).map(f=>({
     label:g.name,title:f.title,body:f.text,open:()=>navigate(f.dimensions[0])
@@ -198,15 +208,22 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const related=r.actions.map(([title,...lines],i)=><button key={title} onClick={()=>show({title,lines,people:dept&&i===3?['staff-yue']:undefined})}>
     <span>{title}</span><I k="right" s={13}/></button>)
   const discussExample=(index?:number)=>show({title:'智询对话',mode:'chat',index})
-  return <section className="ix-leader" data-example={example} aria-label="管理速览">
+  return <section ref={page} tabIndex={-1} className="ix-leader" data-example={example} aria-label="管理速览">
     <ProfileTop x={x} r={r} id={example} project={projectList} open={openTag} basic={()=>navigate(1)}/>
     <div className="rd-core">
-    <div className="rd-core-title"><h3>智询洞察</h3>
-      <button onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>{group?'查看各单位':dept?'查看相关人员':'查看专题'} <I k="right" s={13}/></button>
-    </div>
     <div className="rd-lead">
-      <div className="rd-title"><h3><I k="spark" s={18}/>综合评价</h3>
+      <div className="rd-title rd-controls"><h3><I k="spark" s={16}/>综合评价</h3>
+        {!folded&&<nav className="rd-jump" aria-label="页内直达">
+          <small>直达</small>
+          {[...r.dimensions.map(d=>d.name),'发现与关注','追问'].map((item,n)=>
+            <button key={item} onClick={()=>jump(n)} aria-label={'直达'+item}>{item}</button>)}
+        </nav>}
+        <button className="rd-topic" onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>{group?'查看各单位':dept?'查看相关人员':'查看专题'} <I k="right" s={13}/></button>
         <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'只看综合评价'} <I k="arrow" s={13}/></button>
+        {!folded&&<div className="rd-depth"><div role="group" aria-label="分析深度">
+          {[false,true].map(v=><button key={String(v)} aria-pressed={full===v}
+            onClick={()=>chooseDepth(v)}>{v?'完整版':'精简版'}</button>)}
+        </div></div>}
       </div>
       <ol>{r.lead.map((point,i)=><li key={i}><button onClick={()=>explain(point.index,i)}>
         <em>{String(i+1).padStart(2,'0')}</em><b>{point.title}</b><span><Text value={point.text}/></span>
@@ -214,25 +231,20 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       </button></li>)}</ol>
     </div>
     {!folded&&<>
-      <div className="rd-title rd-depth">
-        <h3>{person?'五维洞察':'四维洞察'}</h3>
-        <div role="group" aria-label="分析深度">{[false,true].map(v=><button key={String(v)} aria-pressed={full===v}
-          onClick={()=>chooseDepth(v)}>{v?'完整版':'精简版'}</button>)}</div>
-      </div>
-      <div className="rd-board" data-person={person}>
+      <div className="rd-board" data-person={person} role="group" aria-label={person?'五维洞察':'四维洞察'}>
       {r.dimensions.map((d,i)=>{
         const open=changed.includes(i)?!full:full
         const flip=()=>toggle(items=>items.includes(i)?items.filter(a=>a!==i):[...items,i])
         const chart=example?true:!!d.bars?.length||i===last&&!!view
         const proof=example?assessment(example,i):undefined
         const wide=i===last||!person&&i===2
-        return <section className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
+        return <section tabIndex={-1} className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
           <header>
             <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
+            <Tags tags={d.tags.slice(0,wide?6:4)} r={r} open={()=>explain(i)}/>
             <button className="rd-see" onClick={()=>explain(i)}>查看依据 <I k="right" s={12}/></button>
             <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
           </header>
-          <Tags tags={d.tags.slice(0,wide?6:4)} r={r} open={()=>explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
@@ -257,7 +269,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       </div>
     </>}
     </div>
-    {!folded&&<div className="rd-findings">
+    {!folded&&<div className="rd-findings" tabIndex={-1}>
         {example?<><section><h4>智询发现</h4>{related.slice(0,person?1:group?3:2)}</section>
           <section><h4>重点关注</h4>{related.slice(person?1:group?3:2)}
             {example==='staff-gao'&&<button onClick={plan}>演练当天的替班试排 <I k="right" s={13}/></button>}
@@ -276,11 +288,12 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           <section key={label}><h4>{label}</h4><button onClick={open} title={body}>{title}<I k="right" s={13}/></button>
             <p>{body.split(/(?<=。)/)[0]}</p></section>)}
       </div>}
-    <div className="rd-foot">
+    <div className="rd-foot" tabIndex={-1}>
       <div className="rd-title"><h3>推荐追问</h3><div className="rd-links">
         <button onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>管理专题</button>
         <button onClick={()=>show({title:'生成汇报',mode:'report'})}>生成汇报</button>
         <button onClick={example?()=>discussExample():discuss}><I k="spark" s={14}/> 追问智询</button>
+        <button onClick={()=>jump(-1)}>回到顶部 ↑</button>
       </div></div>
       {example?<div className="rd-links rd-prompts">
         {r.questions.slice(0,more?r.questions.length:4).map(([q],i)=><button key={q} onClick={()=>discussExample(i)}>{q}</button>)}

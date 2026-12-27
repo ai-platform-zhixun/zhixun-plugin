@@ -1402,7 +1402,7 @@ export function Studio({
     </button>
   )
   return (
-    <section data-hours="" data-wk="" data-board={board} className="hr-container">
+    <section data-hours="" data-wk="" data-board={board} data-reading={!board&&(insightState.active||!!subject)} className="hr-container">
       {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
       <div className="hr-stage">
         {!board && !insightState.active && rail && (

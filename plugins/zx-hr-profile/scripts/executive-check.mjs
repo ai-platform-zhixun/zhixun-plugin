@@ -5,6 +5,35 @@ export async function checkExecutive({page,desk,capture,app}) {
   const click=name=>desk.getByRole('button',{name,exact:true}).click()
   page.setDefaultTimeout(20000)
   const hero=desk.locator('.ix-leader:visible')
+  const layouts=[]
+  async function measure(id){
+    const layout=await hero.evaluate(el=>{
+      const main=el.closest('.hr-content')
+      const page=el.closest('.ix-main')
+      const chart=el.querySelector('.rd-graphic')
+      const bottom=main.getBoundingClientRect().bottom
+      const ribbon=el.closest('.hr-container').querySelector('.profile-ribbon')
+      return {width:innerWidth,height:innerHeight,ribbon:ribbon?.offsetHeight,report:page.offsetHeight,
+        scroll:main.scrollHeight-main.clientHeight,firstChart:Math.round(chart.getBoundingClientRect().top+main.scrollTop),
+        visibleChart:Math.round(bottom-chart.getBoundingClientRect().top-main.scrollTop)}
+    })
+    layouts.push({id,...layout})
+    console.log('READING',id,JSON.stringify(layout))
+    const jump=hero.getByRole('navigation',{name:'页内直达'})
+    const labels=await jump.getByRole('button').allTextContents()
+    assert.equal(labels.length,id==='gao'?7:6)
+    for(const target of [labels.length-3,labels.length-2,labels.length-1]){
+      await jump.getByRole('button').nth(target).click()
+      const position=await hero.evaluate((el,i)=>{
+        const main=el.closest('.hr-content')
+        const rect=el.querySelectorAll('.rd-dim,.rd-findings,.rd-foot')[i].getBoundingClientRect()
+        return {visible:rect.top>=main.querySelector('.hw-top').getBoundingClientRect().bottom-2&&rect.top<main.getBoundingClientRect().bottom,scrolled:main.scrollTop>0||main.scrollHeight<=main.clientHeight}
+      },target)
+      assert.ok(position.visible&&position.scrolled,'页内直达 '+id+labels[target])
+      await hero.getByRole('button',{name:/回到顶部/}).click()
+      assert.ok(await hero.evaluate(e=>e.closest('.hr-content').scrollTop<2))
+    }
+  }
   const ready=async id=>{
     await desk.locator('.ix-leader'+(id?'[data-example="'+id+'"]':':not([data-example])')+' .rd-lead').waitFor()
     assert.equal(await desk.getByRole('button',{name:/样稿演示|返回当前画像/}).count(),0)
@@ -31,6 +60,7 @@ export async function checkExecutive({page,desk,capture,app}) {
     const tops=Array.from(line.getClientRects(),rect=>rect.top)
     return tops.length>0&&Math.max(...tops)-Math.min(...tops)<4&&cell.offsetHeight<=18&&cell.offsetWidth>=cell.scrollWidth
   })),'趋势图数值必须在同一行完整显示')
+  await measure('group')
   await capture('集团洞察')
   await fits()
   assert.match(await hero.innerText(),/飞创/)
@@ -77,6 +107,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   const dept=await summaries()
   assert.equal(dept.length,4)
   assert.match(await hero.innerText(),/分管领导 周明远/)
+  await measure('dept')
   await capture('部门洞察')
   await hero.locator('.rd-project').click()
   await hero.locator('dialog[open]').getByText(/灾备切换演练/).waitFor()
@@ -131,6 +162,7 @@ export async function checkExecutive({page,desk,capture,app}) {
     await search.waitFor()
     assert.equal(await search.inputValue(),name)
   }
+  await measure('gao')
   await capture('员工洞察')
   await hero.locator('.rd-lead li button').nth(1).click()
   await click('试排两小时替班')
@@ -154,6 +186,13 @@ export async function checkExecutive({page,desk,capture,app}) {
   await ready('staff-gao')
   assert.notEqual(await hero.locator('.rd-lead').innerText(),text)
   if (!app) return
+  // Baseline on 1.0.9, full depth at 1440 × 900 in the same local Electron shell.
+  const baseline={group:2425,dept:2111,gao:1642}
+  for (const x of layouts) {
+    assert.ok(x.ribbon<=48,'单行功能栏 '+x.id)
+    assert.ok(x.visibleChart>=220,'首屏图表可见高度 '+x.id)
+    assert.ok(x.scroll<=baseline[x.id]*0.75,'整页滚动距离 '+x.id)
+  }
   await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''))
   await page.locator('.zx-hr[data-dark="true"]').first().waitFor()
   await resize(980,820)

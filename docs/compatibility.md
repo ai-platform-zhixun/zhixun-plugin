@@ -4,7 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| zx-hr-profile | 1.0.9 | Windows RC2 当前组织和员工直接进入，V1.3 指定批次集团、信息科技二部和七人同一月底稿，紧凑图文、头像和九维依据 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/insight-page.md) |
+| zx-hr-profile | 1.0.10 | Windows RC2 组织与员工洞察默认完整图文，宽窗单行功能栏、页内直达与返回。指定 V1.3 批次沿用同期底稿与九维依据 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/insight-page.md) |
 | zx-hr-profile | 1.0.7 | Windows RC2 Electron 独立验收，分点综合评价、四维与五维同源切换和独立情景演示 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/insight-page.md) |
 | zx-hr-profile | 0.1.37-portraits.4 | 男、女通用头像与六张照片，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 开发演示，未发布 | [P15、K197](../plugins/zx-hr-profile/docs/portraits.md) |
 | zx-hr-profile | 0.1.37 | 分层组织对照和双视角技能，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/reading-037.md) |

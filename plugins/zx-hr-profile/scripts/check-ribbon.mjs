@@ -22,7 +22,10 @@ export async function checkRibbon({ page, app, desk, out }) {
     assert.equal(await bar.locator('.qx-utils,.qx-tools,.qx-date,.hw-tool,.ai-entry').count(), 0)
     assert.doesNotMatch(await bar.innerText(), /可视化|保存专题|更多|总结|报告|WeKnora/)
     const height = await panel.evaluate(e => [e.offsetHeight, e.scrollHeight - e.clientHeight])
-    assert.deepEqual(height, [80, 0], '80px command band with no vertical overflow')
+    if(await bar.evaluate(e=>e.closest('[data-reading]')?.dataset.reading==='true')){
+      assert.ok(height[0]>0 && height[1]<=1,'阅读功能栏不得裁切')
+      if(await bar.evaluate(e=>e.clientWidth>=1050))assert.ok(await bar.evaluate(e=>e.offsetHeight<=48),'宽窗中功能栏只有一行')
+    }else assert.deepEqual(height, [80, 0], '常规功能栏高度保持不变')
     assert.ok(await bar.evaluate(e => e.scrollWidth <= e.clientWidth))
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
@@ -30,6 +33,11 @@ export async function checkRibbon({ page, app, desk, out }) {
   await verify('组织')
   await desk.locator('nav.hw-tabs').getByText('概览',{exact:true}).click()
   await desk.locator('textarea').fill('保留这段输入')
+  // The overview itself loads the HQ branch and its department rosters asynchronously.
+  await page.waitForFunction(()=>{
+    const nodes=document.querySelectorAll('.hr-container .org-branch .org-dept:enabled')
+    return nodes.length>0 && Array.from(nodes).every(b=>b.parentElement.querySelector('[data-member],.org-staff,p'))
+  })
   const before = await page.evaluate(() => window.profileReads.length)
   for (const [width, dark] of [[1366, false], [360, false], [760, true]]) {
     await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 768), width)
@@ -42,7 +50,8 @@ export async function checkRibbon({ page, app, desk, out }) {
       assert.equal(await select(name).getAttribute('aria-selected'), 'true')
       assert.equal(await desk.locator('textarea').inputValue(), '保留这段输入')
       const overflow = await panel.evaluate(e => e.scrollWidth > e.clientWidth)
-      assert.equal(overflow, width === 360)
+      const compact=await bar.evaluate(e=>e.closest('[data-reading]')?.dataset.reading==='true')
+      assert.equal(overflow,!compact&&width===360)
       if (overflow) {
         await panel.evaluate(e => e.scrollLeft = e.scrollWidth)
         assert.ok(await panel.evaluate(e => e.lastElementChild.getBoundingClientRect().right <= e.getBoundingClientRect().right + 1))
