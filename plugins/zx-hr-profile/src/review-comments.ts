@@ -37,7 +37,12 @@ const improve=[
   '说明不同方案的取舍依据','在进度可能延误时提前说明影响','任务调整后及时同步分工',
   '跟进跨组问题直至有明确结果','把试过的改进办法整理给团队复用','补全出现异常时的处置步骤'
 ]
-export function commentsFor(key:string,role:string,best:number,weak:number) {
+export function commentsFor(key:string,role:string,best:number,weak:number,follow?:string) {
+  if(follow){
+    if(role==='上级')return {original:'这次负责“'+key+'”，'+positive[best]+'。下一步请'+follow+'。'}
+    const partners=role==='下级'?'带队推进':'与同事一起推进'
+    return {summary:partners+'“'+key+'”时，'+positive[best]+'。'+(role==='下级'?'团队希望今后能':'同事建议今后')+improve[weak]+'。'}
+  }
   if(role==='上级')return {original:opinions[key]??(positive[best]+'。下一次请'+improve[weak]+'。')}
   const leads:Record<string,string>={
     高帆:'演练前能指出容易漏测的交易场景。任务临时调整时，希望更早知道由谁负责，验证清单也能提前拿到。',

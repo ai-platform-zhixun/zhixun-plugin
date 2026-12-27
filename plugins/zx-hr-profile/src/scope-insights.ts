@@ -115,7 +115,8 @@ function team(x:Data,r:Reading,c:Coverage,tag:SetTag,curated:boolean) {
   const ability='持有职业资格 '+share(cert,n)+'。'
   const track=f.directoryWork??[],closed=track.filter(t=>resultWord(label(t.进度))).length
   const titles=track.filter(t=>!resultWord(label(t.进度))).map(t=>label(t.事项))
-  const work=track.length?'重点跟踪的 '+track.length+' 项工作中，*'+closed+' 项*已完成或采用。'+(titles.length?titles.join('、')+'仍在推进。':''):study
+  const work=track.length?'近期跟踪 '+track.length+' 人的分工，*'+closed+' 人*已完成交付或成果获采用。'+
+    (titles.length?'另有 '+titles.length+' 人仍在推进'+(titles.length>2?'，包括':'')+titles.slice(0,2).map(t=>'“'+t+'”').join('、')+'。':''):study
   const record=great?'连续优秀'+great+'人':good?'连续良好以上'+good+'人':cert?'持证'+cert+'人':'项目实践'+num(learn?.项目)+'人'
   tag(2,'年度表现',great?'连续优秀'+great+'人':'连续良好以上'+good+'人',perf,'2023—2025 年度考核','三个完整年度同一考核方案下，分别统计优秀及良好以上的人数。',great||good?'达标':'事实')
   tag(2,'资格与测评','持证'+cert+'人',ability,'职业资格','至少有一项资格登记，按人去重。')
@@ -179,12 +180,17 @@ function personal(x:Data,r:Reading,c:Coverage,tag:SetTag) {
   const owner=label(first.分工), task=label(first.事项), state=label(first.进展), outcome=label(first.个人贡献)
   const closed=resultWord(state), role=label(b.登记岗位)
   const contribution=task+'（'+state+'），'+outcome+'。'
-  const experience='在“'+task+'”中'+(owner==='研究分析'?'负责研究分析':'担任'+owner)+'。'
-  const specialty=responsibilities[task]??task
+  const check=label(first.跟进)
+  const duty:Record<string,string>={研究分析:'负责研究分析',负责开发:'负责开发',开发主办:'负责开发和验收准备',负责测试:'负责测试',产品设计:'负责产品设计',运行保障:'负责运行保障'}
+  const experience='在“'+task+'”中'+(duty[owner]??'担任'+owner)+'。'
+  const workMonth=Number(label(first.日期).slice(5,7))
+  const recent=check&&workMonth?workMonth+' 月'+(owner==='牵头人'?'牵头':owner==='参与人'?'参与':'负责')+
+    '“'+task+'”，'+(state==='在推进'?'尚在推进':state==='试运行'?'已进入试运行':state)+'。':experience
+  const specialty=label(first.专长)||responsibilities[task]||task
   const roleTag=owner==='牵头人'?'牵头协调':owner==='经办人'?'业务经办':owner==='协调人'?'组织协调':owner
-  const action=state==='试运行'?'“'+task+'”仍在试运行，结束时需明确是否正式采用。':!closed?'“'+task+'”仍在推进，下一次进度会请'+label(b.姓名)+'说明剩余工作和预计完成日期。':''
+  const action=check?check+'。':state==='试运行'?'“'+task+'”仍在试运行，结束时需明确是否正式采用。':!closed?'“'+task+'”仍在推进，下一次进度会请'+label(b.姓名)+'说明剩余工作和预计完成日期。':''
   const tenure=num(b.现岗整月), years=num(b.司龄整月)
-  const span=(months:number)=>months>=12?Math.floor(months/12)+'年'+(months%12?months%12+'个月':''):months+'个月'
+  const span=(months:number)=>months===0?'不足1个月':months>=12?Math.floor(months/12)+'年'+(months%12?months%12+'个月':''):months+'个月'
   const length='现岗'+span(tenure), service='司龄'+span(years)
   const perf=e.performance,edu=e.educationTags[0]||label(b.最高学历)||service
   const study=e.qualifications.map(row=>row.slice(0,2).join(' ')).join('，')
@@ -193,12 +199,12 @@ function personal(x:Data,r:Reading,c:Coverage,tag:SetTag) {
   const training=lessons.length?'年内参加 '+lessons.length+' 次培训，最近一次是“'+lessons[0].课程+'”。':'年内尚无培训记录。'
   const key=(cert[0]?.split(/[ （(]/)[0].replace('期货从业人员资格证书','期货从业资格')||label(lessons[0]?.主题)||roleTag)
   const desc=study?study+'。':''
-  const base='现岗任职 '+span(tenure)+'，最高学历为'+label(b.最高学历)+'。'+(e.summary||r.dimensions[0].summary).replace(/，在岗[^。]+。$/,'。')
+  const base=(e.summary||r.dimensions[0].summary).replace(/，在岗[^。]+。$/,'。')+'现岗任职'+span(tenure)+'。'
   const career=e.career||r.dimensions[1].summary
   const skills=desc+(lessons.length?training.split('，').at(-1):'')+'在“'+task+'”中，'+outcome+'。'
   const assignment='工作分工与个人贡献'
   const proof='以登记的具体职责和结果为准，团队成果与个人贡献分开。'
-  const yearsLine=label(b.部门)+' · '+role+'，'+service+'，'+length+'。'
+  const yearsLine=[label(b.部门)||label(b.单位),role].filter(Boolean).join(' · ')+'，'+service+'，'+length+'。'
   const record=perf.summary
   tag(0,'教育与计划',edu,base,'教育经历','按已取得的最高学位及对应专业统计。',/硕士|博士/.test(edu)?'达标':'事实')
   tag(0,'身份与任职年限',service,yearsLine,'加入集团日期','从加入集团起按整月计算。')
@@ -221,13 +227,13 @@ function personal(x:Data,r:Reading,c:Coverage,tag:SetTag) {
   c.measures[3]=[['年度表现',perf.tag],['近期事项',task],['进展',state]]
   const post=tenure<36&&years>=36?'已有 '+span(years)+' 集团经验，转入现岗 '+span(tenure):
     years<36?'入职 '+span(years)+'，现任'+role:edu+'，在'+role+'岗位已工作 '+span(tenure)
-  c.titles=[post,owner+'负责的“'+task+'”'+state,cert[0]||'学习与实践',perf.tag+'，'+task+state]
+  c.titles=[post,task+' · '+owner+' · '+state,cert[0]||'学习与实践',perf.tag+'，'+task+state]
   r.lead=[]
   const parts=[
     ['专业与任职',base,tenure<12&&years>=12?'可从“'+task+'”了解转岗后哪些工作已能独立完成。':'',e.lead||base],
-    ['近期分工',career+experience+outcome+'。','',experience],
+    ['近期分工',career+experience+outcome+'。','',recent],
     ['专业积累',skills,'',training+(cert.length?'持有'+cert[0]+'。':'')],
-    ['绩效与成果',record+contribution,action,(perf.lead??perf.summary)+outcome+'。']
+    ['绩效与成果',record+contribution,action,(perf.lead??perf.summary)+(check?'近期'+outcome:outcome)+'。']
   ]
   r.tags=[edu,specialty,roleTag,perf.tag]
   if(!closed)r.tags[2]=c.panels[3][1].label
@@ -240,11 +246,30 @@ function personal(x:Data,r:Reading,c:Coverage,tag:SetTag) {
     r.lead.push({index:i,title,text,cue:['看履历',owner,'看实践',state][i]})
   })
   r.questions.unshift(['最近承担了什么工作？',experience+outcome+'。'],['哪些成果已落地，哪些还需跟进？',contribution+action])
+  if(check){
+    r.questions.splice(1,0,['这项工作下一步看什么？',task+'目前'+state+'。'+action])
+    r.dimensions[3].proof.push('下一步，'+action)
+  }
 }
 
 function workload(x:Data,r:Reading,c:Coverage,tag:SetTag) {
   const view=leaderView(x)
-  if(!view)return
+  if(!view){
+    if(!x.person)return
+    const month=x.facts?.months?.find(m=>m.月份==='2026-11')
+    const days=num(month?.工作日),hours=num(month?.工时),i=r.dimensions.length-1
+    const notes=days?'11 月有 '+days+' 个有效工作日，共计 '+fmt(hours)+' 小时。':'11 月没有有效工时记录。'
+    const text=notes+'不足 10 个有效工作日，暂不比较月度负荷。'
+    const hint=days?'到岗观察期':'暂无整月记录'
+    tag(i,'工时与打卡',hint,text,'11 月考勤','当月工作日不足 10 天时，只列实际投入。')
+    tag(i,'月度明细','有效出勤'+days+'天',notes,'有效工时','按实际有工时记录的工作日计数。')
+    c.titles[i]=notes
+    c.measures[i]=[['有效工作日',days+' 天'],['实际工时',fmt(hours)+' 小时']]
+    Object.assign(r.dimensions[i],{tags:[hint],summary:text,proof:[text],next:''})
+    r.lead.push({title:'负荷与出勤',index:i,text,cue:'看出勤'})
+    r.questions.push(['最近的工作投入如何？',text])
+    return
+  }
   const {now,prev,baseline}=view,person=!!x.person
   const i=r.dimensions.length-1,d=r.dimensions[i]
   const rate=now.rate.toFixed(1)+'%',daily=now.daily.toFixed(2)+' 小时'

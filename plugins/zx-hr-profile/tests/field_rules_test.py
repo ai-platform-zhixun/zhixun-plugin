@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 ctx = {'__name__': 'tests'}
-for name in ['profile_metrics', 'portrait_source', 'profile_queries', 'standard_semantics',
+for name in ['profile_metrics', 'roster_cases', 'portrait_source', 'profile_queries', 'standard_semantics',
              'standard_catalog', 'profile_store', 'tag_workflow', 'field_rules', 'read_profile']:
     f = Path('runtime') / (name + '.py')
     exec(f.read_text(encoding='utf8'), ctx)

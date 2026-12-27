@@ -100,9 +100,11 @@ export function review360(x:Data){
   const source=x.person?.能力素质
   const original=rows(source?.分角色反馈)
   const fixed=b.单位==='集团本部'&&b.部门==='信息科技二部'?profiles[String(b.姓名)]:undefined
-  const novice=Number(b.司龄整月)===0||fixed===profiles.张晨
-  const labels=novice||fixed===profiles.李安?['上级','同级']:['上级','同级','下级']
-  const task=rows(x.person?.成就信息?.个人贡献)[0]?.事项
+  const assignment=rows(x.person?.成就信息?.个人贡献)[0]
+  const novice=Number(b.司龄整月)===0||fixed===profiles.张晨||assignment?.跟岗===1
+  const labels=novice||fixed===profiles.李安||assignment?.带队===0?['上级','同级']:['上级','同级','下级']
+  const task=assignment?.事项
+  const check=typeof assignment?.跟进==='string'?assignment.跟进:undefined
   const key=fixed?String(b.姓名):String(task??'')
   const groups=labels.map(label=>original.find(g=>g.角色===label))
   let seed=17
@@ -113,9 +115,10 @@ export function review360(x:Data){
     const scores=fixed?.[i]??axes.map((_,j)=>j===high?91+pick(6):j!==low?82+pick(8):
       split===0?75+pick(5):split===1?(i===1?74:85)+pick(3):80+pick(3))
     const label=labels[i]
-    const count=Number(g?.人数??(fixed===profiles.陈岳&&i===2?3:[3,5,4][i]))
+    const rosterSize=i===1?assignment?.同级人数:i===2?assignment?.下级人数:undefined
+    const count=Number(g?.人数??rosterSize??(fixed===profiles.陈岳&&i===2?3:[3,5,4][i]))
     const praise=String(g?.肯定||''),suggestion=String(g?.建议||'')
-    const fallback=commentsFor(key,label,strongest(scores),weakest(scores))
+    const fallback=commentsFor(key,label,strongest(scores),weakest(scores),check)
     return {label,count,scores,praise,suggestion,...(i===0?
       {original:String(g?.评语原文||fallback.original)}:
       {summary:praise?praise+'。'+(suggestion?'建议'+suggestion+'。':''):fallback.summary})}
