@@ -565,6 +565,7 @@ export async function checkEngine({page,app,desk,out}) {
   await click('工作台首页')
   await click('组织画像')
   await desk.locator('.ix').waitFor({timeout:40000})
+  await desk.getByRole('button',{name:'展开分析依据与专题',exact:true}).click()
   const labels = desk.locator('.ix-tags:visible')
   await labels.waitFor()
   const choice = labels.locator('option').filter({hasText:'硕博人员分组'})

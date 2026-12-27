@@ -8,6 +8,12 @@
 
 七人按照领导演示目标配置。林沐展示年度晋升和首次带队，周远航展示从持续优秀到首次牵头交付，高帆展示跨专业、绩效改善和兼岗冲突，林嘉宁区分到任前个人表现和接任后团队培养，李安区分稳定交班和应急处理，陈岳展示带教与接替风险，张晨区分入职首月的学习成果和正式考核。二部 43 人有三年完整记录，5 人连续优秀，3 名持续优秀者首次带队，2 项完成验收。个人取值可随演示目标调整，同一轮的年度考核、获奖、任职、反馈与工作事实须能追溯。
 
+### Windows RC2 开发验收 · 2026-12-27
+
+P15 / K200 / K201 / F305 · 插件 [788a6de](https://github.com/ai-platform-zhixun/zhixun-plugin/commit/788a6de786c54d063d0b79f9bba802c4a3e6e996) 在先，桌面 [f1551bd91](https://github.com/ai-platform-zhixun/zhixun-desktop/commit/f1551bd91b5133f40b3e74cd808a6539e6f4fc01) 随后更新预装摘要及验收记录。配套备份分支 `backup/hr-employee-insights-113-20261227`。1.0.13-portraits.5 已在 integrated-GEB4a5 和默认开发预览复验，未发布。Web 与 Linux 生产待验。
+
+插件类型检查、196 项测试、四组 Python 和六组独立 Electron 流程通过，包含 43 个维度、45 条综合评价与 78 个图组。另设 `HR_LAYOUT=engine` 执行 `node scripts/portrait-electron.mjs`，验证标签配置、重新计算、详情与发布。测试按现行界面先展开“分析依据与专题”，再核对“员工标签分析”。测试脚本不参与预装。桌面端预览 13 项、工作区 171 项通过。候选另验员工历年考核和奖励、原生基本信息、成就信息及工作投入看板。
+
 ### 行为与复验
 
 - `runtime/portrait_source.py` 仅按指定批次和 52 人名单建立临时映射。`prepare_review_history` 供画像、分析目录与重新计算的绩效标签共用。`runtime/read_profile.py`、`runtime/standard_catalog.py` 和 `runtime/tag_workflow.py` 保持原库只读，原有已发布标签不自动改写。按在册范围重新计算时，两次及以上优秀仍为标签定义，三年连续优秀为本次洞察口径。为重新设定入职日的新员工限定本单位事件起点，保留教育和入职前履历。其他员工保留内部调动前的有效记录。`runtime/profile_queries.py` 随年度等级和分数传递考核方案，不外发数据。
