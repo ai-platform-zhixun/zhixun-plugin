@@ -1,3 +1,4 @@
+import {themeOf,dimensions,dimensionOf} from './portrait-tags'
 import {derive,sourceStage,sourceOptions,supportsCondition,conditionError,conditionText,type Condition} from './tag-condition'
 import {useRef,useState} from 'react'
 import {colorAdvice,pickSamples,preflight,reviewAdvice} from './demo-assistant'
@@ -29,6 +30,7 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
   const condition=p.condition
   const sources=plans.filter(supportsCondition)
   const liveSource=condition&&sources.find(v=>sameTag(v,condition.base))
+  const templates=plans.filter(v=>v.id===v.topic&&themeOf(v.topic)===themeOf(p.topic))
   const unit=condition&&sourceStage(condition.base).unit
   const sourceId=(v:Plan)=>v.id+'-'+v.focus
   const published=[p,...plans.filter(v=>!sameTag(p,v))]
@@ -116,15 +118,18 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
           {condition?<><label>引用标签<select aria-label="引用标签" disabled={!draft.fresh} value={liveSource?sourceId(condition.base):""}
             onChange={e=>{const base=sources.find(v=>sourceId(v)===e.target.value);if(base)chooseSource(base)}}>
             {!liveSource&&<option value="" disabled>{condition.base.names[condition.base.focus]} · 不可用</option>}
-            {topics.map(t=><optgroup key={t} label={scenario(t).topic}>
-              {sources.filter(v=>v.topic===t).map(v=><option key={sourceId(v)} value={sourceId(v)}>{v.names[v.focus]} · {sourceStage(v).target}</option>)}
+            {dimensions.map(t=><optgroup key={t} label={t}>
+              {sources.filter(v=>dimensionOf(v)===t).map(v=><option key={sourceId(v)} value={sourceId(v)}>{v.names[v.focus]} · {sourceStage(v).target}</option>)}
             </optgroup>)}
           </select></label>
-          <label>所属维度<input readOnly value={recipe.topic+' · '+stage.target+'标签'}/></label></>:<>
-          <label>业务主题<select value={p.topic} disabled={!draft.fresh} onChange={e=>pick(e.target.value as Topic,0)}>
+          <label>所属维度<input readOnly value={dimensionOf(p)+' · '+stage.target+'标签'}/></label></>:<>
+          <label>业务主题<select value={themeOf(p.topic)} disabled={!draft.fresh} onChange={e=>pick(e.target.value as Topic,0)}>
             {topics.map(t=><option value={t} key={t}>{scenario(t).topic}</option>)}</select></label>
-          <label>规则模板<select value={p.focus} disabled={!draft.fresh} onChange={e=>pick(p.topic,Number(e.target.value))}>
-            {recipe.stages.map((s,i)=><option key={i} value={i}>{plans.find(v=>v.id===p.topic&&v.focus===i)?.names[i]??s.name} · {s.target}</option>)}</select></label>
+          <label>规则模板<select value={p.topic+'-'+p.focus} disabled={!draft.fresh} onChange={e=>{
+            const next=templates.find(v=>sourceId(v)===e.target.value)
+            if(next)pick(next.topic,next.focus)
+          }}>
+            {templates.map(v=><option key={sourceId(v)} value={sourceId(v)}>{v.names[v.focus]} · {sourceStage(v).target}</option>)} </select></label>
           </>}
           <label>标签名称<input placeholder="填写新标签名称" value={name} maxLength={36} onChange={e=>rename(e.target.value)}/></label>
           <label>运行范围<select value={p.scope} onChange={e=>change({scope:e.target.value})}>

@@ -1,3 +1,4 @@
+import {themeOf} from './portrait-tags.ts'
 import {isOrg,type Story,type Meaning,type Topic} from './demo-catalog.ts'
 import {chain,displayRule,focusPlan,promptFor,recipeOf,resultTitle,scopeRows,signalFor,signalRule,type Job} from './demo-rules.ts'
 
@@ -51,7 +52,7 @@ export function queryResults(all:Entry[],q:Query):Result[]{
   const groups=new Map<string,Result>()
   for(const entry of all){
     const {org,job,proofs,signals,kind,index}=entry
-    if((q.audience&&q.audience!==(org?'组织':'员工'))||(q.topic&&q.topic!==job.plan.topic)||
+    if((q.audience&&q.audience!==(org?'组织':'员工'))||(q.topic&&q.topic!==themeOf(job.plan.topic))||
       (q.kind&&q.kind!==kind)||(q.tag&&!proofs.some(s=>s.name===q.tag))||
       (q.batch&&q.batch!==String(job.id))||(q.tone&&!signals.includes(q.tone))||
       !words.every(w=>/^#\d+$/.test(w)?w==='#'+job.id:w.startsWith('对象：')?entry.row.subject===w.slice(3):index.includes(w)))continue

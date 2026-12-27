@@ -1,12 +1,13 @@
 /** Curated portrait examples. No employee identifiers, model client or persistent storage. */
 import ratings from './group-performance.json' with { type: 'json' }
-export type Topic = 'education' | 'performance' | 'load' | 'handover' | 'application'
+import {portraitRecipe,type Theme,type PortraitKey} from './portrait-tags.ts'
+export type Topic=Theme|PortraitKey
 export type Degree = '硕士及以上' | '仅硕士' | '仅博士'
 export const meanings=['事实','达标','关注','预警'] as const
 export type Meaning=typeof meanings[number]
 export type Stage = {
   meaning?:Meaning; unit?:'%'|'人'|'项'; trigger?:string
-  name:string; target:'组织'|'员工'; method:'条件判定'|'数值计算'|'组合判定'|'AI 提取'
+  name:string; target:'组织'|'员工'; method:'条件判定'|'数值计算'|'组合判定'|'AI 提取'|'画像摘录'
   source:string; fields:string[]; rule:string; refs:number[]
 }
 export type Story = {
@@ -15,7 +16,7 @@ export type Story = {
 export type Scenario = { title:string; topic:string; period:string; question:string; stages:Stage[]; stories:Story[] }
 export const group='全集团', dept='信息科技二部'
 export const degreeOptions:Degree[]=['硕士及以上','仅硕士','仅博士']
-export const topics:Topic[]=['education','performance','load','handover','application']
+export const topics:Theme[]=['education','performance','load','handover','application']
 export const isOrg=(v:string)=>v===group||v===dept
 
 function degreeStory(subject:string,total:number,masters:number,doctors:number,degree:Degree):Story {
@@ -29,6 +30,8 @@ function degreeStory(subject:string,total:number,masters:number,doctors:number,d
 }
 
 export function scenario(key:Topic,degree:Degree='硕士及以上'):Scenario {
+  const extra=portraitRecipe(key)
+  if(extra)return extra
   if(key==='education')return {
     title:'学历结构',topic:'人员结构',period:'在册基准日',question:'不同组织的高学历人员占比是多少？',
     stages:[

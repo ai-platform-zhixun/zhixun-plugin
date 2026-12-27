@@ -26,7 +26,7 @@ test('Portrait demonstration keeps field requirements and upstream rules attache
 
 test('Tags in a topic keep independent schedules and copies track the current upstream state',()=>{
   const plans=catalogPlans()
-  assert.equal(plans.length,15)
+  assert.equal(plans.length,117)
   const [employee,org]=plans
   assert.equal(refreshText(org),'定时 · 每月 1 日 09:00')
   const updated={...employee,frequency:'手动',degree:'仅博士',names:['博士学历',employee.names[1]],enabled:[false,true]}
@@ -69,7 +69,7 @@ test('The tag meaning describes a matching result, never a person, missing data 
 })
 
 test('Numeric tags need an explicit, valid and inclusive boundary to show a signal',()=>{
-  const metric=catalogPlans().at(-1)
+  const metric=catalogPlans().find(p=>p.names[p.focus]==='成果应用率')
   assert.equal(match(metric,0,metric.focus),null)
   for(const limit of ['', '-1','101','nan'])assert.ok(signalError(withSignal(metric,{kind:'达标',limit})))
   const goal=withSignal(metric,{kind:'达标',limit:'62.5',op:'≥'})

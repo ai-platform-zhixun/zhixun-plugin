@@ -1,5 +1,5 @@
 import {isOrg} from './demo-catalog.ts'
-import {blockers,catalogPlans,initialPlans,scopeRows,type Job,type Plan} from './demo-rules.ts'
+import {blockers,corePlans,initialPlans,scopeRows,type Job,type Plan} from './demo-rules.ts'
 
 export const capacity=3
 export const states=['待执行','执行中','已暂停','异常','已完成','排队中'] as const
@@ -59,7 +59,7 @@ export function initialQueue():Task[]{
     return {...job,elapsed:27}
   })
   // Each batch is tied to an existing tag and one supported subject.
-  const groups=initialPlans().map(base=>catalogPlans().filter(p=>p.topic===base.topic)
+  const groups=initialPlans().map(base=>corePlans().filter(p=>p.topic===base.topic)
     .flatMap(p=>scopeRows(p).map(row=>({...p,scope:row.subject}))))
   const scoped=Array.from({length:Math.max(...groups.map(g=>g.length))},(_,i)=>
     groups.flatMap(group=>group.slice(i,i+1))).flat()
@@ -91,7 +91,7 @@ export function initialQueue():Task[]{
     }
     jobs.push(job)
   })
-  for(const base of catalogPlans()){
+  for(const base of corePlans()){
     const p:Plan={...base,focusOnly:true,purpose:'只看事实'}
     const job=finishStep(finishStep(finishStep(makeJob(p,jobs.length+1))))
     jobs.push({...job,elapsed:27})

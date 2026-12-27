@@ -1,3 +1,4 @@
+import {themeOf} from './portrait-tags'
 import {useState,type ReactNode} from 'react'
 import {Brand,Mark,TopicArt} from './DemoArt'
 import {topics,scenario,type Story} from './demo-catalog'
@@ -47,7 +48,7 @@ export function TaskConsole({jobs,plans,active,inspect,plan,run,view,backToResul
   const clear=()=>{reset();setFilter('');search('');theme('');changeMode('')}
   const matches=jobs.filter(j=>{
     const p=j.plan
-    return (!filter||status(j)===filter)&&(!topic||p.topic===topic)&&(!mode||p.frequency===mode)&&
+    return (!filter||status(j)===filter)&&(!topic||themeOf(p.topic)===topic)&&(!mode||p.frequency===mode)&&
       [resultTitle(p),p.names[p.focus],p.scope,'#'+j.id].join(' ').includes(keyword.trim())
   }).sort((a,b)=>sort==='最新创建'?b.id-a.id:
     rank[status(a)]-rank[status(b)]||(a.mode==='queued'&&b.mode==='queued'?a.ticket-b.ticket:b.id-a.id))

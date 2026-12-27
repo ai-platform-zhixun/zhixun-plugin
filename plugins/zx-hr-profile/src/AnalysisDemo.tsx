@@ -10,6 +10,7 @@ import {Dialog} from './TagViews'
 import {DemoAssistant} from './DemoAssistant'
 import {reviewAdvice} from './demo-assistant'
 import {DemoWizard,type Draft} from './DemoWizard'
+import {dimensionOf,originTerms,origins,themeOf,type Dimension} from './portrait-tags'
 import {topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
 import {actions,blockers,catalogPlans,completedFor,displayRule,flow,focusPlan,fork,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
 
@@ -27,6 +28,7 @@ function rowsOf(plans:Plan[]){
   return plans.map(plan=>({plan,stage:flow(plan)[plan.focus],index:plan.focus}))
 }
 const fieldMeanings:Record<string,string>={
+  画像对象:'按画像中的组织或员工确定记录归属',原文标签:'保留画像中使用的短语，合并同一口径下的不同取值',洞察依据:'同一对象的维度小结、证据或重点发现，未提及的情况不作判断',
   员工编号:'关联同一员工的履历与在册信息，统计时按人去重',最高学历:'按已毕业的最高学历判断是否符合学历范围',毕业日期:'筛选统计基准日及以前已毕业的记录',
   行政归属:'按在册人员的行政组织分组，兼岗人员只计一次',在册状态:'确定统计基准日的在册范围',
   考核年度:'核对考核年份是否连续、完整',考核等级:'逐年核对是否达到优秀等级',
@@ -156,9 +158,9 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
   const main=useRef<HTMLElement>(null)
   const serial=useRef(0)
   const all=rowsOf(plans)
-  const candidates=all.filter(({plan:p,stage:s,index})=>(!theme||theme===p.topic)&&
+  const candidates=all.filter(({plan:p,stage:s,index})=>(!theme||theme===themeOf(p.topic))&&
     (!method||s.method===method)&&(!status||p.enabled[index]===(status==='启用'))&&
-    [s.name,s.source,s.method,...s.fields].join(' ').includes(term.trim()))
+    [s.name,s.source,s.method,...s.fields,...originTerms(p)].join(' ').includes(term.trim()))
   const matches=candidates.filter(({plan,index})=>!tone||plan.signals[index].kind===tone)
   const filtered=matches.filter(({stage:s})=>!target||s.target===target)
   const last=Math.max(0,Math.ceil(filtered.length/size)-1),currentPage=Math.min(offset,last)
@@ -186,16 +188,16 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
     top()
   }
   function create(){
-    const candidates=plans.filter(p=>p.id===p.topic&&(!theme||p.topic===theme))
+    const candidates=plans.filter(p=>p.id===p.topic&&(!theme||themeOf(p.topic)===theme))
     const preferred=candidates.find(p=>!target||flow(p)[p.focus].target===target)??candidates[0]
     start(preferred,preferred.focus)
   }
-  function createFromGallery(topic?:Topic,audience=''){
-    const possible=plans.filter(p=>supportsCondition(p)&&(!topic||p.topic===topic)&&
+  function createFromGallery(dimension?:Dimension,audience=''){
+    const possible=plans.filter(p=>supportsCondition(p)&&(!dimension||dimensionOf(p)===dimension)&&
       (!audience||sourceStage(p).target===audience))
     const source=possible.find(p=>sourceStage(p).unit==='%')??possible[0]
     if(!source){
-      const fallback=plans.find(p=>p.id===p.topic&&(!topic||p.topic===topic)&&(!audience||sourceStage(p).target===audience))
+      const fallback=plans.find(p=>p.id===p.topic&&(!dimension||dimensionOf(p)===dimension)&&(!audience||sourceStage(p).target===audience))
       if(fallback)start(fallback,fallback.focus)
       return
     }
@@ -264,7 +266,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                 <button className="tg-primary da-ai-main" onClick={()=>assist({})}><Brand size={23}/>智询建标签</button>
               </div></div>
             <div className="dm-cats">{topics.map(k=>{
-              const list=all.filter(r=>r.plan.topic===k)
+              const list=all.filter(r=>themeOf(r.plan.topic)===k)
               return <button aria-pressed={theme===k} key={k} onClick={()=>{filter(theme===k?'':k);turn(0)}}>
                 <span>{scenario(k).topic}</span><strong>{list.length}</strong>
                 <TopicArt topic={k}/>
@@ -281,7 +283,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
               <div className="dm-filter">
                 <div className="da-search"><Mark name="search"/><input type="search" aria-label="搜索标签" placeholder="搜索标签名称、字段或来源" value={term} onChange={e=>{search(e.target.value);turn(0)}}/></div>
                 <select aria-label="生成方式" value={method} onChange={e=>{selectMethod(e.target.value);turn(0)}}>
-                  <option value="">全部生成方式</option>{['条件判定','数值计算','组合判定','AI 提取'].map(m=><option key={m}>{m}</option>)}
+                  <option value="">全部生成方式</option>{['条件判定','数值计算','组合判定','AI 提取','画像摘录'].map(m=><option key={m}>{m}</option>)}
                 </select>
                 <select aria-label="标签状态" value={status} onChange={e=>{selectStatus(e.target.value);turn(0)}}>
                   <option value="">全部状态</option><option>启用</option><option>停用</option>
@@ -294,7 +296,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                   <tbody>{filtered.slice(currentPage*size,(currentPage+1)*size).map(({plan:p,stage:s,index:i})=>
                     <tr key={p.id+'-'+i} className="dm-line" onClick={()=>locate(p,i)}>
                       <td><button className="da-name" title={s.name} onClick={e=>{e.stopPropagation();locate(p,i)}}>{s.name}</button></td>
-                      <td>{recipeOf(p).topic}</td>
+                      <td>{scenario(themeOf(p.topic)).topic}</td>
                       <td><span className={'da-object '+(s.target==='组织'?'org':'person')}><Mark name={s.target==='组织'?'org':'person'} size={15}/>{s.target}</span></td>
                       <td><Method kind={s.method}/></td><td title={refreshText(p)}>{p.frequency}</td>
                       <td title={signalRule(p)}><MeaningBadge kind={p.signals[i].kind}/></td>
@@ -327,9 +329,14 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                 const pending=jobs.find(j=>sameTag(j.plan,p)&&j.plan.version===p.version&&j.phase<3&&!blockers(j.plan,plans))
                 return <Drawer close={()=>select(undefined)}><div className="dm-detail" key={p.id+i}>
                   <div className="dm-head"><h3>{s.name}</h3><span>v{p.version}</span><button className="dm-link" onClick={()=>start(p,i,false)}>编辑</button></div>
-                  <div className="da-subline"><span>{recipe.topic}</span><span>{s.target}标签</span><Method kind={s.method}/><span>{refreshText(p)}</span></div>
+                  <div className="da-subline"><span>{dimensionOf(p)}</span><span>{s.target}标签</span><Method kind={s.method}/><span>{refreshText(p)}</span></div>
                   <div className="da-tone-detail"><MeaningBadge kind={p.signals[i].kind}/>{signalRule(p)}</div>
                   <h4>判断口径</h4><p>{displayRule(p,i)}</p>
+                  {!p.condition&&!!origins(p).length&&<><h4>画像依据</h4><div className="ga-evidence">
+                    {origins(p).map(({label,text,subject,source,aliases})=><div key={subject+label}>
+                      <b>{label}</b>{aliases&&<span>{aliases.join(' · ')}</span>}<span>{subject} · {source}</span><p>{text}</p>
+                    </div>)}
+                  </div></>}
                   <h4>来源与字段</h4><div className="da-subline"><Mark name="source"/>{s.source}</div><div className="da-fields">{s.fields.map(v=><span key={v}>{v}</span>)}</div>
                   <h4>标签关系</h4>
                   {s.refs.length>0&&<p>直接引用　{s.refs.map(j=>p.names[j]).join('、')}</p>}

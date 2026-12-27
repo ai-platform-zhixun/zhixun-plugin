@@ -33,6 +33,7 @@ export function colorAdvice(p:Plan){
     return {kind:configured.kind,text:'沿用已设置的条件 '+configured.op+' '+configured.limit+stage.unit+'，未触发时保留统计值。'}
   }
   const kind=stage.meaning??'事实'
+  if(p.topic.startsWith('portrait:'))return {kind,text:'按画像记录核对。'+stage.rule}
   const reason:Record<Meaning,string>={
     事实:stage.unit?'当前是统计值，没有管理目标时只记录事实。':'该字段描述客观情况，不据此评价员工。',
     达标:'已有可核验的考核或验收记录，满足条件时标为达标。',
@@ -55,7 +56,7 @@ export function reviewAdvice(p:Plan,rows:Story[]){
   const marked=rows.filter(row=>signalFor(p,row,p.focus))
   const findings=uncertain.length?'优先核对'+uncertain.map(row=>row.subject+'（'+row.values[p.focus]+'）').join('、')+'。':''
   const colored=p.signals[p.focus].kind==='事实'?'':marked.length+' 项触发「'+p.signals[p.focus].kind+'」。'
-  return findings+colored+reviewFocus[p.topic]
+  return findings+colored+(reviewFocus[p.topic]??'逐项核对画像原文、记录对象与适用范围。')
 }
 export function preflight(p:Plan,reviewed:number,total:number){
   const errors:string[]=[]

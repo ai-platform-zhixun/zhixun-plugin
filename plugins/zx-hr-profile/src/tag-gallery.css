@@ -42,11 +42,35 @@
 .zx-hr .manager.dm .ga-rule input[type=number]{width:90px}
 .zx-hr .dm .ga-estimate{margin-left:auto;color:var(--action);font-weight:600}
 .zx-hr .dm .ga-input{color:var(--action);font-weight:600;overflow-wrap:anywhere}
-.zx-hr .dm :is(.ga-results,.ga-preview){border:1px solid var(--grid);border-radius:7px;overflow:hidden}
+.zx-hr .dm :is(.ga-results,.ga-preview){min-height:max-content;border:1px solid var(--grid);border-radius:7px;overflow:hidden}
 .zx-hr .manager.dm .ga-results button,.zx-hr .dm .ga-preview>div{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;font-size:13px;justify-content:flex-start;flex-wrap:wrap}
 .zx-hr .dm .ga-results button+button,.zx-hr .dm .ga-preview>div+div{border-top:1px solid var(--grid)}
 .zx-hr .dm .ga-results button b,.zx-hr .dm .ga-preview>div>span:first-child{margin-right:auto}
 .zx-hr .dm .ga-results button strong{color:var(--action)}
+.zx-hr .dm .ga-handbook{padding:16px 0}
+.zx-hr .dm .ga-handbook h3 span{font-weight:400;color:var(--secondary);font-size:12px}
+.zx-hr .dm .ga-handbook h4{font-size:13px;color:var(--action);padding:9px 12px;margin:12px 0 0;background:var(--hint);border-radius:6px}
+.zx-hr .dm .ga-handbook dl{margin:0}
+.zx-hr .dm .ga-handbook dl>div{display:grid;grid-template-columns:minmax(100px,24%) 1fr;font-size:13px;line-height:1.65;border-bottom:1px solid var(--grid);gap:12px;padding:11px 12px}
+.zx-hr .dm .ga-handbook dt{font-weight:600}
+.zx-hr .dm .ga-handbook dd{margin:0;color:var(--secondary)}
+.zx-hr .dm .ga-title,.zx-hr .dm .ga-title .da-creation{flex-wrap:wrap}
+.zx-hr .dm .ga-pinned{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--grid)}
+.zx-hr .dm .ga-gallery{overflow:visible}
+.zx-hr .dm .ga-dims{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--grid)}
+.zx-hr .manager.dm .ga-dims button{display:flex;align-items:center;padding:5px 9px;gap:6px;color:var(--secondary);font-size:12px;line-height:18px;border-radius:5px;background:var(--raised)}
+.zx-hr .manager.dm .ga-dims button:hover,.zx-hr .manager.dm .ga-dims button[aria-pressed=true]{background:var(--hint);color:var(--action)}
+.zx-hr .manager.dm .ga-dims button[aria-pressed=true]{font-weight:600;box-shadow:inset 0 0 0 1px var(--brand)}
+.zx-hr .dm .ga-dims span{font-size:11px;font-variant-numeric:tabular-nums}
+.zx-hr .dm .ga-section{grid-template-columns:126px minmax(0,1fr) 28px;padding:16px 0;gap:12px}
+.zx-hr .dm .ga-pinned+.ga-section{border-top:0}
+.zx-hr .dm .ga-grid{grid-template-columns:repeat(auto-fit,minmax(182px,1fr));gap:10px}
+.zx-hr .manager.dm button.ga-tag{scroll-margin-top:160px;padding:9px 11px;min-height:67px;box-shadow:none}
+.zx-hr .dm .ga-tag b{font-size:13px}
+.zx-hr .dm .ga-evidence{display:grid;gap:7px}
+.zx-hr .dm .ga-evidence>div{padding:10px 12px;border-radius:6px;background:var(--raised);font-size:13px}
+.zx-hr .dm .ga-evidence span{display:block;margin-top:4px;font-size:12px;color:var(--secondary)}
+.zx-hr .dm .ga-evidence p{margin:5px 0 0;line-height:1.65}
 @container hr (max-width:1230px){
   .zx-hr .dm .ga-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .zx-hr .dm .ga-section{grid-template-columns:130px minmax(0,1fr) 28px;gap:10px;padding:14px 0}
@@ -57,6 +81,7 @@
   .zx-hr .dm .ga-tools{padding-bottom:10px;gap:6px}
 }
 @container hr (max-width:790px){
+  .zx-hr .dm .ga-pinned{position:static}
   .zx-hr .dm .ga-section{grid-template-columns:minmax(0,1fr) 30px}
   .zx-hr .dm .ga-group{padding:0}
   .zx-hr .dm .ga-grid{grid-row:2;grid-column:1/-1;gap:8px}

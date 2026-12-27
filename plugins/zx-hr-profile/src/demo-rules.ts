@@ -1,3 +1,4 @@
+import {portraitKeys,portraitRecipe} from './portrait-tags.ts'
 import {conditionRecipe,conditionText,type Condition} from './tag-condition.ts'
 import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type Story } from './demo-catalog.ts'
 
@@ -33,6 +34,7 @@ const questions:Record<Topic,string[]>={
   application:['哪些成果已经登记？','哪些成果已正式采纳？','成果转化为实际应用的比例是多少？']
 }
 export function resultTitle(p:Plan){
+  if(portraitRecipe(p.topic))return recipeOf(p).title
   return p.focusOnly?questions[p.topic][p.focus]:recipeOf(p).title
 }
 export function scopeRows(p:Plan){
@@ -52,7 +54,7 @@ export function promptFor(p:Plan){
   if(p.focusOnly)return '依据「'+p.names[p.focus]+'」和它引用的标签，回答“'+resultTitle(p)+'”给出源记录与统计口径，资料不足时说明缺口。'
   const recipe=recipeOf(p)
   const base='围绕“'+recipe.question+'”回答。按'+recipe.period+'，引用「'+p.names.join('」「')+'」。'
-  const rule=p.topic==='education'?'学历范围为'+p.degree+'，说明分子、分母，不能由学历推断能力。':
+  const rule=portraitRecipe(p.topic)?recipe.stages[p.focus].rule:p.topic==='education'?'学历范围为'+p.degree+'，说明分子、分母，不能由学历推断能力。':
     p.topic==='performance'?'区分连续优秀、首次带队和已验收。缺少年份不能判低绩效，未验收不等于延期。':
     p.topic==='load'?'区分单月和持续高负荷，列出排班与请假依据。':
     p.topic==='handover'?'从演练记录提取接替人独立主持的依据。区分参与、巡检和指挥，无记录写待验证。':
@@ -87,7 +89,7 @@ export function signalRule(p:Plan){
   const {kind,op,limit}=p.signals[p.focus]
   if(kind==='事实')return '仅记录事实'
   if(p.condition&&p.focus===p.names.length-1)return '条件命中时标为'+kind
-  return unit?'结果 '+op+' '+limit+unit:'员工结果为「'+(trigger??'命中')+'」'
+  return unit?'结果 '+op+' '+limit+unit:recipeOf(p).stages[p.focus].target+'结果为「'+(trigger??'命中')+'」'
 }
 export function signalFor(p:Plan,row:Story,i:number):Meaning|null{
   const {kind,op,limit}=p.signals[i]
@@ -95,6 +97,7 @@ export function signalFor(p:Plan,row:Story,i:number):Meaning|null{
   if(!value||kind==='事实')return null
   const {target,unit,trigger}=recipeOf(p).stages[i]
   if(p.condition&&i===p.names.length-1)return value==='命中'?kind:null
+  if(!unit&&target==='组织')return isOrg(row.subject)&&value===(trigger??'命中')?kind:null
   if(target==='员工')return !isOrg(row.subject)&&value===(trigger??'命中')?kind:null
   if(!unit||!isOrg(row.subject)||!value.endsWith(unit)||signalError(focusPlan(p,i)))return null
   const raw=value.slice(0,-unit.length).trim()
@@ -106,6 +109,9 @@ export function chain(p:Plan,row:Story){
 }
 // Each tag owns one editable row. Jobs keep immutable snapshots of the whole chain.
 export function catalogPlans(){
+  return [...corePlans(),...portraitKeys.map(key=>newPlan(key))]
+}
+export function corePlans(){
   return initialPlans().flatMap(base=>base.names.map((_,i)=>focusPlan(base,i)))
 }
 export const sameTag=(a:Plan,b:Plan)=>a.id===b.id&&a.focus===b.focus

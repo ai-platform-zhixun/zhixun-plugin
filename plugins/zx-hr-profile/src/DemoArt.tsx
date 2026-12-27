@@ -42,7 +42,8 @@ export function Method({kind}:{kind:string}){
 }
 
 
+import {themeOf} from './portrait-tags'
 const topicIcons={education:'team',performance:'chart',load:'clock',handover:'handover',application:'org'} as const
 export function TopicArt({topic}:{topic:Topic}){
-  return <i className="da-art" data-topic={topic}><Mark name={topicIcons[topic]} size={19}/></i>
+  return <i className="da-art" data-topic={themeOf(topic)}><Mark name={topicIcons[themeOf(topic)]} size={19}/></i>
 }
