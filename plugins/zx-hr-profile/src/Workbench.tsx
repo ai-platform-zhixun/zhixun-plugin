@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
 import { AnalysisEngine } from './AnalysisEngine'
 import { I } from './Charts'
+import { ChatQuestions } from './ChatQuestions'
 import { Report } from './Report'
 import { HoursCharts } from './HoursCharts'
 import {
@@ -361,13 +362,15 @@ export function Assistant({
               </div>
             )}
             {reading && <LinkedReading key={reading} dim={reading} kind={kind} show={show} />}
-            <div className="ai-starter-list" role="group" aria-label={subject + '常用问题'}>
-              {questions.map((item) => (
-                <button className="ai-starter" key={item.question} onClick={() => ask(item)}>
-                  {item.question}
-                </button>
-              ))}
-            </div>
+            <ChatQuestions turn={turns.length || reading || undefined}>
+              <div className="ai-starter-list" role="group" aria-label={subject + '常用问题'}>
+                {questions.map((item) => (
+                  <button className="ai-starter" key={item.question} onClick={() => ask(item)}>
+                    {item.question}
+                  </button>
+                ))}
+              </div>
+            </ChatQuestions>
           </>
         )}
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, type RefObject } from 'react'
 import { Loading } from './Loading'
 import brand from './brand.png'
 import { I } from './Charts'
+import { ChatQuestions } from './ChatQuestions'
 import {
   answer,
   change,
@@ -370,13 +371,15 @@ export function HoursChat({ h }: { h: Hours }) {
       ) : (
         <h3 className="hw-empty">让 AI 帮你分析工时投入</h3>
       )}
-      <div className="hw-suggestions" aria-label="工时投入常用问题" role="group">
-        {list.map((q) => (
-          <button key={q} onClick={() => run(intent(q)!, q)}>
-            {q}
-          </button>
-        ))}
-      </div>
+      <ChatQuestions turn={turn?.question}>
+        <div className="hw-suggestions" aria-label="工时投入常用问题" role="group">
+          {list.map((q) => (
+            <button key={q} onClick={() => run(intent(q)!, q)}>
+              {q}
+            </button>
+          ))}
+        </div>
+      </ChatQuestions>
     </>
   )
 }

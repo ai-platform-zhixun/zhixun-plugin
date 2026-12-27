@@ -183,7 +183,13 @@ test('Legacy Portrait keeps the dashboard outside the AI ribbon and conversation
       )
       assert.ok(reading.includes(dim + '解读'), dim)
       assert.ok(reading.includes('全部显示'))
-      assert.ok(reading.includes(dim + '常用问题'))
+      assert.ok(!reading.includes(dim + '常用问题'))
+      assert.match(reading, /aria-expanded="false" aria-label="展开推荐问题"/)
+      const empty = renderToStaticMarkup(createElement(module.exports.Assistant, {
+        kind, view: dim, open: true, board: false,
+      }))
+      assert.ok(empty.includes(dim + '常用问题'))
+      assert.doesNotMatch(empty, /展开推荐问题/)
       assert.ok(!reading.includes('hr-turn'))
     }
     for (const board of [false, true]) {

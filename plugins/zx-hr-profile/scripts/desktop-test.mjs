@@ -605,6 +605,8 @@ try {
        const tiles=desk.locator('[data-card]')
        const count=await tiles.count()
        assert.equal(count,[3,3,2,3,2][i])
+       const expand=desk.getByRole('button',{name:'展开推荐问题',exact:true})
+       if(await expand.isVisible())await expand.click()
        const before=await desk.locator('.hw-suggestions').innerText()
        assert.ok(!seen.has(before));seen.add(before)
        for(let j=0;j<count;j++){

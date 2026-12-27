@@ -13,6 +13,7 @@ import { charts, validSpec, compute, specTitle, type Spec } from './explore'
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
+import { ChatQuestions } from './ChatQuestions'
 import { ProfileRibbon } from './ProfileRibbon'
 import { EmployeeOverview } from './EmployeeOverview'
 import { Stats } from './SourceCharts'
@@ -554,7 +555,7 @@ export function Studio({
     )
       main.current?.scrollTo(0, 0)
     if (!selected) {
-      if (!directory?.length) return playLocal(['当前问题暂无预设解读，请选择下方问题。'])
+      if (!directory?.length) return playLocal(['当前问题暂无预设解读，可展开“推荐问题”继续提问。'])
       answer(['请在输入框下方选择模型'])
       return
     }
@@ -1569,23 +1570,26 @@ export function Studio({
                   <h3 className="hw-empty">{dimensionDemo ? '追问' : '让 AI 帮你分析'}{active ? def.title : (area?.name ?? currentTab)}</h3>
                 )
               )}
-              {!busy && (
-                <div className="hw-suggestions">
-                  {chips.slice(0, q ? 3 : 5).map(([t, fn]) => (
-                    <button
-                      key={t}
-                      onClick={
-                        selected &&
-                        (area || active) &&
-                        !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
-                          ? () => void ask(t)
-                          : fn
-                      }
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
+              {chips.length > 0 && (
+                <ChatQuestions turn={info?.id ?? turns.at(-1)?.info?.id ?? (busy || q || turns.length ? 'active' : undefined)}>
+                  <div className="hw-suggestions">
+                    {chips.slice(0, q ? 3 : 5).map(([t, fn]) => (
+                      <button
+                        key={t}
+                        disabled={busy}
+                        onClick={
+                          selected &&
+                          (area || active) &&
+                          !/查看.*(明细|依据|架构|成员)|换成|热力图|再加|排序|按数值/.test(t)
+                            ? () => void ask(t)
+                            : fn
+                        }
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </ChatQuestions>
               )}
               </div>
             </div>

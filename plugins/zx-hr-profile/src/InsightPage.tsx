@@ -10,6 +10,7 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
 import { I } from './Charts'
+import { ChatQuestions } from './ChatQuestions'
 import { Generation, Loading } from './Loading'
 import { InsightNumbers } from './InsightText'
 import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
@@ -551,7 +552,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       edit('')
       focusChat()
       schedule({id:++id.current,started:Date.now(),target:{topic,question},reason:'question',discuss:true,
-        response:reply??'暂不支持这个问题。可以选下面的问题生成洞察。'})
+        response:reply??'暂不支持这个问题。可展开“推荐问题”继续提问。'})
       return
     }
     run({ topic: destination, question }, 'question', true)
@@ -636,7 +637,9 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
                     </div>
                     </PortraitTurn>
                   )}
-                  {prompts}
+                  {visibleQuestions.length > 0 && (
+                    <ChatQuestions turn={pending?.id ?? past.at(-1)?.info.id}>{prompts}</ChatQuestions>
+                  )}
                 </div>
               </div>
             </div>
