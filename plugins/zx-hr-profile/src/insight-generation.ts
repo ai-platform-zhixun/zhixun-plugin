@@ -1,7 +1,7 @@
 import { review360, axes } from './review360.ts'
 import type { Data } from './analysis'
 import { employeeWorkPosition, organizationPosition, scriptedFeedback } from './insight-profile.ts'
-import { readPeerWorkload, utilization } from './insight-workload.ts'
+import { readPeerWorkload, adjacentMonths, eligibleDays, shortPersonalMonth, utilization } from './insight-workload.ts'
 
 export type GenerationReason = 'entry' | 'question' | 'topic' | 'drill' | 'regenerate'
 export const generationDelay: Record<GenerationReason, number> = {
@@ -185,6 +185,7 @@ function workChangePlot(months: ReturnType<typeof completeMonths>): InsightPlot 
     .slice(-2)
   if (valid.length !== 2) return
   const [before, after] = valid
+  if (!adjacentMonths(String(before.月份),String(after.月份))) return
   const previousDays = Number(before.工作日)
   const days = Number(after.工作日)
   const previousHours = Number(before.工时)
@@ -378,9 +379,10 @@ function reviewPlot(x: Data, complete: boolean): InsightPlot | undefined {
 }
 
 export function generateInsightPlot(x: Data, name: string, topic: string, complete: boolean, question = '') {
-  const months = completeMonths(x)
+  const months = completeMonths(x).filter(row=>!x.person||eligibleDays(row.工作日,true))
   switch (topic) {
     case '工作投入':
+      if (shortPersonalMonth(x)) return
       if (/工时为什么变化|工时.{0,5}增量|下钻分析.*有效工时/.test(question)) {
         const change = workChangePlot(months)
         if (change) return change

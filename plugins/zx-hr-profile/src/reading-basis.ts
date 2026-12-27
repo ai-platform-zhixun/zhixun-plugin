@@ -194,7 +194,7 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
       const comparison=id.startsWith('staff-')?'11 月饱和度 *'+end.rate.toFixed(1)+'%*，'+(end.rate===119?'与部门持平':'比部门'+(end.rate>119?'高 ':'低 ')+Math.abs(end.rate-119).toFixed(1)+' 个百分点')+'。':''
       return {...d,tags:uniq(focus),summary:comparison+d.summary,proof:[statement,...d.proof]}
     }
-    return {...d,tags:focus}
+    return {...d,tags:focus,proof:[...d.proof]}
   })
   return {...r,lead,dimensions,tags:uniq(important),colors:{},date:period}
 }

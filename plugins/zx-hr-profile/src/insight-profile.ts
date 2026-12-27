@@ -1,5 +1,5 @@
 import type { Data } from './analysis'
-import { utilization } from './insight-workload.ts'
+import { eligibleDays, shortPersonalMonth, utilization } from './insight-workload.ts'
 
 const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const string = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
@@ -167,6 +167,7 @@ export function consecutiveReviews(x: Data) {
 }
 
 export function employeeWorkPosition(x: Data) {
+  if (shortPersonalMonth(x)) return
   const refs = new Map(
     (x.facts?.insightEmployeeBenchmarks ?? [])
       .filter(
@@ -183,8 +184,7 @@ export function employeeWorkPosition(x: Data) {
         month >= x.date.slice(0, 7) ||
         !number(row.工时) ||
         row.工时 < 0 ||
-        !number(row.工作日) ||
-        row.工作日 < 10
+        !eligibleDays(row.工作日, true)
       )
         return []
       return [

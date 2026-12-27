@@ -4,7 +4,7 @@ import type { Chart } from './layered-model'
 import type { Data } from './analysis'
 import type { Reading } from './executive-reading'
 import type { Row } from './layered-cache'
-import { type Highlight, pct, resultWord, sum } from './scope-insights'
+import { type Highlight, pct, assignmentProgress, sum } from './scope-insights'
 import { SignalDetail } from './InsightSignals'
 
 type Navigation={enter:(path:number[])=>void; openEmployee:(code:string)=>void}
@@ -75,15 +75,18 @@ function Composition({x,enter}:{x:Data;enter:Navigation['enter']}){
 
 function Contributions({work,openEmployee}:{work:Row[];openEmployee:Navigation['openEmployee']}){
   const [pending,filter]=useState(false)
-  const left=work.filter(row=>!resultWord(String(row.进度)))
+  const [limit,show]=useState(15)
+  const {people,pending:left}=assignmentProgress(work)
+  const visible=pending?left:people
   return <details className="sc-work">
-    <summary>查看 {work.length} 项工作分工与进展　<span>{left.length} 项待跟进</span></summary>
-    <button type="button" aria-pressed={pending} onClick={()=>filter(!pending)}>{pending?'显示全部':'只看待跟进'}</button>
-    {(pending?left:work).map(row=><button type="button" className="sc-assignment" key={row.工号}
+    <summary>查看 {people.length} 人的工作分工与进展　<span>{left.length?left.length+' 人待跟进':'均已完成'}</span></summary>
+    {!!left.length&&<button type="button" aria-pressed={pending} onClick={()=>{filter(!pending);show(15)}}>{pending?'显示全部':'只看待跟进'}</button>}
+    {visible.slice(0,limit).map(row=><button type="button" className="sc-assignment" key={row.工号}
       onClick={()=>openEmployee(String(row.工号))}>
       <b>{row.事项}</b><span>{row.进度}</span><span>{row.贡献}</span>
       <span>{row.分工} · {row.姓名} ›</span>
     </button>)}
+    {visible.length>limit&&<button type="button" onClick={()=>show(limit+15)}>继续查看（剩余 {visible.length-limit} 人）</button>}
   </details>
 }
 

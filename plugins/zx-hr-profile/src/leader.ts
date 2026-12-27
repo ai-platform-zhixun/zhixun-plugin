@@ -1,7 +1,7 @@
 import type { Data } from './analysis'
 import { employeeWorkPosition, organizationPosition } from './insight-profile.ts'
 import { shortUnit } from './insight-generation.ts'
-import { utilization } from './insight-workload.ts'
+import { eligibleDays, shortPersonalMonth, utilization } from './insight-workload.ts'
 
 const valid = (v:unknown):v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const index = (s:string) => +s.slice(0,4)*12 + +s.slice(5)
@@ -11,12 +11,12 @@ export type CompareRow = {label:string;rate:number;benchmark?:number;path?:numbe
 
 // Do not turn a sparse series into a continuous trend or infer a formal working-hours standard.
 export function leaderView(x:Data) {
-  if (x.tags?.length) return
+  if (x.tags?.length || shortPersonalMonth(x)) return
   const person=!!x.person
   const eligible=(x.facts?.months??[]).flatMap(row=>{
     const {月份:key,工作日:days,工时:hours}=row
     if (typeof key!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)||key>=x.date.slice(0,7)||
-        !valid(days)||days<=0||!valid(hours)||(person&&days<10)) return []
+        !eligibleDays(days,person)||!valid(hours)) return []
     return [{key,days,hours,daily:hours/days,rate:utilization(hours,days),data:row}]
   }).sort((a,b)=>b.key.localeCompare(a.key))
   const now=eligible[0]

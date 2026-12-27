@@ -10,6 +10,7 @@ import { I } from './Charts'
 import { useRoster } from './PortraitViews'
 import { useSnapshots } from './Scope'
 import { leaderView } from './leader'
+import { scopeQuestions } from './scope-insights'
 import { exampleReading, examples, liveReading, readingReport, recommendedQuestions, type Reading } from './executive-reading'
 import { groupEvents, projects, units } from './reading-examples'
 import { ratings, unrated } from './group-insights'
@@ -128,10 +129,10 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
   const group=example==='group',dept=example==='dept'
-  const questions=example?recommendedQuestions(example,r):r.coverage||r.rotation?r.questions.map(([q])=>q):[]
+  const questions=example?recommendedQuestions(example,r):r.coverage||r.rotation?scopeQuestions(r):[]
   const rotation=r.rotation
   const openRotation=()=>show({title:person?'轮岗经历与安排':'轮岗与岗位交接',mode:'rotation',basis:1})
-  if(rotation&&questions.includes(rotation.question)){
+  if(example&&rotation&&questions.includes(rotation.question)){
     questions.splice(questions.indexOf(rotation.question),1)
     questions.splice(group?4:3,0,rotation.question)
   }
@@ -177,7 +178,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     const d=r.dimensions[i]
     if(!example){
       evidence({title:i===last&&view?'日均工时与折算饱和度':d.name+' · 分析依据',value:'',unit:'',caption:r.date,tab:i+1,
-        details:[d.summary.replaceAll('*',''),...d.proof,d.next]})
+        details:[...new Set([d.summary,...d.proof,d.next].filter(Boolean).map(plain))]})
       return
     }
     if(lead!=null){
@@ -185,7 +186,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       if(example==='staff-yue'&&r.lead[lead].tag==='交接待验证')return training()
       if((dept&&lead===0)||(group&&lead===0))return projectList()
       if(group&&(lead===1||lead===2))return openUnit(lead===1?0:3)
-      if(dept&&lead===(alternate?4:3))return show({title:'出差与休假',basis:3,lines:[r.lead[lead].text,r.questions[11][1],r.questions[4][1]],people:high.slice(0,2)})
+      if(dept&&lead===(alternate?4:3))return show({title:'出差与休假',basis:3,lines:[r.lead[lead].text,...r.questions.filter(([q])=>q.startsWith('为什么出差人次')||q==='谁的休假还没落实？').map(([,answer])=>answer)],people:high.slice(0,2)})
     }
     show({title:(lead!=null?r.lead[lead].title:d.name)+' · 分析依据',basis:i,focus:lead,lines:lead!=null?[r.lead[lead].text]:[d.summary],
       people:dept&&i===3?high:dept&&i===1?['staff-yue']:undefined})
@@ -274,11 +275,11 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
             <div className="rd-analysis">
               {!example&&i===3&&r.employee&&<AnnualReview rows={r.employee.performance.rows}/>}
               {radar?null:visibleRows?<Records rows={visibleRows}/>:
-                !proof&&d.proof.slice(i===3&&r.employee?r.employee.performance.rows.length:0).slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
+                !proof&&d.proof.slice(i===3&&r.employee?r.employee.performance.rows.length:0).filter(line=>!plain(d.summary).includes(plain(line))).slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
               {!group&&d.next&&<p className="rd-next">{d.next}</p>}
               <div className="rd-links">
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
-                {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:[d.proof.at(-1)!]})}>查看 3 人</button>}
+                {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:d.proof.filter(line=>line.startsWith('【连续记录】'))})}>查看 3 人</button>}
                 {dept&&i===0&&<button onClick={projectList}>查看六项进度</button>}
                 {(dept&&i===1||example==='staff-yue'&&i===2)&&<button onClick={training}>查看交接进度</button>}
                 {example==='staff-gao'&&i===4&&<button onClick={plan}>替班试排</button>}

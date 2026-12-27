@@ -4,6 +4,20 @@ import type { Row } from './layered-cache'
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
 const label = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 export const utilization = (hours: number, days: number) => (100 * hours) / (days * 7)
+// Personal workload comparisons require ten valid days. Organisation totals still include every recorded hour.
+export const personalMonthMinimum = 10
+export const eligibleDays = (days: unknown, personal: boolean): days is number =>
+  isNumber(days) && (personal ? days >= personalMonthMinimum : days > 0)
+export function adjacentMonths(before: string, after: string) {
+  const index = (key:string) => Number(key.slice(0,4))*12 + Number(key.slice(5))
+  return index(after) - index(before) === 1
+}
+// Never present a previous, busier month as the current one when the latest month is sparse.
+export function shortPersonalMonth(x: Data) {
+  return !!x.person && x.facts?.months?.some(row =>
+    typeof row.月份==='string' && adjacentMonths(row.月份, x.date.slice(0,7)) &&
+    (!eligibleDays(row.工作日,true) || !isNumber(row.工时) || row.工时<0))
+}
 const enoughRecords = (n: number, expected: number) => n >= 10 && n >= expected * 0.8
 
 type PeerWorkload = {

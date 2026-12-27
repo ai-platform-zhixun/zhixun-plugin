@@ -53,7 +53,7 @@ export function rotationReading(x:Data){
     }
   }else{
     question='已轮岗多少人？哪些岗位还没人接手？'
-    label=open?open+'人未定接手人':plan?plan+'人计划轮岗':done?'年内轮岗'+done+'人':''
+    label=open?open+'人待交接':plan?plan+'人计划轮岗':done?'年内轮岗'+done+'人':''
     meaning=open?'关注':'事实'
     const active=done?'年内已有 '+done+' 人轮岗'+(times!==done?'，共 '+times+' 次':'')+'。':'年内暂无正式轮岗。'
     const upcoming=plan?'到 2027 年底计划轮岗 '+plan+' 人，'+(open?open+' 人尚未明确接手人。':'均已明确接手人。'):'到 2027 年底暂无轮岗计划。'
@@ -66,7 +66,7 @@ export function rotationReading(x:Data){
     }else if(open){
       const byTeam=new Map<string,number>()
       for(const row of list){
-        const name=String(x.path.length?row.部门:row.单位)
+        const name=String((x.path.length?row.部门:row.单位)||'未登记部门')
         byTeam.set(name,(byTeam.get(name)??0)+Number(row.计划)-Number(row.已定))
       }
       const [team,n]=[...byTeam.entries()].sort((a,b)=>b[1]-a[1])[0]
@@ -90,13 +90,13 @@ export function withRotation(r:Reading,x:Data):Reading{
   r.questions=[...r.questions,[v.question,v.answer]]
   if(!v.label)return r
   const personal=!!x.person
-  const note=personal?v.summary:'计划轮岗 '+v.plan+' 人'+(v.open?'，其中 '+v.open+' 人尚未明确原岗接手人。':'。')
+  const note=personal?v.summary:'至 2027 年底计划轮岗 '+v.plan+' 人'+(v.open?'，其中 '+v.open+' 人尚未明确原岗接手人。':'。')
   const updated={...d,tags:[...new Set([...d.tags,v.label])],
     proof:[...d.proof,'轮岗安排 · '+v.answer]}
   if(personal||v.plan>0){
     updated.summary=d.summary.replace(/明年底前计划轮岗 \d+ 人。/,'')+note
   }
   r.dimensions=r.dimensions.map((row,i)=>i===1?updated:row)
-  if(personal&&v.open)r.tags=[...new Set([...r.tags,v.label])]
+  if(v.open&&(personal||!r.scenarioId))r.tags=[...new Set([...r.tags,v.label])]
   return r
 }

@@ -17,6 +17,7 @@ type Point = { tag?:string; title:string; text:string; cue:string; index:number 
 export type Reading = {
   name:string; date:string; info:string[]; tags:string[]; colors:Record<string,string>; topic:string
   lead:Point[]; dimensions:Dimension[]; questions:[string,string][]; actions:string[][]
+  scenarioId?:string
   employee?:EmployeeEvidence
   rotation?:import('./rotation').Rotation
   review?:import('./review360').Review
@@ -50,6 +51,7 @@ export function exampleReading(id:string, alternate=false, x?:Data):Reading {
     if(id==='group')return {title,text,index:point.index,cue:['36 / 38 项','缩短 2 天','2,080 万元','16 项应用','119.6%'][i]}
     return {...point,title,text}
   })},id,alternate)
+  r.scenarioId=id
   if(!x)return r
   return enrich(x,x.person&&id.startsWith('staff-')?attachEmployee(r,x,true):r,id)
 }
@@ -62,7 +64,7 @@ export function recommendedQuestions(id:string,r:Reading,dimension?:number):stri
 }
 
 export function readingReport(r:Reading, full:boolean) {
-  const current=scenarios.find(s=>s.name===r.name&&r.date===period)
+  const current=scenarios.find(s=>s.id===r.scenarioId&&s.name===r.name&&r.date===period)
   return [r.name+' · 智询洞察　'+r.date,r.info.join('　'),r.tags.join(' · '),'综合评价',
     ...r.lead.map((p,i)=>(i+1)+'．'+p.title+'　'+p.text),
     ...r.dimensions.flatMap((d,i)=>['\n'+d.name+'　'+d.tags.join(' · '),d.summary,...(full?[
