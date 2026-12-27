@@ -120,8 +120,14 @@ export async function checkBasis({desk,page,capture,app}){
         points++
       }
     }
-    const top=await hero.locator('.rd-top .rd-tags').innerText()
+    const top=await hero.locator('.rd-top .rd-tags button').allInnerTexts()
+    assert.ok(top.length>0&&top.length<=6,r.name+' 首页只保留核心标签')
     const states=await hero.locator('.rd-dim .rd-tags').evaluateAll(rows=>rows.map(row=>Array.from(row.querySelectorAll('button'),b=>[b.innerText,b.dataset.meaning])))
+    for(const [label,meaning] of states.flat())if(meaning==='预警')assert.ok(top.includes(label),label)
+    if(id==='group'){
+      assert.ok(!top.includes('获奖增多'))
+      assert.ok(states[2].some(([label])=>label==='获奖增多'))
+    }
     for(const [label,meaning,pattern] of ({
       group:[['两项延期','预警',/线路复测/]],dept:[['3人持续高负荷','关注',/夜班集中/]],
       'staff-gao':[['连续高负荷','预警',/8\.5/],['加班逐月增加','关注',/32.*35.*38/],['兼岗时间冲突','预警',/重叠 2 小时/]]
@@ -136,7 +142,8 @@ export async function checkBasis({desk,page,capture,app}){
       await dialog.waitFor({state:'detached'})
     }
     for(const [j,point] of r.lead.filter(p=>p.tag!=='骨干独立带队').entries()){
-      assert.ok(top.includes(point.tag),r.name+' / '+point.tag)
+      const detailed=states[point.index].some(([label])=>label===point.tag)
+      assert.ok(top.includes(point.tag)||detailed,r.name+' / '+point.tag+' 必须在核心区或所属维度展示')
       await lead.nth(j+offset).click()
       const dialog=hero.locator('dialog[open]')
       await dialog.locator('.rd-records').waitFor()

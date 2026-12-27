@@ -153,7 +153,10 @@ export async function checkInsights({ page, desk, capture, app }) {
   await waitForGeneration()
   await topicWait('出差与调配')
   assert.match(await ix.locator('.ix-question-chart').innerText(), /出差较频繁部门/)
-  assert.match(await canvas.innerText(), /商品一部出差 17 次/)
+  // All travel views count departures in November, including trips returning in December.
+  assert.match(await canvas.innerText(), /商品一部出差 21 次/)
+  assert.match(await canvas.innerText(), /集团本部 · 21 次 \/ 40 人/)
+  assert.match(await canvas.innerText(), /52\.5 次 \/ 百人/)
   assert.match(await canvas.innerText(), /期货衍生品部/)
   await shot('部门出差对照')
   await click('回到本期洞察')
