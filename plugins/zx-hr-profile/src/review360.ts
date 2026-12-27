@@ -41,8 +41,8 @@ export function summarizeReview(input:Group[],period:string){
   const focus=gap>=8?last:groups[weakest(spreads[low])]
   const opinion=focus.suggestion||groups.find(g=>g.suggestion)?.suggestion
   const next=opinion?opinion+'。':actions[gap>=8?diff:low]
-  const title=axes[high]+'得分最高'+(gap>=8?'，'+axes[diff]+'评价有分歧':scores[low]<80?'，'+axes[low]+'待加强':'')
-  const summary=count+' 人参与，综合 *'+overall+' 分*。'+strength+detail
+  const title=high===low?'六项得分相同':axes[high]+'得分最高'+(gap>=8?'，'+axes[diff]+'评价有分歧':scores[low]<80?'，'+axes[low]+'待加强':'')
+  const summary=count+' 人参与，综合 *'+overall+' 分*。'+(scores[high]===scores[low]?strength:main+'。')+detail
   const signals:Sign[]=[{label:scores[high]>=90?strengths[high]:main,meaning:scores[high]>=90?'达标':'事实',
     rule:'单项得分达到 90 分，列为本轮优势。',fact:strength}]
   if(gap>=8)signals.push({label:axes[diff]+'有分歧',meaning:'关注',rule:'同一项的最高与最低组均分相差至少 8 分。',fact:contrast})

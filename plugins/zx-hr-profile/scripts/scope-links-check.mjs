@@ -86,6 +86,14 @@ export async function checkScopeLinks({page,desk,app,capture,click,out}) {
       await capture('评分对照')
       await radar.getByRole('button',{name:'综合',exact:true}).click()
       assert.equal(await radar.locator('.rv-peer').count(),0)
+      await radar.getByRole('button',{name:'同级',exact:true}).click()
+      for(const mode of ['全面','精简','全面','精简']){
+        await area.locator('.ly-switch').getByRole('button',{name:mode,exact:true}).click()
+        await area.getByText('正在读取全面明细').waitFor({state:'hidden'})
+        assert.equal(await radar.count(),1,'切换解读深度后只保留一张雷达图')
+        assert.equal(await radar.locator('.rv-peer').count(),1,'同一员工切换深度保留同级对照')
+        assert.deepEqual(await radar.locator('.rv-line strong').allTextContents(),scores)
+      }
     }
     if(name==='成就信息'){
       assert.match(await area.locator('.canvas-reading').innerText(),/异常交易预警优化/)

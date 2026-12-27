@@ -751,7 +751,7 @@ export function Layered({
       </div>
       {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && reading}
-      {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={id} review={profile.review}/>}
+      {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={readingKey('review',x.version,x.revision,scope)} review={profile.review}/>}
       {loadCharts &&
         !payload?.facts &&
         (payload?.failed ? (

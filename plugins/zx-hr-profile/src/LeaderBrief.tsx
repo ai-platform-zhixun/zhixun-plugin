@@ -253,7 +253,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           </header>
           <Tags tags={d.tags} id={example} r={r} open={()=>explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
-          {radar&&<div className="rd-graphic"><ReviewRadar key={r.name} review={radar}/></div>}
+          {radar&&<div className="rd-graphic"><ReviewRadar key={String(x.person?.基本信息?.工号??r.name)} review={radar}/></div>}
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
               {i===last&&view?<><Trace view={view}/><Comparison view={view} enter={enter} show={()=>explain(i)}/></>:

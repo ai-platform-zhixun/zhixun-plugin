@@ -19,6 +19,7 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
     const key=name+' / '+title+' / '+mode
     await depth.getByRole('button',{name:mode,exact:true}).click()
     await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
+    assert.equal(await screen.locator('.review360').count(),title==='360评价'?1:0,key+' 只在员工第三维展示一张雷达图')
     assert.equal(await screen.locator('.tp-insight details[open]').count(),0,key)
     assert.equal(await screen.locator('.tp-context').count(),mode==='全面'?await topics.count():0,key)
     const jumps=screen.locator('.tp-jumps > div button')

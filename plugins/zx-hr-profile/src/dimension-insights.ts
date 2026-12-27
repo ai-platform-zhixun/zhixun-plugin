@@ -281,7 +281,8 @@ export function chartGroupInsight(x: Data, tab: number, group: string, cards: Ch
     }
     if(/工时与|饱和|作息|月度明细/.test(group)){
       const ref=x.person?baseline?.median:x.path.length&&x.facts?.coverage?.length?118.5:undefined
-      const rank=ref!=null?'，比'+(x.person?'同部门其他员工中位数':'集团平均水平')+point(now.rate,ref):''
+      const comparison=x.person?'同部门其他员工中位数':'集团平均水平'
+      const rank=ref==null?'':point(now.rate,ref)==='接近'?'，与'+comparison+'持平':'，比'+comparison+point(now.rate,ref)
       const change=prev?point(now.rate,prev.rate):''
       return copy(month+'饱和度 '+pct(now.rate)+rank,month+'日均工作 '+now.daily.toFixed(2)+' 小时。'+
         (prev?'上月饱和度 '+pct(prev.rate)+'，本月'+(change==='接近'?'与上月接近':'比上月'+change)+'。':'')+

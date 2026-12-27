@@ -7,7 +7,7 @@ const headlines: Record<string,string[]> = {
   group:['业务和技术人员接近八成，技术力量过半在飞创','空编集中在本部和飞创，物业有三个岗位急需接替人',
     '到期工作还有两项未验收，持续优秀的员工有 51 人','商务运营负荷最高，已有三人两次推迟年假'],
   dept:['年轻骨干已牵头四项重点工作，三项通过验收','一线补充了三人，灾备指挥仍需落实接替人',
-    '常规变更有更多人能独立完成，灾备演练仍待复测','运行保障已占一半工时，三人的高负荷需要分别处理'],
+    '能独立变更系统的员工增至 11 人，备用线路复测尚未完成','运行保障占工时过半，2 人加班多、1 人夜班集中'],
   'staff-mu':['负责核心设备更新，最后两台需同时投用','从跟随导师到独立主持第二批更换',
     '可以独立更换设备，恢复旧系统还要演练','逐台检查的做法已写入最后一批投用方案','设备更新期间仍需承担日常保障'],
   'staff-jia':['新任负责人需要同时协调四个专业组','演练改期后，线路复测和现场值守都要落实',
@@ -46,7 +46,7 @@ export function managementBrief(id:string,index:number,r:Reading){
     }
     if(index===3&&lead){
       analysis=plain(lead.text)+'这两人月加班均超过 30 小时，另一人夜班集中。运行保障占比从 44.5% 升至 52%，项目投入减少 160.5 小时。'
-      advice='前两人优先分担任务，夜班人员优先调整轮班间隔，另需落实两人的延期休假。'
+      advice='给连续加班的 2 人分担部分任务，给夜班集中的 1 人拉开轮班间隔。2 名推迟休假的员工，需重新排定日期。'
     }
   }else if(r.employee&&index===3&&r.employee.performance.history){
     analysis=analysis.replace(plain(r.employee.performance.history),plain(r.employee.performance.summary)+' ')
