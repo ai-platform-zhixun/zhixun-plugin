@@ -147,7 +147,7 @@ const skillRecords:Record<string,Record<string,string>>={
 }
 const labels:Record<string,string[]> = {
   group:['两项延期','研发交付提速','对外签约增长','获奖增多','商务运营负荷高'],
-  dept:['交易运行稳定','年轻骨干带队','持续高负荷','联调出差多','灾备交接中'],
+  dept:['交易运行稳定','年轻骨干带队','3人持续高负荷','联调出差多','灾备接替待验证'],
   'staff-gao':['补测获采纳','兼岗时间冲突','加班逐月增加'],
   'staff-mu':['首次带项目','应急处置待验证','兼顾日常保障'],
   'staff-jia':['接任后运行平稳','骨干独立带队','带教见效','排班待调整'],
@@ -168,10 +168,9 @@ const extras:Record<string,string[][]>={
   'staff-zhang':[['本月入职'],['跟岗学习'],['告警待练习'],['培训表已更新'],['仅有首月记录']]
 }
 export function decorate(r:Reading,id:string,alternate:boolean):Reading{
-  const tags=alternate&&id==='dept'?['两项待完成','带教见效','一线增加3人','持续高负荷','联调出差多']
+  const tags=alternate&&id==='dept'?['两项待完成','带教见效','一线增加3人','3人持续高负荷','联调出差多']
     :alternate&&id==='group'?['两项延期','研发交付提速','往年合同贡献六成','调研采纳增多','商务运营负荷高']:labels[id]
   const lead=r.lead.map((p,i)=>({...p,tag:tags[i]}))
-  const colors={...r.colors}
   const important=[...tags]
   if(id==='group')important.splice(3,0,'业务技术为主')
   if(id.startsWith('staff-'))important.unshift(r.tags[0])
@@ -183,11 +182,11 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
     if(id==='dept')signals.push(['两项待完成','一线增加3人','带教见效','联调出差多'][i])
     if(id==='group'&&i===2)signals.unshift(continuousTag,newcomerTag,'调研采纳增多')
     const focus=uniq([...signals,...extras[id][i],...d.tags].filter(tag=>
-      !['兼顾值守和演练','加班逐月增多','3人持续高负荷','交接待验证'].includes(tag)||id==='staff-yue'&&tag==='交接待验证'))
+      !['兼顾值守和演练','加班逐月增多','持续高负荷','灾备交接中','交接待验证'].includes(tag)||id==='staff-yue'&&tag==='交接待验证'))
     if(i===r.dimensions.length-1){
       const series=work(id),end=series.at(-1)!
-      const high=series.length===3&&series.every(m=>m.hours/m.days>=8.5)
-      const rising=series.length===3&&series.every((m,j)=>!j||m.ot>series[j-1].ot)
+      const high=id.startsWith('staff-')&&series.length===3&&series.every((m,k)=>m.days>0&&m.hours/m.days>=8.5&&(!k||m.month===series[k-1].month+1))
+      const rising=id.startsWith('staff-')&&series.length===3&&series.every((m,j)=>!j||m.month===series[j-1].month+1&&m.ot>series[j-1].ot)
       if(high)focus.push('连续高负荷')
       if(rising)focus.unshift('加班逐月增加')
       const statement='【11 月折算】'+fmt(end.hours)+' 小时 ÷（'+fmt(end.days)+' 人日 × 7 小时）= '+end.rate.toFixed(1)+'%。'
@@ -196,11 +195,7 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
     }
     return {...d,tags:focus}
   })
-  for(const tag of [...important,...dimensions.flatMap(d=>d.tags)]){
-    if(/冲突|延期|待|延休|推迟|负荷|加班|夜班集中|临近退休|交接中|退休集中|将退休/.test(tag))colors[tag]='attn'
-    else if(/提速|提高|优秀|增长|获奖|骨干|独立|采用|获采纳|见效|完整|稳定|平稳|牵头|进步/.test(tag))colors[tag]='good'
-  }
-  return {...r,lead,dimensions,tags:uniq(important),colors,date:period}
+  return {...r,lead,dimensions,tags:uniq(important),colors:{},date:period}
 }
 
 // Reuse the paired rows in the native monthly charts too. Never mutate a cached snapshot

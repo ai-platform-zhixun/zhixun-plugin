@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Tags } from './InsightSignals'
+export { Tags }
 import { I } from './Charts'
 import { Face } from './Face'
 import type { Data } from './analysis'
@@ -10,12 +12,6 @@ import { History, SupportingChart, BarsChart } from './ReadingVisuals'
 
 export function Text({value}:{value:string}){
   return <>{value.split('*').map((s,i)=>i%2?<strong key={i}>{s}</strong>:s)}</>
-}
-
-export function Tags({tags,r,open}:{tags:string[];r:Reading;open?:(tag:string)=>void}){
-  return <span className="rd-tags">{tags.map(tag=>open?
-    <button key={tag} data-tone={r.colors[tag]} onClick={()=>open(tag)} title={tag+' · 查看依据'}>{tag}</button>:
-    <span key={tag} data-tone={r.colors[tag]}>{tag}</span>)}</span>
 }
 
 function Skyline(){
@@ -53,7 +49,7 @@ export function ProfileTop({x,r,id,project,open,basic}:{x:Data;r:Reading;id?:str
     <div className="rd-profile">
       {x.person&&<button className="rd-open-person" aria-label="查看员工基本资料" onClick={basic}><StaffFace x={x} name={r.name}/></button>}
       <div>
-        <header><h3>{r.name}</h3><Tags tags={r.tags} r={r} open={open}/></header>
+        <header><h3>{r.name}</h3><Tags id={id} r={r} open={open}/></header>
         {division&&<p>{group?'覆盖集团本部和 6 家所属机构。行政服务公司按本级统计，物业管理公司、商务运营公司分别列示。':'负责核心交易系统运行、基础设施改造与灾备保障。4 项所重点工作由多个专业组协作完成。'}</p>}
         <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong>{k==='在册'&&<small> {group?'年内 +36':'本月 +2'}</small>}</span>):
           profileFields(x,r).map((s,i)=><span key={i}>{s}</span>)}
@@ -175,7 +171,7 @@ export function Visual({r,id,index:i,unit,ratingDetails}:{r:Reading;id:string;in
       <h5>核准加班</h5><BarsChart values={list.map(m=>[m.month+' 月',m.ot])} unit=" 小时"/>
       {list.length===1&&<p>本月首次入职，仅展示已登记月份。</p>}</div>
       <div className="rd-chart"><h5>工作去向 · 占比 %</h5><Distribution parts={r.effort!}/><p>{r.dimensions[i].proof[2]}</p>
-      <p>有效工时 <b>{fmt(list.at(-1)!.hours)} 小时</b>，分母为 {list.at(-1)!.days} 个有效工作日 × 7 小时。</p></div></div>
+      <p>有效工时 <b>{fmt(list.at(-1)!.hours)} 小时</b>，实际出勤 {list.at(-1)!.days} 个工作日。</p></div></div>
   }
   if(i===2)return <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/>
     {!!r.employee?.feedback.length&&<p><b>360 反馈</b>　{r.employee.feedback[0][1]}。{r.employee.feedback[0][2]}。</p>}

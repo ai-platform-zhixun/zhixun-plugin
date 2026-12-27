@@ -19,6 +19,10 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
     await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
     assert.equal(await screen.locator('.tp-insight details[open]').count(),0,key)
     assert.equal(await screen.locator('.tp-context').count(),mode==='全面'?await topics.count():0,key)
+    const jumps=screen.locator('.tp-jumps > div button')
+    assert.equal(await jumps.count(),await screen.locator('[data-jump]').count(),key)
+    assert.ok((await jumps.count())>=await paths.count(),key)
+    assert.doesNotMatch((await screen.locator('.tp-context,.tp-result,.hr-reading-body').allInnerTexts()).join(' '),/÷|× 7|工作日分母|画像摘录/,key)
     assert.equal(await paths.locator('.tp-section').count(),await topics.count(),key+' 子维度必须匹配业务图组')
     assert.equal(await panels.count(),counts[index],key+' 原图表应和旧版全面一致')
     const groups=await paths.locator('.wk-region').evaluateAll(nodes=>nodes.map(node=>[
@@ -36,6 +40,23 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
       return first && first.getBoundingClientRect().top < e.querySelector('.tp-section').getBoundingClientRect().top
         && e.scrollWidth<=e.clientWidth+2
     }),key+' 原图表优先')
+    if(mode==='精简'){
+      await jumps.nth(1).click()
+      assert.ok(await screen.evaluate(node=>{
+        const target=node.querySelectorAll('[data-jump]')[1]
+        const top=node.querySelector('.tp-jumps').getBoundingClientRect().bottom
+        return target.getBoundingClientRect().top>=top-1&&target.getBoundingClientRect().top<top+16
+      }),key+' 跳转到第二组')
+      if(id==='group'&&title==='工时投入'){
+        await jumps.first().focus()
+        await jumps.first().press('ArrowRight')
+        assert.ok(await jumps.nth(1).evaluate(n=>n===n.ownerDocument.activeElement))
+        await jumps.nth(1).press('Enter')
+        await jumps.filter({hasText:'替班安排'}).click()
+        assert.ok(await screen.locator('[data-jump]:focus').getAttribute('data-jump').then(label=>label.includes('现场接手')))
+      }
+      await screen.locator('.tp-up').click()
+    }
     if(title==='工时投入'&&id==='group')assert.ok(await panels.evaluateAll(items=>
       items[0].getBoundingClientRect().right<=items[1].getBoundingClientRect().left),key+' 应双列排图')
   }
@@ -95,6 +116,20 @@ export async function checkBasis({desk,page,capture,app}){
       }
     }
     const top=await hero.locator('.rd-top .rd-tags').innerText()
+    const states=await hero.locator('.rd-dim .rd-tags').evaluateAll(rows=>rows.map(row=>Array.from(row.querySelectorAll('button'),b=>[b.innerText,b.dataset.meaning])))
+    for(const [label,meaning,pattern] of ({
+      group:[['两项延期','预警',/线路复测/]],dept:[['3人持续高负荷','关注',/夜班集中/]],
+      'staff-gao':[['连续高负荷','预警',/8\.5/],['加班逐月增加','关注',/32.*35.*38/],['兼岗时间冲突','预警',/重叠 2 小时/]]
+    })[id]??[]){
+      const tag=hero.locator('.rd-top .rd-tags button').filter({hasText:label})
+      assert.equal(await tag.getAttribute('data-meaning'),meaning)
+      await tag.click()
+      const dialog=hero.locator('dialog.signal-dialog[open]')
+      assert.match(await dialog.innerText(),pattern)
+      assert.ok((await dialog.innerText()).includes(r.name))
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({state:'detached'})
+    }
     for(const [j,point] of r.lead.filter(p=>p.tag!=='骨干独立带队').entries()){
       assert.ok(top.includes(point.tag),r.name+' / '+point.tag)
       await lead.nth(j+offset).click()
@@ -152,7 +187,9 @@ export async function checkBasis({desk,page,capture,app}){
       await checkPanels({screen,topics,id,name:r.name,title:d.name,index:i,baseline})
       if(id.startsWith('staff-'))await desk.locator('.px-id .bd-face').waitFor()
       const proof=screen.locator('.ly-proof')
-      if(i>0)await screen.locator('.ly-actions').getByText('查看依据',{exact:true}).click()
+      assert.equal(await proof.count(),0,'默认不展开计算依据')
+      assert.deepEqual(await screen.locator('.ly-reading .rd-tags button').evaluateAll(bs=>bs.map(b=>[b.innerText,b.dataset.meaning])),states[i],id+d.name+' 首页与维度标签相同')
+      await screen.locator('.ly-actions').getByText('查看依据',{exact:true}).click()
       await proof.waitFor()
       const text=await screen.locator('.canvas-reading').innerText()
       assert.ok(text.includes(summaries[i]),r.name+d.name+' '+text.slice(0,260))

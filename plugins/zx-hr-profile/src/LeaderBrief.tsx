@@ -245,7 +245,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
             <button className="rd-see" onClick={()=>explain(i)}>查看依据 <I k="right" s={12}/></button>
             <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
           </header>
-          <Tags tags={d.tags.slice(0,6)} r={r} open={()=>explain(i)}/>
+          <Tags tags={d.tags} id={example} r={r} open={()=>explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">

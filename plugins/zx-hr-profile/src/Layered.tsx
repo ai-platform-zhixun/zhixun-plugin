@@ -7,6 +7,8 @@ import { Stats } from './SourceCharts'
 import type { Area } from './regions'
 import type { Mode } from './studio'
 import { panelFacts, panelModes, position, type Panel } from './panel-source'
+import { Tags } from './InsightSignals'
+import { managementBrief } from './management-brief'
 import { TopicBoard, type LinkedSection } from './TopicBoard'
 import { topicPage } from './dimension-topics'
 import { exampleReading } from './executive-reading'
@@ -294,13 +296,9 @@ function Reading({
   const profile = subject && tab ? exampleReading(subject, false, x) : undefined
   const dimension = profile?.dimensions[tab - 1]
   const basis = subject && dimension ? assessment(subject, tab - 1, profile) : undefined
-  const demoCopy = profile && dimension && basis ? {
-    title: generation.refreshed ? basis.question : dimension.tags.slice(0, 3).join(' · '),
-    analysis: [dimension.summary, ...profile.lead.filter(p => p.index === tab - 1 &&
-      !(profile.employee && tab === 1) && !dimension.summary.includes(p.text)).slice(0, 1).map(p => p.text)]
-      .map(plain).join(' '),
-    advice: session.hr ? basis.limit : dimension.next,
-    evidence: [basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),
+  const demoCopy = subject && profile && dimension && basis ? {
+    ...managementBrief(subject, tab - 1, profile),
+    evidence: [plain(dimension.summary), basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),
       session.hr && x.person ? '按个人实际承担的职责和生效期间复核。' : basis.limit],
   } : demo && tab ? dimensionInsight(x, tab) : undefined
   const briefing = demoCopy ?? dimensionBrief(x, tab, session.hr)
@@ -379,14 +377,16 @@ function Reading({
     <div className="ly-reading" data-specialist={tab>0} data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
         <span className="ly-ai">{tab ? title + ' · 综合洞察' : 'AI'}</span>
+        {profile && dimension && <time>{profile.date}</time>}
       </div>
+      {profile && dimension && <Tags r={profile} id={subject} tags={dimension.tags} open={() => set('proof')} />}
       {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> :
         <BriefBody result={briefing} emphasizeAttention={demo} />}
       <div className="ly-actions">
         <button disabled={pending} onClick={() => void generate()}>
           {demo ? '重新生成' : result ? '重新解读' : '智询专业解读'}
         </button>
-        <button onClick={() => toggle('proof')}>查看依据</button>
+        <button className="ly-source-link" aria-expanded={panel === 'proof'} onClick={() => toggle('proof')}>查看依据</button>
         <button onClick={() => toggle('task')}>拟定跟进</button>
         <button onClick={() => toggle('note')}>{session.hr ? '记下跟进事项' : '记下安排'}</button>
         {!pending && <span role="status">{generation.refreshed ? '洞察已更新' : status}</span>}
@@ -671,7 +671,7 @@ export function Layered({
     )
   })
   const reading = (
-    <div key="professional-reading" className="canvas-reading" role="region"
+    <div key="professional-reading" className="canvas-reading" role="region" tabIndex={-1}
       aria-label={title + (tab ? ' 智询洞察' : ' AI 解读')}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
@@ -687,7 +687,7 @@ export function Layered({
     >
       <div className="ly-top">
         <h2>智询分析画布</h2>
-        <span title={title + ' · 固定快照 ' + x.date}>{dashboard?'可切换图表、查看明细或选择联动':'可修改图表、选择联动或继续追问'}</span>
+        {!dashboard && <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>}
         <button
           className="vp-ask"
           onClick={(e) =>

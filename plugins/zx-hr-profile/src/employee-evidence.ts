@@ -178,9 +178,7 @@ export function attachEmployee(r:Reading,x:Data,curated:boolean) {
   // Managerial team outcomes belong in the achievement section, outside annual ratings.
   const points=r.lead.filter(p=>p.tag!=='骨干独立带队')
   r.lead=[...newPoints,...points]
-  r.tags=distinct([...newPoints.map(p=>p.tag??''),...points.map(p=>p.tag??''),...r.tags]).slice(0,6)
-  if(award)r.colors[award[2]]='good'
-  if(/优秀|两优/.test(perf.tag))r.colors[perf.tag]='good'
+  r.tags=distinct([...newPoints.map(p=>p.tag??''),...points.map(p=>p.tag??''),...r.tags])
   if(!curated){
     for(const [i,lines] of [e.records,e.milestones,e.qualifications,[...perf.rows,...e.awards]].entries()){
       r.dimensions[i].proof=distinct([...lines.map(row=>row.join(' · ')),...r.dimensions[i].proof])

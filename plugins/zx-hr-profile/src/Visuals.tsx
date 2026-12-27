@@ -45,7 +45,7 @@ function Plot({
                   {
                     type: 'pie',
                     center: ['50%', '50%'],
-                    radius: ['76%', '97%'],
+                    radius: box.closest('.tp-board') ? [32, 41] : ['76%', '97%'],
                     label: { show: false },
                     labelLine: { show: false },
                     stillShowZeroSum: false,

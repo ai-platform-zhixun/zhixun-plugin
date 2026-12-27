@@ -17,6 +17,7 @@ export type Plot = {
 export type Topic = {
   name: string
   insight: string
+  context: string
   plots: Plot[]
   checks: Check[]
   evidence: Row[]
@@ -33,7 +34,7 @@ const plot = (title:string, points:Bars, unit='人', kind:Plot['kind']='bars'):P
 const matrix = (title:string, rows:Row[], kind:Plot['kind']='matrix'):Plot =>
   ({title,rows,kind,points:[],unit:''})
 function topic(name:string, insight:string, charts:Plot[], checks:Check[], evidence:Row[]):Topic {
-  return {name,insight:plain(insight),plots:charts.filter(p=>p.rows.length||p.points.length),
+  return {name,insight:plain(insight),context:'',plots:charts.filter(p=>p.rows.length||p.points.length),
     checks:checks.map(([method,text])=>[method,plain(text)]),evidence}
 }
 const trend = (title:string, values:number[],unit='人') =>
@@ -263,7 +264,7 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
     const skills=r.skills??[], independent=skills.filter(([,n])=>n===3)
     const qualified=e?.qualifications??[],feedback=e?.feedback??[]
     const result=[
-      topic('独立操作与协作',independent.length+' 项有独立完成记录，共核对 '+skills.length+' 项。'+(id==='staff-zhang'?'两项均为模拟环境操作。':''),[
+      topic('独立操作与协作',skills.length+' 项工作中，已有 '+independent.length+' 项能独立完成。'+(id==='staff-zhang'?'两项均为模拟环境操作。':''),[
         matrix('任务验证记录',raw,'skills')],[
         ['拆',independent.length?'可独立完成的环节包括'+independent.map(a=>a[0]).join('、')+'。':'目前已有记录以跟岗和协作为主。'],
         ['联',raw.find(a=>a[1]==='协作完成')?.[2]??raw[0][2]]
@@ -336,6 +337,59 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
   ]
 }
 
+// Additional depth should explain consequences. The underlying computations
+// remain available in topic.checks and the detail table.
+const consequences:Record<string,string>={
+  '岗位与人员分布':'飞创集中了 310 名技术人员，集团跨单位技术支援要兼顾飞创的上线任务。',
+  '年龄与专业背景':'集团 791 名 40 岁以下员工中，625 人在所属机构，166 人在本部。',
+  '跨单位协作':'本部、研究中心各有一项到期工作未验收。跨单位任务也要落实最终牵头人。',
+  '专业分工与协作':'设备更换完成后，运行组还需验证下单、撤单和成交回报，才能整体验收。',
+  '队伍构成':'12 名年轻骨干中，已有 4 人牵头重点工作。',
+  '年轻骨干牵头':'最后一项是核心设备更新，余下两台需要同时投用。',
+  '在册增减':'年内入职 68 人、离开 32 人，11 月净增 2 人。',
+  '编制与空缺':'集团 24 个空编中本部占 9 个。物业另有退休交接，招聘安排需和交接时间衔接。',
+  '退休与轮岗接续':'设备维护岗明年 3 月轮岗、6 月退休，交接计划需提前到 3 月前。',
+  '人员增减与去向':'新入职 2 人、轮岗转入 1 人，分别补到三个一线组。',
+  '退休与接替':'两名学员都能独立巡检。陈岳明年 5 月退休前，须确认谁能带队恢复交易。',
+  '持续表现与新人':'近三年入职的员工有 19 人至少一次达到良好及以上，可结合交付记录物色项目负责人。',
+  '重点工作交付':'本部牵头的 10 项工作已验收 8 项。下一步分别跟踪备用线路复测和产区补访。',
+  '研发交付与上线':'首次验收通过率从 86% 升至 92%。计划上线的 16 个项目仍有 1 个待上线。',
+  '对外签约与营收':'新客户合同仍为 14 份，新增签约额主要靠老客户增购，新客户拓展还需跟进。',
+  '调研获奖与采纳':'5 项成果既获奖又被采用，另有 3 项获奖成果可请业务部门评估试用。',
+  '交易保障与交付':'到期的 5 项重点工作已验收 4 项，推迟的灾备演练仍需等通信线路复测。',
+  '部门与员工绩效':'3 名连续优秀员工首次牵头所重点工作，其中 2 人的项目已通过验收。',
+  '带教与独立操作':'两人各完成 2 次操作，4 次均一次通过，可逐步分担例行变更。',
+  '成果应用':'在其他系统推广前，需观察新规则是否漏报告警、能否减少人工核对时间。',
+  '持续负荷与轮休':'商务运营公司的现场协调和客户服务人员应优先落实替班。',
+  '工时去向与人员负荷':'两人连续三个月加班超过 30 小时，另有一人夜班集中，需分别安排分工和轮班。',
+}
+
+function perspective(t:Topic,r:Reading,id:string,index:number){
+  const group=id==='group'
+  if(consequences[t.name])return consequences[t.name]
+  const d=r.dimensions[index]
+  switch(t.name){
+    case '年度晋升':return group?'专业技术序列晋升 59 人，管理序列 27 人。':'一线三人已晋升，后续可看能否独立承担系统变更或带队交付。'
+    case '饱和度与变化':return group?'集团本月饱和度 118.5%，较上月增加 2.4 个百分点。':'3 人持续高负荷，其中 2 人连续三个月进入集团前 10%。'
+    case '出差目的与变化':return group?'有 6 组行程目的地和时间重合，可先确认同一项目能否合并走访。':'本月出差主要用于系统联合测试，要同时留足现场值守人员。'
+    case '休假与替班':return group?'长期病假 9 人，丧假 6 人。先确认岗位替班，再为反复延休的员工确定休假日期。':'长期病假岗位需安排连续替班，两名推迟休假的员工还要重新排期。'
+    case '教育与专业背景':return plain(assessment(id,0).records[1][1])+'。'
+    case '主责与协作分工':return plain(d.summary)
+    case '岗位与职责变化':return plain(assessment(id,1).records[0].slice(1).join('，'))
+    case '独立操作与协作':return plain(d.summary)
+    case '不同角色的反馈':return plain(d.next)
+    case '历年绩效':return id==='staff-jia'?'已公布的考核均在接任部门负责人之前，现岗表现还要看接任后的交付结果。':plain(assessment(id,3).records[0][2])
+    case '考核周期':return '入职首年可先看导师反馈、独立练习和交接质量。'
+    case '个人贡献与成果':return plain(assessment(id,3).records[1][2])
+    case '饱和度与加班':{
+      const series=work(id)
+      return series.length===3?'近三个月核准加班依次为 '+series.map(m=>m.ot).join('、')+' 小时。':'本月以跟岗学习和模拟练习为主，尚无完整的季度记录。'
+    }
+    case '工作时间分配':return '其余时间用于'+[...r.effort!].sort((a,b)=>b[1]-a[1]).slice(1).map(([k,v])=>k+'（'+v+'%）').join('和')+'。'
+    default:return plain(d.next)
+  }
+}
+
 export function topicPage(id:string,index:number,r:Reading):TopicPage|undefined {
   if(!examples.some(e=>e.id===id&&e.name===r.name)||!r.dimensions[index])return
   const basis=assessment(id,index,r),summary=r.dimensions[index].summary
@@ -369,5 +423,6 @@ export function topicPage(id:string,index:number,r:Reading):TopicPage|undefined 
     metrics.push(['有效工时',fmt(month.hours)+' 小时'],['有效工作日',fmt(month.days)+(org?' 人日':' 天')],['饱和度',month.rate.toFixed(1)+'%'],['日均工时',(month.hours/month.days).toFixed(2)+' 小时'])
     if(!org)metrics.push(['核准加班',month.ot+' 小时'])
   }
+  for(const t of topics)t.context=perspective(t,r,id,index)
   return {topics,metrics,source:basis.source,summary}
 }

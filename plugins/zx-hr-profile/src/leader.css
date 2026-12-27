@@ -52,12 +52,6 @@
   & .rd-top header {justify-content:start;gap:12px}
   & .rd-top h3 {font-size:24px;line-height:1.42;letter-spacing:.025em;margin-right:3px}
   & .rd-top small {margin-left:auto}
-  & .rd-tags {gap:7px}
-  & .rd-tags>span {--rd-tone:var(--lb-accent);font-weight:600;line-height:1.6;font-size:14px;color:var(--rd-tone);
-    background:color-mix(in srgb,var(--rd-tone) 8%,var(--surface));border-radius:6px;padding:2px 9px}
-  & .rd-top .rd-tags>span {font-size:15px;padding:3px 11px}
-  & .rd-tags>span[data-tone=good] {--rd-tone:var(--lb-forest)}
-  & .rd-tags>span[data-tone=attn] {--rd-tone:var(--lb-warm)}
   & .rd-meta {margin-top:9px;column-gap:0;color:var(--lb-quiet);font-size:14px}
   & .rd-meta span+span:before {content:"";display:inline-block;height:12px;width:1px;background:var(--lb-edge);margin:0 14px}
   & .rd-meta button {margin-left:auto;color:var(--lb-accent);font-size:14px}
@@ -168,7 +162,6 @@
     & .rd-dim header>button:first-child {display:grid}
     & .rd-findings section {display:block}
     & .rd-findings button {width:100%;margin-top:5px}
-    & .rd-top .rd-tags>span {font-size:14px}
   }
 }
 @media(max-height:820px){

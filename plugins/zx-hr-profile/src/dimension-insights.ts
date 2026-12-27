@@ -71,26 +71,26 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
   const last = lastMonths(x).at(-1)
   switch (tab) {
     case 1:
-      return finish(department ? '现岗定位：' + department + ' · ' + jobTitle : '现岗与个人背景',
+      return finish(department ? department + ' · ' + jobTitle : '现岗与个人背景',
         [tenure, personal.最高学历?'最高学历为'+personal.最高学历+'。':'',evidence.summary.replaceAll('*',''), transition,
           domain ? '当前登记专长为' + domain + '。' : undefined],
         '安排面谈时先结合现岗职责，了解最近一次转岗后新增的业务责任。', ['基本信息 · 当前单位、部门及岗位', '任职详情 · 主岗开始日期', '教育经历 · 按登记学历'])
     case 2:
-      return finish(previous && job ? '从' + previous.部门 + '到' + job.部门 + '，关注经验如何迁移' : '现岗经历和项目分工可一起核对',
+      return finish(previous && job ? '从' + previous.部门 + '到' + job.部门 + '，职责随岗位调整' : jobTitle+'的项目经历',
         [transition||evidence.career, assignment, !transition&&!evidence.career ? tenure : undefined],
         '挑选一项前后岗位都涉及的工作，说明过去积累的经验如何用于当前分工。', ['任职详情 · 主岗和兼任分别列示', '项目经历及项目角色 · 按本人登记'])
     case 3: {
       const skills = (x.facts?.skills ?? []).filter(r => value(r.技能))
       const mastered = [...new Set(skills.filter(r => r.等级 === '掌握').map(r => value(r.技能)))]
       const reviewLine = review.map(r => r.role + ' ' + r.count + ' 人反馈' + r.strength + '。').join(' ')
-      return finish(review.length ? (review[0].strength + '，是本轮反馈中可结合项目核对的优势') : '把专业登记与实际分工放在一起看',
+      return finish(review.length ? (review[0].strength + '是本轮反馈提到的优势') : mastered.length ? '已掌握 '+mastered.length+' 项专业技能' : '岗位技能与项目分工',
         [...evidence.qualifications.map(row=>row.join(' · ')+'。'),mastered.length ? '登记为掌握的技能涉及' + mastered.slice(0,3).join('、') + '。' : undefined,
           assignment, reviewLine || '分角色反馈未登记。'],
         review.length ? review.slice(0,2).map(r => r.role + '反馈中提到' + r.improvement + '。').join(' ') : '选一项实际任务核对技能如何用于交付。',
         ['技能、资格及项目分工', ...(review.length ? ['本轮分角色固定反馈 · 与已有测评分项分列'] : [])])
     }
     case 4:
-      return finish(annual?.run && annual.run.length >= 2 ? '连续考核表现可回查到具体年度' : '按已登记年度看表现，结合项目阶段追踪成果',
+      return finish(annual?.run && annual.run.length >= 2 ? '连续 '+annual.run.length+' 年有可比考核记录' : '年度考核与项目成果',
         [evidence.performance.summary.replaceAll('*',''), ...evidence.awards.map(row=>row.join(' · ')+'。'), assignment, projectOutcome ? '项目评审或采用的登记为' + projectOutcome + '。' : undefined],
         '下一次项目复盘列清本人负责的产出、交付日期和评审状态。', ['历年考核 · 缺年和同年等级冲突中止连续计算', '项目阶段、本人角色、评审和采用分别核对'])
     default: {
@@ -100,7 +100,7 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
       const line = work && recent ? String(recent.month) + ' 本人饱和度 ' +
         (recent.ref ? compare(recent.work,recent.ref.median,'同部门其他员工中位数') : pct(recent.work) + '。') +
         (work.above >= 2 ? '连续 ' + work.above + ' 个完整月高于部门中位数。' : '') : ''
-      return finish('先区分出勤天数、日均投入与在研任务', [
+      return finish(work&&work.above>=2?'连续 '+work.above+' 个月投入高于部门中位数':'近期工作负荷与项目投入', [
         line, chart?.note, num(last?.项目) ? '本期登记项目工时 ' + fmt(last.项目) + ' 小时。' : undefined,
       ], '结合任务节点和休假差旅时间核对投入，明确下一阶段可调整的安排。',
       ['最近完整月 · 本人及同部门参照的有效工作日', '项目工时与其他时间分开'])
@@ -130,18 +130,18 @@ function organizationDimension(x: Data, tab: number): DimensionCopy {
     (current?.plan != null && group?.plan != null ? '，占在册 ' + compare(current.plan,group.plan,'集团整体') : '。') : '未来轮岗计划未登记。'
   switch (tab) {
     case 1:
-      return finish('组织结构要同时看构成和责任覆盖',
+      return finish(biggest?biggest[0]+'人数最多，有 '+biggest[1]+' 人':'当前在册 '+fmt(x.count,0)+' 人',
         [...basics, biggest ? '岗位人数最多的是' + biggest[0] + '，共 ' + biggest[1] + ' 人。' : undefined],
         '结合各工作组和正副职登记，明确哪些分工已有承担者、哪些需要补核。', ['当前在册、当日在岗', '年龄和学历分母及同快照集团参照'])
     case 2:
-      return finish(num(cross) && cross > 0 ? '先核对轮岗和退休重合人员的交接' : '把实际轮岗与未来岗位安排分开看',
+      return finish(num(cross) && cross > 0 ? cross+' 人既要轮岗又临近退休，需提前安排交接' : '人员轮岗与退休安排',
         [basics[0], year, planned, num(cross) ? '同时在计划轮岗和预计退休名单中有 ' + cross + ' 人。' : undefined],
         num(plan) ? '按计划生效月份核对负责人、关键岗位备份和交接节点。' : '先核实轮岗计划与预计退休日期，再判断交接需求。', ['实际轮岗按年内去重', '未来轮岗与退休按各自时间范围统计'])
     case 3: {
       const trained = month?.培训人数
       const involved = month?.项目人数
       const both = month?.同月培训项目人数
-      return finish(num(both) && both > 0 ? '学习与项目在同一批人员中有交集' : '按登记看专业基础与实践机会',
+      return finish(num(both) && both > 0 ? both+' 人在培训当月参与项目' : '专业资格与项目实践',
         [num(x.qualified) && x.count > 0 ? fmt(x.qualified,0) + ' 人有资格登记，占在册 ' + pct(x.qualified / x.count * 100) + '。' : undefined,
         num(trained) && num(involved) ? month?.月份 + ' 培训 ' + trained + ' 人、参与项目 ' + involved + ' 人。' : undefined,
         num(both) ? '两类记录同月重合 ' + both + ' 人。' : undefined],
@@ -156,7 +156,7 @@ function organizationDimension(x: Data, tab: number): DimensionCopy {
         ? '部门内投入较高的是' + named.map(r => r.name + '（' + pct(r.ratio) + '）').join('、') +
           '，均高出本部门 ' + pct(current.work) + ' 至少 8 个百分点。'
         : undefined
-      return finish('投入变化从工作日、日均与任务结构三处判断', [
+      return finish(current?'本部门饱和度 '+pct(current.work)+(named.length?'，有 '+named.length+' 人负荷较高':''):'近期工作负荷与出差情况', [
         working, breakdown?.note, people,
         num(month?.出差次数) ? month?.月份 + ' 登记出差 ' + month.出差次数 + ' 次。' : undefined,
       ], '比较前先核实排班天数和同期任务。持续偏高时优先看任务是否集中、备份是否到位。',
@@ -252,10 +252,10 @@ export function chartGroupInsight(x: Data, tab: number, group: string, cards: Ch
     title, [...matched, context ?? (matched.length ? '' : note || d.analysis)], action, evidence.length ? evidence : d.evidence,
   )
   if (/差旅|出行|请假|休假|出勤/.test(group))
-    return by('按行程和排班看现场覆盖', '把集中出差和休假日期与关键工作节点对上，提前确认交接人。',
-      num(x.trips) ? '年内已登记完成出差 ' + x.trips + ' 次。图组中的月度或日期分布使用各自期间。' : undefined)
+    return by('差旅与现场值守安排', '把集中出差和休假日期与关键工作节点对上，提前确认交接人。',
+      num(x.trips) ? '年内已登记完成出差 ' + x.trips + ' 次。' : undefined)
   if (/工时|饱和|投入|月度明细/.test(group))
-    return by('工时差异先看工作日分母', '对照有效工作日和排班调整，再判断哪些任务投入发生变化。',
+    return by('工时变化与排班差异', '对照有效工作日和排班调整，再判断哪些任务投入发生变化。',
       !x.person && tab === 4 && x.path.length === 2 ? d.analysis.split('。')[0] + '。' : undefined)
   if (/学习|培训|课程/.test(group))
     return by('培训与岗位实践', '按课程主题核对后续参与的任务、实操验证及承担角色。',
@@ -263,37 +263,37 @@ export function chartGroupInsight(x: Data, tab: number, group: string, cards: Ch
   if (/任职|借调|职业|转折|汇报|岗位/.test(group) && !/轮岗|交接|变化/.test(group)) {
     if (x.person) {
       const source = staffEvidence(x)
-      return by('按主职时间线区分任职阶段', '以一段关键转折为线索，对照当时的实际任务和现在的岗位要求。',
+      return by('任职变化与职责调整', '以一段关键转折为线索，对照当时的实际任务和现在的岗位要求。',
         source.previous && source.job ? '最近可见的部门变化从' + source.previous.部门 + '到' + source.job.部门 + '。' : undefined)
     }
     const chain = (x.facts?.chain ?? []).filter(row => !!row.部门)
-    return by('把人员分布与责任覆盖结合起来', '按工作组确认正副职、直接汇报和备份关系。',
+    return by('各组人员与负责人分布', '按工作组确认正副职、直接汇报和备份关系。',
       chain.length === 1 && num(chain[0].工作组) ? '当前部门关系记录显示 ' + chain[0].工作组 + ' 个登记工作组。' : undefined)
   }
   if (/轮岗|交接|人员变化/.test(group) && !x.person)
-    return by('把已完成事项和未来交接分开', '根据到期月份确定接手人和需要提前安排的备份。', organizationDimension(x,2).analysis)
+    return by('近期轮岗与待交接岗位', '根据到期月份确定接手人和需要提前安排的备份。', organizationDimension(x,2).analysis)
   if (x.person && /技能|测评/.test(group)) {
     const feedback = scriptedFeedback(x)
-    if (feedback.length) return by('结合分角色反馈找到可验证的岗位优势',
+    if (feedback.length) return by('同事反馈中的优势和改进方向',
       feedback.map(r => r.role + '反馈中提到' + r.improvement + '。').join(' '),
       feedback.map(r => r.role + ' ' + r.count + ' 人反馈' + r.strength + '。').join(' '))
   }
   if (/项目|成果|历练|实践/.test(group)) {
     const assignment = x.person ? staffEvidence(x).assignment : undefined
-    return by(x.person ? '看本人负责的环节和产出' : '把项目参与与交付证据分开',
+    return by(x.person ? '个人分工与交付成果' : '项目参与和交付进展',
       x.person ? '沿项目进度核对本人负责的产出及评审记录。' : '抽查参与人员的任务角色，以及实际评审或采用结果。', assignment || undefined)
   }
   if (/考核|测评|表现/.test(group)) {
     const annual = x.person ? staffEvidence(x).annualLine : undefined
-    return by('按登记期核对表现与评价', '把正式考核、360 分项和项目记录分别追溯到对应期间。', annual || undefined)
+    return by('年度考核与项目表现', '把正式考核、360 分项和项目记录分别追溯到对应期间。', annual || undefined)
   }
   if (/技能|资格|专业基础/.test(group))
-    return by('学习情况要和应用机会一起看', '选有匹配关系的课程与任务，核对课程内容是否用到了实际工作中。')
+    return by('专业技能与实践机会', '选有匹配关系的课程与任务，核对课程内容是否用到了实际工作中。')
   if (/教育|学历|年龄|背景|人员结构|人员分布|个人档案/.test(group))
-    return by('人员构成和岗位要求分开核对', '结合登记口径和岗位实际工作，找出值得追查的分布差异。',
+    return by('人员背景与岗位分布', '安排招聘或内部调动时，优先确认哪些岗位缺少合适人选。',
       !x.person && !/档案/.test(group) ? organizationDimension(x,1).analysis : undefined)
   return by(
-    /关系|网络|岗位/.test(text) ? '结合图组看分工和覆盖' : group + '的重点观察',
+    /关系|网络|岗位/.test(text) ? '现有分工与岗位覆盖' : group,
     d.advice,
   )
 }

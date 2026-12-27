@@ -720,7 +720,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
           current && (
             <div className="ix-result" key={current.generation}>
               {panorama && <LeaderBrief key={example??'live'} x={x} name={name} report={r} cross={cross}
-                evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab,true)}
+                evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab)}
                 discuss={question=>question?ask(question):focusChat()} prompts={panel?null:prompts} example={example} visit={code=>{setPresenting(false);openEmployee(code)}} alternate={alternate}
                 full={expandedReading} depth={depth} folded={folded} fold={fold} topics={showTopics}/>}
               {panorama && <button className="rd-details" aria-expanded={library}

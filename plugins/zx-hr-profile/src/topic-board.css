@@ -5,10 +5,53 @@
   --tp-teal: #14988e;
   --tp-wash: color-mix(in srgb,var(--tp-blue) 4%,var(--surface));
   --tp-dim: color-mix(in srgb,var(--ink) 72%,var(--surface));
-  & .ly-top { margin: 2px 0 8px; gap: 7px 9px }
+  & .ly-top { margin: 2px 0 6px; gap: 7px 9px }
+  & .ly-top h2:first-child {margin-right:auto;font-size:16px}
+  & .hw-stats > section {padding:6px 8px}
+  & .ly-top + .hw-stats {gap:7px;margin-bottom:6px}
+  & .tp-board {min-width:0}
+  & .tp-jumps {
+    position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px;
+    padding:5px 0;margin:0 0 4px;background:var(--canvas);border-bottom:1px solid var(--grid);
+    & > div {display:flex;flex-wrap:wrap;gap:3px 5px;min-width:0}
+    & button {background:var(--surface);color:var(--tp-dim);cursor:pointer;min-height:25px;font-size:12px;
+      padding:2px 8px;line-height:19px;border-radius:5px;border:1px solid var(--grid);font-weight:500}
+    & button:hover {color:var(--tp-blue);border-color:currentColor}
+    & button[aria-current] {color:var(--tp-blue);background:color-mix(in srgb,var(--tp-blue) 9%,var(--surface));
+      border-color:color-mix(in srgb,var(--tp-blue) 24%,var(--surface));font-weight:600}
+    & .tp-up {margin-left:auto;flex:none;font-size:16px}
+  }
+  & [data-jump]:focus {outline:none}
+  & [data-jump]:focus-visible {outline:1px solid var(--tp-blue);outline-offset:1px}
+  & .canvas-reading {margin-bottom:2px}
+  & .ly-reading .rd-tags {margin-bottom:4px}
+  & .ly-reading .ly-cap {display:flex;align-items:center;gap:8px}
+  & .ly-cap time {font-weight:400;font-size:12px;color:var(--tp-dim)}
+  & .ly-section .ly-group-copy details>summary {display:inline-block}
+  & .ly-reading .ly-actions button:hover {text-decoration:underline}
+  & .ly-group-copy details>summary,& .ly-reading .ly-actions .ly-source-link {
+    cursor:pointer;color:var(--tp-blue);border:0;box-shadow:none;background:none;font-size:12px;padding:0;list-style:none;
+    &:hover {text-decoration:underline}
+  }
+  & .ly-group-copy details>summary::marker {content:''}
+  & .tp-original .ly-section .wk-region .wk-tile {
+    gap:3px;min-height:0;justify-content:flex-start;border-radius:7px;
+    & > header {padding:0 0 4px;border-bottom:1px solid var(--grid);min-height:23px}
+    & .hw-plot {padding:2px 1px 0}
+    & > .wk-measures {padding:6px 0 0}
+    & > :is(.vp-composition,.vp-columns,.bd-chart,.wk-pad) {padding:2px 0}
+    & > :is(.ly-scroll,.vp-list) {max-height:217px;overflow:auto;scrollbar-width:thin}
+    & .ly-scroll thead {position:sticky;top:0;background:var(--surface);z-index:1}
+    & > header h3 {font-size:13px;line-height:19px}
+    & .bd-plot {height:130px;min-height:124px}
+    & .vp-composition {min-height:106px;gap:10px}
+    & .vp-disc {width:96px}
+    & .vp-columns {height:130px;min-height:124px}
+    & .vp-list>div {min-height:21px;line-height:17px;padding-block:2px}
+  }
   & .hw-stats { margin: 0 0 8px; gap: 7px }
   & .ly-reading[data-specialist=true] {
-    padding: 10px 14px; border-radius: 9px; margin: 0 0 10px;
+    padding: 8px 12px; border-radius: 8px; margin: 0;
     & .ly-cap { margin: 0 0 4px }
     & .hr-reading-body p { font-size: 13px; line-height: 1.55; margin: 3px 0 }
     & .hr-reading-body p:first-child { font-size: 15px; line-height: 1.45 }
@@ -112,11 +155,18 @@
   & .tp-original .ly-section .wk-region-head { margin-top: 2px; min-height: 24px }
   & .tp-original .ly-section .wk-region-head h3 { font-size: 14px; font-weight: 650 }
   & .tp-original .ly-section .wk-region { gap: 6px }
-  & .tp-original .ly-section .wk-grid { gap: 8px }
-  & .tp-original .ly-section .wk-region .wk-tile { padding: 8px 10px }
-  & .tp-original .ly-section .wk-region .wk-tile>header { margin-bottom: 5px }
+  & .tp-original .ly-section .wk-grid { gap: 9px }
+  & .tp-original .ly-section .wk-region .wk-tile { padding: 8px 9px }
+  & .tp-original .ly-section .wk-region .wk-tile>header { margin-bottom: 2px }
   & .tp-original .ly-section .wk-tile :is(table,.vp-list) { font-size: 12px }
   & .tp-original .ly-section .wk-tile table :is(th,td) { padding-block: 4px }
+}
+.zx-hr[data-dark=true] .hr-container[data-wk] .hw-body .ly .tp-original .ly-section .wk-region {
+  & .wk-grid {gap:7px}
+  & .wk-tile {padding:7px 8px}
+}
+@container hr-analysis (max-width:680px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly .tp-original .ly-section .wk-grid {grid-template-columns:minmax(0,1fr)}
 }
 /* On a narrow canvas the profile moves above the charts. Keep all fields accessible. */
 .zx-hr .hr-container[data-wk] .px-person:has(.tp-board) .px-id {

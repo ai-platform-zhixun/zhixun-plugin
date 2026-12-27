@@ -37,8 +37,8 @@ export function Comparison({view,enter,show}:{view:View;enter:(path:number[])=>v
   const shown=more?rows:rows.slice(0,7)
   return <section className="lb-compare">
     <div className="lb-cap"><strong>{byScope?'同月投入对比':'近期投入对比'}</strong>
-      <button className="ix-metric-details" onClick={show}>计算依据 <I k="right" s={14}/></button></div>
-    <div className="lb-legend">折算饱和度 · 每个有效工作日按 7 小时
+      <button className="ix-metric-details" onClick={show}>查看依据 <I k="right" s={14}/></button></div>
+    <div className="lb-legend">工时饱和度
       {reference!=null&&<span>{view.person?'本期部门中位数':refLabel} {reference.toFixed(1)}%</span>}</div>
     <div className="lb-table">
     {shown.map(row=>{

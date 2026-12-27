@@ -27,8 +27,11 @@ export const portraitRecipe=(key:string)=>catalog.get(key)?.recipe
 export function dimensionOf(p:Plan):Dimension{
   return catalog.get(p.topic)?.dimension??defaults[themeOf(p.topic)][p.condition?.base.focus??p.focus]
 }
+export function signalOrigins(topic:Plan['topic'],focus:number):readonly Origin[]{
+  return catalog.get(topic)?.origins??legacy.get(topic+'-'+focus)??[]
+}
 export function origins(p:Plan):Origin[]{
-  return catalog.get(p.topic)?.origins??legacy.get(p.topic+'-'+(p.condition?.base.focus??p.focus))??[]
+  return [...signalOrigins(p.topic,p.condition?.base.focus??p.focus)]
 }
 
 const lookup=(id:string)=>scenarios.find(s=>s.id===id)!
@@ -224,6 +227,7 @@ alias(g,'飞泰签约与营收增长','对外签约增长')
 alias(g,'年假多次推迟','反复延休')
 alias(d,'培养见效','带教见效')
 alias(d,'3人持续高负荷','持续高负荷')
+alias(d,'灾备交接中','灾备接替待验证')
 alias(d,'出差主要为系统测试','联调出差多')
 alias(d,'跨部门采用','成果跨部门采用')
 alias(mu,'下一步看应急处置','应急处置待验证')

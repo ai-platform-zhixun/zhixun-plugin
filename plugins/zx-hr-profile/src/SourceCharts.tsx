@@ -20,10 +20,13 @@ export function Trend({
   const id = 'wk' + useId().replaceAll(':', '')
   const host = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
+  const [spacing, setSpacing] = useState(26)
   const hasValues = days.some((d) => d[field] != null)
   useEffect(() => {
     const box = host.current
     if (!box) return
+    // Recompute the grid, not the SVG scale. Text and click targets stay at their native size.
+    setSpacing(box.closest('.tp-board') ? 19 : 26)
     const observer = new ResizeObserver(([entry]) => setWidth(Math.max(312, Math.floor(entry.contentRect.width))))
     observer.observe(box)
     return () => observer.disconnect()
@@ -80,20 +83,23 @@ export function Trend({
   const top = field === 'hours' ? Math.ceil(high * 20) / 20 : high + 1
   const step =
     field === 'hours' ? Math.max(0.01, Math.ceil((top - low) * 25) / 100) : Math.max(1, Math.ceil((top - low) / 4))
-  const x = (i: number) => 46 + (i * (width - 70)) / Math.max(1, days.length - 1)
-  const stepX = Math.ceil((days.length * 40) / (width - 70))
+  const left = spacing === 19 ? 61 : 46
+  const x = (i: number) => left + (i * (width - left - 24)) / Math.max(1, days.length - 1)
+  const stepX = Math.ceil((days.length * 40) / (width - left - 24))
   const firstHigh = days.findIndex((d) => d[field] === high)
   const firstLow = days.findIndex((d) => d[field] === low)
-  const y = (n: number) => 23 + ((top - n) * 26) / step
+  const bottom = 23 + spacing * 4
+  const height = bottom + 31
+  const y = (n: number) => 23 + ((top - n) * spacing) / step
   const color = field === 'end' ? 'var(--jade)' : 'var(--blue)'
   return (
     <div ref={host} className="hw-plot" data-visual={field}>
       <svg
         width="100%"
-        viewBox={'0 0 ' + width + ' 158'}
-        height="158"
+        viewBox={'0 0 ' + width + ' ' + height}
+        height={height}
         preserveAspectRatio="none"
-        style={{ display: 'block', height: 158 }}
+        style={{ display: 'block', height }}
       >
         <defs>
           <linearGradient id={id} x2="0" y2="1">
@@ -106,12 +112,12 @@ export function Trend({
             <line
               x1="41"
               x2={width - 12}
-              y1={23 + i * 26}
-              y2={23 + i * 26}
+              y1={23 + i * spacing}
+              y2={23 + i * spacing}
               stroke="var(--grid)"
               strokeDasharray="5 4"
             />
-            <text textAnchor="end" x={36} y={27 + i * 26}>
+            <text textAnchor="end" x={36} y={27 + i * spacing}>
               {format(top - step * i)}
             </text>
           </g>
@@ -142,7 +148,7 @@ export function Trend({
               {prev != null && (
                 <>
                   <polygon
-                    points={[x(i - 1) + ',127', x(i - 1) + ',' + y(prev), x(i) + ',' + y(n), x(i) + ',127'].join(' ')}
+                    points={[x(i - 1) + ',' + bottom, x(i - 1) + ',' + y(prev), x(i) + ',' + y(n), x(i) + ',' + bottom].join(' ')}
                     fill={'url(#' + id + ')'}
                   />
                   <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(n)} stroke={color} strokeWidth={3} />
@@ -155,7 +161,7 @@ export function Trend({
                 </text>
               )}
               {(days.length - 1 - i) % stepX === 0 && (
-                <text textAnchor="middle" x={x(i)} y={149}>
+                <text textAnchor="middle" x={x(i)} y={bottom + 22}>
                   {day(d)}
                 </text>
               )}
