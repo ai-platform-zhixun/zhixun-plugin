@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 // Exercise the visible input panel, not the separate follow-up links on the canvas.
 export async function checkQuestionToggle(desk, insight, capture) {
   const name=insight?'洞察':'维度'
-  const open=insight?'展开洞察对话':'展开智询'
+  const open='展开智询'
   const close=insight?'收起洞察对话':'收起智询'
   const button=(root,label)=>root.getByRole('button',{name:label,exact:true})
   await button(desk,open).click()

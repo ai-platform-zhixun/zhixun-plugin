@@ -62,7 +62,7 @@ import { Loading } from './Loading'
 import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
-import { InsightPage, type InsightState } from './InsightPage'
+import { InsightPage, useInsightChat, type InsightState } from './InsightPage'
 import { hasCoverage, scopeAnswer, scopeRelease } from './scope-insights'
 import { selectedExample, liveReading, exampleReading, recommendedQuestions } from './executive-reading'
 import { PeopleLinks } from './LeaderBrief'
@@ -111,6 +111,8 @@ export function Studio({
     'zx-hr-profile:plans:simulation:' + x.version + ':' + (x.scope ?? scope.path.join('.') + '-' + scope.tags.join('.'))
   const [boardPage, setBoardPage] = useState(0),
     [rail, show] = useState(false)
+  const insightChat = useInsightChat(insightState.active)
+  const canOpenChat = insightState.active ? !insightChat.panel && !insightChat.presenting : !rail
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
   const [history, remember] = useState<Plan[]>([])
   const methodStorage = 'zx-hr-profile:methods:simulation:v1:' + kind
@@ -1601,8 +1603,8 @@ export function Studio({
         <main className="hr-content" ref={main} aria-label={heading}>
           <div className="hw-top" ref={navigation}>
             {board && <div className="ribbon-tabs">{switcher}</div>}
-            {!board && !insightState.active && !rail && (
-              <button type="button" aria-label="展开智询" title="展开智询" onClick={() => show(true)}>
+            {!board && canOpenChat && (
+              <button type="button" aria-label="展开智询" title="展开智询" onClick={insightState.active ? insightChat.focusChat : () => show(true)}>
                 <img src={brand} width={20} alt="" />
                 智询
               </button>
@@ -1830,7 +1832,7 @@ export function Studio({
             />
           )}
           {insightState.active ? (
-            <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} enter={enter} />
+            <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} chat={insightChat} enter={enter} />
           ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (

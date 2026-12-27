@@ -18,7 +18,7 @@
   & .ix-head .ix-regenerate {color:white;background:var(--hr-action-fill);border:0}
   & .ix-head .ix-regenerate:not(:disabled):hover {background:#104796}
   & .ix-head .lb-present svg {color:var(--lb-accent)}
-  & .ix-head .lb-present[aria-label="展开洞察对话"] svg,& .rd-foot .rd-title .rd-links button svg {color:var(--hr-brand-mark)}
+  & .rd-foot .rd-title .rd-links button svg {color:var(--hr-brand-mark)}
   & .ix-leader {line-height:1.6;font-size:14px;background:none;box-shadow:none;border:0;gap:12px}
   & .ix-leader :is(small,figcaption){font-size:12px}
   & .ix-leader h3 {font-size:16px;line-height:1.42;letter-spacing:normal}
