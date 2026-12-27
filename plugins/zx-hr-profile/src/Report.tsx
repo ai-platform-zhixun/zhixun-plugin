@@ -173,7 +173,7 @@ function TimeAnalysis({ emp, compare }: { emp: boolean; compare: boolean }) {
         rows={
           emp
             ? [
-                ['本人', week.personal.toFixed(1) + ' 小时'],
+                ['个人', week.personal.toFixed(1) + ' 小时'],
                 ['部门人均', deptWeek.toFixed(1) + ' 小时'],
                 ['有效样本', '20 人周'],
               ]
@@ -206,7 +206,7 @@ function TimeAnalysis({ emp, compare }: { emp: boolean; compare: boolean }) {
           [
             '完整周工时',
             (emp ? week.personal : deptWeek).toFixed(1) + ' 小时',
-            week.period + ' · ' + (emp ? '本人' : '人均'),
+            week.period + ' · ' + (emp ? '个人' : '人均'),
           ],
         ]}
       />

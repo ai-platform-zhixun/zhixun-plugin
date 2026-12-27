@@ -120,7 +120,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     ['关键历练', /担任|现岗任职|起登记于/],
     ['能力素质', /分角色反馈未登记/],
     ['成就信息', /2023—2025 年考核 [^，]+ → [^，]+ → [^，]+，(?:2025 年 [0-9.]+ 分|中间年度缺记录)/s],
-    ['工作投入', /本人饱和度.*同部门其他员工中位数/s],
+    ['工作投入', /个人饱和度.*同部门其他员工中位数/s],
   ]
   for (let i = 0; i < 3; i++) {
     await desk.locator('.rg-person').nth(i).click()

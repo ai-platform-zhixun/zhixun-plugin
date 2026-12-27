@@ -67,8 +67,8 @@
     & h4 { display: flex; gap: 5px; align-items: center; font-size: 13px; color: var(--tp-blue); margin: 0; line-height: inherit; font-weight: 600 }
     & .ly-group-copy { padding-right: 62px; min-width: 0; overflow-wrap: anywhere }
     & .ly-group-copy p { line-height: inherit; margin: 0; font-size: inherit }
-    & .ly-group-copy .tp-context { color: var(--tp-dim); font-size: 12px; line-height: 19px }
-    & .tp-result strong { color: var(--tp-blue); font-weight: 650 }
+    & .ly-group-copy .tp-context { color: var(--hr-reading-text); font-size: 12px; line-height: 19px }
+    & .tp-result strong { color: var(--hr-reading-key); font-weight: 700 }
     & button, & summary {
       font-size: 12px; line-height: 21px; color: var(--tp-blue); padding: 0; background: transparent; border: 0; cursor: pointer;
     }

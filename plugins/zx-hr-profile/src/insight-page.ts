@@ -218,7 +218,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       r.watch.push(finding(h.project, '核对工时构成', detail + '结合差旅、学习和其他工作明细查看变化来源。'))
     }
     if (!full)
-      r.notice = p ? '同岗位对照暂不可用，当前仅与本人前期比较。' : '排班和任务量未接入，仅凭工时不能判断人手是否充足。'
+      r.notice = p ? '同岗位对照暂不可用，当前仅与前期比较。' : '排班和任务量未接入，仅凭工时不能判断人手是否充足。'
     else if (!p && x.path.length === 0 && x.count === 1532 && h.b.date === '2026-11') {
       const task = card(
         '折算任务工时',
@@ -601,7 +601,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   }
   if (!p && h && (general || work || topic === '出差与调配')) addOrganizationReading(x, r, h, topic, available)
   if (h?.a && (general || work) && !r.changes.some((item) => item.basis === h.daily || item.basis === h.sum)) {
-    r.changes.push(finding(h.daily, p ? '与本人前一个可比月对照' : '近两期工作投入变化', h.text))
+    r.changes.push(finding(h.daily, p ? '与上一个可比月对照' : '近两期工作投入变化', h.text))
   }
   if (p && general) {
     if (h) addEmployeeReading(x, r, h, topic)
@@ -625,7 +625,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
             fmt(h.a.project, 1) +
             ' 与 ' +
             fmt(h.b.project, 1) +
-            ' 小时。建议结合本人分工和项目阶段了解投入变化。',
+            ' 小时。项目分工和所处阶段会影响投入水平。',
         ),
       )
     }
@@ -1040,23 +1040,23 @@ function addEmployeeReading(x: Data, r: Insight, h: NonNullable<ReturnType<typeo
       ? '留存复核意见、异常处理和待关闭事项，便于交接。'
       : '记录分析口径、数据例外和结论复核节点，便于后续复用。'
   const anchor = card(
-    '本人在研项目',
+    '参与的在研项目',
     '进行中',
     '',
     role,
     [
-      task + ' · 本人分工 ' + role + ' · 进行中。',
-      month + '全部项目工时 ' + fmt(h.b.project, 1) + ' 小时。工时为本人月度项目合计。',
+      task + ' · 项目分工 ' + role + ' · 进行中。',
+      month + '全部项目工时 ' + fmt(h.b.project, 1) + ' 小时。工时为个人月度项目合计。',
     ],
     4,
   )
   const projectSentence = '目前在' + task + '担任' + role + '。' + action
   if (topic === '全景') {
     r.lines.push('目前在' + task + '担任' + role + '，项目正在进行。')
-    r.watch.unshift(finding(anchor, '跟进在研项目的本人分工', projectSentence))
+    r.watch.unshift(finding(anchor, '在研项目中的职责', projectSentence))
     if (projectGain > 0) {
       r.pros.unshift(
-        finding(anchor, '在研工作有明确分工', project + '本人的登记分工为' + role + '，适合按里程碑核对实际交付。'),
+        finding(anchor, '在研工作有明确分工', project + '登记的项目分工为' + role + '，适合按里程碑核对实际交付。'),
       )
     }
   }
@@ -1327,7 +1327,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
     const month = Number(current.month.slice(5)) + ' 月'
     workLine =
       month +
-      '本人折算工时饱和度 ' +
+      '个人折算工时饱和度 ' +
       pct(current.work) +
       '，' +
       (current.ref
@@ -1339,7 +1339,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
           ? '连续 ' + workload.aboveStandard + ' 个完整月高于每日 7 小时折算基准。'
           : '')
     const basis = card(
-      '本人投入与部门参照',
+      '个人投入与部门参照',
       pct(current.work),
       '',
       current.month,
@@ -1356,7 +1356,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
             pct(m.work) +
             (m.ref ? ' · 部门其他员工中位数 ' + pct(m.ref.median) + '（' + m.ref.n + ' 人）' : ''),
         ),
-        '参照组与本人均至少有 10 个有效工作日，部门样本至少 10 人。参照组不含本人。',
+        '比较对象为同部门其他员工，至少 10 人。参与比较的每人均至少有 10 个有效工作日。',
       ],
       5,
     )
@@ -1583,7 +1583,7 @@ function employeeReport(
           finding(
             result,
             '参与的项目已有成果采用',
-            '《' + accepted.项目 + '》已采用。' + (accepted.分工 ? '本人分工为' + accepted.分工 + '。' : ''),
+            '《' + accepted.项目 + '》已采用。' + (accepted.分工 ? '项目分工为' + accepted.分工 + '。' : ''),
           ),
         )
       if (returned) {
@@ -1601,7 +1601,7 @@ function employeeReport(
     if (project) {
       show(r, [result, cases, h?.project])
       if (!example) r.notice = '组织级重点工作清单未接入，当前仅展示可核实的项目参与情况。'
-      else r.lines.unshift('本月重点工作是跨市场价差监测，本人承担统计方法改进中的研究分析。')
+      else r.lines.unshift('本月重点工作是跨市场价差监测，该员工负责统计方法改进中的研究分析。')
     }
     if (main) {
       if (topic === '近期变化') {
@@ -1644,7 +1644,7 @@ function employeeReport(
           finding(
             result,
             '转岗后参与的研究成果已采用',
-            '《' + accepted.项目 + '》于 8 月 4 日采用。复盘时可让本人讲清自己承担的环节，沉淀可以复用的研究方法。',
+            '《' + accepted.项目 + '》于 8 月 4 日采用。其中独立完成并获采用的研究方法，可供其他项目参考。',
           ),
           finding(
             feedback,
@@ -1686,16 +1686,16 @@ function employeeReport(
         '小时',
         '部门同岗位 6 人',
         [
-          '11 月本人日均 8.40 小时',
+          '11 月个人日均 8.40 小时',
           '本部门同岗位 6 人 · 日均 8.32 小时',
           '集团同岗位 42 人 · 日均 8.21 小时',
           '集团同职级 126 人 · 日均 8.29 小时',
-          '三组分别统计，均不含本人。',
+          '三组分别统计，均已剔除当前员工。',
         ],
         5,
       )
-      r.lines.push('11 月本人日均 8.40 小时，比本部门另外 6 名同岗位员工日均多约 5 分钟。')
+      r.lines.push('11 月个人日均 8.40 小时，比本部门另外 6 名同岗位员工日均多约 5 分钟。')
       r.cards[2] = ref
-    } else r.notice = '同岗位有效参照组暂不可用，仅显示本人变化。'
+    } else r.notice = '同岗位有效参照组暂不可用，仅显示个人变化。'
   }
 }

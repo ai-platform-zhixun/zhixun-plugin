@@ -250,12 +250,12 @@ function employeeWorkPlot(x: Data): InsightPlot | undefined {
   const { latest } = work
   const note =
     period(latest.month) +
-    '本人为 ' +
+    '个人饱和度为 ' +
     p(latest.work) +
     (latest.ref ? '，同部门其他员工中位数为 ' + p(latest.ref.median) + '。' : '，同部门参照暂不可用。') +
     (work.above >= 2 ? '已连续 ' + work.above + ' 个月高于同部门中位数。' : '')
   return {
-    title: '本人投入与同部门中位数',
+    title: '个人投入与同部门中位数',
     period: '最近完整月 · 按有效工作日折算',
     rows,
     unit: '%',

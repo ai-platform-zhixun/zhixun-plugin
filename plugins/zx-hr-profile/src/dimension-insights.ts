@@ -74,11 +74,11 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
       return finish(department ? department + ' · ' + jobTitle : '现岗与个人背景',
         [tenure, personal.最高学历?'最高学历为'+personal.最高学历+'。':'',evidence.summary.replaceAll('*',''), transition,
           domain ? '当前登记专长为' + domain + '。' : undefined],
-        '安排面谈时先结合现岗职责，了解最近一次转岗后新增的业务责任。', ['基本信息 · 当前单位、部门及岗位', '任职详情 · 主岗开始日期', '教育经历 · 按登记学历'])
+        '安排岗位或兼岗时，可优先考虑已有实践经验的业务。', ['基本信息 · 当前单位、部门及岗位', '任职详情 · 主岗开始日期', '教育经历 · 按登记学历'])
     case 2:
       return finish(previous && job ? '从' + previous.部门 + '到' + job.部门 + '，职责随岗位调整' : jobTitle+'的项目经历',
         [transition||evidence.career, assignment, !transition&&!evidence.career ? tenure : undefined],
-        '挑选一项前后岗位都涉及的工作，说明过去积累的经验如何用于当前分工。', ['任职详情 · 主岗和兼任分别列示', '项目经历及项目角色 · 按本人登记'])
+        transition?'前后岗位中持续负责的任务，能反映可延续的业务经验。':'项目中独立负责过的环节，可作为下一次任务分工的参考。', ['任职详情 · 主岗和兼任分别列示', '项目经历及项目角色 · 按员工登记'])
     case 3: {
       const skills = (x.facts?.skills ?? []).filter(r => value(r.技能))
       const mastered = [...new Set(skills.filter(r => r.等级 === '掌握').map(r => value(r.技能)))]
@@ -86,24 +86,24 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
       return finish(review.length ? (review[0].strength + '是本轮反馈提到的优势') : mastered.length ? '已掌握 '+mastered.length+' 项专业技能' : '岗位技能与项目分工',
         [...evidence.qualifications.map(row=>row.join(' · ')+'。'),mastered.length ? '登记为掌握的技能涉及' + mastered.slice(0,3).join('、') + '。' : undefined,
           assignment, reviewLine || '分角色反馈未登记。'],
-        review.length ? review.slice(0,2).map(r => r.role + '反馈中提到' + r.improvement + '。').join(' ') : '选一项实际任务核对技能如何用于交付。',
+        review.length ? review.slice(0,2).map(r => r.role + '反馈中提到' + r.improvement + '。').join(' ') : '能否独立承担交付，还要看项目中实际负责的环节。',
         ['技能、资格及项目分工', ...(review.length ? ['本轮分角色固定反馈 · 与已有测评分项分列'] : [])])
     }
     case 4:
       return finish(annual?.run && annual.run.length >= 2 ? '连续 '+annual.run.length+' 年有可比考核记录' : '年度考核与项目成果',
         [evidence.performance.summary.replaceAll('*',''), ...evidence.awards.map(row=>row.join(' · ')+'。'), assignment, projectOutcome ? '项目评审或采用的登记为' + projectOutcome + '。' : undefined],
-        '下一次项目复盘列清本人负责的产出、交付日期和评审状态。', ['历年考核 · 缺年和同年等级冲突中止连续计算', '项目阶段、本人角色、评审和采用分别核对'])
+        '个人贡献应结合负责环节和验收结果判断，参与项目只说明有相关经历。', ['历年考核 · 缺年和同年等级冲突中止连续计算', '项目阶段、个人角色、评审和采用分别核对'])
     default: {
       const work = employeeWorkPosition(x)
       const chart = generateInsightPlot(x, '', '工作投入', true, '工时为什么变化？')
       const recent = work ? work.latest : undefined
-      const line = work && recent ? String(recent.month) + ' 本人饱和度 ' +
+      const line = work && recent ? String(recent.month) + ' 个人饱和度 ' +
         (recent.ref ? compare(recent.work,recent.ref.median,'同部门其他员工中位数') : pct(recent.work) + '。') +
         (work.above >= 2 ? '连续 ' + work.above + ' 个完整月高于部门中位数。' : '') : ''
       return finish(work&&work.above>=2?'连续 '+work.above+' 个月投入高于部门中位数':'近期工作负荷与项目投入', [
         line, chart?.note, num(last?.项目) ? '本期登记项目工时 ' + fmt(last.项目) + ' 小时。' : undefined,
       ], '结合任务节点和休假差旅时间核对投入，明确下一阶段可调整的安排。',
-      ['最近完整月 · 本人及同部门参照的有效工作日', '项目工时与其他时间分开'])
+      ['最近完整月 · 个人及同部门参照的有效工作日', '项目工时与其他时间分开'])
     }
   }
 }
@@ -145,7 +145,7 @@ function organizationDimension(x: Data, tab: number): DimensionCopy {
         [num(x.qualified) && x.count > 0 ? fmt(x.qualified,0) + ' 人有资格登记，占在册 ' + pct(x.qualified / x.count * 100) + '。' : undefined,
         num(trained) && num(involved) ? month?.月份 + ' 培训 ' + trained + ' 人、参与项目 ' + involved + ' 人。' : undefined,
         num(both) ? '两类记录同月重合 ' + both + ' 人。' : undefined],
-        '选一项近期课程，核对学员是否在相应任务中有可追溯的分工与交付。', ['资格登记 · 按人去重', '培训、项目、交集 · 最近完整月相同范围'])
+        '培训后已在相关任务中独立交付的人员，可作为同类项目的后备人选。', ['资格登记 · 按人去重', '培训、项目、交集 · 最近完整月相同范围'])
     }
     default: {
       const working = current && internal ? '最近完整月本部门折算工时饱和度 ' +
@@ -172,10 +172,10 @@ export function dimensionInsight(x: Data, tab: number) {
 export function dimensionQuestions(person: boolean, tab: number) {
   const questions = person ? [
     ['现岗职责和专业背景如何衔接？', '最近一次转岗后有什么变化？'],
-    ['最近一次转岗后有什么变化？', '目前的项目由本人负责什么？'],
+    ['最近一次转岗后有什么变化？', '这位员工在当前项目中负责哪些环节？'],
     ['这位员工的核心优势是什么？', '上级、同级和下级分别怎么评价？'],
-    ['历年考核表现怎么样？', '目前的项目由本人负责什么？'],
-    ['本人工时饱和度在部门处于什么位置？', '本期工时变化主要来自哪里？'],
+    ['历年考核表现怎么样？', '这位员工在当前项目中负责哪些环节？'],
+    ['这位员工的工时饱和度在部门处于什么水平？', '本期工时变化主要来自哪里？'],
   ] : [
     ['学历和年轻化在集团处于什么位置？', '怎样核对工作组和管理覆盖？'],
     ['谁需要优先安排轮岗交接？', '部门的轮岗计划和集团相比如何？'],
@@ -281,7 +281,7 @@ export function chartGroupInsight(x: Data, tab: number, group: string, cards: Ch
   if (/项目|成果|历练|实践/.test(group)) {
     const assignment = x.person ? staffEvidence(x).assignment : undefined
     return by(x.person ? '个人分工与交付成果' : '项目参与和交付进展',
-      x.person ? '沿项目进度核对本人负责的产出及评审记录。' : '抽查参与人员的任务角色，以及实际评审或采用结果。', assignment || undefined)
+      x.person ? '个人负责的交付物是否通过评审，决定同类任务能否继续由其牵头。' : '抽查参与人员的任务角色，以及实际评审或采用结果。', assignment || undefined)
   }
   if (/考核|测评|表现/.test(group)) {
     const annual = x.person ? staffEvidence(x).annualLine : undefined

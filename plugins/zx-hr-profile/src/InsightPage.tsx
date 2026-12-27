@@ -81,7 +81,7 @@ function QuestionChart({
       </header>
       {plot.comparisonLabel && plot.rows.some((row) => row.comparison != null) && (
         <p className="ix-key">
-          <span>本人</span>
+          <span>个人</span>
           <span>{plot.comparisonLabel}</span>
         </p>
       )}
@@ -438,7 +438,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     }
     return insightQuestions[t]
   }
-  const compareQuestion = person ? example ? '我的饱和度和部门相差多少？' : '我的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
+  const compareQuestion = person ? example ? name + '的饱和度和部门相差多少？' : name + '的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
   const showStructure = !person && (topic === '全景' || topic === '组织结构')
   const charts = showStructure ? r.charts.filter((chart) => !/分布|部门结构/.test(chart.title)).slice(0, 2) : r.charts
   const scroll = () => top.current?.closest('.hr-content')?.scrollTo(0, 0)

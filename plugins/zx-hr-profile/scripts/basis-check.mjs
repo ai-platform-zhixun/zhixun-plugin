@@ -12,6 +12,8 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
   const paths=screen.locator('.tp-original')
   const panels=paths.locator('.wk-grid > *')
   let reference=baseline?.[name]?.[title]?.全面?.groups
+  // The only renamed panel is the personal contribution table. Preserve its exact position.
+  reference=reference?.map(([group,titles])=>[group,titles.map(t=>t==='本人分工与成果'?'个人分工与成果':t)])
   if(baseline)assert.ok(reference,name+title+' 旧版图组清单缺失')
   for(const mode of ['精简','全面']){
     const key=name+' / '+title+' / '+mode
@@ -25,6 +27,9 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
     assert.doesNotMatch((await screen.locator('.tp-context,.tp-result,.hr-reading-body').allInnerTexts()).join(' '),/÷|× 7|工作日分母|画像摘录/,key)
     assert.equal(await paths.locator('.tp-section').count(),await topics.count(),key+' 子维度必须匹配业务图组')
     assert.equal(await panels.count(),counts[index],key+' 原图表应和旧版全面一致')
+    assert.doesNotMatch(await screen.innerText(),/本人|我的(?:工时|饱和度|绩效)|请选一项|建议你/,key)
+    const descriptions=await screen.locator('.tp-context').allInnerTexts()
+    assert.equal(new Set(descriptions).size,descriptions.length,key+' 相邻主题应有各自的管理判断')
     const groups=await paths.locator('.wk-region').evaluateAll(nodes=>nodes.map(node=>[
       node.dataset.area,Array.from(node.querySelectorAll('.wk-grid > *'),panel=>panel.innerText.split('\n')[0]),
     ]))
@@ -78,7 +83,7 @@ export async function checkBasis({desk,page,capture,app}){
     const r=exampleReading(id)
     const hero=desk.locator('.ix-leader[data-example="'+id+'"]')
     await hero.waitFor()
-    assert.doesNotMatch(await hero.innerText(),/演示|样稿|拟真|2026-12-19|undefined|NaN/)
+    assert.doesNotMatch(await hero.innerText(),/演示|样稿|拟真|2026-12-19|undefined|NaN|本人|我的(?:工时|饱和度|绩效)/)
     if(id.startsWith('staff-')){
       assert.equal(await hero.locator('.rd-photo :is(svg,img)').count(),1)
       if(id==='staff-zhang')assert.match(await hero.innerText(),/2026.11 入职/)
@@ -191,6 +196,7 @@ export async function checkBasis({desk,page,capture,app}){
       assert.deepEqual(await screen.locator('.ly-reading .rd-tags button').evaluateAll(bs=>bs.map(b=>[b.innerText,b.dataset.meaning])),states[i],id+d.name+' 首页与维度标签相同')
       await screen.locator('.ly-actions').getByText('查看依据',{exact:true}).click()
       await proof.waitFor()
+      assert.doesNotMatch(await proof.innerText(),/本人|我的(?:工时|饱和度|绩效)/,r.name+d.name+' 依据')
       const text=await screen.locator('.canvas-reading').innerText()
       assert.ok(text.includes(summaries[i]),r.name+d.name+' '+text.slice(0,260))
       if(id==='staff-mu'&&i===3)assert.match(await screen.innerText(),/94.1/)
@@ -200,7 +206,7 @@ export async function checkBasis({desk,page,capture,app}){
       }
       if(id==='staff-zhang'&&i===3)assert.doesNotMatch(await screen.innerText(),/92\.4|2025 年考核为优秀/)
       assert.ok(text.includes(period)&&text.includes(assessment(id,i).source))
-      assert.doesNotMatch(text,/演示|样稿|拟真|2026-12-19|undefined|NaN/)
+      assert.doesNotMatch(text,/演示|样稿|拟真|2026-12-19|undefined|NaN|本人|我的(?:工时|饱和度|绩效)/)
       assert.doesNotMatch(await screen.innerText(),/\b(null|undefined|NaN)\b/,r.name+' '+d.name)
       assert.ok(await screen.evaluate(node=>node.scrollWidth<=node.clientWidth+2),'layout '+id+d.name)
       if(i===r.dimensions.length-1)assert.ok(text.includes(work(id).at(-1).rate.toFixed(1)+'%'))

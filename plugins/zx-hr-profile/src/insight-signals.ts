@@ -42,10 +42,10 @@ export function signalFor(r:Reading,id:string|undefined,label:string):InsightSig
         period:first&&last?first===last?first[0]:first[0]+'至'+last[0]:base.period,
         rule:perf.rows.length?'取最近一次考核等级，连续表现须有同一考核方案下的完整三年记录。':'当前没有可用的年度考核结果。'}
     }
-    if(label===employee.award?.[2])return {...base,meaning:'达标',fact:employee.award.join(' · '),source:'获奖登记',rule:'本人列入正式获奖名单。'}
+    if(label===employee.award?.[2])return {...base,meaning:'达标',fact:employee.award.join(' · '),source:'获奖登记',rule:'获奖名单中列有该员工姓名。'}
     if(employee.educationTags.includes(label))return {...base,source:'教育经历',rule:'按已取得的学历、学位和专业经历列示。',fact:plain(employee.summary)}
     const cert=employee.qualifications.find(row=>row[1].split('、').includes(label))
-    if(cert)return {...base,source:cert[0],fact:cert.join(' · '),rule:'以本人已登记的职业资格为准。'}
+    if(cert)return {...base,source:cert[0],fact:cert.join(' · '),rule:'以登记的职业资格为准。'}
   }
   if(!id||!scenarios.some(s=>s.id===id&&s.name===r.name))return base
   const origin=index.get(lookup(r.name,label))

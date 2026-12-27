@@ -299,7 +299,7 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
     }else if(e)result.push(topic('考核周期',e.performance.summary,[matrix('本期记录',[['年度考核',e.performance.tag,''],['当前阶段',r.info[1]||r.name,'']])],
       [['缺','尚无可比年度考核记录，年度趋势暂不判断。']],e.records))
     result.push(topic('个人贡献与成果',raw[0][1]+'。'+raw[0][2],[
-      matrix('贡献与分工',[['本人',raw[0][1],''],['结果',raw[0][2],''],...awards])],[
+      matrix('贡献与分工',[[r.name,raw[0][1],''],['结果',raw[0][2],''],...awards])],[
       ['拆',raw[1][2]]
     ],[...awards,...raw.slice(0,2)]))
     result.push(topic('成果应用与后续验证',raw[2][2],[
@@ -320,7 +320,7 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
     topic('饱和度与加班','11 月饱和度 '+rate+'，'+motion+'核准加班 '+last.ot+' 小时。',[
       plot('折算饱和度',series.map(s=>[s.month+' 月',s.rate]),'%',series.length>1?'line':'bars'),
       plot('核准加班',series.map(s=>[s.month+' 月',s.ot??0]),'小时')],[
-      ['比','部门 '+reference.toFixed(1)+'%，集团 '+work('group').at(-1)!.rate+'%。'+(pct?'本人比部门'+(pct>0?'高 ':'低 ')+Math.abs(pct)+' 个百分点。':'本人与部门持平。')],
+      ['比','部门 '+reference.toFixed(1)+'%，集团 '+work('group').at(-1)!.rate+'%。'+(pct?r.name+'比部门'+(pct>0?'高 ':'低 ')+Math.abs(pct)+' 个百分点。':r.name+'与部门持平。')],
       ['拆',fmt(last.hours)+' 小时 ÷（'+last.days+' 个有效工作日 × 7 小时），与核准加班分开统计。']
     ],raw.slice(0,series.length)),
     topic('工作时间分配',biggest[0]+'占本月投入的 '+biggest[1]+'%，用时最多。',[
@@ -373,14 +373,31 @@ function perspective(t:Topic,r:Reading,id:string,index:number){
     case '饱和度与变化':return group?'集团本月饱和度 118.5%，较上月增加 2.4 个百分点。':'3 人持续高负荷，其中 2 人连续三个月进入集团前 10%。'
     case '出差目的与变化':return group?'有 6 组行程目的地和时间重合，可先确认同一项目能否合并走访。':'本月出差主要用于系统联合测试，要同时留足现场值守人员。'
     case '休假与替班':return group?'长期病假 9 人，丧假 6 人。先确认岗位替班，再为反复延休的员工确定休假日期。':'长期病假岗位需安排连续替班，两名推迟休假的员工还要重新排期。'
-    case '教育与专业背景':return plain(assessment(id,0).records[1][1])+'。'
-    case '主责与协作分工':return plain(d.summary)
+    case '教育与专业背景':return r.employee?.records.find(row=>row[0]==='当前岗位')?.slice(1).filter(Boolean).join('，')||plain(assessment(id,0).records[1][1])+'。'
+    case '主责与协作分工':return plain(assessment(id,0).records[1][2])+'。'
     case '岗位与职责变化':return plain(assessment(id,1).records[0].slice(1).join('，'))
     case '独立操作与协作':return plain(d.summary)
-    case '不同角色的反馈':return plain(d.next)
-    case '历年绩效':return id==='staff-jia'?'已公布的考核均在接任部门负责人之前，现岗表现还要看接任后的交付结果。':plain(assessment(id,3).records[0][2])
+    case '不同角色的反馈':{
+      const feedback=r.employee?.feedback??[]
+      const other=feedback[1]??feedback[0]
+      return other?other[0]+other[2].replace(/[。；]+$/,'')+'。':plain(d.next)
+    }
+    case '历年绩效':{
+      if(id==='staff-jia')return '今年 7 月接任后，带队表现要看新承担的项目和骨干培养结果。'
+      const grades=r.employee?.performance.rows??[]
+      const strong=grades.filter(row=>row[1]==='优秀').length
+      if(grades.length===3&&strong===3)return '连续三年优秀，具备稳定的高绩效记录。'
+      if(grades.length===3&&strong===2)return '近三年两次获评优秀。'
+      if(grades.length===3&&strong===1&&grades.at(-1)?.[1]==='优秀')return '近三年首次获评优秀。'
+      return '年度考核反映全年表现，当前项目贡献以实际分工和验收结果为准。'
+    }
     case '考核周期':return '入职首年可先看导师反馈、独立练习和交接质量。'
-    case '个人贡献与成果':return plain(assessment(id,3).records[1][2])
+    case '个人贡献与成果':{
+      const honor=r.employee?.award
+      if(honor)return honor[0]+' 因“'+honor[1]+'”获“'+honor[2]+'”。'
+      return id==='staff-jia'?'林嘉宁负责安排跨组人手和时间，网关升级由周远航牵头。':
+        id==='staff-zhang'?'导师已将改动用于跟岗训练，正式值班中还没有使用记录。':plain(assessment(id,3).records[1][2])
+    }
     case '饱和度与加班':{
       const series=work(id)
       return series.length===3?'近三个月核准加班依次为 '+series.map(m=>m.ot).join('、')+' 小时。':'本月以跟岗学习和模拟练习为主，尚无完整的季度记录。'

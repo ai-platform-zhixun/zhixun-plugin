@@ -24,6 +24,13 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     profile = core.profile?.[0] ?? {},
     annual = core.annual ?? [],
     courses = core.courses ?? []
+  // 两张表都可能引用同一份员工自填记录。仅改展示中的署名，保留原始材料和引文。
+  const withAuthor = (items: Row[], key: '个人贡献' | '贡献') => items.map(item => {
+    const detail = item[key]
+    return b.姓名 && typeof detail === 'string' && /^本人(?:主持|负责|提出|承担|参与)/.test(detail)
+      ? { ...item, [key]: String(b.姓名) + detail.slice(2) } : item
+  })
+  const contributions = withAuthor(rows(r.个人贡献), '个人贡献')
   const school = rows(b.教育经历),
     roles = rows(k.任职详情).slice().reverse(),
     internal = roles.filter((v) => v.任职类型 === '主要任职')
@@ -57,8 +64,8 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
   const work = projects.length + ' 个项目累计投入 ' + sum(projects, '小时') + ' 小时。'
   const performance = review.summary.replaceAll('*','')
   const practical = hr
-    ? '请结合最近一次课程和同期任务，记录实际应用环节与下一次回访日期。'
-    : '请选一项近期任务，了解本人承担的判断和最终交付。'
+    ? '培训后是否独立承担过相关任务，是判断技能能否用于实际工作的关键。'
+    : '近期任务中独立作出的判断和实际交付，可作为下一次分工的依据。'
   const contact = hr ? '可以围绕当前岗位选择一项具体练习。' : '在下次工作回顾中了解过往经验在现岗的应用。'
   const position = core.position?.[0] ?? {}
   const skills = core.skills ?? []
@@ -222,7 +229,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             ? [
                 s('职业发展全景', service, timeline, prizes, roleCounts, outcomes),
                 s('教育、能力与资格', learning, edu, credentials, training),
-                s('近三年项目与成果', work + '项目进度和本人分工分开列出。', projectAxis, task, projectKinds),
+                s('近三年项目与成果', work + '项目进度和个人分工分开列出。', projectAxis, task, projectKinds),
                 s('时间安排与近期关怀', contact, travel, hour.current.cards[1], care),
               ]
             : []),
@@ -483,7 +490,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           s(
             '近期表现',
             performance + ' 协调、经办与牵头分别登记。',
-            ...(rows(r.个人贡献).length?[c('本人分工与成果', rows(r.个人贡献),'事项 分工 进展 个人贡献','table',4)]:[]),
+            ...(contributions.length?[c('个人分工与成果', contributions,'事项 分工 进展 个人贡献','table',4)]:[]),
             roleCounts,
             prizes,
             scores(7),
@@ -518,7 +525,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                 s(
                   '从参与到收尾',
                   '采用与评审按登记日期分别展示。',
-                  c('项目分工与成果应用', d.outputs ?? [], '项目 分工 进度 贡献 评审 采用'),
+                  c('项目分工与成果应用', withAuthor(d.outputs ?? [], '贡献'), '项目 分工 进度 贡献 评审 采用'),
                   c('项目过程', d.stages ?? [], '月份 项目 角色 阶段 小时'),
                   c(
                     '任务分工与进度',

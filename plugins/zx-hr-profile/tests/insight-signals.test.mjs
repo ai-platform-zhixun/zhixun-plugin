@@ -4,6 +4,27 @@ import {exampleReading, examples} from '../src/executive-reading.ts'
 import {signalFor, signalsFor} from '../src/insight-signals.ts'
 import {topicPage} from '../src/dimension-topics.ts'
 import {managementBrief} from '../src/management-brief.ts'
+import {readingReport} from '../src/executive-reading.ts'
+import {assessment} from '../src/reading-basis.ts'
+
+test('领导读到的判断、追问、依据和汇报明确责任人，不使用员工自述',()=>{
+  const self=/本人|我的(?:工时|饱和度|工作|绩效)|请你|我负责|我承担|请选一项|画像摘录/
+  for(const {id} of examples){
+    for(const alternate of [false,true]){
+      const r=exampleReading(id,alternate)
+      const names=[...r.lead,...r.questions,readingReport(r,true),readingReport(r,false)]
+      for(const [index,d] of r.dimensions.entries()){
+        const page=topicPage(id,index,r)
+        names.push(d,managementBrief(id,index,r),page.topics,assessment(id,index,r),signalsFor(r,id,d.tags))
+      }
+      for(const item of names){
+        const line=JSON.stringify(item)
+        const pos=line.search(self)
+        assert.equal(pos,-1,id+' '+line.slice(Math.max(0,pos-15),pos+40))
+      }
+    }
+  }
+})
 
 test('同一事项按主体与规则取色，预警不会被六条上限隐藏',()=>{
   const group=exampleReading('group'),dept=exampleReading('dept'),gao=exampleReading('staff-gao')

@@ -122,6 +122,19 @@ export async function checkExecutive({page,desk,capture,app}) {
   await capture('集团阅读布局')
   await click('展开洞察对话')
   await field.waitFor()
+  async function checkEmphasis(dark) {
+    const sample=await hero.evaluate(root=>{
+      const rgb=el=>getComputedStyle(el).color.match(/\d+/g).map(Number)
+      const texts=Array.from(root.querySelectorAll('.rd-lead strong,.rd-summary strong,.rd-meta strong'))
+      const link=root.querySelector('.rd-see')
+      return {ink:texts.map(rgb),link:link&&rgb(link)}
+    })
+    assert.ok(sample.ink.length,'综合评价中应有可扫读的加粗数据')
+    const key=dark?[220,239,255]:[16,61,96]
+    for(const color of sample.ink)assert.deepEqual(color,key,'数据强调使用独立的明暗配色')
+    assert.notDeepEqual(sample.link,key,'交互链接与正文强调分色')
+  }
+  await checkEmphasis(false)
   const values=hero.locator('.rd-trend b')
   assert.ok(await values.count()>=3)
   assert.ok(await values.evaluateAll(cells=>cells.every(cell=>{
@@ -254,7 +267,7 @@ export async function checkExecutive({page,desk,capture,app}) {
     await ready('staff-'+id)
     assert.equal(await hero.locator('.rd-top h3').innerText(),name)
     assert.equal(await hero.locator('.rd-top .bd-face').count(),1)
-    assert.doesNotMatch(await hero.innerText(),/演示|样稿|拟真/)
+    assert.doesNotMatch(await hero.innerText(),/演示|样稿|拟真|本人|我的(?:工时|饱和度|绩效)/)
     assert.equal((await summaries()).length,5)
     await fits()
     if(id==='gao') break
@@ -292,7 +305,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await click('生成汇报')
   await click('完整汇报')
   assert.match(await hero.locator('pre').innerText(),/高帆[\s\S]*32、35、38 小时/)
-  assert.doesNotMatch(await hero.locator('pre').innerText(),/演示|样稿|拟真/)
+  assert.doesNotMatch(await hero.locator('pre').innerText(),/演示|样稿|拟真|本人|我的(?:工时|饱和度|绩效)/)
   await page.keyboard.press('Escape')
   const text=await hero.locator('.rd-lead').innerText()
   await click('重新生成')
@@ -308,5 +321,6 @@ export async function checkExecutive({page,desk,capture,app}) {
   await page.locator('.zx-hr[data-dark="true"]').first().waitFor()
   await resize(980,820)
   await fits()
+  await checkEmphasis(true)
   await capture('员工深色')
 }

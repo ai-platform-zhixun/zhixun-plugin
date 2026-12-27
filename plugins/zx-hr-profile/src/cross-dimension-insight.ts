@@ -99,7 +99,7 @@ function employee(x: Data): CrossInsight | undefined {
   const latest = work?.latest
   const strongest = feedback[0]
   const comparisons = work && latest
-    ? latest.month + ' 本人折算工时饱和度 ' + (latest.ref
+    ? latest.month + ' 个人折算工时饱和度 ' + (latest.ref
       ? against(latest.work, latest.ref.median, '同部门其他员工中位数')
       : percent(latest.work) + '。当前月份的部门可比样本不足。') +
       (work.above >= 2 ? '连续 ' + work.above + ' 个完整月高于该部门参照。' : '')
@@ -109,7 +109,7 @@ function employee(x: Data): CrossInsight | undefined {
     const competency = dimensionInsight(x, 3)
     const review = annualLine || '尚无可比年度考核。'
     return {
-      summary: [review, assignment, '面谈时请结合近期项目，核对本人承担的工作和实际交付。'].filter(Boolean).join(' '),
+      summary: [review, assignment, '可根据近期项目中的分工与交付结果，判断能否独立承担同类任务。'].filter(Boolean).join(' '),
       groups: [
         { name: '岗位与历练', icon: 'work', findings: [
           finding(position.title, position.analysis, 1),
@@ -122,7 +122,7 @@ function employee(x: Data): CrossInsight | undefined {
         ] },
         { name: '面谈关注', icon: 'pin', attention: true, findings: [
           finding('核对投入与阶段交付', comparisons + '结合项目节点确认当前分工及下一阶段安排。', 5, 2),
-          finding('核实技能应用', '分角色反馈未登记。可请本人选一项近期交付，说明如何运用专业技能解决问题。', 3),
+          finding('核实技能应用', '分角色反馈未登记。能否独立承担同类工作，还需结合近期项目中的实际分工和交付结果判断。', 3),
         ] },
       ],
     }

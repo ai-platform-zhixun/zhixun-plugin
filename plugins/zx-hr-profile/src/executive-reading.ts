@@ -167,7 +167,7 @@ function employee(r:Reading,x:Data) {
     [...projects.slice(0,4).map(j=>join(j.项目,j.分工,j.进度)),...courses.slice(0,6).map(j=>join(j.日期,j.课程,value(j.学时,'',' 学时'))),qualification],
     '可结合项目分工与现场表现核实课程所学是否已能独立应用。')
   addDimension(r,'成就信息',[numeric(outcomes?.本年关联研究文稿份数)&&outcomes.本年关联研究文稿份数>0?'参与调研':''],
-    line(achievements,''),[achievements],'核对本人在项目或研究中的分工和成果采用情况。')
+    line(achievements,''),[achievements],'项目分工能说明承担了哪些责任，成果是否获采用可进一步衡量贡献。')
   if(!achievements)r.dimensions[3].summary=''
   attachEmployee(r,x,false)
 }

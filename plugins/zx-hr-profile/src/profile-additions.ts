@@ -33,8 +33,8 @@ export function additions(section: string, full: boolean, hr: boolean): Chart[] 
       return [
         chart(
           '研究报告与应用 · 示例',
-          [{ 研究报告: '市场变化专题分析', 本人分工: '参与撰写', 成果应用: '业务例会参考' }],
-          '研究报告 本人分工 成果应用',
+          [{ 研究报告: '市场变化专题分析', 项目分工: '参与撰写', 成果应用: '业务例会参考' }],
+          '研究报告 项目分工 成果应用',
         ),
       ]
     case '人员背景':

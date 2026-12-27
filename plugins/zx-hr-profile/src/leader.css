@@ -1,4 +1,14 @@
 /* P15 • Keep colors and layout within the HR panel, including the host's dark theme. */
+.zx-hr .hr-container[data-wk] {
+  --hr-reading-key:#103d60;
+  --hr-reading-text:#415065;
+  --hr-reading-title:#16283d;
+}
+.zx-hr[data-dark=true] .hr-container[data-wk] {
+  --hr-reading-key:#dcefff;
+  --hr-reading-text:#c6d1dd;
+  --hr-reading-title:#f2f6ff;
+}
 .zx-hr .hr-container[data-wk] .ix {
   --lb-edge:color-mix(in srgb,var(--ink) 11%,var(--surface));
   --lb-quiet:color-mix(in srgb,var(--ink) 67%,var(--surface));
@@ -69,7 +79,8 @@
   & .rd-lead li button:hover,& .ix-benchmark-row:hover,& .rd-bars button:hover {background:color-mix(in srgb,var(--lb-accent) 6%,transparent)}
   & .rd-lead em {font:600 13px/22px 'Segoe UI',sans-serif;text-align:center;background:var(--surface);color:var(--lb-accent);border-radius:7px}
   & .rd-lead small {display:flex;align-items:center;justify-self:end;gap:4px;color:var(--lb-accent);font-weight:550}
-  & .rd-lead strong,& .rd-summary strong {color:var(--lb-accent);font-weight:650}
+  & .rd-lead li button>span,& .rd-summary {color:var(--hr-reading-text)}
+  & .rd-lead strong,& .rd-summary strong {color:var(--hr-reading-key);font-weight:700}
   & .rd-depth {padding:19px var(--rd-gutter) 7px}
   & .rd-depth>div {background:color-mix(in srgb,var(--ink) 6%,var(--surface));padding:3px;border-radius:9px;display:flex}
   & .rd-depth button {border-radius:7px;font-size:14px;padding:4px 15px;color:var(--lb-quiet)}
@@ -92,12 +103,12 @@
   & .rd-graphic h5 {font-size:14px;margin-bottom:9px;font-weight:600}
   & .rd-graphic h5:not(:first-child) {margin-top:16px}
   & .rd-bars>:is(div,button) {display:grid;align-items:center;width:100%;grid-template-columns:minmax(5em,8em) minmax(28px,1fr) auto auto;gap:10px;text-align:left;font-size:13px;padding:5px 0}
-  & .rd-bars [data-mark=true],& .rd-bars button>span:first-child {color:var(--lb-accent);font-weight:600}
+  & .rd-bars [data-mark=true],& .rd-bars button>span:first-child {color:var(--hr-reading-key);font-weight:600}
   & .rd-bars [data-mark=true] i {background:var(--lb-forest)}
   & .rd-time .rd-links {margin:0 0 12px}
   & .rd-time select {margin-right:auto;background:var(--surface);border:1px solid var(--lb-edge);font:inherit;color:var(--ink);padding:4px 8px;border-radius:6px}
   & .rd-time p {font-size:13px;color:var(--lb-quiet)}
-  & .rd-time p strong {color:var(--lb-accent)}
+  & .rd-time p strong {color:var(--hr-reading-key)}
   & .rd-trend {position:relative;height:144px;margin-bottom:10px;background:repeating-linear-gradient(0deg,transparent 0 34px,var(--lb-edge) 35px)}
   & .rd-trend svg {width:100%;height:100%}
   & .rd-trend button {position:absolute;inset-block:0;transform:translateX(-50%);align-items:end;color:var(--lb-quiet);font-size:12px}
@@ -108,7 +119,7 @@
   & .rd-radar svg {display:block;max-height:212px;width:100%}
   & .rd-radar figcaption {text-align:center}
   & .lb-trace {margin-bottom:13px}
-  & .lb-trace b {color:var(--lb-accent);font-size:19px;margin-left:9px}
+  & .lb-trace b {color:var(--hr-reading-key);font-size:19px;margin-left:9px}
   & .lb-trace svg {display:block;width:100%;max-height:125px}
   & .rd-findings {padding:16px var(--rd-gutter);border-top:1px solid var(--lb-edge)}
   & .rd-findings section {padding:3px 0}
