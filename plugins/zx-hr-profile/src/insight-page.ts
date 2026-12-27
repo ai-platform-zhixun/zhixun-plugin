@@ -1375,7 +1375,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
   const feedback = full && (overview || review) ? scriptedFeedback(x) : []
   if(ratings){
     feedbackLine=ratings.summary.replaceAll('*','')
-    const item=card('360评价',String(ratings.overall),'分',ratings.source,
+    const item=card('能力素质',String(ratings.overall),'分',ratings.source,
       [ratings.rule,...[...ratings.records,...ratings.comments].map(row=>row.join(' · '))],3)
     r.pros.unshift(finding(item,ratings.title,feedbackLine))
     if(ratings.signals.some(s=>s.meaning==='关注'))r.watch.unshift(finding(item,'360评价中的改进建议',ratings.next))

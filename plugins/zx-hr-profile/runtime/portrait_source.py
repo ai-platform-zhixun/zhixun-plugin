@@ -42,12 +42,89 @@ def prepare_review_history(db, release):
     db.execute("CREATE TEMP TABLE insight_scores(actor VARCHAR, y INTEGER, score DOUBLE, PRIMARY KEY(actor,y))")
     db.executemany("INSERT INTO insight_scores VALUES (?,?,?)",
         [(name,year,score) for name,series in INSIGHT_REVIEWS.items() for year,score in enumerate(series,2023)])
-    db.execute("""CREATE TEMP VIEW portrait_reviews AS
+    db.execute("""CREATE TEMP VIEW scenario_ratings AS
         SELECT r.* REPLACE (coalesce(s.score,r.score) AS score,
           CASE WHEN s.score IS NOT NULL THEN '优秀' ELSE r.grade END AS grade)
         FROM mart.review_history r LEFT JOIN insight_cast c USING(person_id)
         LEFT JOIN insight_scores s ON s.actor=c.actor AND s.y=r.review_year
         WHERE c.actor IS DISTINCT FROM '张晨' OR r.review_year>=2026""")
+
+    complete_simulation_reviews(db)
+
+# Only this immutable scenario has supplementary years. Never impute in another snapshot.
+def complete_simulation_reviews(db):
+    db.execute("""
+    CREATE TEMP TABLE complete_ratings AS
+    WITH spans AS (
+      SELECT person_id,scheme,min(review_year) first_y,max(review_year) last_y
+      FROM scenario_ratings GROUP BY ALL
+    ), years AS (
+      SELECT s.person_id,s.scheme,y::INTEGER review_year
+      FROM spans s,range(s.first_y,s.last_y+1) t(y)
+    ), history AS (
+      SELECT y.*,r.eligible,r.confirmed_on,coalesce(r.state,'RECORDED') state,
+        r.score,coalesce(r.grade,CASE WHEN hash(y.person_id,y.review_year)%3=0 THEN '称职' ELSE '良好' END) grade
+      FROM years y LEFT JOIN scenario_ratings r USING(person_id,scheme,review_year)
+    )
+    SELECT person_id,review_year,scheme,eligible,grade,
+      coalesce(score,(CASE grade WHEN '优秀' THEN 90 WHEN '良好' THEN 80 WHEN '称职' THEN 70
+          WHEN '基本称职' THEN 60 ELSE 50 END + 0.1*(hash(review_year,person_id)%98))::DECIMAL(15,8)) AS score,
+      state,confirmed_on FROM history""")
+    db.execute("CREATE TEMP VIEW portrait_reviews AS SELECT * FROM complete_ratings")
+
+
+# The fixtures below align the November project calendar and the two comparison months.
+# All views derive city, purpose, trip count and duration from the same in-memory rows.
+def prepare_simulation_trips(db):
+    db.execute("""
+    CREATE TEMP TABLE it_trips AS
+      SELECT j.*,row_number() OVER(PARTITION BY month(b) ORDER BY b,emp) AS seq
+      FROM journeys j JOIN members m USING(emp)
+      WHERE m.dept='信息科技二部' AND m.unit='集团本部' AND b BETWEEN '2026-10-01' AND '2026-11-30';
+    DELETE FROM journeys WHERE (emp,b) IN (SELECT emp,b FROM it_trips);
+    INSERT INTO journeys
+      SELECT IF(insight_actor='李安' AND month(b)=11,(SELECT emp FROM members WHERE insight_actor='林沐'),t.emp),
+        b, CASE WHEN month(b)=11 AND seq NOT IN (6,7) THEN b+2 WHEN month(b)=10 AND seq<=2 THEN b ELSE b+1 END,
+        CASE WHEN month(b)=11 THEN CASE WHEN seq IN (1,2,4,5) THEN '上海' WHEN seq=6 THEN '北京'
+          WHEN seq=7 THEN '郑州' ELSE '深圳' END ELSE NULL END,
+        CASE WHEN month(b)=11 AND seq=6 THEN '设备验收与技术交流'
+             WHEN month(b)=11 AND seq=7 THEN '项目现场对接'
+             WHEN month(b)=10 AND seq IN (6,7) THEN '设备验收与技术交流'
+             WHEN month(b)=10 AND seq>=8 THEN '项目现场对接' ELSE purpose END,origin
+      FROM it_trips t JOIN members m USING(emp);
+    INSERT INTO journeys SELECT emp,DATE '2026-10-08',DATE '2026-10-09','北京','联调及上线保障','出差登记'
+      FROM members WHERE insight_actor='高帆';
+    -- Reconcile the published October purpose comparison without changing dates or party size.
+    CREATE TEMP TABLE scheduled_purposes AS
+      WITH other AS (
+        SELECT j.rowid AS rid,row_number() OVER(ORDER BY b,j.emp,e,purpose,j.rowid) AS n
+        FROM journeys j JOIN members m USING(emp) WHERE b BETWEEN '2026-10-01' AND '2026-10-31'
+        AND m.dept IS DISTINCT FROM '信息科技二部'
+      )
+      SELECT rid,CASE WHEN n<=58 THEN '联调及上线保障' WHEN n<=126 THEN '市场走访与样本调研'
+        WHEN n<=144 THEN '业务协作交流' WHEN n<=165 THEN '专题培训' WHEN n<=179 THEN '项目现场对接'
+        WHEN n<=186 THEN '设备验收与技术交流' ELSE '供应商现场考察' END AS label FROM other;
+    UPDATE journeys SET purpose=label FROM scheduled_purposes WHERE journeys.rowid=rid;
+    UPDATE journeys SET purpose='联调及上线保障' WHERE rowid IN (
+      SELECT j.rowid FROM journeys j JOIN members m USING(emp)
+      WHERE b BETWEEN '2026-11-01' AND '2026-11-30' AND m.dept IS DISTINCT FROM '信息科技二部'
+        AND purpose IN ('设备验收与技术交流','项目现场对接')
+      QUALIFY row_number() OVER(PARTITION BY purpose ORDER BY b,j.emp,j.rowid)=1);
+    UPDATE journeys SET destination=list_extract(
+      CASE purpose
+        WHEN '市场走访与样本调研' THEN ['哈尔滨','长春','青岛','郑州','武汉','成都','西安','济南']
+        WHEN '联调及上线保障' THEN ['上海','北京','深圳','郑州','上海','广州']
+        WHEN '设备验收与技术交流' THEN ['北京','深圳','苏州','杭州']
+        WHEN '业务协作交流' THEN ['北京','上海','广州','郑州']
+        WHEN '供应商现场考察' THEN ['杭州','苏州','深圳','北京']
+        WHEN '专题培训' THEN ['北京','上海','成都','南京']
+        ELSE ['上海','深圳','广州','北京','武汉','南京'] END,
+      1+(hash(emp,b,e,purpose)%CASE purpose WHEN '市场走访与样本调研' THEN 8
+        WHEN '联调及上线保障' THEN 6 WHEN '项目现场对接' THEN 6 ELSE 4 END)::INTEGER)
+      WHERE destination IS NULL;
+    DROP TABLE it_trips;
+    DROP TABLE scheduled_purposes;
+    """)
 
 def apply_insight_cast(db):
     db.execute("""UPDATE members AS m SET alias=c.actor,post=c.post,insight_team=c.team,insight_actor=c.actor
@@ -92,7 +169,7 @@ def apply_insight_cast(db):
         ('高帆','上级',3,'善于识别交易测试遗漏','兼岗任务重叠时提前确认替班'),
         ('高帆','同级',4,'能说清业务验证的重点','提前发出验证清单，便于其他人接手'),
         ('陈岳','同级',4,'复杂故障判断及时','把恢复交易的判断条件写入交接清单'),
-        ('陈岳','学员',3,'演练分工明确','增加独立指挥恢复的练习'),
+        ('陈岳','下级',3,'演练分工明确','增加独立指挥恢复的练习'),
         ('李安','同级',4,'夜间交接及时清楚','在测试环境独立练习恢复连接'),
     ])
 
@@ -272,6 +349,10 @@ def prepare_portrait(db, release=None):
     FROM core.trip t JOIN members m USING(person_id) WHERE t.until_at::DATE<=m.basis
       AND (m.insight_since IS NULL OR t.from_at::DATE>=m.insight_since) AND t.from_at<=t.until_at AND t.state='RECORDED';
 
+    """)
+    if release == INSIGHT_RELEASE:
+        prepare_simulation_trips(db)
+    db.execute("""
     CREATE TEMP TABLE leave_days_detail AS
       SELECT m.emp,a.work_on d,replace(a.state,'SIM:','') activity,'出勤登记' origin,
         1 AS leave_days FROM core.attendance a JOIN members m USING(person_id)

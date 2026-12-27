@@ -26,6 +26,6 @@ test('合成评分只用于完整固定批次，换学历或绩效不能改变�
   assert.equal(review360({...x,tags:[1]}),undefined)
   assert.equal(review360({...x,release:'other'}),undefined)
   assert.equal(review360({...x,person:null}),undefined)
-  const r={name:'员工',review:a,dimensions:[{name:'360评价',tags:a.signals.map(s=>s.label)}]}
+  const r={name:'员工',review:a,dimensions:[{name:'能力素质',tags:a.signals.map(s=>s.label)}]}
   for(const s of a.signals)assert.equal(signalFor(r,undefined,s.label).meaning,s.meaning)
 })

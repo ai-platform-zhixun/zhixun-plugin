@@ -4,17 +4,17 @@ import {continuousTag,newcomerTag} from './group-insights.ts'
 import type {Meaning,Scenario,Story} from './demo-catalog.ts'
 import type {Plan} from './demo-rules.ts'
 
-export const dimensions=['组织结构','人员配置','组织能力','工时投入','基本信息','关键历练','360评价','成就信息','工作投入'] as const
+export const dimensions=['组织结构','人员配置','组织能力','工时投入','基本信息','关键历练','能力素质','成就信息','工作投入'] as const
 export type Dimension=typeof dimensions[number]
 export type Theme='education'|'performance'|'load'|'handover'|'application'
 export type PortraitKey=`portrait:${string}`
 export const themes:Record<Dimension,Theme>={
   组织结构:'education',人员配置:'handover',组织能力:'application',工时投入:'load',
-  基本信息:'education',关键历练:'performance','360评价':'performance',成就信息:'performance',工作投入:'load'
+  基本信息:'education',关键历练:'performance','能力素质':'performance',成就信息:'performance',工作投入:'load'
 }
 const defaults:Record<Theme,Dimension[]>={
   education:['基本信息','组织结构'],performance:['成就信息','关键历练','成就信息','组织能力'],
-  load:['工作投入','工作投入','工时投入'],handover:['基本信息','360评价','关键历练'],
+  load:['工作投入','工作投入','工时投入'],handover:['基本信息','能力素质','关键历练'],
   application:['组织能力','组织能力','组织能力']
 }
 type Origin={aliases?:string[];subject:string;label:string;text:string;source:string}
@@ -85,7 +85,7 @@ function register(dimension:Dimension){
 
 const structure=register('组织结构')
 structure('业务技术人员占比近八成','业务与技术主岗合并后约占集团在册八成',org(0,'业务技术近八成'))
-structure('技术人员集中','单一单位集中了过半集团技术人员',org(0,'技术人员过半在飞创'))
+structure('到岗年限','本部现岗未满三年的员工占本部在册人数的 17.7%',org(0,'本部新到岗占近两成'))
 structure('40岁以下人员过半','年龄有效人员中未满 40 岁者过半',[org(0,'40岁以下过半','年龄结构'),dep(0,'40岁以下占比','花名册')])
 structure('名校经历覆盖','按有院校登记人员统计名校经历，与学历分列',[org(0,'名校经历','教育背景'),dep(0,'名校经历','花名册')])
 structure('一线技术人员占比超八成','直接承担运行和改造的一线员工超过在册八成',dep(0,'一线技术超八成','组织分工'))
@@ -147,7 +147,7 @@ path('及时上报告警','按值守要求及时确认并上报，区分协助�
 path('多次应急处置','在不同任务中多次参与异常排查或应急处置',origin(yue,1,'多次应急处置'))
 path('历次系统升级','有多次升级前检查或配合切换记录',origin(yue,1,'多次参与升级'))
 path('跟岗提示减少','相同练习中导师提示范围逐次缩小',[origin(zhang,1,'需要的提示减少'),origin(zhang,1,'基础检查进步明显')],'达标')
-const skill=register('360评价')
+const skill=register('能力素质')
 skill('独立更换设备','已有独立更换和处理配置差异的记录',origin(mu,2,'可独立完成更换'),'达标')
 skill('应急恢复待验证','已有常规操作依据，尚缺独立恢复或回退记录',[origin(mu,2,'下一步看应急处置','summary'),origin(li,2,'线路恢复待验证')],'关注')
 skill('带教经实操验证','学员能在实际工作中独立操作且有验收依据',[origin(jia,2,'带教经实操验证'),origin(jia,2,'跟岗培养已见成效')],'达标')

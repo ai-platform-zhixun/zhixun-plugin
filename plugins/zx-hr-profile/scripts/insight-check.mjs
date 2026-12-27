@@ -239,8 +239,8 @@ export async function checkInsights({ page, desk, capture, app }) {
     await ready()
     assert.deepEqual((await desk.locator('.hw-tabs button').allTextContents()).slice(0, 2), ['智询洞察', '概览'])
     assert.ok(await canvas.locator('.ix-summary li').count())
-    await checkCrossDimensions(['基本信息','关键历练','360评价','成就信息','工作投入'], ['岗位与历练','能力与成果','面谈关注'],
-      i === 0 ? '360评价' : undefined)
+    await checkCrossDimensions(['基本信息','关键历练','能力素质','成就信息','工作投入'], ['岗位与历练','能力与成果','面谈关注'],
+      i === 0 ? '能力素质' : undefined)
     assert.match(await canvas.innerText(), /同部门其他员工中位数|部门可比样本不足/)
     assert.match(await canvas.innerText(), /人参与，综合/)
     assert.ok(await canvas.locator('.ix-finds [data-watch="true"] strong.ix-finding-title').count())

@@ -4,10 +4,10 @@ import { plain } from './reading-basis.ts'
 // The nine selected profiles have approved, period-specific narratives. Keep the
 // measurements in the shared reading so home, analysis and evidence agree.
 const headlines: Record<string,string[]> = {
-  group:['业务和技术人员接近八成，技术力量过半在飞创','空编集中在本部和飞创，物业有三个岗位急需接替人',
-    '到期工作还有两项未验收，持续优秀的员工有 51 人','商务运营负荷最高，已有三人两次推迟年假'],
-  dept:['年轻骨干已牵头四项重点工作，三项通过验收','一线补充了三人，灾备指挥仍需落实接替人',
-    '能独立变更系统的员工增至 11 人，备用线路复测尚未完成','运行保障占工时过半，2 人加班多、1 人夜班集中'],
+  group:['本部近两成到岗未满三年，其中过半是集团老员工','物业有三个岗位待交接，其中一人将在退休前三个月轮岗',
+    '16 项被业务部门采纳的调研中，11 项未获奖','商务运营在册人数不足集团一成，持续高负荷人数却占四分之一'],
+  dept:['40 岁以下员工占三成，已牵头六项重点工作中的四项','一线补充三人，尚无人能独立接替交易恢复指挥',
+    '能独立变更系统的员工增至 11 人，备用线路复测尚未完成','部门饱和度低于同类部门，仍有两人月加班超过 30 小时'],
   'staff-mu':['负责核心设备更新，最后两台需同时投用','从跟随导师到独立主持第二批更换',
     '可以独立更换设备，恢复旧系统还要演练','逐台检查的做法已写入最后一批投用方案','设备更新期间仍需承担日常保障'],
   'staff-jia':['新任负责人需要同时协调四个专业组','演练改期后，线路复测和现场值守都要落实',
@@ -32,12 +32,19 @@ export function managementBrief(id:string,index:number,r:Reading){
   let analysis=plain(d.summary)
   let advice=plain(d.next)
   if(id==='group'){
-    if(index===0)advice='跨单位安排技术支援时，先确认飞创可调配的专业人员及其项目交付日期。'
-    if(index===2){
-      analysis='38 项到期工作已验收 36 项。'+analysis
-      advice='12 月先看本部通信线路复测和研究中心产区补访能否按新日期完成。'
+    if(index===0){
+      analysis='本部 372 人中有 66 人现岗未满三年，占 17.7%，所属机构为 2.6%。这 66 人中有 35 人在集团已满三年，另 31 人加入集团未满三年。'
+      advice='这 35 人可直接考察能否独立处理新岗位的业务。其余 31 人还需核对带教安排和首次独立办结情况。'
     }
-    if(index===3&&lead)analysis=plain(lead.text)+analysis
+    if(index===1)advice='先在明年 3 月轮岗前安排交接。若等到 6 月退休时再办，原岗位将少三个月现场带教时间。'
+    if(index===2){
+      analysis='完成的 42 项调研中，8 项获奖，5 项同时被业务部门采纳。另有 11 项虽未获奖，已用于品种研究、交割规则评估或产业服务。'+(d.summary.includes('业务部门采纳')?plain(d.summary.split('业务部门采纳')[0]):'')
+      advice='年度成果评审可请使用部门说明这 11 项成果改变了哪些业务决策，再确定推广范围。'
+    }
+    if(index===3&&lead){
+      analysis='商务运营 146 人，占集团 9.5%。集团 39 人连续三个月日均工时达到 8.5 小时，其中商务运营 10 人，占 25.6%。'+plain(lead.text)
+      advice='商务运营两次延休的 3 人中，现场协调岗 2 人、客户服务岗 1 人。先为这两个岗位排定替班，再确认补休日期。'
+    }
   }else if(id==='dept'){
     if(index===1)advice='陈岳明年 5 月退休前，安排两名学员分别主持一次模拟恢复，确认谁能独立指挥。'
     if(index===2){
@@ -46,8 +53,11 @@ export function managementBrief(id:string,index:number,r:Reading){
     }
     if(index===3&&lead){
       analysis=plain(lead.text)+'这两人月加班均超过 30 小时，另一人夜班集中。运行保障占比从 44.5% 升至 52%，项目投入减少 160.5 小时。'
-      advice='给连续加班的 2 人分担部分任务，给夜班集中的 1 人拉开轮班间隔。2 名推迟休假的员工，需重新排定日期。'
+      advice='先核对演练与值守是否撞班，再排替班和补休。夜班密集的员工需要单独调整轮班间隔。'
     }
+  }else if(r.employee&&index===0&&r.employee.summary){
+    analysis=plain(r.employee.summary)
+    advice=plain(d.next)
   }else if(r.employee&&index===3&&r.employee.performance.history){
     analysis=analysis.replace(plain(r.employee.performance.history),plain(r.employee.performance.summary)+' ')
   }

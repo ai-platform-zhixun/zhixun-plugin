@@ -126,7 +126,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   const people = [
     ['基本信息', /现岗任职.*最高学历/s],
     ['关键历练', /担任|现岗任职|起登记于/],
-    ['360评价', /人参与，综合/],
+    ['能力素质', /人参与，综合/],
     ['成就信息', /2023—2025 年考核 [^，]+ → [^，]+ → [^，]+，(?:2025 年 [0-9.]+ 分|中间年度缺记录)/s],
     ['工作投入', /个人饱和度.*同部门其他员工中位数/s],
   ]
@@ -134,7 +134,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     await desk.locator('.rg-person').nth(i).click()
     await ready()
     for (const [dimension, expected] of people) {
-      const skill = i === 0 && dimension === '360评价'
+      const skill = i === 0 && dimension === '能力素质'
       const layer = await check(dimension, expected, String(i), skill)
       const reading = layer.locator('.canvas-reading')
       if (skill) {

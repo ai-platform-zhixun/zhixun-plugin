@@ -169,6 +169,11 @@ def extend(cur,ids,part,person_scope):
         if sql not in collected:
             collected[sql]=select(cur,sql,(ids,))
         facts[name]=collected[sql]
+    if out.get('release')==INSIGHT_RELEASE and not tags and (not part or part in ('workload','effort')):
+        rows("destinations","""SELECT strftime(b,'%Y-%m') AS 月份,destination AS 城市,purpose AS 目的,
+          count(*) AS 人次,sum(e-b+1)::INTEGER AS 人天 FROM journeys
+          WHERE emp=ANY(?::VARCHAR[]) AND b BETWEEN '2026-01-01' AND '2026-11-30'
+          AND destination IS NOT NULL GROUP BY ALL ORDER BY 1 DESC,4 DESC,2,3""")
     if not part:
         if out.get('release')==INSIGHT_RELEASE and not tags:
             # Above department level return only counts. The individual route uses the same scoped plan.
@@ -549,6 +554,8 @@ def scope_breakdown(cur, staff):
         count(*) filter(where edu='硕士') AS 硕士,count(*) filter(where edu='博士') AS 博士,
         count(*) filter(where years<40) AS 青年,count(*) filter(where company_years>=10) AS 资深,
         count(*) filter(where post_years>=5) AS 熟手,count(*) filter(where posts>1) AS 多岗,
+        count(*) filter(where post_years<3) AS 现岗未满三年,
+        count(*) filter(where post_years<3 AND company_years>=3) AS 资深转岗,
         count(*) filter(where n=3) AS 可比,count(*) filter(where excellent=3) AS 连优,
         count(*) filter(where strong=3) AS 连良,count(*) filter(where busy=1) AS 本月高负荷,
         count(*) filter(where '有资格登记'=ANY(tags)) AS 持证,

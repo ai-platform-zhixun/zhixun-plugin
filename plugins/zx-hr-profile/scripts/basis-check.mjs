@@ -7,21 +7,22 @@ import {assessment,period,work} from '../src/reading-basis.ts'
 // or cached employee cannot pass by comparing two copies of the same object.
 async function checkReview(screen,home,id) {
   const radar=screen.locator('.review360')
-  const expected={'staff-jia':16,'staff-mu':7,'staff-zhou':8,'staff-gao':7,'staff-yue':7,'staff-li':4,'staff-zhang':8}
+  const expected={'staff-jia':16,'staff-mu':11,'staff-zhou':12,'staff-gao':11,'staff-yue':10,'staff-li':7,'staff-zhang':8}
   assert.equal(await radar.count(),1,id)
-  assert.equal(await radar.locator('button[aria-pressed=true]').innerText(),'综合')
+  assert.equal(await radar.locator('button').count(),0)
   assert.equal(home.length,6,id)
-  const groups=await radar.locator('.rv-top button').allInnerTexts()
-  if(id==='staff-jia')assert.deepEqual(groups,['综合','上级','同级','下级'])
-  if(id==='staff-li')assert.deepEqual(groups,['综合','同级'])
+  const roles=radar.locator('.rv-role[data-role]')
+  const groups=await roles.evaluateAll(nodes=>nodes.map(n=>n.dataset.role))
+  assert.deepEqual(groups,['staff-li','staff-zhang'].includes(id)?['上级','同级']:['上级','同级','下级'])
+  assert.equal(await radar.locator('.rv-opinion q').count(),1)
+  assert.equal(await radar.locator('svg').count(),groups.length)
   if(id==='staff-zhang')assert.match(await radar.innerText(),/跟岗反馈/)
   const totals=home.map(()=>0)
   let n=0
-  for(const name of groups.slice(1)){
-    await radar.getByRole('button',{name,exact:true}).click()
-    const size=Number((await radar.locator('.rv-legend').innerText()).match(/(\d+) 人/)?.[1])
-    assert.ok(size>=3,id+' '+name)
-    const values=await radar.locator('.rv-line b').allTextContents()
+  for(const role of await roles.all()){
+    const size=Number(await role.getAttribute('data-count'))
+    assert.ok(size>=3,id)
+    const values=await role.locator('.rv-score').allTextContents()
     assert.equal(values.length,6)
     values.forEach((value,i)=>{
       const score=Number(value)
@@ -33,8 +34,6 @@ async function checkReview(screen,home,id) {
   assert.equal(n,expected[id],id)
   assert.deepEqual(totals.map(sum=>Math.round(sum/n*10)/10),home.map(Number),id)
   assert.deepEqual(await radar.locator('.rv-line strong').allTextContents(),home,id)
-  await radar.getByRole('button',{name:'综合',exact:true}).click()
-  assert.equal(await radar.locator('.rv-peer').count(),0)
 }
 
 // Both depths must keep the original business groups. The optional baseline stays on the test machine.
@@ -45,7 +44,7 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
     : [20,31,20,28]
   const paths=screen.locator('.tp-original')
   const panels=paths.locator('.wk-grid > *')
-  let reference=baseline?.[name]?.[title==='360评价'?'能力素质':title]?.全面?.groups
+  let reference=baseline?.[name]?.[title]?.全面?.groups
   // The only renamed panel is the personal contribution table. Preserve its exact position.
   reference=reference?.map(([group,titles])=>[group,titles.map(t=>t==='本人分工与成果'?'个人分工与成果':t)])
   if(baseline)assert.ok(reference,name+title+' 旧版图组清单缺失')
@@ -53,7 +52,7 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
     const key=name+' / '+title+' / '+mode
     await depth.getByRole('button',{name:mode,exact:true}).click()
     await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
-    assert.equal(await screen.locator('.review360').count(),title==='360评价'?1:0,key+' 只在员工第三维展示一张雷达图')
+    assert.equal(await screen.locator('.review360').count(),title==='能力素质'?1:0,key+' 只在员工第三维展示分组雷达图')
     assert.equal(await screen.locator('.tp-insight details[open]').count(),0,key)
     assert.equal(await screen.locator('.tp-context').count(),mode==='全面'?await topics.count():0,key)
     const jumps=screen.locator('.tp-jumps > div button')
@@ -185,7 +184,7 @@ export async function checkBasis({desk,page,capture,app}){
       const detailed=states[point.index].some(([label])=>label===point.tag)
       if(offset&&point.index===2){
         assert.ok(states[2].some(([,meaning])=>meaning==='达标'))
-        assert.match(await lead.nth(j+offset).innerText(),/360评价/)
+        assert.match(await lead.nth(j+offset).innerText(),/能力素质/)
       }else assert.ok(top.includes(point.tag)||detailed,r.name+' / '+point.tag+' 必须在核心区或所属维度展示')
       await lead.nth(j+offset).click()
       const dialog=hero.locator('dialog[open]')

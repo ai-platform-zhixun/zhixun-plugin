@@ -90,7 +90,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
 test('all nine questions resolve to their own analysis, no unrelated answers', () => {
   assert.deepEqual(dimensions, {
     组织: ['组织结构', '人员配置', '组织能力', '工时投入'],
-    员工: ['基本信息', '关键历练', '360评价', '成就信息', '工作投入'],
+    员工: ['基本信息', '关键历练', '能力素质', '成就信息', '工作投入'],
   })
   for (const [kind, sections] of Object.entries(dimensions)) {
     for (const section of sections) {

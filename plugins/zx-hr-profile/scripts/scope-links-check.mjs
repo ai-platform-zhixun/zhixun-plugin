@@ -74,24 +74,21 @@ export async function checkScopeLinks({page,desk,app,capture,click,out}) {
   const positive=desk.locator('.rd-profile button[data-meaning=达标]').first()
   const neutral=desk.locator('.rd-profile button[data-meaning=事实]').first()
   assert.notEqual(await positive.evaluate(b=>getComputedStyle(b).color),await neutral.evaluate(b=>getComputedStyle(b).color))
-  for(const name of ['基本信息','关键历练','360评价','成就信息','工作投入']){
+  for(const name of ['基本信息','关键历练','能力素质','成就信息','工作投入']){
     const area=await tab(name)
-    if(name==='360评价'){
+    if(name==='能力素质'){
       const radar=area.locator('.review360')
       assert.deepEqual(await radar.locator('.rv-line strong').allTextContents(),scores)
-      await radar.getByRole('button',{name:'同级',exact:true}).click()
-      assert.equal(await radar.locator('.rv-peer').count(),1)
-      assert.equal(await radar.locator('.rv-line b').count(),6)
+      assert.equal(await radar.locator('button').count(),0)
+      assert.equal(await radar.locator('svg').count(),3)
+      assert.equal(await radar.locator('.rv-score').count(),18)
       await radar.scrollIntoViewIfNeeded()
       await capture('评分对照')
-      await radar.getByRole('button',{name:'综合',exact:true}).click()
-      assert.equal(await radar.locator('.rv-peer').count(),0)
-      await radar.getByRole('button',{name:'同级',exact:true}).click()
       for(const mode of ['全面','精简','全面','精简']){
         await area.locator('.ly-switch').getByRole('button',{name:mode,exact:true}).click()
         await area.getByText('正在读取全面明细').waitFor({state:'hidden'})
-        assert.equal(await radar.count(),1,'切换解读深度后只保留一张雷达图')
-        assert.equal(await radar.locator('.rv-peer').count(),1,'同一员工切换深度保留同级对照')
+        assert.equal(await radar.count(),1,'切换解读深度后只保留一组雷达图')
+        assert.equal(await radar.locator('.rv-peer').count(),3,'切换深度保留三组对照')
         assert.deepEqual(await radar.locator('.rv-line strong').allTextContents(),scores)
       }
     }

@@ -1,0 +1,28 @@
+.zx-hr .hr-container[data-wk] .hr-travel {
+  background:color-mix(in srgb,var(--blueText) 3%,var(--surface));border:1px solid var(--grid);border-radius:8px;
+  padding:10px 14px;margin:8px 0;container-type:inline-size;color:var(--ink);font-size:13px;text-align:left;
+  & header {display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap}
+  & header div {margin-left:auto}
+  & strong {font-size:15px;color:var(--ink)}
+  & button {font:inherit;border:0;border-radius:5px;padding:4px 8px;cursor:pointer;background:transparent;color:inherit}
+  & button:hover,& button[aria-pressed=true] {color:var(--blueText);background:color-mix(in srgb,var(--blueText) 10%,var(--surface))}
+  & button[aria-pressed=true] {font-weight:650}
+  & p button {color:var(--blueText)}
+  & .travel-body {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:18px;margin-top:6px}
+  & svg {display:block;height:260px;width:100%}
+  & svg text {font:600 36px sans-serif;fill:var(--blueText)}
+  & .travel-land {stroke:var(--surface);stroke-width:2.5;fill:color-mix(in srgb,var(--blueText) 18%,var(--surface))}
+  & .travel-dot {fill:var(--blueText);cursor:pointer}
+  & .travel-dot[aria-pressed=true],& .travel-dot:hover {fill:#cf660b}
+  & .travel-details {line-height:1.7;padding:5px 0 9px;border-bottom:1px solid var(--grid)}
+  & .travel-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 14px;margin-top:5px}
+  & .travel-list button {display:grid;grid-template-columns:3.5em 1fr 2.3em;align-items:center;text-align:left}
+  & .travel-list span {text-align:right;font-variant-numeric:tabular-nums}
+  & .travel-list i {background:var(--grid);border-radius:3px}
+  & .travel-list b {display:block;min-width:2px;height:5px;background:var(--blueText);opacity:.65;border-radius:3px}
+  & .travel-list [aria-pressed=true] b {opacity:1}
+  @container (max-width:650px){
+    & .travel-body {grid-template-columns:1fr;gap:3px}
+    & svg {height:220px}
+  }
+}

@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
         SELECT 工号,count(*) AS n,count(*) FILTER(WHERE 考核等级='优秀') AS hits
         FROM annual_reviews JOIN members ON emp=工号
         WHERE unit='集团本部' AND dept='信息科技二部' AND 考核年度 BETWEEN 2023 AND 2025 GROUP BY 工号)
-        SELECT count(*),count(*) FILTER(WHERE hits=3) FROM results WHERE n=3""").fetchone()==(43,5)
+        SELECT count(*),count(*) FILTER(WHERE hits=3) FROM results WHERE n=3""").fetchone()==(44,5)
     unit=next(i for i,u in enumerate(root['units']) if u['label']=='飞创公司')
     branch=read(path=[unit])
     assert len({r['label'] for r in branch['depts'] if '综合部' in (r['label'] or '')})>=2

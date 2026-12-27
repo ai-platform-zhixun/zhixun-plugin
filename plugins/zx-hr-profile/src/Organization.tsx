@@ -974,7 +974,7 @@ export function Studio({
     if(subject||profile?.rotation&&/轮岗|轮入|轮出|交流到岗|原岗接手/.test(text)||profile?.review&&/360|分角色反馈/.test(text))return askDimension(value.trim())
     if (x.model === '1.3') {
       const unavailable = [
-        [/360|分角色反馈/, '360评价'],
+        [/能力素质|360|分角色反馈/, '能力素质'],
         [/计划轮岗|轮岗计划|待轮岗/, '轮岗计划'],
         [/预计退休|退休日期|退休人数/, '预计退休日期'],
         [/编制|空编|缺编/, '核定编制'],
@@ -1415,6 +1415,14 @@ export function Studio({
           main.current?.scrollTo(0, 0)
           link([])
           setPanels([])
+          nav(0)
+          setBoardPage(0)
+          setBoardParts({})
+          showEvidenceTab(undefined)
+          present('all')
+          show(false)
+          insightState.setTopic('全景')
+          insightState.setInsights(board)
           plain(!board)
         }}
       >

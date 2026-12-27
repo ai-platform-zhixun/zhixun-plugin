@@ -31,7 +31,7 @@ test('九维专题有独立的事实、图、判读和适用方法，首页与�
 })
 test('集团看持续表现与新人，部门看交接，员工缺考核或缺月时不补数',()=>{
   const view=(id,i)=>JSON.stringify(topicPage(id,i,exampleReading(id)).topics)
-  assert.match(view('group',2),/524.*51|51.*524/)
+  assert.match(view('group',2),/558.*51|51.*558/)
   assert.match(view('group',2),/19.*5|5.*19/)
   assert.match(view('dept',1),/独立主持/)
   assert.match(view('staff-gao',4),/32.*35.*38/)

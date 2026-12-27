@@ -26,7 +26,7 @@ for await (const line of createInterface({input:process.stdin})) {
     assert.ok(r.dimensions[1].tags.includes(r.rotation.label))
   }
   assert.ok(!hasCoverage({...x,tags:[2]})&&!hasCoverage({...x,release:'unmatched'}))
-  assert.deepEqual(r.dimensions.map(d=>d.name),x.person?['基本信息','关键历练','360评价','成就信息','工作投入']:['组织结构','人员配置','组织能力','工时投入'])
+  assert.deepEqual(r.dimensions.map(d=>d.name),x.person?['基本信息','关键历练','能力素质','成就信息','工作投入']:['组织结构','人员配置','组织能力','工时投入'])
   assert.ok(r.lead.length>=4)
   assert.ok(signalsFor(r,id).length<=6)
   const content=JSON.stringify([r.lead,r.tags,r.dimensions,r.coverage])
@@ -40,7 +40,7 @@ for await (const line of createInterface({input:process.stdin})) {
   if(x.person){
     const v=r.review
     assert.equal(v.scores.length,6)
-    assert.ok(signalsFor(r,id).some(s=>s.meaning==='达标'&&s.dimension==='360评价'))
+    assert.ok(signalsFor(r,id).some(s=>s.meaning==='达标'&&s.dimension==='能力素质'))
     assert.ok(scopeAnswer(r,'360评价的主要表现').includes(v.overall+' 分'))
     assert.ok(r.dimensions[2].proof.some(line=>line.includes(v.records[0][1])))
     assert.ok(v.groups.every(group=>group.count>=3&&group.scores.every(n=>n>=0&&n<=100)))

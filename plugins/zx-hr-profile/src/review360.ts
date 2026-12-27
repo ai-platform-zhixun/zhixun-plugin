@@ -1,6 +1,7 @@
 import type { Data } from './analysis'
 import type { Reading } from './executive-reading'
 import type { Meaning } from './demo-catalog'
+import { commentsFor } from './review-comments.ts'
 import { rows } from './layered-model.ts'
 
 export const scopeRelease='SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
@@ -14,7 +15,7 @@ const actions=[
   '请其从重复工作中选一个环节试行简化，对照调整前后的耗时。',
   '下次实施前，请其列出可能影响业务的情况和应对办法。'
 ]
-type Group={label:string;count:number;scores:number[];praise?:string;suggestion?:string}
+type Group={label:string;count:number;scores:number[];original?:string;summary?:string;praise?:string;suggestion?:string}
 type Sign={label:string;meaning:Meaning;rule:string;fact:string}
 type Row=[string,string,string]
 const round=(v:number)=>Math.round(v*10)/10
@@ -48,8 +49,8 @@ export function summarizeReview(input:Group[],period:string){
   if(gap>=8)signals.push({label:axes[diff]+'有分歧',meaning:'关注',rule:'同一项的最高与最低组均分相差至少 8 分。',fact:contrast})
   if(scores[low]<80&&high!==low)signals.push({label:axes[low]+'待加强',meaning:'关注',rule:'单项得分低于 80 分。',fact:weak})
   const records:Row[]=axes.map((name,i)=>[name,scores[i]+' 分',groups.map(g=>g.label+' '+g.scores[i]+' 分').join('，')])
-  const comments:Row[]=groups.map(g=>[g.label+' '+g.count+' 人',g.praise||axes[strongest(g.scores)]+'得分最高',
-    g.suggestion||axes[weakest(g.scores)]+' '+Math.min(...g.scores)+' 分'])
+  const comments:Row[]=groups.map(g=>[g.label+' '+g.count+' 人',g.original?'上级评语原文':'意见归纳',
+    g.original||g.summary||[g.praise,g.suggestion].filter(Boolean).join('。')||axes[strongest(g.scores)]+'得分最高'])
   const metrics:[string,string][]=[['综合得分',overall+' 分'],['参与评价',count+' 人'],['最高项',main],
     groups.length===1?['评价来源',groups[0].label]:['最大分差',gap+' 分']]
   const source=period+' · '+groups.map(g=>g.label+' '+g.count+' 人').join('、')
@@ -86,11 +87,11 @@ const followUps:Record<string,[number,string]>={
 // supplies group sizes and quotations, never a numeric rating.
 const profiles:Record<string,number[][]>={
   林嘉宁:[[91,94,91,93,87,90],[89,92,80,92,86,88],[90,92,84,91,84,85]],
-  林沐:[[89,95,87,90,85,87],[88,93,78,89,86,90]],
-  周远航:[[94,91,88,92,86,88],[92,90,90,89,86,78]],
-  高帆:[[94,91,88,92,85,96],[91,88,76,89,87,94]],
-  李安:[[86,88,93,86,82,89]],
-  陈岳:[[96,93,85,90,84,94],[94,91,76,89,82,91]],
+  林沐:[[89,95,87,90,85,87],[88,93,78,89,86,90],[88,94,84,88,85,89]],
+  周远航:[[94,91,88,92,86,88],[92,90,90,89,86,78],[93,91,89,90,87,83]],
+  高帆:[[94,91,88,92,85,96],[91,88,76,89,87,94],[92,89,80,90,86,95]],
+  李安:[[87,90,94,87,83,90],[86,88,93,86,82,89]],
+  陈岳:[[96,94,86,92,85,95],[96,93,85,90,84,94],[94,91,76,89,82,91]],
   张晨:[[83,90,89,92,80,85],[81,89,91,93,82,88]]
 }
 export function review360(x:Data){
@@ -100,8 +101,10 @@ export function review360(x:Data){
   const original=rows(source?.分角色反馈)
   const fixed=b.单位==='集团本部'&&b.部门==='信息科技二部'?profiles[String(b.姓名)]:undefined
   const novice=Number(b.司龄整月)===0||fixed===profiles.张晨
-  const labels=novice?['带教人员','同级']:['上级','同级','协作方']
-  const groups=original.length?original:labels.map((角色,i)=>({角色,人数:[3,5,4][i],肯定:'',建议:''}))
+  const labels=novice||fixed===profiles.李安?['上级','同级']:['上级','同级','下级']
+  const task=rows(x.person?.成就信息?.个人贡献)[0]?.事项
+  const key=fixed?String(b.姓名):String(task??'')
+  const groups=labels.map(label=>original.find(g=>g.角色===label))
   let seed=17
   for(const c of String(b.工号))seed=(seed*31+c.charCodeAt(0))>>>0
   const pick=(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)}
@@ -109,11 +112,16 @@ export function review360(x:Data){
   const series=groups.map((g,i)=>{
     const scores=fixed?.[i]??axes.map((_,j)=>j===high?91+pick(6):j!==low?82+pick(8):
       split===0?75+pick(5):split===1?(i===1?74:85)+pick(3):80+pick(3))
-    return {label:String(g.角色||''),count:Number(g.人数),scores,praise:String(g.肯定||''),suggestion:String(g.建议||'')}
+    const label=labels[i]
+    const count=Number(g?.人数??(fixed===profiles.陈岳&&i===2?3:[3,5,4][i]))
+    const praise=String(g?.肯定||''),suggestion=String(g?.建议||'')
+    const fallback=commentsFor(key,label,strongest(scores),weakest(scores))
+    return {label,count,scores,praise,suggestion,...(i===0?
+      {original:String(g?.评语原文||fallback.original)}:
+      {summary:praise?praise+'。'+(suggestion?'建议'+suggestion+'。':''):fallback.summary})}
   })
   const result=summarizeReview(series,novice?'2026 年 11 月 · 跟岗反馈':'2026 年 11 月 · 360评价')
   if(!result)return
-  const task=rows(x.person?.成就信息?.个人贡献)[0]?.事项
   const follow=task&&followUps[String(task)]
   if(fixed===profiles.张晨)result.next='下次跟岗可安排一次模拟告警，请张晨独立说明上报顺序和交接内容。'
   else if(!original.length&&follow&&follow[0]===(result.gap>=8?result.diff:result.low))result.next=follow[1]
@@ -121,10 +129,10 @@ export function review360(x:Data){
 }
 
 export function reviewAnswer(v:Review|undefined,text:string){
-  if(!v||!/360|分角色|上级评价|同级评价|下级评价|评分分歧|六项评分|雷达图|上级.*同级/.test(text))return
+  if(!v||!/能力素质|360|分角色|上级评价|同级评价|下级评价|评分分歧|六项评分|雷达图|上级.*同级/.test(text))return
   const axis=axes.findIndex(k=>text.includes(k))
   return [v.source,axis>=0?v.records[axis].join(' · '):v.summary.replaceAll('*',''),...(/一致|差异|分歧/.test(text)&&v.detail!==v.contrast?[v.contrast]:[]),v.next,
-    ...v.comments.filter((_,i)=>v.groups[i].praise).map(row=>row.join(' · '))]
+    ...v.comments.map(row=>row.join(' · '))]
 }
 export function withReview(r:Reading,x:Data):Reading{
   const v=review360(x)
@@ -133,7 +141,7 @@ export function withReview(r:Reading,x:Data):Reading{
   const d=r.dimensions[2], labels=v.signals.map(s=>s.label)
   const proof=[v.source,v.rule,...v.records.map(row=>row.join(' · ')),...v.comments.map(row=>row.join(' · '))]
   r.dimensions[2]={...d,tags:labels,summary:v.summary,proof,next:v.next,bars:undefined}
-  const point={index:2,title:'360评价',text:v.strength+v.detail,cue:v.overall+' 分',tag:labels[0]}
+  const point={index:2,title:'能力素质',text:v.strength+v.detail,cue:v.overall+' 分',tag:labels[0]}
   const index=r.lead.findIndex(p=>p.index===2)
   const lead=[...r.lead]
   if(index>=0)lead[index]=point
