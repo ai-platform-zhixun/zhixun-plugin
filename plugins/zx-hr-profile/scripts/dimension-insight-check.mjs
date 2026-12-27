@@ -65,7 +65,9 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   await ready()
   const summary=ix.locator('.ix-summary')
   assert.match(await ix.innerText(),/1,532|1532/)
-  assert.doesNotMatch(await ix.innerText(),/1,556|空编 24|undefined|NaN|null/)
+  assert.equal(await ix.locator('.ix-leader[data-example="group"]').count(),1)
+  assert.doesNotMatch(await ix.innerText(),/undefined|NaN|null/)
+  assert.doesNotMatch(await ix.locator('.ix-canvas').innerText(),/1,556|空编 24/)
   for (const [name,text] of [['编制与缺口',/核准编制未接入/],['接续与备份',/未登记|尚无可核对/]]) {
     await ix.locator('.ix-topics').getByText(name,{exact:true}).click()
     await summary.getByText(name+' · 智询总结',{exact:true}).waitFor()

@@ -1,6 +1,32 @@
 """Session-local projections of V1.3. No persistent views, external sources or raw payloads."""
 
-def prepare_portrait(db):
+# The personnel identifiers stay in the local database. These positions refer only to
+# the fixed 52-person simulated roster, ordered by its immutable employment numbers.
+INSIGHT_RELEASE = 'SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
+INSIGHT_CAST = (
+    (1, '陈岳', '资深运维工程师', '灾备保障组'),
+    (2, '林嘉宁', '信息科技二部总监', None),
+    (25, '高帆', '运行工程师兼演练协调人', '交易系统运行组'),
+    (33, '周远航', '交易系统工程师', '交易系统运行组'),
+    (39, '林沐', '基础设施工程师', '基础设施组'),
+    (43, '李安', '夜间值守员', '交易系统运行组'),
+    (49, '张晨', '系统运行助理', '交易系统运行组'),
+)
+
+def apply_insight_cast(db):
+    # One projection feeds the directory, name lookup, organization tree and employee card.
+    # Apply it before user filters, sorting and pagination. Only session-local rows change.
+    staff = db.execute("""SELECT emp FROM members
+        WHERE unit='集团本部' AND dept='信息科技二部' ORDER BY emp""").fetchall()
+    if len(staff) != 52 or len(set(staff)) != 52:
+        raise ValueError("Unexpected IT department simulation")
+    actors = [(name, post, team, staff[index-1][0]) for index, name, post, team in INSIGHT_CAST]
+    db.executemany("UPDATE members SET alias=?,post=?,insight_team=? WHERE emp=?", actors)
+    if db.execute("""SELECT count(*),count(DISTINCT alias) FROM members
+        WHERE alias=ANY(?::VARCHAR[])""", [[v[0] for v in actors]]).fetchone() != (7,7):
+        raise ValueError("Ambiguous simulated employee")
+
+def prepare_portrait(db, release=None):
     if db.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary AND table_name='portrait_staff'").fetchone()[0]:
         return
     db.execute("""
@@ -22,7 +48,7 @@ def prepare_portrait(db):
       af.from_on dept_start,gh.grade,gh.from_on grade_start,
       CASE ed.lvl WHEN 4 THEN '博士' WHEN 3 THEN '硕士' WHEN 2 THEN '本科'
         WHEN 1 THEN '其他' END edu,ed.major,ed.school,ed.degree,
-      l.name sector,a.id assignment_id
+      l.name sector,a.id assignment_id,NULL::VARCHAR AS insight_team
     FROM mart.org_membership m JOIN mart.roster r USING(person_id)
     JOIN core.person_version v ON v.person_id=m.person_id AND v.from_on<=m.basis AND (v.until_on IS NULL OR m.basis<v.until_on)
     JOIN core.employment e ON e.person_id=m.person_id AND e.employer_id=m.unit_id
@@ -39,9 +65,13 @@ def prepare_portrait(db):
     LEFT JOIN education ed ON ed.person_id=m.person_id
     LEFT JOIN mart.active_line l ON l.target_id=m.person_id;
 
+    """)
+    if release == INSIGHT_RELEASE:
+        apply_insight_cast(db)
+    db.execute("""
     CREATE TEMP TABLE portrait_people AS SELECT m.emp,m.alias,m.unit,m.dept,m.parent_org,
       m.dept_start,m.family,m.sector,m.major AS major_group,b.emp boss,
-      NULL::VARCHAR AS team,NULL::VARCHAR AS core_skill
+      m.insight_team AS team,NULL::VARCHAR AS core_skill
     FROM members m LEFT JOIN core.reporting t ON t.member_id=m.assignment_id
       AND t.from_on<=m.basis AND (t.until_on IS NULL OR t.until_on>m.basis)
     LEFT JOIN members b ON t.manager_id=b.assignment_id;
@@ -106,7 +136,8 @@ def prepare_portrait(db):
       FROM core.movement x JOIN members m USING(person_id) WHERE x.effective_on<=m.basis;
     CREATE TEMP VIEW job_history AS
       SELECT m.emp,'GROUP_INTERNAL' AS scope,CASE a.kind WHEN 'PRIMARY' THEN '主要任职' ELSE '兼任' END AS assignment,
-        a.from_on AS starts,a.until_on-1 AS ends,u.name employer,o.name org,o.name department,j.title post,
+        a.from_on AS starts,a.until_on-1 AS ends,u.name employer,o.name org,o.name department,
+        CASE WHEN a.id=m.assignment_id THEN m.post ELSE j.title END AS post,
         NULL::VARCHAR grade,NULL::VARCHAR change_type,a.org_id dept_id
       FROM core.assignment a JOIN core.employment e ON e.id=a.employment_id
       JOIN members m ON m.person_id=e.person_id

@@ -17,9 +17,20 @@ export type Reading = {
 }
 
 export const examples = scenarios.map(({id,name,topic})=>({id,name,topic}))
-export type Selection = {scope:Data; id:string}
-export function selectedExample(x:Data, selection?:Selection) {
-  if (selection?.scope===x && canComplete(x) && examples.some(e=>e.id===selection.id)) return selection.id
+const insightRelease='SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
+
+/** Resolve only the current workbench subject. A name alone is never a scope. */
+export function selectedExample(x:Data & {release?:string}) {
+  if (!canComplete(x) || x.release!==insightRelease) return
+  if (x.person) {
+    const b=x.person.基本信息
+    if (!b?.工号 || b.单位!=='集团本部' || b.部门!=='信息科技二部') return
+    return examples.find(e=>e.id.startsWith('staff-') && e.name===b.姓名)?.id
+  }
+  if (!x.path.length && x.count===1532) return 'group'
+  const [unit,dept]=x.path
+  if (x.path.length===2 && x.count===52 && x.units[unit]?.label==='集团本部' &&
+      x.depts[dept]?.label==='信息科技二部') return 'dept'
 }
 export function exampleReading(id:string, alternate=false):Reading {
   const example=scenarios.find(r=>r.id===id)

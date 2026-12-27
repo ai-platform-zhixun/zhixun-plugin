@@ -213,6 +213,10 @@ export function Studio({
           : inHours && department && roster.list
             ? [medianText + '，' + load.high.length + ' 人高于中位数，' + load.low.length + ' 人低于中位数', loadNote]
             : summary(x, p)
+  function selectOrganization(path: number[]) {
+    if (insightState.active) insightState.setTopic('全景')
+    select({ ...scope, path })
+  }
   function enter(path: number[]) {
     if (path.join() === x.path.join()) return goto(0)
     nav(0)
@@ -1598,8 +1602,8 @@ export function Studio({
                 {menu === 'org' ? (
                   <>
                     <b>选择组织</b>
-                    <button onClick={() => select({ ...scope, path: [] })}>集团整体</button>
-                    {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>select({...scope,path:[r.index]})}>
+                    <button onClick={() => selectOrganization([])}>集团整体</button>
+                    {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>selectOrganization([r.index])}>
                       {r.label}　{r.count} 人
                     </button>)}
                     {x.units.map((u, i) => x.rollups?.some(r=>r.index===i)?null:(
@@ -1607,7 +1611,7 @@ export function Studio({
                         key={i}
                         disabled={!u.label}
                         aria-pressed={i === a}
-                        onClick={() => select({ ...scope, path: [i] })}
+                        onClick={() => selectOrganization([i])}
                       >
                         {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}　{u.count} 人
                       </button>
@@ -1620,7 +1624,7 @@ export function Studio({
                             key={i}
                             disabled={!d.label}
                             aria-pressed={i === x.path[1]}
-                            onClick={() => select({ ...scope, path: [a, i] })}
+                            onClick={() => selectOrganization([a, i])}
                           >
                             {d.label ?? '未登记'}　{d.count} 人
                           </button>

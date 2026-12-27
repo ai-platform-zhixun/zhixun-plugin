@@ -45,7 +45,7 @@ def read_profile(db, body):
         return info
     if hashlib.sha256(repr(standard_schema(db)).encode()).hexdigest()!=STANDARD_SCHEMA:
         raise ValueError("Incompatible HR schema")
-    prepare_portrait(db)
+    prepare_portrait(db,release)
     db.execute("SET default_null_order='NULLS_LAST_ON_ASC_FIRST_ON_DESC'")
     db.execute("CREATE OR REPLACE TEMP MACRO hr_clock(minutes) AS "
                "printf('%02d:%02d', floor(minutes/60)::BIGINT, minutes::BIGINT%60)")

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { exampleReading, examples, liveReading, readingReport, selectedExample } from '../src/executive-reading.ts'
 
 const empty = { date:'2026-12-19', path:[], tags:[], count:0, units:[], depts:[], facts:{} }
-const sim = { ...empty, edition:'simulation', version:'V1.3-20261219' }
+const sim = { ...empty, edition:'simulation', version:'V1.3-20261219',release:'SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f',count:1532 }
 
 test('集团、部门及七人共用结论，完整版只增补依据',()=>{
   assert.equal(examples.length,9)
@@ -32,13 +32,20 @@ test('集团、部门及七人共用结论，完整版只增补依据',()=>{
   assert.equal(reordered[4].cue,'22 人天')
 })
 
-test('仅未筛选的指定拟真版允许演示，范围、快照和人员变化后退出',()=>{
-  const active = {scope:sim, id:'dept'}
-  assert.equal(selectedExample(sim,active),'dept')
-  assert.equal(selectedExample({...sim,path:[1]},active),undefined)
-  for (const scope of [empty,{...sim,tags:[1]},{...sim,date:'2026-12-20'}]) {
-    assert.equal(selectedExample(scope,{scope,id:'group'}),undefined)
+test('直接按集团、部门和花名册当前人员展示，不能借用其他对象的内容',()=>{
+  assert.equal(selectedExample(sim),'group')
+  const dept={...sim,path:[0,1],units:[{label:'集团本部'}],depts:[{label:'另一部门'},{label:'信息科技二部'}],count:52}
+  assert.equal(selectedExample(dept),'dept')
+  for(const scope of [empty,{...sim,tags:[1]},{...sim,date:'2026-12-20'},{...sim,edition:'local'},
+    {...sim,release:'different'}, {...dept,path:[0]}, {...dept,path:[0,0]}, {...dept,units:[{label:'其他单位'}]}]){
+    assert.equal(selectedExample(scope),undefined)
   }
+  for(const entry of examples.slice(2)){
+    const person={基本信息:{姓名:entry.name,工号:'demo',单位:'集团本部',部门:'信息科技二部'}}
+    assert.equal(selectedExample({...sim,person}),entry.id)
+    assert.equal(selectedExample({...sim,person:{基本信息:{...person.基本信息,部门:'另一部门'}}}),undefined)
+  }
+  assert.equal(selectedExample({...sim,person:{基本信息:{单位:'集团本部',部门:'信息科技二部',姓名:'其他人'}}}),undefined)
 })
 
 test('稀疏快照不补写工作、客户、休假或员工能力，不能把缺月算作连续',()=>{

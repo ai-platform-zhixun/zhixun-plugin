@@ -3,6 +3,8 @@ import type { Data } from './analysis'
 import type { CrossInsight } from './cross-dimension-insight'
 import type { Indicator, Insight } from './insight-page'
 import { I } from './Charts'
+import { useRoster } from './PortraitViews'
+import { useSnapshots } from './Scope'
 import { leaderView } from './leader'
 import { exampleReading, examples, liveReading, readingReport, type Reading } from './executive-reading'
 import { groupEvents, projects, units } from './reading-examples'
@@ -12,11 +14,11 @@ type Props = {
   x:Data; name:string; report:Insight; cross?:CrossInsight
   evidence:(item:Indicator)=>void; enter:(path:number[])=>void
   navigate:(tab:number)=>void; discuss:()=>void; prompts:ReactNode
-  example?:string; choose:(id:string)=>void; alternate:boolean
+  example?:string; visit:(code:string)=>void; alternate:boolean
   full:boolean; depth:(full:boolean)=>void; folded:boolean; fold:(v:boolean)=>void
   topics:()=>void
 }
-type Detail={title:string; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'chat'|'projects'|'events'|'focus'|'training'; index?:number}
+type Detail={title:string; path?:number[]; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'chat'|'projects'|'events'|'focus'|'training'; index?:number}
 const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
 function Text({value}:{value:string}){
@@ -50,7 +52,7 @@ function Discussion({r,first}:{r:Reading;first?:number}){
     const terms=Array.from(new Set([...clean].slice(1).map((_,i)=>clean.slice(i,i+2)).filter(s=>/^[\u4e00-\u9fa5]{2}$/.test(s))))
     const match=r.questions.map(([title,answer])=>({answer,score:title===clean?100:
       terms.reduce((s,t)=>s+(title.includes(t)?4:answer.includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score)[0]
-    const answer=match?.score>=4?match.answer:'当前演示资料无法直接回答，请选择下方相关问题。'
+    const answer=match?.score>=4?match.answer:'当前洞察资料无法直接回答，请选择下方相关问题。'
     setTurns(list=>[...list.slice(-9),[clean,answer]])
     edit('')
   }
@@ -58,7 +60,7 @@ function Discussion({r,first}:{r:Reading;first?:number}){
     <div className="rd-messages" ref={log} role="log">
       {turns.map(([q,a],i)=><div key={i}><b>{q}</b><p><Text value={a}/></p></div>)}
     </div>
-    <form onSubmit={e=>{e.preventDefault();ask(draft)}}><input value={draft} maxLength={180} aria-label="演示追问"
+    <form onSubmit={e=>{e.preventDefault();ask(draft)}}><input value={draft} maxLength={180} aria-label="继续追问"
       placeholder={'继续了解'+r.name} onChange={e=>edit(e.target.value)}/>
       <button disabled={!draft.trim()} className="ix-primary">发送</button></form>
     <div className="rd-links">{r.questions.map(([q])=><button key={q} onClick={()=>ask(q)}>{q}</button>)}</div>
@@ -100,7 +102,42 @@ function Swap(){
     <div className="rd-links"><button onClick={()=>plan(!swap)}>{swap?'恢复原排班':'试排两小时替班'}</button></div></>
 }
 
-export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss,prompts,example,choose,alternate,full,depth,folded,fold,topics}:Props){
+function PeopleLinks({x,people,visit}:{x:Data;people:string[];visit:Props['visit']}){
+  const {list,placeholder}=useRoster(x,true)
+  if(!list)return <>{placeholder}</>
+  return <div className="rd-links">{people.map(id=>{
+    const entry=roster.find(e=>e.id===id)
+    if(!entry)return null
+    const matches=list.filter(p=>p.name===entry.name)
+    if(matches.length!==1)return <small key={id}>{entry.name} · 请核对部门名册</small>
+    return <button key={id} onClick={()=>visit(matches[0].code)}>{entry.name} · {entry.topic} <I k="right" s={13}/></button>
+  })}</div>
+}
+
+function DepartmentLink({x,enter}:Pick<Props,'x'|'enter'>){
+  const pool=useSnapshots()
+  const [failed,fail]=useState(false)
+  const [attempt,retry]=useState(0)
+  const [path,set]=useState<number[]>()
+  useEffect(()=>{
+    let active=true
+    const branch=x.units.findIndex(u=>u.label==='集团本部')
+    if(branch<0){fail(true);return}
+    pool.get({path:[branch],tags:[]}).then((unit:Data)=>{
+      if(!active)return
+      const dept=unit.depts.findIndex(d=>d.label==='信息科技二部')
+      if(dept<0)fail(true)
+      else set([branch,dept])
+    }).catch(()=>{if(active)fail(true)})
+    return ()=>{active=false}
+  },[x,pool,attempt])
+  return <div className="rd-links">{failed?
+    <button onClick={()=>{fail(false);retry(v=>v+1)}}>重新读取本部部门</button>:
+    <button disabled={!path} onClick={()=>path&&enter(path)}>查看信息科技二部 <I k="right"/></button>}
+  </div>
+}
+
+export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss,prompts,example,visit,alternate,full,depth,folded,fold,topics}:Props){
   const view=useMemo(()=>example?undefined:leaderView(x),[example,x])
   const r=useMemo(()=>example?exampleReading(example,alternate):liveReading(x,name,view),[x,name,example,alternate,view])
   const [detail,show]=useState<Detail>()
@@ -114,7 +151,12 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   }))):[report.pros[0],report.watch[0],report.changes[0]].flatMap((f,i)=>f?[{
     label:['智询发现','重点关注','近期动态'][i],title:f.title,body:f.text,open:()=>evidence(f.basis)
   }]:[])
-  const openUnit=(i:number)=>show({title:units[i].name,lines:units[i].text})
+  const openUnit=(i:number)=>{
+    const name=units[i].name
+    const unit=name==='行政服务公司本级'?'行政服务公司':name==='物业管理公司'?'物业公司':name
+    const index=x.units.findIndex(u=>u.label===unit)
+    show({title:name,lines:units[i].text,path:index<0?undefined:[index]})
+  }
   const projectList=()=>show({title:'所重点工作进度',mode:'projects'})
   const training=()=>show({title:'灾备交接进度',mode:'training'})
   const plan=()=>show({title:'演练替班试排',mode:'plan'})
@@ -136,10 +178,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       people:dept&&i===3?high:dept&&i===1?['staff-yue']:undefined})
   }
   function links(people:string[]){
-    return <div className="rd-links">{people.map(id=>{
-      const e=roster.find(o=>o.id===id)
-      return e&&<button key={id} onClick={()=>choose(id)}>{e.name} · {e.topic} <I k="right" s={13}/></button>
-    })}</div>
+    return <PeopleLinks x={x} people={people} visit={code=>{show(undefined);visit(code)}}/>
   }
   function chooseDepth(value:boolean){
     toggle([])
@@ -147,17 +186,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   }
   const related=r.actions.map(([title,...lines],i)=><button key={title} onClick={()=>show({title,lines,people:dept&&i===3?['staff-yue']:undefined})}>
     <span>{title}</span><I k="right" s={13}/></button>)
-  const discussExample=(index?:number)=>show({title:'智询对话 · 演示',mode:'chat',index})
+  const discussExample=(index?:number)=>show({title:'智询对话',mode:'chat',index})
   return <section className="ix-leader" data-example={example} aria-label="管理速览">
-    {example&&<div className="rd-switch">
-      <strong>样稿演示</strong>
-      {examples.slice(0,2).map(e=><button key={e.id} aria-pressed={example===e.id} onClick={()=>choose(e.id)}>{e.name}</button>)}
-      <select aria-label="切换演示员工" value={person?example:''} onChange={e=>choose(e.target.value)}>
-        <option value="" disabled>员工洞察</option>
-        {roster.map(e=><option key={e.id} value={e.id}>{e.name} · {e.topic}</option>)}
-      </select>
-      <button className="rd-return" onClick={()=>choose('')}><I k="back" s={15}/> 返回当前画像</button>
-    </div>}
     <div className="rd-top">
       <header><h3>{r.name}</h3><Tags tags={r.tags} r={r}/>
         <small>{r.date}</small></header>
@@ -200,7 +230,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
               <p className="rd-next">{d.next}</p>
               <div className="rd-links">
                 <button onClick={()=>explain(i)}>查看{d.name}依据 <I k="right" s={13}/></button>
-                {!example&&<button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>}
+                <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
                 {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:[d.proof.at(-1)!]})}>查看 3 人</button>}
                 {dept&&i===0&&<button onClick={projectList}>查看六项进度</button>}
                 {(dept&&i===1||example==='staff-yue'&&i===2)&&<button onClick={training}>查看交接进度</button>}
@@ -238,6 +268,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       <p>{r.name} · {r.date}</p>
       {detail.lines?.map((s,i)=><p key={i}><Text value={s}/></p>)}
       {detail.people&&links(detail.people)}
+      {detail.path&&<div className="rd-links"><button onClick={()=>enter(detail.path!)}>进入{detail.title}洞察 <I k="right" s={13}/></button></div>}
       {detail.mode==='chat'&&<Discussion r={r} first={detail.index}/>}
       {detail.mode==='report'&&<Report r={r} full={full}/>}
       {detail.mode==='plan'&&<Swap/>}
@@ -253,7 +284,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         <p>全年 48 项，到期 38 项，已验收 36 项。延期 2 项，另有 10 项尚未到期。</p>
         {detail.mode==='projects'&&units.map(u=><p key={u.name}>{u.name}　已验收 {u.done} / {u.total} 项</p>)}
         {groupEvents.map(([date,title,state,text])=><p key={title}><strong>{date} · {title}　{state}</strong><br/>{text}</p>)}
-        <div className="rd-links"><button onClick={()=>choose('dept')}>查看信息科技二部 <I k="right"/></button></div>
+        <DepartmentLink x={x} enter={enter}/>
       </>:<>
         {projects.map(([state,title,text])=><p key={title}><strong>{title}　{state}</strong><br/>{text}</p>)}
         {links(['staff-zhou','staff-mu','staff-yue'])}

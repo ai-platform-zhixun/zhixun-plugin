@@ -1,5 +1,7 @@
 import { LeaderBrief } from './LeaderBrief'
-import { selectedExample, type Selection } from './executive-reading'
+import { selectedExample } from './executive-reading'
+import { leaderView } from './leader'
+import { Comparison } from './ReadingVisuals'
 import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
@@ -350,13 +352,12 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const [item, open] = useState<Indicator>()
   const [panel, toggle] = useState(false)
   const [presenting, setPresenting] = useState(false)
-  const [selection, select] = useState<Selection>()
   const [expandedReading, depth] = useState(false)
   const [folded, fold] = useState(false)
   const [library, setLibrary] = useState(false)
   const [alternate, rephrase] = useState(false)
-  const example = selectedExample(x,selection)
-  useEffect(()=>{ select(undefined); setLibrary(false) },[x])
+  const example = selectedExample(x)
+  const comparison = useMemo(()=>library && example ? leaderView(x) : undefined,[library,example,x])
   useEffect(() => {
     if (!presenting) return
     const exit = (event:KeyboardEvent) => {
@@ -453,15 +454,6 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     scroll()
   }
 
-  function choose(id:string) {
-    if(pending)return
-    select(id?{scope:x,id}:undefined)
-    toggle(false)
-    setLibrary(false)
-    rephrase(false)
-    open(undefined)
-    scroll()
-  }
   function showTopics() {
     setLibrary(true)
     requestAnimationFrame(()=>top.current?.querySelector('.ix-explore')?.scrollIntoView({block:'center'}))
@@ -550,7 +542,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       data-generating={pending?.reason}
       data-generation={current?.generation}
     >
-      {panel && !example && (
+      {panel && (
         <aside className="hr-rail ai-panel ix-chat">
           <header>
             <b>
@@ -613,10 +605,8 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
         <div className="ix-head">
           <h2>智询洞察</h2>
           <span>
-            {example?'2026 年 11 月 · 演示数据':panorama?person?'员工画像':'组织画像':name}
+            {panorama?person?'员工画像':'组织画像':name}
           </span>
-          {panorama && full && !example && <button className="rd-example" disabled={!!pending}
-            onClick={()=>choose(person?'staff-mu':x.path.length?'dept':'group')}>样稿演示</button>}
           <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
             <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
           </button>
@@ -624,9 +614,9 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             <summary>数据说明</summary>
             <div>
               <strong>
-                {example?'独立演示 · 2026-11-30':name+' · '+x.date}
+                {name} · {x.date}
               </strong>
-              {example?<p>本页为已确认的虚构示例。不会更改实际画像、考核、休假或排班记录。</p>:<>
+              {panorama && example?<p>本期洞察按 2026 年 11 月的演示业务情景编写。原分析画布和各维度明细使用 12 月 19 日的拟真快照，两者统计范围可能不同。试排不改动排班记录。</p>:<>
                 <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
                 {r.notice && <p>{r.notice}</p>}
               </>}
@@ -680,11 +670,11 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             <div className="ix-result" key={current.generation}>
               {panorama && <LeaderBrief key={example??'live'} x={x} name={name} report={r} cross={cross}
                 evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab,true)}
-                discuss={()=>toggle(true)} prompts={panel?null:prompts} example={example} choose={choose} alternate={alternate}
+                discuss={()=>toggle(true)} prompts={panel?null:prompts} example={example} visit={code=>{setPresenting(false);openEmployee(code)}} alternate={alternate}
                 full={expandedReading} depth={depth} folded={folded} fold={fold} topics={showTopics}/>}
-              {panorama && !example && <button className="rd-details" aria-expanded={library}
+              {panorama && <button className="rd-details" aria-expanded={library}
                 onClick={()=>setLibrary(!library)}>{library?'收起':'展开'}分析依据与专题 <I k="arrow" s={14}/></button>}
-              {!example && (!panorama || library) && <>
+              {(!panorama || library) && <>
               <article className="ix-canvas" aria-label="智询洞察画布" data-cross-dimension={!!cross}>
                 <section className="ix-summary">
                   <h3>{topic === '全景' ? '分析依据' : topic + ' · 智询总结'}</h3>
@@ -717,6 +707,11 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
                     </p>
                   )}
                 </section>
+                {panorama && comparison && <Comparison view={comparison} enter={drillScope} show={()=>open({
+                  title:'日均工时与折算饱和度', value:comparison.now.rate.toFixed(1),unit:'%',caption:comparison.now.key,tab:person?5:4,
+                  details:['按有效工作日和每日 7 小时折算，仅作投入比较。',...comparison.series.map(m=>
+                    m.key+' · '+m.hours+' 小时 / '+m.days+' 人日 · '+m.rate.toFixed(1)+'%')]
+                })}/>}
                 {!!x.tagAnalysis?.length && <TagAnalysis selected={insight.tagId} choose={insight.setTagId} x={x} enter={drillScope} employee={openEmployee} />}
                 {plot && (
                   <QuestionChart plot={plot} showReading={!question} drill={(path) => drillScope(path, '工作投入')} />
@@ -772,7 +767,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
                   ))}
                 </div>}
               </article>
-              {!panel && !panorama && (
+              {!panel && (!panorama || example) && (
                 <section className="ix-follow">
                   <h3>继续追问</h3>
                   {prompts}

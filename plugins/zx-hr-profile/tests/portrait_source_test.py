@@ -31,6 +31,17 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
     assert root['published']==[] and root['facts']['future']==[]
     assert root['reports'] is None and root['reviews'] is None
     assert len(root['days'])==5 and root['hours']>0
+    hq=next(i for i,u in enumerate(root['units']) if u['label']=='集团本部')
+    dept=next(i for i,d in enumerate(read(path=[hq])['depts']) if d['label']=='信息科技二部')
+    members=read(path=[hq,dept],roster=True)['roster']
+    assert len(members)==len({m['code'] for m in members})==52
+    for name in ('林嘉宁','陈岳','高帆','李安','林沐','周远航','张晨'):
+        code,=[m['code'] for m in members if m['name']==name]
+        match=read(**dict(directory,q=name,unit='集团本部',dept='信息科技二部'))
+        assert match['total']==1 and match['entries'][0]['emp']==code
+        assert read(find=name)['matches'][0]['code']==code
+        basic=read(employee=code)['person']['基本信息']
+        assert (basic['姓名'],basic['工号'],basic['部门'])==(name,code,'信息科技二部')
     unit=next(i for i,u in enumerate(root['units']) if u['label']=='飞创公司')
     branch=read(path=[unit])
     assert len({r['label'] for r in branch['depts'] if '综合部' in (r['label'] or '')})>=2
