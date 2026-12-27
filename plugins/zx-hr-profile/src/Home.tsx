@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { type Kind } from './model'
 import { daily, stats } from './attendance'
+import { meanings } from './demo-catalog'
+import { catalogPlans, recipeOf, scopeRows } from './demo-rules'
+import { derive } from './tag-condition'
+import { dimensions } from './portrait-tags'
 const paths = {
   arrow: 'M4 12h16m-6-6 6 6-6 6',
   user: 'M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM4.5 21c0-8.7 15-8.7 15 0',
@@ -225,7 +229,64 @@ function Career() {
     </Block>
   )
 }
-function Preview({ emp }: { emp: boolean }) {
+function EnginePreview() {
+  const plans = catalogPlans()
+  const employee = plans.filter(p => recipeOf(p).stages[p.focus].target === '员工').length
+  const counts = meanings.map(kind => plans.filter(p => p.signals[p.focus].kind === kind).length)
+  const colors = ['#a5bdd9', '#89dfbc', '#edc38a', '#f39898']
+  const source = plans.find(p => p.topic === 'portrait:连续优秀人数')
+  const rule = source && derive(source, 'welcome', '至少十人连续优秀')
+  if (rule?.condition) rule.condition.value = '10'
+  const results = rule ? scopeRows(rule) : []
+  return (
+    <section className="vw-welcome-dashboard full">
+      <div className="titleRow"><h2>AI 分析引擎</h2></div>
+      <div className="answer">
+        <div className="eyebrow"><I k="ai" />标签设计空间</div>
+        <p>从数据源定义标签，验证规则后发布任务，追溯每条洞察的生成依据。</p>
+      </div>
+      <div className="quads">
+        <Block name="标签总览" note={dimensions.length + ' 个维度'}>
+          <div className="mix">
+            <div className="donut">
+              <svg viewBox="0 0 110 110" width="100%" fill="none" strokeWidth="11" aria-hidden="true">
+                <circle cx="55" cy="55" r="47" stroke="#8fb9f1" />
+                <circle cx="55" cy="55" r="47" stroke="#86dfbc" pathLength="100"
+                  strokeDasharray={100 * employee / plans.length + ' 100'} transform="rotate(-90 55 55)" />
+              </svg>
+              <div>{plans.length}<small>个</small></div>
+            </div>
+            <div className="legend">
+              <div><i style={{background:'#8fb9f1'}} />组织<b>{plans.length - employee} 个</b></div>
+              <div><i style={{background:'#86dfbc'}} />员工<b>{employee} 个</b></div>
+            </div>
+          </div>
+        </Block>
+        <Block name="业务含义" note="标签数量">
+          <div className="rows">
+            {meanings.map((name,i) => <div key={name} className="datum">
+              <span>{name}</span>
+              <div className="track"><b style={{width: 100 * counts[i] / Math.max(...counts) + '%', background: colors[i]}} /></div>
+              <strong>{counts[i]} 个</strong>
+            </div>)}
+          </div>
+        </Block>
+        <Rows name="标签规则" note="条件判定" data={[
+          ['引用标签', '连续优秀人数'], ['判定条件', '≥ 10 人'], ['适用对象', '组织'],
+        ]} />
+        <Block name="验证结果" note={results.length + ' 个组织'}>
+          <div className="rows">
+            {results.map(row => <div key={row.subject} className="datum">
+              <span>{row.subject}</span><strong>{row.values[0]}</strong>
+              <span style={{color:row.values[1] === '命中' ? '#89dfbc' : '#b2cfc1'}}>{row.values[1]}</span>
+            </div>)}
+          </div>
+        </Block>
+      </div>
+    </section>
+  )
+}
+function EmployeePreview() {
   return (
     <section className="vw-welcome-dashboard full">
       <div className="titleRow">
@@ -265,9 +326,8 @@ function Preview({ emp }: { emp: boolean }) {
   )
 }
 export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dark: boolean; engine?: () => void }) {
-  const [kind, preview] = useState<Kind>('组织')
-  const [engineSelected, selectEngine] = useState(false)
-  const active = engine && engineSelected ? '引擎' : kind
+  const [selection, preview] = useState<keyof typeof entries>('组织')
+  const active = selection === '引擎' && !engine ? '组织' : selection
   return (
     <div className="vw-gallery-shell" data-preview-theme={dark ? 'dark' : 'light'}>
       <main className="vw-gallery-main" data-welcome="">
@@ -282,20 +342,19 @@ export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dar
                     key={k}
                     kind={k}
                     active={active === k}
-                    preview={() => {
-                      selectEngine(false)
-                      preview(k)
-                    }}
+                    preview={() => preview(k)}
                     start={() => start(k)}
                   />
                 ))}
                 {engine && (
-                  <Entry kind="引擎" active={active === '引擎'} preview={() => selectEngine(true)} start={engine} />
+                  <Entry kind="引擎" active={active === '引擎'} preview={() => preview('引擎')} start={engine} />
                 )}
               </div>
             </div>
-            {kind === '员工' ? (
-              <Preview emp />
+            {active === '引擎' ? (
+              <EnginePreview />
+            ) : active === '员工' ? (
+              <EmployeePreview />
             ) : (
               <section className="vw-welcome-dashboard full">
                 <div className="titleRow">
