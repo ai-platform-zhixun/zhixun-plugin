@@ -281,6 +281,7 @@ try {
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
     await desk.locator('.ix').waitFor({timeout:45000})
     if(process.argv.includes('--check-utilization-label')){
+      await desk.locator('.rd-details').click()
       const item=desk.locator('.ix-summary li').filter({hasText:'集团折算工时饱和度为'})
       await item.waitFor()
       assert.match(await item.innerText(), /集团折算工时饱和度为 118\.5%/)
@@ -444,7 +445,7 @@ try {
     const code=await rows.first().locator('small').innerText()
     const loaded=await count()
     await rows.first().click()
-    await desk.locator('.ix-summary').waitFor()
+    await desk.locator('.rd-lead').waitFor()
     await desk.locator('.hw-tabs').getByRole('button',{name:'概览',exact:true}).click()
     await desk.locator('.px-id').waitFor()
     assert.ok((await desk.locator('.px-id').innerText()).includes(code))

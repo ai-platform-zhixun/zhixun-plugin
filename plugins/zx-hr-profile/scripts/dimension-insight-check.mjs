@@ -4,7 +4,12 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   const click = name => desk.getByRole('button', { name, exact: true }).click()
   const ix = desk.locator('.ix')
   const nav = ix.locator('.ix-structure')
-  const ready = () => ix.locator('.ix-summary').waitFor()
+  const ready = async () => {
+    await ix.locator('.rd-lead').waitFor()
+    const library=ix.locator('.rd-details[aria-expanded=false]')
+    if (await library.count()) await library.click()
+    await ix.locator('.ix-summary').waitFor()
+  }
   const tabs = desk.locator('.hw-tabs')
   const audited = new Set()
   let groupCount = 0

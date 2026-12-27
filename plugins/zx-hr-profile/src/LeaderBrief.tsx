@@ -1,142 +1,263 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import type { CrossInsight } from './cross-dimension-insight'
 import type { Indicator, Insight } from './insight-page'
 import { I } from './Charts'
-import { leaderView,amount,sign,type CompareRow } from './leader'
-import { tabs } from './studio'
+import { leaderView } from './leader'
+import { exampleReading, examples, liveReading, readingReport, type Reading } from './executive-reading'
+import { groupEvents, projects, units } from './reading-examples'
+import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
 
 type Props = {
-  x:Data; report:Insight; cross?:CrossInsight
+  x:Data; name:string; report:Insight; cross?:CrossInsight
   evidence:(item:Indicator)=>void; enter:(path:number[])=>void
-  navigate:(tab:number)=>void; discuss:()=>void
+  navigate:(tab:number)=>void; discuss:()=>void; prompts:ReactNode
+  example?:string; choose:(id:string)=>void; alternate:boolean
+  full:boolean; depth:(full:boolean)=>void; folded:boolean; fold:(v:boolean)=>void
+  topics:()=>void
 }
-type View=NonNullable<ReturnType<typeof leaderView>>
-
-function Trace({view}:{view:View}){
-  const points=view.series.slice().reverse()
-  const lo=Math.min(...points.map(m=>m.daily))
-  const hi=Math.max(...points.map(m=>m.daily))
-  const xy=points.map((m,i)=>[12+308*i/(points.length-1||1),hi===lo?49:73-48*(m.daily-lo)/(hi-lo)])
-  if (points.length<2) return null
-  const path='M'+xy.map(p=>p.join(',')).join(' L')
-  return <div className="lb-trace" aria-label="日均工时走势">
-    <div><span>日均工时</span><b>{view.now.daily.toFixed(2)} <small>小时</small></b></div>
-    <svg viewBox="0 0 332 102" role="img" aria-label={points.map(m=>m.key+' '+m.daily.toFixed(2)+' 小时').join('，')}>
-      {[25,49,73].map(y=><path key={y} d={'M12 '+y+' H320'} stroke="#ffffff38" strokeDasharray="3 5"/>)}
-      <path d={path+' L320 79 H12Z'} fill="#62e6da1a"/>
-      <path d={path} fill="none" stroke="#80f2dc" strokeWidth="2.6" strokeLinejoin="round"/>
-      {xy.map(([a,b],i)=><g key={i}><circle cx={a} cy={b} r={i===xy.length-1?4.6:3.2} fill="#a5ffec" stroke="#116479" strokeWidth="1.5"/>
-        <text x={a} y={b-10} fill="white" fontSize="12" fontWeight="600" textAnchor="middle">{points[i].daily.toFixed(2)}</text>
-        <text x={a} y="98" fontSize="12" fill="#c2d9ec" textAnchor="middle">{+points[i].key.slice(-2)}月</text></g>)}
-    </svg>
-  </div>
+type Detail={title:string; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'chat'|'projects'|'events'|'focus'|'training'; index?:number}
+const high=['staff-yue','staff-gao','staff-li']
+const roster=examples.filter(e=>e.id.startsWith('staff-'))
+function Text({value}:{value:string}){
+  return <>{value.split('*').map((s,i)=>i%2?<strong key={i}>{s}</strong>:s)}</>
+}
+function Tags({tags,r}:{tags:string[];r:Reading}){
+  return <span className="rd-tags">{tags.map(tag=><span key={tag} data-tone={r.colors[tag]}>{tag}</span>)}</span>
+}
+function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const el=ref.current
+    el?.showModal()
+    return ()=>el?.close()
+  },[])
+  return <dialog className="ix-evidence rd-dialog" aria-label={title} ref={ref} onCancel={close}
+    onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+    <div><header><b>{title}</b><button aria-label="关闭详情" onClick={close}><I k="x"/></button></header>
+      <div className="ix-facts">{children}</div>
+      <footer><button onClick={close}>返回洞察</button></footer></div>
+  </dialog>
+}
+function Discussion({r,first}:{r:Reading;first?:number}){
+  const [draft,edit]=useState('')
+  const [turns,setTurns]=useState<string[][]>(first==null?[]:[r.questions[first]])
+  const log=useRef<HTMLDivElement>(null)
+  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[turns])
+  function ask(text:string){
+    const clean=text.trim()
+    if(!clean)return
+    const terms=Array.from(new Set([...clean].slice(1).map((_,i)=>clean.slice(i,i+2)).filter(s=>/^[\u4e00-\u9fa5]{2}$/.test(s))))
+    const match=r.questions.map(([title,answer])=>({answer,score:title===clean?100:
+      terms.reduce((s,t)=>s+(title.includes(t)?4:answer.includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score)[0]
+    const answer=match?.score>=4?match.answer:'当前演示资料无法直接回答，请选择下方相关问题。'
+    setTurns(list=>[...list.slice(-9),[clean,answer]])
+    edit('')
+  }
+  return <>
+    <div className="rd-messages" ref={log} role="log">
+      {turns.map(([q,a],i)=><div key={i}><b>{q}</b><p><Text value={a}/></p></div>)}
+    </div>
+    <form onSubmit={e=>{e.preventDefault();ask(draft)}}><input value={draft} maxLength={180} aria-label="演示追问"
+      placeholder={'继续了解'+r.name} onChange={e=>edit(e.target.value)}/>
+      <button disabled={!draft.trim()} className="ix-primary">发送</button></form>
+    <div className="rd-links">{r.questions.map(([q])=><button key={q} onClick={()=>ask(q)}>{q}</button>)}</div>
+  </>
 }
 
-function Comparison({view,enter,show}:{view:View;enter:Props['enter'];show:()=>void}){
+function Report({r,full}:{r:Reading;full:boolean}){
+  const [layout,setLayout]=useState(full?'完整汇报':'领导速览')
+  const [status,note]=useState('')
+  const content=layout==='投入专项'?[r.name+' · '+layout+'　'+r.date,...r.lead.filter(v=>v.index===r.dimensions.length-1).map(v=>v.text),
+    r.dimensions.at(-1)!.summary,...r.dimensions.at(-1)!.proof,r.dimensions.at(-1)!.next].join('\n').replaceAll('*',''):readingReport(r,layout==='完整汇报')
+  async function copy(){
+    try{await navigator.clipboard.writeText(content);note('已复制')}
+    catch{note('剪贴板不可用，请选中正文复制。')}
+  }
+  function save(){
+    const url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/plain;charset=utf-8'}))
+    try{
+      const a=document.createElement('a')
+      a.href=url
+      a.download=r.name+'-'+layout+'.txt'
+      a.click()
+    }finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+  }
+  return <><div className="rd-links">{['领导速览','完整汇报','投入专项'].map(s=><button key={s} aria-pressed={layout===s} onClick={()=>{setLayout(s);note('')}}>{s}</button>)}</div>
+    <pre>{content}</pre><div className="rd-links"><button onClick={copy}>复制正文</button>
+      <button onClick={save}>导出文本</button><small role="status">{status}</small></div></>
+}
+
+function Swap(){
+  const [swap,plan]=useState(false)
+  return <><h4>12 月 6 日 · 值班与演练</h4>
+    <div className="rd-slots" data-swap={swap}>
+      {['13—14 时','14—16 时','16—17 时'].map((t,i)=><div key={t}><strong>{t}</strong>
+        <p>{i!==1?'高帆值守':swap?'同事替班 · 待确认':'高帆值守'}</p>
+        <p>{i===1?'高帆协调演练':'正常值班'}</p></div>)}
+    </div>
+    <p role="status">{swap?'两小时已单独列出，仍需确认替班人选。试排不会改动值班表。':'演练与原定值班重叠 2 小时。'}</p>
+    <div className="rd-links"><button onClick={()=>plan(!swap)}>{swap?'恢复原排班':'试排两小时替班'}</button></div></>
+}
+
+export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss,prompts,example,choose,alternate,full,depth,folded,fold,topics}:Props){
+  const view=useMemo(()=>example?undefined:leaderView(x),[example,x])
+  const r=useMemo(()=>example?exampleReading(example,alternate):liveReading(x,name,view),[x,name,example,alternate,view])
+  const [detail,show]=useState<Detail>()
+  const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
-  const {rows,reference,refLabel,byScope}=view
-  const difference=(row:CompareRow)=>{
-    const ref=view.person?row.benchmark:reference
-    return ref==null?null:+(row.rate-ref).toFixed(1)
-  }
-  const limit=Math.max(0.1,...rows.map(r=>Math.abs(difference(r)??0)))
-  const shown=more?rows:rows.slice(0,7)
-  return <section className="lb-compare">
-    <div className="lb-cap"><strong>{byScope?'同月投入对比':'近期投入对比'}</strong>
-      <button className="ix-metric-details" onClick={show}>计算依据 <I k="right" s={14}/></button></div>
-    <div className="lb-legend">折算饱和度 · 每个有效工作日按 7 小时
-      {reference!=null&&<span>{view.person?'本期部门中位数':refLabel} {reference.toFixed(1)}%</span>}</div>
-    <div className="lb-table">
-    {shown.map(row=>{
-      const gap=difference(row)
-      const scale=48/limit
-      const target=row.path
-      return <button key={row.detail+row.label} className="ix-benchmark-row" title={row.detail}
-        onClick={()=>target?enter(target):show()} aria-label={row.detail+'，折算 '+row.rate.toFixed(1)+'%，'+(target?'进入洞察':'查看口径')}>
-        <span>{row.label}</span>
-        <span className="lb-track">{gap!=null?<><i className={gap>0?'positive':'negative'} style={{left:(50+Math.min(0,gap)*scale)+'%',width:Math.abs(gap)*scale+'%'}}/><u/></>:null}</span>
-        <b>{row.rate.toFixed(1)}%</b>
-        <em>{gap==null?'暂无参照':gap===0?'持平':sign(gap)+Math.abs(gap).toFixed(1)}</em>
-        <I k={target?'right':'report'} s={14}/>
-      </button>
-    })}
-    </div>
-    <div className="lb-legend">{reference==null?'缺少可比记录':<span>与{refLabel}相差的百分点　·　左低右高</span>}
-      {rows.length>7&&<button onClick={()=>expand(!more)}>{more?'收起':'全部 '+rows.length+' 项'}</button>}</div>
-  </section>
-}
-
-function Overview({x,report,cross,enter,navigate,evidence,discuss,view}:Props&{view:View}){
-  const {person,now,series,baseline,headline,hint}=view
-  const workTab=person?5:4
-  const figures:[string,string,string,number][]=[]
-  const put=(title:string,value:unknown,unit:string,tab:number)=>{
-    if(typeof value==='number'&&Number.isFinite(value))figures.push([title,amount(value),unit,tab])
-  }
-  if(person){
-    put('有效工时',now.hours,'小时',5)
-    put('有效工作日',now.days,'天',5)
-    put('项目投入',now.data.项目,'小时',5)
-    put('出差记录',now.data.出差次数,'次',5)
-  }else{
-    put('在册人数',x.count,'人',1)
-    put('在岗人数',x.status?.在岗,'人',2)
-    put('参与项目',now.data.项目人数,'人',3)
-    put('出差记录',now.data.出差次数,'次',4)
-  }
-  const show=()=>evidence({
-    title:'日均工时与折算饱和度',value:now.daily.toFixed(2),unit:'小时',caption:now.key,tab:workTab,
-    details:[
-      '日均工时 = 有效工时合计 ÷ 有效工作日合计。按各月记录分别汇总，跨月人员范围可能变化。',
-      '折算饱和度 = 日均工时 ÷ 7 小时。仅作投入对照，不能据此认定制度超时、缺编或绩效。',
-      ...series.map(m=>m.key+'　'+amount(m.hours)+' 小时 / '+amount(m.days)+' 人日 · 日均 '+m.daily.toFixed(2)+' 小时 · 折算 '+m.rate.toFixed(1)+'%'),
-      ...(baseline?['部门参照为当月其他员工中位数，参照 '+baseline.n+' 人。']:[]),
-      ...(person?view.rows.map(r=>r.label+' · 部门其他员工中位数 '+(r.benchmark==null?'资料不足':r.benchmark.toFixed(1)+'%')):[]),
-      ...(view.byScope?view.rows.map(r=>r.detail+' · '+r.rate.toFixed(1)+'%'):[]),
-    ]
-  })
-  const list=cross?cross.groups.flatMap(g=>g.findings.slice(0,1).map(f=>({
-    label:g.name,title:f.title,body:f.text,show:()=>navigate(f.dimensions[0]),priority:g.attention
-  }))):[report.watch[0],report.pros[0],report.changes.find(f=>!/工时|组织运行/.test(f.title))??report.changes[0]].flatMap((f,i)=>f?[{
-    label:['需关注','优势','变化'][i],title:f.title,body:f.text,show:()=>evidence(f.basis),priority:i===0
+  const group=example==='group',dept=example==='dept'
+  const person=r.dimensions.length===5
+  const last=r.dimensions.length-1
+  const actions=cross?cross.groups.flatMap(g=>g.findings.slice(0,1).map(f=>({
+    label:g.name,title:f.title,body:f.text,open:()=>navigate(f.dimensions[0])
+  }))):[report.pros[0],report.watch[0],report.changes[0]].flatMap((f,i)=>f?[{
+    label:['智询发现','重点关注','近期动态'][i],title:f.title,body:f.text,open:()=>evidence(f.basis)
   }]:[])
-  const highlights=list.sort((a,b)=>Number(!!b.priority)-Number(!!a.priority)).slice(0,3)
-  return <div className="ix-leader" aria-label="管理速览">
-    <div className="lb-mast">
-      <svg className="lb-thread" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
-        {Array.from({length:20},(_,i)=><path key={i} fill="none" stroke="currentColor" d={'M120 '+(213+i*4)+' C510 '+(215-i*6)+' 580 '+(48+i*7)+' 845 '+(79+i*5)+' S1145 '+(0-i*3)+' 1200 '+(40-i*7)}/>)}
-      </svg>
-      <div className="lb-primary">
-        <div className="lb-date"><i/>{now.key.replace('-',' 年 ')} 月　·　{person?'个人工作回顾':'组织运行简报'}</div>
-        <div className="lb-headline">{headline}</div>
-        <p>{hint}</p>
-        <div className="lb-actions">
-          <button onClick={show}>核对工时 <I k="right" s={14}/></button>
-          <button onClick={discuss}><I k="spark" s={15}/> 追问智询</button>
-        </div>
+  const openUnit=(i:number)=>show({title:units[i].name,lines:units[i].text})
+  const projectList=()=>show({title:'所重点工作进度',mode:'projects'})
+  const training=()=>show({title:'灾备交接进度',mode:'training'})
+  const plan=()=>show({title:'演练替班试排',mode:'plan'})
+  function explain(i:number,lead?:number) {
+    const d=r.dimensions[i]
+    if(!example){
+      evidence({title:i===last&&view?'日均工时与折算饱和度':d.name+' · 分析依据',value:'',unit:'',caption:r.date,tab:i+1,
+        details:[d.summary.replaceAll('*',''),...d.proof,d.next]})
+      return
+    }
+    if(lead!=null){
+      if(example==='staff-gao'&&lead===1)return plan()
+      if(example==='staff-yue'&&lead===1)return training()
+      if((dept&&lead===0)||(group&&lead===0))return projectList()
+      if(group&&(lead===1||lead===2))return openUnit(lead===1?0:3)
+      if(dept&&lead===(alternate?4:3))return show({title:'出差与休假',lines:[r.lead[lead].text,r.questions[11][1],r.questions[4][1]],people:high.slice(0,2)})
+    }
+    show({title:d.name+' · 分析依据',lines:[...(lead!=null?[r.lead[lead].text]:[]),d.summary,...d.proof,d.next],
+      people:dept&&i===3?high:dept&&i===1?['staff-yue']:undefined})
+  }
+  function links(people:string[]){
+    return <div className="rd-links">{people.map(id=>{
+      const e=roster.find(o=>o.id===id)
+      return e&&<button key={id} onClick={()=>choose(id)}>{e.name} · {e.topic} <I k="right" s={13}/></button>
+    })}</div>
+  }
+  function chooseDepth(value:boolean){
+    toggle([])
+    depth(value)
+  }
+  const related=r.actions.map(([title,...lines],i)=><button key={title} onClick={()=>show({title,lines,people:dept&&i===3?['staff-yue']:undefined})}>
+    <span>{title}</span><I k="right" s={13}/></button>)
+  const discussExample=(index?:number)=>show({title:'智询对话 · 演示',mode:'chat',index})
+  return <section className="ix-leader" data-example={example} aria-label="管理速览">
+    {example&&<div className="rd-switch">
+      <strong>样稿演示</strong>
+      {examples.slice(0,2).map(e=><button key={e.id} aria-pressed={example===e.id} onClick={()=>choose(e.id)}>{e.name}</button>)}
+      <select aria-label="切换演示员工" value={person?example:''} onChange={e=>choose(e.target.value)}>
+        <option value="" disabled>员工洞察</option>
+        {roster.map(e=><option key={e.id} value={e.id}>{e.name} · {e.topic}</option>)}
+      </select>
+      <button className="rd-return" onClick={()=>choose('')}><I k="back" s={15}/> 返回当前画像</button>
+    </div>}
+    <div className="rd-top">
+      <header><h3>{r.name}</h3><Tags tags={r.tags} r={r}/>
+        <small>{r.date}</small></header>
+      <div className="rd-meta">{r.info.map(s=><span key={s}>{s}</span>)}
+        {(group||dept)&&<button onClick={projectList}><i><b style={{width:(group?75:66.667)+'%'}}/></i>
+          已验收 {group?'36 / 48':'4 / 6'} 项 <I k="right" s={13}/></button>}</div>
+    </div>
+    <div className="rd-lead">
+      <div className="rd-title"><h3><I k="spark" s={18}/>综合评价</h3>
+        <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'只看综合评价'} <I k="arrow" s={13}/></button>
       </div>
-      <Trace view={view}/>
+      <ol>{r.lead.map((point,i)=><li key={i}><button onClick={()=>explain(point.index,i)}>
+        <em>{i+1}</em><b>{point.title}</b><span><Text value={point.text}/></span>
+        <small>{point.cue}<I k="right" s={13}/></small>
+      </button></li>)}</ol>
     </div>
-    {!!figures.length&&<div className="lb-figures">{figures.map(([title,value,unit,d])=>
-      <button key={title} onClick={()=>navigate(d)} title={'打开'+tabs[person?'person':'org'][d]}>
-        <span>{title}<I k="right" s={14}/></span><b>{value}<small>{unit}</small></b>
-      </button>)}</div>}
-    <div className="lb-body">
-      <Comparison view={view} enter={enter} show={show}/>
-      <section className="lb-highlights">
-        <div className="lb-cap"><strong>{person?'面谈要点':'管理关注'}</strong><button onClick={()=>navigate(workTab)}>{person?'查看工作投入':'查看工时投入'} <I k="right" s={14}/></button></div>
-        {highlights.map((f,i)=><button className="lb-highlight" title={f.body} key={f.title} onClick={f.show}>
-          <span data-warn={!!f.priority}>{f.label}</span><div><b>{f.title}</b><p>{f.body.split(/(?<=。)/)[0]}</p></div><I k="right" s={16}/>
-        </button>)}
-        {!highlights.length&&<p>当前记录不足以形成补充判断，可进入维度核实。</p>}
-      </section>
+    {!folded&&<>
+      <div className="rd-title rd-depth">
+        <h3>{person?'五维洞察':'四维洞察'}</h3>
+        <div role="group" aria-label="分析深度">{[false,true].map(v=><button key={String(v)} aria-pressed={full===v}
+          onClick={()=>chooseDepth(v)}>{v?'完整版':'精简版'}</button>)}</div>
+      </div>
+      {r.dimensions.map((d,i)=>{
+        const open=changed.includes(i)?!full:full
+        const flip=()=>toggle(items=>items.includes(i)?items.filter(a=>a!==i):[...items,i])
+        const chart=example?(!person||i===2||i===4):!!d.bars?.length||i===last&&!!view
+        return <section className="rd-dim" key={d.name} data-open={open}>
+          <header>
+            <button aria-expanded={open} onClick={flip} aria-label={d.name+'特征'}><strong>{d.name}</strong><Tags tags={d.tags} r={r}/></button>
+            <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
+          </header>
+          <p className="rd-summary"><Text value={d.summary}/></p>
+          {open&&<div className="rd-proof" data-chart={chart}>
+            {chart&&<div className="rd-graphic">
+              {i===last&&view?<><Trace view={view}/><Comparison view={view} enter={enter} show={()=>explain(i)}/></>:
+                <SupportingChart reading={r} index={i} id={example} unit={openUnit}/>}
+            </div>}
+            <div>
+              {d.proof.slice(0,example?3:2).map((s,j)=><p key={j}><Text value={s}/></p>)}
+              <p className="rd-next">{d.next}</p>
+              <div className="rd-links">
+                <button onClick={()=>explain(i)}>查看{d.name}依据 <I k="right" s={13}/></button>
+                {!example&&<button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>}
+                {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:[d.proof.at(-1)!]})}>查看 3 人</button>}
+                {dept&&i===0&&<button onClick={projectList}>查看六项进度</button>}
+                {(dept&&i===1||example==='staff-yue'&&i===2)&&<button onClick={training}>查看交接进度</button>}
+                {example==='staff-gao'&&i===4&&<button onClick={plan}>替班试排</button>}
+              </div>
+            </div>
+          </div>}
+        </section>
+      })}
+      <div className="rd-findings">
+        {example?<><section><h4>智询发现</h4>{related.slice(0,person?1:group?3:2)}</section>
+          <section><h4>重点关注</h4>{related.slice(person?1:group?3:2)}
+            {example==='staff-gao'&&<button onClick={plan}>演练当天的替班试排 <I k="right" s={13}/></button>}
+            {example==='staff-yue'&&<button onClick={training}>两名跟岗员工的进度 <I k="right" s={13}/></button>}
+          </section>
+          <section><h4>近期动态</h4>{person?<button onClick={()=>explain(1)}>{r.dimensions[1].tags[0]} · 查看历练 <I k="right" s={13}/></button>:
+            <button onClick={()=>show({title:'重点工作动态',mode:'events'})}>{group?'行情数据服务升级待验收':'12 月 4 日确认线路复测'} <I k="right" s={13}/></button>}
+          </section></>:actions.map(({label,title,body,open})=>
+          <section key={label}><h4>{label}</h4><button onClick={open} title={body}>{title}<I k="right" s={13}/></button>
+            <p>{body.split(/(?<=。)/)[0]}</p></section>)}
+      </div>
+    </>}
+    <div className="rd-foot">
+      <div className="rd-title"><h3>推荐追问</h3><div className="rd-links">
+        <button onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>管理专题</button>
+        <button onClick={()=>show({title:'生成汇报',mode:'report'})}>生成汇报</button>
+        <button onClick={example?()=>discussExample():discuss}><I k="spark" s={14}/> 追问智询</button>
+      </div></div>
+      {example?<div className="rd-links rd-prompts">
+        {r.questions.slice(0,more?r.questions.length:4).map(([q],i)=><button key={q} onClick={()=>discussExample(i)}>{q}</button>)}
+        {r.questions.length>4&&<button onClick={()=>expand(!more)}>{more?'收起问题':'更多追问'}</button>}
+      </div>:prompts}
     </div>
-  </div>
-}
-
-export function LeaderBrief(props:Props){
-  const view=useMemo(()=>leaderView(props.x),[props.x])
-  if(!view)return <div className="lb-empty">缺少可比较的完整月工时，暂不显示投入对比。其他已核实信息见下方。</div>
-  return <Overview {...props} view={view}/>
+    {detail&&<Dialog title={detail.title} close={()=>show(undefined)}>
+      <p>{r.name} · {r.date}</p>
+      {detail.lines?.map((s,i)=><p key={i}><Text value={s}/></p>)}
+      {detail.people&&links(detail.people)}
+      {detail.mode==='chat'&&<Discussion r={r} first={detail.index}/>}
+      {detail.mode==='report'&&<Report r={r} full={full}/>}
+      {detail.mode==='plan'&&<Swap/>}
+      {detail.mode==='training'&&<>
+        <p><strong>郑莹</strong>　已练习切换备用系统，可独立巡检。</p><p><strong>薛晴</strong>　已练习核对交易结果，可独立巡检。</p>
+        <p>两人尚未独立主持恢复。建议 12 月 6 日演练后分别在测试环境主持一次，记录哪些步骤还需要陈岳接手。</p>
+        {dept&&links(['staff-yue'])}</>}
+      {detail.mode==='focus'&&<><div className="rd-links">{related}</div>
+        {dept&&links(roster.map(m=>m.id))}
+        {group&&<div className="rd-links">{units.map((u,i)=><button key={i} onClick={()=>openUnit(i)}>{u.name}</button>)}</div>}
+      </>}
+      {(detail.mode==='events'||detail.mode==='projects')&&(group?<>
+        <p>全年 48 项，到期 38 项，已验收 36 项。延期 2 项，另有 10 项尚未到期。</p>
+        {detail.mode==='projects'&&units.map(u=><p key={u.name}>{u.name}　已验收 {u.done} / {u.total} 项</p>)}
+        {groupEvents.map(([date,title,state,text])=><p key={title}><strong>{date} · {title}　{state}</strong><br/>{text}</p>)}
+        <div className="rd-links"><button onClick={()=>choose('dept')}>查看信息科技二部 <I k="right"/></button></div>
+      </>:<>
+        {projects.map(([state,title,text])=><p key={title}><strong>{title}　{state}</strong><br/>{text}</p>)}
+        {links(['staff-zhou','staff-mu','staff-yue'])}
+      </>)}
+    </Dialog>}
+  </section>
 }

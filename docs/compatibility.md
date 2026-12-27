@@ -4,6 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 1.0.7 | Windows RC2 Electron 独立验收，分点综合评价、四维与五维同源切换和独立情景演示 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/insight-page.md) |
 | zx-hr-profile | 0.1.37-portraits.4 | 男、女通用头像与六张照片，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 开发演示，未发布 | [P15、K197](../plugins/zx-hr-profile/docs/portraits.md) |
 | zx-hr-profile | 0.1.37 | 分层组织对照和双视角技能，037 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/reading-037.md) |
 | zx-hr-profile | 0.1.36 | 分层画像与固定快照，036 连接器 | 未验 | 0.3.0-rc.2 | Windows 独立候选，未发布 | [P15、K197、H089 至 H091](../plugins/zx-hr-profile/docs/layered-036.md) |

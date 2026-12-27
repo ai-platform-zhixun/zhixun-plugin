@@ -12,9 +12,12 @@ export async function checkInsights({ page, desk, capture, app }) {
     assert.equal(await canvas.locator('.ix-summary').count(), 0)
   }
   const ready = async () => {
+    await ix.locator('.rd-lead').waitFor()
+    const library=ix.locator('.rd-details[aria-expanded=false]')
+    if (await library.count()) await library.click()
     await canvas.locator('.ix-summary').waitFor()
     const headings = await canvas.getByRole('heading', { level: 3 }).allTextContents()
-    assert.equal(headings[0], '智询总结')
+    assert.equal(headings[0], '分析依据')
     if (!(await canvas.locator('.ix-cross').count())) assert.deepEqual(headings.slice(1), ['优势', '变化', '需关注'])
     const overflow = await ix.evaluate((e) => {
       if (e.scrollWidth <= e.clientWidth + 2) return []
@@ -81,6 +84,7 @@ export async function checkInsights({ page, desk, capture, app }) {
   assert.match(await canvas.innerText(), /40 岁以下/)
   assert.match(await canvas.innerText(), /已轮岗 5 人/)
   assert.match(await canvas.innerText(), /行政服务公司 117\.9%/)
+  await click('展开工时投入')
   const admin = ix.locator('.ix-benchmark-row').filter({ hasText: '行政服务公司' })
   assert.equal(await admin.locator('b').innerText(), '117.9%')
   assert.doesNotMatch(await canvas.innerText(), /优先核对.+的工作安排/)
@@ -118,7 +122,7 @@ export async function checkInsights({ page, desk, capture, app }) {
   await desk.getByRole('dialog').waitFor()
   await click('关闭依据')
   const firstGeneration = await ix.getAttribute('data-generation')
-  await ix.locator('.ix-follow').getByRole('button', { name: '工时为什么变化？' }).click()
+  await ix.locator('.rd-foot').getByRole('button', { name: '工时为什么变化？' }).click()
   await waitForGeneration()
   await ix.locator('.ix-state').getByText('停止', { exact: true }).click()
   assert.equal(await ix.getAttribute('data-topic'), '全景')
@@ -147,7 +151,7 @@ export async function checkInsights({ page, desk, capture, app }) {
   await click('返回全景')
   await backGroup()
   await ready()
-  await ix.locator('.ix-follow').getByRole('button', { name: '哪些部门出差更频繁？' }).click()
+  await ix.locator('.rd-foot').getByRole('button', { name: '哪些部门出差更频繁？' }).click()
   await waitForGeneration()
   await topicWait('出差与调配')
   assert.match(await ix.locator('.ix-question-chart').innerText(), /出差较频繁部门/)
@@ -195,7 +199,7 @@ export async function checkInsights({ page, desk, capture, app }) {
           assert.match(await canvas.innerText(), /核对投入偏高人员的任务安排/)
           assert.match(await canvas.innerText(), /127.3%/)
         }
-        await ix.locator('.ix-follow').getByRole('button', { name: '部门饱和度怎么变化？' }).click()
+        await ix.locator('.rd-foot').getByRole('button', { name: '部门饱和度怎么变化？' }).click()
         await topicWait('工作投入')
         assert.match(await canvas.innerText(), /饱和度/)
         await click('回到本期洞察')
@@ -238,7 +242,7 @@ export async function checkInsights({ page, desk, capture, app }) {
     assert.doesNotMatch(await canvas.innerText(), /下级 5 人|上级 3 人/)
     await shot('员工画布-' + (i + 1))
     if (i === 0) {
-      await ix.locator('.ix-follow').getByRole('button', { name: '考核与 360 反馈怎样？' }).click()
+      await ix.locator('.rd-foot').getByRole('button', { name: '考核与 360 反馈怎样？' }).click()
       await waitForGeneration()
       await topicWait('考核与 360')
       assert.match(await canvas.innerText(), /考核与 360 · 智询总结/)
@@ -246,7 +250,7 @@ export async function checkInsights({ page, desk, capture, app }) {
       await shot('员工360生成')
       await click('回到本期洞察')
     }
-    await ix.locator('.ix-follow').getByRole('button', { name: '最近有什么变化？' }).click()
+    await ix.locator('.rd-foot').getByRole('button', { name: '最近有什么变化？' }).click()
     await topicWait('近期变化')
     await click('回到本期洞察')
     if (i === 0 && app) {

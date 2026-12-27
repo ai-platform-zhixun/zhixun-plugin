@@ -1,4 +1,5 @@
 import { LeaderBrief } from './LeaderBrief'
+import { selectedExample, type Selection } from './executive-reading'
 import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
@@ -349,6 +350,13 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const [item, open] = useState<Indicator>()
   const [panel, toggle] = useState(false)
   const [presenting, setPresenting] = useState(false)
+  const [selection, select] = useState<Selection>()
+  const [expandedReading, depth] = useState(false)
+  const [folded, fold] = useState(false)
+  const [library, setLibrary] = useState(false)
+  const [alternate, rephrase] = useState(false)
+  const example = selectedExample(x,selection)
+  useEffect(()=>{ select(undefined); setLibrary(false) },[x])
   useEffect(() => {
     if (!presenting) return
     const exit = (event:KeyboardEvent) => {
@@ -373,6 +381,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const topic = current?.view.topic ?? initialTopic
   const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
   const question = current?.view.question
+  const panorama = topic==='全景' && !question
   const plot = useMemo(() => generateInsightPlot(x, name, topic, full, question), [x, name, topic, full, question])
   const cross = useMemo(() => topic === '全景' && !question ? crossDimensionInsight(x, insight.available) : undefined,
     [x, topic, question, insight.available])
@@ -419,6 +428,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
           { view: target, question: target.question!, reply, info: { ...demoInfo(pending), ended: Date.now() } },
         ])
       }
+      if(reason==='regenerate') rephrase(value=>!value)
       present({ view: target, generation: pending.id })
       setTopic(target.topic)
       schedule(undefined)
@@ -441,6 +451,20 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     }
     open(undefined)
     scroll()
+  }
+
+  function choose(id:string) {
+    if(pending)return
+    select(id?{scope:x,id}:undefined)
+    toggle(false)
+    setLibrary(false)
+    rephrase(false)
+    open(undefined)
+    scroll()
+  }
+  function showTopics() {
+    setLibrary(true)
+    requestAnimationFrame(()=>top.current?.querySelector('.ix-explore')?.scrollIntoView({block:'center'}))
   }
 
   function stop() {
@@ -526,7 +550,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       data-generating={pending?.reason}
       data-generation={current?.generation}
     >
-      {panel && (
+      {panel && !example && (
         <aside className="hr-rail ai-panel ix-chat">
           <header>
             <b>
@@ -589,9 +613,10 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
         <div className="ix-head">
           <h2>智询洞察</h2>
           <span>
-            {name}
-            {person ? ' · ' + String(x.person?.基本信息.登记岗位 ?? '') : ''}
+            {example?'2026 年 11 月 · 演示数据':panorama?person?'员工画像':'组织画像':name}
           </span>
+          {panorama && full && !example && <button className="rd-example" disabled={!!pending}
+            onClick={()=>choose(person?'staff-mu':x.path.length?'dept':'group')}>样稿演示</button>}
           <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
             <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
           </button>
@@ -599,10 +624,12 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             <summary>数据说明</summary>
             <div>
               <strong>
-                {name} · {x.date}
+                {example?'独立演示 · 2026-11-30':name+' · '+x.date}
               </strong>
-              <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
-              {r.notice && <p>{r.notice}</p>}
+              {example?<p>本页为已确认的虚构示例。不会更改实际画像、考核、休假或排班记录。</p>:<>
+                <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
+                {r.notice && <p>{r.notice}</p>}
+              </>}
             </div>
           </details>
           {current && (
@@ -651,12 +678,16 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
         ) : (
           current && (
             <div className="ix-result" key={current.generation}>
-              {topic==='全景' && !question && <LeaderBrief x={x} report={r} cross={cross}
+              {panorama && <LeaderBrief key={example??'live'} x={x} name={name} report={r} cross={cross}
                 evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab,true)}
-                discuss={()=>toggle(true)}/>}
+                discuss={()=>toggle(true)} prompts={panel?null:prompts} example={example} choose={choose} alternate={alternate}
+                full={expandedReading} depth={depth} folded={folded} fold={fold} topics={showTopics}/>}
+              {panorama && !example && <button className="rd-details" aria-expanded={library}
+                onClick={()=>setLibrary(!library)}>{library?'收起':'展开'}分析依据与专题 <I k="arrow" s={14}/></button>}
+              {!example && (!panorama || library) && <>
               <article className="ix-canvas" aria-label="智询洞察画布" data-cross-dimension={!!cross}>
                 <section className="ix-summary">
-                  <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
+                  <h3>{topic === '全景' ? '分析依据' : topic + ' · 智询总结'}</h3>
                   <ol>
                     {summary.map((line, i) => (
                       <li key={i}>
@@ -741,7 +772,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
                   ))}
                 </div>}
               </article>
-              {!panel && (
+              {!panel && !panorama && (
                 <section className="ix-follow">
                   <h3>继续追问</h3>
                   {prompts}
@@ -837,6 +868,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
                   查看维度明细 <I k="right" />
                 </button>
               </footer>
+              </>}
             </div>
           )
         )}
