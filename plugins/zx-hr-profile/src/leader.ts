@@ -62,9 +62,9 @@ export function leaderView(x:Data) {
     '，日均'+(!minutes?'基本持平':(minutes>0?'多 ':'少 ')+Math.abs(minutes)+' 分钟')
   const hint=prev?(person?
     (valid(now.data.项目)&&valid(prev.data.项目)&&now.data.项目!==prev.data.项目?
-     '项目投入从 '+amount(prev.data.项目)+' 小时变为 '+amount(now.data.项目)+' 小时。请结合交付节点，核对下月安排。':
-     '结合近期任务、出差和休假，判断下一次安排是否需要调整。'):
-    '累计工作日由 '+amount(prev.days)+(prev.days>now.days?' 降至 ':prev.days===now.days?' 变为 ':' 增至 ')+amount(now.days)+' 人日。先核对工作日变化，再判断是否需要调配。'):
+     '项目投入从 '+amount(prev.data.项目)+' 小时变为 '+amount(now.data.项目)+' 小时。':
+     '日均工时从 '+prev.daily.toFixed(2)+' 小时变为 '+now.daily.toFixed(2)+' 小时。'):
+    '累计工作日由 '+amount(prev.days)+(prev.days>now.days?' 降至 ':prev.days===now.days?' 变为 ':' 增至 ')+amount(now.days)+' 人日。'):
     '缺少连续可比的上月记录，暂不判断增减。'
   return {now,prev,person,minutes,growth,series,reference,rows,refLabel,byScope,baseline,headline,hint,month}
 }

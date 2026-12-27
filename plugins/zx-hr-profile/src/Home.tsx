@@ -302,7 +302,7 @@ function EmployeePreview() {
       <div className="quads">
         <Career />
         <Rows
-          name="能力素质"
+          name="360评价"
           note="资格登记"
           data={[
             ['项目管理', '2 项'],

@@ -34,7 +34,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
         const methods=await item.locator('.tp-methods dt').allTextContents()
         assert.ok(methods.length>0&&methods.length===new Set(methods).size&&methods.every(m=>['比较','拆分','关联','缺口'].includes(m)))
         assert.ok(await item.locator('.tp-methods dd').evaluateAll(rows=>rows.every(row=>row.textContent.trim().length>3)))
-      }else assert.equal(await item.locator('p.hr-insight-attention > b').innerText(), '关注')
+      }else if(await item.locator(".hr-insight-attention").count())assert.equal(await item.locator('p.hr-insight-attention > b').innerText(), '关注')
     }
     groupCount += expected
   }
@@ -43,7 +43,8 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     const layer = desk.locator('.ly[data-dimension="' + dimension + '"]')
     const reading = layer.getByRole('region', { name: dimension + ' 智询洞察' })
     await reading.waitFor()
-    assert.equal(await reading.locator('p.hr-insight-attention > b').innerText(), '关注')
+    assert.doesNotMatch(await layer.innerText(),/比较前先核实|备份是否到位|核实技能应用|对照有效工作日和排班调整/)
+    if(await reading.locator('.hr-insight-attention').count())assert.equal(await reading.locator('p.hr-insight-attention > b').innerText(), '关注')
     assert.match(await reading.innerText(), expected, issue)
     assert.doesNotMatch(await reading.innerText(), /null|undefined|NaN|上级 3 人反馈|下级 5 人反馈|计划轮岗 0 人/)
     assert.equal(await layer.locator('[data-example]').count(), 0)
@@ -118,7 +119,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   const people = [
     ['基本信息', /现岗任职.*最高学历/s],
     ['关键历练', /担任|现岗任职|起登记于/],
-    ['能力素质', /分角色反馈未登记/],
+    ['360评价', /人参与，综合/],
     ['成就信息', /2023—2025 年考核 [^，]+ → [^，]+ → [^，]+，(?:2025 年 [0-9.]+ 分|中间年度缺记录)/s],
     ['工作投入', /个人饱和度.*同部门其他员工中位数/s],
   ]
@@ -126,20 +127,22 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     await desk.locator('.rg-person').nth(i).click()
     await ready()
     for (const [dimension, expected] of people) {
-      const skill = i === 0 && dimension === '能力素质'
+      const skill = i === 0 && dimension === '360评价'
       const layer = await check(dimension, expected, String(i), skill)
       const reading = layer.locator('.canvas-reading')
       if (skill) {
-        assert.match(await reading.innerText(), /分角色反馈未登记/)
+        assert.match(await reading.innerText(), /人参与，综合/)
         const chat = desk.getByRole('log', { name: '画像会话' })
         assert.equal(await desk.getByText('无可用模型 · 重试', { exact: true }).count(), 0)
-        await chat.getByRole('button', { name: '上级、同级和下级分别怎么评价？', exact: true }).click()
+        await chat.getByRole('button', { name: '360评价里，大家看法一致吗？', exact: true }).click()
         await chat.getByText('智能生成中……', { exact: true }).waitFor()
-        await chat.getByText(/现有专项测评未区分上级、同级和下级/).waitFor()
+        await chat.getByText('智能生成中……',{exact:true}).waitFor({state:'hidden'})
+        await chat.filter({hasText:/专业判断|风险意识|沟通协作|主动担当|执行落实|改进创新/}).waitFor()
+        assert.match((await chat.innerText()).replace(/\s/g,''),/人参与，综合|分差|相差|得分最高/)
         await reading.scrollIntoViewIfNeeded()
-        await capture('员工能力素质-智询洞察')
+        await capture('员工360评价-智询洞察')
         await layer.locator('.ly-group-insight').first().scrollIntoViewIfNeeded()
-        await capture('员工能力素质-图组智询洞察')
+        await capture('员工360评价-图组智询洞察')
       }
     }
     await click('返回花名册')

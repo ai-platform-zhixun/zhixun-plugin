@@ -16,11 +16,11 @@ for await (const line of createInterface({input:process.stdin})) {
   const r=id?exampleReading(id,false,x):liveReading(x,name)
   assert.ok(hasCoverage(x)&&r.coverage)
   assert.ok(!hasCoverage({...x,tags:[2]})&&!hasCoverage({...x,release:'unmatched'}))
-  assert.deepEqual(r.dimensions.map(d=>d.name),x.person?['基本信息','关键历练','能力素质','成就信息','工作投入']:['组织结构','人员配置','组织能力','工时投入'])
+  assert.deepEqual(r.dimensions.map(d=>d.name),x.person?['基本信息','关键历练','360评价','成就信息','工作投入']:['组织结构','人员配置','组织能力','工时投入'])
   assert.ok(r.lead.length>=4)
   assert.ok(signalsFor(r,id).length<=6)
   const content=JSON.stringify([r.lead,r.tags,r.dimensions,r.coverage])
-  assert.doesNotMatch(content,/NaN|undefined|本人|Infinity/)
+  assert.doesNotMatch(content,/NaN|undefined|本人|Infinity|比较前先核实|备份是否到位|分角色反馈未登记/)
   for (const [i,d] of r.dimensions.entries()){
     assert.ok(d.summary&&d.proof.length&&d.tags.length)
     assert.ok(signalsFor(r,id,d.tags).every(s=>s.source&&s.fact&&s.rule))
@@ -28,6 +28,12 @@ for await (const line of createInterface({input:process.stdin})) {
     totals.dimensions++
   }
   if(x.person){
+    const v=r.review
+    assert.equal(v.scores.length,6)
+    assert.ok(signalsFor(r,id).some(s=>s.meaning==='达标'&&s.dimension==='360评价'))
+    assert.ok(scopeAnswer(r,'360评价的主要表现').includes(v.overall+' 分'))
+    assert.ok(r.dimensions[2].proof.some(line=>line.includes(v.records[0][1])))
+    assert.ok(v.groups.every(group=>group.count>=3&&group.scores.every(n=>n>=0&&n<=100)))
     const task=x.person.成就信息.个人贡献[0]
     assert.ok(r.dimensions[3].summary.includes(task.事项))
     assert.ok(scopeAnswer(r,'最近承担了什么工作？').includes(task.个人贡献))

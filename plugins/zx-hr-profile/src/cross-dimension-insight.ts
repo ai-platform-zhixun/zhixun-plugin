@@ -109,7 +109,7 @@ function employee(x: Data): CrossInsight | undefined {
     const competency = dimensionInsight(x, 3)
     const review = annualLine || '尚无可比年度考核。'
     return {
-      summary: [review, assignment, '可根据近期项目中的分工与交付结果，判断能否独立承担同类任务。'].filter(Boolean).join(' '),
+      summary: [review, assignment, competency.title].filter(Boolean).join(' '),
       groups: [
         { name: '岗位与历练', icon: 'work', findings: [
           finding(position.title, position.analysis, 1),
@@ -118,11 +118,11 @@ function employee(x: Data): CrossInsight | undefined {
         { name: '能力与成果', icon: 'trend', findings: [
           finding(annual?.run && annual.run.length >= 2 ? '考核表现具有连续性' : '考核与项目分工',
             [review, assignment].filter(Boolean).join(' '), 4, 2),
-          finding('技能与项目应用', competency.analysis, 3),
+          finding(competency.title, competency.analysis, 3),
         ] },
         { name: '面谈关注', icon: 'pin', attention: true, findings: [
-          finding('核对投入与阶段交付', comparisons + '结合项目节点确认当前分工及下一阶段安排。', 5, 2),
-          finding('核实技能应用', '分角色反馈未登记。能否独立承担同类工作，还需结合近期项目中的实际分工和交付结果判断。', 3),
+          finding('工作负荷与部门比较', comparisons, 5, 2),
+          finding('360评价与改进建议', competency.advice||competency.analysis, 3),
         ] },
       ],
     }

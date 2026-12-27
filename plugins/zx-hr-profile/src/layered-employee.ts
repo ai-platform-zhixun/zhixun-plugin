@@ -1,3 +1,4 @@
+import { review360, axes } from './review360.ts'
 import { employeeEvidence } from './employee-evidence.ts'
 import type { Data } from './analysis'
 import type { Packet, Row } from './layered-cache'
@@ -70,7 +71,11 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
   const position = core.position?.[0] ?? {}
   const skills = core.skills ?? []
   const skillTable = c('岗位专业技能及等级', skills, '类别 技能 等级 条数')
-  const evaluations = core.evaluation ?? []
+  const appraisal=tab===3?review360(x):undefined
+  const reviewRows:Row[]=appraisal?axes.map((name,i)=>({
+    来源:'360评价',起始:'2026-11-01',截至:'2026-11-30',分项:name,指标:name,均分:appraisal.scores[i],指标数:1,
+  })):[]
+  const evaluations=[...reviewRows,...(core.evaluation??[])]
   const assessment = c('评价分项与变化', evaluations, '来源 起始 截至 分项 均分 等级 指标数')
   const assignments = c('抽调与借调经历', core.secondments ?? [], '开始 结束 事项 部门')
   const rolesCount = rows(r.任务角色)
@@ -398,7 +403,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     }
     case 3:
       return {
-        title: skills.length
+        title: appraisal?appraisal.title:skills.length
           ? '专业技能 · ' + show(skills[0].技能)
           : progress.length
             ? '近期进阶方向 · ' + show(progress.at(-1)?.主题)
@@ -413,8 +418,8 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           专业资格: cert.length,
         },
         lead: '知悉',
-        note: learning + (hr ? '可从同月项目寻找课程应用样本。' : '判断是否独立掌握，还需要具体工作成果。'),
-        action: practical,
+        note: appraisal?appraisal.summary.replaceAll('*',''):learning + (hr ? '可从同月项目寻找课程应用样本。' : '判断是否独立掌握，还需要具体工作成果。'),
+        action: appraisal?.next??practical,
         sections: [
           s(
             '岗位技能与实践',
@@ -463,7 +468,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                   assessment,
                   c('培训后的实践记录', d.applied ?? [], '培训日期 技能 实践日期 项目 分工 观察'),
                   c('自述技能', rows(a.模拟自述技能), '技能 自述程度'),
-                  c('测评分项', rows(a.测评指标), '起始 截至 分项 指标 均分'),
+                  c('测评分项', [...reviewRows,...rows(a.测评指标)], '起始 截至 分项 指标 均分'),
                 ),
               ]
             : []),

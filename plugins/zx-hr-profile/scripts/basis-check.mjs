@@ -11,7 +11,7 @@ async function checkPanels({screen,topics,id,name,title,index,baseline}){
     : [20,31,20,28]
   const paths=screen.locator('.tp-original')
   const panels=paths.locator('.wk-grid > *')
-  let reference=baseline?.[name]?.[title]?.全面?.groups
+  let reference=baseline?.[name]?.[title==='360评价'?'能力素质':title]?.全面?.groups
   // The only renamed panel is the personal contribution table. Preserve its exact position.
   reference=reference?.map(([group,titles])=>[group,titles.map(t=>t==='本人分工与成果'?'个人分工与成果':t)])
   if(baseline)assert.ok(reference,name+title+' 旧版图组清单缺失')
@@ -141,13 +141,20 @@ export async function checkBasis({desk,page,capture,app}){
       await page.keyboard.press('Escape')
       await dialog.waitFor({state:'detached'})
     }
-    for(const [j,point] of r.lead.filter(p=>p.tag!=='骨干独立带队').entries()){
+    const original=r.lead.filter(p=>p.tag!=='骨干独立带队')
+    const pointsToCheck=offset?original.filter(p=>p.index!==3).map(p=>p.index===2?{index:2}:p):original
+    if(offset&&!pointsToCheck.some(p=>p.index===2))pointsToCheck.unshift({index:2})
+    for(const [j,point] of pointsToCheck.entries()){
       const detailed=states[point.index].some(([label])=>label===point.tag)
-      assert.ok(top.includes(point.tag)||detailed,r.name+' / '+point.tag+' 必须在核心区或所属维度展示')
+      if(offset&&point.index===2){
+        assert.ok(states[2].some(([,meaning])=>meaning==='达标'))
+        assert.match(await lead.nth(j+offset).innerText(),/360评价/)
+      }else assert.ok(top.includes(point.tag)||detailed,r.name+' / '+point.tag+' 必须在核心区或所属维度展示')
       await lead.nth(j+offset).click()
       const dialog=hero.locator('dialog[open]')
       await dialog.locator('.rd-records').waitFor()
-      assert.ok((await dialog.innerText()).includes(assessment(id,point.index).source))
+      if(offset&&point.index===2)assert.match(await dialog.innerText(),/专业判断[\s\S]*风险意识/)
+      else assert.ok((await dialog.innerText()).includes(assessment(id,point.index).source))
       if(id==='staff-gao'&&j===2){
         assert.match(await dialog.innerText(),/32 小时.*35 小时.*38 小时/s)
         await capture('高帆加班依据')
@@ -212,7 +219,7 @@ export async function checkBasis({desk,page,capture,app}){
         await capture('林嘉宁能力反馈')
       }
       if(id==='staff-zhang'&&i===3)assert.doesNotMatch(await screen.innerText(),/92\.4|2025 年考核为优秀/)
-      assert.ok(text.includes(period)&&text.includes(assessment(id,i).source))
+      assert.ok(text.includes(period)&&(i===2&&offset?text.includes('各项按参与人数加权'):text.includes(assessment(id,i).source)))
       assert.doesNotMatch(text,/演示|样稿|拟真|2026-12-19|undefined|NaN|本人|我的(?:工时|饱和度|绩效)/)
       assert.doesNotMatch(await screen.innerText(),/\b(null|undefined|NaN)\b/,r.name+' '+d.name)
       assert.ok(await screen.evaluate(node=>node.scrollWidth<=node.clientWidth+2),'layout '+id+d.name)

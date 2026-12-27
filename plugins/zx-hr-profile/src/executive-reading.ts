@@ -18,6 +18,7 @@ export type Reading = {
   name:string; date:string; info:string[]; tags:string[]; colors:Record<string,string>; topic:string
   lead:Point[]; dimensions:Dimension[]; questions:[string,string][]; actions:string[][]
   employee?:EmployeeEvidence
+  review?:import('./review360').Review
   coverage?:Coverage
   skills?:Bars; trend?:(number|null)[]; effort?:Bars
 }
@@ -166,7 +167,7 @@ function employee(r:Reading,x:Data) {
   addDimension(r,'关键历练',[newRole?'到岗不足1年':jobs.length>1?'多段任职':tenure?'现岗 '+tenure:''],
     line(join(past?'曾在'+label(past.部门)+'担任'+label(past.岗位):'',jobs.length?'共 '+jobs.length+' 段主要任职':'',tenure?'本岗位任职 *'+tenure+'*':''),''),
     jobs.map(j=>[j.开始,j.部门,j.岗位,j.变动].filter(Boolean).join(' · ')),newRole?'了解新岗位上哪些工作可以独立完成，哪些还需要协助。':'对照任职变动，查看实际负责的工作有哪些变化。')
-  addDimension(r,'能力素质',[numeric(quality)&&quality>0?'有专业资格':courses.length?'有培训记录':'',task?'参与项目':''],
+  addDimension(r,'360评价',[numeric(quality)&&quality>0?'有专业资格':courses.length?'有培训记录':'',task?'参与项目':''],
     line(join(qualification,courses.length?'培训记录 '+courses.length+' 条':'',task?'近期项目包括*'+task.项目+'*':''),''),
     [...projects.slice(0,4).map(j=>join(j.项目,j.分工,j.进度)),...courses.slice(0,6).map(j=>join(j.日期,j.课程,value(j.学时,'',' 学时'))),qualification],
     '可结合项目分工与现场表现核实课程所学是否已能独立应用。')

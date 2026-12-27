@@ -1,3 +1,4 @@
+import { review360 } from './review360.ts'
 import type { Data } from './analysis'
 import type { Row } from './layered-cache'
 import { readNamedWorkload, readPeerWorkload, utilization } from './insight-workload.ts'
@@ -1362,7 +1363,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
     )
     r.changes.unshift(finding(basis, '工作投入在部门中的位置', workLine))
     if (workload.above >= 3) {
-      r.watch.push(finding(basis, '投入连续高于部门中位数', workLine + '建议面谈时核对任务分配和备份安排。'))
+      r.watch.push(finding(basis, '投入连续高于部门中位数', workLine + '下月排班前，先看连续值班能否错开。'))
     }
     if (work) {
       r.lines.unshift(workLine)
@@ -1370,8 +1371,20 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
     }
   }
   let feedbackLine: string | undefined
+  const ratings=(overview||review)?review360(x):undefined
   const feedback = full && (overview || review) ? scriptedFeedback(x) : []
-  if (feedback.length) {
+  if(ratings){
+    feedbackLine=ratings.summary.replaceAll('*','')
+    const item=card('360评价',String(ratings.overall),'分',ratings.source,
+      [ratings.rule,...[...ratings.records,...ratings.comments].map(row=>row.join(' · '))],3)
+    r.pros.unshift(finding(item,ratings.title,feedbackLine))
+    if(ratings.signals.some(s=>s.meaning==='关注'))r.watch.unshift(finding(item,'360评价中的改进建议',ratings.next))
+    if(review){
+      r.lines=[...(annualLine?[annualLine]:[]),feedbackLine,ratings.next]
+      r.notice=ratings.source
+      show(r,[item,...r.cards.filter(c=>c.tab!==3)])
+    }
+  }else if (feedback.length) {
     const source = card(
       '本轮 360 分角色反馈',
       String(feedback.reduce((n, row) => n + row.count, 0)),

@@ -155,8 +155,8 @@ function Visual({ dim }: { dim: Dimension }) {
         </div>
       )
     case '组织能力':
-    case '能力素质':
-      return <Measures employee={dim === '能力素质'} />
+    case '360评价':
+      return <Measures employee={dim === '360评价'} />
     case '工时投入':
     case '工作投入':
       return <Hours employee={dim === '工作投入'} />

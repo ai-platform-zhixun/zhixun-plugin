@@ -62,7 +62,7 @@ import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
 import { InsightPage, type InsightState } from './InsightPage'
-import { hasCoverage, scopeAnswer } from './scope-insights'
+import { hasCoverage, scopeAnswer, scopeRelease } from './scope-insights'
 import { selectedExample, liveReading, exampleReading, recommendedQuestions } from './executive-reading'
 import { PeopleLinks } from './LeaderBrief'
 import { answerFor, assessment, monthlyProfile, period } from './reading-basis'
@@ -143,7 +143,7 @@ export function Studio({
     chat = useRef<HTMLDivElement>(null)
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
   const subject=p.topic?undefined:readingId
-  const profile=useMemo(()=>board||p.topic?undefined:subject?exampleReading(subject,false,x):hasCoverage(x)?liveReading(x,name):undefined,[board,p.topic,subject,x,name])
+  const profile=useMemo(()=>board||p.topic?undefined:subject?exampleReading(subject,false,x):hasCoverage(x)||(x.person&&!x.tags?.length&&(x as Data&{release?:string}).release===scopeRelease)?liveReading(x,name):undefined,[board,p.topic,subject,x,name])
   const dimensionDemo = !!profile || (!board && !p.topic && hasDimensionDemo(x,insightState.available,tab))
   const dataDate=subject?period:x.date
   const tools = actions(kind, tab)
@@ -948,10 +948,10 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text || busy) return
     if (value === draft) edit('')
-    if(subject)return askDimension(value.trim())
+    if(subject||profile?.review&&/360|分角色反馈/.test(text))return askDimension(value.trim())
     if (x.model === '1.3') {
       const unavailable = [
-        [/360|分角色反馈/, '360 测评'],
+        [/360|分角色反馈/, '360评价'],
         [/计划轮岗|轮岗计划|待轮岗/, '轮岗计划'],
         [/预计退休|退休日期|退休人数/, '预计退休日期'],
         [/编制|空编|缺编/, '核定编制'],

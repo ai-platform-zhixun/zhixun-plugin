@@ -1,5 +1,6 @@
 import leader from './leader.css'
 import insightSignals from './insight-signals.css'
+import reviewStyles from './review360.css'
 import topicBoard from './topic-board.css'
 import readingDensity from './reading-density.css'
 import { ConversationHost, type HostConversation } from './PortraitConversation'
@@ -81,7 +82,7 @@ export function apply(ctx: Client) {
       layout +
       '\n' +
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
-    node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals
+    node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + reviewStyles
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     document.head.append(node)
     return () => node.remove()

@@ -162,7 +162,7 @@ export async function checkTagDemo({page,app,out}){
   await click('返回标签卡片')
   await resize(390)
   await click('员工标签')
-  await click('能力素质')
+  await click('360评价')
   await shot('34-九维窄屏')
   await resize(1360)
   await click('员工标签'); assert.equal(await cards.count(),66)

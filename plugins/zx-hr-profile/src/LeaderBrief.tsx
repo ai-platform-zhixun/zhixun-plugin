@@ -1,3 +1,4 @@
+import { ReviewRadar } from './ReviewRadar'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
 import type { CrossInsight } from './cross-dimension-insight'
@@ -233,7 +234,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       {r.dimensions.map((d,i)=>{
         const open=changed.includes(i)?!full:full
         const flip=()=>toggle(items=>items.includes(i)?items.filter(a=>a!==i):[...items,i])
-        const chart=example?true:!!d.bars?.length||i===last&&!!view
+        const radar=i===2?r.review:undefined
+        const chart=radar?false:example?true:!!d.bars?.length||i===last&&!!view
         const proof=example?assessment(example,i,r):undefined
         const wide=i===last||!person&&i===2
         const skillStart=r.employee?.qualifications.length??0
@@ -251,6 +253,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           </header>
           <Tags tags={d.tags} id={example} r={r} open={()=>explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
+          {radar&&<div className="rd-graphic"><ReviewRadar key={r.name} review={radar}/></div>}
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
               {i===last&&view?<><Trace view={view}/><Comparison view={view} enter={enter} show={()=>explain(i)}/></>:
@@ -258,9 +261,9 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
             </div>}
             <div className="rd-analysis">
               {!example&&i===3&&r.employee&&<AnnualReview rows={r.employee.performance.rows}/>}
-              {visibleRows?<Records rows={visibleRows}/>:
+              {radar?null:visibleRows?<Records rows={visibleRows}/>:
                 !proof&&d.proof.slice(i===3&&r.employee?r.employee.performance.rows.length:0).slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
-              {!group&&<p className="rd-next">{d.next}</p>}
+              {!group&&d.next&&<p className="rd-next">{d.next}</p>}
               <div className="rd-links">
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
                 {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:[d.proof.at(-1)!]})}>查看 3 人</button>}

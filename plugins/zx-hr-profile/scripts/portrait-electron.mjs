@@ -384,7 +384,7 @@ try {
     if (!(await desk.locator('.hr-rail').isVisible())) await desk.locator('.ai-entry').click()
     await desk.getByRole('combobox',{name:'选择画像模型'}).selectOption({label:'MiMo-V2.6-Flash'})
     if (process.env.HR_LAYOUT === 'methods') {
-      for(const [dimension,method] of [['能力素质','学习与实际判断'],['成就信息','个人分工与成果采用']]){
+      for(const [dimension,method] of [['360评价','学习与实际判断'],['成就信息','个人分工与成果采用']]){
         await click(dimension)
         await click('AI 生成画像')
         const detail=desk.locator('.px-source details').filter({hasText:method})
@@ -873,7 +873,7 @@ try {
       ? [
           ['基本信息', '比较司龄和现岗的整月数，用条形图', 'service'],
           ['关键历练', '按任职类型统计任职段数量，用条形图', 'history'],
-          ['能力素质', '按资格等级统计记录数，用表格', 'cert'],
+          ['360评价', '按资格等级统计记录数，用表格', 'cert'],
           ['成就信息', '对比本年关联签报和研究文稿份数，用条形图', 'results'],
           ['工作投入', '按日比较工时与均值之差，用条形图', 'duty'],
         ]

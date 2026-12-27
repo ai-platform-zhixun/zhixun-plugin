@@ -5,6 +5,7 @@ import type { Reading } from './executive-reading.ts'
 import type { Indicator, Insight } from './insight-page.ts'
 import type { InsightPlot } from './insight-generation.ts'
 
+import { reviewAnswer } from './review360.ts'
 import { employeeAnswer } from './employee-evidence.ts'
 
 export const period='2026-11-30'
@@ -268,6 +269,11 @@ export function assessment(id:string,index:number,r?:Reading):Basis {
   if(index===0)return {...base,question:'学了什么专业，在哪些岗位上用过？',source:'教育经历、'+base.source,
     records:[...e.records,...rows.slice(1,2)]}
   if(index===1)return {...base,source:'任职履历、'+base.source,records:[...e.milestones,...rows]}
+  if(index===2&&r.review){
+    const v=r.review
+    return {question:'哪些表现得到认可，不同评价人看法有何差异？',source:v.source,limit:v.rule,
+      records:[...v.records,...v.comments,...e.qualifications,...rows]}
+  }
   if(index===2)return {...base,source:(e.feedback.length?'分角色反馈、':'')+'资格档案、培训登记、'+base.source,records:[...e.qualifications,...rows,...e.feedback]}
   if(index===3)return {...base,question:r.name+'的历年绩效有什么变化，哪些成果已投入使用？',
     source:'年度考核、奖励表彰、'+base.source,
@@ -277,9 +283,11 @@ export function assessment(id:string,index:number,r?:Reading):Basis {
 }
 
 export function answerFor(r:Reading,index:number,text:string):string[]{
+  const review=reviewAnswer(r.review,text)
+  if(review)return review
   const reply=r.employee&&employeeAnswer(r.employee,text)
   if(reply)return reply.map(plain)
-  if(r.employee&&/360|上级评价|同级评价|下级评价/.test(text))return ['入职首月尚未开展 360 反馈，先看跟岗和模拟练习记录。']
+  if(r.employee&&/360|上级评价|同级评价|下级评价/.test(text))return ['本轮暂无可展示的分组评价。']
   const entry=scenarios.find(s=>s.name===r.name)!
   const workIndex=r.dimensions.length-1
   const idx=/工时|加班|负荷|出差|休假|饱和度|排班|值班/.test(text)?workIndex:index
@@ -295,7 +303,7 @@ export function answerFor(r:Reading,index:number,text:string):string[]{
 export function topicIndex(r:Reading,topic:string){
   const staff=r.dimensions.length===5
   if(/投入|出差/.test(topic))return r.dimensions.length-1
-  if(/能力培养/.test(topic))return 2
+  if(/能力培养/.test(topic)||r.review&&topic.includes('360'))return 2
   if(/岗位经历|接续|编制/.test(topic))return 1
   if(/考核|绩效|重点工作/.test(topic))return staff?3:2
   return 0
@@ -321,7 +329,10 @@ export function evidenceReport(id:string,r:Reading,topic:string):Insight{
   const lines=all?r.dimensions.map(d=>d.name+'　'+plain(d.summary)):
     topic==='近期变化'?r.lead.map(p=>plain(p.text)):
     [a.question,...a.records.filter(row=>topic!=='出差与调配'||/出差|差旅|休假/.test(row[0])).map(row=>row.join('　')),a.limit]
-  if(topic.includes('360')&&r.employee)lines.push(...answerFor(r,2,'360 反馈'))
+  if(topic.includes('360')&&r.employee){
+    if(r.review)lines.unshift(plain(r.employee.performance.summary),plain(r.review.summary),r.review.next)
+    else lines.push(...answerFor(r,2,'360 反馈'))
+  }
   const items=points.map(p=>card(p.index,p.title,p.cue,'',p.tag??''))
   const highlights=all||i===last?[rate,total,...items.filter(p=>p.tab!==last+1).slice(0,2)]:
     items.length?items:[found(i).basis]

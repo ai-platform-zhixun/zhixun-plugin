@@ -68,8 +68,25 @@ export async function checkScopeLinks({page,desk,app,capture,click,out}) {
   await skills.locator('.sc-assignment').filter({hasText:'异常交易预警优化'}).click()
   await home('个人贡献',5)
   assert.match(await desk.locator('.rd-lead').innerText(),/异常交易预警优化/)
-  for(const name of ['基本信息','关键历练','能力素质','成就信息','工作投入']){
+  const homeRadar=desk.locator('.ix-leader .review360')
+  const scores=await homeRadar.locator('.rv-line strong').allTextContents()
+  assert.equal(scores.length,6)
+  const positive=desk.locator('.rd-profile button[data-meaning=达标]').first()
+  const neutral=desk.locator('.rd-profile button[data-meaning=事实]').first()
+  assert.notEqual(await positive.evaluate(b=>getComputedStyle(b).color),await neutral.evaluate(b=>getComputedStyle(b).color))
+  for(const name of ['基本信息','关键历练','360评价','成就信息','工作投入']){
     const area=await tab(name)
+    if(name==='360评价'){
+      const radar=area.locator('.review360')
+      assert.deepEqual(await radar.locator('.rv-line strong').allTextContents(),scores)
+      await radar.getByRole('button',{name:'同级',exact:true}).click()
+      assert.equal(await radar.locator('.rv-peer').count(),1)
+      assert.equal(await radar.locator('.rv-line b').count(),6)
+      await radar.scrollIntoViewIfNeeded()
+      await capture('评分对照')
+      await radar.getByRole('button',{name:'综合',exact:true}).click()
+      assert.equal(await radar.locator('.rv-peer').count(),0)
+    }
     if(name==='成就信息'){
       assert.match(await area.locator('.canvas-reading').innerText(),/异常交易预警优化/)
       await capture('成就信息')

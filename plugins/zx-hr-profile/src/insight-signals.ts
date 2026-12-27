@@ -32,20 +32,23 @@ export function signalFor(r:Reading,id:string|undefined,label:string):InsightSig
   const dim=r.dimensions.find(d=>d.tags.includes(label))
   const base:InsightSignal={key:'record:'+label,subject:r.name,label,meaning:'事实',dimension:dim?.name??'基本信息',
     period:'截至 '+r.date,source:dim?.name??'当前档案',rule:'按当前对象已登记的信息展示。',fact:plain(dim?.summary||label)}
+  const v=r.review, sign=v?.signals.find(s=>s.label===label)
+  if(v&&sign)return {...base,...sign,key:'360/'+label,period:v.period,dimension:'360评价',source:v.source}
   const employee=r.employee
   if(employee){
     const perf=employee.performance
     if(label===perf.tag){
       const first=perf.rows[0],last=perf.rows.at(-1)
-      const verified=last?.[1]==='优秀'||(perf.excellent??0)>=2
-      return {...base,meaning:verified?'达标':'事实',source:'年度绩效考核',fact:plain(perf.summary),
+      const stable=perf.rows.length===3&&perf.excellent!==undefined&&perf.rows.every(row=>['优秀','良好'].includes(row[1]))
+      const verified=last?.[1]==='优秀'||(perf.excellent??0)>=2||stable
+      return {...base,meaning:verified?'达标':last&&['不合格','需改进','待改进'].includes(last[1])?'关注':'事实',source:'年度绩效考核',fact:plain(perf.summary),
         period:first&&last?first===last?first[0]:first[0]+'至'+last[0]:base.period,
-        rule:perf.rows.length?'取最近一次考核等级，连续表现须有同一考核方案下的完整三年记录。':'当前没有可用的年度考核结果。'}
+        rule:perf.rows.length?'最近一年优秀、近三年至少两次优秀或连续三年良好及以上标绿。最近一年待改进标黄。':'当前没有可用的年度考核结果。'}
     }
     if(label===employee.award?.[2])return {...base,meaning:'达标',fact:employee.award.join(' · '),source:'获奖登记',rule:'获奖名单中列有该员工姓名。'}
-    if(employee.educationTags.includes(label))return {...base,source:'教育经历',rule:'按已取得的学历、学位和专业经历列示。',fact:plain(employee.summary)}
+    if(employee.educationTags.includes(label))return {...base,meaning:/硕士|博士/.test(label)?'达标':'事实',source:'教育经历',rule:'已取得硕士或博士学位标绿，仅说明教育背景。',fact:plain(employee.summary)}
     const cert=employee.qualifications.find(row=>row[1].split('、').includes(label))
-    if(cert)return {...base,source:cert[0],fact:cert.join(' · '),rule:'以登记的职业资格为准。'}
+    if(cert)return {...base,meaning:cert[0]==='资格登记'?'达标':'事实',source:cert[0],fact:cert.join(' · '),rule:'以登记的职业资格为准。'}
   }
   const scoped=r.coverage?.panels.flat().find(s=>s.label===label)
   if(scoped&&(!id||!index.has(lookup(r.name,label))))return scoped

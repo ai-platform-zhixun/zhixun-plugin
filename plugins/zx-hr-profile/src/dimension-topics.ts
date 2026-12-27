@@ -274,7 +274,11 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
         ['联',plain(d.proof.find(v=>!v.startsWith('依据'))||d.summary)],['缺',d.next]
       ],[...qualified,...raw.filter(a=>a[1]!=='独立完成')])
     ]
-    if(feedback.length)result.push(topic('不同角色的反馈',feedback[0][0]+'提到'+feedback[0][1]+'。',[
+    if(r.review){
+      const v=r.review
+      result.unshift(topic('不同角色的反馈',v.strength+v.detail,[matrix('六项评分与评价来源',v.records),matrix('分组反馈',v.comments)],
+        [['拆',v.source],[v.groups.length>1?'比':'联',v.contrast]],[...v.records,...v.comments]))
+    }else if(feedback.length)result.push(topic('不同角色的反馈',feedback[0][0]+'提到'+feedback[0][1]+'。',[
       matrix('本轮 360 反馈',feedback)],[
       ['拆',feedback.map(a=>a[0]).join('、')+'。只列达到展示条件的反馈。'],
       [feedback.length>1?'比':'联',feedback.map(a=>a[0]+' · '+a[2]).join('；')]
@@ -376,8 +380,14 @@ function perspective(t:Topic,r:Reading,id:string,index:number){
     case '教育与专业背景':return r.employee?.records.find(row=>row[0]==='当前岗位')?.slice(1).filter(Boolean).join('，')||plain(assessment(id,0).records[1][1])+'。'
     case '主责与协作分工':return plain(assessment(id,0).records[1][2])+'。'
     case '岗位与职责变化':return plain(assessment(id,1).records[0].slice(1).join('，'))
-    case '独立操作与协作':return plain(d.summary)
+    case '独立操作与协作':return r.review?plain(assessment(id,2).records[0][2]):plain(d.summary)
+    case '任务边界与验证':{
+      const records=assessment(id,2).records
+      const entry=records.find(row=>row[1]!=='独立完成')??records.at(-1)!
+      return entry[0]+' · '+entry[2]
+    }
     case '不同角色的反馈':{
+      if(r.review)return r.review.next
       const feedback=r.employee?.feedback??[]
       const other=feedback[1]??feedback[0]
       return other?other[0]+other[2].replace(/[。；]+$/,'')+'。':plain(d.next)
@@ -430,7 +440,8 @@ export function topicPage(id:string,index:number,r:Reading):TopicPage|undefined 
     if(schools.length)metrics.push(['毕业院校',schools.at(-1)![1]])
     if(current)metrics.push(...current[2].split(' · ').flatMap((s):[string,string][]=>s.endsWith(' 到岗')?[['现岗起始',s.slice(0,-3)]]:s.startsWith('司龄 ')?[['司龄',s.slice(3)]]:[]))
   }
-  if(!org&&index===2){
+  if(index===2&&r.review)metrics.push(...r.review.metrics)
+  else if(!org&&index===2){
     const list=r.skills??[]
     metrics.push(['已核对任务',list.length+' 项'],['独立完成',list.filter(a=>a[1]===3).length+' 项'],
       ['协作完成',list.filter(a=>a[1]===2).length+' 项'],['跟随学习',list.filter(a=>a[1]===1).length+' 项'])

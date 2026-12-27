@@ -26,6 +26,7 @@ const headlines: Record<string,string[]> = {
 
 export function managementBrief(id:string,index:number,r:Reading){
   const d=r.dimensions[index]
+  if(index===2&&r.review)return {title:r.review.title,analysis:plain(d.summary),advice:r.review.next}
   const lead=r.lead.find(p=>p.index===index)
   const title=headlines[id]?.[index]??lead?.title??d.name
   let analysis=plain(d.summary)

@@ -1,3 +1,4 @@
+import { ReviewRadar } from './ReviewRadar'
 import { intervalOrder } from './display'
 
 import { Columns, Composition, spectrum } from './Visuals'
@@ -301,7 +302,10 @@ function Reading({
   const dimension = profile?.dimensions[tab - 1]
   const basis = subject && dimension ? assessment(subject, tab - 1, profile) : undefined
   const nativeCopy=demo&&tab&&!subject?dimensionInsight(x,tab):undefined
-  const demoCopy = subject && profile && dimension && basis ? {
+  const review=tab===3?profile?.review:undefined
+  const demoCopy = review&&dimension?{
+    title:review.title,analysis:plain(review.summary),advice:review.next,evidence:[...dimension.proof,...(basis?.records.slice(review.records.length+review.comments.length).map(row=>row.join(' · '))??[])],
+  }:subject && profile && dimension && basis ? {
     ...managementBrief(subject, tab - 1, profile),
     evidence: [plain(dimension.summary), basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),
       session.hr && x.person ? '按个人实际承担的职责和生效期间复核。' : basis.limit],
@@ -584,7 +588,7 @@ export function Layered({
   })
   const focused = demo && subject && profile && tab && !overview
     ? topicPage(subject, tab - 1, profile) : undefined
-  const metrics=focused?.metrics.length?focused.metrics:profile?.coverage?.measures[tab-1]
+  const metrics=tab===3&&profile?.review?profile.review.metrics:focused?.metrics.length?focused.metrics:profile?.coverage?.measures[tab-1]
   const native: LinkedSection[] = []
   const sections = cardsForSection.map(({ cards, group, g }) => {
     const selected = cards.filter(({ c }) => panelFacts(c)).map(({ item }) => item)
@@ -639,7 +643,7 @@ export function Layered({
     )
     const inline = group.find((z) => z.name === g.name) ?? group[0]
     const insight = (name: string, charts: Chart[], primary = true, note = '') => demo ? (
-      <GroupInsight key={id + name} name={name} primary={primary} copy={chartGroupInsight(x, tab, name, charts, note)} />
+      <GroupInsight key={id + name} name={name} primary={primary} copy={chartGroupInsight(x, tab, name, charts, note,profile)} />
     ) : undefined
     const groupReading = focused ? <></> : insight(g.name, cards.map(({ c }) => c), true, g.note)
     const main = inline ? (
@@ -747,6 +751,7 @@ export function Layered({
       </div>
       {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && reading}
+      {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={id} review={profile.review}/>}
       {loadCharts &&
         !payload?.facts &&
         (payload?.failed ? (

@@ -16,7 +16,7 @@ assert.ok(HR_SAMPLE && HR_DEPT && HR_LIVE === '1' && (!useModel || HR_CHECKOUT))
 const cases = [
   ['person', 1, '基本信息', 'hr-position'],
   ['person', 2, '关键历练', 'hr-career'],
-  ['person', 3, '能力素质', 'hr-competency'],
+  ['person', 3, '360评价', 'hr-competency'],
   ['person', 4, '成就信息', 'hr-contribution'],
   ['person', 5, '工作投入', 'hr-effort'],
   ['org', 1, '组织结构', 'hr-structure'],
@@ -212,7 +212,7 @@ try {
       scope: employee,
       tab: 3,
       focus: ['cert'],
-      question: '生成能力素质画像',
+      question: '生成360评价画像',
     }
     const path = file('hr-competency')
     expected = ['hr-competency']

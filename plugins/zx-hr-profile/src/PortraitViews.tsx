@@ -151,7 +151,7 @@ export function Dash({
         {card(
           3,
           'layers',
-          '能力素质',
+          '360评价',
           '已登记 ' + number(c.资格登记条数) + ' 条专业资格。',
           '资格登记不代表当前有效，需结合岗位要求、测评和实际经历核查。',
           <div className="px-milestones">

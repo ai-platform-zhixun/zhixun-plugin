@@ -26,7 +26,7 @@ const icons: Record<Dimension, string> = {
   工时投入: 'clock',
   基本信息: 'user',
   关键历练: 'work',
-  能力素质: 'layers',
+  '360评价': 'layers',
   成就信息: 'medal',
   工作投入: 'clock',
 }
@@ -418,7 +418,7 @@ function Evidence({ dim, focus }: { dim: Dimension; focus?: Focus['visual'] }) {
           </Box>
         </>
       )
-    case '能力素质':
+    case '360评价':
       return (
         <>
           {pair(
