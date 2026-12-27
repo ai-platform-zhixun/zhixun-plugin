@@ -1,7 +1,9 @@
-import {useId} from 'react'
 import type {Topic} from './demo-catalog'
 
 const icons={
+  team:'M15 20v-1a6 5 0 0 0-12 0v1M12.5 7.5a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0ZM16 4.5a3.5 3.5 0 0 1 0 6.6M17 14a5 5 0 0 1 4 5v1',
+  chart:'M3 20h18M5 16v-4m6 4v-6m6 6V9M4 8l5-4 4 2 6-4m-4 0h4v4',
+  handover:'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
   plus:'M12 5v14M5 12h14', arrow:'M4 12h16m-7-7 7 7-7 7', back:'M20 12H4m7-7-7 7 7 7',
   left:'M15 5l-7 7 7 7', right:'M9 5l7 7-7 7', close:'m6 6 12 12M6 18 18 6',
   arrowDown:'m6 9 6 6 6-6', reset:'M3 4v6h6M3.5 9a9 9 0 1 1 .5 7',
@@ -40,57 +42,8 @@ export function Method({kind}:{kind:string}){
   return <span className={'da-method da-'+key}><Mark name={key} size={16}/>{kind}</span>
 }
 
-// A shared light direction and ground plane keep the five topic illustrations consistent.
+
+const topicIcons={education:'team',performance:'chart',load:'clock',handover:'handover',application:'org'} as const
 export function TopicArt({topic}:{topic:Topic}){
-  const id='art'+useId().replace(/[^a-zA-Z0-9]/g,'')
-  const [dark,mid,light]={
-    education:['#2854f7','#649bff','#bfddff'],
-    performance:['#6035de','#9375ff','#dcd4ff'],
-    load:['#008b88','#24c0ad','#a4efe5'],
-    handover:['#da6710','#ff9d35','#ffdaa1'],
-    application:['#1359cd','#42a6ff','#b7e3ff']
-  }[topic]
-  const front='url(#'+id+'f)', gloss='url(#'+id+'g)'
-  return <svg className="da-art" aria-hidden="true" viewBox="0 0 100 88" fill="none">
-    <defs>
-      <linearGradient id={id+'f'} x2=".8" y2="1"><stop stopColor={mid}/><stop offset="1" stopColor={dark}/></linearGradient>
-      <linearGradient id={id+'g'} x2=".7" y2="1"><stop stopColor="white"/><stop offset="1" stopColor={light}/></linearGradient>
-    </defs>
-    <path d="M13 63 49 45 89 62 55 83Z" fill={mid} opacity=".09"/>
-    <ellipse cx="53" cy="71" rx="25" ry="6" fill={mid} opacity=".15"/>
-    {topic==='education'?<>
-      <path d="M43 60q0-24 24-24 21 0 21 23l-21 8Z" fill={light}/>
-      <circle cx="66" cy="26" r="12" fill={light}/><circle cx="62" cy="25" r="12" fill={mid}/>
-      <path d="M16 65q1-25 27-25 25 0 26 26l-5 4Z" fill={dark}/>
-      <path d="M12 65q0-23 26-23t26 25q0 7-26 7t-26-9Z" fill={front}/>
-      <circle cx="42" cy="28" r="15" fill={dark}/><circle cx="38" cy="27" r="15" fill={front}/>
-      <path d="M63 50h21v17L74 74l-11-7Z" fill={gloss} stroke="white" strokeWidth="1.4"/>
-      <path d="m69 61 4 4 7-8" stroke={dark} strokeWidth="3" strokeLinecap="round"/>
-    </>:topic==='performance'?<>
-      {[25,40,56].map((h,i)=><g key={h} transform={'translate('+(14+i*21)+' '+(68-h)+')'}>
-        <path d={'M0 5h16v'+h+'H0z'} fill={i===2?front:i?mid:light}/>
-        <path d={'M16 5 23 1v'+h+'l-7 4z'} fill={dark} opacity={0.4+i*.29}/>
-        <path d="M0 5 7 1h16l-7 4z" fill={i?light:gloss}/>
-      </g>)}
-      <path d="m12 54 19-15 12 6 30-23m-14 0h14v14" stroke="white" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>
-    </>:topic==='load'?<>
-      <circle cx="54" cy="44" r="30" fill={dark}/><circle cx="48" cy="43" r="30" fill={front}/>
-      <circle cx="48" cy="43" r="24" fill={gloss}/><circle cx="48" cy="43" r="19" stroke={mid} strokeDasharray="2 8" strokeWidth="2"/>
-      <path d="M48 26v17l12 7" stroke={dark} strokeWidth="4" strokeLinecap="round"/>
-      <path d="m60 64 11-20h9l-6 13h10L65 78l5-14Z" fill={front} stroke="white" strokeWidth="1.5" strokeLinejoin="round"/>
-    </>:topic==='handover'?<>
-      <path d="M20 22 64 9l11 6v47L32 74 20 68Z" fill={mid}/><path d="m20 22 12 6 43-13-11-6Z" fill={light}/>
-      <path d="m32 28 43-13v47L32 74Z" fill={front}/>
-      <path d="m18 35 40-11v47L18 80Z" transform="translate(0 -4)" fill={gloss} stroke="white" strokeWidth="1.4"/>
-      <path d="m26 42 23-6m-23 15 17-4m-17 13 11-3" stroke={mid} strokeWidth="3.5" strokeLinecap="round"/>
-      <circle cx="66" cy="56" r="17" fill={front} stroke="white" strokeWidth="2"/>
-      <path d="m58 56 6 6 10-12" stroke="white" strokeWidth="4" strokeLinecap="round"/>
-    </>:<>
-      <path d="M48 23v22M23 54v-9h51v9" stroke={mid} strokeWidth="4" strokeLinejoin="round"/>
-      {[[48,25],[23,60],[74,60]].map(([x,y],i)=><g key={i} transform={'translate('+x+' '+y+')'}>
-        <path d="M-17-8 0 0v18l-17-8Z" fill={mid}/><path d="M17-8 0 0v18l17-8Z" fill={front}/>
-        <path d="M-17-8 0-17l17 9L0 1Z" fill={i===0?gloss:light}/>
-      </g>)}
-    </>}
-  </svg>
+  return <i className="da-art" data-topic={topic}><Mark name={topicIcons[topic]} size={19}/></i>
 }

@@ -5,13 +5,14 @@ export type Plan = {
   id:string; topic:Topic; focus:number; names:string[]; enabled:boolean[]; version:number
   degree:Degree; scope:string; prompt:string; purpose:'情况与建议'|'只看事实'; frequency:typeof refreshModes[number]
   inputs:string[]
+  cycle:'每日'|'每周'|'每月'; day:number; time:string
 }
 export type Job = {id:number; plan:Plan; phase:number}
 export function newPlan(topic:Topic,focus=0):Plan {
   const recipe=scenario(topic)
   return {topic,id:topic,names:recipe.stages.map(s=>s.name),focus,version:1,
     enabled:recipe.stages.map(()=>true),degree:'硕士及以上',scope:'全部对象',inputs:recipe.stages[focus].fields,
-    purpose:'情况与建议',prompt:'',frequency:topic==='performance'||topic==='handover'?'手动':'定时'}
+    cycle:'每月',day:1,time:'09:00',purpose:'情况与建议',prompt:'',frequency:topic==='performance'||topic==='handover'?'手动':'定时'}
 }
 export const initialPlans=()=>topics.map(t=>newPlan(t))
 export const recipeOf=(p:Plan)=>scenario(p.topic,p.degree)
@@ -43,9 +44,34 @@ export function displayRule(p:Plan,idx:number){
 export function chain(p:Plan,row:Story){
   return flow(p).slice(0,row.values.length).map((stage,i)=>({...stage,value:row.values[i],evidence:row.evidence[i]}))
 }
+// Each tag owns one editable row. Jobs keep immutable snapshots of the whole chain.
+export function catalogPlans(){
+  return initialPlans().flatMap(base=>base.names.map((_,i)=>focusPlan(base,i)))
+}
+export const sameTag=(a:Plan,b:Plan)=>a.id===b.id&&a.focus===b.focus
+export const weekDays=['周一','周二','周三','周四','周五','周六','周日']
+export function refreshText(p:Plan){
+  if(p.frequency==='手动')return p.frequency
+  const at=p.cycle==='每周'?'每'+weekDays[p.day-1]:p.cycle==='每月'?'每月 '+p.day+' 日':'每日'
+  return '定时 · '+at+' '+p.time
+}
+function sameChain(a:Plan,b:Plan){
+  return a.degree===b.degree&&a.names.every((n,i)=>n===b.names[i])
+}
+export function resolvePlan(p:Plan,plans:Plan[]):Plan{
+  const inputs=p.names.map((_,i)=>i===p.focus?p:plans.find(v=>v.id===p.topic&&v.focus===i)??p)
+  const next={...p,names:inputs.map((v,i)=>v.names[i]),enabled:inputs.map((v,i)=>v.enabled[i]),degree:inputs[0].degree}
+  return sameChain(p,next)?next:{...next,prompt:''}
+}
+export function completedFor(p:Plan,jobs:Job[]){
+  return jobs.find(j=>j.phase===3&&j.plan.id===p.id&&sameChain(j.plan,p)&&
+    (sameTag(j.plan,p)?j.plan.version===p.version:p.version===1&&j.plan.scope==='全部对象')&&
+    scopeRows(j.plan).some(row=>row.values[p.focus]!==undefined))
+}
 export function blockers(snapshot:Plan,plans:Plan[]){
-  const current=plans.find(p=>p.id===snapshot.id)
-  if(!current||current.version!==snapshot.version)return '标签版本已更新，请从标签管理重新创建任务。'
+  const saved=plans.find(p=>sameTag(p,snapshot))
+  const current=saved&&resolvePlan(saved,plans)
+  if(!current||current.version!==snapshot.version||!sameChain(snapshot,current))return '标签版本已更新，请从标签管理重新创建任务。'
   const disabled=current.names.filter((_,i)=>!current.enabled[i])
   return disabled.length?'请先启用「'+disabled.join('」「')+'」，再运行该任务。':''
 }

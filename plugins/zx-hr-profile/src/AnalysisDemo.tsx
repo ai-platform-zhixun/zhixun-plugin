@@ -3,7 +3,7 @@ import {Brand,Mark,Method,TopicArt} from './DemoArt'
 import {Dialog} from './TagViews'
 import {DemoWizard,type Draft} from './DemoWizard'
 import {isOrg,topics,scenario,type Topic,type Story} from './demo-catalog'
-import {actions,blockers,chain,displayRule,flow,focusPlan,fork,initialPlans,newPlan,phaseLabels,promptFor,recipeOf,scopeRows,type Job,type Plan} from './demo-rules'
+import {actions,blockers,catalogPlans,chain,completedFor,displayRule,flow,focusPlan,fork,initialPlans,newPlan,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,type Job,type Plan} from './demo-rules'
 
 type Nav='数据源管理'|'标签管理'|'任务中心'|'洞察结果'
 const pages:Nav[]=['数据源管理','标签管理','任务中心','洞察结果']
@@ -15,8 +15,7 @@ const glyphs=[
 ]
 type Pick={id:string;index:number}
 function rowsOf(plans:Plan[]){
-  return plans.flatMap(plan=>flow(plan).flatMap((stage,index)=>
-    plan.id===plan.topic||plan.focus===index?[{plan,stage,index}]:[]))
+  return plans.map(plan=>({plan,stage:flow(plan)[plan.focus],index:plan.focus}))
 }
 const meanings:Record<string,string>={
   员工编号:'关联同一员工的履历与在册信息，统计时按人去重',最高学历:'按已毕业的最高学历判断是否符合学历范围',毕业日期:'筛选统计基准日及以前已毕业的记录',
@@ -112,7 +111,7 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
     <div className="dm-head"><h3>{p.names[p.focus]} · v{p.version}</h3><span>任务 #{job.id}</span>
       {phase<3?<button disabled={!!issue} className="tg-primary" onClick={advance}>{actions[phase]}</button>:
         <button className="tg-primary" onClick={()=>open(rows[0])}>查看洞察</button>}</div>
-    <p>{p.scope}　·　{recipe.period}　｜　刷新方式 · {p.frequency}</p>
+    <p>{p.scope}　·　{recipe.period}　｜　刷新方式 · {refreshText(p)}</p>
     <div className="dm-progress">{['读取字段','生成标签','生成洞察'].map((label,i)=>
       <div key={i} data-status={phase>i?'done':phase===i?'current':'waiting'}><b>{phase>i?<Mark name="check"/>:i+1}</b>{label}</div>)}</div>
     {issue&&<div className="dm-alert" role="alert">{issue}</div>}
@@ -135,7 +134,9 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
 
 export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;back?:()=>void}){
   const [page,go]=useState<Nav>('标签管理')
-  const [plans,setPlans]=useState(initialPlans)
+  const [saved,setPlans]=useState(catalogPlans)
+  const plans=saved.map(p=>resolvePlan(p,saved))
+  const [deleting,removeDraft]=useState<Draft>()
   const [jobs,setJobs]=useState<Job[]>(()=>initialPlans().map((plan,i)=>({plan,phase:3,id:topics.length-i})))
   const [drafts,store]=useState<Draft[]>([])
   const [editor,edit]=useState<Draft>()
@@ -153,6 +154,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   const [jobId,choose]=useState(jobs[0].id)
   const [report,show]=useState({job:jobs[0],row:scopeRows(jobs[0].plan)[0]})
   const [audience,chooseAudience]=useState('')
+  const [batch,chooseBatch]=useState('')
   const main=useRef<HTMLElement>(null)
   const serial=useRef(0)
   const all=rowsOf(plans)
@@ -170,28 +172,40 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   const selectedJob=jobs.find(job=>job.id===jobId)??jobs[0]
   const complete=jobs.filter(job=>job.phase===3)
   const evidence=complete.flatMap(job=>scopeRows(job.plan).map(row=>({row,job})))
-  const reports=evidence.filter(({row})=>!audience||(audience==='组织'?isOrg(row.subject):!isOrg(row.subject)))
+  const reports=evidence.filter(({job,row})=>(!batch||String(job.id)===batch)&&
+    (!audience||(audience==='组织'?isOrg(row.subject):!isOrg(row.subject))))
   const current=reports.find(r=>r.row.subject===report.row.subject&&r.job.id===report.job.id)??reports[0]
   const top=()=>main.current?.scrollTo({top:0})
-  const navigate=(v:Nav)=>{select(undefined);go(v);edit(undefined);top()}
+  const navigate=(v:Nav)=>{select(undefined);go(v);edit(undefined);chooseBatch('');chooseAudience('');top()}
+  function resume(draft:Draft){
+    const {plan:p}=draft
+    const live=plans.find(v=>sameTag(v,p))
+    const plan=resolvePlan(live?{...p,enabled:live.enabled,version:live.version+1}:p,plans)
+    edit({...draft,plan});top()
+  }
   function start(plan:Plan,index:number,fresh=true){
     select(undefined)
-    const existing=drafts.find(d=>d.plan.id===plan.id)
-    if(!fresh&&existing){edit(existing);top();return}
+    const existing=drafts.find(d=>sameTag(d.plan,plan))
+    if(!fresh&&existing){resume(existing);return}
     edit({fresh,plan:fresh?fork(plan,index,'copy-'+(++serial.current)):{...focusPlan(plan,index),version:plan.version+1}})
     top()
+  }
+  function create(){
+    const candidates=plans.filter(p=>p.id===p.topic&&(!theme||p.topic===theme))
+    const preferred=candidates.find(p=>!target||flow(p)[p.focus].target===target)??candidates[0]
+    start(preferred,preferred.focus)
   }
   function task(plan:Plan){
     const id=jobs[0].id+1
     setJobs([{id,plan,phase:0},...jobs]);choose(id);navigate('任务中心')
   }
   function publish(plan:Plan){
-    setPlans(plans.some(p=>p.id===plan.id)?plans.map(p=>p.id===plan.id?plan:p):[plan,...plans])
-    store(drafts.filter(d=>d.plan.id!==plan.id))
+    setPlans(plans.some(p=>sameTag(p,plan))?plans.map(p=>sameTag(p,plan)?plan:p):[plan,...plans])
+    store(drafts.filter(d=>!sameTag(d.plan,plan)))
     clearFilters();task(plan)
   }
   function view(job:Job,row:Story){
-    chooseAudience('');show({job,row});navigate('洞察结果')
+    show({job,row});navigate('洞察结果');chooseBatch(String(job.id))
   }
   function locate(p:Plan,index:number){
     if(page!=='标签管理')navigate('标签管理')
@@ -221,26 +235,25 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
       </nav>
       <main ref={main} data-library={page==='标签管理'&&!editor}>
         {editor?<DemoWizard draft={editor} plans={plans} cancel={()=>navigate('标签管理')} publish={publish}
-          save={d=>{store([d,...drafts.filter(v=>v.plan.id!==d.plan.id)]);navigate('标签管理')}}/>:
+          save={d=>{store([d,...drafts.filter(v=>!sameTag(v.plan,d.plan))]);navigate('标签管理')}}/>:
         <div className="dm-page" key={page}>
           {page==='标签管理'&&<>
             <div className="dm-head"><h2>标签管理</h2>
-              <button className="tg-primary" aria-label="新建标签" onClick={()=>start(plans.find(p=>p.id===(theme||'education'))!,0)}><Mark name="plus" size={19}/>新建标签</button></div>
+              <button className="tg-primary" aria-label="新建标签" onClick={create}><Mark name="plus" size={19}/>新建标签</button></div>
             <div className="dm-cats">{topics.map(k=>{
               const list=all.filter(r=>r.plan.topic===k)
-              return <button aria-pressed={theme===k} key={k} onClick={()=>{clearFilters();filter(theme===k?'':k)}}>
+              return <button aria-pressed={theme===k} key={k} onClick={()=>{filter(theme===k?'':k);turn(0)}}>
                 <span>{scenario(k).topic}</span><strong>{list.length}</strong>
                 <TopicArt topic={k}/>
               </button>
             })}</div>
-            {drafts.map(d=><div className="dm-draft" key={d.plan.id}><b>草稿</b>{d.plan.names[d.plan.focus]||'未命名标签'}
-              <button className="dm-link" onClick={()=>edit(d)}>继续编辑</button>
-              <button className="dm-link" onClick={()=>store(drafts.filter(v=>v!==d))}>删除草稿</button></div>)}
+            {drafts.map(d=><div className="dm-draft" key={d.plan.id+d.plan.focus}><b>草稿</b>{d.plan.names[d.plan.focus]||'未命名标签'}
+              <button className="dm-link" onClick={()=>resume(d)}>继续编辑</button>
+              <button className="dm-link" onClick={()=>removeDraft(d)}>删除草稿</button></div>)}
             <div className="dm-card dm-library">
               <div className="da-tabs">
                 {['','员工','组织'].map(k=><button key={k} onClick={()=>{scope(k);turn(0)}} aria-pressed={target===k}>
                   {k||'全部'}标签<em>{matches.filter(r=>!k||r.stage.target===k).length}</em></button>)}
-                {theme&&<button className="da-clear" onClick={clearFilters}>{scenario(theme).topic}<Mark name="close" size={14}/></button>}
               </div>
               <div className="dm-filter">
                 <div className="da-search"><Mark name="search"/><input type="search" aria-label="搜索标签" placeholder="搜索标签名称、字段或来源" value={term} onChange={e=>{search(e.target.value);turn(0)}}/></div>
@@ -260,7 +273,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
                       <td><button className="da-name" title={s.name} onClick={e=>{e.stopPropagation();locate(p,i)}}>{s.name}</button></td>
                       <td>{recipeOf(p).topic}</td>
                       <td><span className={'da-object '+(s.target==='组织'?'org':'person')}><Mark name={s.target==='组织'?'org':'person'} size={15}/>{s.target}</span></td>
-                      <td><Method kind={s.method}/></td><td>{p.frequency}</td>
+                      <td><Method kind={s.method}/></td><td title={refreshText(p)}>{p.frequency}</td>
                       <td><button className="da-switch" role="switch" aria-checked={p.enabled[i]} aria-label={s.name+'启用状态'}
                         title={p.enabled[i]?'点击停用':'点击启用'} onClick={e=>{e.stopPropagation();setPlans(plans.map(v=>v===p?{...v,enabled:v.enabled.map((b,k)=>k===i?!b:b)}:v))}}><i/>{p.enabled[i]?'启用':'停用'}</button></td>
                       <td onClick={e=>e.stopPropagation()}><div className="da-actions">
@@ -283,19 +296,22 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
               {item&&(()=>{
                 const {plan:p,index:i,stage:s}=item,recipe=recipeOf(p),enabled=p.enabled[i]
                 const issue=blockers(p,plans)
-                const prompt=scopeRows(focusPlan(p,i))[0]
-                const latest=complete.find(j=>j.plan.id===p.id&&j.plan.version===p.version&&scopeRows(j.plan).some(r=>r.subject===prompt.subject))
+                const latest=completedFor(p,complete)
+                const prompt=latest&&scopeRows(latest.plan).find(row=>row.values[i]!==undefined)
+                const pending=jobs.find(j=>sameTag(j.plan,p)&&j.plan.version===p.version&&j.phase<3&&!blockers(j.plan,plans))
                 return <Drawer close={()=>select(undefined)}><div className="dm-detail" key={p.id+i}>
                   <div className="dm-head"><h3>{s.name}</h3><span>v{p.version}</span><button className="dm-link" onClick={()=>start(p,i,false)}>编辑</button></div>
-                  <div className="da-subline"><span>{recipe.topic}</span><span>{s.target}标签</span><Method kind={s.method}/><span>{p.frequency}</span></div>
+                  <div className="da-subline"><span>{recipe.topic}</span><span>{s.target}标签</span><Method kind={s.method}/><span>{refreshText(p)}</span></div>
                   <h4>判断口径</h4><p>{displayRule(p,i)}</p>
                   <h4>来源与字段</h4><div className="da-subline"><Mark name="source"/>{s.source}</div><div className="da-fields">{s.fields.map(v=><span key={v}>{v}</span>)}</div>
                   <h4>标签关系</h4>
                   {s.refs.length>0&&<p>直接引用　{s.refs.map(j=>p.names[j]).join('、')}</p>}
                   <TagFlow plan={p} active={i} choose={j=>locate(p.id===p.topic||i===j?p:plans.find(v=>v.id===p.topic)!,j)}/>
                   <div className="dm-head"><h4>用于「{recipe.title}」</h4>
-                    {latest&&<button className="dm-link" onClick={()=>view(latest,prompt)}>查看洞察</button>}</div>
-                  <div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}</b><p>{prompt.evidence[i]}</p></div>
+                    {latest&&prompt&&<button className="dm-link" onClick={()=>view(latest,prompt)}>查看洞察</button>}</div>
+                  {prompt&&latest?<div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}</b><p>{prompt.evidence[i]}</p><span>任务 #{latest.id}</span></div>:
+                    <div className="dm-note">当前版本尚未生成洞察</div>}
+                  {pending&&<button className="dm-link" onClick={()=>{choose(pending.id);navigate('任务中心')}}>继续任务 #{pending.id} · {phaseLabels[pending.phase]}</button>}
                   {issue&&<p className="dm-alert">{issue}</p>}
                 </div><div className="dm-row"><button className="tg-secondary" onClick={()=>setPlans(plans.map(v=>v===p?{...v,enabled:v.enabled.map((b,k)=>k===i?!b:b)}:v))}>{enabled?'停用':'启用'}</button>
                     <button className="tg-secondary" onClick={()=>start(p,i)}>复制新建</button>
@@ -308,20 +324,26 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
             <div className="dm-head"><h2>任务中心</h2><span>{jobs.length-complete.length} 个待处理　·　{complete.length} 个已完成</span>
               <button className="tg-secondary" onClick={()=>navigate('标签管理')}>从标签创建任务</button></div>
             <div className="dm-split"><div className="dm-card dm-index">
-              {jobs.map(job=><button key={job.id} aria-pressed={job.id===jobId} onClick={()=>choose(job.id)}>
+              {jobs.map(job=><button key={job.id} aria-pressed={job.id===jobId} onClick={()=>{choose(job.id);top()}}>
                 <b>{job.plan.names[job.plan.focus]}</b><span>#{job.id}　·　{job.plan.scope}　·　{phaseLabels[job.phase]}</span>
               </button>)}</div>
               <JobDetail key={jobId} job={selectedJob} plans={plans} advance={()=>setJobs(jobs.map(j=>j.id===jobId?{...j,phase:j.phase+1}:j))}
                 open={row=>view(selectedJob,row)}/></div>
           </>}
           {page==='洞察结果'&&<>
-            <div className="dm-head"><h2>洞察结果</h2><span>按任务保留生成时的标签与依据</span>
+            <div className="dm-head"><h2>洞察结果</h2><span>{reports.length} 条</span>
+              <div className="da-report-filter">
+              <select aria-label="洞察任务" value={batch} onChange={e=>chooseBatch(e.target.value)}>
+                <option value="">全部任务</option>{complete.map(j=><option key={j.id} value={j.id}>#{j.id} · {j.plan.names[j.plan.focus]}</option>)}
+              </select>
               <select value={audience} aria-label="洞察对象" onChange={e=>chooseAudience(e.target.value)}>
-                <option value="">全部对象</option><option>组织</option><option>员工</option></select></div>
-            <div className="dm-split"><div className="dm-card dm-index">{reports.map(r=><button key={r.job.id+r.row.subject}
-              aria-pressed={r===current} onClick={()=>show(r)}><b>{r.row.subject} · {recipeOf(r.job.plan).title}</b>
+                <option value="">全部对象</option><option>组织</option><option>员工</option></select></div></div>
+            <div className="dm-split"><div className="dm-card dm-index" key={batch+audience}>
+              {!reports.length&&<div className="dm-empty">该任务没有{audience}结果。<button className="dm-link" onClick={()=>chooseAudience('')}>查看全部对象</button></div>}
+              {reports.map(r=><button key={r.job.id+r.row.subject}
+              aria-pressed={r===current} onClick={()=>{show(r);top()}}><b>{r.row.subject} · {recipeOf(r.job.plan).title}</b>
               <span>任务 #{r.job.id}　·　{r.job.plan.names[r.job.plan.focus]}</span></button>)}</div>
-              {current&&<div className="dm-card"><StoryResult job={current.job} row={current.row}
+              {current&&<div className="dm-card" key={current.job.id+current.row.subject}><StoryResult job={current.job} row={current.row}
                 trace={()=>{choose(current.job.id);navigate('任务中心')}}/></div>}</div>
           </>}
         </div>}
@@ -339,6 +361,11 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
           <b>04　从个人结论回查证据</b><span>查看陈岳的交接依据，区分能独立巡检和能指挥恢复，再展开提示词与任务。</span></button>
       </div>
       <p>点击任一步开始。操作只保留在本次演示中，使用画像预设案例，不调用模型或改写业务数据。</p>
+    </Dialog>}
+    {deleting&&<Dialog title="删除草稿" close={()=>removeDraft(undefined)}>
+      <p>确认删除「{deleting.plan.names[deleting.plan.focus]||'未命名标签'}」的草稿？</p>
+      <div className="dm-row"><button className="tg-secondary" onClick={()=>removeDraft(undefined)}>取消</button>
+        <button className="tg-primary" onClick={()=>{store(drafts.filter(d=>d!==deleting));removeDraft(undefined)}}>确认删除</button></div>
     </Dialog>}
     {confirm&&<Dialog title={confirm} close={()=>ask(undefined)}><p>本次演示的更改将被清除。正式工作区不受影响。</p>
       <div className="dm-row"><button className="tg-secondary" onClick={()=>ask(undefined)}>取消</button>

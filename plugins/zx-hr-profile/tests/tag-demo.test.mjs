@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {scenario,topics} from '../src/demo-catalog.ts'
-import {blockers,chain,focusPlan,fork,initialPlans,scopeRows} from '../src/demo-rules.ts'
+import {blockers,chain,focusPlan,fork,initialPlans,scopeRows,catalogPlans,resolvePlan,refreshText,completedFor} from '../src/demo-rules.ts'
 
 test('Portrait demonstration keeps field requirements and upstream rules attached to each example',()=>{
   const plans=initialPlans()
@@ -22,6 +22,34 @@ test('Portrait demonstration keeps field requirements and upstream rules attache
   const dept=scopeRows(performance).find(r=>r.subject==='信息科技二部')
   assert.deepEqual(dept.values,['5 人','3 人','2 人','66.7%'])
   assert.equal(scopeRows(performance).find(r=>r.subject==='张晨').values[0],'资料不足')
+})
+
+test('Tags in a topic keep independent schedules and copies track the current upstream state',()=>{
+  const plans=catalogPlans()
+  assert.equal(plans.length,15)
+  const [employee,org]=plans
+  assert.equal(refreshText(org),'定时 · 每月 1 日 09:00')
+  const updated={...employee,frequency:'手动',degree:'仅博士',names:['博士学历',employee.names[1]],enabled:[false,true]}
+  const live=[updated,...plans.slice(1)]
+  const copy=fork(org,1,'org-copy')
+  const resolved=resolvePlan(copy,live)
+  assert.equal(resolved.names[0],'博士学历')
+  assert.equal(resolved.degree,'仅博士')
+  assert.equal(resolved.frequency,'定时')
+  assert.match(blockers(resolved,[...live,resolved]),/请先启用「博士学历」/)
+  assert.equal(refreshText(updated),'手动')
+  assert.equal(employee.names[0],'高学历')
+})
+
+test('A tag only links to completed results for its own scope and matching inputs',()=>{
+  const [employee,org]=catalogPlans()
+  const history=[{id:1,phase:3,plan:employee}]
+  assert.equal(completedFor(org,history)?.id,1)
+  const copy=fork(org,1,'new')
+  const pending={id:2,phase:0,plan:copy}
+  assert.equal(completedFor(copy,[pending,...history]),undefined)
+  assert.equal(completedFor({...org,degree:'仅博士'},history),undefined)
+  assert.equal(completedFor(copy,[{...pending,phase:3},...history])?.id,2)
 })
 
 test('A task keeps its version and scope when an operator makes another tag or disables a dependency',()=>{

@@ -1,7 +1,8 @@
 import {useRef,useState} from 'react'
 import {Mark} from './DemoArt'
-import {degreeOptions, isOrg, scenario, topics, type Degree, type Topic} from './demo-catalog'
-import {displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,scopeRows,type Plan} from './demo-rules'
+import {Dialog} from './TagViews'
+import {degreeOptions, isOrg, scenario, topics, type Degree, type Topic, type Story} from './demo-catalog'
+import {displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,sameTag,scopeRows,weekDays,type Plan} from './demo-rules'
 
 export type Draft={plan:Plan; fresh:boolean}
 type Props={draft:Draft; plans:Plan[]; cancel:()=>void; save:(d:Draft)=>void; publish:(p:Plan)=>void}
@@ -12,6 +13,9 @@ const descriptions=['业务场景与取值','引用字段与提示词','样本�
 export function DemoWizard({draft,plans,cancel,save,publish}:Props){
   const [p,set]=useState(draft.plan)
   const [step,go]=useState(0)
+  const [leaving,leave]=useState(false)
+  const [sample,inspect]=useState<Story>()
+  const [replacing,replace]=useState(false)
   const [tested,test]=useState(false)
   const [reviewed,approve]=useState<string[]>([])
   const [error,fail]=useState('')
@@ -22,18 +26,30 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
   const subset=samples.filter(row=>selected.includes(row.subject))
   const change=(patch:Partial<Plan>)=>{
     const next={...p,...patch}
+    // Preserve authored prompts when applying new filters to the same rule.
+    if(p.prompt&&patch.prompt===''&&next.topic===p.topic&&p.focus===next.focus&&
+      (patch.names||patch.inputs||patch.degree||patch.purpose)){
+      next.prompt=p.prompt===promptFor(p)?promptFor(next):p.prompt
+    }
     if(p.scope!==next.scope||p.topic!==next.topic||p.focus!==next.focus)select(scopeRows(next).map(r=>r.subject))
     set(next);test(false);approve([]);fail('')
   }
+  function generate(){
+    if(p.prompt.trim()&&p.prompt!==promptFor(p)){replace(true);return}
+    change({prompt:promptFor(p)})
+  }
   const rename=(name:string)=>change({names:p.names.map((s,i)=>p.focus===i?name:s),prompt:''})
   function pick(topic:Topic,i:number){
-    const base=newPlan(topic,i)
-    change(fork(base,i,p.id))
+    const base=plans.find(v=>v.id===topic&&v.focus===i)??newPlan(topic,i)
+    const next=fork(base,i,p.id)
+    const original=plans.find(v=>v.id===p.topic&&v.focus===p.focus)
+    if(name!==original?.names[p.focus]+'（新建）')next.names[i]=name
+    change(next)
   }
   const verified=tested&&subset.length>0&&reviewed.length===subset.length
   function validate(){
     if(!name.trim())return '请填写标签名称。'
-    if(plans.some(other=>other.id!==p.id&&other.names.includes(name.trim()))||
+    if(plans.some(other=>!sameTag(p,other)&&other.names[other.focus]===name.trim())||
       p.names.some((v,i)=>i!==p.focus&&v===name.trim()))return '该名称已使用，请换一个标签名称。'
     return ''
   }
@@ -46,11 +62,12 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
     }
     if(step===2&&!verified){fail('请先运行验证并复核所有选中对象。');return}
     fail('')
+    if(step===3&&p.frequency==='定时'&&!p.time){fail('请选择执行时间。');return}
     if(step===3)publish(normalized())
     else {go(step+1);wizard.current?.closest('main')?.scrollTo({top:0})}
   }
   return <div className="dm-wizard" ref={wizard}>
-    <div className="dm-head da-breadcrumb"><button className="tg-secondary" aria-label="← 标签管理" onClick={cancel}><Mark name="back"/>标签管理</button><Mark name="right"/>
+    <div className="dm-head da-breadcrumb"><button className="tg-secondary" aria-label="← 标签管理" onClick={()=>p===draft.plan?cancel():leave(true)}><Mark name="back"/>标签管理</button><Mark name="right"/>
       <h2>{draft.fresh?'新建标签':'编辑标签'}</h2><span>v{p.version} · 草稿</span></div>
     <div className="dm-steps">{steps.map((s,i)=><button key={s} disabled={i>step} aria-current={i===step?'step':undefined}
       data-done={i<step} onClick={()=>{go(i);fail('')}}><b>{i<step?<Mark name="check" size={21}/>:i+1}</b><span>{s}<small>{descriptions[i]}</small></span></button>)}</div>
@@ -59,9 +76,9 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         <h3>基本信息</h3>
         <div className="dm-cols">
           <label>业务主题<select value={p.topic} disabled={!draft.fresh} onChange={e=>pick(e.target.value as Topic,0)}>
-            {topics.map(t=><option value={t} key={t}>{scenario(t).title}</option>)}</select></label>
+            {topics.map(t=><option value={t} key={t}>{scenario(t).topic}</option>)}</select></label>
           <label>规则模板<select value={p.focus} disabled={!draft.fresh} onChange={e=>pick(p.topic,Number(e.target.value))}>
-            {recipe.stages.map((s,i)=><option key={i} value={i}>{s.name}</option>)}</select></label>
+            {recipe.stages.map((s,i)=><option key={i} value={i}>{plans.find(v=>v.id===p.topic&&v.focus===i)?.names[i]??s.name} · {s.target}</option>)}</select></label>
           <label>标签名称<input value={name} maxLength={36} onChange={e=>rename(e.target.value)}/></label>
           <label>运行范围<select value={p.scope} onChange={e=>change({scope:e.target.value})}>
             <option>全部对象</option>{recipe.stories.filter(r=>stage.target==='员工'||isOrg(r.subject)).map(r=><option key={r.subject}>{r.subject}</option>)}</select></label>
@@ -70,7 +87,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
           <p>关联洞察　{recipe.title}　／　{recipe.period}</p></div>
         <h3>生成顺序</h3>
         <div className="dm-path">{p.names.map((n,i)=><span data-hot={i===p.focus} data-parallel={i>0&&!recipe.stages[i].refs.length} key={i}>{n||'新标签'}</span>)}<span>洞察结论</span></div>
-        {draft.fresh&&<p>新标签沿用本场景的其他规则，独立保存配置，原有标签保持不变。</p>}
+
       </>}
       {step===1&&<div className="dm-config">
         <div className="dm-card"><h3>引用字段</h3><p className="da-origin"><Mark name="source"/>{stage.source}</p>
@@ -81,14 +98,14 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         </div>
         <div className="dm-card"><div className="dm-head"><h3>{name}</h3><span className="da-object">{stage.method}</span></div>
           <div className="da-fields"><span>已选字段</span>{p.inputs.map(f=><span key={f}>{f}</span>)}</div>
-          {p.topic==='education'&&<label>学历范围<select value={p.degree} onChange={e=>change({degree:e.target.value as Degree,prompt:''})}>
+          {p.topic==='education'&&p.focus===0&&<label>学历范围<select value={p.degree} onChange={e=>change({degree:e.target.value as Degree,prompt:''})}>
             {degreeOptions.map(s=><option key={s}>{s}</option>)}</select></label>}
           <div className="dm-note">{displayRule(p,p.focus)}</div>
-          <div className="dm-head da-divider-top"><h3>AI 洞察提示词</h3><button className="tg-secondary da-assist" disabled={!p.inputs.length} onClick={()=>change({prompt:promptFor(p)})}><Mark name="spark"/>按规则起草</button></div>
+          <div className="dm-head da-divider-top"><h3>AI 洞察提示词</h3><button className="tg-secondary da-assist" disabled={stage.fields.some(field=>!p.inputs.includes(field))} onClick={generate}><Mark name="spark"/>按规则起草</button></div>
           <label>输出内容<select value={p.purpose} onChange={e=>change({purpose:e.target.value as Plan['purpose'],prompt:''})}>
             <option>情况与建议</option><option>只看事实</option></select></label>
           <textarea aria-label="洞察提示词" value={p.prompt} placeholder="点击「按规则起草」生成提示词，或自行填写。" rows={5} maxLength={1200} onChange={e=>change({prompt:e.target.value})}/>
-          <p>演示版保存提示词，按所选口径展示预设结论，不调用模型。</p>
+
         </div>
       </div>}
       {step===2&&<>
@@ -101,7 +118,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         {!tested?<div className="da-pending"><Mark name="grid" size={32}/>{subset.length?'运行验证后，在这里核对标签取值和判定依据。':'请至少选择一个验证对象。'}</div>:<div className="dm-table">
           <table><thead><tr><th>验证对象</th><th>标签取值</th><th>判定依据</th><th>人工复核</th></tr></thead><tbody>
           {subset.map(row=><tr className="dm-review" key={row.subject}>
-            <td><b>{row.subject}</b></td><td><strong>{row.values[p.focus]}</strong></td><td>{row.evidence[p.focus]}</td>
+            <td><button className="dm-link" aria-label={'查看'+row.subject+'验证依据'} onClick={()=>inspect(row)}>{row.subject}<Mark name="right" size={13}/></button></td><td><strong>{row.values[p.focus]}</strong></td><td>{row.evidence[p.focus]}</td>
             <td><button className="tg-secondary" aria-pressed={reviewed.includes(row.subject)} onClick={()=>{
               approve(reviewed.includes(row.subject)?reviewed.filter(v=>v!==row.subject):[...reviewed,row.subject]);fail('')
             }}>{reviewed.includes(row.subject)?'已通过':'复核通过'}</button></td>
@@ -110,14 +127,21 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       {step===3&&<>
         <h3>确认任务配置</h3>
         <div className="dm-note"><b>{name}　v{p.version}</b><p>{recipe.period}　·　{p.scope}　·　已复核 {reviewed.length} 项</p>
-          <p>任务将按顺序读取字段、生成标签、组织洞察。发布后在任务中心启动。</p></div>
+          </div>
         <div className="dm-refresh" role="group" aria-label="刷新方式">
           <span>刷新方式</span>
           {refreshModes.map(mode=><label key={mode}>
-            <input type="radio" name="refresh-mode" checked={p.frequency===mode} onChange={()=>set({...p,frequency:mode})}/>
+            <input type="radio" name="refresh-mode" checked={p.frequency===mode} onChange={()=>{fail('');set({...p,frequency:mode})}}/>
             {mode}
           </label>)}
         </div>
+        {p.frequency==='定时'&&<div className="dm-schedule">
+          <label>执行周期<select value={p.cycle} onChange={e=>set({...p,cycle:e.target.value as Plan['cycle'],day:1})}>
+            <option>每日</option><option>每周</option><option>每月</option></select></label>
+          {p.cycle!=='每日'&&<label>执行日<select aria-label="执行日" value={p.day} onChange={e=>set({...p,day:Number(e.target.value)})}>
+            {(p.cycle==='每周'?weekDays:Array.from({length:31},(_,i)=>(i+1)+' 日')).map((s,i)=><option key={s} value={i+1}>{s}</option>)}</select></label>}
+          <label>执行时间<input type="time" required value={p.time} onChange={e=>{set({...p,time:e.target.value});fail('')}}/></label>
+        </div>}
         <h3>生成顺序</h3><div className="dm-path">{p.names.map((n,i)=><span key={i} data-hot={p.focus===i} data-parallel={i>0&&!recipe.stages[i].refs.length}>{n}</span>)}<span>{recipe.title}</span></div>
       </>}
     </div>
@@ -125,5 +149,24 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       {error&&<div className="dm-alert" role="alert">{error}</div>}
       {step>0&&<button className="tg-secondary" onClick={()=>{go(step-1);fail('')}}>上一步</button>}
       <button className="tg-primary" onClick={next}>{['保存并继续','选择验证对象','继续配置发布','发布并创建任务'][step]}</button></div>
+    {sample&&<Dialog title={sample.subject+' · 验证依据'} close={()=>inspect(undefined)}>
+      <div className="dm-verification">
+        <div className="dm-conclusion"><b>{name}　{sample.values[p.focus]}</b><p>{sample.evidence[p.focus]}</p></div>
+        <h4>判断口径</h4><p>{displayRule(p,p.focus)}</p>
+        <h4>数据来源</h4><p>{stage.source}　·　{stage.fields.join('、')}</p>
+        {stage.refs.length>0&&<><h4>引用标签</h4>{stage.refs.map(i=><p key={i}>{p.names[i]}　{sample.values[i]}　{sample.evidence[i]}</p>)}</>}
+        <h4>洞察预览</h4><p>{sample.finding}</p>
+        {p.purpose==='情况与建议'&&<p>{sample.advice}</p>}
+      </div>
+    </Dialog>}
+    {replacing&&<Dialog title="替换已编辑的提示词？" close={()=>replace(false)}>
+      <div className="dm-row"><button className="tg-secondary" onClick={()=>replace(false)}>保留原文</button>
+        <button className="tg-primary" onClick={()=>{replace(false);change({prompt:promptFor(p)})}}>确认替换</button></div>
+    </Dialog>}
+    {leaving&&<Dialog title="保留本次修改？" close={()=>leave(false)}>
+      <div className="dm-row"><button className="tg-secondary" onClick={()=>leave(false)}>继续填写</button>
+        <button className="tg-secondary" onClick={cancel}>放弃修改</button>
+        <button className="tg-primary" onClick={()=>save({plan:p,fresh:draft.fresh})}>保存并返回</button></div>
+    </Dialog>}
   </div>
 }
