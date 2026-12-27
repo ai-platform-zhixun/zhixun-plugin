@@ -68,6 +68,45 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
     await panel.locator('.ly-reading').waitFor()
     return panel
   }
+  async function checkInsightLauncher(label) {
+    const button = name => desk.getByRole('button', { name, exact: true })
+    const opener = button('展开智询')
+    const panel = desk.locator('.ix-chat')
+    const collapsed = async () => {
+      assert.equal(await desk.locator('.hr-rail:visible').count(), 0)
+      assert.equal(await opener.count(), 1, label + '和维度共用唯一智询入口')
+      assert.equal(await desk.getByText('展开对话', { exact: true }).count(), 0)
+      assert.equal(await opener.innerText(), '智询')
+      assert.ok(await opener.evaluate(async el => {
+        const logo = el.querySelector('img')
+        await logo?.decode()
+        return el === el.closest('.hw-top')?.firstElementChild && logo?.naturalWidth > 0 &&
+          logo.src === el.closest('main').querySelector('.ix-head h2 img')?.src &&
+          el.getBoundingClientRect().right <= el.closest('.hw-top').querySelector('.hw-org').getBoundingClientRect().left
+      }), label + '入口应在对象选择器左侧并使用智询标识')
+    }
+    await collapsed()
+    await capture(label+'左侧智询')
+    await opener.click()
+    await panel.getByLabel('输入画像问题').waitFor()
+    await settle()
+    assert.equal(await desk.locator('.hr-rail:visible').count(), 1)
+    assert.equal(await opener.count(), 0)
+    assert.ok(await panel.getByLabel('输入画像问题').evaluate(el => el === document.activeElement || el.contains(document.activeElement)))
+    await capture(label+'对话展开')
+    await button('汇报模式').click()
+    assert.equal(await panel.count(), 0)
+    assert.equal(await opener.count(), 0)
+    await button('退出汇报').click()
+    await panel.waitFor()
+    await button('收起洞察对话').click()
+    await collapsed()
+    await button('汇报模式').click()
+    assert.equal(await opener.count(), 0)
+    await button('退出汇报').click()
+    await collapsed()
+    console.log('PASS', label, 'shared left launcher, focus, collapse and report restore')
+  }
   const checkBoard = async screen => {
     const toggle = desk.getByRole('button',{name:'传统看板',exact:true})
     await toggle.click()
@@ -78,6 +117,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   }
   await page.getByRole('button',{name:'组织画像',exact:true}).click()
   await desk.locator('.ix-leader .rd-lead').waitFor()
+  await checkInsightLauncher('组织洞察')
   await checkQuestionToggle(desk,true,capture)
   const structure28=await tab28('组织结构')
   await structure28.getByText(/35 人/).first().waitFor()
@@ -125,6 +165,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   await desk.locator('.rg-person').filter({ hasText: '高帆' }).first().click()
   await desk.locator('.ix-leader .rd-lead').waitFor()
   if (app) await resize(1450, 960)
+  await checkInsightLauncher('员工洞察')
   const gaofan=await tab28('能力素质')
   const radar28=gaofan.locator('.review360')
   await radar28.locator('q').waitFor()

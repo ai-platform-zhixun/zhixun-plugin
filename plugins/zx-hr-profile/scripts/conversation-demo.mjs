@@ -6,7 +6,7 @@ export async function checkDemo({ page, desk }) {
     if (request.url().endsWith('api/zx-hr-profile/v1') && request.postDataJSON()?.op === 'generate') generation++
   })
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
-  await desk.getByRole('button',{name:'展开洞察对话',exact:true}).click({timeout:40000})
+  await desk.getByRole('button',{name:'展开智询',exact:true}).click({timeout:40000})
   await desk.locator('.ix:not([data-generating])').waitFor({timeout:40000})
   const group=await desk.locator('.ix-leader[data-example="group"]').count()>0
   await desk.locator('.ix-chat .ix-prompts').getByRole('button', { name: '工时为什么变化？' }).click({ timeout: 40000 })

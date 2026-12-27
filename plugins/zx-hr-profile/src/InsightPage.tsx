@@ -38,6 +38,7 @@ type Props = {
   x: Data
   name: string
   insight: InsightState
+  chat: ReturnType<typeof useInsightChat>
   goto: (i: number, showEvidence?: boolean) => void
   enter: (path: number[]) => void
 }
@@ -354,7 +355,28 @@ function profileReply(r: ReturnType<typeof exampleReading>, clean: string) {
   if (best?.score >= 4) return plain(best.answer)
 }
 
-export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Props) {
+// The shared toolbar opens this conversation only while the insight page is mounted.
+export function useInsightChat(active: boolean) {
+  const top = useRef<HTMLDivElement>(null)
+  const [presenting, setPresenting] = useState(false)
+  const [chatOpen, toggle] = useState(false)
+  const panel = chatOpen && !presenting
+  useEffect(() => {
+    if (!active) {
+      toggle(false)
+      setPresenting(false)
+    }
+  }, [active])
+
+  function focusChat() {
+    setPresenting(false)
+    toggle(true)
+    requestAnimationFrame(() => top.current?.querySelector<HTMLElement>('.ix-chat [aria-label="输入画像问题"]')?.focus({preventScroll:true}))
+  }
+  return { top, panel, presenting, setPresenting, toggle, focusChat }
+}
+
+export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee }: Props) {
   const person = !!x.person
   const full = canComplete(x)
   const topics = insightTopics(person)
@@ -368,9 +390,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     discuss: false,
   }))
   const [item, open] = useState<Indicator>()
-  const [presenting, setPresenting] = useState(false)
-  const [chatOpen, toggle] = useState(false)
-  const panel = chatOpen && !presenting
+  const { top, panel, presenting, setPresenting, toggle, focusChat } = chat
   const example = selectedExample(x)
   const [expandedReading, depth] = useState(!!example)
   const [folded, fold] = useState(false)
@@ -406,13 +426,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     return { id: job.id, started: job.started, modelTurn: true,
       reasoning: '按当前画像的“' + job.target.topic + '”预设和统计数据整理。' }
   }
-  const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  function focusChat() {
-    setPresenting(false)
-    toggle(true)
-    requestAnimationFrame(() => top.current?.querySelector<HTMLElement>('.ix-chat [aria-label="输入画像问题"]')?.focus({preventScroll:true}))
-  }
   const topic = current?.view.topic ?? initialTopic
   const r = useMemo(() => reportFor(topic), [x, topic, full,reading])
   const question = current?.view.question
@@ -652,9 +666,6 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
           <span>
             {panorama?person?'员工画像':'组织画像':name}
           </span>
-          {!panel && !presenting && <button type="button" className="lb-present" aria-label="展开洞察对话" onClick={focusChat}>
-            <I k="newChat" s={15}/>展开对话
-          </button>}
           <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
             <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
           </button>

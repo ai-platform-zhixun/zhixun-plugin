@@ -103,11 +103,11 @@ export async function checkExecutive({page,desk,capture,app}) {
   const field=chat.getByLabel('输入画像问题')
   async function collapsed(){
     assert.equal(await chat.count(),0,'新画像默认收起对话')
-    await desk.getByRole('button',{name:'展开洞察对话',exact:true}).waitFor()
+    await desk.getByRole('button',{name:'展开智询',exact:true}).waitFor()
   }
   await collapsed()
   await capture('集团默认收起')
-  await click('展开洞察对话')
+  await click('展开智询')
   await field.waitFor()
   assert.ok(await field.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
   assert.ok(await desk.locator('.ix-head h2 img').evaluate(logo=>logo.complete&&logo.naturalWidth>0&&
@@ -117,7 +117,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   if(app){
     await resize(920,760)
     await chat.waitFor({state:'hidden'})
-    await click('展开洞察对话')
+    await click('展开智询')
     await field.waitFor()
     await fits()
     await checkReadingOrder(false)
@@ -328,7 +328,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await click('展开成就信息')
   await hero.locator('.rd-annual').scrollIntoViewIfNeeded()
   await capture('员工成就')
-  await click('展开洞察对话')
+  await click('展开智询')
   await field.fill('高帆的近三年绩效如何变化？')
   assert.ok(await chat.locator('.ix-prompts button').count(),'草稿保持推荐问题可见')
   await field.press('Enter')
