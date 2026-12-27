@@ -131,7 +131,7 @@ function TopicRow({topic,source,full}:{topic:Topic;source:string;full:boolean}){
   </section>
 }
 
-export type LinkedSection={name:string;body:ReactNode;count:number}
+export type LinkedSection={name:string;body:ReactNode;count:number;supplement?:ReactNode}
 
 const shortNames:Record<string,string>={
   分管范围与部门组织网络:'分管范围',管理人数与规模变化:'管理规模',年龄与人员构成:'年龄构成',
@@ -249,6 +249,7 @@ export function TopicBoard({page,native,full}:{page?:TopicPage;native:LinkedSect
     return <div className="tp-original" key={name} tabIndex={-1} data-jump={target} data-panel-count={panel.count}>
       {panel.body}
       {findings.map(findings.length>1?direct:reading)}
+      {panel.supplement}
     </div>
   })
   const extra=remaining.map(direct)
