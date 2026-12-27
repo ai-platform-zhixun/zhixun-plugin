@@ -504,11 +504,14 @@ export function Layered({
   const base = emp ? { employee: scope.employee } : scope
   const req = { ...base, detail }
   const id = readingKey(x.version, x.revision, scope, tab, full, hr)
+  // Reading depth must never remove a chart. Keep the original overview request policy.
+  const dashboard = tab > 0 && !overview
+  const loadCharts = dashboard || full
   const key = readingKey(scope, detail, x.revision)
   const [loaded, save] = useState<{ key: string; facts?: Packet; failed?: boolean }>()
   const [retry, again] = useState(0)
   useEffect(() => {
-    if (!full) return
+    if (!loadCharts) return
     let live = true
     pool
       .get(req)
@@ -522,12 +525,12 @@ export function Layered({
     return () => {
       live = false
     }
-  }, [key, full, retry])
-  const cached = full ? pool.peek(req) : undefined
+  }, [key, loadCharts, retry])
+  const cached = loadCharts ? pool.peek(req) : undefined
   const payload =
-    full && cached?.detail === detail && cached?.revision === x.revision
+    loadCharts && cached?.detail === detail && cached?.revision === x.revision
       ? { key, facts: cached.facts, failed: false }
-      : full && loaded?.key === key
+      : loadCharts && loaded?.key === key
         ? loaded
         : undefined
   // The full packet includes older months. Overlay the same closed months as the home page.
@@ -535,10 +538,10 @@ export function Layered({
   const months = subject && details?.months && x.facts?.months
     ? new Map([...details.months, ...x.facts.months].map(row => [String(row.月份), row]))
     : undefined
-  const page = (emp ? employeePage : organizationPage)(x, tab, full && !!details, hr,
+  const page = (emp ? employeePage : organizationPage)(x, tab, loadCharts && !!details, hr,
     months ? { ...details, months: [...months.keys()].sort().map(key => months.get(key)!) } : details ?? {})
   const title = tab ? tabs[kind][tab] : emp ? '员工概览' : '组织概览'
-  const ready = full && !!payload?.facts
+  const ready = loadCharts && !!payload?.facts
   const [detailArea, showArea] = useState('')
   const placed = new Set<string>()
   const originals = new Set(zones.flatMap((z) => z.ids))
@@ -629,7 +632,7 @@ export function Layered({
     const groupReading = focused ? <></> : insight(g.name, cards.map(({ c }) => c), true, g.note)
     const main = inline ? (
           drawZone(inline, {
-            title: g.name,
+            title: g.name.replace('本月截至 ',Number(x.date.slice(5,7))+' 月截至 '),
             cards: tiles.length ? tiles : null,
             targets: selected,
             showDetail: () => showArea(g.name),
@@ -651,10 +654,13 @@ export function Layered({
           </section>
         )
     const rest = group.filter((z) => z !== inline)
-    if (focused) {
-      native.push({ name: g.name, body: <div key={g.name} className="ly-section" data-section={g.name}>{main}</div> })
-      for (const z of rest) native.push({ name: z.name, body:
-        <div key={z.name} className="ly-section" data-section={z.name}>{drawZone(z, undefined, <></>)}</div> })
+    if (dashboard) {
+      const addSection=(name:string,count:number,body:ReactNode)=>{
+        native.push({name,count,body:<div className="ly-section" data-section={name}>{body}</div>})
+      }
+      addSection(inline?.name??g.name,tiles.length+(inline?.ids.length??0),main)
+      for(const z of rest) addSection(z.name,z.ids.length,
+        drawZone(z,undefined,focused?<></>:insight(z.name,[],false)))
       return null
     }
     return (
@@ -681,7 +687,7 @@ export function Layered({
     >
       <div className="ly-top">
         <h2>智询分析画布</h2>
-        <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
+        <span title={title + ' · 固定快照 ' + x.date}>{dashboard?'可切换图表、查看明细或选择联动':'可修改图表、选择联动或继续追问'}</span>
         <button
           className="vp-ask"
           onClick={(e) =>
@@ -690,7 +696,8 @@ export function Layered({
         >
           <I k="spark" s={16} /> {tab ? '查看智询洞察' : '查看解读'}
         </button>
-        <div className="ly-switch">
+        <div className="ly-switch" title={dashboard?'切换解读深度，两档均保留全部图表':undefined}>
+          {dashboard&&<span className="tp-depth-label">解读</span>}
           {['精简', '全面'].map((s, i) => (
             <button
               key={s}
@@ -726,7 +733,7 @@ export function Layered({
       </div>
       {!orgHome && <Stats items={focused?.metrics.length ? focused.metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && reading}
-      {full &&
+      {loadCharts &&
         !payload?.facts &&
         (payload?.failed ? (
           <p role="alert">
@@ -745,7 +752,7 @@ export function Layered({
         ) : (
           <p role="status">正在读取全面明细</p>
         ))}
-      {focused ? <TopicBoard key={id} page={focused} native={native} full={full}/> : overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
+      {dashboard ? <TopicBoard key={id} page={focused} native={native} full={full}/> : overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
     </div>
   )
 }

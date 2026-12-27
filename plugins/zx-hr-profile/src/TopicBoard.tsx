@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { analysisGroups } from './analysis-groups'
+import { useRef, useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { useDimensionGeneration } from './DimensionInsight'
 import { InsightNumbers } from './InsightText'
@@ -88,17 +89,14 @@ function PlotBody({plot:p}:{plot:Plot}){
   </span>)}</span>
 }
 
-function TopicRow({topic,source,full,extra,position}:{topic:Topic;source:string;full:boolean;extra:ReactNode[];position:number}){
+function TopicRow({topic,source,full,position}:{topic:Topic;source:string;full:boolean;position:number}){
   const [table,show]=useState(false)
-  const [open,expand]=useState(false)
   const gen=useDimensionGeneration()
   const evidence=topic.evidence.length?topic.evidence:topic.plots.flatMap(values)
   return <div className="ly-section tp-section" data-section={topic.name} data-topic="">
     <section className="wk-region tp-region" data-area={topic.name}>
       <div className="wk-region-head tp-head">
         <h3><span>{String(position+1).padStart(2,'0')}</span>{topic.name}</h3>
-        {extra.length>0&&<button type="button" aria-expanded={open} onClick={()=>expand(!open)}>
-          <I k="chart" s={14}/>{open?'收起相关图表':'相关图表'}</button>}
         <button type="button" aria-pressed={table} onClick={()=>show(!table)}>
           <I k="table" s={14}/>{table?'返回图表':'明细'}</button>
       </div>
@@ -129,32 +127,53 @@ function TopicRow({topic,source,full,extra,position}:{topic:Topic;source:string;
         </section>
       </div>
     </section>
-    {open&&<div className="tp-original">{extra}</div>}
   </div>
 }
 
-export type LinkedSection={name:string;body:ReactNode}
-// Keep the original editable panels in their business context, including historical or daily periods.
-function target(name:string,topics:Topic[]):number {
-  const rules:[RegExp,RegExp][]=[
-    [/退休|轮岗|交接/,/退休/],[/异动|人员变化|结构|部门间的差异|状态/,/人员增减|在册增减/],
-    [/教育|人员背景|地域|年龄/,/背景|队伍构成/],[/岗位与资历|组织网络|管理人数|分管范围/,/分工|岗位与人员|协作/],
-    [/培训|学习|测评|资格|部门能力/,/带教|任务边界|持续表现|反馈/],[/考核|年度表现|近期表现|奖惩/,/绩效|持续表现|个人贡献/],
-    [/项目|研究|成果|重点经历|收尾/,/成果应用|调研|关键任务|个人贡献/],
-    [/休假|差旅|现场|出勤/,/休假|替班/],[/新增工时|人员分布|投入分布/,/负荷|时间分配/],
-    [/任职时间|身份|工作节点|近期发展/,/主责/],[/经历|任职|转岗|转折/,/岗位与职责/],
-  ]
-  for(const [test,match] of rules){
-    if(!test.test(name))continue
-    const pos=topics.findIndex(t=>match.test(t.name))
-    if(pos>=0)return pos
-  }
-  return 0
+export type LinkedSection={name:string;body:ReactNode;count:number}
+
+function jump(node:HTMLElement|null|undefined) {
+  node?.focus({preventScroll:true})
+  node?.scrollIntoView({block:'start',behavior:'instant'})
 }
-export function TopicBoard({page,native,full}:{page:TopicPage;native:LinkedSection[];full:boolean}){
-  const groups=page.topics.map(()=>[] as ReactNode[])
-  for(const entry of native)groups[target(entry.name,page.topics)].push(entry.body)
-  return <div className="tp-board">
-    {page.topics.map((t,i)=><TopicRow key={t.name} topic={t} extra={groups[i]} position={i} source={page.source} full={full}/>)}
+
+export function TopicBoard({page,native,full}:{page?:TopicPage;native:LinkedSection[];full:boolean}){
+  const root=useRef<HTMLDivElement>(null)
+  const directory=useRef<HTMLDetailsElement>(null)
+  const groups=analysisGroups(page?.topics??[],native)
+  const total=groups.reduce((sum,g)=>sum+g.count,0)
+  const locate=(target:string)=>{
+    if(directory.current)directory.current.open=false
+    jump(root.current?.querySelector<HTMLElement>('[data-anchor="'+target+'"]'))
+  }
+  let position=0
+  return <div className="tp-board" ref={root}>
+    <nav className="tp-nav" aria-label="按分析方法定位" tabIndex={-1} data-panels={total} data-anchor="top">
+      <details ref={directory} onKeyDown={e=>{
+        if(e.key==='Escape'&&directory.current){
+          directory.current.open=false
+          directory.current.querySelector('summary')?.focus()
+        }
+      }} onBlur={e=>{
+        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
+      }}>
+        <summary>图表目录 <b>{total}</b><I k="arrow" s={13}/></summary>
+        <div className="tp-contents">
+          {groups.map(g=>g.panels.map((p,i)=><button type="button" key={g.key+i} onClick={()=>locate(g.key+i)}>
+            <span>{g.label}</span>{p.name}<small>{p.count} 项</small></button>))}
+        </div>
+      </details>
+      {groups.map(g=><button type="button" data-target={g.key} key={g.key} onClick={()=>locate(g.key)}>
+        {g.label}{g.count>0&&<small>{g.count}</small>}</button>)}
+    </nav>
+    {groups.map(g=><section className="tp-band" data-anchor={g.key} key={g.key} tabIndex={-1}>
+      <header className="tp-band-title">
+        <h3>{g.label}</h3><span>{g.description}</span>
+        <button type="button" className="tp-back" onClick={()=>locate('top')}>回到目录 ↑</button>
+      </header>
+      {g.findings.map(t=><TopicRow key={t.name} topic={t} position={position++} source={page!.source} full={full}/>)}
+      {g.panels.map((entry,i)=><div className="tp-original" key={entry.name} data-anchor={g.key+i}
+        data-panel-count={entry.count} tabIndex={-1}>{entry.body}</div>)}
+    </section>)}
   </div>
 }

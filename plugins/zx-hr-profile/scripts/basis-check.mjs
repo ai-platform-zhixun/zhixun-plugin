@@ -105,14 +105,19 @@ export async function checkBasis({desk,page,capture,app}){
           await depth.getByRole('button',{name:label,exact:true}).click()
           await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
           assert.equal(await screen.locator('.tp-insight details[open]').count(),label==='全面'?await topics.count():0)
-          const buttons=topics.locator('.tp-head button[aria-expanded]')
-          assert.ok(await buttons.count())
-          for(const button of await buttons.all())await button.click()
-          const charts=screen.locator('.tp-original .wk-region')
-          await charts.first().waitFor()
+          const original=screen.locator('.tp-original')
+          const charts=original.locator('.wk-grid > *')
+          const totals={group:[20,31,20,28],dept:[20,31,20,28],'staff-gao':[15,17,21,19,19]}
+          const expected=totals[id][i]
+          assert.equal(await charts.count(),expected,id+d.name+label+' 原图表应和旧版全面一致')
+          assert.ok(await charts.evaluateAll(items=>items.every(e=>e.getBoundingClientRect().height>0)))
+          assert.equal(await screen.getByText('相关图表',{exact:true}).count(),0)
+          assert.equal(await screen.locator('.tp-nav').getAttribute('data-panels'),String(expected))
+          const jump=screen.locator('.tp-nav button[data-target]').last()
+          await jump.click()
+          assert.equal(await charts.count(),expected)
           assert.ok(await screen.evaluate(e=>e.scrollWidth<=e.clientWidth+2),id+d.name+label)
-          for(const button of await buttons.all())await button.click()
-          assert.equal(await charts.count(),0)
+          await screen.locator('.tp-band').last().locator('.tp-back').click()
         }
         await depth.getByRole('button',{name:'精简',exact:true}).click()
       }

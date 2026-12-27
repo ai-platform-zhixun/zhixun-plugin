@@ -97,7 +97,51 @@
   & .tp-table caption { text-align: left; font-weight: 650; padding: 6px 4px }
   & .tp-table :is(th,td) { padding: 4px; border-top: 1px solid var(--grid); text-align: right }
   & .tp-table th { text-align: left; font-weight: 500 }
-  & .tp-original { border-left: 2px solid var(--grid); padding-left: 10px; min-width: 0 }
+  & .ly-top .tp-depth-label { color: var(--tp-dim); font-size: 12px; padding-inline: 5px }
+  & .tp-board [data-anchor] { min-width: 0; scroll-margin-top: 72px }
+  & .tp-board [data-anchor]:focus-visible { outline: 2px solid var(--tp-blue); outline-offset: 2px }
+  & .tp-nav {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px;
+    background: var(--surface); border: 1px solid var(--grid); border-radius: 8px;
+    padding: 5px 9px; margin: 0 0 9px; color: var(--tp-blue); font-size: 13px;
+    & button, & summary {
+      display: inline-flex; align-items: center; cursor: pointer; justify-content: start;
+      border: none; border-radius: 5px; gap: 6px; padding: 4px 9px; font-weight: 550;
+      font-size: 13px; color: var(--tp-blue); background: var(--tp-wash); line-height: 19px;
+    }
+    & button:hover, & summary:hover { background: var(--tint); text-decoration: underline }
+    & small { font-size: 12px; color: var(--tp-dim); font-weight: 500 }
+    & details { margin: 0; position: relative; background: none; border: 0; padding: 0; font-size: 13px }
+    & summary { color: var(--ink); font-weight: 650; background: none; padding-inline: 4px; list-style: none }
+    & summary b { color: var(--tp-blue) }
+    & .tp-contents {
+      position: absolute; inset: calc(100% + 6px) auto auto 0; z-index: 23;
+      background: var(--surface); border: 1px solid var(--grid); border-radius: 8px;
+      padding: 6px; display: grid; gap: 2px; width: min(360px, 86cqi);
+      box-shadow: 0 6px 18px #1c39781c; max-height: min(44vh,360px); overflow-y: auto;
+    }
+    & .tp-contents button { display: grid; grid-template-columns: 2.4em 1fr auto; text-align: left; color: var(--ink); padding: 6px 7px; background: none; font-weight: 450 }
+    & .tp-contents button:hover { background: var(--tp-wash) }
+    & .tp-contents button span { color: var(--tp-blue); font-size: 12px }
+  }
+  & .tp-band { background: none; border: 0; padding: 0 }
+  & .tp-band+.tp-band { margin-top: 15px }
+  & .tp-band-title {
+    display: flex; justify-content: flex-start; align-items: center; gap: 9px; margin: 0 0 7px; min-height: 25px;
+    & h3 { font-size: 15px; line-height: 1.15; color: var(--tp-blue); margin: 0; border-left: 3px solid currentColor; padding-left: 7px }
+    & span { font-size: 12px; color: var(--tp-dim) }
+    & button { margin-left: auto; padding: 2px; font-size: 12px; color: var(--tp-blue); background: none; border: 0; cursor: pointer }
+  }
+  & .tp-original { min-width: 0 }
+  & .tp-original .ly-section .wk-grid:not(.single)>:last-child:nth-child(odd) { grid-column: 1 / -1 }
+  & .tp-original .ly-section .wk-region-head { margin-top: 2px; min-height: 24px }
+  & .tp-original .ly-section .wk-region-head h3 { font-size: 14px; font-weight: 650 }
+  & .tp-original .ly-section .wk-region { gap: 6px }
+  & .tp-original .ly-section .wk-grid { gap: 8px }
+  & .tp-original .ly-section .wk-region .wk-tile { padding: 8px 10px }
+  & .tp-original .ly-section .wk-region .wk-tile>header { margin-bottom: 5px }
+  & .tp-original .ly-section .wk-tile :is(table,.vp-list) { font-size: 12px }
+  & .tp-original .ly-section .wk-tile table :is(th,td) { padding-block: 4px }
 }
 /* On a narrow canvas the profile moves above the charts. Keep all fields accessible. */
 .zx-hr .hr-container[data-wk] .px-person:has(.tp-board) .px-id {

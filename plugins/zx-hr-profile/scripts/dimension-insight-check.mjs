@@ -22,7 +22,8 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   }
   const checkGroups = async layer => {
     const notes = layer.locator('.ly-section .ly-group-insight')
-    const expected = await layer.locator('.ly-section .wk-region').count()
+    const curated = await layer.locator('.tp-section').count()
+    const expected = curated || await layer.locator('.ly-section .wk-region').count()
     assert.ok(expected > 0)
     assert.equal(await notes.count(), expected)
     for (const item of await notes.all()) {
