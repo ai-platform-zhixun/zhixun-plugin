@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {examples,exampleReading,readingReport} from '../src/executive-reading.ts'
+import {monthly,units} from '../src/reading-examples.ts'
+import {assessment,answerFor,evidenceReport,period,work,travel,absence} from '../src/reading-basis.ts'
+test('同一期间覆盖九名对象、43 份维度分析，每条判断及其改写都有对应特征和证据',()=>{
+  let count=0
+  for(const {id} of examples)for(const alternate of [false,true]){
+    const r=exampleReading(id,alternate)
+    assert.equal(r.date,period)
+    for(const tag of r.tags)assert.ok(r.dimensions.some(d=>d.tags.includes(tag)),id+tag)
+    for(const c of evidenceReport(id,r,'全景').charts){
+      const months=c.details.slice(0,c.series.length).map(line=>Number(line.slice(5,7)))
+      assert.deepEqual(months,work(id).map(m=>m.month))
+    }
+    for(const p of r.lead){
+      const d=r.dimensions[p.index]
+      assert.ok(p.tag && r.tags.includes(p.tag) && d.tags.includes(p.tag),id+p.title)
+      assert.ok(d.proof.length)
+    }
+    for(const [i,d] of r.dimensions.entries()){
+      const a=assessment(id,i)
+      assert.ok(a.records.length>=2 && a.source && a.question && a.limit,id+d.name)
+      assert.ok(a.records.every(row=>row.length===3 && row.every(Boolean)))
+      assert.ok(d.tags.length>=2)
+      if(!alternate)count++
+    }
+    const report=readingReport(r,true)
+    assert.doesNotMatch(report,/演示|样稿|模拟数据|2026-12-19|NaN|undefined|年度年度/)
+    const last=r.dimensions.at(-1)
+    const w=work(id)
+    assert.match(last.proof.join(''),new RegExp(w.at(-1).rate.toFixed(1)+'%'))
+    for(const m of w)assert.equal(m.rate,Number((m.hours/m.days/7*100).toFixed(1)))
+    if(r.trend)assert.deepEqual(r.trend.filter(n=>n!=null),w.map(m=>m.rate))
+    if(r.effort)assert.equal(r.effort.reduce((sum,x)=>sum+x[1],0),100)
+  }
+  assert.equal(count,43)
+})
+test('组织人数、验收、差旅、休假与个人加班可以逐层复算',()=>{
+  assert.equal(units.reduce((n,u)=>n+u.staff,0),1532)
+  assert.equal(units.reduce((n,u)=>n+u.done,0),36)
+  assert.equal(travel.group.reduce((n,row)=>n+row[1],0),287)
+  assert.equal(absence.group.reduce((n,row)=>n+row[1],0),864)
+  for(const id of ['group','dept']){
+    for(const s of monthly[id].filter(v=>v.added)){
+      for(let i=1;i<12;i++)assert.equal(s.values[i-1]+s.added[i]-s.left[i],s.values[i],id+s.label+i)
+    }
+    assert.deepEqual(monthly[id].find(s=>s.label==='饱和度').values.slice(-3),work(id).map(m=>m.rate))
+  }
+  const g=exampleReading('staff-gao')
+  assert.ok(g.tags.includes('加班逐月增加'))
+  assert.match(answerFor(g,4,'加班趋势').join(''),/32.*35.*38/s)
+  assert.equal(work('staff-gao').at(-1).rate,145.2)
+  assert.ok(!exampleReading('staff-li').tags.includes('加班逐月增加'))
+  assert.equal(work('staff-zhang').length,1)
+})

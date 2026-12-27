@@ -9,6 +9,8 @@ import { leaderView } from './leader'
 import { exampleReading, examples, liveReading, readingReport, type Reading } from './executive-reading'
 import { groupEvents, projects, units } from './reading-examples'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
+import { Cue, ProfileTop, Tags, Text, Visual, Records } from './ReadingPanels'
+import { assessment, answerFor, plain } from './reading-basis'
 
 type Props = {
   x:Data; name:string; report:Insight; cross?:CrossInsight
@@ -18,15 +20,18 @@ type Props = {
   full:boolean; depth:(full:boolean)=>void; folded:boolean; fold:(v:boolean)=>void
   topics:()=>void
 }
-type Detail={title:string; path?:number[]; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'chat'|'projects'|'events'|'focus'|'training'; index?:number}
+
+function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
+  const a=assessment(id,index)
+  return <div className="rd-evidence"><h4>{a.question}</h4>
+    <Records rows={a.records}/>
+    {reading.dimensions[index].proof.filter(s=>!s.startsWith('依据 ·')).map((s,i)=><p key={i}>{plain(s)}</p>)}
+    <p>{a.limit}</p><small>来源　{a.source}</small>
+  </div>
+}
+type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'chat'|'projects'|'events'|'focus'|'training'; index?:number}
 const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
-function Text({value}:{value:string}){
-  return <>{value.split('*').map((s,i)=>i%2?<strong key={i}>{s}</strong>:s)}</>
-}
-function Tags({tags,r}:{tags:string[];r:Reading}){
-  return <span className="rd-tags">{tags.map(tag=><span key={tag} data-tone={r.colors[tag]}>{tag}</span>)}</span>
-}
 function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
@@ -52,7 +57,7 @@ function Discussion({r,first}:{r:Reading;first?:number}){
     const terms=Array.from(new Set([...clean].slice(1).map((_,i)=>clean.slice(i,i+2)).filter(s=>/^[\u4e00-\u9fa5]{2}$/.test(s))))
     const match=r.questions.map(([title,answer])=>({answer,score:title===clean?100:
       terms.reduce((s,t)=>s+(title.includes(t)?4:answer.includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score)[0]
-    const answer=match?.score>=4?match.answer:'当前洞察资料无法直接回答，请选择下方相关问题。'
+    const answer=/加班|负荷|饱和度/.test(clean)&&r.dimensions.length===5?answerFor(r,4,clean).join(' '):match?.score>=4?match.answer:'当前洞察资料无法直接回答，请选择下方相关问题。'
     setTurns(list=>[...list.slice(-9),[clean,answer]])
     edit('')
   }
@@ -102,7 +107,7 @@ function Swap(){
     <div className="rd-links"><button onClick={()=>plan(!swap)}>{swap?'恢复原排班':'试排两小时替班'}</button></div></>
 }
 
-function PeopleLinks({x,people,visit}:{x:Data;people:string[];visit:Props['visit']}){
+export function PeopleLinks({x,people,visit}:{x:Data;people:string[];visit:Props['visit']}){
   const {list,placeholder}=useRoster(x,true)
   if(!list)return <>{placeholder}</>
   return <div className="rd-links">{people.map(id=>{
@@ -151,15 +156,21 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   }))):[report.pros[0],report.watch[0],report.changes[0]].flatMap((f,i)=>f?[{
     label:['智询发现','重点关注','近期动态'][i],title:f.title,body:f.text,open:()=>evidence(f.basis)
   }]:[])
+  function openTag(tag:string){
+    const point=r.lead.findIndex(p=>p.tag===tag)
+    if(point>=0)return explain(r.lead[point].index,point)
+    const index=r.dimensions.findIndex(d=>d.tags.includes(tag))
+    explain(index<0?0:index)
+  }
   const openUnit=(i:number)=>{
     const name=units[i].name
     const unit=name==='行政服务公司本级'?'行政服务公司':name==='物业管理公司'?'物业公司':name
     const index=x.units.findIndex(u=>u.label===unit)
-    show({title:name,lines:units[i].text,path:index<0?undefined:[index]})
+    show({title:name,basis:2,lines:units[i].text,path:index<0?undefined:[index]})
   }
-  const projectList=()=>show({title:'所重点工作进度',mode:'projects'})
-  const training=()=>show({title:'灾备交接进度',mode:'training'})
-  const plan=()=>show({title:'演练替班试排',mode:'plan'})
+  const projectList=()=>show({title:'所重点工作进度',basis:group?2:0,mode:'projects'})
+  const training=()=>show({title:'灾备交接进度',basis:dept?1:2,mode:'training'})
+  const plan=()=>show({title:'演练替班试排',basis:4,mode:'plan'})
   function explain(i:number,lead?:number) {
     const d=r.dimensions[i]
     if(!example){
@@ -172,9 +183,9 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       if(example==='staff-yue'&&lead===1)return training()
       if((dept&&lead===0)||(group&&lead===0))return projectList()
       if(group&&(lead===1||lead===2))return openUnit(lead===1?0:3)
-      if(dept&&lead===(alternate?4:3))return show({title:'出差与休假',lines:[r.lead[lead].text,r.questions[11][1],r.questions[4][1]],people:high.slice(0,2)})
+      if(dept&&lead===(alternate?4:3))return show({title:'出差与休假',basis:3,lines:[r.lead[lead].text,r.questions[11][1],r.questions[4][1]],people:high.slice(0,2)})
     }
-    show({title:d.name+' · 分析依据',lines:[...(lead!=null?[r.lead[lead].text]:[]),d.summary,...d.proof,d.next],
+    show({title:(lead!=null?r.lead[lead].title:d.name)+' · 分析依据',basis:i,focus:lead,lines:lead!=null?[r.lead[lead].text]:[d.summary],
       people:dept&&i===3?high:dept&&i===1?['staff-yue']:undefined})
   }
   function links(people:string[]){
@@ -188,20 +199,18 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     <span>{title}</span><I k="right" s={13}/></button>)
   const discussExample=(index?:number)=>show({title:'智询对话',mode:'chat',index})
   return <section className="ix-leader" data-example={example} aria-label="管理速览">
-    <div className="rd-top">
-      <header><h3>{r.name}</h3><Tags tags={r.tags} r={r}/>
-        <small>{r.date}</small></header>
-      <div className="rd-meta">{r.info.map(s=><span key={s}>{s}</span>)}
-        {(group||dept)&&<button onClick={projectList}><i><b style={{width:(group?75:66.667)+'%'}}/></i>
-          已验收 {group?'36 / 48':'4 / 6'} 项 <I k="right" s={13}/></button>}</div>
+    <ProfileTop x={x} r={r} id={example} project={projectList} open={openTag} basic={()=>navigate(1)}/>
+    <div className="rd-core">
+    <div className="rd-core-title"><h3>智询洞察</h3>
+      <button onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>{group?'查看各单位':dept?'查看相关人员':'查看专题'} <I k="right" s={13}/></button>
     </div>
     <div className="rd-lead">
       <div className="rd-title"><h3><I k="spark" s={18}/>综合评价</h3>
         <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'只看综合评价'} <I k="arrow" s={13}/></button>
       </div>
       <ol>{r.lead.map((point,i)=><li key={i}><button onClick={()=>explain(point.index,i)}>
-        <em>{i+1}</em><b>{point.title}</b><span><Text value={point.text}/></span>
-        <small>{point.cue}<I k="right" s={13}/></small>
+        <em>{String(i+1).padStart(2,'0')}</em><b>{point.title}</b><span><Text value={point.text}/></span>
+        <Cue r={r} i={i} id={example}/>
       </button></li>)}</ol>
     </div>
     {!folded&&<>
@@ -210,26 +219,31 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         <div role="group" aria-label="分析深度">{[false,true].map(v=><button key={String(v)} aria-pressed={full===v}
           onClick={()=>chooseDepth(v)}>{v?'完整版':'精简版'}</button>)}</div>
       </div>
+      <div className="rd-board" data-person={person}>
       {r.dimensions.map((d,i)=>{
         const open=changed.includes(i)?!full:full
         const flip=()=>toggle(items=>items.includes(i)?items.filter(a=>a!==i):[...items,i])
-        const chart=example?(!person||i===2||i===4):!!d.bars?.length||i===last&&!!view
-        return <section className="rd-dim" key={d.name} data-open={open}>
+        const chart=example?true:!!d.bars?.length||i===last&&!!view
+        const proof=example?assessment(example,i):undefined
+        const wide=i===last||!person&&i===2
+        return <section className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
           <header>
-            <button aria-expanded={open} onClick={flip} aria-label={d.name+'特征'}><strong>{d.name}</strong><Tags tags={d.tags} r={r}/></button>
+            <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
+            <button className="rd-see" onClick={()=>explain(i)}>查看依据 <I k="right" s={12}/></button>
             <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
           </header>
+          <Tags tags={d.tags.slice(0,wide?6:4)} r={r} open={()=>explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
               {i===last&&view?<><Trace view={view}/><Comparison view={view} enter={enter} show={()=>explain(i)}/></>:
-                <SupportingChart reading={r} index={i} id={example} unit={openUnit}/>}
+                example?<Visual r={r} id={example} index={i} unit={openUnit}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
             </div>}
-            <div>
-              {d.proof.slice(0,example?3:2).map((s,j)=><p key={j}><Text value={s}/></p>)}
+            <div className="rd-analysis">
+              {proof&&(!person||i===2||i===4)?<Records rows={proof.records.slice(i===last?3:0,i===last?9:wide?10:5)}/>:
+                !proof&&d.proof.slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
               <p className="rd-next">{d.next}</p>
               <div className="rd-links">
-                <button onClick={()=>explain(i)}>查看{d.name}依据 <I k="right" s={13}/></button>
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
                 {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:[d.proof.at(-1)!]})}>查看 3 人</button>}
                 {dept&&i===0&&<button onClick={projectList}>查看六项进度</button>}
@@ -240,19 +254,28 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           </div>}
         </section>
       })}
-      <div className="rd-findings">
+      </div>
+    </>}
+    </div>
+    {!folded&&<div className="rd-findings">
         {example?<><section><h4>智询发现</h4>{related.slice(0,person?1:group?3:2)}</section>
           <section><h4>重点关注</h4>{related.slice(person?1:group?3:2)}
             {example==='staff-gao'&&<button onClick={plan}>演练当天的替班试排 <I k="right" s={13}/></button>}
             {example==='staff-yue'&&<button onClick={training}>两名跟岗员工的进度 <I k="right" s={13}/></button>}
           </section>
-          <section><h4>近期动态</h4>{person?<button onClick={()=>explain(1)}>{r.dimensions[1].tags[0]} · 查看历练 <I k="right" s={13}/></button>:
-            <button onClick={()=>show({title:'重点工作动态',mode:'events'})}>{group?'行情数据服务升级待验收':'12 月 4 日确认线路复测'} <I k="right" s={13}/></button>}
+          <section className="rd-events"><h4>{person?'近期历练':'所重点工作动态'}</h4>
+            {person?assessment(example,1).records.map(([date,title,body])=>
+              <button key={date} onClick={()=>explain(1)}><small>{date}</small><b>{title}</b><p>{body}</p></button>):
+              group?groupEvents.map(([date,title,state,body])=>
+                <button key={title} onClick={()=>show({title:'重点工作动态',mode:'events'})}>
+                  <small>{date}</small><b>{title}</b><em>{state}</em><p>{body}</p></button>):
+              [projects[5],projects[4],projects[1]].map(([state,title,body])=>
+                <button key={title} onClick={()=>show({title:'重点工作动态',mode:'events'})}>
+                  <b>{title}</b><em>{state}</em><p>{body}</p></button>)}
           </section></>:actions.map(({label,title,body,open})=>
           <section key={label}><h4>{label}</h4><button onClick={open} title={body}>{title}<I k="right" s={13}/></button>
             <p>{body.split(/(?<=。)/)[0]}</p></section>)}
-      </div>
-    </>}
+      </div>}
     <div className="rd-foot">
       <div className="rd-title"><h3>推荐追问</h3><div className="rd-links">
         <button onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>管理专题</button>
@@ -267,6 +290,9 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     {detail&&<Dialog title={detail.title} close={()=>show(undefined)}>
       <p>{r.name} · {r.date}</p>
       {detail.lines?.map((s,i)=><p key={i}><Text value={s}/></p>)}
+      {example&&detail.basis!=null&&<div className="rd-links">
+        <button onClick={()=>navigate(detail.basis!+1)}>进入{r.dimensions[detail.basis].name}分析 <I k="right" s={13}/></button>
+      </div>}
       {detail.people&&links(detail.people)}
       {detail.path&&<div className="rd-links"><button onClick={()=>enter(detail.path!)}>进入{detail.title}洞察 <I k="right" s={13}/></button></div>}
       {detail.mode==='chat'&&<Discussion r={r} first={detail.index}/>}
@@ -289,6 +315,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         {projects.map(([state,title,text])=><p key={title}><strong>{title}　{state}</strong><br/>{text}</p>)}
         {links(['staff-zhou','staff-mu','staff-yue'])}
       </>)}
+      {example&&detail.basis!=null&&<Proof id={example} index={detail.basis} reading={r}/>}
     </Dialog>}
   </section>
 }

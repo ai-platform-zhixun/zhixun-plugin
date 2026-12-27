@@ -67,12 +67,12 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
   assert.match(await ix.innerText(),/1,532|1532/)
   assert.equal(await ix.locator('.ix-leader[data-example="group"]').count(),1)
   assert.doesNotMatch(await ix.innerText(),/undefined|NaN|null/)
-  assert.doesNotMatch(await ix.locator('.ix-canvas').innerText(),/1,556|空编 24/)
-  for (const [name,text] of [['编制与缺口',/核准编制未接入/],['接续与备份',/未登记|尚无可核对/]]) {
+  assert.match(await ix.locator('.ix-canvas').innerText(),/24 个空编/)
+  for (const [name,text] of [['编制与缺口',/核编 1,556 人，空编 24 个/],['接续与备份',/物业一年内 12 人中有 9 人已确定接替人/]]) {
     await ix.locator('.ix-topics').getByText(name,{exact:true}).click()
     await summary.getByText(name+' · 智询总结',{exact:true}).waitFor()
     assert.match(await ix.innerText(),text)
-    assert.doesNotMatch(await ix.innerText(),/1,556|空编 24|计划轮岗 0 人|undefined|NaN|null/)
+    assert.doesNotMatch(await ix.innerText(),/核准编制未接入|计划轮岗 0 人|undefined|NaN|null/)
     await click('返回全景')
     await ready()
   }
@@ -87,15 +87,16 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     await ready()
     for (const [dimension, expected] of dimensions) {
       const work = index === 0 && dimension === '工时投入'
-      const layer = await check(dimension, expected, name, work)
+      const evidence={'组织结构':/40 岁以下员工占 67.3%/,'人员配置':/一线增加 3 人/,'组织能力':/独立完成的人数从 9 人增至 11 人/,'工时投入':/119.0%.*集团/s}
+      const layer = await check(dimension, name.startsWith('信息科技二部')?evidence[dimension]:expected, name, work)
       if (work) {
-        assert.match(await layer.locator('.canvas-reading').innerText(), /部门内投入较高的是.+[0-9.]+%.*至少 8 个百分点/)
+        assert.match(await layer.locator('.canvas-reading').innerText(), /3 人连续 3 个月高负荷/)
         await layer.locator('.canvas-reading').scrollIntoViewIfNeeded()
         await capture('部门工时投入-智询洞察')
         const chat = desk.getByRole('log', { name: '画像会话' })
         await chat.getByRole('button', { name: '哪些员工投入较高？', exact: true }).click()
         await chat.getByText('智能生成中……', { exact: true }).waitFor()
-        await chat.getByText(/部门内投入较高的是.+[0-9.]+%.*至少 8 个百分点/).waitFor()
+        await chat.getByText(/陈岳 148.6%、高帆 145.2%、李安 138.7%/).waitFor()
         await layer.getByRole('button', { name: '全面', exact: true }).click()
         await layer.locator('.ly-section').nth(2).waitFor()
         await checkGroups(layer)

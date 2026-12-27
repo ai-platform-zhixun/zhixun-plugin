@@ -10,7 +10,7 @@ import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields } from './dimensions'
 import { QueryView } from './QueryView'
 import { charts, validSpec, compute, specTitle, type Spec } from './explore'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
 import { ProfileRibbon } from './ProfileRibbon'
@@ -62,6 +62,10 @@ import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
 import { InsightPage, type InsightState } from './InsightPage'
+import { selectedExample, exampleReading } from './executive-reading'
+import { SubjectCanvas } from './ReadingPanels'
+import { PeopleLinks } from './LeaderBrief'
+import { answerFor, assessment, monthlyProfile, period } from './reading-basis'
 
 type Props = {
   insight: InsightState
@@ -81,7 +85,7 @@ type Props = {
 }
 export function Studio({
   insight: insightState,
-  x,
+  x: snapshot,
   board,
   plain,
   scope,
@@ -95,6 +99,8 @@ export function Studio({
   openEmployee,
   origin,
 }: Props) {
+  const readingId=board?undefined:selectedExample(snapshot)
+  const x=useMemo(()=>monthlyProfile(snapshot,readingId),[snapshot,readingId])
   const kind = kindOf(x),
     emp = kind === 'person',
     name = who(x),
@@ -130,13 +136,15 @@ export function Studio({
     setInfo(current => current && { ...current, ended, interrupted })
   }
   const [busy, waiting] = useState(false)
-  const [subject, mention] = useState('')
+  const [mentionedSubject, mention] = useState('')
   const [reportType, write] = useState('')
   const cancel = useRef<AbortController>()
   const main = useRef<HTMLElement>(null),
     chat = useRef<HTMLDivElement>(null)
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
-  const dimensionDemo = !board && !p.topic && hasDimensionDemo(x,insightState.available,tab)
+  const subject=p.topic?undefined:readingId
+  const dimensionDemo = !!subject || (!board && !p.topic && hasDimensionDemo(x,insightState.available,tab))
+  const dataDate=subject?period:x.date
   const tools = actions(kind, tab)
   const showAreas = !board && (tab !== 0 || p.topic)
   const [links, link] = useState<Key[]>([])
@@ -635,14 +643,17 @@ export function Studio({
     setLocalTurn(true)
     say(question)
     answer(undefined)
-    playLocal(dimensionAnswer(x, tab, question))
+    if(subject){
+      const reading=exampleReading(subject)
+      playLocal(answerFor(reading,overview?0:tab-1,question))
+    }else playLocal(dimensionAnswer(x, tab, question))
   }
   function playLocal(lines: string[]) {
     const task = new AbortController()
     cancel.current = task
     setLocalTurn(true)
     setInfo(turn => turn && { ...turn, modelTurn: true,
-      reasoning: '依据当前画像的统计快照与预设规则，数据日期为 ' + x.date + '。' })
+      reasoning: '本期依据 · ' + dataDate + '。' })
     waiting(true)
     const cancelPlayback = playDemo(lines.join('\n\n'), generationDelay.question,
       title => streamCopy({ title, analysis: '', advice: '' }), () => {
@@ -808,9 +819,9 @@ export function Studio({
     const context =
       active === id &&
       keep &&
-      subject &&
+      mentionedSubject &&
       (/^(换成|再换|切回|把这张|这张|按人数|占比呢)/.test(question) || (op && question.startsWith(d.title + ' ·')))
-        ? subject
+        ? mentionedSubject
         : question
     mention(context)
     const info = insight(x, id, next, context)
@@ -929,6 +940,7 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text || busy) return
     if (value === draft) edit('')
+    if(subject)return askDimension(value.trim())
     if (x.model === '1.3') {
       const unavailable = [
         [/360|分角色反馈/, '360 测评'],
@@ -1134,7 +1146,12 @@ export function Studio({
       ask(text)
     },
   ) => chips.push([text, fn])
-  if (dimensionDemo) {
+  if(subject){
+    const reading=exampleReading(subject)
+    if(subject==='dept'&&tab===4)chip('哪些员工投入较高？')
+    if(!overview)chip(assessment(subject,tab-1).question)
+    for(const [q] of reading.questions.slice(0,5))chip(q)
+  } else if (dimensionDemo) {
     for (const text of dimensionQuestions(emp, tab)) chip(text)
   } else if (area) {
     chip('查看本区统计依据', () => analyseArea(area, '依据'))
@@ -1376,12 +1393,12 @@ export function Studio({
   const dateButton = (
     <button
       className="qx-date"
-      aria-label={'本地数据 ' + x.date + ' 刷新'}
-      title={'本地文件 · ' + x.date + ' · 点击重新读取当前范围'}
+      aria-label={'本地数据 ' + dataDate + ' 刷新'}
+      title={'本地文件 · ' + dataDate + ' · 点击重新读取当前范围'}
       onClick={refresh}
     >
       <I k="restore" s={16} />
-      <span>{insightState.active ? '数据截至　' : '本地数据　'}{x.date}</span>
+      <span>{insightState.active ? '数据截至　' : '本地数据　'}{dataDate}</span>
     </button>
   )
   return (
@@ -1581,8 +1598,8 @@ export function Studio({
                 </button>
               ))}
             </nav>
-            {(board || insightState.active) && dateButton}
-            {!board && !insightState.active && (
+            {(board || insightState.active || subject) && dateButton}
+            {!board && !insightState.active && !subject && (
               <div className="hw-topics">
                 <button onClick={undo} disabled={!history.length}>
                   撤销
@@ -1769,6 +1786,15 @@ export function Studio({
           )}
           {insightState.active ? (
             <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} enter={enter} />
+          ) : subject ? (
+            <SubjectCanvas key={subject+tab} id={subject} {...{x,tab,goto}}
+              ask={askDimension} tree={structure||tab===0&&!emp?orgTree:undefined}
+              back={()=>{clear();insightState.setTopic('全景');insightState.setInsights(true);main.current?.scrollTo(0,0)}}
+              enter={path=>{insightState.setInsights(true);insightState.setTopic('全景');enter(path)}}
+              people={department&&[2,4].includes(tab)?<div className="rd-links rd-roster">
+                <b>{tab===4?'持续高负荷':'岗位与交接'}</b>
+                <PeopleLinks x={x} visit={openEmployee} people={tab===4?['staff-yue','staff-gao','staff-li']:['staff-jia','staff-yue','staff-zhang']}/>
+              </div>:undefined}/>
           ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (

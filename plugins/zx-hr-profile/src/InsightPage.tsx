@@ -1,5 +1,6 @@
 import { LeaderBrief } from './LeaderBrief'
-import { selectedExample } from './executive-reading'
+import { evidenceReport, period, workPlot } from './reading-basis'
+import { exampleReading, selectedExample } from './executive-reading'
 import { leaderView } from './leader'
 import { Comparison } from './ReadingVisuals'
 import type { CSSProperties } from 'react'
@@ -299,7 +300,7 @@ function Structure({ x, name, enter, goto }: Pick<Props, 'x' | 'name' | 'enter' 
         <div className="ix-structure-nodes">
           <span>正职 · {chain?.总监 ? '已登记' : '暂无登记'}</span>
           <span>副职 · {chain?.副总监 ? '已登记' : '暂无登记'}</span>
-          <span>工作组 · {chain?.工作组 == null ? '暂无登记' : chain.工作组 + ' 组'}</span>
+          <span>工作组 · {selectedExample(x)==='dept'?'4 组':chain?.工作组 == null ? '暂无登记' : chain.工作组 + ' 组'}</span>
         </div>
       ) : (
         <div className="ix-structure-nodes">
@@ -352,12 +353,22 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const [item, open] = useState<Indicator>()
   const [panel, toggle] = useState(false)
   const [presenting, setPresenting] = useState(false)
-  const [expandedReading, depth] = useState(false)
+  const example = selectedExample(x)
+  const [expandedReading, depth] = useState(!!example)
   const [folded, fold] = useState(false)
   const [library, setLibrary] = useState(false)
   const [alternate, rephrase] = useState(false)
-  const example = selectedExample(x)
-  const comparison = useMemo(()=>library && example ? leaderView(x) : undefined,[library,example,x])
+  const reading=useMemo(()=>example?exampleReading(example,alternate):undefined,[example,alternate])
+  const date=example?period:x.date
+  const comparison = useMemo(()=>library && example==='group' ? leaderView(x) : undefined,[library,example,x])
+  function reportFor(value:string){
+    return example&&reading?evidenceReport(example,reading,value):insightReport(x,value,full)
+  }
+  function plotFor(value:string,query?:string){
+    if(!example)return generateInsightPlot(x,name,value,full,query)
+    if(example==='group'&&(value==='工作投入'||value==='出差与调配'))return generateInsightPlot(x,name,value,full,query)
+    return value==='工作投入'?workPlot(example,query):undefined
+  }
   useEffect(() => {
     if (!presenting) return
     const exit = (event:KeyboardEvent) => {
@@ -380,11 +391,11 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const topic = current?.view.topic ?? initialTopic
-  const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
+  const r = useMemo(() => reportFor(topic), [x, topic, full,reading])
   const question = current?.view.question
   const panorama = topic==='全景' && !question
-  const plot = useMemo(() => generateInsightPlot(x, name, topic, full, question), [x, name, topic, full, question])
-  const cross = useMemo(() => topic === '全景' && !question ? crossDimensionInsight(x, insight.available) : undefined,
+  const plot = useMemo(() => plotFor(topic,question), [x, name, topic, full, question])
+  const cross = useMemo(() => !example && topic === '全景' && !question ? crossDimensionInsight(x, insight.available) : undefined,
     [x, topic, question, insight.available])
   const dimensions = tabs[person ? 'person' : 'org']
   const summary = question && plot ? [plot.note] : cross ? [cross.summary] : r.lines
@@ -398,7 +409,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     }
     return insightQuestions[t]
   }
-  const compareQuestion = person ? '我的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
+  const compareQuestion = person ? example ? '我的饱和度和部门相差多少？' : '我的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
   const showStructure = !person && (topic === '全景' || topic === '组织结构')
   const charts = showStructure ? r.charts.filter((chart) => !/分布|部门结构/.test(chart.title)).slice(0, 2) : r.charts
   const scroll = () => top.current?.closest('.hr-content')?.scrollTo(0, 0)
@@ -408,8 +419,8 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     const { target, previous, reason, discuss } = pending
     let reply = ''
     if (discuss && target.question) {
-      const result = insightReport(x, target.topic, full)
-      const figure = generateInsightPlot(x, name, target.topic, full, target.question)
+      const result = reportFor(target.topic)
+      const figure = plotFor(target.topic,target.question)
       reply = figure?.note || [result.lines[0], result.lines[1], result.watch[0]?.text]
         .filter((line, index, list) => !!line && list.indexOf(line) === index).join('\n') || result.notice
     }
@@ -553,7 +564,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             </button>
           </header>
           <small>
-            {name} · {x.date}
+            {name} · {date}
           </small>
           <PortraitConversation native
             draft={draft}
@@ -603,7 +614,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       )}
       <div className="ix-main">
         <div className="ix-head">
-          <h2>智询洞察</h2>
+          <h2><I k="spark" s={18}/>智询洞察</h2>
           <span>
             {panorama?person?'员工画像':'组织画像':name}
           </span>
@@ -614,9 +625,9 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             <summary>数据说明</summary>
             <div>
               <strong>
-                {name} · {x.date}
+                {name} · {date}
               </strong>
-              {panorama && example?<p>本期洞察按 2026 年 11 月的演示业务情景编写。原分析画布和各维度明细使用 12 月 19 日的拟真快照，两者统计范围可能不同。试排不改动排班记录。</p>:<>
+              {example?<p>统计至 11 月末。折算饱和度按有效工时除以有效人日与 7 小时的乘积计算，核准加班单列。未来任务以计划日期标注，试排不改动排班记录。</p>:<>
                 <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
                 {r.notice && <p>{r.notice}</p>}
               </>}
@@ -871,7 +882,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       {item && (
         <Evidence
           item={item}
-          scope={name + ' · 截至 ' + x.date}
+          scope={name + ' · 截至 ' + date}
           close={() => open(undefined)}
           goto={goto}
           drill={chartTopic(item, person) ? () => drill(item) : undefined}

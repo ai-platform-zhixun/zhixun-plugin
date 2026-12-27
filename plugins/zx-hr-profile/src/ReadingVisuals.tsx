@@ -60,7 +60,7 @@ export function Comparison({view,enter,show}:{view:View;enter:(path:number[])=>v
   </section>
 }
 
-function BarsChart({values,unit='人',open,mark,baseline}:{values:Bars;unit?:string;mark?:string;baseline?:number;open?:(index:number)=>void}){
+export function BarsChart({values,unit='人',open,mark,baseline}:{values:Bars;unit?:string;mark?:string;baseline?:number;open?:(index:number)=>void}){
   const top=Math.max(1,...values.map(([,n])=>n))
   const range=baseline?Math.max(.1,...values.map(([,n])=>Math.abs(n-baseline))):0
   return <div className="rd-bars">
@@ -98,7 +98,7 @@ function Radar({skills}:{skills:Bars}) {
   </figure>
 }
 
-function History({series,children,title}:{series:Series[];children?:React.ReactNode;title:string}){
+export function History({series,children,title}:{series:Series[];children?:React.ReactNode;title:string}){
   const [period,months]=useState(12)
   const [key,choose]=useState(children?'比较':series[0].label)
   const [cursor,read]=useState(11)
@@ -109,14 +109,15 @@ function History({series,children,title}:{series:Series[];children?:React.ReactN
   const points=values.map((v,i)=>[5+i*90/(period-1),75-(v-min)*55/range])
   return <div className="rd-time">
     <div className="rd-links">
-      <select aria-label={title+'指标'} value={key} onChange={e=>choose(e.target.value)}>
+      <b>{title}</b><select aria-label={title+'指标'} value={key} onChange={e=>choose(e.target.value)}>
         {children&&<option value="比较">{title}比较</option>}
         {series.map(t=><option key={t.label}>{t.label}</option>)}
       </select>
       {metric&&[6,12].map(m=><button key={m} aria-pressed={period===m}
         onClick={()=>{months(m);read(i=>Math.max(12-m,i))}}>{m} 个月</button>)}
     </div>
-    {metric?<><div className="rd-trend" role="group" aria-label={key+'月度趋势'}>
+    {metric?<><div className="rd-trend-current"><b>{metric.values[cursor].toLocaleString('zh-CN')} <small>{unit}</small></b>
+      <span>{period===12?'截至 11 月，年内':'截至 11 月，近半年'}{metric.values[11]<values[0]?'减少':'增加'} {Math.abs(+(metric.values[11]-values[0]).toFixed(2))} {unit==='%'?'个百分点':unit}</span></div><div className="rd-trend" role="group" aria-label={key+'月度趋势'}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <polyline points={points.map(p=>p.join(',')).join(' ')} stroke="var(--lb-accent)" vectorEffect="non-scaling-stroke" strokeWidth="2" fill="none"/>
       </svg>
@@ -125,7 +126,7 @@ function History({series,children,title}:{series:Series[];children?:React.ReactN
         const label=(idx?'2026 年 '+idx:'2025 年 12')+' 月'
         return <button key={idx} style={{left:left+'%',width:90/(period-1)+'%'}} aria-pressed={idx===cursor}
           aria-label={label+' '+values[i]+unit} onClick={()=>read(idx)} onFocus={()=>read(idx)}>
-          <i style={{top:top+'%'}}/><span>{idx||12}</span></button>
+          <i style={{top:top+'%'}}/>{(i===0||idx===cursor||i===Math.floor(period/2))&&<b style={{top:top+'%'}}>{values[i].toLocaleString('zh-CN')}</b>}<span>{idx||12}</span></button>
       })}
     </div><p role="status">{cursor?'2026 年 '+cursor:'2025 年 12'} 月　<strong>{metric.values[cursor]} {unit}</strong>
       {metric.added&&metric.left?'　转入或入职 '+metric.added[cursor]+' 人，离开 '+metric.left[cursor]+' 人':''}</p></>:children}

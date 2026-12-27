@@ -3,13 +3,14 @@ import { canComplete } from './insight-page.ts'
 import { consecutiveReviews, organizationPosition } from './insight-profile.ts'
 import { leaderView, amount } from './leader.ts'
 import { scenarios } from './reading-examples.ts'
+import { assessment, decorate, period } from './reading-basis.ts'
 
 export type Bars = [string,number][]
 export type Dimension = {
   name:string; tags:string[]; summary:string; proof:string[]; next:string
   bars?: Bars; scale?:string
 }
-type Point = { title:string; text:string; cue:string; index:number }
+type Point = { tag?:string; title:string; text:string; cue:string; index:number }
 export type Reading = {
   name:string; date:string; info:string[]; tags:string[]; colors:Record<string,string>; topic:string
   lead:Point[]; dimensions:Dimension[]; questions:[string,string][]; actions:string[][]
@@ -34,19 +35,21 @@ export function selectedExample(x:Data & {release?:string}) {
 }
 export function exampleReading(id:string, alternate=false):Reading {
   const example=scenarios.find(r=>r.id===id)
-  if (!example) throw new RangeError('演示对象不存在')
+  if (!example) throw new RangeError('当前画像对象不存在')
   const {lead,...rest}=example
-  return {...rest,date:'2026-11-30 · 演示数据',lead:lead.map(({alternate:[title,text],...point},i)=>{
+  return decorate({...rest,date:period,lead:lead.map(({alternate:[title,text],...point},i)=>{
     if(!alternate)return point
     if(id==='dept')return {title,text,index:[0,2,1,3,3][i],cue:['4 / 6 项','9 → 11 人','一线 +3 人','119.0%','22 人天'][i]}
     if(id==='group')return {title,text,index:point.index,cue:['36 / 38 项','缩短 2 天','2,080 万元','16 项应用','119.6%'][i]}
     return {...point,title,text}
-  })}
+  })},id,alternate)
 }
 export function readingReport(r:Reading, full:boolean) {
+  const current=scenarios.find(s=>s.name===r.name&&r.date===period)
   return [r.name+' · 智询洞察　'+r.date,r.info.join('　'),r.tags.join(' · '),'综合评价',
     ...r.lead.map((p,i)=>(i+1)+'．'+p.title+'　'+p.text),
-    ...r.dimensions.flatMap(d=>['\n'+d.name+'　'+d.tags.join(' · '),d.summary,...(full?[...d.proof,d.next]:[])])
+    ...r.dimensions.flatMap((d,i)=>['\n'+d.name+'　'+d.tags.join(' · '),d.summary,...(full?[
+      ...d.proof,...(current?assessment(current.id,i).records.map(row=>row.join('　')):[]),d.next]:[])])
   ].join('\n').replaceAll('*','')
 }
 

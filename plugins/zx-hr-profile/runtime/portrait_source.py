@@ -22,6 +22,12 @@ def apply_insight_cast(db):
         raise ValueError("Unexpected IT department simulation")
     actors = [(name, post, team, staff[index-1][0]) for index, name, post, team in INSIGHT_CAST]
     db.executemany("UPDATE members SET alias=?,post=?,insight_team=? WHERE emp=?", actors)
+    # Project the business-effective start dates before deriving tenure, tags and directory rows.
+    db.execute("""UPDATE members SET joined_company=DATE '2026-11-02',company_years=0,
+        post_start=DATE '2026-11-02',post_years=0,dept_start=DATE '2026-11-02',
+        grade_start=DATE '2026-11-02' WHERE emp=?""", [staff[48][0]])
+    db.execute("""UPDATE members SET post_start=DATE '2026-07-01',post_years=0
+        WHERE emp=?""", [staff[1][0]])
     if db.execute("""SELECT count(*),count(DISTINCT alias) FROM members
         WHERE alias=ANY(?::VARCHAR[])""", [[v[0] for v in actors]]).fetchone() != (7,7):
         raise ValueError("Ambiguous simulated employee")
@@ -136,7 +142,8 @@ def prepare_portrait(db, release=None):
       FROM core.movement x JOIN members m USING(person_id) WHERE x.effective_on<=m.basis;
     CREATE TEMP VIEW job_history AS
       SELECT m.emp,'GROUP_INTERNAL' AS scope,CASE a.kind WHEN 'PRIMARY' THEN '主要任职' ELSE '兼任' END AS assignment,
-        a.from_on AS starts,a.until_on-1 AS ends,u.name employer,o.name org,o.name department,
+        CASE WHEN a.id=m.assignment_id THEN m.post_start ELSE a.from_on END AS starts,
+        a.until_on-1 AS ends,u.name employer,o.name org,o.name department,
         CASE WHEN a.id=m.assignment_id THEN m.post ELSE j.title END AS post,
         NULL::VARCHAR grade,NULL::VARCHAR change_type,a.org_id dept_id
       FROM core.assignment a JOIN core.employment e ON e.id=a.employment_id
