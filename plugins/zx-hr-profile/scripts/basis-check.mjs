@@ -223,10 +223,16 @@ export async function checkBasis({desk,page,capture,app}){
       if(id==='staff-zhang'&&i===4)assert.equal(await topics.first().locator('.tp-trend').count(),0)
       if((id==='group'||id==='dept')&&i===3){
         for(const [selector,expected] of [['.tp-compare',/百分点/],['.tp-months',id==='group'?/64 → 102 人次/:/6 → 12 人天/]]){
-          const target=topics.locator('details:has('+selector+')')
+          // The plot is unmounted while the disclosure generates. Keep the section locator stable.
+          const key=await topics.filter({has:screen.page().locator(selector)}).getAttribute('data-section')
+          assert.ok(key)
+          const target=screen.locator('.tp-section[data-section="'+key+'"] details')
           await target.locator('summary').click()
+          await target.locator('.hr-loading').waitFor()
+          await target.locator(selector).waitFor()
           assert.match(await target.locator(selector).innerText(),expected)
           await target.locator('summary').click()
+          await target.locator(selector).waitFor({state:'attached'})
         }
       }
       assert.ok(await topics.evaluateAll(items=>items.every(t=>t.querySelectorAll('p.tp-result').length===1&&
@@ -235,7 +241,9 @@ export async function checkBasis({desk,page,capture,app}){
       if(['group','dept','staff-gao'].includes(id)){
         const sub=topics.first()
         await sub.locator('summary').click()
+        await sub.locator('.hr-loading').waitFor()
         await sub.locator('.tp-plot').first().click()
+        await sub.locator('.tp-table').or(sub.locator('.hr-loading')).first().waitFor()
         await sub.locator('.tp-table table').first().waitFor()
         await sub.getByText('返回图表',{exact:true}).click()
         await sub.locator('summary').click()

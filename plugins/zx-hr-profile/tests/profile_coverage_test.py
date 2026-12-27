@@ -36,6 +36,10 @@ def run():
         assert group["transfers"]==5 and group["org"][1]["年内轮岗事件数"]==7
         assert sum(r["计划"] for r in schedule)==group["org"][1]["快照次日至次年末计划轮岗人数"]==135
         assert sum(r["重合"] for r in schedule)==4
+        assert sum(r["计划"] for r in schedule if str(r["日期"])<="2027-03-31")==37
+        assert sum(r["已定"] for r in schedule)==107
+        assert sum(r["交流"] for r in schedule)==1
+        assert sum(r["次数"] for r in schedule)==7
         assert all(not r.get("姓名") and not r.get("工号") for r in schedule)
         assert "rotation" not in read(path=[],tags=[0])["facts"]
         hq=read(path=[next(i for i,r in enumerate(group["units"]) if r["label"]=="集团本部")])
@@ -75,10 +79,17 @@ def run():
                 def emit(record):
                     worker.stdin.write(json.dumps(record,ensure_ascii=False,
                         default=lambda v:float(v) if isinstance(v,Decimal) else str(v))+"\n")
+                def rotation_totals(records):
+                    return tuple(sum(r[key] for r in records)
+                                 for key in ("计划","生效","次数","已定","交流","重合"))
                 emit(group)
+                detailed=[]
                 for unit_index,unit in enumerate(group["units"]):
                     company=read(path=[unit_index])
                     assert company["count"]==unit["count"]
+                    aggregate=company["facts"]["rotation"]
+                    assert all(not r.get("工号") and not r.get("姓名") and not r.get("交接") for r in aggregate)
+                    assert rotation_totals(aggregate)==rotation_totals([r for r in schedule if r["单位"]==unit["label"]])
                     emit(company)
                     for dept_index,dept in enumerate(company["depts"]):
                         if not dept["label"]:
@@ -89,7 +100,14 @@ def run():
                         assert len(cohort)==1
                         assert cohort[0] in rows
                         assert cohort[0]["单位"]==unit["label"] and cohort[0]["部门"]==dept["label"]
+                        changes=team["facts"]["rotation"]
+                        assert rotation_totals(changes)==rotation_totals([r for r in aggregate if r["部门"]==dept["label"]])
+                        assert all(r["工号"] and r["姓名"] and (not r["计划"] or r["方向"]) for r in changes)
+                        detailed.extend(changes)
                         emit(team)
+                assert rotation_totals(detailed)==rotation_totals(schedule)
+                assert len({r["工号"] for r in detailed if r["计划"]})==135
+                assert len({r["工号"] for r in detailed if r["生效"]})==5
                 for entry in people[:20]:
                     emit(read(employee=entry["emp"]))
                 worker.stdin.close()
