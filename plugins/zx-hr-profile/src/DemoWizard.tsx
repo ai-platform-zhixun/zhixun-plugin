@@ -1,3 +1,4 @@
+import {McpConfig,McpSummary} from './McpConfig'
 import {themeOf,dimensions,dimensionOf} from './portrait-tags'
 import {derive,sourceStage,sourceOptions,supportsCondition,conditionError,conditionText,type Condition} from './tag-condition'
 import {useRef,useState} from 'react'
@@ -11,7 +12,7 @@ export type Draft={plan:Plan; fresh:boolean}
 type Props={gallery:boolean;draft:Draft; plans:Plan[]; cancel:()=>void; save:(d:Draft)=>void; publish:(p:Plan,immediate?:boolean)=>void}
 const steps=['标签定义','规则配置','验证与复核','发布与运行']
 
-const descriptions=['业务场景与取值','引用字段与提示词','样本验证与人工复核','刷新方式与生成任务']
+const descriptions=['业务场景与取值','字段、MCP 与提示词','样本验证与人工复核','刷新方式与生成任务']
 
 export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
   const [p,set]=useState(draft.plan)
@@ -43,9 +44,13 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
   const issues=preflight(p,reviewed.length,subset.length)
   const change=(patch:Partial<Plan>)=>{
     const next={...p,...patch}
+    if(p.topic!==next.topic||p.focus!==next.focus||p.scope!==next.scope){
+      next.mcp=undefined
+      if(p.prompt===promptFor(p))next.prompt=''
+    }
     // Preserve authored prompts when applying new filters to the same rule.
     if(p.prompt&&patch.prompt===''&&next.topic===p.topic&&p.focus===next.focus&&
-      (patch.names||patch.inputs||patch.degree||patch.purpose||patch.condition)){
+      (patch.names||patch.inputs||patch.degree||patch.purpose||patch.condition||patch.mcp)){
       next.prompt=p.prompt===promptFor(p)?promptFor(next):p.prompt
     }
     if(p.scope!==next.scope||p.topic!==next.topic||p.focus!==next.focus||p.condition?.base!==next.condition?.base)select(scopeRows(next).map(r=>r.subject))
@@ -135,6 +140,7 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
           <label>运行范围<select value={p.scope} onChange={e=>change({scope:e.target.value})}>
             {(!condition||condition.base.scope==='全部对象')&&<option>全部对象</option>}{recipe.stories.filter(r=>stage.target==='员工'||isOrg(r.subject)).map(r=><option key={r.subject}>{r.subject}</option>)}</select></label>
         </div>
+        {!!p.mcp?.length&&<p>切换规则或运行范围后，请在下一步重新校验 MCP 字段。</p>}
         {condition&&<div className="ga-rule">
           <b>命中条件</b><span>{condition.base.names[condition.base.focus]}</span>
           {unit?<><select aria-label="判定方式" value={condition.op} onChange={e=>setCondition({op:e.target.value as Condition['op']})}>
@@ -179,6 +185,8 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
           {missing.length>0&&<button className="tg-secondary da-ai" onClick={()=>change({inputs:stage.fields,prompt:''})}><Brand size={20}/>智询补齐字段</button>}</div><p className="da-origin"><Mark name="source"/>{stage.source}</p>
           {stage.fields.map(f=><label className="dm-fact" key={f}><input type="checkbox" checked={p.inputs.includes(f)}
             onChange={()=>change({inputs:p.inputs.includes(f)?p.inputs.filter(v=>v!==f):[...p.inputs,f],prompt:''})}/>{f}</label>)}
+          <McpConfig target={stage.target} subjects={samples.filter(row=>isOrg(row.subject)===(stage.target==='组织')).map(r=>r.subject)}
+            links={p.mcp??[]} update={mcp=>change({mcp,prompt:''})}/>
           {!condition&&<><h3 className="da-divider-top">引用标签</h3>
           {stage.refs.length?stage.refs.map(i=><div key={i} className="dm-fact"><b>↳</b>{p.names[i]}</div>):<p>由源字段直接生成</p>}</>}
         </div>
@@ -187,6 +195,7 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
           {p.topic==='education'&&p.focus===0&&<label>学历范围<select value={p.degree} onChange={e=>change({degree:e.target.value as Degree,prompt:''})}>
             {degreeOptions.map(s=><option key={s}>{s}</option>)}</select></label>}
           <div className="dm-note">{displayRule(p,p.focus)}</div>
+          <McpSummary links={p.mcp}/>
           {condition&&<div className="ga-preview">{samples.map(row=><div key={row.subject}>
             <span>{row.subject}</span><b>{row.values[p.focus-1]}</b><span>{row.values[p.focus]}</span>
           </div>)}</div>}
@@ -221,6 +230,7 @@ export function DemoWizard({draft,plans,gallery,cancel,save,publish}:Props){
         {condition&&<div className="ga-input">{conditionText(condition)}　·　{recipe.topic}　·　{stage.target}标签</div>}
         <div className="dm-note"><b>{name}　v{p.version}</b><div className="da-tone-detail"><MeaningBadge kind={signal.kind}/>{signalRule(p)}</div><p>{recipe.period}　·　{p.scope}　·　已复核 {reviewed.length} 项</p>
           </div>
+        <McpSummary links={p.mcp}/>
         <div className="dm-refresh" role="group" aria-label="刷新方式">
           <span>刷新方式</span>
           {refreshModes.map(mode=><label key={mode}>

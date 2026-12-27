@@ -30,7 +30,7 @@ const client=await build({
   loader:{'.png':'dataurl'},jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},bundle:true,write:false,
   platform:'browser',format:'iife',target:'chrome104',minify:true,metafile:true,legalComments:'inline'
 })
-const allowed=/^src\/((reading-basis|employee-evidence|portrait-fields|reading-examples|group-insights|portrait-tags|TagGallery|tag-condition|ResultLibrary|demo-results|TaskConsole|demo-queue|AnalysisDemo|DemoWizard|DemoAssistant|DemoArt|TagViews|demo-catalog|demo-rules|demo-assistant)\.tsx?|brand\.png|group-performance\.json)$/
+const allowed=/^src\/((tag-mcp|McpConfig|reading-basis|employee-evidence|portrait-fields|reading-examples|group-insights|portrait-tags|TagGallery|tag-condition|ResultLibrary|demo-results|TaskConsole|demo-queue|AnalysisDemo|DemoWizard|DemoAssistant|DemoArt|TagViews|demo-catalog|demo-rules|demo-assistant)\.tsx?|brand\.png|group-performance\.json)$/
 for(const file of Object.keys(client.metafile.inputs))if(file.startsWith('src/'))assert.match(file,allowed)
 const style=`
 *{box-sizing:border-box}

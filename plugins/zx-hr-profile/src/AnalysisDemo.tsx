@@ -10,6 +10,7 @@ import {Dialog} from './TagViews'
 import {DemoAssistant} from './DemoAssistant'
 import {reviewAdvice} from './demo-assistant'
 import {DemoWizard,type Draft} from './DemoWizard'
+import {McpSummary} from './McpConfig'
 import {dimensionOf,originTerms,origins,themeOf,type Dimension} from './portrait-tags'
 import {topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
 import {actions,blockers,catalogPlans,completedFor,displayRule,flow,focusPlan,fork,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
@@ -103,6 +104,7 @@ function JobDetail({job,plans,advance,open}:{job:Task;plans:Plan[];advance:()=>v
       {phase<3?<button disabled={!!issue||inPool(job)} className="tg-primary" onClick={advance}>{phase===2&&<Brand size={20}/>}{actions[phase]}</button>:
         <button className="tg-primary" onClick={()=>open(rows[0])}>查看洞察</button>}</div>
     <p>{p.scope}　·　{recipe.period}　｜　刷新方式 · {refreshText(p)}</p>
+    <McpSummary links={p.mcp}/>
     <div className="dm-progress">{['读取字段','生成标签','生成洞察'].map((label,i)=>
       <div key={i} data-status={phase>i?'done':phase===i?'current':'waiting'}><b>{phase>i?<Mark name="check"/>:i+1}</b>{label}</div>)}</div>
     {issue&&<div className="dm-alert" role="alert">{issue}</div>}
@@ -338,6 +340,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
                     </div>)}
                   </div></>}
                   <h4>来源与字段</h4><div className="da-subline"><Mark name="source"/>{s.source}</div><div className="da-fields">{s.fields.map(v=><span key={v}>{v}</span>)}</div>
+                  <McpSummary links={p.mcp}/>
                   <h4>标签关系</h4>
                   {s.refs.length>0&&<p>直接引用　{s.refs.map(j=>p.names[j]).join('、')}</p>}
                   <TagFlow plan={p} active={i} choose={j=>locate(i===j?p:p.condition&&j===p.condition.base.focus?p.condition.base:plans.find(v=>v.id===p.topic)!,j)}/>

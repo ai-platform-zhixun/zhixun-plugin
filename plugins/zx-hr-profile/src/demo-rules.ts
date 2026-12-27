@@ -1,3 +1,4 @@
+import {bindingText,evidenceFor,type Binding} from './tag-mcp.ts'
 import {portraitKeys,portraitRecipe} from './portrait-tags.ts'
 import {conditionRecipe,conditionText,type Condition} from './tag-condition.ts'
 import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type Story } from './demo-catalog.ts'
@@ -5,6 +6,7 @@ import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type St
 export const refreshModes=['定时','手动'] as const
 export type Signal = {kind:Meaning;op:'≥'|'≤';limit:string}
 export type Plan = {
+  mcp?:Binding[]
   condition?:Condition
   focusOnly?:boolean
   signals:Signal[]
@@ -38,7 +40,14 @@ export function resultTitle(p:Plan){
   return p.focusOnly?questions[p.topic][p.focus]:recipeOf(p).title
 }
 export function scopeRows(p:Plan){
-  const rows=recipeOf(p).stories.filter(s=>s.values.length>p.focus&&(p.scope==='全部对象'||p.scope===s.subject))
+  let rows=recipeOf(p).stories.filter(s=>s.values.length>p.focus&&(p.scope==='全部对象'||p.scope===s.subject))
+  const links=p.mcp
+  if(links?.length)rows=rows.map(row=>{
+    if(isOrg(row.subject)!==(recipeOf(p).stages[p.focus].target==='组织'))return row
+    const evidence=[...row.evidence]
+    evidence[p.focus]+='　MCP 本地校验 · '+links.map(link=>evidenceFor(link,row.subject)).join('。')
+    return {...row,evidence}
+  })
   if(!p.focusOnly)return rows
   return rows.map(row=>{
     const value=row.values[p.focus]
@@ -50,6 +59,10 @@ export function scopeRows(p:Plan){
   })
 }
 export function promptFor(p:Plan){
+  const instructions=basePrompt(p)
+  return p.mcp?.length?instructions+'\n补充依据（MCP 本地校验）　'+p.mcp.map(bindingText).join('；')+'。仅核对同一对象的来源数据，缺失留空，不改变标签判断。':instructions
+}
+function basePrompt(p:Plan){
   if(p.condition)return '按「'+conditionText(p.condition)+'」生成「'+p.names[p.focus]+'」。逐一列出对象、原始取值、判断结果和证据。资料不足时保留待核对。'+(p.purpose==='只看事实'?'仅陈述事实。':'补充核对建议。')
   if(p.focusOnly)return '依据「'+p.names[p.focus]+'」和它引用的标签，回答“'+resultTitle(p)+'”给出源记录与统计口径，资料不足时说明缺口。'
   const recipe=recipeOf(p)
@@ -125,6 +138,7 @@ function sameInputs(a:Plan,b:Plan){
   return a.degree===b.degree&&a.names.every((name,i)=>name===b.names[i])
 }
 function sameChain(a:Plan,b:Plan){
+  if(JSON.stringify(a.mcp??[])!==JSON.stringify(b.mcp??[]))return false
   if(a.condition||b.condition){
     if(!a.condition||!b.condition||a.condition.op!==b.condition.op||a.condition.value!==b.condition.value||
       !sameTag(a.condition.base,b.condition.base)||a.condition.base.version!==b.condition.base.version)return false
@@ -163,12 +177,12 @@ export function blockers(snapshot:Plan,plans:Plan[]){
 export function fork(base:Plan,focus:number,id:string):Plan{
   const names=[...base.names]
   names[focus]+='（新建）'
-  return {...base,id,names,focus,version:1,enabled:base.enabled.map((v,i)=>v||i===focus),scope:base.condition?.base.scope??'全部对象',prompt:'',inputs:flow(base)[focus].fields}
+  return {...base,id,names,focus,mcp:undefined,version:1,enabled:base.enabled.map((v,i)=>v||i===focus),scope:base.condition?.base.scope??'全部对象',prompt:'',inputs:flow(base)[focus].fields}
 }
 export function focusPlan(base:Plan,focus:number):Plan{
   if(focus===base.focus)return base
   const stage=flow(base)[focus]
-  return {...base,focus,inputs:stage.fields,prompt:'',scope:'全部对象'}
+  return {...base,focus,mcp:undefined,inputs:stage.fields,prompt:'',scope:'全部对象'}
 }
 export const phaseLabels=['待运行','取数完成','标签已生成','洞察已生成']
 export const actions=['运行任务','生成标签','生成洞察']

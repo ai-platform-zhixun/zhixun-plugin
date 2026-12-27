@@ -21,7 +21,7 @@ export function derive(base:Plan,id:string,name=''):Plan{
   const stage=sourceStage(base),focus=base.focus+1
   const value=stage.unit==='%'?'50':stage.unit?'1':sourceOptions(base)[0]??''
   const color:Signal={kind:stage.meaning??'达标',op:'≥',limit:''}
-  return {...base,condition:{base,op:stage.unit?'≥':'=',value},id,version:1,focus,
+  return {...base,mcp:undefined,condition:{base,op:stage.unit?'≥':'=',value},id,version:1,focus,
     names:[...base.names.slice(0,focus),name],prompt:'',inputs:stage.fields,
     signals:[...base.signals.slice(0,focus),color],enabled:[...base.enabled.slice(0,focus),true]}
 }

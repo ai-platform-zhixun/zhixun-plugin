@@ -1,3 +1,37 @@
+.zx-hr .dm .mc-links,.zx-hr .dm .mc-summary,.zx-hr .dm .mc-editor{display:grid;gap:9px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.zx-hr .dm .mc-links .dm-head{min-height:25px}
+.zx-hr .dm .mc-links .dm-link{font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.zx-hr .dm .mc-links>p,.zx-hr .dm .mc-link>span,.zx-hr .dm .mc-summary p{font-size:12px;line-height:1.6;color:var(--secondary);overflow-wrap:anywhere}
+.zx-hr .dm .mc-link,.zx-hr .dm .mc-summary{padding:10px 12px;background:var(--raised);border:1px solid var(--grid);border-radius:6px;gap:4px;overflow-wrap:anywhere}
+.zx-hr .dm .mc-summary h4{font-size:13px;margin:0}
+.zx-hr .dm .mc-link .dm-head>b{margin-right:auto}
+.zx-hr .dm .mc-link .dm-head .dm-link{margin:0}
+.zx-hr .dm .mc-links dialog:not(.da-sheet){width:min(652px,95vw);padding:20px 24px;overflow:auto;max-height:94vh}
+.zx-hr .dm .mc-editor .mc-grid,.zx-hr .dm .mc-editor .mc-picker,.zx-hr .dm .mc-editor .mc-custom{display:grid;gap:10px 16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.zx-hr .dm .mc-editor .mc-custom{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 66px auto;gap:6px}
+.zx-hr .dm .mc-editor .mc-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:7px;background:var(--raised);margin-bottom:4px}
+.zx-hr .manager.dm .mc-picker button{padding:8px 4px;border-radius:5px;color:var(--secondary);font-size:13px}
+.zx-hr .manager.dm .mc-picker [aria-pressed=true]{background:var(--surface);color:var(--action);box-shadow:var(--shadow);font-weight:600}
+.zx-hr .dm .dm-config .mc-editor label:not(.dm-fact){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:13px}
+.zx-hr .dm .mc-editor .mc-wide{grid-column:1/-1}
+.zx-hr .dm .mc-editor input:not([type=checkbox]){width:100%;min-width:0;height:34px;font-size:13px}
+.zx-hr .dm .mc-editor input[readonly]{background:var(--raised);color:var(--secondary)}
+.zx-hr .dm .mc-editor .dm-fact{padding:8px 12px;border:1px solid var(--control);border-radius:6px}
+.zx-hr .dm .mc-editor .dm-fact:has(:checked){border-color:var(--brand)}
+.zx-hr .dm .mc-editor code{display:block;color:var(--secondary);font-size:12px;font-weight:400}
+.zx-hr .dm .mc-editor .mc-json{padding:8px 0;min-width:0;font-size:13px}
+.zx-hr .dm .mc-editor summary{cursor:pointer;color:var(--secondary)}
+.zx-hr .dm .mc-json pre{margin:8px 0;background:var(--raised);padding:10px;max-height:126px;overflow:auto;border-radius:6px}
+.zx-hr .dm .mc-editor .mc-json textarea{font:12px/1.55 Consolas,monospace;resize:vertical;width:100%;min-height:145px;white-space:pre}
+.zx-hr .dm .mc-report{border-radius:6px;padding:12px;background:var(--mint);color:var(--good);font-size:13px;display:grid;gap:6px}
+.zx-hr .dm .mc-report>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.zx-hr .dm .mc-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--grid);padding-top:14px}
+.zx-hr .dm .mc-foot>span{margin-right:auto;color:var(--secondary);font-size:12px}
+@media(max-width:620px){
+  .zx-hr .dm .mc-links dialog:not(.da-sheet){padding:14px}
+  .zx-hr .dm .mc-editor .mc-grid{grid-template-columns:minmax(0,1fr)}
+  .zx-hr .dm .mc-foot>span{width:100%}
+}
 .zx-hr .dm .ga-page{display:grid;gap:14px}
 .zx-hr .dm .ga-title>span{font-size:12px;border-left:1px solid var(--control);padding-left:12px}
 .zx-hr .dm :is(.ga-complete,.ga-tools,.ga-tabs,.ga-group,.ga-tag>span,.ga-rule,.ga-modes,.ga-results button){display:flex;align-items:center;gap:9px}
