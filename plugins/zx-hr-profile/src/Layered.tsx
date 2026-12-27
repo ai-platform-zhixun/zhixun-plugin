@@ -7,6 +7,8 @@ import { Stats } from './SourceCharts'
 import type { Area } from './regions'
 import type { Mode } from './studio'
 import { panelFacts, panelModes, position, type Panel } from './panel-source'
+import { TopicBoard, type LinkedSection } from './TopicBoard'
+import { topicPage } from './dimension-topics'
 import { exampleReading } from './executive-reading'
 import { assessment, plain } from './reading-basis'
 import { ReadingBody, BriefBody } from './ReadingBody'
@@ -376,7 +378,7 @@ function Reading({
   return (
     <div className="ly-reading" data-specialist={tab>0} data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
-        <span className="ly-ai">{tab ? '智询洞察' : 'AI'}</span>
+        <span className="ly-ai">{tab ? title + ' · 综合洞察' : 'AI'}</span>
       </div>
       {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> :
         <BriefBody result={briefing} emphasizeAttention={demo} />}
@@ -566,6 +568,9 @@ export function Layered({
     })
     return { cards, group, g }
   })
+  const focused = demo && subject && tab && !overview
+    ? topicPage(subject, tab - 1, exampleReading(subject, false, x)) : undefined
+  const native: LinkedSection[] = []
   const sections = cardsForSection.map(({ cards, group, g }) => {
     const selected = cards.filter(({ c }) => panelFacts(c)).map(({ item }) => item)
     const more = detailArea === g.name
@@ -621,10 +626,8 @@ export function Layered({
     const insight = (name: string, charts: Chart[], primary = true, note = '') => demo ? (
       <GroupInsight key={id + name} name={name} primary={primary} copy={chartGroupInsight(x, tab, name, charts, note)} />
     ) : undefined
-    const groupReading = insight(g.name, cards.map(({ c }) => c), true, g.note)
-    return (
-      <div key={tab + g.name} className="ly-section" data-section={g.name}>
-        {inline ? (
+    const groupReading = focused ? <></> : insight(g.name, cards.map(({ c }) => c), true, g.note)
+    const main = inline ? (
           drawZone(inline, {
             title: g.name,
             cards: tiles.length ? tiles : null,
@@ -646,8 +649,18 @@ export function Layered({
               <div>{tab > 0 && <b className="ly-insight-label">智询洞察</b>}{note}</div>
             </div>}
           </section>
-        )}
-        {group.filter((z) => z !== inline).map((z) => drawZone(z, undefined, insight(z.name, [], false)))}
+        )
+    const rest = group.filter((z) => z !== inline)
+    if (focused) {
+      native.push({ name: g.name, body: <div key={g.name} className="ly-section" data-section={g.name}>{main}</div> })
+      for (const z of rest) native.push({ name: z.name, body:
+        <div key={z.name} className="ly-section" data-section={z.name}>{drawZone(z, undefined, <></>)}</div> })
+      return null
+    }
+    return (
+      <div key={tab + g.name} className="ly-section" data-section={g.name}>
+        {main}
+        {rest.map((z) => drawZone(z, undefined, insight(z.name, [], false)))}
       </div>
     )
   })
@@ -711,7 +724,7 @@ export function Layered({
           ))}
         </div>
       </div>
-      {!orgHome && <Stats items={Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
+      {!orgHome && <Stats items={focused?.metrics.length ? focused.metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && reading}
       {full &&
         !payload?.facts &&
@@ -732,7 +745,7 @@ export function Layered({
         ) : (
           <p role="status">正在读取全面明细</p>
         ))}
-      {overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
+      {focused ? <TopicBoard key={id} page={focused} native={native} full={full}/> : overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
     </div>
   )
 }

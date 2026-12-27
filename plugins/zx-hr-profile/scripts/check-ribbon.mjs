@@ -22,10 +22,12 @@ export async function checkRibbon({ page, app, desk, out }) {
     assert.equal(await bar.locator('.qx-utils,.qx-tools,.qx-date,.hw-tool,.ai-entry').count(), 0)
     assert.doesNotMatch(await bar.innerText(), /可视化|保存专题|更多|总结|报告|WeKnora/)
     const height = await panel.evaluate(e => [e.offsetHeight, e.scrollHeight - e.clientHeight])
-    if(await bar.evaluate(e=>e.closest('[data-reading]')?.dataset.reading==='true')){
-      assert.ok(height[0]>0 && height[1]<=1,'阅读功能栏不得裁切')
-      if(await bar.evaluate(e=>e.clientWidth>=1050))assert.ok(await bar.evaluate(e=>e.offsetHeight<=48),'宽窗中功能栏只有一行')
-    }else assert.deepEqual(height, [80, 0], '常规功能栏高度保持不变')
+    assert.deepEqual(height, [80, 0], '洞察和常规看板共用第二行功能栏')
+    assert.ok(await panel.locator('button .rb-big-icon').evaluateAll(icons=>icons.every(icon=>{
+      const r=icon.querySelector('svg').getBoundingClientRect()
+      const b=icon.closest('button').getBoundingClientRect()
+      return r.width>=18&&r.bottom<=b.bottom-12&&Math.abs((r.left+r.right-b.left-b.right)/2)<3
+    })),'命令图标在文字上方居中')
     assert.ok(await bar.evaluate(e => e.scrollWidth <= e.clientWidth))
   }
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
@@ -50,8 +52,7 @@ export async function checkRibbon({ page, app, desk, out }) {
       assert.equal(await select(name).getAttribute('aria-selected'), 'true')
       assert.equal(await desk.locator('textarea').inputValue(), '保留这段输入')
       const overflow = await panel.evaluate(e => e.scrollWidth > e.clientWidth)
-      const compact=await bar.evaluate(e=>e.closest('[data-reading]')?.dataset.reading==='true')
-      assert.equal(overflow,!compact&&width===360)
+      assert.equal(overflow,width===360)
       if (overflow) {
         await panel.evaluate(e => e.scrollLeft = e.scrollWidth)
         assert.ok(await panel.evaluate(e => e.lastElementChild.getBoundingClientRect().right <= e.getBoundingClientRect().right + 1))

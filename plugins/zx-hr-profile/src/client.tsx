@@ -1,4 +1,5 @@
 import leader from './leader.css'
+import topicBoard from './topic-board.css'
 import readingDensity from './reading-density.css'
 import { ConversationHost, type HostConversation } from './PortraitConversation'
 import chat from './chat.css'
@@ -77,7 +78,7 @@ export function apply(ctx: Client) {
       layout +
       '\n' +
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
-    node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity
+    node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard
     node.textContent += '\n' + demoStyles + '\n' + queueStyles
     document.head.append(node)
     return () => node.remove()

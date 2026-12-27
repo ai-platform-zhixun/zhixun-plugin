@@ -1,0 +1,120 @@
+/* Scope to the analysis canvas. The overview, registry and editable dashboards keep their own controls. */
+.zx-hr .hr-container[data-wk] .hw-body .ly:not(.org-home):not(.person-home) {
+  container-name: hr-analysis;
+  --tp-blue: var(--blueText);
+  --tp-teal: #14988e;
+  --tp-wash: color-mix(in srgb,var(--tp-blue) 4%,var(--surface));
+  --tp-dim: color-mix(in srgb,var(--ink) 72%,var(--surface));
+  & .ly-top { margin: 2px 0 8px; gap: 7px 9px }
+  & .hw-stats { margin: 0 0 8px; gap: 7px }
+  & .ly-reading[data-specialist=true] {
+    padding: 10px 14px; border-radius: 9px; margin: 0 0 10px;
+    & .ly-cap { margin: 0 0 4px }
+    & .hr-reading-body p { font-size: 13px; line-height: 1.55; margin: 3px 0 }
+    & .hr-reading-body p:first-child { font-size: 15px; line-height: 1.45 }
+    & .ly-actions { margin-top: 6px; padding-top: 5px; gap: 4px 16px }
+    & .ly-actions button { font-size: 12px }
+  }
+  & .ly-section .ly-group-insight { border-radius: 8px; padding: 9px 13px }
+  & .ly-section .ly-group-insight .ly-group-copy p { font-size: 13px; line-height: 1.55 }
+  & .tp-section .tp-region {
+    color: var(--ink); background: var(--surface); border: 1px solid var(--grid);
+    border-radius: 9px; padding: 9px 13px 11px; display: grid; grid-template-columns: minmax(0,1fr); gap: 7px;
+  }
+  & .tp-region .tp-head {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 3px 11px; margin: 0;
+    & h3 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 15px; font-weight: 650 }
+    & h3 span { font-variant-numeric: tabular-nums; color: var(--tp-blue); font-size: 13px }
+  }
+  & .tp-region :is(.tp-head,.ly-group-header) button {
+    display: inline-flex; align-items: center; gap: 4px; border: 0; color: var(--tp-blue);
+    font-size: 12px; background: none; padding: 3px; cursor: pointer;
+    &:hover { text-decoration: underline }
+  }
+  & .tp-body { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 10px 18px }
+  & .tp-body .tp-insight {
+    padding: 0; border: 0; background: none; align-self: center;
+    & .ly-group-header { margin: 0; align-items: center }
+    & h4 { display: flex; align-items: center; gap: 5px }
+    & .ly-group-copy p.tp-result { font-size: 14px; font-weight: 550; margin: 2px 0 6px; color: var(--ink) }
+    & .ly-group-copy p.tp-result strong { font-size: inherit; font-weight: 700; color: var(--tp-blue) }
+    & details { border: 0; background: none; padding: 0; margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--tp-dim) }
+    & summary { color: var(--tp-blue); cursor: pointer; width: fit-content }
+    & ul { padding-left: 17px; margin: 4px 0 0 }
+  }
+  & .tp-methods {
+    font-size: 13px; margin: 0; display: grid; gap: 4px; line-height: 1.5; color: var(--tp-dim);
+    & > div { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 8px }
+    & dt { font-size: 12px; padding: 1px 5px; background: var(--tp-wash); color: var(--tp-blue); border-radius: 4px; font-weight: 550 }
+    & dd { margin: 0; text-align: left; color: var(--tp-dim) }
+  }
+  & .tp-plots { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit,minmax(min(100%,184px),1fr)); align-self: center }
+  & .tp-plot {
+    text-align: left; cursor: pointer; border-radius: 7px; padding: 10px 13px; min-width: 0;
+    background: var(--tp-wash); color: var(--ink); border: 1px solid transparent;
+    font: inherit; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums;
+    display: flex; flex-direction: column; gap: 8px; white-space: normal; justify-content: center;
+    &:hover, &:focus-visible { border-color: color-mix(in srgb,var(--tp-blue) 36%,var(--surface)) }
+    & b { color: var(--ink); font-weight: 650 }
+    & > span { display: block; width: 100%; min-width: 0 }
+    & .tp-plot-title { color: var(--ink); font-size: 13px; font-weight: 650 }
+    & .tp-meter { display: flex; gap: 2px; height: 8px; border-radius: 3px; overflow: hidden }
+    & .tp-legend { display: flex; flex-wrap: wrap; gap: 6px 15px; margin-top: 9px }
+    & .tp-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px }
+    & .tp-bars { display: grid; gap: 5px; grid-template-columns: fit-content(48%) minmax(18px,1fr) auto; column-gap: 9px }
+    & .tp-bars > span { display: grid; grid-column: 1/-1; grid-template-columns: subgrid; align-items: center }
+    & .tp-bars b { text-align: right; white-space: nowrap }
+    & .tp-bars i { display: block; height: 6px; background: var(--grid); border-radius: 2px }
+    & .tp-bars i i { background: var(--tp-blue) }
+    & .tp-compare { grid-template-columns: fit-content(36%) minmax(26px,1fr) auto auto; gap: 4px 6px }
+    & .tp-compare > span > i { position: relative; background: var(--grid) }
+    & .tp-compare > span > i:before { content: ""; position: absolute; left: 50%; top: -7px; height: 20px; border-left: 1px dashed var(--tp-dim); opacity: .7 }
+    & .tp-compare small { font-size: 12px; color: var(--tp-dim); text-align: right }
+    & .tp-compare > small { grid-column: 1/-1; text-align: left; margin-top: 4px }
+    & .tp-months > span > i { height: 11px; background: none }
+    & .tp-months > span > i > i { height: 5px }
+    & .tp-months > span > i > i:first-child { background: #9aaeca; margin-bottom: 1px }
+    & .tp-trend { height: 111px; position: relative; color: var(--tp-blue); margin: 0 auto; width: calc(100% - 16px) }
+    & .tp-trend svg { width: 100%; height: 100%; position: absolute; inset: 0 }
+    & .tp-trend > span { position: absolute; top: 0; height: 100% }
+    & .tp-trend i { position: absolute; width: 8px; height: 8px; margin: -4px; background: currentColor; border: 1px solid var(--surface); border-radius: 50% }
+    & .tp-trend :is(b,small) { font-size: 12px; font-style: normal; white-space: nowrap; position: absolute; transform: translateX(-50%) }
+    & .tp-trend b { bottom: 6px; left: 50%; color: var(--tp-blue) }
+    & .tp-trend small { bottom: 0; color: var(--tp-dim) }
+    & .tp-matrix { display: grid; gap: 5px; overflow-wrap: anywhere }
+    & .tp-matrix > span { display: flex; gap: 5px 12px; align-items: center; flex-wrap: wrap }
+    & .tp-matrix > span+span { border-top: 1px solid var(--grid); padding-top: 5px }
+    & .tp-matrix > span > span:first-child { margin-right: auto; color: var(--tp-dim) }
+    & .tp-timeline > span > span:last-child:not(:first-child) { color: var(--tp-dim) }
+    & .tp-timeline > span:before { content: ""; background: var(--tp-blue); width: 6px; height: 6px; border-radius: 50% }
+    & .tp-matrix:not(.tp-timeline,.tp-skills) > span > span:last-child:not(:first-child) { min-width: 20%; text-align: right }
+    & .tp-level { display: flex; gap: 3px }
+    & .tp-level i { height: 7px; border-radius: 2px; background: var(--grid); width: 18px }
+    & .tp-level i[data-on=true] { background: var(--tp-teal) }
+  }
+  & .tp-table { font-size: 13px; overflow: auto; max-height: 260px; padding: 0 9px 5px; background: var(--tp-wash); border-radius: 6px }
+  & .tp-table table { border-collapse: collapse; width: 100% }
+  & .tp-table caption { text-align: left; font-weight: 650; padding: 6px 4px }
+  & .tp-table :is(th,td) { padding: 4px; border-top: 1px solid var(--grid); text-align: right }
+  & .tp-table th { text-align: left; font-weight: 500 }
+  & .tp-original { border-left: 2px solid var(--grid); padding-left: 10px; min-width: 0 }
+}
+/* On a narrow canvas the profile moves above the charts. Keep all fields accessible. */
+.zx-hr .hr-container[data-wk] .px-person:has(.tp-board) .px-id {
+  & dl { margin-top: 10px }
+  & dl > div { margin: 0; padding: 6px 0 }
+  & p { margin: 3px 0 7px }
+}
+@container pxview (max-width:780px) {
+  .zx-hr .hr-container[data-wk] .px-person:has(.tp-board) .px-id {
+    padding: 9px 12px; display: flex; flex-wrap: wrap; column-gap: 10px; align-items: center;
+    & > .bd-face { width: 36px; height: 36px; margin: 0 }
+    & p { margin: 0 auto 0 0 }
+    & dl { flex: 0 0 100%; gap: 0 20px; margin-top: 7px; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)) }
+    & dl > div { padding: 3px 0; gap: 4px }
+    & dd { overflow-wrap: anywhere }
+  }
+}
+@container hr-analysis (max-width: 759px) {
+  .zx-hr .hr-container[data-wk] .hw-body .ly .tp-board .tp-section .tp-body { grid-template-columns: minmax(0,1fr) }
+}

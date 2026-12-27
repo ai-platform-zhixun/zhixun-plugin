@@ -257,6 +257,9 @@ export function chartGroupInsight(x: Data, tab: number, group: string, cards: Ch
   if (/工时|饱和|投入|月度明细/.test(group))
     return by('工时差异先看工作日分母', '对照有效工作日和排班调整，再判断哪些任务投入发生变化。',
       !x.person && tab === 4 && x.path.length === 2 ? d.analysis.split('。')[0] + '。' : undefined)
+  if (/学习|培训|课程/.test(group))
+    return by('培训与岗位实践', '按课程主题核对后续参与的任务、实操验证及承担角色。',
+      matched.length ? '' : note || '尚无可比较的培训时段，需核对课程登记与实操记录。')
   if (/任职|借调|职业|转折|汇报|岗位/.test(group) && !/轮岗|交接|变化/.test(group)) {
     if (x.person) {
       const source = staffEvidence(x)
@@ -284,7 +287,7 @@ export function chartGroupInsight(x: Data, tab: number, group: string, cards: Ch
     const annual = x.person ? staffEvidence(x).annualLine : undefined
     return by('按登记期核对表现与评价', '把正式考核、360 分项和项目记录分别追溯到对应期间。', annual || undefined)
   }
-  if (/学习|培训|课程|技能|资格|专业基础/.test(group))
+  if (/技能|资格|专业基础/.test(group))
     return by('学习情况要和应用机会一起看', '选有匹配关系的课程与任务，核对课程内容是否用到了实际工作中。')
   if (/教育|学历|年龄|背景|人员结构|人员分布|个人档案/.test(group))
     return by('人员构成和岗位要求分开核对', '结合登记口径和岗位实际工作，找出值得追查的分布差异。',

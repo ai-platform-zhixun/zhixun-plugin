@@ -4,7 +4,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| zx-hr-profile | 1.0.16 | Windows RC2 集团员工连续三年绩效与新人表现、统计口径、V1.1 集团管理追问，保留部门考核、个人档案与原看板 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |
+| zx-hr-profile | 1.0.17 | Windows RC2 组织四维和员工五维的图表、综合及子维度洞察，两行功能栏、纵向首页与原图联动 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |
 | zx-hr-profile | 1.0.14 | Windows RC2 组织和员工洞察分层阅读，保留五维员工内容、对话和九维看板，点击维度总标题页内直达 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |
 | zx-hr-profile | 1.0.13 | Windows RC2 员工五维洞察，学历、任职、资质、年度绩效和投入同源，保留九维看板与智询对话 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/insight-page.md) |
 | zx-hr-profile | 1.0.11 | Windows RC2 智询洞察恢复对话栏和工作台标识。组织四维、员工五维接回原数据看板，指定 V1.3 批次保留同期判断与记录 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/insight-page.md) |

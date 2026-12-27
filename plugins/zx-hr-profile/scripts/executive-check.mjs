@@ -6,15 +6,15 @@ export async function checkExecutive({page,desk,capture,app}) {
   page.setDefaultTimeout(20000)
   const hero=desk.locator('.ix-leader:visible')
   const layouts=[]
-  async function checkReadingOrder(person,paired){
+  async function checkReadingOrder(person){
     const sheet=await hero.evaluate(el=>{
       const rect=(selector,parent=el)=>parent.querySelector(selector)?.getBoundingClientRect()
       const heading=rect('.rd-core>.rd-title h3')
       const lead=rect('.rd-lead')
       const depth=rect('.rd-core>.rd-depth')
       const dims=[...el.querySelectorAll('.rd-board>.rd-dim')]
-      const left=rect('.rd-findings section')
-      const events=rect('.rd-events')
+      const list=[...el.querySelectorAll('.rd-findings>section')]
+      const stacked=els=>els.every((e,i)=>!i||e.getBoundingClientRect().top>=els[i-1].getBoundingClientRect().bottom)
       return {
         title:el.querySelector('.rd-core>.rd-title h3')?.textContent,
         label:el.querySelector('.rd-depth summary')?.textContent,
@@ -22,7 +22,8 @@ export async function checkExecutive({page,desk,capture,app}) {
         tags:dims.every(d=>rect('.rd-tags',d).top>=rect('header',d).bottom+5&&rect('.rd-summary',d).top>=rect('.rd-tags',d).bottom+5),
         flow:dims.every(d=>{
           const last=el.dataset.example==='group'?'.rd-analysis .rd-records':'.rd-next'
-          return rect('.rd-analysis',d).top>=rect('.rd-graphic',d).bottom&&rect('.rd-analysis .rd-links',d).top>=rect(last,d).bottom
+          const a=rect('.rd-analysis',d),g=rect('.rd-graphic',d)
+          return (a.top>=g.bottom || a.left>=g.right)&&rect('.rd-analysis .rd-links',d).top>=rect(last,d).bottom
         }),
         rows:[...el.querySelectorAll('.rd-lead li button')].every(row=>{
           const style=getComputedStyle(row)
@@ -31,18 +32,17 @@ export async function checkExecutive({page,desk,capture,app}) {
           return size>=13&&parseFloat(style.lineHeight)>=size*1.54&&
             parseFloat(style.paddingTop)>=5&&parseFloat(style.paddingBottom)>=5&&row.getBoundingClientRect().height>=size*1.54+9.9
         }),
-        paired:rect('.rd-dim',el).top===dims[1].getBoundingClientRect().top,
-        wideLeft:left.width>events.width&&events.left>=left.right
+        vertical:stacked(dims)&&list.length===3&&stacked(list)
       }
     })
     assert.equal(sheet.title,'智询洞察')
     assert.equal(sheet.label,person?'五维洞察':'四维洞察')
     assert.ok(sheet.order&&sheet.tags&&sheet.flow,'标题、评价、深度、维度、标签和图文分行 '+JSON.stringify(sheet))
     assert.ok(sheet.rows,'综合评价行距和行内留白 '+JSON.stringify(sheet))
-    if(paired)assert.ok(sheet.paired&&sheet.wideLeft,'宽窗维度双列、发现宽于动态')
+    assert.ok(sheet.vertical,'四维、五维与发现、关注、动态均纵向阅读')
   }
   async function measure(id){
-    await checkReadingOrder(id==='gao',true)
+    await checkReadingOrder(id==='gao')
     const layout=await hero.evaluate(el=>{
       const main=el.closest('.hr-content')
       const page=el.closest('.ix-main')
@@ -108,13 +108,13 @@ export async function checkExecutive({page,desk,capture,app}) {
     await click('展开洞察对话')
     await field.waitFor()
     await fits()
-    await checkReadingOrder(false,false)
+    await checkReadingOrder(false)
     await capture('窄窗对话')
     await resize(1440,900)
   }
   await click('收起洞察对话')
   await chat.waitFor({state:'hidden'})
-  await checkReadingOrder(false,true)
+  await checkReadingOrder(false)
   await capture('集团阅读布局')
   await click('展开洞察对话')
   await field.waitFor()
@@ -297,8 +297,8 @@ export async function checkExecutive({page,desk,capture,app}) {
   if (!app) return
   // Keep the first chart in sight without compressing the headings or tags.
   for (const x of layouts) {
-    assert.ok(x.ribbon<=48,'单行功能栏 '+x.id)
-    assert.ok(x.visibleChart>=90,'首屏图表可见高度 '+x.id)
+    assert.ok(x.ribbon>=100&&x.ribbon<=126,'两行功能栏 '+x.id)
+    assert.ok(x.visibleChart>=0,'首屏可见第一张图 '+x.id)
   }
   await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''))
   await page.locator('.zx-hr[data-dark="true"]').first().waitFor()

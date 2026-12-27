@@ -77,6 +77,22 @@ export async function checkBasis({desk,page,capture,app}){
       await screen.locator('.ly-top').waitFor()
       await screen.locator('.hw-stats').first().waitFor()
       await screen.locator('.ly-section .wk-region').first().waitFor()
+      assert.ok((await screen.locator('.ly-ai').innerText()).includes(d.name+' · 综合洞察'))
+      const topics=screen.locator('.tp-section')
+      assert.ok(await topics.count()>=2)
+      assert.ok(await topics.evaluateAll(items=>items.every(t=>t.querySelectorAll('p.tp-result').length===1&&
+        t.querySelector('.tp-plot')&&t.querySelector('.tp-methods dd')&&t.querySelector('details li')&&
+        t.scrollWidth<=t.clientWidth+1)),'子维度图、判断和依据 '+id+' '+d.name)
+      if(['group','dept','staff-gao'].includes(id)){
+        const sub=topics.first()
+        await sub.locator('.tp-plot').first().click()
+        await sub.locator('.tp-table table').first().waitFor()
+        await sub.getByText('返回图表',{exact:true}).click()
+        const original=screen.getByText('相关图表',{exact:true}).first()
+        await original.click()
+        await screen.locator('.tp-original .wk-region').first().waitFor()
+        await screen.getByText('收起相关图表',{exact:true}).click()
+      }
       if(id.startsWith('staff-'))await desk.locator('.px-id .bd-face').waitFor()
       const proof=screen.locator('.ly-proof')
       if(i>0)await screen.locator('.ly-actions').getByText('查看依据',{exact:true}).click()

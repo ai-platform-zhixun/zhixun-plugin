@@ -29,7 +29,11 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
       assert.equal(await item.getByRole('heading', { name: '智询洞察', exact: true }).count(), 1)
       assert.ok((await item.locator('.ly-group-copy p').first().innerText()).trim().length > 10)
       assert.ok(await item.locator('details li').count())
-      assert.equal(await item.locator('p.hr-insight-attention > b').innerText(), '关注')
+      if(await item.locator('.tp-result').count()){
+        const methods=await item.locator('.tp-methods dt').allTextContents()
+        assert.ok(methods.length>0&&methods.length===new Set(methods).size&&methods.every(m=>['比较','拆分','关联','缺口'].includes(m)))
+        assert.ok(await item.locator('.tp-methods dd').evaluateAll(rows=>rows.every(row=>row.innerText.trim().length>3)))
+      }else assert.equal(await item.locator('p.hr-insight-attention > b').innerText(), '关注')
     }
     groupCount += expected
   }
