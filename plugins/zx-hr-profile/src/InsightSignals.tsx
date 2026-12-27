@@ -1,3 +1,4 @@
+import { Generation } from './Loading'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Reading } from './executive-reading'
 import { signalsFor, type InsightSignal } from './insight-signals'
@@ -16,10 +17,11 @@ export function SignalDetail({signal:s,close,open}:{signal:InsightSignal;close:(
     <article>
       <div><strong>{s.label}</strong><span data-meaning={s.meaning}>{s.meaning}</span>
         <button type="button" aria-label="关闭标签依据" onClick={close}>×</button></div>
-      <p>{s.subject} · {s.period}</p>
+      <Generation key={s.key}><p>{s.subject} · {s.period}</p>
       <dl>{[['实际情况',s.fact],['判断条件',s.rule],['数据来源',s.source]].map(([k,v])=>
         <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {open&&<button type="button" onClick={()=>{close();open(s.label)}}>查看相关明细 →</button>}
+      </Generation>
     </article>
   </dialog>
 }

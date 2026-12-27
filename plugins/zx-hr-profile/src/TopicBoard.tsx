@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { useDimensionGeneration } from './DimensionInsight'
 import { InsightNumbers } from './InsightText'
-import { Loading } from './Loading'
+import { Generation, Loading } from './Loading'
 import { fmt } from './reading-basis'
 import type { Plot, Topic, TopicPage, Method } from './dimension-topics'
 
@@ -91,6 +91,7 @@ function PlotBody({plot:p}:{plot:Plot}){
 
 function TopicRow({topic,source,full}:{topic:Topic;source:string;full:boolean}){
   const [table,show]=useState(false)
+  const [opened,expand]=useState(false)
   const gen=useDimensionGeneration()
   const evidence=topic.evidence.length?topic.evidence:topic.plots.flatMap(values)
   return <section tabIndex={-1} className="tp-section ly-group-insight tp-insight" data-section={topic.name} aria-label={topic.name+' 智询洞察'}>
@@ -103,20 +104,21 @@ function TopicRow({topic,source,full}:{topic:Topic;source:string;full:boolean}){
     <button type="button" disabled={gen.pending} className="tp-refresh" title="重新生成" aria-label={topic.name+' 重新生成智询洞察'} onClick={gen.regenerate}>
       <I k="restore" s={13}/>
     </button>
-    <details>
+    <details onToggle={e=>expand(e.currentTarget.open)}>
       <summary>查看依据</summary>
+      <Generation key={String(opened)} delay={opened?640:0}>
       <div className="tp-evidence">
         <div className="tp-tools">
           <span>{source}</span>
           <button type="button" aria-pressed={table} onClick={()=>show(!table)}>
             <I k="table" s={14}/>{table?'返回图表':'明细'}</button>
         </div>
-        {table?<div className="tp-table">
+        {table?<Generation delay={640}><div className="tp-table">
           {topic.plots.map(p=><table key={p.title}><caption>{p.title}</caption><tbody>
             {values(p).map((row,i)=>
               <tr key={i}>{row.map((cell,j)=>j===0?<th key={j} scope="row">{cell}</th>:<td key={j}>{cell}</td>)}</tr>)}
           </tbody></table>)}
-        </div>:<div className="tp-plots">{topic.plots.map(p=>
+        </div></Generation>:<div className="tp-plots">{topic.plots.map(p=>
           <button type="button" className="tp-plot" key={p.title} data-kind={p.kind} onClick={()=>show(true)} aria-label={p.title+' · 查看图表明细'}>
             <span className="tp-plot-title">{p.title}</span>
             <PlotBody plot={p}/>
@@ -124,6 +126,7 @@ function TopicRow({topic,source,full}:{topic:Topic;source:string;full:boolean}){
         <dl className="tp-methods">{topic.checks.map(([k,v])=><div key={k} data-method={k}><dt>{methods[k]}</dt><dd>{v}</dd></div>)}</dl>
         <ul>{evidence.map((row,i)=><li key={i}>{row.filter(Boolean).join(' · ')}</li>)}</ul>
       </div>
+      </Generation>
     </details>
   </section>
 }

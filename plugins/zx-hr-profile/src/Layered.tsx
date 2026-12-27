@@ -1,3 +1,4 @@
+import { RotationPanel } from './RotationPanel'
 import { ReviewRadar } from './ReviewRadar'
 import { intervalOrder } from './display'
 
@@ -19,7 +20,7 @@ import { ReadingBody, BriefBody } from './ReadingBody'
 import { dimensionBrief, suitableReading } from './dimension-brief'
 import { chartGroupInsight, dimensionInsight } from './dimension-insights'
 import { GroupInsight, useDimensionGeneration } from './DimensionInsight'
-import { Loading } from './Loading'
+import { Generation, Loading } from './Loading'
 import { normalizeReading, isNoAction } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import type { Data } from './analysis'
@@ -405,7 +406,7 @@ function Reading({
         {status.includes('刷新') && <button onClick={refresh}>刷新画像</button>}
       </div>
       {panel === 'proof' ? (
-        <div className="ly-proof" aria-label="洞察依据">
+        <Generation delay={demo?720:0}><div className="ly-proof" aria-label="洞察依据">
           {profile?.date ?? x.date} · {session.hr ? '人力' : '领导'}视角
           {people}
           {result && (
@@ -420,7 +421,7 @@ function Reading({
               </p>
             ))
           ) : demoCopy ? (
-            demoCopy.evidence.map(line => <p key={line}>{line}</p>)
+            Array.from(new Set(demoCopy.evidence)).map(line => <p key={line}>{line}</p>)
           ) : (
             <>
               <p>
@@ -435,14 +436,14 @@ function Reading({
               ))}
             </>
           )}
-        </div>
+        </div></Generation>
       ) : (
         panel && (
-          <Draft
+          <Generation key={draftKey} delay={demo&&panel==='task'&&!session.drafts.has(draftKey)?1250:0}><Draft
             key={draftKey}
             initial={session.drafts.get(draftKey) ?? (panel === 'task' ? followUp : '')}
             change={(v) => session.drafts.set(draftKey, v)}
-          />
+          /></Generation>
         )
       )}
     </div>
@@ -750,7 +751,8 @@ export function Layered({
         </div>
       </div>
       {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
-      {!orgHome && reading}
+      {!orgHome && <Generation delay={dashboard&&demo?830:0}>{reading}</Generation>}
+      {dashboard&&tab===2&&profile?.rotation&&<RotationPanel rotation={profile.rotation} x={x} enter={enter} visit={openEmployee}/>}
       {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={readingKey('review',x.version,x.revision,scope)} review={profile.review}/>}
       {loadCharts &&
         !payload?.facts &&

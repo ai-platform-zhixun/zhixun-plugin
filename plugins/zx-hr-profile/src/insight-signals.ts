@@ -29,6 +29,9 @@ for (const topic of [...topics,...portraitKeys]) {
 }
 
 export function signalFor(r:Reading,id:string|undefined,label:string):InsightSignal {
+  if(r.rotation?.label===label&&label)return {key:'rotation/'+label,subject:r.name,label,
+    meaning:r.rotation.meaning,dimension:r.dimensions[1].name,source:'轮岗异动、计划日期与原岗交接安排',period:'截至 '+r.date,
+    fact:r.rotation.answer,rule:'已生效按员工去重，交流到岗和未来计划不计入已生效。待交接指尚未明确原岗接手人。'}
   const dim=r.dimensions.find(d=>d.tags.includes(label))
   const base:InsightSignal={key:'record:'+label,subject:r.name,label,meaning:'事实',dimension:dim?.name??'基本信息',
     period:'截至 '+r.date,source:dim?.name??'当前档案',rule:'按当前对象已登记的信息展示。',fact:plain(dim?.summary||label)}

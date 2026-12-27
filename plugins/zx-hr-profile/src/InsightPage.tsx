@@ -10,7 +10,7 @@ import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
 import { I } from './Charts'
-import { Loading } from './Loading'
+import { Generation, Loading } from './Loading'
 import { InsightNumbers } from './InsightText'
 import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
 import { playDemo } from './demo-playback'
@@ -41,7 +41,7 @@ type Props = {
   enter: (path: number[]) => void
 }
 type View = { topic: string; question?: string }
-type Job = { id: number; started: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean }
+type Job = { id: number; started: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean; response?: string }
 type Turn = { view: View; question: string; reply: string; info: TurnInfo; stopped?: boolean }
 
 function chartTopic(item: Indicator, person: boolean) {
@@ -259,12 +259,12 @@ function Evidence({
             <I k="x" />
           </button>
         </header>
-        <div className="ix-facts">
+        <Generation key={item.title}><div className="ix-facts">
           <p>{scope}</p>
           {item.details.map((v, i) => (
             <p key={i}>{v}</p>
           ))}
-        </div>
+        </div></Generation>
         <footer>
           <button onClick={close}>返回洞察</button>
           {drill && <button onClick={drill}>下钻生成</button>}
@@ -447,8 +447,8 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   useEffect(() => {
     if (!pending) return
     const { target, previous, reason, discuss } = pending
-    let reply = ''
-    if (discuss && target.question) {
+    let reply = pending.response ?? ''
+    if (pending.response===undefined && discuss && target.question) {
       const result = reportFor(target.topic)
       const figure = plotFor(target.topic,target.question)
       reply = figure?.note || [result.lines[0], result.lines[1], result.watch[0]?.text]
@@ -456,6 +456,12 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     }
     timer.current = playDemo(reply, generationDelay[reason], showPartial, () => {
       if (id.current !== pending.id) return
+      if(pending.response!==undefined){
+        save(list=>[...list.slice(-19),{view:target,question:target.question!,reply,
+          info:{...demoInfo(pending),ended:Date.now()}}])
+        schedule(undefined)
+        return
+      }
       if (
         previous &&
         reason !== 'entry' &&
@@ -529,7 +535,8 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   }
 
   function drillScope(path: number[], focus = '全景') {
-    if (pending || path.join() === x.path.join()) return
+    if (path.join() === x.path.join()) return
+    if(pending)stop()
     setTopic(focus)
     enter(path)
   }
@@ -548,17 +555,11 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     const records = person && !unsupported && !preset ? employeeAnswer(reading?.employee ?? employeeEvidence(x), question) : undefined
     const reply = (!unsupported && !preset && scopeAnswer(reading,question)) || records?.map(plain).join(' ') || (example && reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
     if (reply || !destination || unsupported) {
+      showPartial('')
       edit('')
       focusChat()
-      save((list) => [
-        ...list.slice(-19),
-        {
-          question,
-          info: { id: ++id.current, started: Date.now(), ended: Date.now() },
-          reply: reply ?? '暂不支持这个问题。可以选下面的问题生成洞察。',
-          view: { topic },
-        },
-      ])
+      schedule({id:++id.current,started:Date.now(),target:{topic,question},reason:'question',discuss:true,
+        response:reply??'暂不支持这个问题。可以选下面的问题生成洞察。'})
       return
     }
     run({ topic: destination, question }, 'question', true)
@@ -628,7 +629,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
                       {v.stopped && (
                         <small>
                           已停止{' '}
-                          <button disabled={!!pending} onClick={() => run(v.view, 'question', true)}>
+                          <button disabled={!!pending} onClick={() => ask(v.question)}>
                             重试
                           </button>
                         </small>
@@ -690,7 +691,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             </button>
           )}
         </div>
-        {((pending && pending.reason !== 'entry') || stack.length > 0 || current?.view.question) && (
+        {pending?.response===undefined && ((pending && pending.reason !== 'entry') || stack.length > 0 || current?.view.question) && (
           <div className="ix-state">
             <span>
               {pending ? (pending.target.question ?? pending.target.topic) : (current?.view.question ?? topic)}
@@ -713,7 +714,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             <button onClick={home}>回到本期洞察</button>
           </div>
         )}
-        {pending ? (
+        {pending && pending.response===undefined ? (
           <div className="ix-canvas ix-generating">
             <Loading />
           </div>

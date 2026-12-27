@@ -328,7 +328,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           历任部门: new Set(internal.map((v) => v.部门).filter(Boolean)).size,
           内部主职: internal.length,
           抽调借调记录: core.secondments?.length,
-          轮岗: k.轮岗事件数 as number,
+          已生效轮岗次数: k.轮岗事件数 as number,
           晋升: k.晋升事件数 as number,
           项目小时: sum(projects, '小时'),
         },

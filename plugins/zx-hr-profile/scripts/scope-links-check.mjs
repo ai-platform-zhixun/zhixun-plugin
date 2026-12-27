@@ -45,7 +45,7 @@ export async function checkScopeLinks({page,desk,app,capture,click,out}) {
   assert.match(await composition.innerText(),/38.7%/)
   await composition.getByText('男女构成',{exact:true}).click()
   await org.locator('.sc-facets button').filter({hasText:'党员占'}).first().click()
-  await desk.locator('dialog.signal-dialog[open]').waitFor()
+  await desk.locator('dialog.signal-dialog[open] dl').waitFor()
   await capture('党群汇总依据')
   await page.keyboard.press('Escape')
   await composition.locator('.sc-line').filter({hasText:'集团本部'}).click()

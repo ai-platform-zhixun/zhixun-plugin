@@ -343,7 +343,12 @@ function context(x:Data,r:Reading,c:Coverage,tag:SetTag){
   }
 }
 
+import {withRotation} from './rotation.ts'
+
 export function enrich(x:Data,r:Reading,id?:string):Reading {
+  return withRotation(enrichScope(x,r,id),x)
+}
+function enrichScope(x:Data,r:Reading,id?:string):Reading {
   const curated=!!id
   if(!hasCoverage(x))return withReview(r,x)
   const c:Coverage={panels:r.dimensions.map(()=>[]),titles:[],measures:[]}
@@ -365,6 +370,7 @@ export function enrich(x:Data,r:Reading,id?:string):Reading {
 }
 
 export function scopeAnswer(r:Reading|undefined,q:string){
+  if(r?.rotation&&/轮岗|轮入|轮出|交流到岗|原岗接手/.test(q))return r.rotation.answer
   const reply=reviewAnswer(r?.review,q)
   if(reply)return reply.join(' ')
   if(!r?.coverage)return

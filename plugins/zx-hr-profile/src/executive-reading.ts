@@ -18,6 +18,7 @@ export type Reading = {
   name:string; date:string; info:string[]; tags:string[]; colors:Record<string,string>; topic:string
   lead:Point[]; dimensions:Dimension[]; questions:[string,string][]; actions:string[][]
   employee?:EmployeeEvidence
+  rotation?:import('./rotation').Rotation
   review?:import('./review360').Review
   coverage?:Coverage
   skills?:Bars; trend?:(number|null)[]; effort?:Bars
@@ -56,6 +57,7 @@ export function recommendedQuestions(id:string,r:Reading,dimension?:number):stri
   if(id!=='group')return r.questions.map(([q])=>q)
   const questions=groupFollowUps.filter(item=>dimension===undefined||item.dimension===dimension).map(item=>item.question)
   if(r.coverage&&(dimension===undefined||dimension===0))questions.push('党员和男女构成如何？','硕士和博士各有多少人？')
+  if(r.rotation&&(dimension===undefined||dimension===1))questions.push(r.rotation.question)
   return questions
 }
 

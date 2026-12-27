@@ -155,6 +155,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await capture('集团组织能力')
   await capability.getByRole('button',{name:'统计口径'}).click()
   const exampleDialog=hero.locator('dialog[open]')
+  await exampleDialog.getByText(/1,281 人/).first().waitFor()
   assert.match(await exampleDialog.innerText(),/1,281 人[\s\S]*51 人[\s\S]*473 人[\s\S]*37 人[\s\S]*27 人[\s\S]*5 人[\s\S]*14 人[\s\S]*10 名新人尚无考核记录/)
   await capture('绩效统计口径')
   await page.keyboard.press('Escape')
@@ -169,6 +170,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   for(const [i,q] of mainQuestions.entries()){
     await follow.getByRole('button',{name:q,exact:true}).click()
     await chat.getByText(replies[i]).first().waitFor()
+    await desk.locator('.ix[data-generating]').waitFor({state:'hidden'})
   }
   await capture('集团追问回答')
   await follow.getByText('收起问题',{exact:true}).click()
@@ -298,10 +300,12 @@ export async function checkExecutive({page,desk,capture,app}) {
   await field.fill('高帆的近三年绩效如何变化？')
   await field.press('Enter')
   await chat.getByText(/81.8.*86.7.*92.3/).first().waitFor()
+  await desk.locator('.ix[data-generating]').waitFor({state:'hidden'})
   const prompt=hero.locator('.rd-prompts button').first()
   const question=await prompt.innerText()
   await prompt.click()
   await chat.getByText(question,{exact:true}).first().waitFor()
+  await desk.locator('.ix[data-generating]').waitFor({state:'hidden'})
   await field.waitFor()
   await field.click()
   await field.pressSequentially('我的加班增加了多少')

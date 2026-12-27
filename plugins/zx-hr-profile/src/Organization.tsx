@@ -948,7 +948,7 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text || busy) return
     if (value === draft) edit('')
-    if(subject||profile?.review&&/360|分角色反馈/.test(text))return askDimension(value.trim())
+    if(subject||profile?.rotation&&/轮岗|轮入|轮出|交流到岗|原岗接手/.test(text)||profile?.review&&/360|分角色反馈/.test(text))return askDimension(value.trim())
     if (x.model === '1.3') {
       const unavailable = [
         [/360|分角色反馈/, '360评价'],
@@ -1154,12 +1154,13 @@ export function Studio({
       ask(text)
     },
   ) => chips.push([text, fn])
+  if(profile?.rotation&&tab===2)chip(profile.rotation.question)
   if(profile?.coverage&&!emp&&tab===1)chip('党员和男女构成如何？')
   if(subject){
     const reading=exampleReading(subject,false,x)
     if(subject==='dept'&&tab===4)chip('哪些员工投入较高？')
     if(!overview)chip(assessment(subject,tab-1,reading).question)
-    for(const q of recommendedQuestions(subject,reading,overview?undefined:tab-1).slice(0,5))chip(q)
+    for(const q of recommendedQuestions(subject,reading,overview?undefined:tab-1).slice(0,5))if(!chips.some(([label])=>q===label))chip(q)
   } else if (dimensionDemo) {
     for (const text of dimensionQuestions(emp, tab)) chip(text)
   } else if (area) {

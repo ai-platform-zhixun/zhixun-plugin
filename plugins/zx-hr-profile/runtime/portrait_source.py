@@ -138,6 +138,68 @@ def supplement_directory(db):
         WHERE edu IS NULL AND school IS NOT NULL AND major='财务管理' AND dept='业务创新部'""")
 
 
+def rotation_schedule(db,release):
+    """Fixed planning exercise for the designated offline roster, separate from completed moves."""
+    db.execute("""CREATE TEMP TABLE next_rotation (
+        emp VARCHAR PRIMARY KEY, due DATE, destination VARCHAR, ready BOOLEAN,
+        exchange BOOLEAN, overlap BOOLEAN, handover VARCHAR)""")
+    if release != INSIGHT_RELEASE:
+        return
+    # One plan per employee. Mix departments within each previously agreed group total.
+    db.execute("""
+        INSERT INTO next_rotation
+        WITH quota(unit,slots) AS (VALUES ('集团本部',38),('飞创公司',32),('物业公司',24),
+            ('飞泰公司',16),('商务运营公司',12),('行政服务公司',8),('研究中心',5)),
+        candidates AS (
+          SELECT m.*,q.slots,
+            CASE WHEN insight_actor='高帆' THEN '演练'
+                 WHEN insight_actor='林沐' THEN '设施'
+                 WHEN emp='DCEFCE00001' AND dept='信息科技二部' THEN '交流'
+                 WHEN emp IN ('DCEE00345','DCEE00464') AND dept='交易部' THEN '交易'
+                 WHEN emp='DCEE00350' AND dept LIKE '人力资源部%' THEN '人事'
+                 WHEN unit='物业公司' AND dept='工程部' AND post='强电技工' THEN '设备'
+                 ELSE '' END scenario
+          FROM members m JOIN quota q USING(unit)
+          WHERE coalesce(dept,'')<>'' AND post_years>=1 AND (insight_actor IS NULL OR insight_actor IN ('高帆','林沐'))
+            AND post NOT LIKE '%试用%' AND emp NOT IN
+            (SELECT emp FROM movements WHERE reason='轮岗' AND event_day BETWEEN '2026-01-01' AND '2026-12-19')
+        ), ranked AS (
+          SELECT *,row_number() OVER(PARTITION BY unit,dept ORDER BY scenario<>'' DESC,emp) AS turn
+          FROM candidates
+        ), selected AS (
+          SELECT *,row_number() OVER(PARTITION BY unit ORDER BY
+            (scenario IN ('交流','演练','设施','交易','人事') OR scenario='设备' AND turn=1) DESC,turn,dept,emp) AS rn
+          FROM ranked WHERE dept<>'信息科技二部' OR scenario<>''
+        ), picks AS (
+          SELECT *,scenario='设备' AND rn=1 AS maintenance,
+            row_number() OVER(ORDER BY unit,rn) AS seq
+          FROM selected WHERE rn<=slots
+        )
+        SELECT emp,
+          CASE WHEN scenario='演练' OR maintenance THEN date '2027-03-01'
+               WHEN scenario='设施' THEN date '2027-06-01'
+               WHEN scenario='交流' THEN date '2027-01-04'
+               ELSE list_extract(['2027-01-04','2027-02-22','2027-03-08','2027-04-06','2027-05-10','2027-06-07',
+                 '2027-07-05','2027-08-02','2027-09-06','2027-10-11','2027-11-01','2027-12-06'],1+seq%12)::DATE END,
+          CASE WHEN scenario='演练' THEN '灾备保障组 · 交易系统恢复验证'
+               WHEN scenario='设施' THEN '灾备保障组 · 设备巡检'
+               WHEN scenario='交流' THEN '灾备保障组 · 备用系统巡检'
+               WHEN maintenance THEN '设备维护 · 交接带教'
+               WHEN dept='交易部' THEN '交易监测与应急处置'
+               WHEN dept LIKE '人力资源部%' THEN '岗位管理与人才培养'
+               WHEN seq%3=0 THEN '跨部门交流' ELSE '部门内换岗' END,
+          CASE WHEN scenario='演练' OR maintenance OR emp='DCEE00464' THEN false
+               WHEN scenario IN ('设施','交流','交易','人事') THEN true ELSE seq%5<>0 END,
+          scenario='交流',maintenance OR (rn=1 AND unit IN ('飞创公司','飞泰公司','行政服务公司')),
+          CASE WHEN scenario='演练' THEN '演练协调和原值班安排均需明确接手人，先完成一次共同值班。'
+               WHEN scenario='设施' THEN '设备巡检已有人接手，轮岗前共同完成一次故障处置。'
+               WHEN scenario='交流' THEN '11 月已到组交流，先跟班巡检，独立值守前还需完成应急操作考核。'
+               WHEN maintenance THEN '6 月预计退休。3 月轮岗前需确定一名能独立值守的接替人。'
+               ELSE '' END
+        FROM picks""")
+    if db.execute("SELECT count(*),sum(overlap::INT),sum(exchange::INT) FROM next_rotation").fetchone()!=(135,4,1):
+        raise ValueError("Unexpected rotation schedule for this simulation")
+
 def prepare_portrait(db, release=None):
     if db.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary AND table_name='portrait_staff'").fetchone()[0]:
         return
@@ -321,6 +383,9 @@ def prepare_portrait(db, release=None):
     CREATE TEMP VIEW leave_quota AS SELECT m.emp,year(l.from_on) y,l.quota FROM core.leave_balance l
       JOIN members m USING(person_id) WHERE l.kind='年假';
 
+    """)
+    rotation_schedule(db,release)
+    db.execute("""
     CREATE TEMP TABLE portrait_staff AS
     WITH week AS (SELECT emp,sum(hours) total_hours,count(day_out) punches,
         sum(floor(epoch(day_out)/60))::BIGINT minutes_sum FROM work_week WHERE hours BETWEEN 0 AND 24 GROUP BY emp),
@@ -335,7 +400,7 @@ def prepare_portrait(db, release=None):
         WHEN years<50 THEN '40–49岁' ELSE '50岁及以上' END band,
       grade grade_group,CASE WHEN activity IN ('事假','年假','已批休假') THEN '休假'
         WHEN activity IN ('出差','在岗') THEN activity ELSE '未登记' END work_status,
-      NULL::DATE retirement,NULL::DATE rotation_due,NULL::VARCHAR ethnic,NULL::VARCHAR birthplace,
+      NULL::DATE retirement,(SELECT due FROM next_rotation r WHERE r.emp=m.emp) rotation_due,NULL::VARCHAR ethnic,NULL::VARCHAR birthplace,
       NULL::VARCHAR category,NULL::VARCHAR affiliation,NULL::INTEGER reports,NULL::INTEGER papers,
       CASE WHEN company_years IS NULL THEN NULL WHEN company_years<3 THEN '不足3年'
         WHEN company_years<5 THEN '3至不足5年' WHEN company_years<10 THEN '5至不足10年'

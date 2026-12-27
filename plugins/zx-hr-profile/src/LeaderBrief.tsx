@@ -1,3 +1,5 @@
+import { Generation } from './Loading'
+import { RotationPanel } from './RotationPanel'
 import { ReviewRadar } from './ReviewRadar'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Data } from './analysis'
@@ -31,7 +33,7 @@ function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
     <p>{a.limit}</p><small>来源　{a.source}</small>
   </div>
 }
-type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'ratings'|'plan'|'report'|'projects'|'events'|'focus'|'training'}
+type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'rotation'|'ratings'|'plan'|'report'|'projects'|'events'|'focus'|'training'}
 const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
 function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
@@ -44,7 +46,7 @@ function Dialog({title,children,close}:{title:string;children:ReactNode;close:()
   return <dialog className="ix-evidence rd-dialog" aria-label={title} ref={ref} onCancel={close}
     onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <div><header><b>{title}</b><button aria-label="关闭详情" onClick={close}><I k="x"/></button></header>
-      <div className="ix-facts">{children}</div>
+      <div className="ix-facts"><Generation key={title} delay={title==='生成汇报'?0:820}>{children}</Generation></div>
       <footer><button onClick={close}>返回洞察</button></footer></div>
   </dialog>
 }
@@ -67,19 +69,19 @@ function Report({r,full}:{r:Reading;full:boolean}){
     }finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
   }
   return <><div className="rd-links">{['领导速览','完整汇报','投入专项'].map(s=><button key={s} aria-pressed={layout===s} onClick={()=>{setLayout(s);note('')}}>{s}</button>)}</div>
-    <pre>{content}</pre><div className="rd-links"><button onClick={copy}>复制正文</button>
-      <button onClick={save}>导出文本</button><small role="status">{status}</small></div></>
+    <Generation key={layout} delay={1750}><pre>{content}</pre><div className="rd-links"><button onClick={copy}>复制正文</button>
+      <button onClick={save}>导出文本</button><small role="status">{status}</small></div></Generation></>
 }
 
 function Swap(){
   const [swap,plan]=useState(false)
   return <><h4>12 月 6 日 · 值班与演练</h4>
-    <div className="rd-slots" data-swap={swap}>
+    <Generation key={String(swap)} delay={swap?1100:0}><div className="rd-slots" data-swap={swap}>
       {['13—14 时','14—16 时','16—17 时'].map((t,i)=><div key={t}><strong>{t}</strong>
         <p>{i!==1?'高帆值守':swap?'同事替班 · 待确认':'高帆值守'}</p>
         <p>{i===1?'高帆协调演练':'正常值班'}</p></div>)}
     </div>
-    <p role="status">{swap?'两小时已单独列出，仍需确认替班人选。试排不会改动值班表。':'演练与原定值班重叠 2 小时。'}</p>
+    <p role="status">{swap?'两小时已单独列出，仍需确认替班人选。试排不会改动值班表。':'演练与原定值班重叠 2 小时。'}</p></Generation>
     <div className="rd-links"><button onClick={()=>plan(!swap)}>{swap?'恢复原排班':'试排两小时替班'}</button></div></>
 }
 
@@ -125,7 +127,13 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
   const group=example==='group',dept=example==='dept'
-  const questions=example?recommendedQuestions(example,r):r.coverage?r.questions.map(([q])=>q):[]
+  const questions=example?recommendedQuestions(example,r):r.coverage||r.rotation?r.questions.map(([q])=>q):[]
+  const rotation=r.rotation
+  const openRotation=()=>show({title:person?'轮岗经历与安排':'轮岗与岗位交接',mode:'rotation',basis:1})
+  if(rotation&&questions.includes(rotation.question)){
+    questions.splice(questions.indexOf(rotation.question),1)
+    questions.splice(group?4:3,0,rotation.question)
+  }
   const ratingDetails=()=>show({title:'员工绩效统计口径',mode:'ratings'})
   const page=useRef<HTMLElement>(null)
   const person=r.dimensions.length===5
@@ -145,6 +153,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     label:['智询发现','重点关注','近期动态'][i],title:f.title,body:f.text,open:()=>evidence(f.basis)
   }]:[])
   function openTag(tag:string){
+    if(rotation?.label===tag)return openRotation()
     if(!example&&r.coverage){
       const i=r.coverage.panels.findIndex(tags=>tags.some(s=>s.label===tag))
       if(i>=0)return navigate(i+1)
@@ -245,13 +254,15 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           :undefined
         // The group chart already displays these counts. Keep the row in evidence and reports.
         const visibleRows=group&&i===2?rows?.filter(([label])=>label!=='持续表现'&&label!=='新人表现'):rows
-        return <section tabIndex={-1} className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
+        return <section tabIndex={-1} className="rd-dim" data-rotation={i===1&&!!rotation} key={d.name} data-open={open} data-wide={wide}>
           <header>
             <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
+            {i===1&&rotation&&
+            <button className="rd-rotation" onClick={openRotation}>{person?'查看轮岗经历':'查看轮岗安排'}</button>}
             <button className="rd-see" onClick={()=>explain(i)}>查看依据 <I k="right" s={12}/></button>
             <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
           </header>
-          <Tags tags={d.tags} id={example} r={r} open={()=>explain(i)}/>
+          <Tags tags={d.tags} id={example} r={r} open={tag=>tag===rotation?.label?openRotation():explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
           {radar&&<div className="rd-graphic"><ReviewRadar key={String(x.person?.基本信息?.工号??r.name)} review={radar}/></div>}
           {open&&<div className="rd-proof" data-chart={chart}>
@@ -304,19 +315,22 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         <button onClick={()=>discuss()}><I k="spark" s={14}/> 追问智询</button>
         <button onClick={()=>jump(-1)}>回到顶部 ↑</button>
       </div></div>
-      {example||r.coverage?<div className="rd-links rd-prompts">
+      {example||r.coverage||rotation?<div className="rd-links rd-prompts">
         {questions.slice(0,more?questions.length:4).map(q=><button key={q} onClick={()=>discuss(q)}>{q}</button>)}
         {questions.length>4&&<button onClick={()=>expand(!more)}>{more?'收起问题':'更多追问'}</button>}
       </div>:prompts}
     </div>
-    {detail&&<Dialog title={detail.title} close={()=>show(undefined)}>
+    {detail&&<Dialog key={detail.title} title={detail.title} close={()=>show(undefined)}>
       <p>{r.name} · {r.date}</p>
       {detail.lines?.map((s,i)=><p key={i}><Text value={s}/></p>)}
-      {example&&detail.basis!=null&&<div className="rd-links">
+      {example&&detail.mode!=='rotation'&&detail.basis!=null&&<div className="rd-links">
         <button onClick={()=>navigate(detail.basis!+1)}>进入{r.dimensions[detail.basis].name}分析 <I k="right" s={13}/></button>
       </div>}
       {detail.people&&links(detail.people)}
       {detail.path&&<div className="rd-links"><button onClick={()=>enter(detail.path!)}>进入{detail.title}洞察 <I k="right" s={13}/></button></div>}
+      {detail.mode==='rotation'&&rotation&&<><RotationPanel dialog x={x} rotation={rotation}
+        enter={path=>{show(undefined);enter(path)}} visit={code=>{show(undefined);visit(code)}}/>
+        <div className="rd-links"><button onClick={()=>navigate(2)}>进入{r.dimensions[1].name}分析 <I k="right" s={13}/></button><button onClick={()=>{show(undefined);discuss(rotation.question)}}>追问轮岗安排</button></div></>}
       {detail.mode==='report'&&<Report r={r} full={full}/>}
       {detail.mode==='ratings'&&<>
         <h4>连续三年 · 2023—2025 年度考核</h4>
@@ -344,7 +358,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         {projects.map(([state,title,text])=><p key={title}><strong>{title}　{state}</strong><br/>{text}</p>)}
         {links(['staff-zhou','staff-mu','staff-yue'])}
       </>)}
-      {example&&detail.basis!=null&&<Proof id={example} index={detail.basis} reading={r}/>}
+      {example&&detail.mode!=='rotation'&&detail.basis!=null&&<Proof id={example} index={detail.basis} reading={r}/>}
     </Dialog>}
   </section>
 }

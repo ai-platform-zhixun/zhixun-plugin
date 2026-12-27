@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import brand from './brand.png'
 
@@ -8,6 +9,17 @@ export function Loading({ inline = false, announce = true }: { inline?: boolean;
       <span>智能生成中……</span>
     </span>
   )
+}
+
+// Mount at the destination. Closing a dialog or changing scope releases its timer.
+export function Generation({children,delay=720}:{children:ReactNode;delay?:number}){
+  const [ready,finish]=useState(false)
+  useEffect(()=>{
+    if(!delay)return
+    const handle=window.setTimeout(()=>finish(true),delay)
+    return ()=>window.clearTimeout(handle)
+  },[delay])
+  return ready||!delay?<>{children}</>:<div className="hr-generating" aria-busy="true"><Loading inline/></div>
 }
 
 export function LoadingPage({ back, origin = '首页' }: { back: () => void; origin?: string }) {

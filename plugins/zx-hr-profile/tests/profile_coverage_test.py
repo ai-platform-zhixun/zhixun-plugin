@@ -32,6 +32,23 @@ def run():
         assert sum(r["硕士"] for r in rows) == group["education"]["硕士"]
         assert not read(path=[],tags=[0])["facts"].get("coverage")
         people = read(op="directory",q="",unit="",dept="",sort="organization",desc=False,page=0,segment=0)["entries"]
+        schedule=group["facts"]["rotation"]
+        assert group["transfers"]==5 and group["org"][1]["年内轮岗事件数"]==7
+        assert sum(r["计划"] for r in schedule)==group["org"][1]["快照次日至次年末计划轮岗人数"]==135
+        assert sum(r["重合"] for r in schedule)==4
+        assert all(not r.get("姓名") and not r.get("工号") for r in schedule)
+        assert "rotation" not in read(path=[],tags=[0])["facts"]
+        hq=read(path=[next(i for i,r in enumerate(group["units"]) if r["label"]=="集团本部")])
+        team=read(path=hq["path"]+[next(i for i,r in enumerate(hq["depts"]) if r["label"]=="信息科技二部")])
+        planned=[r for r in team["facts"]["rotation"] if r["计划"]]
+        assert team["transfers"]==0 and len(planned)==team["org"][1]["快照次日至次年末计划轮岗人数"]
+        assert sum(r["交流"] for r in planned)==1
+        gao=next(r for r in planned if r["姓名"]=="高帆")
+        person_plan=read(employee=gao["工号"])
+        assert person_plan["facts"]["rotation"]==[gao]
+        assert str(gao["日期"])==str(person_plan["person"]["基本信息"]["计划轮岗日"])=="2027-03-01"
+        assert not gao["已定"] and "交易系统" in gao["方向"]
+        assert not read(employee=next(r for r in read(find="张晨")["matches"] if r["dept"]=="信息科技二部")["code"])["facts"]["rotation"]
         distinct=set()
         for item in people[:20]:
             record=read(employee=item["emp"])

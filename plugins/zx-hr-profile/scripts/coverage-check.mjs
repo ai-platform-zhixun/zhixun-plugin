@@ -15,6 +15,16 @@ for await (const line of createInterface({input:process.stdin})) {
   const name=x.person?'当前员工':x.path.length===2?x.depts[x.path[1]].label:x.units[x.path[0]]?.label??'全集团'
   const r=id?exampleReading(id,false,x):liveReading(x,name)
   assert.ok(hasCoverage(x)&&r.coverage)
+  assert.ok(r.rotation)
+  assert.equal(scopeAnswer(r,r.rotation.question),r.rotation.answer)
+  if(!x.person){
+    assert.equal(r.rotation.done,x.transfers)
+    assert.equal(r.rotation.plan,x.org[1].快照次日至次年末计划轮岗人数)
+    assert.equal(r.rotation.overlap,x.org[1].轮岗与预计退休交集)
+  }else if(r.rotation.plan){
+    assert.ok(r.dimensions[1].summary.includes(r.rotation.summary))
+    assert.ok(r.dimensions[1].tags.includes(r.rotation.label))
+  }
   assert.ok(!hasCoverage({...x,tags:[2]})&&!hasCoverage({...x,release:'unmatched'}))
   assert.deepEqual(r.dimensions.map(d=>d.name),x.person?['基本信息','关键历练','360评价','成就信息','工作投入']:['组织结构','人员配置','组织能力','工时投入'])
   assert.ok(r.lead.length>=4)

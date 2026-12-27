@@ -201,7 +201,7 @@ export async function checkInsights({ page, desk, capture, app }) {
           await checkCrossDimensions(['组织结构','人员配置','组织能力','工时投入'], ['整体情况','近期变化','需关注'])
           assert.match(await canvas.innerText(), /本科及以上.*集团整体/s)
           assert.match(await canvas.innerText(), /折算饱和度.*集团内部门中位数/s)
-          assert.match(await canvas.innerText(), /年内已轮岗 .*未来轮岗计划未登记/s)
+          assert.match(await canvas.innerText(), /年内已轮岗 \d+ 人.*至次年末计划轮岗 \d+ 人/s)
         }
         await ix.locator('.ix-prompts').getByRole('button', { name: '部门饱和度怎么变化？' }).click()
         await topicWait('工作投入')

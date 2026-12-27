@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
 // Inspect the same local build as the avatar regression without adding photos to ordinary packages.
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
-  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT))
+  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','rotation','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT))
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
@@ -265,6 +265,8 @@ try {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (conversation) {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
+  } else if(process.env.HR_LAYOUT === 'rotation'){
+    await (await import('./rotation-check.mjs')).checkRotation({page,desk,app,capture})
   } else if(process.env.HR_LAYOUT === 'scope-coverage'){
     await (await import('./scope-links-check.mjs')).checkScopeLinks({page,desk,app,capture,click,out})
   } else if(process.env.HR_LAYOUT === 'basis'){
@@ -314,7 +316,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'tag-demo') {
     await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})

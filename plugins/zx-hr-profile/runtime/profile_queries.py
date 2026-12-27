@@ -71,7 +71,7 @@ def recent_months(cur,members):
 def insight_benchmarks(cur):
     # Use single, non-overlapping current affiliations. The only cross-scope output is aggregated.
     out["facts"]["insightOrgBenchmarks"]=select(cur,"""WITH people AS (
-        SELECT emp,unit,dept,edu,years,tags FROM """+BASE_STAFF+""" staff WHERE active
+        SELECT emp,unit,dept,edu,years,tags,rotation_due FROM """+BASE_STAFF+""" staff WHERE active
     ), rotations AS (
         SELECT DISTINCT emp FROM movements
         WHERE reason='轮岗' AND event_day BETWEEN date '2026-01-01' AND ?
@@ -84,7 +84,7 @@ def insight_benchmarks(cur):
         count(*) filter(where p.edu IN ('本科','硕士','博士')) AS 本科及以上,
         count(*) filter(where p.years>=0 AND p.years<40) AS 四十岁以下,
         count(*) filter(where p.years>=0) AS 年龄有效,
-        NULL::INTEGER AS 计划轮岗,
+        count(p.rotation_due) AS 计划轮岗,
         count(rotations.emp) AS 已轮岗,strftime(date_trunc('month',?::date)-interval '1 month','%Y-%m') AS 月份,
         count(month.emp) AS 工时人数,round(sum(month.hours)::DOUBLE,2) AS 工时,sum(month.days) AS 工作日
     FROM people p LEFT JOIN rotations USING(emp) LEFT JOIN month USING(emp)
@@ -171,6 +171,20 @@ def extend(cur,ids,part,person_scope):
         facts[name]=collected[sql]
     if not part:
         if out.get('release')==INSIGHT_RELEASE and not tags:
+            # Above department level return only counts. The individual route uses the same scoped plan.
+            named=person_scope or len(path)==2
+            identity="p.emp AS 工号,p.alias AS 姓名,p.post AS 岗位," if named else ""
+            rows("rotation","""WITH completed AS (
+                SELECT emp,max(event_day) AS latest,count(*) AS n FROM movements
+                WHERE reason='轮岗' AND event_day BETWEEN '2026-01-01' AND '2026-12-19' GROUP BY emp)
+              SELECT """+identity+"""p.unit AS 单位,p.dept AS 部门,coalesce(r.due,c.latest) AS 日期,
+                count(r.emp) AS 计划,count(c.emp) AS 生效,sum(coalesce(c.n,0))::INTEGER AS 次数,
+                count(*) FILTER(WHERE r.ready) AS 已定,count(*) FILTER(WHERE r.exchange) AS 交流,
+                count(*) FILTER(WHERE r.overlap) AS 重合,
+                """+("r.destination AS 方向,r.handover AS 交接" if named else "NULL AS 方向,NULL AS 交接")+"""
+              FROM portrait_staff p LEFT JOIN next_rotation r USING(emp) LEFT JOIN completed c USING(emp)
+              WHERE p.emp=ANY(?::VARCHAR[]) AND (r.emp IS NOT NULL OR c.emp IS NOT NULL)
+              GROUP BY ALL ORDER BY 日期,单位,部门""")
             rows("tripPurpose","""SELECT purpose AS 目的,count(*) AS 人次
               FROM journeys WHERE emp=ANY(?::VARCHAR[]) AND b BETWEEN '2026-11-01' AND '2026-11-30'
               GROUP BY 1 ORDER BY 2 DESC,1""")
@@ -621,6 +635,11 @@ def company(cur):
         TAGS[7] in (v["tags"] or []) and v["rotation_due"] is not None and
         ASOF.isoformat()<str(v["rotation_due"])<=date(ASOF.year+1,12,31).isoformat()
         for v in staff)
+    if "rotation" in out["facts"]:
+        events=out["facts"]["rotation"]
+        p["快照次日至次年末计划轮岗人数"]=sum(row["计划"] for row in events)
+        p["轮岗与预计退休交集"]=sum(row["重合"] for row in events)
+        p["轮岗提示"]="已生效按年内去重。轮岗计划按快照后至 2027 年末统计，交流到岗单列。"
     s["现岗不足三年人数"]=sum(v["post_years"] is not None and 0<=v["post_years"]<3 for v in staff)
     # Count people once in the filtered cohort. Registration does not establish individual ownership.
     execute_portrait(cur,"""SELECT DISTINCT emp FROM assignments WHERE emp=ANY(?::VARCHAR[])

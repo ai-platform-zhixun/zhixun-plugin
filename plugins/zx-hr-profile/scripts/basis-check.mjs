@@ -172,6 +172,7 @@ export async function checkBasis({desk,page,capture,app}){
       assert.equal(await tag.getAttribute('data-meaning'),meaning)
       await tag.click()
       const dialog=hero.locator('dialog.signal-dialog[open]')
+      await dialog.locator('dl').waitFor()
       assert.match(await dialog.innerText(),pattern)
       assert.ok((await dialog.innerText()).includes(r.name))
       await page.keyboard.press('Escape')
