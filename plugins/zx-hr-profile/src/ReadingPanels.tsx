@@ -5,7 +5,7 @@ import type { Data } from './analysis'
 import { type Reading } from './executive-reading'
 import { assessment, absence, delivery, roles, travel, work, fmt, type Stack, type Row } from './reading-basis'
 import { units, monthly } from './reading-examples'
-import { firstLeads, pendingLeads } from './group-insights'
+import { ratings } from './group-insights'
 import { History, SupportingChart, BarsChart } from './ReadingVisuals'
 
 export function Text({value}:{value:string}){
@@ -121,21 +121,23 @@ function Trips({id}:{id:string}){
       <p>{group?'联调上线与市场调研共 202 人次，占 70.4%。':'8 人次共 22 人天，其中 18 人天用于系统联合测试。'}</p></>}
   </div>
 }
-function GroupLeadership({open}:{open:()=>void}){
-  return <div className="rd-chart rd-leadership">
-    <div className="rd-title"><h5>骨干首次牵头所重点工作</h5>
-      <button onClick={open}>看项目实例 <I k="right" s={12}/></button>
+function GroupPerformance({open}:{open:()=>void}){
+  return <div className="rd-chart rd-performance">
+    <div className="rd-title"><h5>员工绩效 · 2023—2025 年</h5>
+      <button onClick={open}>统计口径 <I k="right" s={12}/></button>
     </div>
-    <div className="rd-stages">
-      <div>连续三年优秀<b>{firstLeads.excellent} 人</b></div>
-      <div>今年首次牵头<b>{firstLeads.first} 人</b></div>
-      <div>项目已验收<b>{firstLeads.accepted} 人</b></div>
-    </div>
-    <p>另有 {pendingLeads} 人负责的项目尚未验收。其中，核心设备更新已按计划完成 8 台，余下 2 台。</p>
+    <table aria-label="集团员工连续表现与新人表现">
+      <thead><tr><th scope="col">考核范围</th><th scope="col">优秀</th><th scope="col">良好及以上</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">连续三年</th><td><b>{ratings.excellent} 人</b></td><td><b>{ratings.good} 人</b></td></tr>
+        <tr><th scope="row">新人 · 至少一次</th><td><b>{ratings.newExcellent} 人</b></td><td><b>{ratings.newGood} 人</b></td></tr>
+      </tbody>
+    </table>
+    <p>良好及以上含优秀。近三年加入集团 {ratings.newcomers} 人，{ratings.rated} 人有考核记录。</p>
   </div>
 }
 
-export function Visual({r,id,index:i,unit,leads}:{r:Reading;id:string;index:number;unit:(i:number)=>void;leads:()=>void}){
+export function Visual({r,id,index:i,unit,ratingDetails}:{r:Reading;id:string;index:number;unit:(i:number)=>void;ratingDetails:()=>void}){
   const group=id==='group'
   if(group||id==='dept'){
     if(i===0)return <div className="rd-chart">
@@ -151,7 +153,7 @@ export function Visual({r,id,index:i,unit,leads}:{r:Reading;id:string;index:numb
       <p>{group?'近三个月净增 8 人，比此前三个月少 5 人。':'本月净增 2 人，一线增加 3 人，技术管理组减少 1 人。'}</p>
     </div>
     if(i===2)return <div className="rd-pair">
-      {group?<GroupLeadership open={leads}/>:<div className="rd-chart"><h5>部门年度绩效</h5>
+      {group?<GroupPerformance open={ratingDetails}/>:<div className="rd-chart"><h5>部门年度绩效</h5>
         <div className="rd-stages">{['良好','优秀','优秀'].map((x,k)=>
           <div key={k}>{2023+k} 年<b>{x}</b></div>)}</div>
         <p>连续两年优秀。员工表现按三年完整记录单列。</p>

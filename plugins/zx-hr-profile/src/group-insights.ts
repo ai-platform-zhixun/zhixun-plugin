@@ -1,13 +1,13 @@
-// November group scope. Counts are people, including when the evidence is a project acceptance.
-export const firstLeads = { completeHistories: 1284, excellent: 92, first: 18, accepted: 15 }
-const { excellent, first, accepted } = firstLeads
-export const pendingLeads = first - accepted
-export const firstLeadSummary = `连续三年优秀的 ${excellent} 人中，*${first} 人*今年首次牵头所重点工作，*${accepted} 人*负责的项目已通过验收。`
-export const firstLeadResult = firstLeadSummary.replaceAll('*','') + `另 ${pendingLeads} 人的项目尚未验收。`
-export const firstLeadExamples = [
-  ['已验收', '交易网关升级', '周远航首次牵头，负责方案、切换和上线。11 月 28 日通过验收，主要交易功能复测通过。'],
-  ['按期推进', '核心设备更新', '林沐首次牵头，10 台设备已更换 8 台。余下 2 台计划 12 月 20 日投用。'],
-] as const
+import ratings from './group-performance.json' with { type: 'json' }
+
+// November 2026 group snapshot. Both thresholds count distinct people in the same cohort.
+export { ratings }
+export const unrated = ratings.newcomers - ratings.rated
+export const continuousTag = `连续优秀${ratings.excellent}人`
+export const newcomerTag = `优秀新人${ratings.newExcellent}人`
+export const performanceSummary = `*${ratings.good} 人*连续三年考核良好及以上，其中 *${ratings.excellent} 人*连续优秀。近三年加入集团的新人中，*${ratings.newGood} 人*至少一次获评良好及以上，其中 *${ratings.newExcellent} 人*获过优秀。`
+export const performanceAnswer = performanceSummary.replaceAll('*','') +
+  `按 2023—2025 年考核统计，${ratings.complete.toLocaleString('zh-CN')} 人有完整三年记录。新人按首次加入集团计算，${ratings.newcomers} 人中有 ${ratings.rated} 人已参评，${unrated} 人尚无考核记录。良好及以上人数包含优秀人数。`
 
 type GroupQuestion = {
   dimension: 0 | 1 | 2 | 3
@@ -27,8 +27,8 @@ export const groupFollowUps: GroupQuestion[] = [
     answer: '先安排物业设备维护岗。未来一年物业预计退休 12 人，9 人已有人接替，剩下 3 人中有 1 人明年 3 月轮岗、6 月退休。建议 12 月 25 日前确定接替人，3 月轮岗前安排独立值班。'
   },
   {
-    dimension: 2, scenario: '组织能力14', question: '骨干首次带队，交付结果如何？',
-    answer: firstLeadResult + '例如，周远航牵头的交易网关升级已通过验收。林沐牵头的设备更新已完成 8 台，剩余 2 台仍在计划内。'
+    dimension: 2, scenario: '组织能力14、组织能力15', question: '连续优秀和优秀新人各有多少？',
+    answer: performanceAnswer
   },
   {
     dimension: 3, scenario: '工时07、工时15', question: '哪些岗位最需要安排替班？',

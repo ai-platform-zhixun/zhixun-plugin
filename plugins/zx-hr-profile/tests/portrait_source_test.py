@@ -1,4 +1,5 @@
 """Exercise the front end using only the two versioned data files."""
+import json
 import os
 import sys
 import tempfile
@@ -21,6 +22,31 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
     rows=read(**directory)
     assert rows['headcount']==rows['total']==1532 and len(rows['entries'])==25
     root=read(path=[])
+    # Match the selected snapshot to the earliest group appointment, including the remapped new hire.
+    counts=db.execute("""
+        WITH first_join AS (
+            SELECT person_id, min(from_on) AS started FROM core.employment GROUP BY person_id
+        ), staff AS (
+            SELECT emp, IF(insight_actor='张晨', joined_company, started) AS joined
+            FROM members JOIN first_join USING(person_id)
+        ), results AS (
+            SELECT emp, joined BETWEEN DATE '2023-11-30' AND DATE '2026-11-30' AS newcomer,
+                count(DISTINCT 考核年度) FILTER (WHERE 考核等级 IS NOT NULL) AS rated,
+                count(DISTINCT 考核年度) FILTER (WHERE 考核等级='优秀') AS excellent,
+                count(DISTINCT 考核年度) FILTER (WHERE 考核等级 IN ('优秀','良好')) AS good
+            FROM staff LEFT JOIN annual_reviews ON 工号=emp
+                AND 考核年度 BETWEEN 2023 AND 2025 AND 考核年度>=year(joined)
+                AND (考核日期 IS NULL OR 考核日期 BETWEEN joined AND DATE '2026-11-30')
+            GROUP BY emp, joined
+        )
+        SELECT count(*), countif(rated=3), countif(excellent=3), countif(good=3),
+               countif(newcomer), countif(newcomer AND rated>0),
+               countif(newcomer AND excellent>0), countif(newcomer AND good>0)
+        FROM results
+    """).fetchone()
+    snapshot=json.loads(Path('src/group-performance.json').read_text(encoding='utf8'))
+    keys=('complete','excellent','good','newcomers','rated','newExcellent','newGood')
+    assert counts[0]==root['count'] and dict(zip(keys, counts[1:], strict=True))==snapshot, counts
     assert root['count']==1532 and sum(r['count'] for r in root['units'])==1532
     assert sum(r['count'] for r in root['units'])==db.execute('SELECT count(*) FROM mart.roster').fetchone()[0]
     assert db.execute('SELECT count(*) FROM portrait_staff WHERE dept IS NULL').fetchone()[0]==23

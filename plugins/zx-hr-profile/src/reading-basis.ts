@@ -1,5 +1,5 @@
 import { monthly, projects, scenarios, units } from './reading-examples.ts'
-import { firstLeads, pendingLeads } from './group-insights.ts'
+import { continuousTag, newcomerTag, ratings, unrated } from './group-insights.ts'
 import type { Data } from './analysis.ts'
 import type { Reading } from './executive-reading.ts'
 import type { Indicator, Insight } from './insight-page.ts'
@@ -65,13 +65,13 @@ const org:Record<string,Basis[]>={
       ['院校经历','472 / 1,514 人','321 人同时具有硕博学历，18 人未登记院校']
     ],limit:'技术人员过半在飞创，与其研发职责相符。判断是否需要增援还要核对各条产品线的交付排期。'},
     {question:'新增人手能否补上空编与即将退休的岗位？',source:'编制批复、月末异动、轮岗及退休安排',records:[
-      ['年内净增','1,496 → 1,532 人','入职 68 人、离开 32 人，内部调动不增加集团人数'],
+      ['年内净增','1,496 → 1,532 人','在册新增 68 人次、减少 32 人次，内部调动不增加集团人数'],
       ['岗位缺口','核编 1,556 人，空编 24 个','本部 9 个、飞创 6 个、物业 4 个，其余 5 个'],
       ['退休接续','未来三年 68 人，物业 37 人','物业一年内 12 人中有 9 人已确定接替人'],
       ['轮岗安排','已轮岗 5 人，至明年底计划 135 人','4 人与退休计划重合，物业 1 人明年 3 月轮岗、6 月退休'],
       ['年度晋升','86 人','专业技术 59 人、管理 27 人，均不增加编制']
     ],limit:'物业尚有 3 个岗位未明确接替人，先落实轮岗前能否独立值班，再安排交接。'},
-    {question:'哪些业务进展已有结果，哪些仍需跟进？',source:'2023—2025 年度考核、所重点工作分工与验收台账、研发工单、合同与财务月报、调研成果登记',records:[
+    {question:'员工绩效和重点工作进展如何？',source:'入职记录、2023—2025 年度考核、所重点工作分工与验收台账、研发工单、合同与财务月报、调研成果登记',records:[
       ['重点工作','48 项中 36 项验收，到期 38 项','本部牵头 10 项、验收 8 项。灾备演练和产区调研延期，另 10 项未到期'],
       ['跨单位协作','14 项中 11 项验收','按牵头单位去重，协作部门不重复记项目'],
       ['飞创交付','二季度 15 天 → 三季度 12 天','各 50 项同类需求，等待开发 5 → 3 天，首次通过 43 → 46 项，86% → 92%'],
@@ -79,9 +79,9 @@ const org:Record<string,Basis[]>={
       ['飞泰签约','44 → 48 份，3,000 → 3,720 万元','老客户贡献增量 540 万元，新客户 180 万元'],
       ['飞泰营收','2,800 → 3,360 万元','同比增长 20%，其中往年合同 2,080 万元、本年合同 1,280 万元'],
       ['调研成果','完成 42 项，获奖 8 项，采纳 16 项','获奖成果中 5 项已采纳、3 项尚未采用。另有 11 项未获奖成果已采纳'],
-      ['员工表现',fmt(firstLeads.completeHistories)+' 人有三年考核记录',firstLeads.excellent+' 人连续三年优秀，另有 24 人持续中低绩效'],
-      ['骨干带队',firstLeads.first+' 人首次牵头所重点工作',firstLeads.accepted+' 人负责的项目已验收，另 '+pendingLeads+' 人的项目尚未验收']
-    ],limit:'带队表现按人统计，项目是否延期按计划日期判断。调研获奖和业务采纳有重合，不能相加。'},
+      ['持续表现',fmt(ratings.complete)+' 人三年记录完整',ratings.excellent+' 人连续三年优秀，'+ratings.good+' 人连续三年良好及以上'],
+      ['新人表现',ratings.newcomers+' 人加入集团不超过三年，'+ratings.rated+' 人已参评',ratings.newExcellent+' 人获过优秀，'+ratings.newGood+' 人至少一次良好及以上，'+unrated+' 人尚无考核记录']
+    ],limit:'良好及以上包含优秀。新人按首次加入集团的时间统计，内部调动不重算。调研获奖和业务采纳有重合，不能相加。'},
   ],
   dept:[
     {question:'四个组如何协作，年轻骨干能否独立牵头？',source:'部门名单、任务分工、重点工作验收单',records:[
@@ -157,7 +157,7 @@ const labels:Record<string,string[]> = {
   'staff-zhang':['巡检进步','建议获采用','告警待练习']
 }
 const extras:Record<string,string[][]>={
-  group:[['业务技术为主','硕博近四成','名校经历三成'],['稳步增员','退休集中'],['调研采纳增多','骨干首次带队'],['负荷上升','反复延休','联调调研居多']],
+  group:[['业务技术为主','硕博近四成','名校经历三成'],['稳步增员','退休集中'],['调研采纳增多'],['负荷上升','反复延休','联调调研居多']],
   dept:[['一线技术超八成','硕博超七成'],['交接待验证'],['连续两年优秀','成果跨部门采用'],['两人延休']],
   'staff-mu':[['设备更新牵头人'],['年度晋升','分批投用'],['独立选型'],['制定验收方案'],['负荷上升']],
   'staff-jia':[['新任负责人'],['跨组统筹'],['培养骨干'],['两项已交付'],['管理带教过半']],
@@ -181,7 +181,7 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
   const dimensions=r.dimensions.map((d,i)=>{
     const signals=subject(id).lead.flatMap((p,j)=>p.index===i?[labels[id][j]]:[])
     if(id==='dept')signals.push(['两项待完成','一线增加3人','带教见效','联调出差多'][i])
-    if(id==='group'&&i===2)signals.unshift('骨干首次带队','调研采纳增多')
+    if(id==='group'&&i===2)signals.unshift(continuousTag,newcomerTag,'调研采纳增多')
     const focus=uniq([...signals,...extras[id][i],...d.tags].filter(tag=>
       !['兼顾值守和演练','加班逐月增多','3人持续高负荷','交接待验证'].includes(tag)||id==='staff-yue'&&tag==='交接待验证'))
     if(i===r.dimensions.length-1){

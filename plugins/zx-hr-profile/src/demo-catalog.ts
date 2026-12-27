@@ -1,4 +1,5 @@
 /** Curated portrait examples. No employee identifiers, model client or persistent storage. */
+import ratings from './group-performance.json' with { type: 'json' }
 export type Topic = 'education' | 'performance' | 'load' | 'handover' | 'application'
 export type Degree = '硕士及以上' | '仅硕士' | '仅博士'
 export type Stage = {
@@ -47,7 +48,7 @@ export function scenario(key:Topic,degree:Degree='硕士及以上'):Scenario {
       {name:'骨干带队交付率',target:'组织',method:'数值计算',source:'在册花名册',fields:['行政归属','员工编号'],rule:'首次带队已交付人数 ÷ 优秀骨干首次带队人数。分母为零时不计算。',refs:[1,2]},
     ],
     stories:[
-      {subject:group,values:['92 人','18 人','15 人','83.3%'],evidence:['1,284 人有完整三年考核，92 人连续优秀。','其中 18 人今年首次牵头。','其中 15 人负责的项目已验收。','15 ÷ 18 = 83.3%'],finding:'92 名连续优秀员工中，18 人首次带队，15 人已交付。',advice:'逐项核对其余 3 人的项目节点，先区分尚未到期与实际延期。'},
+      {subject:group,values:[`${ratings.excellent} 人`,'18 人','15 人','83.3%'],evidence:[`${ratings.complete.toLocaleString('zh-CN')} 人有完整三年考核，${ratings.excellent} 人连续优秀。`,'其中 18 人今年首次牵头。','其中 15 人负责的项目已验收。','15 ÷ 18 = 83.3%'],finding:`${ratings.excellent} 名连续优秀员工中，18 人首次带队，15 人已交付。`,advice:'逐项核对其余 3 人的项目节点，先区分尚未到期与实际延期。'},
       {subject:dept,values:['5 人','3 人','2 人','66.7%'],evidence:['在册 52 人，43 人三年考核完整，5 人连续优秀。','其中 3 人本年首次牵头。','网关升级与行情链路扩容已验收，设备更新已完成 8 台。','2 ÷ 3 = 66.7%'],finding:'5 名连续优秀员工中，3 人首次带队，2 人已交付。林沐负责的设备更新还有 2 台待投用。',advice:'在最后两台设备投用前确认回退安排，再核对整体验收记录。'},
       {subject:'周远航',values:['命中','命中','命中'],evidence:['2023—2025 年连续优秀，2025 年 94.5 分。','首次牵头交易网关升级。','网关升级通过验收，组织完成版本切换。'],finding:'周远航已经从参与技术工作走到独立牵头交付。',advice:'跟踪下一次业务高峰表现，验证升级后的运行稳定性。'},
       {subject:'林沐',values:['命中','命中','未命中'],evidence:['2023—2025 年连续优秀，2025 年 94.1 分。','首次牵头核心设备更新。','10 台已完成 8 台，项目尚未整体验收。'],finding:'林沐已承担带队责任，设备更新尚在推进。',advice:'核对最后两台设备的切换计划，整体验收后再更新交付标签。'},

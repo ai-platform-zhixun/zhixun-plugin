@@ -131,24 +131,24 @@ export async function checkExecutive({page,desk,capture,app}) {
   await fits()
   assert.match(await hero.innerText(),/飞创/)
   assert.equal(await hero.locator('.rd-next').count(),0)
-  assert.doesNotMatch(await hero.innerText(),/年度优秀组织数|三家连续优秀|组织考核/)
-  const capability=hero.locator('.rd-leadership')
-  assert.deepEqual(await capability.locator('.rd-stages b').allTextContents(),['92 人','18 人','15 人'])
+  assert.doesNotMatch(await hero.innerText(),/年度优秀组织数|三家连续优秀|组织考核|骨干首次带队|首次牵头/)
+  const capability=hero.locator('.rd-performance')
+  assert.deepEqual(await capability.locator('tbody b').allTextContents(),['51 人','524 人','5 人','19 人'])
   await hero.locator('.rd-dim').nth(2).scrollIntoViewIfNeeded()
   await capture('集团组织能力')
-  await capability.getByRole('button',{name:'看项目实例'}).click()
+  await capability.getByRole('button',{name:'统计口径'}).click()
   const exampleDialog=hero.locator('dialog[open]')
-  assert.match(await exampleDialog.innerText(),/3 人的项目尚未验收[\s\S]*周远航[\s\S]*林沐/)
-  await capture('骨干带队实例')
+  assert.match(await exampleDialog.innerText(),/1,281 人[\s\S]*51 人[\s\S]*473 人[\s\S]*37 人[\s\S]*27 人[\s\S]*5 人[\s\S]*14 人[\s\S]*10 人/)
+  await capture('绩效统计口径')
   await page.keyboard.press('Escape')
   const follow=hero.locator('.rd-prompts')
-  const mainQuestions=['两项延期工作卡在哪一步？','哪些岗位需要提前交接？','骨干首次带队，交付结果如何？','哪些岗位最需要安排替班？']
+  const mainQuestions=['两项延期工作卡在哪一步？','哪些岗位需要提前交接？','连续优秀和优秀新人各有多少？','哪些岗位最需要安排替班？']
   assert.deepEqual(await follow.getByRole('button').allTextContents(),[...mainQuestions,'更多追问'])
   await follow.getByText('更多追问',{exact:true}).click()
   assert.doesNotMatch(await follow.innerText(),/飞创|飞泰|物业|商务运营/)
   await follow.scrollIntoViewIfNeeded()
   await capture('集团推荐追问')
-  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/18 人.*15 人.*3 人/,/现场协调岗 2 人.*客户服务岗 1 人/]
+  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/524 人.*51 人.*19 人.*5 人.*10 人/,/现场协调岗 2 人.*客户服务岗 1 人/]
   for(const [i,q] of mainQuestions.entries()){
     await follow.getByRole('button',{name:q,exact:true}).click()
     await chat.getByText(replies[i]).first().waitFor()

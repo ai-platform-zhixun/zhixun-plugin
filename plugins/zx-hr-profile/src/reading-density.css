@@ -139,11 +139,16 @@
   & .rd-plot-key {color:var(--lb-quiet);font-size:12px;margin-block:7px}
   & .rd-plot-key i {display:inline-block;width:12px;vertical-align:middle}
   & .rd-double {display:grid;grid-template-columns:7em 1fr 2em;align-items:center;gap:6px;font-size:13px;padding:4px 0}
-  & .rd-leadership .rd-title {margin-bottom:9px;gap:4px 10px}
-  & .rd-leadership .rd-title h5 {margin:0}
-  & .rd-leadership .rd-title button {padding:0;font-size:12px}
-  & .rd-leadership .rd-stages b {color:var(--ink)}
-  & .rd-leadership .rd-stages>div:last-child b {color:var(--lb-accent)}
+  & .rd-performance .rd-title {margin-bottom:5px;gap:4px 10px}
+  & .rd-performance .rd-title h5 {margin:0}
+  & .rd-performance .rd-title button {padding:0;font-size:12px}
+  & .rd-performance table {width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+  & .rd-performance th,& .rd-performance td {padding:3px 0;text-align:center;font-size:13px;font-weight:500;line-height:1.4;color:var(--ink)}
+  & .rd-performance th:first-child {text-align:left;width:40%}
+  & .rd-performance thead th {color:var(--lb-quiet);font-size:12px}
+  & .rd-performance tbody tr+tr {border-top:1px solid var(--lb-edge)}
+  & .rd-performance td b {font-size:16px;white-space:nowrap}
+  & .rd-performance td:nth-child(2) b {color:var(--lb-accent)}
   & .rd-stages {display:grid;grid-template-columns:repeat(3,1fr);margin:9px 0}
   & .rd-stages>div {font-size:13px;text-align:center;color:var(--lb-quiet)}
   & .rd-stages>div+div {border-left:1px solid var(--lb-edge)}

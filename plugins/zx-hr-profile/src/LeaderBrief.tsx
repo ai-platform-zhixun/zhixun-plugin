@@ -8,7 +8,7 @@ import { useSnapshots } from './Scope'
 import { leaderView } from './leader'
 import { exampleReading, examples, liveReading, readingReport, recommendedQuestions, type Reading } from './executive-reading'
 import { groupEvents, projects, units } from './reading-examples'
-import { firstLeadExamples, firstLeadResult } from './group-insights'
+import { ratings, unrated } from './group-insights'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
 import { Cue, ProfileTop, Tags, Text, Visual, Records, AnnualReview } from './ReadingPanels'
 import { assessment, plain, work } from './reading-basis'
@@ -30,7 +30,7 @@ function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
     <p>{a.limit}</p><small>来源　{a.source}</small>
   </div>
 }
-type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'leads'|'plan'|'report'|'projects'|'events'|'focus'|'training'}
+type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'ratings'|'plan'|'report'|'projects'|'events'|'focus'|'training'}
 const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
 function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
@@ -125,7 +125,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const [more,expand]=useState(false)
   const group=example==='group',dept=example==='dept'
   const questions=example?recommendedQuestions(example,r):[]
-  const leadExamples=()=>show({title:'首次带队的项目进展',mode:'leads'})
+  const ratingDetails=()=>show({title:'员工绩效统计口径',mode:'ratings'})
   const page=useRef<HTMLElement>(null)
   const person=r.dimensions.length===5
   function jump(index:number){
@@ -238,7 +238,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
             :proof.records.slice(i===last?work(example).length:0,i===last?9:wide?10:5)
           :undefined
         // The group chart already displays these counts. Keep the row in evidence and reports.
-        const visibleRows=group&&i===2?rows?.filter(([label])=>label!=='骨干带队'):rows
+        const visibleRows=group&&i===2?rows?.filter(([label])=>label!=='持续表现'&&label!=='新人表现'):rows
         return <section tabIndex={-1} className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
           <header>
             <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
@@ -250,7 +250,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
               {i===last&&view?<><Trace view={view}/><Comparison view={view} enter={enter} show={()=>explain(i)}/></>:
-                example?<Visual r={r} id={example} index={i} unit={openUnit} leads={leadExamples}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
+                example?<Visual r={r} id={example} index={i} unit={openUnit} ratingDetails={ratingDetails}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
             </div>}
             <div className="rd-analysis">
               {!example&&i===3&&r.employee&&<AnnualReview rows={r.employee.performance.rows}/>}
@@ -311,13 +311,13 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       {detail.people&&links(detail.people)}
       {detail.path&&<div className="rd-links"><button onClick={()=>enter(detail.path!)}>进入{detail.title}洞察 <I k="right" s={13}/></button></div>}
       {detail.mode==='report'&&<Report r={r} full={full}/>}
-      {detail.mode==='leads'&&<>
-        <p>{firstLeadResult}</p>
-        <h4>信息科技二部的两个项目</h4>
-        {firstLeadExamples.map(([state,title,description])=>
-          <p key={title}><strong>{title} · {state}</strong><br/>{description}</p>)}
-        <p>按首次牵头人统计。项目是否延期，以原计划验收日期为准。</p>
-        <DepartmentLink x={x} enter={enter}/>
+      {detail.mode==='ratings'&&<>
+        <h4>连续三年 · 2023—2025 年度考核</h4>
+        <p>集团在册员工中，{ratings.complete.toLocaleString('zh-CN')} 人有三年完整记录。<strong>{ratings.good} 人</strong>每年都获评良好及以上，其中 {ratings.excellent} 人三年均为优秀，另 {ratings.good-ratings.excellent} 人至少一年为良好。</p>
+        <h4>新人 · 加入集团不超过三年</h4>
+        <p>截至 2026 年 11 月 30 日，{ratings.newcomers} 人符合条件，{ratings.rated} 人有入职后的年度考核记录。<strong>{ratings.newGood} 人</strong>至少一次获评良好及以上，其中 {ratings.newExcellent} 人获过优秀，另 {ratings.newGood-ratings.newExcellent} 人获过良好、未获优秀。</p>
+        <p>另有 {unrated} 名新人尚无考核记录，不判断绩效。按首次加入集团的日期计算，含 2023 年 11 月 30 日当日入职人员。内部调动不重新计算年限。</p>
+        <p>每格按人数去重。良好及以上包含优秀，四格人数不能相加。</p>
       </>}
       {detail.mode==='plan'&&<Swap/>}
       {detail.mode==='training'&&<>
