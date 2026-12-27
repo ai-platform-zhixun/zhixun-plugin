@@ -11,7 +11,7 @@ export async function checkBasis({desk,page,capture,app}){
     await desk.locator('.rd-lead').waitFor()
   }
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1440,900))
-  let dimensions=0,points=0
+  let dimensions=0,points=0,topicCount=0,plotCount=0
   const check=async id=>{
     const r=exampleReading(id)
     const hero=desk.locator('.ix-leader[data-example="'+id+'"]')
@@ -80,6 +80,18 @@ export async function checkBasis({desk,page,capture,app}){
       assert.ok((await screen.locator('.ly-ai').innerText()).includes(d.name+' · 综合洞察'))
       const topics=screen.locator('.tp-section')
       assert.ok(await topics.count()>=2)
+      topicCount+=await topics.count()
+      plotCount+=await topics.locator('.tp-plot').count()
+      if(id==='staff-gao'&&i===0){
+        const education=topics.first()
+        assert.match(await education.locator('.tp-result').innerText(),/网络工程.*工商管理硕士/)
+        assert.doesNotMatch(await education.locator('.tp-methods').innerText(),/替班|值守|冲突/)
+      }
+      if(id==='staff-zhang'&&i===4)assert.equal(await topics.first().locator('.tp-trend').count(),0)
+      if((id==='group'||id==='dept')&&i===3){
+        assert.match(await topics.first().locator('.tp-compare').innerText(),/百分点/)
+        assert.match(await topics.locator('.tp-months').innerText(),id==='group'?/64 → 102 人次/:/6 → 12 人天/)
+      }
       assert.ok(await topics.evaluateAll(items=>items.every(t=>t.querySelectorAll('p.tp-result').length===1&&
         t.querySelector('.tp-plot')&&t.querySelector('.tp-methods dd')&&t.querySelector('details li')&&
         t.scrollWidth<=t.clientWidth+1)),'子维度图、判断和依据 '+id+' '+d.name)
@@ -88,10 +100,21 @@ export async function checkBasis({desk,page,capture,app}){
         await sub.locator('.tp-plot').first().click()
         await sub.locator('.tp-table table').first().waitFor()
         await sub.getByText('返回图表',{exact:true}).click()
-        const original=screen.getByText('相关图表',{exact:true}).first()
-        await original.click()
-        await screen.locator('.tp-original .wk-region').first().waitFor()
-        await screen.getByText('收起相关图表',{exact:true}).click()
+        const depth=screen.locator('.ly-switch').first()
+        for(const label of ['精简','全面']){
+          await depth.getByRole('button',{name:label,exact:true}).click()
+          await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
+          assert.equal(await screen.locator('.tp-insight details[open]').count(),label==='全面'?await topics.count():0)
+          const buttons=topics.locator('.tp-head button[aria-expanded]')
+          assert.ok(await buttons.count())
+          for(const button of await buttons.all())await button.click()
+          const charts=screen.locator('.tp-original .wk-region')
+          await charts.first().waitFor()
+          assert.ok(await screen.evaluate(e=>e.scrollWidth<=e.clientWidth+2),id+d.name+label)
+          for(const button of await buttons.all())await button.click()
+          assert.equal(await charts.count(),0)
+        }
+        await depth.getByRole('button',{name:'精简',exact:true}).click()
       }
       if(id.startsWith('staff-'))await desk.locator('.px-id .bd-face').waitFor()
       const proof=screen.locator('.ly-proof')
@@ -153,5 +176,5 @@ export async function checkBasis({desk,page,capture,app}){
   }
   assert.equal(dimensions,43)
   assert.equal(points,45)
-  console.log('PASS',dimensions,'dimension routes,',points,'judgments and evidence')
+  console.log('PASS',dimensions,'dimension routes,',points,'judgments and evidence,',topicCount,'topic readings,',plotCount,'plots')
 }

@@ -117,8 +117,8 @@
   & .lb-trace b {color:var(--lb-accent);font-size:19px;margin-left:9px}
   & .lb-trace svg {display:block;width:100%;max-height:125px}
   & .rd-findings {padding:16px var(--rd-gutter);border-top:1px solid var(--lb-edge)}
-  & .rd-findings section {display:grid;gap:8px 22px;grid-template-columns:5em minmax(0,1fr);align-items:baseline;padding:7px 0}
-  & .rd-findings section>*:not(h4) {grid-column:2;font-size:14px;line-height:1.65;justify-content:space-between}
+  & .rd-findings section {padding:3px 0}
+  & .rd-findings section>*:not(h4) {font-size:14px;line-height:1.65;justify-content:space-between}
   & .rd-findings section:nth-child(2) h4 {color:var(--lb-warm)}
   & .rd-findings p {color:var(--lb-quiet)}
   & .rd-foot {padding:17px var(--rd-gutter) 21px;border-top:1px solid var(--lb-edge)}

@@ -14,7 +14,9 @@ export async function checkExecutive({page,desk,capture,app}) {
       const depth=rect('.rd-core>.rd-depth')
       const dims=[...el.querySelectorAll('.rd-board>.rd-dim')]
       const list=[...el.querySelectorAll('.rd-findings>section')]
-      const stacked=els=>els.every((e,i)=>!i||e.getBoundingClientRect().top>=els[i-1].getBoundingClientRect().bottom)
+      const gap=els=>els.slice(1).map((e,i)=>e.getBoundingClientRect().top-els[i].getBoundingClientRect().bottom)
+      const events=rect('.rd-events'),firstEvent=rect('.rd-events>button')
+      const verticalGaps=[...gap(dims),...gap(list)]
       return {
         title:el.querySelector('.rd-core>.rd-title h3')?.textContent,
         label:el.querySelector('.rd-depth summary')?.textContent,
@@ -32,14 +34,16 @@ export async function checkExecutive({page,desk,capture,app}) {
           return size>=13&&parseFloat(style.lineHeight)>=size*1.54&&
             parseFloat(style.paddingTop)>=5&&parseFloat(style.paddingBottom)>=5&&row.getBoundingClientRect().height>=size*1.54+9.9
         }),
-        vertical:stacked(dims)&&list.length===3&&stacked(list)
+        verticalGaps,vertical:list.length===3&&verticalGaps.every(n=>n>=-0.5),
+        eventInset:firstEvent.left-events.left
       }
     })
     assert.equal(sheet.title,'智询洞察')
     assert.equal(sheet.label,person?'五维洞察':'四维洞察')
     assert.ok(sheet.order&&sheet.tags&&sheet.flow,'标题、评价、深度、维度、标签和图文分行 '+JSON.stringify(sheet))
     assert.ok(sheet.rows,'综合评价行距和行内留白 '+JSON.stringify(sheet))
-    assert.ok(sheet.vertical,'四维、五维与发现、关注、动态均纵向阅读')
+    assert.ok(sheet.vertical,'四维、五维与发现、关注、动态均纵向阅读 '+JSON.stringify(sheet))
+    assert.ok(Math.abs(sheet.eventInset)<3,'首条动态左对齐 '+JSON.stringify(sheet))
   }
   async function measure(id){
     await checkReadingOrder(id==='gao')

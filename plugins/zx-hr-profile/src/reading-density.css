@@ -193,7 +193,8 @@
    }
    & .rd-cycle .rd-records {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
    & .rd-cycle .rd-records>div:nth-child(2) {border-top:0}
-   & .rd-findings .rd-events {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+   & .rd-findings .rd-events {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+   & .rd-findings .rd-events>button:last-child:nth-child(even) {grid-column:1/-1}
    & .rd-events h4 {grid-column:1/-1}
  }
 }
