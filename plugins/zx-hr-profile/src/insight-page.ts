@@ -173,7 +173,7 @@ function hours(x: Data) {
 // The fixed scenarios are restricted to the local simulation. Never modify a snapshot or a saved topic.
 function orgDemo(x: Data) {
   const group = !x.path.length
-  const allocations = [6, 8, 6, 0, 2, 2, 0]
+  const allocations = [6, 9, 4, 1, 2, 2, 0]
   const size = [402, 372, 280, 192, 146, 86, 54]
   const unit = x.path[0]
   const fixed = x.units?.length === 7 && size.every((n, i) => x.units[i]?.count === n)
@@ -221,7 +221,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     }
     if (!full)
       r.notice = p ? '同岗位对照暂不可用，当前仅与前期比较。' : '排班和任务量未接入，仅凭工时不能判断人手是否充足。'
-    else if (!p && x.path.length === 0 && x.count === 1532 && h.b.date === '2026-11') {
+    else if (full && !p && x.path.length === 0 && x.count === 1532 && h.b.date === '2026-11') {
       const task = card(
         '折算任务工时',
         '24.70 万',

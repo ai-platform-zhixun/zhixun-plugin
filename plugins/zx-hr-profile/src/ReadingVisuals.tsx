@@ -154,7 +154,7 @@ export function SupportingChart({reading:r,index,id,unit}:{reading:Reading;index
   }
   if(index===0)return group?<div><h5>在册人数 · 点击单位查看构成</h5>
     <BarsChart values={units.map(u=>[u.name,u.staff])} open={unit}/></div>:
-    <div><h5>在册员工年龄构成</h5><BarsChart values={[[ '30 岁以下',14],['30—39 岁',21],['40 岁及以上',17]]}/></div>
+    <div><h5>在册员工年龄构成</h5><BarsChart values={[[ '30 岁以下',1],['30—39 岁',15],['40 岁及以上',36]]}/></div>
   if(index===1)return group?<History series={monthly.group.slice(0,1)} title="人员变化">
       <h5>24 个空编的分布</h5><BarsChart values={[[ '集团本部',9],['飞创公司',6],['其他单位',9]]} unit="个"/>
     </History>:<History series={monthly.dept.slice(0,3)} title="人员变化"/>

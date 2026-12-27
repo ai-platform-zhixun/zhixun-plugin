@@ -93,7 +93,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     await ready()
     for (const [dimension, expected] of dimensions) {
       const work = index === 0 && dimension === '工时投入'
-      const evidence={'组织结构':/40 岁以下员工占 30.8%/,'人员配置':/一线增加 3 人/,'组织能力':/独立完成的人数从 9 人增至 11 人/,'工时投入':/119.0%.*集团/s}
+      const evidence={'组织结构':/40 岁以下员工占 30.8%/,'人员配置':/一线增加 3 人/,'组织能力':/独立完成的人数从 9 人增至 11 人/,'工时投入':/119\.1%.*集团/s}
       const layer = await check(dimension, name.startsWith('信息科技二部')?evidence[dimension]:expected, name, work)
       if (dimension === '人员配置') {
         const rotation = layer.locator('.rot-panel')

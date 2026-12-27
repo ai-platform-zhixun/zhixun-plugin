@@ -53,12 +53,13 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
     assert db.execute('SELECT count(distinct (unit,dept)) FROM portrait_staff WHERE dept IS NOT NULL').fetchone()[0]==88
     assert root['rollups'][0]['count']==512
     assert read(path=[root['rollups'][0]['index']])['count']==512
-    assert root['masters']==593 and root['retire'] is None
+    assert root['masters']==593 and root['retire']==68
     assert (root['education']['硕士'],root['education']['博士'])==(523,70)
     assert sum(item['硕士']+item['博士'] for item in root['facts']['coverage'])==root['masters']
     assert sum(item['人次'] for item in root['facts']['tripPurpose'])==287
     assert root['published']==[]
-    assert root['facts']['future']==[{'年度':2027,'事项':'计划轮岗','人数':135}]
+    assert [f for f in root['facts']['future'] if f["事项"]=="计划轮岗"]==[{'年度':2027,'事项':'计划轮岗','人数':135}]
+    assert sum(f["人数"] for f in root['facts']['future'] if f["事项"]=="预计退休")==68
     assert root['org'][1]['轮岗与预计退休交集']==4
     assert root['reports'] is None and root['reviews'] is None
     assert len(root['days'])==5 and root['hours']>0

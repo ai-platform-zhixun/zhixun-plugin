@@ -1,3 +1,4 @@
+import { groupMonth, groupLoad, teamLoad, priority, techMonth } from './personnel-rollup.ts'
 /** Curated portrait examples. No employee identifiers, model client or persistent storage. */
 import ratings from './group-performance.json' with { type: 'json' }
 import {portraitRecipe,type Theme,type PortraitKey} from './portrait-tags.ts'
@@ -66,12 +67,12 @@ export function scenario(key:Topic,degree:Degree='硕士及以上'):Scenario {
     title:'连续高负荷与排班',topic:'工作投入',period:'2026 年 9—11 月',question:'高负荷集中在哪些人，排班应该怎样调整？',
     stages:[
       {name:'月日均工时',trigger:'均 ≥ 8.5 小时',target:'员工',method:'数值计算',source:'月度工时',fields:['月份','实际工时','有效工作日'],rule:'个人当月实际工时 ÷ 有效工作日。工作日为零时不计算。',refs:[]},
-      {name:'持续高负荷',meaning:'预警',target:'员工',method:'条件判定',source:'月度工时',fields:['月份','员工编号'],rule:'连续 3 个完整月，每月日均工时均达到 8.5 小时。缺月不作连续判断。',refs:[0]},
+      {name:'持续高负荷',meaning:'预警',target:'员工',method:'条件判定',source:'月度工时',fields:['月份','员工编号'],rule:'连续 3 个完整月，每月有效工作日不少于 10 天，日均工时均达到 8.5 小时。缺月不作连续判断。',refs:[0]},
       {name:'持续高负荷人数',unit:'人',target:'组织',method:'数值计算',source:'在册花名册',fields:['行政归属','员工编号'],rule:'按行政归属对持续高负荷员工去重计数。结合班次和请假记录核对。',refs:[1]},
     ],
     stories:[
-      {subject:group,values:['逐月核对','连续 3 月','39 人'],evidence:['9—11 月逐人核对有效工时和工作日。','每月均达到 8.5 小时。','39 人持续高负荷，商务运营公司占 10 人。'],finding:'集团有 39 人持续高负荷，商务运营公司其中 3 人已两次推迟休假。',advice:'先排查替班安排，再分别核对休假计划。'},
-      {subject:dept,values:['逐月核对','连续 3 月','3 人'],evidence:['9—11 月各月日均工时均达到阈值。','陈岳、高帆、李安连续命中。','本月高负荷 8 人，连续三个月命中 3 人。'],finding:'二部本月有 8 人高负荷，连续三个月的是陈岳、高帆、李安。',advice:'分别核对陈岳延休、高帆排班重叠和李安夜班间隔。'},
+      {subject:group,values:['逐月核对','连续 3 月',groupMonth.sustained+' 人'],evidence:['9—11 月逐人核对有效工时和工作日。','每月均达到 8.5 小时。',groupLoad+priority],finding:groupLoad+priority,advice:'先排查替班安排，再分别核对休假计划。'},
+      {subject:dept,values:['逐月核对','连续 3 月',techMonth.sustained+' 人'],evidence:['9—11 月各月日均工时均达到阈值。','陈岳、高帆、李安连续命中。',teamLoad],finding:teamLoad+'连续三个月的是陈岳、高帆、李安。',advice:'分别核对陈岳延休、高帆排班重叠和李安夜班间隔。'},
       {subject:'高帆',values:['均 ≥ 8.5 小时','命中'],evidence:['9—11 月均达阈值。核准加班另计，分别为 32、35、38 小时。','连续三个月命中，11 月饱和度 145.2%。'],finding:'高帆的加班逐月增加。12 月 6 日值守与演练协调重叠 2 小时。',advice:'优先安排 14 至 16 时的替班，避免整班重复调配。'},
       {subject:'李安',values:['均 ≥ 8.5 小时','命中'],evidence:['9—11 月均达阈值。','11 月饱和度 138.7%，夜班集中。'],finding:'李安连续高负荷，夜班相对集中。',advice:'调整班次前先核对夜班结束到下一班开始的休息时间。'},
       {subject:'陈岳',values:['均 ≥ 8.5 小时','命中'],evidence:['9—11 月均达阈值。','11 月饱和度 148.6%，同一项年休假推迟两次。'],finding:'陈岳持续高负荷，年休假安排已两次推迟。',advice:'明确应急替班负责人后落实休假。'},

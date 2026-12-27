@@ -1,3 +1,4 @@
+import { flow, firstStaff, currentStaff, professional, totals, techMonth, groupMonth, before, staffHours, workChange, allocation, groupLoad, priority, middle, techCompare, teamLoadTag } from './personnel-rollup.ts'
 import { monthly, projects, scenarios, units } from './reading-examples.ts'
 import { continuousTag, newcomerTag, ratings, unrated } from './group-insights.ts'
 import type { Data } from './analysis.ts'
@@ -27,14 +28,6 @@ export const delivery={
   group:{total:units.reduce((n,u)=>n+u.total,0),done:units.reduce((n,u)=>n+u.done,0),late:2},
   dept:{total:projects.length,done:projects.filter(p=>p[0]==='已完成').length,late:projects.filter(p=>p[0]==='延期').length}
 }
-const staffDays:Record<string,number[]>={
-  'staff-jia':[20,14,21],'staff-gao':[22,17,21],'staff-mu':[22,18,21],
-  'staff-zhou':[22,16,21],'staff-li':[21,17,21],'staff-yue':[22,15,21],'staff-zhang':[21]
-}
-const overtime:Record<string,number[]>={
-  'staff-gao':[32,35,38],'staff-yue':[31,34,36],'staff-li':[12,10,11],
-  'staff-jia':[9,12,10],'staff-mu':[12,16,26],'staff-zhou':[10,18,24],'staff-zhang':[0]
-}
 export const fmt=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:2})
 export const plain=(s:string)=>s.replaceAll('*','')
 function subject(id:string){
@@ -45,14 +38,10 @@ function subject(id:string){
 // The same person-days and paired hours drive the ratios, cards, month picker and evidence table.
 // Approved overtime is a separate attendance measure, never total hours minus standard hours.
 export function work(id:string) {
-  const org=id==='group'||id==='dept'
-  const days=id==='group'?[33018,26031,31183]:id==='dept'?monthly.dept[5].values.slice(-3):staffDays[id]
-  const rates=org?monthly[id].find(s=>s.label==='饱和度')!.values.slice(-3):subject(id).trend!.filter((v):v is number=>v!=null)
-  const hours=id==='group'?[266720.0,211532.99,258633.19]:id==='dept'?[8041.15,7140.95,8844.21]:undefined
-  return days.map((d,i)=>{
-    const h=hours?.[i]??Number((d*7*rates[i]/100).toFixed(2))
-    return {month:12-days.length+i,days:d,hours:h,rate:Number((100*h/(d*7)).toFixed(1)),ot:overtime[id]?.[i]}
-  })
+  if(id!=='group'&&id!=='dept')return staffHours(subject(id).name)
+  return (id==='group'?totals.group:totals.team).slice(-3).map(row=>({
+    month:Number(row.month.slice(5)),days:row.days,hours:row.hours,rate:row.rate,ot:0
+  }))
 }
 
 export type Basis={question:string;source:string;records:Row[];limit:string}
@@ -66,11 +55,11 @@ const org:Record<string,Basis[]>={
       ['院校经历','472 / 1,521 人','321 人同时具有硕博学历，11 人未登记院校']
     ],limit:'现岗年限从本次任职生效日起算。只看现岗年限会把 35 名已有集团经验的本部员工也当成新人。'},
     {question:'新增人手能否补上空编与即将退休的岗位？',source:'编制批复、月末异动、轮岗及退休安排',records:[
-      ['年内净增','1,496 → 1,532 人','在册新增 68 人次、减少 32 人次，内部调动不增加集团人数'],
+      ['年内净增',firstStaff+' → '+currentStaff+' 人',flow+'内部调动不增加集团人数'],
       ['岗位缺口','核编 1,556 人，空编 24 个','本部 9 个、飞创 6 个、物业 4 个，其余 5 个'],
       ['退休接续','未来三年 68 人，物业 37 人','物业一年内 12 人中有 9 人已确定接替人'],
       ['轮岗安排','已轮岗 5 人，至明年底计划 135 人','4 人与退休计划重合，物业 1 人明年 3 月轮岗、6 月退休'],
-      ['年度晋升','86 人','专业技术 59 人、管理 27 人，均不增加编制']
+      ['年度晋升',totals.workforce.promotions+' 人','专业技术 '+professional+' 人、管理 '+totals.promoted+' 人，均不增加编制']
     ],limit:'物业尚有 3 个岗位未明确接替人，先落实轮岗前能否独立值班，再安排交接。'},
     {question:'员工绩效和重点工作进展如何？',source:'入职记录、2023—2025 年度考核、所重点工作分工与验收台账、研发工单、合同与财务月报、调研成果登记',records:[
       ['重点工作','48 项中 36 项验收，到期 38 项','本部牵头 10 项、验收 8 项。灾备演练和产区调研延期，另 10 项未到期'],
@@ -94,8 +83,8 @@ const org:Record<string,Basis[]>={
       ['运行保障','连续 11 个月无重大故障','到期 5 项验收 4 项，灾备演练因通信线路复测延期']
     ],limit:'尚未验收的设备更新要核对同时投用和故障恢复，不能仅按已更换台数认定完成。'},
     {question:'一线增加了谁，关键岗位是否有人接替？',source:'人员异动单、年度晋升批复、岗位交接表',records:[
-      ['人员变化','50 → 52 人','新入职 2 人，交流到岗 1 人，调出 1 人'],
-      ['新增去向','一线 41 → 44 人','张晨到交易运行、刘洋到基础设施，交流人员到灾备保障'],
+      ['人员变化','50 → 52 人','新入职 1 人，内部到岗 2 人，调出 1 人'],
+      ['新增去向','一线 41 → 44 人','张晨到交易运行，另两人分别到基础设施和灾备保障'],
       ['管理组','9 → 8 人','调出 1 人，因此一线增加 3 人而部门净增 2 人'],
       ['年度晋升','4 人','一线 3 人，管理组 1 人，按年度批次统计'],
       ['退休安排','未来一年 2 人','设备维护已有接替人，陈岳预计 2027 年 5 月退休'],
@@ -148,7 +137,7 @@ const skillRecords:Record<string,Record<string,string>>={
 }
 const labels:Record<string,string[]> = {
   group:['两项延期','研发交付提速','对外签约增长','获奖增多','商务运营负荷高'],
-  dept:['交易运行稳定','年轻骨干带队','3人持续高负荷','联调出差多','灾备接替待验证'],
+  dept:['交易运行稳定','年轻骨干带队',teamLoadTag,'联调出差多','灾备接替待验证'],
   'staff-gao':['补测获采纳','兼岗时间冲突','加班逐月增加'],
   'staff-mu':['首次带项目','应急处置待验证','兼顾日常保障'],
   'staff-jia':['接任后运行平稳','骨干独立带队','带教见效','排班待调整'],
@@ -169,7 +158,7 @@ const extras:Record<string,string[][]>={
   'staff-zhang':[['本月入职'],['跟岗学习'],['告警待练习'],['培训表已更新'],['仅有首月记录']]
 }
 export function decorate(r:Reading,id:string,alternate:boolean):Reading{
-  const tags=alternate&&id==='dept'?['两项待完成','带教见效','一线增加3人','3人持续高负荷','联调出差多']
+  const tags=alternate&&id==='dept'?['两项待完成','带教见效','一线增加3人',teamLoadTag,'联调出差多']
     :alternate&&id==='group'?['两项延期','研发交付提速','往年合同贡献六成','调研采纳增多','商务运营负荷高']:labels[id]
   const lead=r.lead.map((p,i)=>({...p,tag:tags[i]}))
   const important=[...tags]
@@ -186,12 +175,12 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
       !['兼顾值守和演练','加班逐月增多','持续高负荷','灾备交接中','交接待验证'].includes(tag)||id==='staff-yue'&&tag==='交接待验证'))
     if(i===r.dimensions.length-1){
       const series=work(id),end=series.at(-1)!
-      const high=id.startsWith('staff-')&&series.length===3&&series.every((m,k)=>m.days>0&&m.hours/m.days>=8.5&&(!k||m.month===series[k-1].month+1))
+      const high=id.startsWith('staff-')&&series.length===3&&series.every((m,k)=>m.days>=10&&m.hours/m.days>=8.5&&(!k||m.month===series[k-1].month+1))
       const rising=id.startsWith('staff-')&&series.length===3&&series.every((m,j)=>!j||m.month===series[j-1].month+1&&m.ot>series[j-1].ot)
       if(high)focus.push('连续高负荷')
       if(rising)focus.unshift('加班逐月增加')
       const statement='【11 月折算】'+fmt(end.hours)+' 小时 ÷（'+fmt(end.days)+' 人日 × 7 小时）= '+end.rate.toFixed(1)+'%。'
-      const comparison=id.startsWith('staff-')?'11 月饱和度 *'+end.rate.toFixed(1)+'%*，'+(end.rate===119?'与部门持平':'比部门'+(end.rate>119?'高 ':'低 ')+Math.abs(end.rate-119).toFixed(1)+' 个百分点')+'。':''
+      const comparison=id.startsWith('staff-')?'11 月饱和度 *'+end.rate.toFixed(1)+'%*，'+(end.rate===techMonth.rate?'与部门持平':'比部门'+(end.rate>techMonth.rate?'高 ':'低 ')+Math.abs(end.rate-techMonth.rate).toFixed(1)+' 个百分点')+'。':''
       return {...d,tags:uniq(focus),summary:comparison+d.summary,proof:[statement,...d.proof]}
     }
     return {...d,tags:focus,proof:[...d.proof]}
@@ -203,22 +192,10 @@ export function decorate(r:Reading,id:string,alternate:boolean):Reading{
 // or alter its transport version/date, which are used by the host's compatibility check.
 export function monthlyProfile(x:Data,id?:string):Data {
   if(!id||!x.facts?.months)return x
-  const group=id==='group',dept=id==='dept'
-  const rows=work(id)
-  const months=rows.map(m=>{
-    const key='2026-'+String(m.month).padStart(2,'0')
-    const raw=x.facts!.months.find(v=>v.月份===key)
-    const fields={...raw,月份:key,工作日:m.days,工时:m.hours,人数:1}
-    if(group||dept){
-      const series=monthly[group?'group':'dept']
-      fields.人数=series[0].values[m.month]
-      const visits=group?monthly.group[2].values[m.month]:[6,10,8][m.month-9]
-      const leave=m.month===11?absence[id].reduce((n,row)=>n+row[1],0):m.month===10?(group?803:29):raw?.休假
-      return {...fields,出差次数:visits,休假:leave,年假:m.month===11?absence[id][0][1]:undefined,
-        项目:dept&&m.month>=10?(m.month===11?3100:3260.5):raw?.项目}
-    }
-    return {...fields,核准加班:m.ot,...(m.month===11?{休假:0,年假:0,出差次数:id==='staff-mu'?1:0}:{})}
-  })
+  // The query already contains the same hours, days, travel and leave as the drill.
+  // Keep the executive period without replacing evidence or inventing attendance.
+  const series=work(id)
+  const months=x.facts.months.filter(row=>series.some(m=>row.月份==='2026-'+String(m.month).padStart(2,'0')))
   return {...x,facts:{...x.facts,months}}
 }
 
@@ -230,20 +207,20 @@ function taskBasis(id:string,index:number):Basis {
       employee?'核准加班 '+m.ot+' 小时':'日均 '+(m.hours/m.days).toFixed(2)+' 小时'])
     if(employee){
       records.push(['工作去向',r.effort!.map(([k,v])=>k+' '+v+'%').join('，'),r.dimensions[index].proof[1]],
-        ['本月对比','部门 119.0%，集团 118.5%',series.length===1?'仅首月，不判断趋势':'以同月有效工作日折算'])
+        ['本月对比','部门 '+techMonth.rate+'%，集团 '+groupMonth.rate+'%',series.length===1?'仅首月，不判断趋势':'以同月有效工作日折算'])
       if(id==='staff-gao')records.push(['12 月 6 日','值班 13—17 时，演练 14—16 时','重叠 2 小时，替班人选尚未确定'])
       if(id==='staff-li')records.push(['11 月排班','夜间值守 9 班，9 次交班确认','夜班是排定工时，与加班分开统计'])
       if(id==='staff-yue')records.push(['年假安排','同一笔年假两次推迟','应急指挥尚无可独立替班的人选'])
       if(id==='staff-jia')records.push(['部门排班','陈岳延休、高帆兼岗冲突、李安夜班集中','按岗位分配替班，避免继续集中到同一批人'])
     }else if(id==='dept')records.push(
-      ['环比变化','有效工时增加 1,703.26 小时','人日增加 188，折算饱和度比上月高 2.3 个百分点'],
-      ['工时去向','保障 4,600，项目 3,100，其他 1,144.21 小时','保障增加 1,420，项目减少 160.5，其他增加 443.76 小时'],
-      ['人员分布','高负荷 8 人、中等 38 人、较低 6 人','陈岳、高帆、李安连续 3 个月日均达到 8.5 小时'],
+      ['环比变化',workChange,'饱和度比上月高 '+(techMonth.rate-before.rate).toFixed(1)+' 个百分点'],
+      ['工时去向',allocation,'其余工时包括运行值守、培训等工作。'],
+      ['人员分布','日均达到 8.5 小时 '+techMonth.busy+' 人，7 至不足 8.5 小时 '+middle+' 人，低于 7 小时 '+techMonth.low+' 人','陈岳、高帆、李安连续 3 个月日均达到 8.5 小时'],
       ['出差安排','10 月 10 人次 18 人天 → 11 月 8 人次 22 人天','测试 18 人天，其中备用系统 12 人天、网关 6 人天，设备验收和协调各 2 人天'],
       ['休假安排','13 人休假 36 人天，环比增加 7 人天','长期病假、丧假各 1 人，另有 2 人推迟休假'])
     else records.push(
       ['机构比较','商务运营 119.6%，比集团高 1.1 个百分点','平均下班 18:44，比集团晚 24 分钟'],
-      ['轮休保障','39 人连续 3 个月日均达到 8.5 小时','商务运营 10 人，其中 3 人已两次推迟年假'],
+      ['轮休保障',groupLoad,priority],
       ['差旅去向','250 人出差 287 人次，环比多 88 人次','联调上线和调研合计 202 人次，占 70.4%'],
       ['休假安排','342 人休假 864 人天，较上月多 61 人天','17 人延休，5 人已推迟两次。长期病假 9 人、丧假 6 人'])
     return {question:employee?'投入是否持续偏高，下一段任务排得下吗？':'负荷变化集中在哪里，哪些工作可以调整？',
@@ -354,7 +331,7 @@ export function workPlot(id:string,question?:string):InsightPlot {
       note:actual===dept?'与部门持平。':'个人比部门'+(actual>dept?'高':'低')+Math.abs(actual-dept).toFixed(1)+' 个百分点。核准加班按审批记录另计。'}
   }
   if(id==='dept'&&question?.includes('对照'))return {title:'信息科技二部的工时饱和度对照',unit:'%',period,
-    rows:[{label:'信息科技二部',value:119},{label:'同类科技部门',value:121.6},{label:'集团整体',value:118.5}],note:'部门比集团高 0.5 个百分点，比同类科技部门低 2.6 个百分点。'}
+    rows:[{label:'信息科技二部',value:techMonth.rate},{label:'同类科技部门',value:totals.peer},{label:'集团整体',value:groupMonth.rate}],note:techCompare}
   return {title:subject(id).name+'的工时饱和度对照',unit:'%',period:'2026 年 11 月',
     rows:months.map(m=>({label:m.month+' 月',value:m.rate,detail:fmt(m.hours)+' 小时 / '+m.days+' 人日'})),
     note:plain(subject(id).dimensions.at(-1)!.summary)}

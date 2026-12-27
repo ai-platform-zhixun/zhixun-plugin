@@ -1,9 +1,16 @@
 import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { guideIds } from '../src/methods.ts'
 import { readGuide } from '../src/bridge.mjs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+// Recalculate against the local fixed roster before shipping either preview.
+if (existsSync('data/engine/hr-data.duckdb')) {
+  const python=process.env.ZHIXUN_HR_PYTHON || (process.platform==='win32'?'data/python/Scripts/python.exe':'python3')
+  execFileSync(python,['-B','-X','utf8','scripts/personnel-rollup.py'],{windowsHide:true,stdio:'inherit'})
+}
 const demo = process.argv[2] === '--demo-faces'
   ? await (await import('./demo-faces.mjs')).prepareFaces(process.argv[3], process.argv[4])
   : undefined

@@ -1,3 +1,4 @@
+import { net, latestFlow, groupMonth, techMonth } from './personnel-rollup.ts'
 import { useState } from 'react'
 import { Tags } from './InsightSignals'
 export { Tags }
@@ -51,7 +52,7 @@ export function ProfileTop({x,r,id,project,open,basic}:{x:Data;r:Reading;id?:str
       <div>
         <header><h3>{r.name}</h3><Tags id={id} r={r} open={open}/></header>
         {division&&<p>{group?'覆盖集团本部和 6 家所属机构。行政服务公司按本级统计，物业管理公司、商务运营公司分别列示。':'负责核心交易系统运行、基础设施改造与灾备保障。4 项所重点工作由多个专业组协作完成。'}</p>}
-        <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong>{k==='在册'&&<small> {group?'年内 +36':'本月 +2'}</small>}</span>):
+        <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong>{k==='在册'&&<small> {group?'年内 +'+net:'本月 +2'}</small>}</span>):
           profileFields(x,r).map((s,i)=><span key={i}>{s}</span>)}
         </div>
       </div>
@@ -68,10 +69,10 @@ export function ProfileTop({x,r,id,project,open,basic}:{x:Data;r:Reading;id?:str
 export function Cue({r,i,id}:{r:Reading;i:number;id?:string}){
   const pt=r.lead[i]
   const data:Record<string,number[][]>={
-    group:[[38,36],[15,12],[3000,3720],[5,8],[0,0]],dept:[[5,4],[2,4],[118.5,119],[22,18],[0,0]]
+    group:[[38,36],[15,12],[3000,3720],[5,8],[0,0]],dept:[[5,4],[2,4],[groupMonth.rate,techMonth.rate],[22,18],[0,0]]
   }
   const logs=id&&pt.index===4?work(id):[]
-  const [a,b]=id==='dept'&&r.lead[1].index===2?[[6,4],[9,11],[0,0],[118.5,119],[22,18]][i]:
+  const [a,b]=id==='dept'&&r.lead[1].index===2?[[6,4],[9,11],[0,0],[groupMonth.rate,techMonth.rate],[22,18]][i]:
     id==='staff-gao'&&pt.tag==='兼岗时间冲突'||id==='group'&&r.lead[0].title.includes('已有')?[0,0]:
     data[id??'']?.[i]??[logs.at(-2)?.rate??0,logs.at(-1)?.rate??0]
   const span=Math.max(a,b,1)
@@ -146,7 +147,7 @@ export function Visual({r,id,index:i,unit,ratingDetails}:{r:Reading;id:string;in
       <p>{group?'40 岁以下 791 人，占 51.6%。本部 166 人，所属机构 625 人。':'一线 44 人，占 84.6%。技术管理 8 人，另有 4 项任务跨组协作。'}</p>
     </div>
     if(i===1)return <div className="rd-chart"><History series={group?monthly.group.slice(0,1):monthly.dept.slice(0,3)} title="人员变化"/>
-      <p>{group?'近三个月净增 8 人，比此前三个月少 5 人。':'本月净增 2 人，一线增加 3 人，技术管理组减少 1 人。'}</p>
+      <p>{group?latestFlow:'本月净增 2 人，一线增加 3 人，技术管理组减少 1 人。'}</p>
     </div>
     if(i===2)return <div className="rd-pair">
       {group?<GroupPerformance open={ratingDetails}/>:<div className="rd-chart"><h5>部门年度绩效</h5>
@@ -167,7 +168,7 @@ export function Visual({r,id,index:i,unit,ratingDetails}:{r:Reading;id:string;in
   if(i===4){
     const list=work(id)
     return <div className="rd-pair"><div className="rd-chart">
-      <h5>折算饱和度 · 对比部门 119.0%</h5><BarsChart values={list.map(m=>[m.month+' 月',m.rate])} unit="%" baseline={119}/>
+      <h5>折算饱和度 · 对比部门 {techMonth.rate}%</h5><BarsChart values={list.map(m=>[m.month+' 月',m.rate])} unit="%" baseline={techMonth.rate}/>
       <h5>核准加班</h5><BarsChart values={list.map(m=>[m.month+' 月',m.ot])} unit=" 小时"/>
       {list.length===1&&<p>本月首次入职，仅展示已登记月份。</p>}</div>
       <div className="rd-chart"><h5>工作去向 · 占比 %</h5><Distribution parts={r.effort!}/><p>{r.dimensions[i].proof[2]}</p>

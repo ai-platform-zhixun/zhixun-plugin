@@ -215,6 +215,208 @@ def supplement_directory(db):
         WHERE edu IS NULL AND school IS NOT NULL AND major='财务管理' AND dept='业务创新部'""")
 
 
+# Approved shifts belong to individual employees, never to a page or a parent total.
+# The projection is scoped to the pinned simulation. Monthly rates are input for
+# the seven cases. The work calendar and shift allocation are applied before aggregation.
+SHIFT_CASES = {
+    '林嘉宁': ((114.8,9),(116.5,12),(117.2,10)),
+    '陈岳': ((141.1,31),(144.8,34),(148.6,36)),
+    '高帆': ((135.4,32),(140.1,35),(145.2,38)),
+    '周远航': ((115.6,10),(124.3,18),(132.4,24)),
+    '林沐': ((118.8,12),(126.2,16),(136.5,26)),
+    '李安': ((131.2,12),(134.9,10),(138.7,11)),
+    '张晨': (None,None,(96.4,0)),
+}
+
+
+def simulation_absences(db):
+    # A booked absence is represented by dated employee rows. Exclude short
+    # enrolments, the cast and travel dates from the fixed November calendar.
+    db.execute("""
+        CREATE TEMP TABLE booked AS
+        WITH eligible AS (
+          SELECT m.emp, coalesce(m.dept='信息科技二部',false) tech, m.person_id,
+            coalesce(a.days,0) AS days, w.hours/w.workdays pace
+          FROM members m JOIN core.work_month w USING(person_id)
+          LEFT JOIN (SELECT emp,count(DISTINCT d) AS days FROM leave_days_detail
+            WHERE d BETWEEN '2026-11-01' AND '2026-11-30' GROUP BY emp) a USING(emp)
+          WHERE w.month_on='2026-11-01' AND w.workdays>=10
+            AND m.emp NOT IN (SELECT emp FROM insight_cast)
+            AND m.emp NOT IN (SELECT emp FROM journeys WHERE e>='2026-11-01' AND b<='2026-11-30')
+        ), ranked AS (
+          SELECT *,row_number() OVER(PARTITION BY tech ORDER BY pace>=8.5,days DESC,emp) slot FROM eligible
+        )
+        SELECT emp, CASE WHEN slot<=IF(tech,1,8) THEN '病假'
+            WHEN slot<=IF(tech,2,13) THEN '丧假'
+            WHEN slot<=IF(tech,3,49) THEN '事假'
+            WHEN NOT tech AND slot<=76 THEN '病假' ELSE '年假' END activity,
+          CASE WHEN slot<=IF(tech,1,8) THEN 12
+            WHEN slot<=IF(tech,3,13) THEN 3
+            WHEN tech AND slot>11 THEN 1
+            WHEN NOT tech AND slot BETWEEN 50 AND 134 THEN 3 ELSE 2 END duration,
+          slot FROM ranked WHERE slot<=IF(tech,13,329);
+        DELETE FROM leave_days_detail WHERE d BETWEEN '2026-11-01' AND '2026-11-30';
+        INSERT INTO leave_days_detail
+          WITH calendar AS (SELECT d::DATE AS day_on,row_number() OVER(ORDER BY d) n
+            FROM generate_series(date '2026-11-01',date '2026-11-30',interval '1 day') s(d)
+            WHERE isodow(d)<6)
+          SELECT emp,day_on,activity,'出勤登记',1 FROM booked JOIN calendar
+            ON n BETWEEN 1+slot%(22-duration) AND duration+slot%(22-duration);
+        -- Apply the October holiday correction to the oldest booked days first.
+        -- Keep the shift cases' original October leave dates.
+        DELETE FROM leave_days_detail WHERE rowid IN (
+          SELECT l.rowid FROM leave_days_detail l JOIN members m USING(emp)
+          WHERE d BETWEEN '2026-10-01' AND '2026-10-31' AND emp NOT IN (SELECT emp FROM insight_cast)
+          QUALIFY row_number() OVER(PARTITION BY coalesce(dept='信息科技二部',false)
+            ORDER BY d,emp,l.rowid)<=IF(coalesce(dept='信息科技二部',false),33,673));
+        DROP TABLE booked;
+    """)
+
+
+def simulation_shifts(db):
+    db.execute("""CREATE TEMP TABLE planned_shifts(actor VARCHAR,mo INTEGER,rate DECIMAL(5,1),
+        overtime INTEGER,PRIMARY KEY(actor,mo))""")
+    db.executemany("INSERT INTO planned_shifts VALUES (?,?,?,?)", [
+        (actor,i,*shift) for actor,plan in SHIFT_CASES.items()
+        for i,shift in enumerate(plan,9) if shift is not None])
+    # A change in booked days should not in itself change an employee's daily
+    # intensity. Retain both the hour and day precision used by the month ledger.
+    db.execute("""
+        UPDATE monthly_work w SET
+          hours=round(hours/workdays*(IF(month='2026-11-01',21,18)-leave_days),2),
+          workdays=IF(month='2026-11-01',21,18)-leave_days
+        WHERE month IN ('2026-10-01','2026-11-01') AND workdays>=10;
+        CREATE TEMP TABLE shift_allocation AS
+          SELECT w.emp,w.month,w.workdays,w.hours,p.rate,
+            round(w.workdays*7*p.rate/100,2) AS scheduled
+          FROM monthly_work w JOIN members m USING(emp)
+          LEFT JOIN planned_shifts p ON p.actor=m.insight_actor AND month(w.month)=p.mo
+          WHERE m.unit='集团本部' AND m.dept='信息科技二部'
+            AND w.month BETWEEN '2026-09-01' AND '2026-11-01';
+        -- A named on-call duty shift replaces work covered by the rest of the same team.
+        -- Divide that change over its other scheduled days, once, before grouping.
+        UPDATE monthly_work w SET hours=coalesce(s.scheduled,round(s.hours-s.workdays*s.reassigned,2))
+          FROM (SELECT *,sum(scheduled-hours) OVER(PARTITION BY month)/
+            nullif(sum(workdays) FILTER(WHERE rate IS NULL) OVER(PARTITION BY month),0) reassigned
+            FROM shift_allocation) s
+          WHERE w.emp=s.emp AND w.month=s.month;
+        DROP TABLE shift_allocation;
+    """)
+
+
+def simulation_staffing(db):
+    # Supplement the annual personnel decision register, not the derived department totals.
+    db.execute("""
+        INSERT INTO movements
+        WITH candidates AS (
+          SELECT emp,dept,post,grade,coalesce(dept='信息科技二部',false) tech,
+            row_number() OVER(PARTITION BY coalesce(dept='信息科技二部',false)
+              ORDER BY post LIKE '%总监' DESC,hash(emp,'annual'),emp) seq
+          FROM members WHERE company_years>=3 AND years<52 AND post NOT LIKE '%试用%'
+            AND emp NOT IN (SELECT emp FROM insight_cast)
+            AND emp NOT IN (SELECT emp FROM movements WHERE reason='晋升' AND event_day>='2026-01-01')
+        )
+        SELECT emp,DATE '2026-07-01',DATE '2026-07-01','晋升','年度晋升','annual-'||emp,
+            dept,dept,post,post,NULL FROM candidates WHERE seq<=IF(tech,3,78);
+        CREATE TEMP TABLE career_decisions AS
+          WITH ranked AS (
+            SELECT m.emp,coalesce(m.dept='信息科技二部',false) tech,
+              row_number() OVER(PARTITION BY coalesce(m.dept='信息科技二部',false)
+                ORDER BY m.post LIKE '%总监' DESC,m.post LIKE '%经理' DESC,m.emp) seq
+            FROM members m JOIN (SELECT DISTINCT emp FROM movements
+              WHERE reason='晋升' AND year(event_day)=2026) j USING(emp))
+          SELECT emp,seq<=IF(tech,1,26) management FROM ranked;
+        CREATE TEMP TABLE succession AS
+          WITH candidates AS (
+            SELECT m.emp,m.insight_actor,m.post,m.unit,r.overlap,
+              CASE WHEN m.dept='信息科技二部' THEN '技术'
+                WHEN m.unit='物业公司' THEN '物业' ELSE '其他' END AS section,
+              m.years
+            FROM members m LEFT JOIN next_rotation r USING(emp)
+            WHERE (r.emp IS NULL OR r.overlap) AND (m.dept IS NOT NULL OR m.unit<>'集团本部')
+              AND (m.emp NOT IN (SELECT emp FROM insight_cast) OR m.insight_actor='陈岳')
+          ), ranked AS (
+            SELECT *,row_number() OVER(PARTITION BY section ORDER BY
+              coalesce(overlap,false) DESC,coalesce(insight_actor='陈岳',false) DESC,years DESC,emp) seq
+            FROM candidates
+          )
+          SELECT emp,CASE WHEN insight_actor='陈岳' THEN DATE '2027-05-31'
+            WHEN section='技术' THEN DATE '2027-10-31'
+            WHEN section='物业' AND overlap THEN DATE '2027-06-30'
+            WHEN section='物业' AND seq=12 THEN DATE '2027-12-10'
+            WHEN section='物业' AND seq>35 THEN DATE '2029-11-30'
+            ELSE last_day(DATE '2027-01-01'+((seq-1)*interval '1 month')) END AS due,
+            CASE WHEN section='物业' THEN seq NOT IN (1,7,10)
+                 WHEN section='技术' THEN seq<>1 ELSE seq%5<>0 END AS ready
+          FROM ranked WHERE seq<=CASE section WHEN '技术' THEN 2 WHEN '物业' THEN 37 ELSE 29 END;
+    """)
+
+
+def simulation_roster(db):
+    # Recover actual exits from the historical register. A change of employing
+    # entity with current membership is not a departure from the group.
+    db.execute("""
+        CREATE TEMP TABLE employment_periods AS
+          SELECT person_id,joined_company joined_on,NULL::DATE left_on FROM members
+          UNION ALL
+          SELECT e.person_id,min(e.from_on),max(e.until_on)
+          FROM core.employment e ANTI JOIN members m USING(person_id)
+          GROUP BY e.person_id HAVING max(e.until_on) BETWEEN DATE '2026-01-01' AND DATE '2026-11-30';
+        CREATE TEMP TABLE unit_events AS
+          WITH inbound AS (
+            SELECT m.emp, m.insight_actor, m.joined_company, r.exchange,
+              row_number() OVER(ORDER BY coalesce(m.insight_actor='张晨',false) DESC,
+                coalesce(r.exchange,false) DESC,m.post LIKE '%总监',m.post_start DESC,m.emp) seq
+            FROM members m LEFT JOIN next_rotation r USING(emp)
+            WHERE m.dept='信息科技二部' AND m.unit='集团本部'
+              AND (m.emp NOT IN (SELECT emp FROM insight_cast) OR m.insight_actor='张晨')
+          ), outbound AS (
+            SELECT emp,row_number() OVER(ORDER BY post_start DESC,emp) seq FROM members
+            WHERE unit='集团本部' AND dept='信息科技一部' AND company_years>=3 AND post NOT LIKE '%总监'
+          )
+          SELECT emp, CASE WHEN seq<=3 THEN DATE '2026-11-02' WHEN seq=4 THEN DATE '2026-05-11'
+            WHEN seq=5 THEN DATE '2026-03-16' ELSE DATE '2026-01-05' END AS d,
+            1 AS delta, CASE WHEN insight_actor='张晨' THEN '入职' ELSE '内部到岗' END AS reason,
+            CASE WHEN seq=1 THEN '交易系统运行组' WHEN seq=2 THEN '灾备保障组' ELSE '基础设施组' END AS team
+          FROM inbound WHERE seq<=6
+          UNION ALL SELECT emp,DATE '2026-11-02',-1,'内部调出','技术管理组' FROM outbound WHERE seq=1;
+        UPDATE members m SET dept_start=e.d FROM unit_events e WHERE m.emp=e.emp;
+        UPDATE portrait_people p SET dept_start=e.d,team=IF(e.delta=1,e.team,p.team)
+          FROM unit_events e WHERE p.emp=e.emp;
+        INSERT INTO movements
+          SELECT e.emp,e.d,e.d,e.reason,'内部调动','internal-'||e.emp,
+            IF(e.delta=1,NULL,'信息科技二部'),m.dept,NULL,m.post,NULL
+          FROM unit_events e JOIN members m USING(emp) WHERE e.reason<>'入职';
+    """)
+
+
+def prepare_monthly_load(db):
+    db.execute("""
+      CREATE TEMP TABLE employee_load AS
+        WITH person_month AS (
+          SELECT emp,month,sum(workdays) AS days,sum(hours) AS hours FROM monthly_work
+          WHERE month BETWEEN '2025-10-01' AND '2026-11-01' AND hours>=0 AND workdays>0
+          GROUP BY emp,month
+        ), flags AS (
+          SELECT *,days>=10 AND hours>=8.5*days busy FROM person_month
+        )
+        SELECT *,count(*) FILTER(WHERE busy) OVER(PARTITION BY emp ORDER BY month
+          RANGE BETWEEN INTERVAL '2 months' PRECEDING AND CURRENT ROW)=3 AS sustained FROM flags;
+      CREATE TEMP TABLE leave_changes AS
+        WITH ranks AS (
+          SELECT m.emp,m.unit,m.dept,m.insight_actor,e.sustained,e.busy,
+            row_number() OVER(PARTITION BY m.unit,m.dept='信息科技二部'
+              ORDER BY e.sustained DESC,e.busy DESC,e.hours/e.days DESC,m.emp) AS priority
+          FROM members m JOIN employee_load e USING(emp)
+          WHERE e.month='2026-11-01' AND e.days>=10 AND m.dept IS NOT NULL
+        )
+        SELECT emp,CASE WHEN insight_actor='陈岳' OR
+            (unit='商务运营公司' AND priority<=3) OR (unit='飞创公司' AND priority=1) THEN 2 ELSE 1 END AS changes
+        FROM ranks WHERE insight_actor='陈岳' OR (dept='信息科技二部' AND priority=4)
+          OR (dept<>'信息科技二部' AND priority<=CASE unit WHEN '商务运营公司' THEN 3 WHEN '飞创公司' THEN 5
+            WHEN '集团本部' THEN 3 WHEN '飞泰公司' THEN 2 WHEN '物业公司' THEN 2 ELSE 0 END);
+    """)
+
 def rotation_schedule(db,release):
     """Fixed planning exercise for the designated offline roster, separate from completed moves."""
     db.execute("""CREATE TEMP TABLE next_rotation (
@@ -363,6 +565,10 @@ def prepare_portrait(db, release=None):
         1 AS leave_days FROM core.attendance a JOIN members m USING(person_id)
       WHERE a.state IN ('SIM:年假','SIM:事假','SIM:已批休假') AND a.work_on<=m.basis AND (m.insight_since IS NULL OR a.work_on>=m.insight_since);
 
+    """)
+    if release == INSIGHT_RELEASE:
+        simulation_absences(db)
+    db.execute("""
     CREATE TEMP TABLE monthly_work AS
     WITH trips AS (SELECT emp,date_trunc('month',CASE WHEN EXISTS(
       SELECT 1 FROM members WHERE insight_actor='directory-0') THEN b ELSE e END) mo,count(*) n FROM journeys GROUP BY ALL),
@@ -415,7 +621,7 @@ def prepare_portrait(db, release=None):
       WHERE (m.insight_since IS NULL OR r.occurred_on>=m.insight_since)
       UNION ALL SELECT m.emp,'奖励',a.issue_date,'N',a.title,a.award,'award-'||m.emp
       FROM insight_awards a JOIN members m ON a.actor=m.insight_actor;
-    CREATE TEMP VIEW movements AS SELECT m.emp,x.effective_on event_day,x.effective_on effective_day,
+    CREATE TEMP TABLE movements AS SELECT m.emp,x.effective_on event_day,x.effective_on effective_day,
       x.reason,x.kind,x.id event_no,NULL::VARCHAR old_department,NULL::VARCHAR new_department,
       NULL::VARCHAR old_post,NULL::VARCHAR new_post,NULL::VARCHAR old_grade
       FROM core.movement x JOIN members m USING(person_id) WHERE x.effective_on<=m.basis AND (m.insight_since IS NULL OR x.effective_on>=m.insight_since)
@@ -476,6 +682,10 @@ def prepare_portrait(db, release=None):
     """)
     rotation_schedule(db,release)
     if release == INSIGHT_RELEASE:
+        simulation_shifts(db)
+        simulation_staffing(db)
+        simulation_roster(db)
+        prepare_monthly_load(db)
         add_roster_cases(db)
     db.execute("""
     CREATE TEMP TABLE portrait_staff AS
@@ -511,6 +721,10 @@ def prepare_portrait(db, release=None):
       LEFT JOIN leave_total USING(emp) LEFT JOIN jobs USING(emp) LEFT JOIN moves USING(emp)
       LEFT JOIN (SELECT emp,activity FROM attendance_window WHERE work_day='2026-12-19') today USING(emp);
     """)
+    if release == INSIGHT_RELEASE:
+        db.execute("""UPDATE portrait_staff p SET retirement=s.due,
+            tags=list_append(p.tags,'未来三年预计退休') FROM succession s WHERE s.emp=p.emp;
+            UPDATE portrait_staff SET tags=list_append(tags,'至明年底有轮岗计划') WHERE rotation_due IS NOT NULL;""")
     count = db.execute('SELECT count(*) FROM mart.roster').fetchone()[0]
     if db.execute("""SELECT count(*),count(DISTINCT emp),count(DISTINCT person_id),
         count(*) FILTER(WHERE dept_id IS NOT NULL AND coalesce(dept,'')='') FROM portrait_staff""").fetchone() != (count,count,count,0):

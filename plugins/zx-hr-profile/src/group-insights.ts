@@ -1,3 +1,4 @@
+import { net, groupLoad, priority } from './personnel-rollup.ts'
 import ratings from './group-performance.json' with { type: 'json' }
 
 // November 2026 group snapshot. Both thresholds count distinct people in the same cohort.
@@ -32,7 +33,7 @@ export const groupFollowUps: GroupQuestion[] = [
   },
   {
     dimension: 3, scenario: '工时07、工时15', question: '哪些岗位最需要安排替班？',
-    answer: '先看商务运营公司的现场协调和客户服务。集团 39 人连续三个月高负荷，其中商务运营有 10 人。该公司有 3 人已两次推迟年假，现场协调岗 2 人、客户服务岗 1 人，排班时应先给这 3 人落实替班。'
+    answer: groupLoad+priority+'涉及洗车场 2 人、运营部主管 1 人，先给这 3 人落实替班。'
   },
   {
     dimension: 0, scenario: '结构01、结构06', question: '跨单位协作的重点工作进展如何？',
@@ -43,7 +44,7 @@ export const groupFollowUps: GroupQuestion[] = [
     answer: '集团 596 名技术人员中，飞创有 310 人、飞泰 145 人、本部 75 人。三处合计 530 人，占 88.9%。先按专业和项目排期找可支援的人，再核对调出后谁承担原任务。'
   },
   {
-    dimension: 1, scenario: '配置01、配置03', question: '今年净增 36 人，哪里仍有空编？',
+    dimension: 1, scenario: '配置01、配置03', question: '今年净增 '+net+' 人，哪里仍有空编？',
     answer: '核定编制 1,556 人，11 月末在册 1,532 人，仍有 24 个空编。本部 9 个、飞创 6 个、物业 4 个，三家占 19 个。补人顺序还要看哪些岗位无人接手，以及业务能否如期完成。'
   },
   {

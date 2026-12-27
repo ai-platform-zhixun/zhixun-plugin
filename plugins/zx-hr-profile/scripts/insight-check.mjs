@@ -164,7 +164,7 @@ export async function checkInsights({ page, desk, capture, app }) {
   await click('回到本期洞察')
   await topic('编制与缺口')
   await topicWait('编制与缺口')
-  assert.match(await canvas.innerText(), /1,496 → 1,532 人/)
+  assert.match(await canvas.innerText(), /1,520 → 1,532 人/)
   assert.match(await canvas.innerText(), /核编 1,556 人，空编 24 个/)
   assert.doesNotMatch(await ix.innerText(), /核准编制未接入/)
   await click('返回全景')
@@ -197,7 +197,7 @@ export async function checkInsights({ page, desk, capture, app }) {
           assert.match(await canvas.innerText(), /连续 3 个月每月加班超过 30 小时/)
           assert.doesNotMatch(await canvas.innerText(), /127.3%|工作组 · 暂无登记/)
           await canvas.locator('.ix-finds button').last().click()
-          await desk.getByRole('dialog').getByText(/8,844.21/).first().waitFor()
+          await desk.getByRole('dialog').getByText(/8,802\.7/).first().waitFor()
           await click('关闭依据')
         } else {
           await checkCrossDimensions(['组织结构','人员配置','组织能力','工时投入'], ['整体情况','近期变化','需关注'])

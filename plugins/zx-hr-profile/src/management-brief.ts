@@ -1,3 +1,4 @@
+import { commerce, groupMonth, groupLoad, allocation } from './personnel-rollup.ts'
 import type { Reading } from './executive-reading.ts'
 import { plain } from './reading-basis.ts'
 
@@ -5,9 +6,9 @@ import { plain } from './reading-basis.ts'
 // measurements in the shared reading so home, analysis and evidence agree.
 const headlines: Record<string,string[]> = {
   group:['本部近两成到岗未满三年，其中过半是集团老员工','物业有三个岗位待交接，其中一人将在退休前三个月轮岗',
-    '16 项被业务部门采纳的调研中，11 项未获奖','商务运营在册人数不足集团一成，持续高负荷人数却占四分之一'],
+    '16 项被业务部门采纳的调研中，11 项未获奖','商务运营持续高负荷人员占集团的 '+(commerce.sustained*100/groupMonth.sustained).toFixed(1)+'%'],
   dept:['40 岁以下员工占三成，已牵头六项重点工作中的四项','一线补充三人，尚无人能独立接替交易恢复指挥',
-    '能独立变更系统的员工增至 11 人，备用线路复测尚未完成','部门饱和度低于同类部门，仍有两人月加班超过 30 小时'],
+    '能独立变更系统的员工增至 11 人，备用线路复测尚未完成','部门饱和度高于同类部门均值，仍有两人月加班超过 30 小时'],
   'staff-mu':['负责核心设备更新，最后两台需同时投用','从跟随导师到独立主持第二批更换',
     '可以独立更换设备，恢复旧系统还要演练','逐台检查的做法已写入最后一批投用方案','设备更新期间仍需承担日常保障'],
   'staff-jia':['新任负责人需要同时协调四个专业组','演练改期后，线路复测和现场值守都要落实',
@@ -42,8 +43,8 @@ export function managementBrief(id:string,index:number,r:Reading){
       advice='年度成果评审可请使用部门说明这 11 项成果改变了哪些业务决策，再确定推广范围。'
     }
     if(index===3&&lead){
-      analysis='商务运营 146 人，占集团 9.5%。集团 39 人连续三个月日均工时达到 8.5 小时，其中商务运营 10 人，占 25.6%。'+plain(lead.text)
-      advice='商务运营两次延休的 3 人中，现场协调岗 2 人、客户服务岗 1 人。先为这两个岗位排定替班，再确认补休日期。'
+      analysis=groupLoad+'商务运营 '+commerce.sustained+' 人，占集团持续高负荷人数的 '+(100*commerce.sustained/groupMonth.sustained).toFixed(1)+'%，高于其在册人数占比 '+(100*commerce.staff/groupMonth.staff).toFixed(1)+'%。'+plain(lead.text)
+      advice='商务运营两次延休的 3 人中，洗车场 2 人、运营部主管 1 人。先为这两个岗位排定替班，再确认补休日期。'
     }
   }else if(id==='dept'){
     if(index===1)advice='陈岳明年 5 月退休前，安排两名学员分别主持一次模拟恢复，确认谁能独立指挥。'
@@ -52,7 +53,7 @@ export function managementBrief(id:string,index:number,r:Reading){
       advice='12 月 4 日前确认备用线路复测结果，再决定能否按 6 日的安排演练。'
     }
     if(index===3&&lead){
-      analysis=plain(lead.text)+'这两人月加班均超过 30 小时，另一人夜班集中。运行保障占比从 44.5% 升至 52%，项目投入减少 160.5 小时。'
+      analysis=plain(lead.text)+'这两人月加班均超过 30 小时，另一人夜班集中。'+allocation
       advice='先核对演练与值守是否撞班，再排替班和补休。夜班密集的员工需要单独调整轮班间隔。'
     }
   }else if(r.employee&&index===0&&r.employee.summary){

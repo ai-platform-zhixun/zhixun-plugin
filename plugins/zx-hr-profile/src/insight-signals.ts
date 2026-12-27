@@ -1,3 +1,4 @@
+import { groupLoad, priority, loadRule } from './personnel-rollup.ts'
 import { scenario, topics, type Meaning } from './demo-catalog.ts'
 import { portraitKeys, signalOrigins } from './portrait-tags.ts'
 import { plain, work } from './reading-basis.ts'
@@ -71,9 +72,9 @@ export function signalFor(r:Reading,id:string|undefined,label:string):InsightSig
   }
   if(origin.key==='load#2'){
     result.meaning='关注'
-    result.rule='连续三个月日均工时均达到 8.5 小时的员工按行政归属去重，需确认轮休安排。'
+    result.rule=loadRule
     result.fact=id==='dept'?'部门 3 人持续高负荷，其中 2 人连续三个月加班超过 30 小时，另 1 人夜班集中。':
-      '集团有 39 人持续高负荷，商务运营公司有 10 人，人数最多。'
+      groupLoad+priority
   }
   if(origin.key==='portrait:值守演练冲突#0'){
     result.period='2026 年 12 月 6 日'

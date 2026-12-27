@@ -1,3 +1,4 @@
+import { loadRule, groupMonth } from './personnel-rollup.ts'
 import type { Data } from './analysis'
 import type { Bars, Reading } from './executive-reading'
 import type { InsightSignal } from './insight-signals'
@@ -305,7 +306,7 @@ function workload(x:Data,r:Reading,c:Coverage,tag:SetTag) {
   const {now,prev,baseline}=view,person=!!x.person
   const i=r.dimensions.length-1,d=r.dimensions[i]
   const rate=now.rate.toFixed(1)+'%',daily=now.daily.toFixed(2)+' 小时'
-  const diff=prev?now.rate-prev.rate:0,other=person?baseline?.median:118.5
+  const diff=prev?now.rate-prev.rate:0,other=person?baseline?.median:groupMonth.rate
   const dev=other==null?0:now.rate-other
   const ref=person?'同部门其他员工中位数':'集团均值'
   const compare=other!=null&&x.path.length+Number(person)?Math.abs(dev)<.05?'与'+ref+'持平':(dev>0?'高于':'低于')+ref+' '+Math.abs(dev).toFixed(1)+' 个百分点':''
@@ -426,8 +427,61 @@ function context(x:Data,r:Reading,c:Coverage,tag:SetTag){
 
 import { counts, withRotation } from './rotation.ts'
 
+const loadQuestion='本月高负荷和持续高负荷各有多少人？'
+const staffingQuestion='年度晋升和退休交接情况如何？'
+
+function linkPersonnel(x:Data,r:Reading) {
+  if(x.tags?.length||(x as Data&{release?:string}).release!==scopeRelease)return
+  const d=r.dimensions.at(-1)
+  if(!d)return
+  if(x.person){
+    const track=x.person.关键历练?.年度晋升序列
+    if(track){
+      const promotion='2026 年度晋升，'+track+'序列。'
+      r.dimensions[1].proof.push(promotion)
+      r.questions.push(['今年是否晋升？',promotion])
+    }
+    if(r.scenarioId)return
+    const view=leaderView(x)
+    if(view?.now.key!=='2026-11')return
+    const current=view.series.slice(0,3)
+    const continuous=current.length===3&&current.every(m=>m.daily>=8.5)
+    if(!continuous)return
+    const delay=num(x.person.工作投入?.年假推迟次数)
+    const fact='9—11 月连续高负荷，日均有效工时依次为 '+[...current].reverse().map(m=>m.daily.toFixed(2)).join('、')+' 小时。'+(delay?'年假已推迟 '+delay+' 次。':'')
+    if(!d.tags.includes('连续高负荷'))d.tags.unshift('连续高负荷')
+    if(!r.tags.includes('连续高负荷'))r.tags.unshift('连续高负荷')
+    if(!d.summary.includes('日均工时达到 8.5 小时'))d.summary+=fact
+    else if(delay)d.summary+='年假已推迟 '+delay+' 次。'
+    d.proof.push(fact)
+    r.questions.push(['最近三个月是否持续高负荷？',fact])
+    return
+  }
+  const rows=x.facts?.coverage
+  if(!rows?.length||!rows.every(row=>typeof row.持续高负荷==='number'))return
+  const total=(key:string)=>sum(rows,key)
+  const high=total('本月高负荷'),repeat=total('持续高负荷'),delay=total('持续高负荷两次延休')
+  const staff='今年晋升 '+total('年度晋升')+' 人。未来三年预计退休 '+total('预计退休')+' 人，其中一年内 '+total('一年内退休')+' 人，'+total('待接手')+' 人尚未确定接手人。'
+  const fact='11 月高负荷 '+high+' 人，其中 '+repeat+' 人已连续三个月高负荷。'+(delay?'这 '+repeat+' 人中有 '+delay+' 人已两次推迟年假。':'')
+  r.questions.push([loadQuestion,fact],[staffingQuestion,staff])
+  if(r.scenarioId)return
+  r.dimensions[1].proof.push(staff)
+  if(total('一年内退休')&&!r.dimensions[1].summary.includes('一年内'))r.dimensions[1].summary+=staff.slice(staff.indexOf('。')+1)
+  if(!d.summary.includes('持续高负荷')&&!d.summary.includes('连续三个月高负荷')&&repeat)
+    d.summary+='其中 '+repeat+' 人已连续三个月高负荷。'
+  d.proof.push(fact)
+  if(repeat){
+    const label=repeat+'人持续高负荷'
+    d.tags.unshift(label)
+    r.coverage?.panels[3].unshift({key:'load/continuous',subject:r.name,period:'2026 年 9—11 月',dimension:d.name,
+      panel:'新增工时与人员分布',label,meaning:'关注',rule:loadRule,source:'员工月度工时与休假变更',fact})
+  }
+}
+
 export function enrich(x:Data,r:Reading,id?:string):Reading {
-  return withRotation(enrichScope(x,r,id),x)
+  const result=withRotation(enrichScope(x,r,id),x)
+  linkPersonnel(x,result)
+  return result
 }
 function enrichScope(x:Data,r:Reading,id?:string):Reading {
   const curated=!!id
@@ -477,6 +531,10 @@ export function scopeAnswer(r:Reading|undefined,q:string){
   if(reply){
     const assessment=r?.employee&&/年度|绩效|考核/.test(q)?clean(r.employee.performance.summary):''
     return [assessment,...reply].filter(Boolean).join(' ')
+  }
+  if(r&&/持续高负荷|连续高负荷|连续.{0,5}月.{0,6}负荷|高负荷.{0,6}(多少|几人)/.test(q)&&!/哪些人|哪几人|谁/.test(q)){
+    const result=r.questions.find(([question])=>question===loadQuestion||question==='最近三个月是否持续高负荷？')
+    if(result)return clean(result[1])
   }
   if(!r?.coverage)return
   const exact=r.questions.find(([question])=>question===q)

@@ -400,6 +400,12 @@ def person(cur):
     s=rows[0]
     details=request.get("detail")
     extend(cur,[code],details,True)
+    if out.get('release')==INSIGHT_RELEASE and s.get('insight_actor') in SHIFT_CASES:
+        for row in out["facts"].get("months",[]):
+            if '2026-09'<=row['月份']<='2026-11':
+                shift=SHIFT_CASES[s['insight_actor']][int(row['月份'][5:])-9]
+                if shift:
+                    row['核准加班']=shift[1]
     if details:return
     employee_benchmarks(cur,code,s)
     records={}
@@ -409,9 +415,12 @@ def person(cur):
     records["基本信息"].update(单位=s["unit"],部门=s["dept"])
     records["工作投入"].update(年内已完成出差次数=s["trips"],休假天数=s["leave_days"])
     records["基本信息"].update(登记岗位=s["post"])
-    # A handover date in one person's file is not an organization-wide retirement forecast.
-    if s.get("insight_actor")=="陈岳":
-        records["基本信息"]["预计退休日"]="2027-05-31"
+    if out.get("release")==INSIGHT_RELEASE:
+        changes=cur.execute("SELECT changes FROM leave_changes WHERE emp=?",(code,)).fetchone()
+        records["工作投入"]["年假推迟次数"]=changes[0] if changes else 0
+        decision=cur.execute("SELECT management FROM career_decisions WHERE emp=?",(code,)).fetchone()
+        if decision:
+            records["关键历练"]["年度晋升序列"]="管理" if decision[0] else "专业技术"
     if s.get("insight_actor"):
         # Only the fixed local release has supplementary work items.
         if s["school"] in ("大连理工大学","西北工业大学") and s["edu"]=="硕士":
@@ -549,8 +558,7 @@ def scope_breakdown(cur, staff):
           AND ("考核日期" IS NULL OR "考核日期"<=DATE '2026-12-19')
         GROUP BY 1 HAVING count(*)=3 AND count(distinct "考核方案")=1
       ), effort AS (
-        SELECT emp,count(*) FILTER(WHERE hours>=8.5*workdays AND workdays>=10) busy
-        FROM monthly_work WHERE month='2026-11-01' GROUP BY 1
+        SELECT emp,busy,sustained FROM employee_load WHERE month='2026-11-01'
       )
       SELECT unit AS 单位,dept AS 部门,count(*) AS 人数,
         count(*) filter(where sex='男') AS 男,count(*) filter(where sex='女') AS 女,
@@ -560,23 +568,56 @@ def scope_breakdown(cur, staff):
         count(*) filter(where post_years<3) AS 现岗未满三年,
         count(*) filter(where post_years<3 AND company_years>=3) AS 资深转岗,
         count(*) filter(where n=3) AS 可比,count(*) filter(where excellent=3) AS 连优,
-        count(*) filter(where strong=3) AS 连良,count(*) filter(where busy=1) AS 本月高负荷,
+        count(*) filter(where strong=3) AS 连良,count(*) filter(where busy) AS 本月高负荷,
+        count(*) filter(where sustained) AS 持续高负荷,
+        count(*) filter(where sustained AND changes>=2) AS 持续高负荷两次延休,
+        count(careers.emp) AS 年度晋升,count(*) filter(where careers.management) AS 管理晋升,
+        count(*) filter(where joined_company BETWEEN '2026-01-01' AND '2026-11-30') AS 本年入职,
+        count(retirement) AS 预计退休,
+        count(*) filter(where retirement<='2027-12-19' AND NOT succession.ready) AS 待接手,
+        count(*) filter(where retirement<='2027-12-19') AS 一年内退休,
         count(*) filter(where '有资格登记'=ANY(tags)) AS 持证,
         count(*) filter(where work_status='在岗') AS 在岗,
         count(*) filter(where org_rank<2) AS 正副职
       FROM cohort LEFT JOIN annual USING(emp) LEFT JOIN effort USING(emp)
+        LEFT JOIN leave_changes USING(emp) LEFT JOIN career_decisions careers USING(emp) LEFT JOIN succession USING(emp)
       GROUP BY 1,2 ORDER BY 1,2""",(ids,))
     # Independent simulated counts per administrative group. Keep them additive across all drill levels.
     for r in coverage:
         seed=(r['单位']+' / '+(r['部门'] or '待定')).encode()
         share=42+hashlib.sha256(seed).digest()[0]%34
         r['党员']=(r['人数']*share+50)//100
+    # Keep the original department keys for non-identifying membership counts,
+    # then map them to the parent navigation labels without grouping twice.
+    if STAFF!=BASE_STAFF:
+        labels={(s["unit"],s["dept"]) for s in staff}
+        for row in coverage:
+            key=row["单位"]+' / '+(row["部门"] or '部门待核')
+            row["单位"],row["部门"]=next(item for item in labels if item[1]==key)
     f=out["facts"]
     f["coverage"]=coverage
     members=sum(r['党员'] for r in coverage)
     f["summary"][0]["党员含预备"]=members
     out['org'][0]['党群分类']={'党员（含预备）':members,'其他':len(ids)-members}
+    out["hired"]=sum(row['本年入职'] for row in coverage)
+    out["retire"]=sum(row['预计退休'] for row in coverage)
+    out["org"][1].update(本年入职且当前在册人数=out["hired"],未来三年预计退休人数=out["retire"])
     if len(path)==2:
+        f["careerPeople"]=select(cur,"""SELECT p.emp AS 工号,p.alias AS 姓名,p.post AS 岗位,
+          CASE WHEN c.management THEN '管理' WHEN c.emp IS NOT NULL THEN '专业技术' ELSE NULL END AS 晋升,
+          p.retirement AS 退休,s.ready AS 接手,p.rotation_due AS 轮岗
+          FROM portrait_staff p LEFT JOIN career_decisions c USING(emp) LEFT JOIN succession s USING(emp)
+          WHERE p.emp=ANY(?::VARCHAR[]) AND (s.emp IS NOT NULL OR c.emp IS NOT NULL)
+          ORDER BY p.retirement NULLS LAST,p.emp""",(ids,))
+        f["loadPeople"]=select(cur,"""WITH recent AS (
+          SELECT emp,month,CASE WHEN days>=10 THEN round(hours/days,3) END AS daily,busy,sustained
+          FROM employee_load WHERE emp=ANY(?::VARCHAR[]) AND month BETWEEN '2026-09-01' AND '2026-11-01')
+          SELECT m.emp AS 工号,m.alias AS 姓名,m.post AS 岗位,r.sustained AS 持续,
+            sep.daily AS 九月,oct.daily AS 十月,r.daily AS 十一月,coalesce(l.changes,0) AS 延休
+          FROM recent r JOIN members m USING(emp) LEFT JOIN leave_changes l USING(emp)
+          LEFT JOIN recent sep ON sep.emp=m.emp AND sep.month='2026-09-01'
+          LEFT JOIN recent oct ON oct.emp=m.emp AND oct.month='2026-10-01'
+          WHERE r.month='2026-11-01' AND r.busy ORDER BY r.sustained DESC,r.daily DESC,m.emp""",(ids,))
         f["directoryWork"]=select(cur,"""SELECT m.emp AS 工号,m.alias AS 姓名,i.task AS 事项,
           i.role_name AS 分工,i.status AS 进度,i.contribution AS 贡献 FROM members m
           JOIN insight_contributions i ON i.actor=m.insight_actor
@@ -584,6 +625,14 @@ def scope_breakdown(cur, staff):
 
 
 def company(cur):
+    global STAFF
+    try:
+        company_scope(cur)
+    finally:
+        STAFF=BASE_STAFF
+
+
+def company_scope(cur):
     global STAFF
     STAFF=BASE_STAFF
     units=groups(cur)
@@ -593,7 +642,7 @@ def company(cur):
     out["rollups"]=[dict(item,index=len(units)+i) for i,item in enumerate(parents)]
     if path and path[0]>=len(units):
         if path[0]>=len(units)+len(parents):raise ValueError("unit")
-        # The container runs one request per process. Project the full company path
+        # Use the full parent path for this organization query only,
         # before computing comparisons, rosters, department leaders or any filter.
         STAFF="""(SELECT * REPLACE(parent_org||'（含下属）' AS unit,
           unit||' / '||coalesce(dept,'部门待核') AS dept) FROM portrait_staff)"""
