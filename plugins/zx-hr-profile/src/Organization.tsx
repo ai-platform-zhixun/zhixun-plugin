@@ -62,7 +62,8 @@ import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
 import { InsightPage, type InsightState } from './InsightPage'
-import { selectedExample, exampleReading, recommendedQuestions } from './executive-reading'
+import { hasCoverage, scopeAnswer } from './scope-insights'
+import { selectedExample, liveReading, exampleReading, recommendedQuestions } from './executive-reading'
 import { PeopleLinks } from './LeaderBrief'
 import { answerFor, assessment, monthlyProfile, period } from './reading-basis'
 
@@ -142,7 +143,8 @@ export function Studio({
     chat = useRef<HTMLDivElement>(null)
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
   const subject=p.topic?undefined:readingId
-  const dimensionDemo = !!subject || (!board && !p.topic && hasDimensionDemo(x,insightState.available,tab))
+  const profile=useMemo(()=>board||p.topic?undefined:subject?exampleReading(subject,false,x):hasCoverage(x)?liveReading(x,name):undefined,[board,p.topic,subject,x,name])
+  const dimensionDemo = !!profile || (!board && !p.topic && hasDimensionDemo(x,insightState.available,tab))
   const dataDate=subject?period:x.date
   const tools = actions(kind, tab)
   const showAreas = !board && (tab !== 0 || p.topic)
@@ -223,6 +225,11 @@ export function Studio({
   function selectOrganization(path: number[]) {
     if (insightState.active) insightState.setTopic('全景')
     select({ ...scope, path })
+  }
+  function enterProfile(path: number[]) {
+    insightState.setTopic('全景')
+    insightState.setInsights(true)
+    enter(path)
   }
   function enter(path: number[]) {
     if (path.join() === x.path.join()) return goto(0)
@@ -642,6 +649,8 @@ export function Studio({
     setLocalTurn(true)
     say(question)
     answer(undefined)
+    const reply=scopeAnswer(profile,question)
+    if(reply)return playLocal([reply])
     if(subject){
       const reading=exampleReading(subject,false,x)
       playLocal(answerFor(reading,overview?0:tab-1,question))
@@ -1145,6 +1154,7 @@ export function Studio({
       ask(text)
     },
   ) => chips.push([text, fn])
+  if(profile?.coverage&&!emp&&tab===1)chip('党员和男女构成如何？')
   if(subject){
     const reading=exampleReading(subject,false,x)
     if(subject==='dept'&&tab===4)chip('哪些员工投入较高？')
@@ -1950,7 +1960,7 @@ export function Studio({
                 )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
-                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
+                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone,profile,openEmployee,enter:enterProfile}}
                   demo={dimensionDemo}
                   subject={subject}
                   people={subject==='dept' && [2,4].includes(tab) && (

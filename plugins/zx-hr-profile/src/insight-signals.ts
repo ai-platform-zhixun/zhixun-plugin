@@ -47,6 +47,8 @@ export function signalFor(r:Reading,id:string|undefined,label:string):InsightSig
     const cert=employee.qualifications.find(row=>row[1].split('、').includes(label))
     if(cert)return {...base,source:cert[0],fact:cert.join(' · '),rule:'以登记的职业资格为准。'}
   }
+  const scoped=r.coverage?.panels.flat().find(s=>s.label===label)
+  if(scoped&&(!id||!index.has(lookup(r.name,label))))return scoped
   if(!id||!scenarios.some(s=>s.id===id&&s.name===r.name))return base
   const origin=index.get(lookup(r.name,label))
   if(!origin)return base
@@ -90,5 +92,8 @@ export function signalsFor(r:Reading,id?:string,labels?:string[]):InsightSignal[
   const unique=new Map<string,InsightSignal>()
   for(const s of supplied)if(!unique.has(s.key))unique.set(s.key,s)
   const rank:Record<Meaning,number>={事实:0,达标:1,关注:2,预警:3}
-  return [...unique.values()].sort((a,b)=>rank[a.meaning]-rank[b.meaning])
+  const all=[...unique.values()]
+  const ordered=labels?all:[...all.filter(s=>s.meaning==='预警'),...all.filter(s=>s.meaning==='关注'),...all.filter(s=>rank[s.meaning]<2)]
+  const limit=labels?ordered.length:Math.max(6,all.filter(s=>s.meaning==='预警').length)
+  return ordered.slice(0,limit).sort((a,b)=>rank[a.meaning]-rank[b.meaning])
 }

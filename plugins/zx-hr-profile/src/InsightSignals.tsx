@@ -4,7 +4,7 @@ import { signalsFor, type InsightSignal } from './insight-signals'
 
 type Open = (label:string)=>void
 
-function SignalDetail({signal:s,close,open}:{signal:InsightSignal;close:()=>void;open?:Open}){
+export function SignalDetail({signal:s,close,open}:{signal:InsightSignal;close:()=>void;open?:Open}){
   const dialog=useRef<HTMLDialogElement>(null)
   useLayoutEffect(()=>{
     const node=dialog.current!

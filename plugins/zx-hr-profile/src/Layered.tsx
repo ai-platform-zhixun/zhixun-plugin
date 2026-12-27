@@ -11,7 +11,8 @@ import { Tags } from './InsightSignals'
 import { managementBrief } from './management-brief'
 import { TopicBoard, type LinkedSection } from './TopicBoard'
 import { topicPage } from './dimension-topics'
-import { exampleReading } from './executive-reading'
+import type { Reading as ScopeReading } from './executive-reading'
+import { ScopeFacts } from './ScopeFacts'
 import { assessment, plain } from './reading-basis'
 import { ReadingBody, BriefBody } from './ReadingBody'
 import { dimensionBrief, suitableReading } from './dimension-brief'
@@ -259,6 +260,9 @@ type Props = {
   tab: number
   demo: boolean
   subject?: string
+  profile?: ScopeReading
+  openEmployee: (code:string)=>void
+  enter: (path:number[])=>void
   people?: ReactNode
   showEvidence: boolean
   goto: (i: number) => void
@@ -281,9 +285,10 @@ function Reading({
   refresh,
   demo,
   subject,
+  profile,
   people,
   showEvidence,
-}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence' | 'subject' | 'people'>) {
+}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence' | 'subject' | 'profile' | 'people'>) {
   const { selected } = useModels()
   const modelKey = readingKey(id, selected?.provider, selected?.model)
   const [panel, set] = useState(showEvidence ? 'proof' : ''),
@@ -293,14 +298,17 @@ function Reading({
   const generation = useDimensionGeneration()
   const saved = session.readings.get(modelKey)
   const result = !demo && saved && suitableReading(saved) ? saved : undefined
-  const profile = subject && tab ? exampleReading(subject, false, x) : undefined
   const dimension = profile?.dimensions[tab - 1]
   const basis = subject && dimension ? assessment(subject, tab - 1, profile) : undefined
+  const nativeCopy=demo&&tab&&!subject?dimensionInsight(x,tab):undefined
   const demoCopy = subject && profile && dimension && basis ? {
     ...managementBrief(subject, tab - 1, profile),
     evidence: [plain(dimension.summary), basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),
       session.hr && x.person ? '按个人实际承担的职责和生效期间复核。' : basis.limit],
-  } : demo && tab ? dimensionInsight(x, tab) : undefined
+  } : profile?.coverage && dimension && profile.coverage.titles[tab-1] ? {
+    title:profile.coverage.titles[tab-1],analysis:plain(dimension.summary),advice:plain(dimension.next),
+    evidence:[...new Set([...(nativeCopy?.evidence??[]),...dimension.proof.map(plain)])],
+  } : nativeCopy
   const briefing = demoCopy ?? dimensionBrief(x, tab, session.hr)
   const pending = generation.pending || status === '正在解读'
   const followUp = result ? (isNoAction(result.advice) ? '' : result.advice) : briefing.advice
@@ -481,6 +489,9 @@ export function Layered({
   tab,
   demo,
   subject,
+  profile,
+  openEmployee,
+  enter,
   people,
   showEvidence,
   goto,
@@ -571,8 +582,9 @@ export function Layered({
     })
     return { cards, group, g }
   })
-  const focused = demo && subject && tab && !overview
-    ? topicPage(subject, tab - 1, exampleReading(subject, false, x)) : undefined
+  const focused = demo && subject && profile && tab && !overview
+    ? topicPage(subject, tab - 1, profile) : undefined
+  const metrics=focused?.metrics.length?focused.metrics:profile?.coverage?.measures[tab-1]
   const native: LinkedSection[] = []
   const sections = cardsForSection.map(({ cards, group, g }) => {
     const selected = cards.filter(({ c }) => panelFacts(c)).map(({ item }) => item)
@@ -656,7 +668,9 @@ export function Layered({
     const rest = group.filter((z) => z !== inline)
     if (dashboard) {
       const addSection=(name:string,count:number,body:ReactNode)=>{
-        native.push({name,count,body:<div className="ly-section" data-section={name}>{body}</div>})
+        native.push({name,count,body:<div className="ly-section" data-section={name}>{body}
+          {profile?.coverage&&<ScopeFacts x={x} reading={profile} name={name} charts={body===main?cards.map(({c})=>c):[]} index={tab-1} enter={enter} openEmployee={openEmployee}/>}
+        </div>})
       }
       addSection(inline?.name??g.name,tiles.length+(inline?.ids.length??0),main)
       for(const z of rest) addSection(z.name,z.ids.length,
@@ -675,7 +689,7 @@ export function Layered({
       aria-label={title + (tab ? ' 智询洞察' : ' AI 解读')}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
-        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, subject, people, showEvidence }}
+        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, subject, profile, people, showEvidence }}
       />
     </div>
   )
@@ -731,7 +745,7 @@ export function Layered({
           ))}
         </div>
       </div>
-      {!orgHome && <Stats items={focused?.metrics.length ? focused.metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
+      {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && reading}
       {loadCharts &&
         !payload?.facts &&

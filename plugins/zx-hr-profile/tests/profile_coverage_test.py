@@ -1,0 +1,77 @@
+"""Offline scope regression for the released V1.3 demonstration only."""
+from pathlib import Path
+import json
+import os
+import sys
+import tempfile
+import duckdb
+
+def run():
+    arguments = sys.argv.copy()
+    root = Path(__file__).resolve().parents[1]
+    reader = {"__name__": "tests"}
+    for name in ("profile_metrics", "portrait_source", "profile_queries", "standard_semantics",
+                 "standard_catalog", "profile_store", "tag_workflow", "field_rules", "read_profile"):
+        exec((root / "runtime" / (name + ".py")).read_text(encoding="utf8"), reader)
+    source = root / "data/engine/hr-data.duckdb"
+    with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only=True,
+            config={"enable_external_access":False,"threads":2}) as db:
+        os.environ["ZHIXUN_HR_TAG_HOME"] = tmp
+        sys.argv = ["test", str(source)]
+        def read(**body):
+            return reader["read_profile"](db, {"tags":[], **body})
+        group = read(path=[])
+        assert group["release"] == reader["INSIGHT_RELEASE"]
+        rows = group["facts"]["coverage"]
+        assert sum(r["人数"] for r in rows) == group["count"] == 1532
+        assert sum(r["人数"] for r in rows if not r["部门"]) == 23
+        assert len({(r["单位"],r["部门"]) for r in rows if r["部门"]}) == 88
+        assert all(r["男"]+r["女"]==r["人数"] and 0 <= r["党员"] <= r["人数"]
+                   and r["硕士"]+r["博士"]<=r["人数"] for r in rows)
+        assert sum(r["党员"] for r in rows) == group["facts"]["summary"][0]["党员含预备"]
+        assert sum(r["硕士"] for r in rows) == group["education"]["硕士"]
+        assert not read(path=[],tags=[0])["facts"].get("coverage")
+        people = read(op="directory",q="",unit="",dept="",sort="organization",desc=False,page=0,segment=0)["entries"]
+        distinct=set()
+        for item in people[:20]:
+            record=read(employee=item["emp"])
+            assert not record["facts"].get("coverage")
+            task=record["person"]["成就信息"]["个人贡献"][0]
+            distinct.add(task["事项"])
+            assert any(p["项目"]==task["事项"] for p in record["facts"]["projects"])
+            assert record["facts"]["annual"]
+            assert record["person"]["基本信息"]["姓名"]==item["name"]
+        assert len(distinct)==20
+        assert not read(employee=people[20]["emp"])["person"]["成就信息"].get("个人贡献")
+        if "--ui-data" in arguments:
+            from decimal import Decimal
+            import subprocess
+            with subprocess.Popen(["node","scripts/coverage-check.mjs"],cwd=root,stdin=subprocess.PIPE,
+                    text=True,encoding="utf8") as worker:
+                def emit(record):
+                    worker.stdin.write(json.dumps(record,ensure_ascii=False,
+                        default=lambda v:float(v) if isinstance(v,Decimal) else str(v))+"\n")
+                emit(group)
+                for unit_index,unit in enumerate(group["units"]):
+                    company=read(path=[unit_index])
+                    assert company["count"]==unit["count"]
+                    emit(company)
+                    for dept_index,dept in enumerate(company["depts"]):
+                        if not dept["label"]:
+                            continue
+                        team=read(path=[unit_index,dept_index])
+                        assert team["count"]==dept["count"]
+                        cohort=team["facts"]["coverage"]
+                        assert len(cohort)==1
+                        assert cohort[0] in rows
+                        assert cohort[0]["单位"]==unit["label"] and cohort[0]["部门"]==dept["label"]
+                        emit(team)
+                for entry in people[:20]:
+                    emit(read(employee=entry["emp"]))
+                worker.stdin.close()
+                if worker.wait():
+                    raise RuntimeError("Profile check failed")
+        print("PASS 88 department identities, complete roster totals, 20 linked contributions, filtered scope and next employee")
+
+if __name__ == "__main__":
+    run()

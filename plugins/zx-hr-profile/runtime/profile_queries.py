@@ -170,6 +170,10 @@ def extend(cur,ids,part,person_scope):
             collected[sql]=select(cur,sql,(ids,))
         facts[name]=collected[sql]
     if not part:
+        if out.get('release')==INSIGHT_RELEASE and not tags:
+            rows("tripPurpose","""SELECT purpose AS 目的,count(*) AS 人次
+              FROM journeys WHERE emp=ANY(?::VARCHAR[]) AND b BETWEEN '2026-11-01' AND '2026-11-30'
+              GROUP BY 1 ORDER BY 2 DESC,1""")
         rows("year",'''SELECT sum(trips) AS 出差,sum(leave_days) AS 休假,sum(annual) AS 年假,
             count(distinct emp) filter(where leave_days>0) AS 已休人数 FROM monthly_work
             WHERE emp=ANY(?::VARCHAR[]) AND month BETWEEN '2026-01-01' AND '2026-12-19' ''')
@@ -508,6 +512,53 @@ def board(cur, staff, unit, dept):
                 next=rotation(rows,ASOF.year+1),ages=[min(age),round(sum(age)/len(age),1),max(age)] if age else [None]*3)
     out["board"]=b
 
+def scope_breakdown(cur, staff):
+    """Only department-level counts leave this projection. No personal party field is created."""
+    if not staff or tags or out.get('release')!=INSIGHT_RELEASE:
+        return
+    ids=[s["emp"] for s in staff]
+    coverage=select(cur,"""WITH cohort AS (
+        SELECT * FROM portrait_staff WHERE emp=ANY(?::VARCHAR[])
+      ), annual AS (
+        SELECT "工号" emp,count(distinct "考核年度") AS n,
+          count(distinct "考核年度") FILTER(WHERE "考核等级"='优秀') AS excellent,
+          count(distinct "考核年度") FILTER(WHERE "考核等级" IN ('优秀','良好')) AS strong
+        FROM annual_reviews WHERE "考核年度" BETWEEN 2023 AND 2025
+          AND ("考核日期" IS NULL OR "考核日期"<=DATE '2026-12-19')
+        GROUP BY 1 HAVING count(*)=3 AND count(distinct "考核方案")=1
+      ), effort AS (
+        SELECT emp,count(*) FILTER(WHERE hours>=8.5*workdays AND workdays>0) busy
+        FROM monthly_work WHERE month='2026-11-01' GROUP BY 1
+      )
+      SELECT unit AS 单位,dept AS 部门,count(*) AS 人数,
+        count(*) filter(where sex='男') AS 男,count(*) filter(where sex='女') AS 女,
+        count(*) filter(where edu='硕士') AS 硕士,count(*) filter(where edu='博士') AS 博士,
+        count(*) filter(where years<40) AS 青年,count(*) filter(where company_years>=10) AS 资深,
+        count(*) filter(where post_years>=5) AS 熟手,count(*) filter(where posts>1) AS 多岗,
+        count(*) filter(where n=3) AS 可比,count(*) filter(where excellent=3) AS 连优,
+        count(*) filter(where strong=3) AS 连良,count(*) filter(where busy=1) AS 本月高负荷,
+        count(*) filter(where '有资格登记'=ANY(tags)) AS 持证,
+        count(*) filter(where work_status='在岗') AS 在岗,
+        count(*) filter(where org_rank<2) AS 正副职
+      FROM cohort LEFT JOIN annual USING(emp) LEFT JOIN effort USING(emp)
+      GROUP BY 1,2 ORDER BY 1,2""",(ids,))
+    # Independent simulated counts per administrative group. Keep them additive across all drill levels.
+    for r in coverage:
+        seed=(r['单位']+' / '+(r['部门'] or '待定')).encode()
+        share=42+hashlib.sha256(seed).digest()[0]%34
+        r['党员']=(r['人数']*share+50)//100
+    f=out["facts"]
+    f["coverage"]=coverage
+    members=sum(r['党员'] for r in coverage)
+    f["summary"][0]["党员含预备"]=members
+    out['org'][0]['党群分类']={'党员（含预备）':members,'其他':len(ids)-members}
+    if len(path)==2:
+        f["directoryWork"]=select(cur,"""SELECT m.emp AS 工号,m.alias AS 姓名,i.task AS 事项,
+          i.role_name AS 分工,i.status AS 进度,i.contribution AS 贡献 FROM members m
+          JOIN insight_contributions i ON i.actor=m.insight_actor
+          WHERE m.emp=ANY(?::VARCHAR[]) AND starts_with(i.actor,'directory-') ORDER BY i.event_day""",(ids,))
+
+
 def company(cur):
     global STAFF
     STAFF=BASE_STAFF
@@ -593,3 +644,4 @@ def company(cur):
         reports=a["关联研究文稿份数"],tasks=a["任务登记条数"],
         hours=w["平均周工时"],weeks=w["有效人周"],end=w["平均下班时间"],punches=w["有效打卡条数"],
         trips=w["年内已完成出差次数"],leave=w["人均休假天数"],days=ds,org=[s,p,a,h])
+    scope_breakdown(cur, staff)

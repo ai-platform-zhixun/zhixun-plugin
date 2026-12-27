@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+export async function checkScopeLinks({page,desk,app,capture,click,out}) {
+  page.setDefaultTimeout(12000)
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1440,910))
+  const audit=[]
+  const tab=async(name)=>{
+    await desk.locator('.hw-tabs').getByRole('button',{name,exact:true}).click()
+    const l=desk.locator('.ly[data-dimension="'+name+'"]')
+    await l.locator('.ly-reading').waitFor()
+    await l.locator('.tp-original .wk-region').first().waitFor()
+    await l.getByText('正在读取全面明细').waitFor({state:'hidden'})
+    await page.waitForTimeout(240)
+    const result=await l.evaluate(x=>({tab:x.dataset.dimension,tags:[...x.querySelectorAll('.sc-facets button')].map(b=>b.innerText),title:x.querySelector('.canvas-reading').innerText,overflow:x.scrollWidth-x.clientWidth}))
+    audit.push({tab:name,facets:result.tags.length,overflow:result.overflow})
+    await writeFile(join(out,'构成与工作.json'),JSON.stringify(audit))
+    console.log(name,result.tags.length,result.overflow)
+    assert.doesNotMatch(result.title,/null|undefined|NaN|本人/)
+    assert.ok(result.tags.length>0)
+    assert.ok(result.overflow<3)
+    return l
+  }
+  const home=async (name,n)=>{
+    await desk.locator('.ix-leader .rd-top').waitFor()
+    await page.waitForTimeout(355)
+    const text=await desk.locator('.rd-lead').innerText()
+    await capture(name)
+    assert.equal(await desk.locator('.ix-leader .rd-dim').count(),n)
+    const tags=await desk.locator('.rd-profile .rd-tags button').allTextContents()
+    assert.ok(tags.length>1&&tags.length<=6)
+    assert.doesNotMatch(text,/NaN|undefined|本人|\*\*/)
+    audit.push({name,tags:tags.length,dimensions:n})
+  }
+  await page.getByRole('button',{name:'组织画像',exact:true}).click()
+  await home('集团首页',4)
+  const org=await tab('组织结构')
+  const composition=desk.locator('.sc-composition')
+  await composition.getByText('党员构成',{exact:true}).click()
+  assert.match(await composition.innerText(),/875/)
+  await composition.evaluate(n=>n.scrollIntoView({block:'center'}))
+  await capture('集团构成')
+  await composition.getByText('学历层次',{exact:true}).click()
+  assert.match(await composition.innerText(),/38.7%/)
+  await composition.getByText('男女构成',{exact:true}).click()
+  await org.locator('.sc-facets button').filter({hasText:'党员占'}).first().click()
+  await desk.locator('dialog.signal-dialog[open]').waitFor()
+  await capture('党群汇总依据')
+  await page.keyboard.press('Escape')
+  await composition.locator('.sc-line').filter({hasText:'集团本部'}).click()
+  await home('本部首页',4)
+  await tab('组织结构')
+  await composition.locator('.sc-more').click()
+  await composition.locator('.sc-line').filter({hasText:'交易部'}).first().click()
+  await home('交易部首页',4)
+  await tab('组织结构')
+  assert.match(await composition.innerText(),/14 人/)
+  await tab('人员配置')
+  await tab('工时投入')
+  const skills=await tab('组织能力')
+  await skills.locator('details.sc-work summary').click()
+  assert.equal(await skills.locator('.sc-assignment').count(),14)
+  await skills.getByText('只看待跟进').click()
+  assert.equal(await skills.locator('.sc-assignment').count(),3)
+  await skills.locator('.sc-work').evaluate(n=>n.scrollIntoView({block:'center'}))
+  await capture('交易部工作')
+  await skills.locator('.sc-assignment').filter({hasText:'异常交易预警优化'}).click()
+  await home('个人贡献',5)
+  assert.match(await desk.locator('.rd-lead').innerText(),/异常交易预警优化/)
+  for(const name of ['基本信息','关键历练','能力素质','成就信息','工作投入']){
+    const area=await tab(name)
+    if(name==='成就信息'){
+      assert.match(await area.locator('.canvas-reading').innerText(),/异常交易预警优化/)
+      await capture('成就信息')
+    }
+  }
+  await click('返回交易部')
+  await desk.locator('.sc-work[open]').waitFor()
+  await click('返回首页')
+  await page.getByRole('button',{name:'员工画像',exact:true}).click()
+  await desk.locator('.rg-person').first().click()
+  await home('首名员工',5)
+  assert.match(await desk.locator('.rd-lead').innerText(),/交易时段应急安排/)
+  await writeFile(join(out,'构成与工作.json'),JSON.stringify(audit))
+  console.log('PASS cohort links and nine dimensions')
+}

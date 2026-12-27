@@ -124,7 +124,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
   const group=example==='group',dept=example==='dept'
-  const questions=example?recommendedQuestions(example,r):[]
+  const questions=example?recommendedQuestions(example,r):r.coverage?r.questions.map(([q])=>q):[]
   const ratingDetails=()=>show({title:'员工绩效统计口径',mode:'ratings'})
   const page=useRef<HTMLElement>(null)
   const person=r.dimensions.length===5
@@ -144,6 +144,10 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     label:['智询发现','重点关注','近期动态'][i],title:f.title,body:f.text,open:()=>evidence(f.basis)
   }]:[])
   function openTag(tag:string){
+    if(!example&&r.coverage){
+      const i=r.coverage.panels.findIndex(tags=>tags.some(s=>s.label===tag))
+      if(i>=0)return navigate(i+1)
+    }
     const point=r.lead.findIndex(p=>p.tag===tag)
     if(point>=0)return explain(r.lead[point].index,point)
     const index=r.dimensions.findIndex(d=>d.tags.includes(tag))
@@ -297,7 +301,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         <button onClick={()=>discuss()}><I k="spark" s={14}/> 追问智询</button>
         <button onClick={()=>jump(-1)}>回到顶部 ↑</button>
       </div></div>
-      {example?<div className="rd-links rd-prompts">
+      {example||r.coverage?<div className="rd-links rd-prompts">
         {questions.slice(0,more?questions.length:4).map(q=><button key={q} onClick={()=>discuss(q)}>{q}</button>)}
         {questions.length>4&&<button onClick={()=>expand(!more)}>{more?'收起问题':'更多追问'}</button>}
       </div>:prompts}

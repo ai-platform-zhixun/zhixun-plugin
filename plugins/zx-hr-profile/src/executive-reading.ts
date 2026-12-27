@@ -1,3 +1,4 @@
+import { enrich, scopeRelease, type Coverage } from './scope-insights.ts'
 import type { Data } from './analysis'
 import { canComplete } from './insight-page.ts'
 import { attachEmployee, type EmployeeEvidence } from './employee-evidence.ts'
@@ -17,11 +18,12 @@ export type Reading = {
   name:string; date:string; info:string[]; tags:string[]; colors:Record<string,string>; topic:string
   lead:Point[]; dimensions:Dimension[]; questions:[string,string][]; actions:string[][]
   employee?:EmployeeEvidence
+  coverage?:Coverage
   skills?:Bars; trend?:(number|null)[]; effort?:Bars
 }
 
 export const examples = scenarios.map(({id,name,topic})=>({id,name,topic}))
-const insightRelease='SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
+const insightRelease=scopeRelease
 
 /** Resolve only the current workbench subject. A name alone is never a scope. */
 export function selectedExample(x:Data & {release?:string}) {
@@ -46,12 +48,14 @@ export function exampleReading(id:string, alternate=false, x?:Data):Reading {
     if(id==='group')return {title,text,index:point.index,cue:['36 / 38 项','缩短 2 天','2,080 万元','16 项应用','119.6%'][i]}
     return {...point,title,text}
   })},id,alternate)
-  if(!x?.person||!id.startsWith('staff-'))return r
-  return attachEmployee(r,x,true)
+  if(!x)return r
+  return enrich(x,x.person&&id.startsWith('staff-')?attachEmployee(r,x,true):r,id)
 }
 export function recommendedQuestions(id:string,r:Reading,dimension?:number):string[] {
   if(id!=='group')return r.questions.map(([q])=>q)
-  return groupFollowUps.filter(item=>dimension===undefined||item.dimension===dimension).map(item=>item.question)
+  const questions=groupFollowUps.filter(item=>dimension===undefined||item.dimension===dimension).map(item=>item.question)
+  if(r.coverage&&(dimension===undefined||dimension===0))questions.push('党员和男女构成如何？','硕士和博士各有多少人？')
+  return questions
 }
 
 export function readingReport(r:Reading, full:boolean) {
@@ -210,5 +214,5 @@ export function liveReading(x:Data,name:string,v=leaderView(x)):Reading {
   work(r,x,v)
   r.tags=r.tags.filter(Boolean)
   if(!r.lead.length)addPoint(r,0,'当前范围','可核对的记录有限，暂不判断变化趋势','看记录')
-  return r
+  return enrich(x,r)
 }

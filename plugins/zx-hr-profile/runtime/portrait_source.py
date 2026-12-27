@@ -96,6 +96,48 @@ def apply_insight_cast(db):
         ('李安','同级',4,'夜间交接及时清楚','在测试环境独立练习恢复连接'),
     ])
 
+# Fixed V1.3 examples, keyed by the initial directory order only at projection time.
+# Subsequent searches and sort changes always resolve by the same employment key.
+ROSTER_CONTRIBUTIONS = (
+    ("交易时段应急安排", "牵头人", "已验收", "统筹交易、结算和技术三方联演，两个交易时段均通过验证"),
+    ("夜盘异常处置流程", "牵头人", "已采用", "协调三个岗位统一异常上报顺序，交接时间由 12 分钟缩短至 8 分钟"),
+    ("交易参数调整清单", "经办人", "已采用", "核验 18 项参数，发现并修正两处生效日期差异"),
+    ("做市商履约评价", "牵头人", "已完成", "完成 6 个品种的履约分析，提出两项报价质量改进建议"),
+    ("异常交易预警优化", "牵头人", "试运行", "梳理 36 个误报样本，形成两条新规则，正在验证漏报情况"),
+    ("盘中风险通知", "经办人", "已采用", "将通知名单按品种细分，减少 3 次重复通知"),
+    ("交易权限变更核验", "经办人", "已完成", "完成 42 笔权限调整核验，退回 2 笔资料不全的申请"),
+    ("大额交易影响分析", "研究分析", "已采用", "比较 4 个品种的大额委托影响，研究结论已用于参数调整"),
+    ("开市前检查", "牵头人", "已验收", "组织 5 轮开市前核查，补齐 3 项跨系统检查"),
+    ("会员交易咨询", "经办人", "已采用", "整理 26 个高频问题，补充 7 个操作实例供会员查阅"),
+    ("交易连续性评估", "研究分析", "已完成", "用 3 次历史波动检验交易恢复方案，标出两个薄弱环节"),
+    ("活跃合约流动性研究", "研究分析", "在推进", "完成 4 个合约的买卖价差分析，还需补充非活跃时段样本"),
+    ("夜盘价格发现研究", "研究分析", "已完成", "完成 6 个月的日夜盘对照，区分开盘与连续交易的价格变化"),
+    ("申报行为研究", "研究分析", "试运行", "形成 3 类申报行为的识别方法，正在用新月份数据检验"),
+    ("关键岗位接续安排", "牵头人", "在推进", "梳理 12 个关键岗位，9 个岗位已确定接替人，另 3 个待落实"),
+    ("跨部门轮岗安排", "牵头人", "已采用", "协调 5 个部门完成轮岗交接，明确到岗日期和带教人"),
+    ("专业序列评价标准", "研究分析", "已采用", "比较 3 类专业岗位的职责，新增 4 个可核验的成果示例"),
+    ("新员工带教安排", "协调人", "已完成", "组织 2 轮新人回访，为 6 名员工补充实践任务"),
+    ("年度人才盘点", "牵头人", "已完成", "协调 4 个业务部门梳理梯队，识别两项跨部门培养需求"),
+    ("人事档案校验", "经办人", "已采用", "比对 68 份岗位变动记录，修正 4 处兼岗起止日期"),
+)
+
+
+def supplement_directory(db):
+    roster=db.execute("""SELECT emp,dept FROM members WHERE unit='集团本部'
+      ORDER BY dept!='管理层',dept,CASE WHEN regexp_matches(trim(post),'(副总监|副主任|副部长|副总经理)$') THEN 1
+      WHEN regexp_matches(trim(post),'(总监|主任|部长|总经理)$') THEN 0 ELSE 2 END,emp LIMIT 20""").fetchall()
+    if [r[1] for r in roster] != ['交易部']*14+['人力资源部（党委组织部）']*6:
+        raise ValueError('Unexpected simulation directory order')
+    db.execute("CREATE TEMP TABLE directory_cast(emp VARCHAR PRIMARY KEY,actor VARCHAR UNIQUE)")
+    db.executemany("INSERT INTO directory_cast VALUES (?,?)",[(r[0],'directory-'+str(i)) for i,r in enumerate(roster)])
+    db.execute("UPDATE members SET insight_actor=c.actor FROM directory_cast c WHERE members.emp=c.emp")
+    db.executemany("INSERT INTO insight_contributions VALUES (?,?,?,?,?,?)",[
+        ('directory-'+str(i),'2026-11-'+str(10+i),*work) for i,work in enumerate(ROSTER_CONTRIBUTIONS)])
+    # The management snapshot includes one supplementary graduate degree. Keep education history aligned.
+    db.execute("""UPDATE members SET edu='硕士', degree='管理学硕士'
+        WHERE edu IS NULL AND school IS NOT NULL AND major='财务管理' AND dept='业务创新部'""")
+
+
 def prepare_portrait(db, release=None):
     if db.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary AND table_name='portrait_staff'").fetchone()[0]:
         return
@@ -143,6 +185,7 @@ def prepare_portrait(db, release=None):
     prepare_review_history(db,release)
     if release == INSIGHT_RELEASE:
         apply_insight_cast(db)
+        supplement_directory(db)
     db.execute("""
     CREATE TEMP TABLE portrait_people AS SELECT m.emp,m.alias,m.unit,m.dept,m.parent_org,
       m.dept_start,m.family,m.sector,m.major AS major_group,b.emp boss,
@@ -172,7 +215,8 @@ def prepare_portrait(db, release=None):
       WHERE a.state IN ('SIM:年假','SIM:事假','SIM:已批休假') AND a.work_on<=m.basis AND (m.insight_since IS NULL OR a.work_on>=m.insight_since);
 
     CREATE TEMP TABLE monthly_work AS
-    WITH trips AS (SELECT emp,date_trunc('month',e) mo,count(*) n FROM journeys GROUP BY ALL),
+    WITH trips AS (SELECT emp,date_trunc('month',CASE WHEN EXISTS(
+      SELECT 1 FROM members WHERE insight_actor='directory-0') THEN b ELSE e END) mo,count(*) n FROM journeys GROUP BY ALL),
     absence AS (SELECT emp,date_trunc('month',d) mo,count(distinct d) AS days,
       count(distinct d) FILTER(WHERE activity='年假') annual FROM leave_days_detail GROUP BY ALL),
     courses AS (SELECT person_id,date_trunc('month',learned_on) mo,count(*) n FROM core.training
@@ -205,7 +249,10 @@ def prepare_portrait(db, release=None):
         IF(insight_actor='林沐',joined_company,DATE '2016-05-20'),'previous-'||emp
       FROM members WHERE insight_actor IN ('林沐','林嘉宁');
     CREATE TEMP VIEW schooling AS SELECT m.emp,e.school,
-      IF(m.insight_actor='陈岳' AND e.degree='工商管理硕士','工商管理',e.major) AS major,e.education_level education,e.degree,
+      IF(m.insight_actor='陈岳' AND e.degree='工商管理硕士','工商管理',e.major) AS major,e.education_level education,
+      CASE WHEN EXISTS(SELECT 1 FROM members WHERE insight_actor='directory-0')
+        AND m.edu='硕士' AND m.dept='业务创新部' AND m.major='财务管理' AND e.school=m.school
+        AND e.major=m.major AND e.degree IS NULL THEN m.degree ELSE e.degree END AS degree,
       e.start_on start_date,e.finish_on finish FROM core.education e JOIN members m USING(person_id)
       WHERE e.start_on IS NULL OR e.start_on<=m.basis;
     CREATE TEMP VIEW assessments AS SELECT m.emp,a.session_key assessment_id,'专项测评' kind,

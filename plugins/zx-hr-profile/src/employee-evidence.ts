@@ -82,7 +82,8 @@ export function employeeEvidence(x:Data,asOf=x.date) {
   const since=clean(x.facts?.profile?.[0]?.现岗起始)||clean(jobs.at(-1)?.开始)
   const duration=tenure(since,asOf,b.现岗整月),service=tenure(join,asOf,b.司龄整月)
   const education=ordered(detail(b.教育经历).filter(s=>clean(s.截至)&&clean(s.截至)<=asOf),'截至')
-  const diploma=clean(b.最高学位)||clean(b.最高学历)
+  const degreeName=clean(b.最高学位)
+  const diploma=(!/^(无|无学位|未登记|未知|—)$/.test(degreeName)&&degreeName)||clean(b.最高学历)
   const highest=education.slice().reverse().find(v=>diploma&&[v.学位,v.学历].includes(diploma))
   const school=clean(b.最高学历院校)||clean(highest?.学校)
   const major=clean(b.专业)||clean(highest?.专业)
@@ -97,7 +98,7 @@ export function employeeEvidence(x:Data,asOf=x.date) {
   const educationTitle=school&&degree?specialty+school+(!bachelor&&program?program:'')+' '+degree:background
   const intro=[educationTitle,current?'现任'+current:'',duration?'在岗'+duration:''].filter(Boolean).join('，')
   const schools:RecordLine[]=education.map(s=>[dateLabel(clean(s.截至)),clean(s.学校)||'院校未登记',
-    distinct([clean(s.专业),clean(s.学历),clean(s.学位)]).join(' · ')||'专业未登记'])
+    distinct([clean(s.专业),clean(s.学历),clean(s.学位)==='无'?'':clean(s.学位)]).join(' · ')||'专业未登记'])
   if(!schools.length&&background)schools.push(['学历学位',school||'院校未登记',distinct([major,clean(b.最高学历),diploma]).join(' · ')])
   const records:RecordLine[]=[...schools]
   if(current)records.push(['当前岗位',current,[since&&dateLabel(since)+' 到岗',service&&'司龄 '+service].filter(Boolean).join(' · ')||'起始日期待核'])

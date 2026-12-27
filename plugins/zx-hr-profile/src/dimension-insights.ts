@@ -210,7 +210,7 @@ export function dimensionAnswer(x: Data, tab: number, question: string) {
 }
 
 // Only compare values from the same chart and one declared measure.
-function chartFact(card: Chart, date: string) {
+export function chartFinding(card: Chart, date: string) {
   if (!card.rows.length || /示例|身份|个人信息|家庭|汇报|联络/.test(card.title)) return
   const type = card.cols[0]
   if (!type) return
@@ -230,20 +230,25 @@ function chartFact(card: Chart, date: string) {
       .sort((a,b) => b.label.localeCompare(a.label))
     if (!periods.length) return
     const [latest, prior] = periods
-    return card.title + '在 ' + latest.label + ' 为 ' + fmt(latest.amount) + unit +
+    const fact=card.title + '在 ' + latest.label + ' 为 ' + fmt(latest.amount) + unit +
       (prior ? '，' + prior.label + ' 为 ' + fmt(prior.amount) + unit + '。' : '。')
+    const label=prior?metric+(latest.amount===prior.amount?'持平':latest.amount>prior.amount?'增加':'减少'):''
+    return {fact,label,rule:'取该图最近两个有记录的完整期间，按同一指标比较。'}
   }
   if (!/类别|分类|类型|年龄|阶段|等级|分工|组织|部门|目的地|岗位|分组|领域|进度/.test(type) || !valid.length ||
     valid.some(row => /合计|集团整体|累计|含下属/.test(row.label))) return
   const [first, second] = valid.slice().sort((a,b) => b.amount - a.amount)
-  return card.title + '中，' + first.label + '为 ' + fmt(first.amount) + unit +
+  const fact=card.title + '中，' + first.label + '为 ' + fmt(first.amount) + unit +
     (second ? '，' + second.label + '为 ' + fmt(second.amount) + unit + '。' : '。')
+  const label=first.amount>0&&unit&&!first.label.includes('/')&&first.label.length<=10&&!/未登记|未分类|暂无|未填|其他|合计|不详/.test(first.label)
+    ?first.label+' '+fmt(first.amount)+unit.trim():''
+  return {fact,label,rule:'按图内同一指标比较各分类，显示数值最高的一项。'}
 }
 
 export function chartGroupInsight(x: Data, tab: number, group: string, cards: Chart[], note = ''): DimensionCopy {
   const text = group + ' ' + cards.map(c => c.title).join(' ')
   const matched = cards.flatMap(c => {
-    const fact = chartFact(c, x.date)
+    const fact = chartFinding(c, x.date)?.fact
     return fact ? [fact] : []
   }).slice(0,2)
   const evidence = cards.filter(c => !/示例|个人信息|家庭|联络/.test(c.title)).map(c => c.title).slice(0,5)

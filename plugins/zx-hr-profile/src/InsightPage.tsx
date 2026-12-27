@@ -2,7 +2,8 @@ import { LeaderBrief } from './LeaderBrief'
 import brand from './brand.png'
 import { employeeAnswer, employeeEvidence } from './employee-evidence'
 import { answerFor, evidenceReport, period, plain, workPlot } from './reading-basis'
-import { exampleReading, recommendedQuestions, selectedExample } from './executive-reading'
+import { hasCoverage, scopeAnswer } from './scope-insights'
+import { exampleReading, liveReading, recommendedQuestions, selectedExample } from './executive-reading'
 import { leaderView } from './leader'
 import { Comparison } from './ReadingVisuals'
 import type { CSSProperties } from 'react'
@@ -375,7 +376,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   const [folded, fold] = useState(false)
   const [library, setLibrary] = useState(false)
   const [alternate, rephrase] = useState(false)
-  const reading=useMemo(()=>example?exampleReading(example,alternate,x):undefined,[example,alternate,x])
+  const reading=useMemo(()=>example?exampleReading(example,alternate,x):hasCoverage(x)?liveReading(x,name):undefined,[example,alternate,x,name])
   const date=example?period:x.date
   const comparison = useMemo(()=>library && example==='group' ? leaderView(x) : undefined,[library,example,x])
   function reportFor(value:string){
@@ -545,7 +546,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     const destination = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
     const unsupported = /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)
     const records = person && !unsupported && !preset ? employeeAnswer(reading?.employee ?? employeeEvidence(x), question) : undefined
-    const reply = records?.map(plain).join(' ') || (reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
+    const reply = (!unsupported && scopeAnswer(reading,question)) || records?.map(plain).join(' ') || (example && reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
     if (reply || !destination || unsupported) {
       edit('')
       focusChat()

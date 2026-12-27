@@ -60,7 +60,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     return layer
   }
   const dimensions = [
-    ['组织结构', /集团整体.*40 岁以下/s],
+    ['组织结构', /40 岁以下.*集团整体为 51\.6%/s],
     ['人员配置', /年内已轮岗.*未来轮岗计划未登记/s],
     ['组织能力', /培训.*项目/s],
     ['工时投入', /饱和度.*集团内部门中位数/s],
@@ -92,7 +92,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     await ready()
     for (const [dimension, expected] of dimensions) {
       const work = index === 0 && dimension === '工时投入'
-      const evidence={'组织结构':/40 岁以下员工占 67.3%/,'人员配置':/一线增加 3 人/,'组织能力':/独立完成的人数从 9 人增至 11 人/,'工时投入':/119.0%.*集团/s}
+      const evidence={'组织结构':/40 岁以下员工占 30.8%/,'人员配置':/一线增加 3 人/,'组织能力':/独立完成的人数从 9 人增至 11 人/,'工时投入':/119.0%.*集团/s}
       const layer = await check(dimension, name.startsWith('信息科技二部')?evidence[dimension]:expected, name, work)
       if (work) {
         assert.match(await layer.locator('.canvas-reading').innerText(), /3 人连续 3 个月高负荷/)

@@ -1,0 +1,364 @@
+import type { Data } from './analysis'
+import type { Bars, Reading } from './executive-reading'
+import type { InsightSignal } from './insight-signals'
+import type { Row } from './layered-cache'
+import { rows } from './layered-model.ts'
+import { units } from './reading-examples.ts'
+import { signalFor } from './insight-signals.ts'
+import { organizationPosition } from './insight-profile.ts'
+import { leaderView } from './leader.ts'
+
+export const scopeRelease='SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
+export type Highlight=InsightSignal & {panel:string}
+export type Coverage={panels:Highlight[][];titles:string[];measures:[string,string][][]}
+export const clean=(s:string)=>s.replaceAll('*','')
+export const pct=(v:number,n:number)=>n?(100*v/n).toFixed(1)+'%':'—'
+export const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:0
+export const sum=(data:Row[],key:string)=>data.reduce((a,b)=>a+num(b[key]),0)
+const fmt=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:1})
+export function hasCoverage(x:Data){
+  if((x as Data & {release?:string}).release!==scopeRelease||x.tags?.length)return false
+  if(x.person)return !!x.person.基本信息?.工号&&rows(x.person.成就信息?.个人贡献).length>0
+  const data=x.facts?.coverage
+  return !!data?.length&&x.count>0&&sum(data,'人数')===x.count&&data.every(row=>
+    num(row.人数)>0&&num(row.男)+num(row.女)===row.人数&&num(row.硕士)+num(row.博士)<=num(row.人数)&&
+    typeof row.党员==='number'&&row.党员>=0&&row.党员<=num(row.人数))
+}
+type SetTag=(index:number,panel:string,label:string,fact:string,source:string,rule:string,meaning?:Highlight['meaning'])=>void
+const share=(n:number,total:number)=>fmt(n)+' 人，占 '+pct(n,total)
+const change=(delta:number)=>Math.abs(delta)<0.05?'持平':(delta>0?'上升 ':'下降 ')+Math.abs(delta).toFixed(1)+' 个百分点'
+const label=(v:unknown)=>typeof v==='string'?v.trim():''
+export const resultWord=(state:string)=>['已采用','已验收','已完成'].includes(state)
+const scopeName=(x:Data)=>x.path.length===2?x.depts?.[x.path[1]]?.label:x.units?.[x.path[0]]?.label
+
+// A department's work determines which operational question matters. Numbers always
+// come from the selected cohort and the separate work records below.
+const operations:[RegExp,string,string][]=[
+  [/交易部$/,'交易运行与会员服务','交易参数调整和盘中处置需要有人分别负责'],
+  [/人力资源|党委组织/,'岗位配置与人才培养','轮岗和接替计划应先覆盖缺少后备的岗位'],
+  [/纪检|审计|合规|法律/,'内控与监督','专项检查和日常监督同时开展时，需保留独立审核人选'],
+  [/信息|系统|数据中心|开发|产品|运维|质控/,'系统建设与运行','集中上线前要预留业务验证、应急处置和值守人手'],
+  [/测试/,'测试交付与客户验收','交付高峰要为客户复测和验收留出时间'],
+  [/商品|产业|研究室|衍生品|场外/,'品种研究与市场服务','走访调研期间也要保证市场变化有人持续跟踪'],
+  [/结算|风险|监查/,'市场运行保障','关键时段要确保异常处置与日常监测均有人负责'],
+  [/采购|资产|财务/,'资金与资产管理','年末集中结算时要分开安排经办和审批'],
+  [/车队|餐饮|咖啡|洗衣|洗车|美发|客务|会务|邀约/,'现场服务','活动高峰和日常服务需要分开排班'],
+  [/保卫|安保|工程|品质/,'现场运行保障','现场巡检、抢修和值班不能同时依赖同一人'],
+  [/市场|业务创新|推广|代表处|分公司/,'市场拓展与客户服务','重点客户走访和日常响应需要明确分工'],
+  [/党|工会|宣传/,'组织建设与员工服务','集中活动期间要保证日常服务不断档'],
+  [/管理层/,'经营统筹','跨部门任务应明确决策人与具体交付人'],
+  [/飞创/,'研发与上线交付','交付速度和首次验收结果要一起看'],
+  [/飞泰/,'对外服务','合同签署后还需跟踪交付验收和收入确认'],
+  [/物业|商务运营|行政服务/,'运营与服务保障','重点活动前要留足现场服务和轮休人手'],
+  [/研究中心/,'市场研究','研究成果要结合业务采纳情况判断价值']
+]
+
+const responsibilities:Record<string,string>={
+  交易时段应急安排:'跨部门联演',夜盘异常处置流程:'夜盘处置提速',交易参数调整清单:'参数核验',做市商履约评价:'报价质量分析',
+  异常交易预警优化:'误报治理',盘中风险通知:'风险通知优化',交易权限变更核验:'交易权限核验',大额交易影响分析:'研究用于调参',
+  开市前检查:'开市保障',会员交易咨询:'会员服务',交易连续性评估:'交易恢复评估',活跃合约流动性研究:'合约流动性分析',
+  夜盘价格发现研究:'夜盘定价研究',申报行为研究:'异常申报识别',关键岗位接续安排:'关键岗位接续',跨部门轮岗安排:'跨部门轮岗',
+  专业序列评价标准:'专业人才评价',新员工带教安排:'新人培养',年度人才盘点:'人才梯队分析',人事档案校验:'档案校验'
+}
+const priorities:Record<string,string>={
+  集团本部:'牵头10项重点工作',飞创公司:'研发交付提速',物业公司:'3岗待接替',飞泰公司:'对外签约增长',
+  商务运营公司:'负荷居集团首位',行政服务公司:'重点工作均验收',研究中心:'产区调研待补样'
+}
+
+function team(x:Data,r:Reading,c:Coverage,tag:SetTag,curated:boolean) {
+  const f=x.facts!,data=f.coverage
+  const n=x.count,get=(k:string)=>sum(data,k)
+  const male=get('男'),female=get('女'),party=get('党员'),master=get('硕士'),doctor=get('博士'),grad=master+doctor
+  const young=get('青年'),senior=get('资深'),cross=get('多岗'),regular=get('熟手')
+  const unit=x.units[x.path[0]]?.label??r.name,dept=x.path.length===2
+  const name=scopeName(x)??r.name
+  const unitRow=x.path.length===1?units.find(t=>t.name===({'行政服务公司':'行政服务公司本级','物业公司':'物业管理公司'} as Record<string,string>)[name]||t.name===name):undefined
+  const [,business,focus]=operations.find(([test])=>test.test(name))??[/./,'综合协调','跨部门事项需明确牵头责任和交接安排']
+  const overview='组织在册花名册',gender='男 '+male+' 人，女 '+female+' 人，分别占 '+pct(male,n)+'、'+pct(female,n)+'。'
+  const partyLine='党员（含预备党员）'+share(party,n)+'。'
+  const edu='硕士 '+master+' 人、博士 '+doctor+' 人，硕博合计 '+share(grad,n)+'。'
+  const school=grad===n?'全员硕博':grad/n>=.9?'硕博九成以上':grad/n>=.8?'硕博八成以上':grad/n>.7?'硕博超七成':grad/n>.5?'硕博过半':'硕博占'+pct(grad,n)
+  const years='40 岁以下 '+share(young,n)+'，集团整体为 51.6%。'
+  const age=young>n/2?'40岁以下过半':young===n/2?'40岁上下各半':'40岁及以上为主'
+  const present=get('在岗'),branchCount=data.filter(s=>s.部门).length
+  const size=dept?business:branchCount+'个部门'
+  const detail=dept?unit+' · '+name+'，在册 '+n+' 人。':'覆盖 '+branchCount+' 个具名部门，单位在册 '+n+' 人。'
+  const criteria='以当前行政归属统计，同一员工只计一次。'
+  tag(0,'组织网络',size,detail,overview,criteria)
+  tag(0,'人员分布','男'+male+'人 · 女'+female+'人',gender,overview,'男女各自占在册人数的比例，仅描述队伍构成。')
+  tag(0,'人员分布','党员占'+pct(party,n),partyLine,'组织党群汇总','包含预备党员，按组织汇总，未关联个人身份。')
+  tag(0,'教育背景',school,edu,'学历与学位登记','按已取得的最高学位统计，硕士、博士不重复。')
+  tag(0,'年龄与人员构成',age,years,overview,'按基准日周岁分组，40 岁整计入 40 岁及以上。')
+  tag(0,'岗位与资历','十年司龄'+senior+'人','司龄满十年 '+share(senior,n)+'。','入职记录','从加入集团之日计算，跨部门变动不重置司龄。')
+  if(doctor)tag(0,'教育背景','博士'+doctor+'人',edu,'学位登记','按已取得博士学位的人数统计。')
+  c.measures[0]=[['在册',n+' 人'],['党员',party+' 人'],['男性',male+' 人'],['女性',female+' 人'],['硕博占比',pct(grad,n)]]
+  r.questions.push(['党员和男女构成如何？',partyLine+gender],['硕士和博士各有多少人？',edu])
+  if(curated)return
+  const staff=x.org?.[1],short=num(x.org?.[0]?.现岗不足三年人数)
+  const hires=num(staff?.本年入职且当前在册人数),rotate=num(staff?.年内已轮岗人数),promo=num(staff?.年内晋升人数)
+  const base='现岗满五年 '+regular+' 人，不足三年 '+short+' 人。'
+  const plan=staff?.快照次日至次年末计划轮岗人数
+  const movement='年内已轮岗 '+rotate+' 人，新入职且在册 '+hires+' 人，年度晋升 '+promo+' 人。'+(typeof plan==='number'?plan?'明年底前计划轮岗 '+plan+' 人。':'':'未来轮岗计划未登记。')
+  const multi='有多岗经历 '+share(cross,n)+'。'
+  const assign=short>0?'现岗不足三年'+short+'人':regular>n/2?'现岗五年过半':'队伍相对稳定'
+  tag(1,'人员结构',assign,base,'任职记录','新到岗指现岗不足三年，含内部转岗。')
+  tag(1,'人员变化','在岗'+present+'人','在册 '+n+' 人，当前在岗 '+present+' 人。','考勤记录','出差、休假等状态单列，不计为在岗。')
+  tag(1,'到岗与异动',hires?'年内新入'+hires+'人':rotate?'年内轮岗'+rotate+'人':'年内无新人',movement,'人员异动','以年内加入且仍在册人数为准。轮岗与晋升不增加编制。')
+  tag(1,'部门人才结构','多岗经历'+cross+'人',multi,'主岗任职记录','曾任两个及以上不同主岗，兼岗不重复计入。')
+  if(promo)tag(1,'到岗与异动','年度晋升'+promo+'人',movement,'年度晋升记录','年度统一晋升，按人统计。')
+  const learn=f.learning?.[0],trained=num(learn?.培训),both=num(learn?.两者)
+  const cert=get('持证'),valid=get('可比'),great=get('连优'),good=get('连良')
+  const perf=valid?'近三年可比的 '+valid+' 人中，'+good+' 人每年均获良好及以上，其中 '+great+' 人连续优秀。':'尚无可连续比较的三年考核结果。'
+  const study=trained?'年内 '+trained+' 人参加培训，其中 '+both+' 人也承担过项目。':'年内暂无培训记录。'
+  const ability='持有职业资格 '+share(cert,n)+'。'
+  const track=f.directoryWork??[],closed=track.filter(t=>resultWord(label(t.进度))).length
+  const titles=track.filter(t=>!resultWord(label(t.进度))).map(t=>label(t.事项))
+  const work=track.length?'重点跟踪的 '+track.length+' 项工作中，*'+closed+' 项*已完成或采用。'+(titles.length?titles.join('、')+'仍在推进。':''):study
+  const record=great?'连续优秀'+great+'人':good?'连续良好以上'+good+'人':cert?'持证'+cert+'人':'项目实践'+num(learn?.项目)+'人'
+  tag(2,'年度表现',great?'连续优秀'+great+'人':'连续良好以上'+good+'人',perf,'2023—2025 年度考核','三个完整年度同一考核方案下，分别统计优秀及良好以上的人数。',great||good?'达标':'事实')
+  tag(2,'资格与测评','持证'+cert+'人',ability,'职业资格','至少有一项资格登记，按人去重。')
+  tag(2,'学习覆盖与工作实践','参训并参与项目'+both+'人',study,'培训与项目','同一年度两类记录的人员交集。')
+  tag(2,'培训与项目参与','项目实践'+num(learn?.项目)+'人','年内有 '+num(learn?.项目)+' 人参与项目。'+study,'项目工时','按项目参与人员去重。')
+  const task=track.length?'待跟进'+titles.length+'项':num(x.org?.[2]?.本年有任务登记人数)+'人承担任务'
+  tag(2,'任务与研究成果',task,track.length?clean(work):'本年有任务记录 '+num(x.org?.[2]?.本年有任务登记人数)+' 人。','任务与成果登记','按分工核对结果，在推进和试运行单列。',titles.length?'关注':'事实')
+  c.measures[1]=[['在册',n+' 人'],['在岗',present+' 人'],['现岗不足三年',short+' 人'],['年度晋升',promo+' 人']]
+  c.measures[2]=[['连续优秀',great+' 人'],['连续良好及以上',good+' 人'],['职业资格',cert+' 人'],['培训及实践',both+' 人']]
+  const priority=priorities[name]
+  if(unitRow&&priority){
+    const index=name==='物业公司'?1:name==='商务运营公司'?3:2
+    tag(index,['人员分布','轮岗与退休计划','任务与研究成果','工时与作息'][index],priority,unitRow.text[2],'单位重点工作与经营进度','与集团分单位进度采用相同统计期间和范围。',index===1||index===3||name==='研究中心'?'关注':name==='集团本部'?'事实':'达标')
+    tag(0,'人员分布','四类岗位构成',unitRow.text[0],'在册人员分类','以主岗位归类，同一员工只计一次。')
+  }
+  const credentials:Bars=[['硕士',master],['博士',doctor],['40岁以下',young],['司龄满十年',senior]]
+  const schoolTag=grad/n>.5?school:age
+  r.info=[dept?unit:business,'在册 '+n+' 人','当日在岗 '+present+' 人',dept?'主要工作 · '+business:branchCount+' 个部门',...r.info.filter(v=>/^负责人|^分管领导/.test(v))]
+  const supply=short&&regular?'现岗满五年与新到岗人员可结对，优先覆盖'+business+'的关键环节。':focus+'。'
+  const next=titles.length?'下一步先看'+titles[0]+'。'+track.find(t=>t.事项===titles[0])!.贡献+'。':great?'连续优秀的 '+great+' 人可作为带教人选，具体分工还要结合项目经验。':focus+'。'
+  const parts:[string,string,string,string,Bars][]=[
+    [grad/n>.5?'硕博人员占多数':young>n/2?'40 岁以下员工过半':young===n/2?'40 岁上下各占一半':'40 岁及以上员工占多数',years+edu,focus+'。',schoolTag,credentials],
+    [short?'现岗不足三年有 '+short+' 人':'目前人员均到岗满三年',base+movement,supply,assign,[['满五年',regular],['不足三年',short],['多岗经历',cross]]],
+    [track.length?'还有 '+titles.length+' 项工作需跟进':great?'连续三年优秀 '+great+' 人':'培训与项目实践',work+perf,next,track.length?task:record,[['参训',trained],['培训及项目',both],['持有资格',cert],['连续优秀',great]]]
+  ]
+  r.lead=[]
+  r.tags=[]
+  parts.forEach(([title,summary,next,primary,bars],index)=>{
+    const where=name==='物业公司'?1:name==='商务运营公司'?3:2
+    if(priority&&unitRow&&index===where){
+      primary=priority
+      title=priority
+      summary=unitRow.text[2]+summary
+    }
+    const chosen=[...new Set([primary,...c.panels[index].map(a=>a.label)])].filter(v=>!v.startsWith('党员')&&!/^男\d/.test(v)).slice(0,4)
+    const d=r.dimensions[index]
+    Object.assign(d,{tags:chosen,summary,proof:c.panels[index].map(a=>a.fact),next,bars})
+    const concise=index===0?years+edu:index===1?base+multi:unitRow&&priority&&where===2?unitRow.text[2]:track.length?work:perf
+    r.lead.push({title,text:clean(concise).replace(/(\d+(?:\.\d+)? (?:人|项))/,s=>'*'+s+'*'),cue:['看构成','看变化','看结果'][index],index})
+    r.tags.push(primary)
+    c.titles[index]=title
+  })
+  r.questions.push(['新到岗和多岗经历各有多少人？',base+multi+movement],['持续优秀的员工有多少人？',perf+study])
+}
+
+function personal(x:Data,r:Reading,c:Coverage,tag:SetTag) {
+  const person=x.person!, e=r.employee!, b=person.基本信息
+  const first=rows(person.成就信息.个人贡献)[0]
+  const owner=label(first.分工), task=label(first.事项), state=label(first.进展), outcome=label(first.个人贡献)
+  const closed=resultWord(state), role=label(b.登记岗位)
+  const contribution=task+'（'+state+'），'+outcome+'。'
+  const experience='在“'+task+'”中'+(owner==='研究分析'?'负责研究分析':'担任'+owner)+'。'
+  const specialty=responsibilities[task]??task
+  const roleTag=owner==='牵头人'?'牵头协调':owner==='经办人'?'业务经办':owner==='协调人'?'组织协调':owner
+  const action=state==='试运行'?'试运行结束后，再看验证结果和正式采用时间。':!closed?'下次跟进时，优先核对尚未落实的事项。':
+    state==='已采用'?'下一步看采用后能否持续改善同类工作。':'可结合这次承担的职责，安排下一项同类任务。'
+  const tenure=num(b.现岗整月), years=num(b.司龄整月)
+  const span=(months:number)=>months>=12?Math.floor(months/12)+'年'+(months%12?months%12+'个月':''):months+'个月'
+  const length='现岗'+span(tenure), service='司龄'+span(years)
+  const perf=e.performance,edu=e.educationTags[0]||label(b.最高学历)||service
+  const study=e.qualifications.map(row=>row.slice(0,2).join(' ')).join('，')
+  const lessons=(x.facts?.courses??[]).filter(m=>String(m.日期).startsWith('2026')).sort((a,b)=>String(b.日期).localeCompare(String(a.日期)))
+  const cert=Array.from(new Set(rows(person.能力素质?.资格).filter(v=>label(v.颁发日期)<=r.date).map(v=>label(v.资格名称)).filter(Boolean)))
+  const training=lessons.length?'年内参加 '+lessons.length+' 次培训，最近一次是“'+lessons[0].课程+'”。':'年内尚无培训记录。'
+  const key=(cert[0]?.split(/[ （(]/)[0].replace('期货从业人员资格证书','期货从业资格')||label(lessons[0]?.主题)||roleTag)
+  const desc=study?study+'。':''
+  const base='现岗任职 '+span(tenure)+'，最高学历为'+label(b.最高学历)+'。'+(e.summary||r.dimensions[0].summary).replace(/，在岗[^。]+。$/,'。')
+  const career=e.career||r.dimensions[1].summary
+  const skills=desc+(lessons.length?training.split('，').at(-1):'')+'在“'+task+'”中，'+outcome+'。'+(e.feedback.length?'':'分角色反馈未登记。')
+  const assignment='工作分工与个人贡献'
+  const proof='以登记的具体职责和结果为准，团队成果与个人贡献分开。'
+  const yearsLine=label(b.部门)+' · '+role+'，'+service+'，'+length+'。'
+  const record=perf.summary
+  tag(0,'教育与计划',edu,base,'教育经历','按已取得的最高学位及对应专业统计。')
+  tag(0,'身份与任职年限',service,yearsLine,'加入集团日期','从加入集团起按整月计算。')
+  tag(0,'任职时间与汇报关系',length,yearsLine,'现岗任职','只计算当前岗位的任职时间。')
+  if(role)tag(0,'工作节点',role,yearsLine,'当前任职','按现任主岗统计。')
+  tag(1,'近三年项目',roleTag,experience+outcome+'。',assignment,proof)
+  tag(1,'岗位变动与经历',e.milestones.length>1?'多段任职':'现岗历练',career,'任职历史','按主要任职的实际生效日期排序。')
+  tag(1,'主要转折',specialty,experience+contribution,assignment,proof)
+  tag(2,'资格记录',cert.length?'资格'+cert.length+'类':'暂无资格登记',cert.length?desc:'暂无有效的资格登记。','职业资格','按资格类别去重。')
+  tag(2,'学习重心与进阶',key,cert.length?desc:training,'学习与资格记录','优先展示已登记资格，其次为最近一次培训方向。')
+  tag(2,'三年课程表','年内培训'+lessons.length+'次',training,'培训登记','只统计本年度已登记的培训。')
+  tag(2,'学习与工作经历','实践 · '+roleTag,experience+outcome+'。',assignment,proof)
+  tag(3,'历年考核',perf.tag,record,'年度考核记录','年度结果按实际考核周期比较，不把项目结果折入绩效。',/连续三年优秀|三年两优|连续良好/.test(perf.tag)?'达标':'事实')
+  tag(3,'工作成果',state==='在推进'?'工作推进中':'成果'+state,contribution,assignment,proof,closed?'达标':'关注')
+  tag(3,'个人参与和集体成果',roleTag+' · '+state,experience+contribution,assignment,proof)
+  if(e.award)tag(3,'考核与奖惩',e.award[2],e.award.join(' · '),'荣誉登记','按获奖年份和奖项单列。','达标')
+  c.measures[0]=[['学历学位',edu],['专业',label(b.专业)||'未登记'],['集团司龄',span(years)],['现岗任职',span(tenure)]]
+  c.measures[1]=[['现岗任职',span(tenure)],['近期分工',owner],['工作进展',state]]
+  c.measures[2]=[['年内培训',lessons.length+' 次'],['培训学时',fmt(sum(lessons,'学时'))+' 小时'],['工作分工',owner]]
+  c.measures[3]=[['年度表现',perf.tag],['近期事项',task],['进展',state]]
+  c.titles=[role+' · '+length,task+' · '+owner,cert[0]||'学习与实践',perf.tag+' · '+state]
+  r.lead=[]
+  const parts=[
+    ['专业与任职',base,'结合专业方向和任职经历，判断可承担的工作范围。',e.lead||base],
+    ['近期分工',career+experience,action,experience],
+    ['专业积累',skills,'可结合实际交付结果，看哪些经验适合在组内分享。',training+(cert.length?'持有'+cert[0]+'。':'')],
+    ['绩效与成果',record+contribution,action,(perf.lead??perf.summary)+outcome+'。']
+  ]
+  r.tags=[edu,specialty,roleTag,perf.tag]
+  if(!closed)r.tags[2]=c.panels[3][1].label
+  parts.forEach(([title,summary,next,text],i)=>{
+    const d=r.dimensions[i],tags=c.panels[i].map(a=>a.label)
+    d.tags=tags.slice(0,3)
+    d.summary=summary
+    d.proof=Array.from(new Set([...c.panels[i].map(s=>s.fact),...d.proof].filter(Boolean)))
+    d.next=next
+    r.lead.push({index:i,title,text,cue:['看履历',owner,'看实践',state][i]})
+  })
+  r.questions.unshift(['最近承担了什么工作？',experience+outcome+'。'],['哪些成果已落地，哪些还需跟进？',contribution+action])
+}
+
+function workload(x:Data,r:Reading,c:Coverage,tag:SetTag) {
+  const view=leaderView(x)
+  if(!view)return
+  const {now,prev,baseline}=view,person=!!x.person
+  const i=r.dimensions.length-1,d=r.dimensions[i]
+  const rate=now.rate.toFixed(1)+'%',daily=now.daily.toFixed(2)+' 小时'
+  const diff=prev?now.rate-prev.rate:0,other=person?baseline?.median:118.5
+  const dev=other==null?0:now.rate-other
+  const ref=person?'同部门其他员工中位数':'集团均值'
+  const compare=other!=null&&x.path.length+Number(person)?Math.abs(dev)<.05?'与'+ref+'持平':(dev>0?'高于':'低于')+ref+' '+Math.abs(dev).toFixed(1)+' 个百分点':''
+  const middle=!person&&x.path.length===2?organizationPosition(x,now.key)?.work:undefined
+  const base=view.month+'日均 '+daily+'，'+(person?'个人':'')+'饱和度 *'+rate+'*'+(compare?'，'+compare:'')+'。'+(middle!=null?'集团内部门中位数为 '+middle.toFixed(1)+'%。':'')
+  const trend=prev?'较上月'+change(diff)+'。':''
+  const trips=now.key==='2026-11'?x.facts?.tripPurpose??[]:[],times=trips.length?sum(trips,'人次'):num(now.data.出差次数),leave=num(now.data.休假)
+  const purpose=trips.map(t=>t.目的+' '+t.人次+' '+(person?'次':'人次')).join('、')
+  const travel=(times?'出差 '+times+(person?' 次':' 人次')+'，'+(trips.length>1?'主要为':trips.length?'目的为':'目的待补')+(trips[0]?.目的??''):'本月无出差')+'，休假 '+fmt(leave)+(person?' 天':' 人天')+'。'
+  const intensity=other==null||Math.abs(dev)<.05?'饱和度'+rate:(dev>0?'高于':'低于')+(person?'部门中位数':ref)
+  const hours='按当月有效人日和日标准工时 7 小时折算，工时不用于评价绩效。'
+  tag(i,person?'工时与打卡':'工时与作息',intensity,base+trend,'有效工时与考勤',hours)
+  if(prev)tag(i,'近三年变化 · 总量与强度',Math.abs(diff)<.05?'负荷持平':diff>0?'负荷上升':'负荷回落',base+trend,'月度工时','比较最近两个完整月的饱和度。')
+  tag(i,person?'差旅与休假':'出差与休假',times?trips.length?label(trips[0].目的)+(trips.length>1?'居多':'出差'):'出差'+times+'次':'本月无出差',travel+purpose,'差旅记录','按出发月统计行程，按目的拆分。')
+  tag(i,person?'差旅与休假':'出差与休假','休假'+fmt(leave)+(person?'天':'人天'),travel,'月度休假','按当月实际休假天数合计。')
+  const busy=!person&&sum(x.facts!.coverage,'本月高负荷')
+  if(busy)tag(i,'新增工时与人员分布','本月高负荷'+busy+'人','11 月日均工时达到 8.5 小时的有 '+busy+' 人。','11 月工时','按人核对 11 月有效工作日与工时。','事实')
+  c.titles[i]='日均 '+daily+' · 饱和度 '+rate
+  c.measures[i]=[['饱和度',rate],['日均工时',daily],['出差',times+(person?' 次':' 人次')],['休假',fmt(leave)+(person?' 天':' 人天')]]
+  d.tags=c.panels[i].map(s=>s.label)
+  const business=person?undefined:c.panels[i].find(t=>t.label===priorities[scopeName(x)??''])
+  d.summary=base+trend+travel+(business?.fact??'')
+  d.proof=Array.from(new Set([...c.panels[i].map(s=>s.fact),...d.proof]))
+  d.next=busy?'对照涉及人员的值班和轮休安排，判断负荷是否持续。':times?'对照出差时间和任务节点，提前安排现场接手。':'结合排班和交付节点看投入变化。'
+  r.tags.push(business?.label??(Math.abs(dev)>=0.5?intensity:busy?'本月高负荷'+busy+'人':intensity))
+  r.lead.push({title:'负荷与出勤',index:i,text:base+trend+travel,cue:'看比较'})
+  r.questions.push(['工作负荷较上月有什么变化？',base+trend],['本月出差和休假如何安排？',travel+purpose])
+}
+
+
+function confirmed(r:Reading,c:Coverage,id:string) {
+  const personal=!!r.employee
+  const routes=personal?
+    [['教育与计划','身份与任职年限','任职时间与汇报关系'],['近三年项目','主要转折','岗位变动与经历'],
+      ['学习与工作经历','资格记录','测评记录'],['历年考核','个人参与和集体成果','工作成果'],['工时与打卡','出勤与时间分配','差旅与休假']]:
+    [['人员分布','教育背景','年龄与人员构成'],['到岗与异动','轮岗与退休计划','各部门状态与岗位层次','部门人才结构'],
+      ['年度表现','任务与研究成果','学习覆盖与工作实践'],['工时与作息','新增工时与人员分布','出差与休假']]
+  const route=(label:string,i:number,n:number)=>{
+    const rules:[RegExp,string][] = personal?[
+      [/博士|学士|硕士|专业背景/,'教育与计划'],[/资格|证书|认证/,'资格记录'],[/年度|绩效|连续|年优秀|年良好|三年/,'历年考核'],
+      [/休假|年假|出差/,'差旅与休假'],[/加班|负荷|饱和/,'工时与打卡']
+    ]:[
+      [/轮岗|接替|接续|交接|退休/,'轮岗与退休计划'],[/空编/,'各部门状态与岗位层次'],[/晋升/,'部门人才结构'],
+      [/绩效|优秀|良好/,'年度表现'],[/签约|合同|验收|延期|研发|调研|应用|采纳|获奖/,'任务与研究成果'],
+      [/出差|休假|延休|年假/,'出差与休假'],[/持续高负荷/,'新增工时与人员分布']
+    ]
+    return rules.find(([test])=>test.test(label))?.[1]??routes[i][n%routes[i].length]
+  }
+  r.dimensions.forEach((d,i)=>{
+    d.tags.forEach((text,n)=>{
+      if(c.panels[i].some(s=>s.label===text))return
+      const s=signalFor(r,id,text)
+      c.panels[i].push({...s,panel:route(text,i,n)})
+    })
+  })
+}
+
+function context(x:Data,r:Reading,c:Coverage,tag:SetTag){
+  const i=r.dimensions.length-1
+  if(!x.person){
+    const f=x.facts!,d=f.coverage,n=x.count
+    const retirement=num(x.org?.[1]?.未来三年预计退休人数),managers=sum(d,'正副职')
+    const registered=num(x.org?.[2]?.历史360受评人数)
+    const training=num(f.learning?.[0]?.培训),both=num(f.learning?.[0]?.两者)
+    const present=sum(d,'在岗')
+    if(managers)tag(0,'分管范围与部门组织网络','正副职'+managers+'人','在册 '+n+' 人，正副职共 '+managers+' 人。','行政岗位','按登记岗位去重，未单独计算兼任职务。')
+    tag(0,'管理人数与规模变化','在册'+n+'人','在册 '+n+' 人，其中当天在岗 '+present+' 人。','花名册与考勤','在册人数按当前组织归属去重。')
+    tag(1,'各部门状态与岗位层次','在岗率'+pct(present,n),'在册 '+n+' 人，当前在岗 '+present+' 人。','人员状态','当日在岗人数除以当前在册人数。')
+    if(retirement)tag(1,'轮岗与退休计划','三年内退休'+retirement+'人','未来三年预计退休 '+share(retirement,n)+'。','预计退休日期','按预计退休日期落在未来三年内统计，尚未确定退休安排。')
+    if(registered)tag(2,'资格与测评','参评'+registered+'人','有过 360 度测评的员工 '+share(registered,n)+'。','历史测评记录','仅表示参加过测评，不用于比较评价高低。')
+    if(training)tag(2,'培训之后与团队表现','参训员工项目参与率'+pct(both,training),'当年 '+training+' 名参训员工中，'+both+' 人也参与了项目。','本年培训和项目工时','同年两项记录有交集，不能据此认定培训带来绩效提升。')
+    tag(2,'年度表现','连续良好及以上'+sum(d,'连良')+'人',c.panels[2][0].fact,'年度考核记录','以三年均为良好或优秀统计，包含连续三年优秀。')
+  }else{
+    const milestones=r.employee!.milestones
+    if(milestones.length){
+      const history=milestones.map(row=>row.join(' · ')).join('。')
+      tag(1,'任职轨迹',milestones.at(-1)![0]+'到岗',history,'任职历史','按现岗生效时间展示，列出最近三段任职。')
+      tag(1,'近三年重点经历',label(x.person.成就信息&&rows(x.person.成就信息.个人贡献)[0].进展),c.panels[1][0].fact,'工作分工','以最近一次工作进展为准。')
+    }
+    const skills=(x.facts?.skills??[]).filter(t=>t.等级==='掌握')
+    if(skills.length){
+      const distinct=new Set(skills.map(t=>t.技能))
+      tag(2,'测评记录','掌握'+distinct.size+'项技能','已登记掌握的技能有'+[...distinct].join('、')+'。','技能登记','按技能名称去重。')
+    }
+    if(r.employee!.award)tag(3,'近期表现','近年获奖',r.employee!.award.join(' · '),'奖惩登记','仅展示已确认且未撤销的奖励。')
+    tag(3,'本年研究项目',label(rows(x.person.成就信息.个人贡献)[0].分工),c.panels[3][2].fact,'项目角色与阶段','项目分工与个人贡献分别核对。')
+  }
+  const v=leaderView(x)
+  if(!v)return
+  const a=v.now.data,project=num(a.项目),hours=v.now.hours
+  const lines=v.series.map(m=>m.key+' · 饱和度 '+m.rate.toFixed(1)+'%').reverse().join('，')+'。'
+  if(project&&hours>0)tag(i,x.person?'出勤与时间分配':'部门投入分布','项目占'+pct(project,hours),v.month+'投入项目 '+fmt(project)+' 小时，占有效工时 '+pct(project,hours)+'。','项目工时记录','以完整月的有效工时为分母。')
+  if(v.series.length>1){
+    const hi=v.series.reduce((a,b)=>a.rate>=b.rate?a:b)
+    tag(i,x.person?'月度明细':'年度累计与月度变化',Number(hi.key.slice(5))+'月负荷最高',lines,'月度工时','比较最近 '+v.series.length+' 个连续完整月的工时饱和度。')
+  }
+}
+
+export function enrich(x:Data,r:Reading,id?:string):Reading {
+  const curated=!!id
+  if(!hasCoverage(x))return r
+  const c:Coverage={panels:r.dimensions.map(()=>[]),titles:[],measures:[]}
+  const tag:SetTag=(i,panel,text,fact,source,rule,meaning='事实')=>{
+    if(!text||c.panels[i].some(t=>t.label===text))return
+    const dimension=r.dimensions[i].name
+    c.panels[i].push({key:[dimension,panel,text].join('/'),subject:r.name,period:'截至 '+r.date,dimension,panel,label:text,meaning,rule,source,fact:clean(fact)})
+  }
+  r.questions=[...r.questions]
+  if(!x.person)team(x,r,c,tag,curated)
+  else if(!curated&&r.employee)personal(x,r,c,tag)
+  if(id)confirmed(r,c,id)
+  else {
+    workload(x,r,c,tag)
+    context(x,r,c,tag)
+  }
+  r.coverage=c
+  return r
+}
+
+export function scopeAnswer(r:Reading|undefined,q:string){
+  if(!r?.coverage)return
+  const exact=r.questions.find(([question])=>question===q)
+  if(exact)return clean(exact[1])
+  if(!r.employee&&/党员|党群|男女|性别|硕士|博士|硕博|学历/.test(q)){
+    const groups=r.coverage.panels[0].filter(s=>/党员|党群/.test(q)&&s.label.includes('党员')||/男女|性别/.test(q)&&s.label.startsWith('男')||/硕士|博士|硕博|学历/.test(q)&&s.panel==='教育背景')
+    return Array.from(new Set(groups.map(s=>s.fact))).join('')||undefined
+  }
+}
