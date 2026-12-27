@@ -34,7 +34,7 @@ export function DemoAssistant({plans,origin,adopt,inspect,close}:Props){
           }}/>
         <div>
           <button className="dm-link" disabled={!query} onClick={()=>{write('');set(undefined)}}>清空</button>
-          <button className="tg-primary" disabled={!query.trim()} onClick={()=>generate(query)}><Mark name="arrow" size={16}/>生成方案</button>
+          <button className="tg-primary" disabled={!query.trim()} onClick={()=>generate(query)}><Brand size={20}/>生成方案</button>
         </div>
       </div>
       {proposal?.error&&<div role="alert" className="dm-alert">{proposal.error}</div>}
@@ -59,7 +59,7 @@ export function DemoAssistant({plans,origin,adopt,inspect,close}:Props){
           <dt>建议验证</dt><dd>{pickSamples(plan).join('、')}</dd>
           <dt>刷新方式</dt><dd>{refreshText(plan)}</dd>
         </dl>
-        <details className="dm-more"><summary>查看智询起草的提示词</summary><p>{plan.prompt}</p></details>
+        <details className="dm-more"><summary><Brand size={19}/>查看智询起草的提示词</summary><p>{plan.prompt}</p></details>
       </section>}
     </div>
     <div className="dm-row"><button className="tg-secondary" onClick={close}>取消</button>

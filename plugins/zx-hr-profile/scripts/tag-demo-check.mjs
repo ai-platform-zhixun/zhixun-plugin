@@ -6,10 +6,33 @@ export async function checkTagDemo({page,app,out}){
   const button=name=>root.getByRole('button',{name,exact:typeof name==='string'})
   const click=name=>button(name).first().click()
   const expect=async text=>root.getByText(text).filter({visible:true}).first().waitFor()
+  const fresh=async()=>{
+    if(app){
+      await click('返回工作区')
+      await click('确认返回工作区')
+      await click('标签设计空间')
+    }else await page.reload()
+    await expect('高学历')
+  }
+  const branding=async()=>{
+    assert.doesNotMatch(await root.innerText(),/演示|模拟数据|只读试算/)
+    assert.equal(await root.locator('[title*="演示"],[aria-label*="演示"]').count(),0)
+    const logo=root.locator('header img.dm-logo')
+    const src=await logo.getAttribute('src')
+    const unbranded=await root.evaluate((el,url)=>{
+      const nodes=el.querySelectorAll('button,summary,.ae-tools h2,.da-ai-label,.da-tip,.dm-proof b,.da-drawer-head>b,.da-method')
+      return [...nodes].filter(n=>/^(智询|查看智询|生成方案|AI 提取)/.test(n.textContent.trim())&&
+        ![...n.querySelectorAll('img')].some(i=>i.src===url&&i.naturalWidth&&i.getBoundingClientRect().width>0))
+        .map(n=>n.textContent.slice(0,18))
+    },src)
+    assert.deepEqual(unbranded,[])
+    if(!app)assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),src)
+  }
   const shot=async name=>{
     await page.mouse.move(0,0)
     await page.waitForTimeout(180)
     assert.ok(await root.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth+1),name)
+    await branding()
     if(out)await page.screenshot({path:join(out,name+'.png')})
     console.log('PASS',name)
   }
@@ -24,7 +47,7 @@ export async function checkTagDemo({page,app,out}){
   await resize(1360)
   if(app){
     await page.getByRole('button',{name:'AI 分析引擎',exact:true}).click()
-    await click('进入演示版')
+    await click('标签设计空间')
   }
   await expect('高学历')
   const rows=root.locator('tr.dm-line')
@@ -49,6 +72,7 @@ export async function checkTagDemo({page,app,out}){
   await click('采用并编辑')
   assert.equal(await root.getByLabel('标签名称').inputValue(),'博士学历')
   await click('智询推荐标色')
+  await branding()
   await click('采用标色')
   await click('保存并继续')
   assert.equal(await root.getByLabel('学历范围').inputValue(),'仅博士')
@@ -59,6 +83,7 @@ export async function checkTagDemo({page,app,out}){
   assert.match(await root.getByLabel('洞察提示词').inputValue(),/仅博士/)
   await click('选择验证对象')
   await click('智询选样')
+  await branding()
   await click('采用样本')
   await click('运行验证')
   await expect('智询预审')
@@ -77,8 +102,7 @@ export async function checkTagDemo({page,app,out}){
   await click('智询推荐标签')
   await panel.getByText('教育经历',{exact:true}).waitFor()
   await click('关闭智询')
-  await click('重置演示')
-  await click('确认重置演示')
+  await fresh()
   const tones=rows.locator('.da-meaning')
   await click('预警')
   assert.equal(await rows.count(),1)
@@ -152,8 +176,7 @@ export async function checkTagDemo({page,app,out}){
   await click('洞察结果')
   await click(/信息科技二部 · 成果采纳.*#1/)
   assert.equal(await root.locator('.dm-proof .da-meaning').count(),0)
-  await click('重置演示')
-  await click('确认重置演示')
+  await fresh()
   await click('编辑')
   await root.getByLabel('标签名称').fill('新员工标签')
   await click('保存草稿')
@@ -162,11 +185,11 @@ export async function checkTagDemo({page,app,out}){
   await click('← 标签管理')
   await click('删除草稿')
   await click('确认删除')
-  await click('演示路线')
-  await click(/从个人结论回查/)
+  await click('洞察结果')
+  await click(/陈岳 · 退休/)
   await expect(/尚缺接替人/)
-  await click('演示路线')
-  await click(/从字段创建/)
+  await click('标签管理')
+  await click('新建标签')
   await root.getByLabel('标签名称').fill('博士学历')
   await click('保存草稿')
   await click('继续编辑')
@@ -275,8 +298,7 @@ export async function checkTagDemo({page,app,out}){
   await click(/教育经历/)
   await click('用这些字段新建标签')
   await click('← 标签管理')
-  await click('重置演示')
-  await click('确认重置演示')
+  await fresh()
   assert.equal(await rows.count(),10)
   await click('编辑')
   await root.getByLabel('标签名称').fill('硕博人员')
@@ -301,8 +323,7 @@ export async function checkTagDemo({page,app,out}){
   await shot('10-窄屏')
   await resize(1360)
   if(process.env.HR_ALL_DEMO_TAGS==='1'){
-    await click('重置演示')
-    await click('确认重置演示')
+    await fresh()
     await root.getByLabel('每页条数').selectOption('50')
     const names=await rows.locator('.da-name').allTextContents()
     assert.equal(names.length,15)
@@ -345,12 +366,14 @@ export async function checkTagDemo({page,app,out}){
       }
       console.log('PASS',copy?'15 scoped copies':'15 original tags')
     }
-    await click('重置演示')
-    await click('确认重置演示')
+    await fresh()
   }
   if(!app)return
-  await click('退出演示')
-  await click('确认退出演示')
+  await click('返回工作区')
+  await click('取消')
+  await expect('标签管理')
+  await click('返回工作区')
+  await click('确认返回工作区')
   await root.getByRole('table',{name:'字段与语义'}).waitFor({timeout:30000})
   console.log('PASS return to live workspace')
 }

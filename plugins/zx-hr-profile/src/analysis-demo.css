@@ -39,11 +39,8 @@
 .zx-hr .dm .da-brand span{font-size:15px;margin-left:8px;font-weight:500}
 .zx-hr .dm .da-divider{height:21px;width:1px;background:var(--control);margin:0 6px}
 .zx-hr .dm .da-app{font-size:15px;font-weight:600}
-.zx-hr .dm .dm-badge{padding:2px 8px;font-size:12px;font-weight:500;border-radius:5px;background:var(--hint);color:var(--action);white-space:nowrap}
 .zx-hr .dm .dm-actions{margin-left:auto;display:flex;align-items:center;gap:7px}
 .zx-hr .dm .dm-actions button{color:var(--body);font-weight:500;white-space:nowrap}
-.zx-hr .dm .dm-actions .da-play{color:var(--action);background:var(--hint);padding:5px 10px}
-.zx-hr .dm .dm-actions .da-play:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--action)}
 .zx-hr .manager.dm .mgr-shell{flex-direction:row}
 .zx-hr .manager.dm .mgr-shell>nav{width:clamp(158px,13cqw,190px);display:flex;flex-direction:column;flex:none;overflow:auto;background:var(--surface);border-right:1px solid var(--grid);padding:0 12px 15px;gap:0}
 .zx-hr .dm .da-section{padding:21px 14px 8px;font-size:12px;font-weight:500;color:var(--subtle)}
@@ -101,7 +98,6 @@
 .zx-hr .dm .da-object{padding:2px 7px;border-radius:5px;background:var(--hint);color:var(--action);font-size:12px;font-weight:500}
 .zx-hr .dm .da-object.org{color:var(--violet);background:var(--purple)}
 .zx-hr .dm .da-method svg{color:var(--secondary)}
-.zx-hr .dm .da-spark svg{color:var(--violet)}
 .zx-hr .manager.dm .da-switch{padding:5px 0;gap:8px;color:var(--secondary)}
 .zx-hr .manager.dm .da-switch i{display:block;position:relative;width:30px;height:17px;background:var(--control);border-radius:12px;transition:background .18s}
 .zx-hr .manager.dm .da-switch i:before{content:'';display:block;height:13px;width:13px;position:absolute;top:2px;left:2px;border-radius:50%;background:white;box-shadow:0 1px 3px #11264830;transition:transform .18s}
@@ -129,9 +125,6 @@
 @media (prefers-reduced-motion:no-preference){.zx-hr .dm .da-sheet[open]{animation:da-slide .19s ease-out}}
 @keyframes da-slide{from{transform:translateX(20%);opacity:.4}to{transform:translateX(0);opacity:1}}
 
-.zx-hr .dm .dm-guide{display:grid;gap:12px}
-.zx-hr .dm .dm-guide button{display:grid;justify-content:stretch;text-align:left;padding:14px 16px;gap:6px;border:1px solid var(--grid);background:var(--raised);color:var(--secondary)}
-.zx-hr .dm .dm-guide b{color:var(--action);font-size:14px}
 .zx-hr .dm .dm-split{display:grid;gap:16px;align-items:start}
 .zx-hr .dm .dm-split{grid-template-columns:clamp(220px,23%,320px) minmax(0,1fr)}
 .zx-hr .dm .dm-index{max-height:max(450px,calc(100vh - 175px));overflow:auto;scrollbar-width:thin}
@@ -277,7 +270,6 @@
 .zx-hr .dm .dm-progress [data-status=done]{background:var(--mint)}
 .zx-hr .dm .dm-job .dm-result{display:grid;padding:14px 12px}
 .zx-hr .dm .dm-job .dm-result:hover{background:var(--hint)}
-.zx-hr .dm .dm-guide button:hover{background:var(--hint);border-color:var(--action)}
 @container hr (max-width:1150px){
   .zx-hr .manager.dm .mgr-shell>nav{width:68px;padding:10px}
   .zx-hr .manager.dm .mgr-shell>nav button{justify-content:center;padding:10px}
@@ -303,7 +295,7 @@
 }
 @container hr (max-width:700px){
   .zx-hr .manager.dm>header{height:auto;min-height:54px;gap:7px;padding:8px 10px}
-  .zx-hr .dm :is(.da-divider,.da-brand,.dm-actions .da-play svg){display:none}
+  .zx-hr .dm :is(.da-divider,.da-brand){display:none}
   .zx-hr .dm .dm-actions{gap:2px}
   .zx-hr .manager.dm .dm-actions button{padding:6px}
   .zx-hr .dm .da-app{font-size:13px}
@@ -492,3 +484,7 @@
   .zx-hr .manager.dm .da-requests button{grid-template-columns:1fr auto;gap:3px}
   .zx-hr .dm .da-requests button b{grid-column:span 2}
 }
+
+.zx-hr .manager.dm .ae-tools h2 .dm-logo{margin-right:7px}
+.zx-hr .manager.dm .da-advisor summary{list-style-position:inside}
+.zx-hr .manager.dm .da-advisor summary .dm-logo{margin-right:5px}

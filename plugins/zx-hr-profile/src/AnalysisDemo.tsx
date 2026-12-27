@@ -5,7 +5,7 @@ import {DemoAssistant} from './DemoAssistant'
 import {reviewAdvice} from './demo-assistant'
 import {DemoWizard,type Draft} from './DemoWizard'
 import {isOrg,topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
-import {actions,blockers,catalogPlans,chain,completedFor,displayRule,flow,focusPlan,fork,initialPlans,newPlan,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
+import {actions,blockers,catalogPlans,chain,completedFor,displayRule,flow,focusPlan,fork,initialPlans,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
 
 type Nav='数据源管理'|'标签管理'|'任务中心'|'洞察结果'
 const pages:Nav[]=['数据源管理','标签管理','任务中心','洞察结果']
@@ -103,7 +103,7 @@ function StoryResult({job,row,trace}:{job:Job;row:Story;trace?:()=>void}){
       </details>
     </div>)}
     <details className="dm-more"><summary>洞察提示词与输出要求</summary>
-      <p>{p.prompt||promptFor(p)}</p><p>演示版按场景展示预设结论，不调用模型。</p>
+      <p>{p.prompt||promptFor(p)}</p>
     </details>
   </div>
 }
@@ -137,7 +137,7 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
   </div>
 }
 
-export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;back?:()=>void}){
+export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
   const [page,go]=useState<Nav>('标签管理')
   const [saved,setPlans]=useState(catalogPlans)
   const plans=saved.map(p=>resolvePlan(p,saved))
@@ -145,8 +145,7 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
   const [jobs,setJobs]=useState<Job[]>(()=>initialPlans().map((plan,i)=>({plan,phase:3,id:topics.length-i})))
   const [drafts,store]=useState<Draft[]>([])
   const [editor,edit]=useState<Draft>()
-  const [confirm,ask]=useState<'退出演示'|'重置演示'|'工作台首页'>()
-  const [guide,explain]=useState(false)
+  const [confirm,ask]=useState<'返回工作区'|'工作台首页'>()
   const [advisor,assist]=useState<{origin?:Plan}>()
   const [pick,select]=useState<Pick>()
   const [tone,selectTone]=useState<Meaning|''>('')
@@ -223,15 +222,12 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
     <header>{back&&<button className="mgr-back" aria-label="工作台首页" onClick={()=>ask('工作台首页')}><Mark name="back"/></button>}
       <Brand size={30}/><strong className="da-brand">智询<span>智能人力</span></strong>
       <i className="da-divider"/><strong className="da-app">AI 分析引擎</strong>
-      <span className="dm-badge">演示版</span>
-      <div className="dm-actions">
-        {!editor&&<button onClick={()=>explain(true)} className="da-play"><Mark name="play"/>演示路线</button>}
-        <button aria-label="重置演示" title="重置演示" onClick={()=>ask('重置演示')}><Mark name="reset"/><span>重置演示</span></button>
-        {leave&&<button aria-label="退出演示" title="退出演示" onClick={()=>ask('退出演示')}><Mark name="exit"/><span>退出演示</span></button>}
-      </div>
+      {leave&&<div className="dm-actions">
+        <button aria-label="返回工作区" title="返回工作区" onClick={()=>ask('返回工作区')}><Mark name="exit"/><span>返回工作区</span></button>
+      </div>}
     </header>
     <div className="mgr-shell">
-      <nav aria-label="演示模块">
+      <nav aria-label="分析模块">
         {pages.map((v,i)=><div key={v}>
           {i%2===0&&<div className="da-section">{i===0?'数据与标签':'任务与洞察'}</div>}
           <button aria-label={v} title={v} disabled={!!editor} aria-current={v===page?'page':undefined} onClick={()=>navigate(v)}>
@@ -378,26 +374,13 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
           edit({fresh:true,plan:{...plan,id:'copy-'+(++serial.current)}})
         }}/>
     </Drawer>}
-    {guide&&<Dialog title="演示路线" close={()=>explain(false)}>
-      <div className="dm-guide">
-        <button onClick={()=>{explain(false);navigate('标签管理');start(newPlan('education'),0)}}>
-          <b>01　从字段创建标签</b><span>新建“博士学历”，勾选最高学历，选择“仅博士”。验证 70 人，复核后发布并创建任务。</span></button>
-        <button onClick={()=>{explain(false);locate(plans.find(p=>p.id==='performance')!,2)}}>
-          <b>02　管理标签和引用关系</b><span>从“首次带队已交付”向前查看持续高绩效和首次带队。停用其中一项，观察下游任务的变化。</span></button>
-        <button onClick={()=>{explain(false);task(plans.find(p=>p.id==='performance')!)}}>
-          <b>03　通过任务生成洞察</b><span>依次运行任务、生成标签、生成洞察。对照二部 5 人、3 人、2 人和对应员工的项目依据。</span></button>
-        <button onClick={()=>{explain(false);const j=[...jobs].reverse().find(v=>v.plan.topic==='handover'&&v.phase===3)!;view(j,scopeRows(j.plan).find(r=>r.subject==='陈岳')!)}}>
-          <b>04　从个人结论回查证据</b><span>查看陈岳的交接依据，区分能独立巡检和能指挥恢复，再展开提示词与任务。</span></button>
-      </div>
-      <p>点击任一步开始。操作只保留在本次演示中，使用画像预设案例，不调用模型或改写业务数据。</p>
-    </Dialog>}
     {deleting&&<Dialog title="删除草稿" close={()=>removeDraft(undefined)}>
       <p>确认删除「{deleting.plan.names[deleting.plan.focus]||'未命名标签'}」的草稿？</p>
       <div className="dm-row"><button className="tg-secondary" onClick={()=>removeDraft(undefined)}>取消</button>
         <button className="tg-primary" onClick={()=>{store(drafts.filter(d=>d!==deleting));removeDraft(undefined)}}>确认删除</button></div>
     </Dialog>}
-    {confirm&&<Dialog title={confirm} close={()=>ask(undefined)}><p>本次演示的更改将被清除。正式工作区不受影响。</p>
+    {confirm&&<Dialog title={confirm} close={()=>ask(undefined)}><p>离开后将清除本次修改、草稿和任务记录。确定离开吗？</p>
       <div className="dm-row"><button className="tg-secondary" onClick={()=>ask(undefined)}>取消</button>
-        <button className="tg-primary" onClick={confirm==='退出演示'?leave:confirm==='工作台首页'?back:reset}>确认{confirm}</button></div></Dialog>}
+        <button className="tg-primary" onClick={confirm==='返回工作区'?leave:back}>确认{confirm}</button></div></Dialog>}
   </div>
 }

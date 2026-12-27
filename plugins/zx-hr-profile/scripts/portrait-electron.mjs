@@ -35,7 +35,7 @@ try {
  app.setPath('userData',__dirname)
  let win
  app.whenReady().then(async()=>{
- win=new BrowserWindow({show:false,title:'智询 · 人力画像开发预览',width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
+ win=new BrowserWindow({show:false,icon:${JSON.stringify(resolve('src/brand.png'))},title:${JSON.stringify(process.argv.includes('--demo')||process.env.HR_LAYOUT==='tag-demo'?'智询 · AI 分析引擎':'智询 · 人力画像开发预览')},width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
  win.setMenu(null)
  await win.loadFile(__dirname+'/surface.html')
  })
@@ -274,7 +274,7 @@ try {
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: 'AI 分析引擎' }).click()
     if(process.argv.includes('--demo')){
-      await page.getByRole('button',{name:'进入演示版'}).click()
+      await page.getByRole('button',{name:'标签设计空间'}).click()
       await page.locator('.dm-library').waitFor()
     } else await page.getByRole('table',{name:'字段与语义'}).waitFor({ timeout: 40000 })
     if (!smoke) {

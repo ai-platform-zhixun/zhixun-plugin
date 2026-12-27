@@ -45,9 +45,9 @@ function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
 }
 
 export function AnalysisEngine({ back }: { back: () => void }) {
-  const [session,setSession]=useState(0)
-  return session ? <AnalysisDemo key={session} back={back} leave={()=>setSession(0)} reset={()=>setSession(session+1)}/> :
-    <LiveEngine back={back} demo={()=>setSession(1)}/>
+  const [design,setDesign]=useState(false)
+  return design ? <AnalysisDemo back={back} leave={()=>setDesign(false)}/> :
+    <LiveEngine back={back} demo={()=>setDesign(true)}/>
 }
 
 function LiveEngine({back,demo}:{back:()=>void;demo:()=>void}){
@@ -143,7 +143,7 @@ function LiveEngine({back,demo}:{back:()=>void;demo:()=>void}){
     <header>
       <button className="mgr-back" title="工作台首页" aria-label="工作台首页" onClick={back} disabled={busy||!!editor}><Icon name="back"/></button>
       <b>AI 分析引擎</b>
-      {!editor&&<button className="dm-enter" disabled={busy&&!!workspace} onClick={demo}>进入演示版</button>}
+      {!editor&&<button className="dm-enter" disabled={busy&&!!workspace} onClick={demo}>标签设计空间</button>}
     </header>
     <div className="mgr-shell">
     <nav aria-label="分析模块">

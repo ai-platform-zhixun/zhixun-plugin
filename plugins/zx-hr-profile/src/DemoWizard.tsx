@@ -183,8 +183,8 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
       {error&&<div className="dm-alert" role="alert">{error}</div>}
       {step>0&&<button className="tg-secondary" onClick={()=>{go(step-1);fail('')}}>上一步</button>}
       <button className="tg-primary" onClick={next}>{['保存并继续','选择验证对象','继续配置发布','发布并创建任务'][step]}</button></div>
-    {suggesting&&<Dialog title="智询推荐标色" close={()=>suggest(false)}>
-      <div className="da-tip"><Brand/><p><b>{name}</b>{displayRule(p,p.focus)}</p></div>
+    {suggesting&&<Dialog icon={<Brand size={22}/>} title="智询推荐标色" close={()=>suggest(false)}>
+      <div className="da-tip"><p><b>{name}</b>{displayRule(p,p.focus)}</p></div>
       <div className="da-tone-detail"><MeaningBadge kind={recommendation.kind}/>{recommendation.text}</div>
       <div className="dm-row"><button className="tg-secondary" onClick={()=>suggest(false)}>保留当前设置</button>
         <button className="tg-primary" onClick={()=>{
@@ -192,8 +192,8 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
           suggest(false)
         }}>采用标色</button></div>
     </Dialog>}
-    {sampling&&<Dialog title="智询选样" close={()=>sampleWithAI(false)}>
-      <div className="da-tip"><Brand/><p><b>推荐 {pickSamples(p).length} 个样本</b>
+    {sampling&&<Dialog icon={<Brand size={22}/>} title="智询选样" close={()=>sampleWithAI(false)}>
+      <div className="da-tip"><p><b>推荐 {pickSamples(p).length} 个样本</b>
         {pickSamples(p).join('、')}</p></div>
       <p>保留范围内的组织汇总，每种员工取值选一人。更换样本后需重新验证。</p>
       <div className="dm-row"><button className="tg-secondary" onClick={()=>sampleWithAI(false)}>取消</button>

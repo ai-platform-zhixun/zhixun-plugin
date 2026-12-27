@@ -5,7 +5,7 @@ export type Action=(action:string,params?:Record<string,unknown>)=>Promise<{
   current:Tag; options:Member[]; sample:Result[]; task:Task; rows:Result[]; groupId:string
 }|undefined>
 
-export function Dialog({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
+export function Dialog({title,icon,close,children}:{title:string;icon?:ReactNode;close:()=>void;children:ReactNode}) {
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const node=ref.current!
@@ -13,7 +13,7 @@ export function Dialog({title,close,children}:{title:string;close:()=>void;child
     return ()=>node.close()
   },[])
   return <dialog ref={ref} aria-label={title} onCancel={close}>
-    <div className="ae-tools"><h2>{title}</h2><button aria-label="关闭" onClick={close}>
+    <div className="ae-tools"><h2>{icon}{title}</h2><button aria-label="关闭" onClick={close}>
       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 5l14 14M19 5 5 19"/></svg>
     </button></div>
     {children}
