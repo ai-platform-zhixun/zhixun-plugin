@@ -6,7 +6,34 @@ export async function checkExecutive({page,desk,capture,app}) {
   page.setDefaultTimeout(20000)
   const hero=desk.locator('.ix-leader:visible')
   const layouts=[]
+  async function checkReadingOrder(person,paired){
+    const sheet=await hero.evaluate(el=>{
+      const rect=(selector,parent=el)=>parent.querySelector(selector)?.getBoundingClientRect()
+      const heading=rect('.rd-core>.rd-title h3')
+      const lead=rect('.rd-lead')
+      const depth=rect('.rd-core>.rd-depth')
+      const dims=[...el.querySelectorAll('.rd-board>.rd-dim')]
+      const left=rect('.rd-findings section')
+      const events=rect('.rd-events')
+      return {
+        title:el.querySelector('.rd-core>.rd-title h3')?.textContent,
+        label:el.querySelector('.rd-depth summary')?.textContent,
+        order:heading&&lead&&depth&&heading.bottom<lead.top&&lead.bottom<depth.top&&depth.bottom<rect('.rd-dim header').top,
+        tags:dims.every(d=>rect('.rd-tags',d).top>=rect('header',d).bottom+5&&rect('.rd-summary',d).top>=rect('.rd-tags',d).bottom+5),
+        flow:dims.every(d=>rect('.rd-analysis',d).top>=rect('.rd-graphic',d).bottom&&rect('.rd-analysis .rd-links',d).top>=rect('.rd-next',d).bottom),
+        row:rect('.rd-lead li button').height,
+        paired:rect('.rd-dim',el).top===dims[1].getBoundingClientRect().top,
+        wideLeft:left.width>events.width&&events.left>=left.right
+      }
+    })
+    assert.equal(sheet.title,'智询洞察')
+    assert.equal(sheet.label,person?'五维洞察':'四维洞察')
+    assert.ok(sheet.order&&sheet.tags&&sheet.flow,'标题、评价、深度、维度、标签和图文分行 '+JSON.stringify(sheet))
+    assert.ok(sheet.row>=31,'综合评价行高')
+    if(paired)assert.ok(sheet.paired&&sheet.wideLeft,'宽窗维度双列、发现宽于动态')
+  }
   async function measure(id){
+    await checkReadingOrder(id==='gao',true)
     const layout=await hero.evaluate(el=>{
       const main=el.closest('.hr-content')
       const page=el.closest('.ix-main')
@@ -20,10 +47,17 @@ export async function checkExecutive({page,desk,capture,app}) {
     layouts.push({id,...layout})
     console.log('READING',id,JSON.stringify(layout))
     const jump=hero.getByRole('navigation',{name:'页内直达'})
+    const menu=hero.locator('.rd-depth summary')
+    await menu.click()
     const labels=await jump.getByRole('button').allTextContents()
     assert.equal(labels.length,id==='gao'?7:6)
+    await page.keyboard.press('Escape')
+    assert.ok(!await jump.isVisible())
+    assert.ok(await menu.evaluate(node=>node.ownerDocument.activeElement===node))
     for(const target of [labels.length-3,labels.length-2,labels.length-1]){
+      if(!await jump.isVisible())await menu.click()
       await jump.getByRole('button').nth(target).click()
+      assert.ok(!await jump.isVisible())
       const position=await hero.evaluate((el,i)=>{
         const main=el.closest('.hr-content')
         const rect=el.querySelectorAll('.rd-dim,.rd-findings,.rd-foot')[i].getBoundingClientRect()
@@ -64,11 +98,15 @@ export async function checkExecutive({page,desk,capture,app}) {
     await chat.waitFor({state:'hidden'})
     await click('展开洞察对话')
     await field.waitFor()
+    await fits()
+    await checkReadingOrder(false,false)
     await capture('窄窗对话')
     await resize(1440,900)
   }
   await click('收起洞察对话')
   await chat.waitFor({state:'hidden'})
+  await checkReadingOrder(false,true)
+  await capture('集团阅读布局')
   await click('展开洞察对话')
   await field.waitFor()
   const values=hero.locator('.rd-trend b')
@@ -221,12 +259,10 @@ export async function checkExecutive({page,desk,capture,app}) {
   await ready('staff-gao')
   assert.notEqual(await hero.locator('.rd-lead').innerText(),text)
   if (!app) return
-  // Baseline on 1.0.9, full depth at 1440 × 900 in the same local Electron shell.
-  const baseline={group:2425,dept:2111,gao:1642}
+  // Keep the first chart in sight without compressing the headings or tags.
   for (const x of layouts) {
     assert.ok(x.ribbon<=48,'单行功能栏 '+x.id)
-    assert.ok(x.visibleChart>=220,'首屏图表可见高度 '+x.id)
-    assert.ok(x.scroll<=baseline[x.id]*0.75,'整页滚动距离 '+x.id)
+    assert.ok(x.visibleChart>=90,'首屏图表可见高度 '+x.id)
   }
   await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''))
   await page.locator('.zx-hr[data-dark="true"]').first().waitFor()

@@ -184,26 +184,44 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   return <section ref={page} tabIndex={-1} className="ix-leader" data-example={example} aria-label="管理速览">
     <ProfileTop x={x} r={r} id={example} project={projectList} open={openTag} basic={()=>navigate(1)}/>
     <div className="rd-core">
-    <div className="rd-lead">
-      <div className="rd-title rd-controls"><h3><I k="spark" s={16}/>综合评价</h3>
-        {!folded&&<nav className="rd-jump" aria-label="页内直达">
-          <small>直达</small>
-          {[...r.dimensions.map(d=>d.name),'发现与关注','追问'].map((item,n)=>
-            <button key={item} onClick={()=>jump(n)} aria-label={'直达'+item}>{item}</button>)}
-        </nav>}
+      <div className="rd-title rd-heading">
+        <h3>智询洞察</h3>
         <button className="rd-topic" onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>{group?'查看各单位':dept?'查看相关人员':'查看专题'} <I k="right" s={13}/></button>
-        <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'只看综合评价'} <I k="arrow" s={13}/></button>
-        {!folded&&<div className="rd-depth"><div role="group" aria-label="分析深度">
+      </div>
+      <div className="rd-lead">
+        <div className="rd-title"><h3><I k="spark" s={17}/>综合评价</h3>
+          <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'只看综合评价'} <I k="arrow" s={13}/></button>
+        </div>
+        <ol>{r.lead.map((point,i)=><li key={i}><button onClick={()=>explain(point.index,i)}>
+          <em>{String(i+1).padStart(2,'0')}</em><b>{point.title}</b><span><Text value={point.text}/></span>
+          <Cue r={r} i={i} id={example}/>
+        </button></li>)}</ol>
+      </div>
+    {!folded&&<>
+      <div className="rd-title rd-depth">
+        <details className="rd-jump" onBlur={e=>{
+          if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
+        }} onKeyDown={e=>{
+          if(e.key!=='Escape'||!e.currentTarget.open)return
+          e.stopPropagation()
+          e.currentTarget.open=false
+          e.currentTarget.querySelector('summary')?.focus()
+        }}>
+          <summary title="页内直达">{person?'五维洞察':'四维洞察'}<I k="arrow" s={13}/></summary>
+          <nav aria-label="页内直达">
+            {[...r.dimensions.map(d=>d.name),'发现与关注','追问'].map((item,n)=>
+              <button key={item} onClick={e=>{
+                const menu=e.currentTarget.closest('details')
+                if(menu)menu.open=false
+                jump(n)
+              }} aria-label={'直达'+item}>{item}</button>)}
+          </nav>
+        </details>
+        <div role="group" aria-label="分析深度">
           {[false,true].map(v=><button key={String(v)} aria-pressed={full===v}
             onClick={()=>chooseDepth(v)}>{v?'完整版':'精简版'}</button>)}
-        </div></div>}
+        </div>
       </div>
-      <ol>{r.lead.map((point,i)=><li key={i}><button onClick={()=>explain(point.index,i)}>
-        <em>{String(i+1).padStart(2,'0')}</em><b>{point.title}</b><span><Text value={point.text}/></span>
-        <Cue r={r} i={i} id={example}/>
-      </button></li>)}</ol>
-    </div>
-    {!folded&&<>
       <div className="rd-board" data-person={person} role="group" aria-label={person?'五维洞察':'四维洞察'}>
       {r.dimensions.map((d,i)=>{
         const open=changed.includes(i)?!full:full
@@ -219,10 +237,10 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         return <section tabIndex={-1} className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
           <header>
             <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
-            <Tags tags={d.tags.slice(0,wide?6:4)} r={r} open={()=>explain(i)}/>
             <button className="rd-see" onClick={()=>explain(i)}>查看依据 <I k="right" s={12}/></button>
             <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
           </header>
+          <Tags tags={d.tags.slice(0,wide?6:4)} r={r} open={()=>explain(i)}/>
           <p className="rd-summary"><Text value={d.summary}/></p>
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">

@@ -175,10 +175,6 @@
  .zx-hr .hr-container[data-wk] .ix:not([data-presenting=true]){
   padding-top:0;
   & .ix-head{margin-bottom:8px;min-height:30px}
-  & .rd-top {padding-block:14px 12px}
-  & .rd-lead {padding-block:12px 9px}
-  & .rd-lead li button {padding-block:5px}
-  & .rd-dim {padding-block:12px}
  }
 }
 .zx-hr .hr-container[data-wk] .hw-body .ly {
