@@ -21,7 +21,13 @@ export async function checkExecutive({page,desk,capture,app}) {
         order:heading&&lead&&depth&&heading.bottom<lead.top&&lead.bottom<depth.top&&depth.bottom<rect('.rd-dim header').top,
         tags:dims.every(d=>rect('.rd-tags',d).top>=rect('header',d).bottom+5&&rect('.rd-summary',d).top>=rect('.rd-tags',d).bottom+5),
         flow:dims.every(d=>rect('.rd-analysis',d).top>=rect('.rd-graphic',d).bottom&&rect('.rd-analysis .rd-links',d).top>=rect('.rd-next',d).bottom),
-        row:rect('.rd-lead li button').height,
+        rows:[...el.querySelectorAll('.rd-lead li button')].every(row=>{
+          const style=getComputedStyle(row)
+          const size=parseFloat(style.fontSize)
+          // The open chat can reduce the reading area below the 1080 px breakpoint.
+          return size>=13&&parseFloat(style.lineHeight)>=size*1.54&&
+            parseFloat(style.paddingTop)>=5&&parseFloat(style.paddingBottom)>=5&&row.getBoundingClientRect().height>=size*1.54+9.9
+        }),
         paired:rect('.rd-dim',el).top===dims[1].getBoundingClientRect().top,
         wideLeft:left.width>events.width&&events.left>=left.right
       }
@@ -29,7 +35,7 @@ export async function checkExecutive({page,desk,capture,app}) {
     assert.equal(sheet.title,'智询洞察')
     assert.equal(sheet.label,person?'五维洞察':'四维洞察')
     assert.ok(sheet.order&&sheet.tags&&sheet.flow,'标题、评价、深度、维度、标签和图文分行 '+JSON.stringify(sheet))
-    assert.ok(sheet.row>=31,'综合评价行高')
+    assert.ok(sheet.rows,'综合评价行距和行内留白 '+JSON.stringify(sheet))
     if(paired)assert.ok(sheet.paired&&sheet.wideLeft,'宽窗维度双列、发现宽于动态')
   }
   async function measure(id){
