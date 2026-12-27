@@ -79,7 +79,7 @@ export async function checkInsights({ page, desk, capture, app }) {
   assert.deepEqual((await desk.locator('.hw-tabs button').allTextContents()).slice(0, 2), ['智询洞察', '概览'])
   assert.match(await canvas.innerText(), /商务运营公司有 10 人/)
   assert.match(await canvas.innerText(), /年内净增|本月净增 2 人/)
-  assert.match(await canvas.innerText(), /40 岁以下/)
+  assert.match(await canvas.innerText(), /现岗不足三年的 66 人中，35 人已在集团工作满三年/)
   assert.match(await canvas.innerText(), /出差 287 人次/)
   assert.match(await canvas.innerText(), /技术 596 人/)
   await click('收起工时投入')
