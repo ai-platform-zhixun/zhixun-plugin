@@ -21,7 +21,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
     assert.equal(await button.isEnabled(), true)
   }
   const checkGroups = async layer => {
-    const notes = layer.locator('.ly-section .ly-group-insight')
+    const notes = layer.locator('.ly-group-insight')
     const curated = await layer.locator('.tp-section').count()
     const expected = curated || await layer.locator('.ly-section .wk-region').count()
     assert.ok(expected > 0)
@@ -33,7 +33,7 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
       if(await item.locator('.tp-result').count()){
         const methods=await item.locator('.tp-methods dt').allTextContents()
         assert.ok(methods.length>0&&methods.length===new Set(methods).size&&methods.every(m=>['比较','拆分','关联','缺口'].includes(m)))
-        assert.ok(await item.locator('.tp-methods dd').evaluateAll(rows=>rows.every(row=>row.innerText.trim().length>3)))
+        assert.ok(await item.locator('.tp-methods dd').evaluateAll(rows=>rows.every(row=>row.textContent.trim().length>3)))
       }else assert.equal(await item.locator('p.hr-insight-attention > b').innerText(), '关注')
     }
     groupCount += expected

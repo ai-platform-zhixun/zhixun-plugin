@@ -1,5 +1,5 @@
 import { analysisGroups } from './analysis-groups'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { useDimensionGeneration } from './DimensionInsight'
 import { InsightNumbers } from './InsightText'
@@ -89,18 +89,28 @@ function PlotBody({plot:p}:{plot:Plot}){
   </span>)}</span>
 }
 
-function TopicRow({topic,source,full,position}:{topic:Topic;source:string;full:boolean;position:number}){
+function TopicRow({topic,source,full}:{topic:Topic;source:string;full:boolean}){
   const [table,show]=useState(false)
   const gen=useDimensionGeneration()
   const evidence=topic.evidence.length?topic.evidence:topic.plots.flatMap(values)
-  return <div className="ly-section tp-section" data-section={topic.name} data-topic="">
-    <section className="wk-region tp-region" data-area={topic.name}>
-      <div className="wk-region-head tp-head">
-        <h3><span>{String(position+1).padStart(2,'0')}</span>{topic.name}</h3>
-        <button type="button" aria-pressed={table} onClick={()=>show(!table)}>
-          <I k="table" s={14}/>{table?'返回图表':'明细'}</button>
-      </div>
-      <div className="tp-body">
+  return <section className="tp-section ly-group-insight tp-insight" data-section={topic.name} aria-label={topic.name+' 智询洞察'}>
+    <h4 className="ly-insight-label" aria-label="智询洞察" title="智询洞察"><I k="spark" s={14}/>{topic.name}</h4>
+    <div className="ly-group-copy">
+      {gen.pending?<Loading inline/>:<p className="tp-result"><InsightNumbers text={topic.insight}/></p>}
+      {full&&<p className="tp-context">{topic.checks[0][1]}</p>}
+      {gen.refreshed&&<small role="status">洞察已更新</small>}
+    </div>
+    <button type="button" disabled={gen.pending} className="tp-refresh" title="重新生成" aria-label={topic.name+' 重新生成智询洞察'} onClick={gen.regenerate}>
+      <I k="restore" s={13}/>
+    </button>
+    <details>
+      <summary>查看依据</summary>
+      <div className="tp-evidence">
+        <div className="tp-tools">
+          <span>{source}</span>
+          <button type="button" aria-pressed={table} onClick={()=>show(!table)}>
+            <I k="table" s={14}/>{table?'返回图表':'明细'}</button>
+        </div>
         {table?<div className="tp-table">
           {topic.plots.map(p=><table key={p.title}><caption>{p.title}</caption><tbody>
             {values(p).map((row,i)=>
@@ -111,69 +121,23 @@ function TopicRow({topic,source,full,position}:{topic:Topic;source:string;full:b
             <span className="tp-plot-title">{p.title}</span>
             <PlotBody plot={p}/>
           </button>)}</div>}
-        <section className="ly-group-insight tp-insight" aria-label={topic.name+' 智询洞察'}>
-          <div className="ly-group-header"><h4 className="ly-insight-label"><I k="spark" s={14}/>智询洞察</h4>
-            <button type="button" disabled={gen.pending} aria-label={topic.name+' 重新生成智询洞察'} onClick={gen.regenerate}>重新生成</button>
-          </div>
-          {gen.pending?<Loading inline/>:<div className="ly-group-copy">
-            <p className="tp-result"><InsightNumbers text={topic.insight}/></p>
-            <dl className="tp-methods">{topic.checks.map(([k,v])=><div key={k} data-method={k}><dt>{methods[k]}</dt><dd>{v}</dd></div>)}</dl>
-            <details open={full||undefined}>
-              <summary>查看依据</summary>
-              <ul><li>{source}</li>{evidence.map((row,i)=><li key={i}>{row.filter(Boolean).join(' · ')}</li>)}</ul>
-            </details>
-            {gen.refreshed&&<small role="status">洞察已更新</small>}
-          </div>}
-        </section>
+        <dl className="tp-methods">{topic.checks.map(([k,v])=><div key={k} data-method={k}><dt>{methods[k]}</dt><dd>{v}</dd></div>)}</dl>
+        <ul>{evidence.map((row,i)=><li key={i}>{row.filter(Boolean).join(' · ')}</li>)}</ul>
       </div>
-    </section>
-  </div>
+    </details>
+  </section>
 }
 
 export type LinkedSection={name:string;body:ReactNode;count:number}
 
-function jump(node:HTMLElement|null|undefined) {
-  node?.focus({preventScroll:true})
-  node?.scrollIntoView({block:'start',behavior:'instant'})
-}
-
 export function TopicBoard({page,native,full}:{page?:TopicPage;native:LinkedSection[];full:boolean}){
-  const root=useRef<HTMLDivElement>(null)
-  const directory=useRef<HTMLDetailsElement>(null)
-  const groups=analysisGroups(page?.topics??[],native)
-  const total=groups.reduce((sum,g)=>sum+g.count,0)
-  const locate=(target:string)=>{
-    if(directory.current)directory.current.open=false
-    jump(root.current?.querySelector<HTMLElement>('[data-anchor="'+target+'"]'))
-  }
-  let position=0
-  return <div className="tp-board" ref={root}>
-    <nav className="tp-nav" aria-label="按分析方法定位" tabIndex={-1} data-panels={total} data-anchor="top">
-      <details ref={directory} onKeyDown={e=>{
-        if(e.key==='Escape'&&directory.current){
-          directory.current.open=false
-          directory.current.querySelector('summary')?.focus()
-        }
-      }} onBlur={e=>{
-        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
-      }}>
-        <summary>图表目录 <b>{total}</b><I k="arrow" s={13}/></summary>
-        <div className="tp-contents">
-          {groups.map(g=>g.panels.map((p,i)=><button type="button" key={g.key+i} onClick={()=>locate(g.key+i)}>
-            <span>{g.label}</span>{p.name}<small>{p.count} 项</small></button>))}
-        </div>
-      </details>
-      {groups.map(g=><button type="button" data-target={g.key} key={g.key} onClick={()=>locate(g.key)}>
-        {g.label}{g.count>0&&<small>{g.count}</small>}</button>)}
-    </nav>
-    {groups.map(g=><section className="tp-band" data-anchor={g.key} key={g.key} tabIndex={-1}>
-      <header className="tp-band-title">
-        <h3>{g.label}</h3><span>{g.description}</span>
-        <button type="button" className="tp-back" onClick={()=>locate('top')}>回到目录 ↑</button>
-      </header>
-      {g.findings.map(t=><TopicRow key={t.name} topic={t} position={position++} source={page!.source} full={full}/>)}
-      {g.panels.map((entry,i)=><div className="tp-original" key={entry.name} data-anchor={g.key+i}
-        data-panel-count={entry.count} tabIndex={-1}>{entry.body}</div>)}
-    </section>)}
+  const {groups,remaining}=analysisGroups(page?.topics??[],native)
+  const reading=(topic:Topic)=><TopicRow key={topic.name} topic={topic} source={page?.source??''} full={full}/>
+  return <div className="tp-board">
+    {groups.map(({panel,findings})=><div className="tp-original" key={panel.name} data-panel-count={panel.count}>
+      {panel.body}
+      {findings.map(reading)}
+    </div>)}
+    {remaining.map(reading)}
   </div>
 }

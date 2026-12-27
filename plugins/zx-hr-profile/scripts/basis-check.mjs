@@ -85,26 +85,33 @@ export async function checkBasis({desk,page,capture,app}){
       if(id==='staff-gao'&&i===0){
         const education=topics.first()
         assert.match(await education.locator('.tp-result').innerText(),/网络工程.*工商管理硕士/)
-        assert.doesNotMatch(await education.locator('.tp-methods').innerText(),/替班|值守|冲突/)
+        assert.doesNotMatch(await education.locator('.tp-methods').textContent(),/替班|值守|冲突/)
       }
       if(id==='staff-zhang'&&i===4)assert.equal(await topics.first().locator('.tp-trend').count(),0)
       if((id==='group'||id==='dept')&&i===3){
-        assert.match(await topics.first().locator('.tp-compare').innerText(),/百分点/)
-        assert.match(await topics.locator('.tp-months').innerText(),id==='group'?/64 → 102 人次/:/6 → 12 人天/)
+        for(const [selector,expected] of [['.tp-compare',/百分点/],['.tp-months',id==='group'?/64 → 102 人次/:/6 → 12 人天/]]){
+          const target=topics.locator('details:has('+selector+')')
+          await target.locator('summary').click()
+          assert.match(await target.locator(selector).innerText(),expected)
+          await target.locator('summary').click()
+        }
       }
       assert.ok(await topics.evaluateAll(items=>items.every(t=>t.querySelectorAll('p.tp-result').length===1&&
         t.querySelector('.tp-plot')&&t.querySelector('.tp-methods dd')&&t.querySelector('details li')&&
         t.scrollWidth<=t.clientWidth+1)),'子维度图、判断和依据 '+id+' '+d.name)
       if(['group','dept','staff-gao'].includes(id)){
         const sub=topics.first()
+        await sub.locator('summary').click()
         await sub.locator('.tp-plot').first().click()
         await sub.locator('.tp-table table').first().waitFor()
         await sub.getByText('返回图表',{exact:true}).click()
+        await sub.locator('summary').click()
         const depth=screen.locator('.ly-switch').first()
         for(const label of ['精简','全面']){
           await depth.getByRole('button',{name:label,exact:true}).click()
           await screen.getByText('正在读取全面明细').waitFor({state:'hidden'})
-          assert.equal(await screen.locator('.tp-insight details[open]').count(),label==='全面'?await topics.count():0)
+          assert.equal(await screen.locator('.tp-insight details[open]').count(),0)
+          assert.equal(await screen.locator('.tp-context').count(),label==='全面'?await topics.count():0)
           const original=screen.locator('.tp-original')
           const charts=original.locator('.wk-grid > *')
           const totals={group:[20,31,20,28],dept:[20,31,20,28],'staff-gao':[15,17,21,19,19]}
@@ -112,12 +119,15 @@ export async function checkBasis({desk,page,capture,app}){
           assert.equal(await charts.count(),expected,id+d.name+label+' 原图表应和旧版全面一致')
           assert.ok(await charts.evaluateAll(items=>items.every(e=>e.getBoundingClientRect().height>0)))
           assert.equal(await screen.getByText('相关图表',{exact:true}).count(),0)
-          assert.equal(await screen.locator('.tp-nav').getAttribute('data-panels'),String(expected))
-          const jump=screen.locator('.tp-nav button[data-target]').last()
-          await jump.click()
-          assert.equal(await charts.count(),expected)
-          assert.ok(await screen.evaluate(e=>e.scrollWidth<=e.clientWidth+2),id+d.name+label)
-          await screen.locator('.tp-band').last().locator('.tp-back').click()
+          assert.equal(await screen.locator('.tp-nav,.tp-band,.tp-contents').count(),0)
+          assert.doesNotMatch(await screen.innerText(),/图表目录|回到目录/)
+          assert.ok(await screen.evaluate(e=>{
+            const first=e.querySelector('.tp-original .wk-grid > *')
+            return first && first.getBoundingClientRect().top < e.querySelector('.tp-section').getBoundingClientRect().top
+              && e.scrollWidth<=e.clientWidth+2
+          }),id+d.name+label+' 原图表优先')
+          if(i===3&&id==='group')assert.ok(await charts.evaluateAll(items=>
+            items[0].getBoundingClientRect().right<=items[1].getBoundingClientRect().left))
         }
         await depth.getByRole('button',{name:'精简',exact:true}).click()
       }
