@@ -130,7 +130,7 @@ test('WeKnora lookup precedes plan, calculated chart and genuine partial text be
     new AbortController().signal,
     async (s) => ({
       edition: 'simulation',
-      version: 'P1-20261219.1',
+      version: 'V1.3-20261219',
       date: '2026-12-19',
       ...s,
       count: 10,
@@ -177,7 +177,7 @@ test('time query rejects unrelated fields and replans a mean gap before renderin
   }
   const data = {
     edition: 'simulation',
-    version: 'P1-20261219.1',
+    version: 'V1.3-20261219',
     date: '2026-12-19',
     ...task.scope,
     count: 10,
@@ -202,7 +202,7 @@ test('management follow-up about a rotation plan reuses the focused source witho
   }
   const data = {
     edition: 'simulation',
-    version: 'P1-20261219.1',
+    version: 'V1.3-20261219',
     date: '2026-12-19',
     ...task.scope,
     count: 10,

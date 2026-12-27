@@ -199,7 +199,7 @@ export function areaFacts(x: Data, p: Plan, area: Area) {
       return '当日在岗 ' + (x.status.在岗 ?? '—') + ' 人，出差 ' + (x.status.出差 ?? '—') + ' 人'
     if (id === 'rotation') return '未来至明年底计划轮岗 ' + (x.org![1].快照次日至次年末计划轮岗人数 ?? '—') + ' 人'
     if (id === 'weekly') return '完整周人均 ' + (x.hours ?? '—') + ' 小时'
-    if (id === 'reviews' && !part) return '有 360 测评记录 ' + x.reviews + ' 人'
+    if (id === 'reviews' && !part) return x.reviews == null ? '未登记 360 测评' : '有 360 测评记录 ' + x.reviews + ' 人'
     if (id === 'coverage' && !part) return '有资格登记 ' + x.qualified + ' 人'
     if (id === 'history')
       return (

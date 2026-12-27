@@ -148,11 +148,11 @@ export function answerFor(x: Snapshot, id: Id, q: string): string[] {
     }
     case 'coverage':
       return [
-        /测评/.test(q) ? '历史 360 测评覆盖 ' + share(x.reviews) : '有资格登记 ' + share(x.qualified),
+        /测评/.test(q) ? x.reviews == null ? '未登记 360 测评' : '历史 360 测评覆盖 ' + share(x.reviews) : '有资格登记 ' + share(x.qualified),
         '资格共登记 ' + x.certificates + ' 条，登记条数与人数分开统计。',
       ]
     case 'outputs':
-      return ['任务登记 ' + x.tasks + ' 条，关联研究文稿 ' + x.reports + ' 份', '记录数量不代表绩效评价。']
+      return ['任务登记 ' + x.tasks + ' 条，关联研究文稿' + (x.reports == null ? '未登记' : ' ' + x.reports + ' 份'), '记录数量不代表绩效评价。']
     case 'compare':
       if (/周工时/.test(q) && !/对比|比较|同级|最高|最低|最多|最少/.test(q))
         return [

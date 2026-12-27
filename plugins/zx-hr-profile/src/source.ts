@@ -16,7 +16,14 @@ export type Point = {
   ins: number
   outs: number
 }
+export type Counts = { label: string; hits: number; known: number; unknown: number; uncovered: number; total: number }
 export type Snapshot = {
+  tagAnalysis?: (Counts & {
+    id: string; version: string; description: string; groups: Counts[]
+    people: { code: string; name: string; status: string }[]
+  })[]
+  model?: string
+  published?: { label: string; version: string; value: string | null; evidence?: string[] }[]
   date: string
   version: string
   path: number[]
@@ -35,8 +42,8 @@ export type Snapshot = {
   retire: number | null
   qualified: number
   certificates: number
-  reviews: number
-  reports: number
+  reviews: number | null
+  reports: number | null
   tasks: number
   hours: number | null
   weeks: number
@@ -66,7 +73,7 @@ export function useSnapshot(path: number[], enabled = true) {
         if (!res.ok) throw Error()
         const x: Snapshot = await res.json()
         if (
-          x.version !== 'P1-20261219.1' ||
+          x.version !== 'V1.3-20261219' ||
           x.date !== '2026-12-19' ||
           JSON.stringify(x.path) !== key ||
           !(x.count > 0) ||

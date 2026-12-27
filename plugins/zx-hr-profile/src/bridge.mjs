@@ -20,16 +20,17 @@ async function localSource(env) {
   const executable = (!fallback && env.ZHIXUN_HR_PYTHON) ||
     (bundled && join(packaged, 'python', 'python.exe')) || env.ZHIXUN_HR_PYTHON
   if (!isAbsolute(dir) || (executable && !isAbsolute(executable))) throw Error('local configuration')
-  return { file: join(dir, 'hr-profile.duckdb'), executable: executable || 'python.exe' }
+  return { bundled: dir === packaged, file: join(dir, 'engine', 'hr-data.duckdb'), executable: executable || 'python.exe' }
 }
 
 // Only the local host chooses the interpreter and data directory.
 export async function query(request, signal) {
   if (process.platform !== 'win32') throw Error('desktop')
   signal.throwIfAborted()
-  const { file, executable } = await localSource(process.env)
+  const { bundled, file, executable } = await localSource(process.env)
   const input = Buffer.from(JSON.stringify(request)).toString('base64')
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PYTHON/i.test(key)))
+  env.ZHIXUN_HR_BUNDLED = bundled ? "1" : "0"
   const output = await new Promise((resolve, reject) => {
     const child = execFile(
       executable,
@@ -43,7 +44,7 @@ export async function query(request, signal) {
   const value = JSON.parse(output)
   if (
     !['simulation', 'local'].includes(value.edition) ||
-    value.version !== 'P1-20261219.1' ||
+    value.version !== 'V1.3-20261219' || value.model !== '1.3' ||
     value.date !== '2026-12-19' ||
     !/^[0-9a-f]{32}$/.test(value.revision) ||
     JSON.stringify(value.path) !== JSON.stringify(request.path ?? []) ||

@@ -11,12 +11,14 @@ import { liveHost } from './live-model.mjs'
 
 const archive = resolve(process.argv[2])
 const useModel = process.argv.includes('--live')
+const readOnly = process.argv.includes('--read-only')
+assert.ok(!readOnly || !useModel, 'Use --read-only for the current preview without a model')
 const { HR_SAMPLE, HR_DEPT, HR_CHECKOUT, HR_LIVE } = process.env
-assert.ok(HR_SAMPLE && HR_DEPT && HR_LIVE === '1' && (!useModel || HR_CHECKOUT))
+assert.ok(HR_SAMPLE && HR_DEPT && (readOnly || HR_LIVE === '1') && (!useModel || HR_CHECKOUT))
 const cases = [
   ['person', 1, '基本信息', 'hr-position'],
   ['person', 2, '关键历练', 'hr-career'],
-  ['person', 3, '能力素质', 'hr-competency'],
+  ['person', 3, '360评价', 'hr-competency'],
   ['person', 4, '成就信息', 'hr-contribution'],
   ['person', 5, '工作投入', 'hr-effort'],
   ['org', 1, '组织结构', 'hr-structure'],
@@ -42,6 +44,17 @@ try {
   for (const id of docs.keys()) {
     const path = join(base, 'skills', id, 'references', 'examples.md')
     examples.set(id, (await readFile(path, 'utf8')).replaceAll('\r\n', '\n'))
+  }
+  if (readOnly) {
+    for (const [id, guide] of docs) {
+      const source = new URL('../skills/' + id + '/', import.meta.url)
+      for (const [path, content] of [['SKILL.md', guide], ['references/examples.md', examples.get(id)]]) {
+        const current = (await readFile(new URL(path, source), 'utf8')).replaceAll('\r\n', '\n')
+        assert.equal(content, current, id + '/' + path)
+      }
+    }
+    assert.match(docs.get('hr-competency'), /360评价/)
+    assert.match(examples.get('hr-competency'), /沟通协作/)
   }
   if (useModel) live = await liveHost(HR_CHECKOUT)
   const model = live?.get('llm')
@@ -127,6 +140,10 @@ try {
         body: JSON.stringify(body),
       }),
     )
+    if (readOnly && gen) {
+      assert.equal(response.status, 403)
+      return response.json()
+    }
     assert.equal(response.status, 200)
     return gen ? readAnswer(response, () => {}) : response.json()
   }
@@ -136,7 +153,8 @@ try {
   assert.equal(matches.length, 1)
   const employee = { employee: matches[0].code },
     org = { path: [], tags: [] }
-  const requested = process.argv.slice(3).filter((a) => a !== '--live')
+  if (readOnly) assert.deepEqual(await request({ op: 'models', scope: 'portrait' }), [])
+  const requested = process.argv.slice(3).filter((a) => a !== '--live' && a !== '--read-only')
   assert.ok(!requested.length || (useModel && requested.every((id) => docs.has(id))))
   for (const [kind, tab, name, id] of cases) {
     if (requested.length && !requested.includes(id)) continue
@@ -152,6 +170,11 @@ try {
       focus,
       question: '生成' + name + '画像',
     })
+    if (readOnly) {
+      assert.deepEqual(result, { error: 'model' }, name)
+      assert.equal(calls, 0)
+      continue
+    }
     if (useModel && result.error) {
       console.error('FAIL', name, id, result.error, 'calls', calls - before)
       process.exitCode = 1
@@ -173,7 +196,9 @@ try {
       result.sources.join(','),
     )
   }
-  if (!useModel) {
+  if (readOnly) {
+    console.log('PASS 9 packaged guides and examples, 360评价, no models, 9 generation requests denied before inference')
+  } else if (!useModel) {
     const snapshots = { person: await request(employee), org: await request(org) }
     for (const [kind, tab, name, id] of [
       ...cases,
@@ -212,7 +237,7 @@ try {
       scope: employee,
       tab: 3,
       focus: ['cert'],
-      question: '生成能力素质画像',
+      question: '生成360评价画像',
     }
     const path = file('hr-competency')
     expected = ['hr-competency']

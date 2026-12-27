@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
 // Inspect the same local build as the avatar regression without adding photos to ordinary packages.
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
-  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','dimension-insights'].includes(process.env.HR_LAYOUT))
+  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','rotation','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT))
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
@@ -18,6 +18,7 @@ const out = process.env.HR_EVIDENCE
 const interactive=process.env.HR_LAYOUT==='inspect'
 const smoke=interactive && process.argv.includes('--smoke')
 let app, release, page, api, live
+if (process.env.HR_LAYOUT === 'engine' || process.env.HR_LAYOUT === 'tag-demo' || process.argv.includes('--demo') || (interactive && smoke)) process.env.ZHIXUN_HR_TAG_HOME = folder
 try {
   if (out) await mkdir(out, { recursive: true })
   const env = Object.fromEntries(
@@ -34,7 +35,7 @@ try {
  app.setPath('userData',__dirname)
  let win
  app.whenReady().then(async()=>{
- win=new BrowserWindow({show:false,title:'智询 · 人力画像开发预览',width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
+ win=new BrowserWindow({show:false,icon:${JSON.stringify(resolve('src/brand.png'))},title:${JSON.stringify(process.argv.includes('--demo')||process.env.HR_LAYOUT==='tag-demo'?'智询 · AI 分析引擎':'智询 · 人力画像开发预览')},width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
  win.setMenu(null)
  await win.loadFile(__dirname+'/surface.html')
  })
@@ -264,12 +265,34 @@ try {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (conversation) {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
+  } else if(process.env.HR_LAYOUT === 'rotation'){
+    await (await import('./rotation-check.mjs')).checkRotation({page,desk,app,capture})
+  } else if(process.env.HR_LAYOUT === 'scope-coverage'){
+    await (await import('./scope-links-check.mjs')).checkScopeLinks({page,desk,app,capture,click,out})
+  } else if(process.env.HR_LAYOUT === 'basis'){
+    await (await import('./basis-check.mjs')).checkBasis({page,desk,capture,app})
+  } else if(process.env.HR_LAYOUT === 'profile-height'){
+    await (await import('./profile-height-check.mjs')).checkProfileHeight({page,desk,capture,app})
+  } else if(process.env.HR_LAYOUT === 'executive'){
+    await (await import('./executive-check.mjs')).checkExecutive({page,desk,capture,app})
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
+  } else if (interactive && process.argv.includes('--engine')) {
+    await page.getByRole('button', { name: 'AI 分析引擎' }).click()
+    if(process.argv.includes('--demo')){
+      await page.getByRole('button',{name:'标签设计空间'}).click()
+      await page.locator('.dm-library').waitFor()
+    } else await page.getByRole('table',{name:'字段与语义'}).waitFor({ timeout: 40000 })
+    if (!smoke) {
+      await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
+      await page.waitForEvent('close', { timeout: 0 })
+    }
+    console.log('PASS interactive analysis preview')
   } else if(interactive){
     await page.getByRole('button',{name:'组织画像',exact:true}).click()
     await desk.locator('.ix').waitFor({timeout:45000})
     if(process.argv.includes('--check-utilization-label')){
+      await desk.locator('.rd-details').click()
       const item=desk.locator('.ix-summary li').filter({hasText:'集团折算工时饱和度为'})
       await item.waitFor()
       assert.match(await item.innerText(), /集团折算工时饱和度为 118\.5%/)
@@ -295,8 +318,12 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['insight','conversation','layer-person','layer-org','reading-roles','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
+  } else if (process.env.HR_LAYOUT === 'tag-demo') {
+    await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})
+  } else if (process.env.HR_LAYOUT === 'engine') {
+    await (await import('./engine-check.mjs')).checkEngine({ page, app, desk, out })
   } else if (process.env.HR_LAYOUT === 'ribbon') {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })
   } else if (entryMode) {
@@ -361,7 +388,7 @@ try {
     if (!(await desk.locator('.hr-rail').isVisible())) await desk.locator('.ai-entry').click()
     await desk.getByRole('combobox',{name:'选择画像模型'}).selectOption({label:'MiMo-V2.6-Flash'})
     if (process.env.HR_LAYOUT === 'methods') {
-      for(const [dimension,method] of [['能力素质','学习与实际判断'],['成就信息','个人分工与成果采用']]){
+      for(const [dimension,method] of [['360评价','学习与实际判断'],['成就信息','个人分工与成果采用']]){
         await click(dimension)
         await click('AI 生成画像')
         const detail=desk.locator('.px-source details').filter({hasText:method})
@@ -406,10 +433,12 @@ try {
     console.log('Name size, visible rows', ...size)
     assert.equal(size[0], '12px')
     assert.ok(size[1] >= 12)
-    await desk.locator('.rg-metrics button').nth(3).click()
-    await rows.first().waitFor()
-    assert.match(await desk.locator('thead').innerText(),/计划轮岗日/)
-    await shots('近期轮岗')
+    for (const index of [3,4]) {
+      const item = desk.locator('.rg-metrics button').nth(index)
+      assert.equal(await item.isDisabled(), true)
+      assert.match(await item.innerText(), /未登记/)
+    }
+    await shots('计划缺失')
     await desk.locator('.rg-metrics button').first().click()
     await rows.first().waitFor()
     await desk.locator('aside button').filter({hasText:'集团本部'}).click()
@@ -429,6 +458,8 @@ try {
     const code=await rows.first().locator('small').innerText()
     const loaded=await count()
     await rows.first().click()
+    await desk.locator('.rd-lead').waitFor()
+    await desk.locator('.hw-tabs').getByRole('button',{name:'概览',exact:true}).click()
     await desk.locator('.px-id').waitFor()
     assert.ok((await desk.locator('.px-id').innerText()).includes(code))
     await click('返回花名册')
@@ -846,7 +877,7 @@ try {
       ? [
           ['基本信息', '比较司龄和现岗的整月数，用条形图', 'service'],
           ['关键历练', '按任职类型统计任职段数量，用条形图', 'history'],
-          ['能力素质', '按资格等级统计记录数，用表格', 'cert'],
+          ['360评价', '按资格等级统计记录数，用表格', 'cert'],
           ['成就信息', '对比本年关联签报和研究文稿份数，用条形图', 'results'],
           ['工作投入', '按日比较工时与均值之差，用条形图', 'duty'],
         ]
@@ -1238,7 +1269,7 @@ try {
   }
   }
 } catch (e) {
-  if (out && page) await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
+  if (out && page && process.env.HR_LAYOUT !== 'engine') await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
   throw e
 } finally {
   try {

@@ -332,6 +332,7 @@ export function Register({ back, pool, detail }: Props) {
               <button
                 key={title}
                 aria-pressed={segment === i}
+                disabled={!!meta && meta.counts[i] == null}
                 title={i === 3 ? '统计日之后至下一年末的轮岗计划' : title}
                 onClick={() => pick(i)}
               >
@@ -339,7 +340,7 @@ export function Register({ back, pool, detail }: Props) {
                   <I k={symbols[i]} s={17} />
                 </i>
                 <span>{title}</span>
-                <b>{meta?.counts[i]?.toLocaleString() ?? '—'}</b>
+                <b>{meta?.counts[i]?.toLocaleString() ?? (meta ? '未登记' : '—')}</b>
               </button>
             ))}
           </div>
@@ -503,6 +504,7 @@ export function Register({ back, pool, detail }: Props) {
                         <label key={i}>
                           <input
                             type="checkbox"
+                            disabled={[5,6,7,9,10,11].includes(i)}
                             checked={plan.tags.includes(i)}
                             onChange={() =>
                               apply({
@@ -511,7 +513,7 @@ export function Register({ back, pool, detail }: Props) {
                               })
                             }
                           />
-                          {t}
+                          {t}{[5,6,7,9,10,11].includes(i) ? '（未登记）' : ''}
                         </label>
                       ))}
                 </div>

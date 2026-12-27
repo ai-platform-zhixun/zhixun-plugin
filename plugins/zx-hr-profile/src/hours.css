@@ -763,7 +763,7 @@
     border-top: 1px solid var(--grid);
   }
   & .hw-trips p:last-child i {
-    background: #9770f1;
+    background: var(--hr-series-coral);
   }
   & .hw-heat {
     padding: 0 24px 12px 12px;

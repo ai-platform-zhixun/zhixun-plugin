@@ -1,3 +1,4 @@
+import { review360, axes } from './review360.ts'
 import type { Data } from './analysis'
 import { employeeWorkPosition, organizationPosition, scriptedFeedback } from './insight-profile.ts'
 import { readPeerWorkload, utilization } from './insight-workload.ts'
@@ -42,7 +43,7 @@ const unitLabels: Record<string, string> = {
   北京大商所期货与期权研究中心有限公司: '研究中心',
 }
 
-const shortUnit = (label: string) => unitLabels[label] ?? label
+export const shortUnit = (label: string) => unitLabels[label] ?? label
 
 function completeMonths(x: Data) {
   return (x.facts?.months ?? [])
@@ -144,7 +145,7 @@ function organizationWorkPlot(
     const first = rows[0]
     if (first)
       return {
-        title: '本部三个演示部门的工时饱和度',
+        title: '本部三个部门的工时饱和度',
         period: period(latest) + ' · 单位加权值 ' + p(current),
         unit: '%',
         rows,
@@ -250,12 +251,12 @@ function employeeWorkPlot(x: Data): InsightPlot | undefined {
   const { latest } = work
   const note =
     period(latest.month) +
-    '本人为 ' +
+    '个人饱和度为 ' +
     p(latest.work) +
     (latest.ref ? '，同部门其他员工中位数为 ' + p(latest.ref.median) + '。' : '，同部门参照暂不可用。') +
     (work.above >= 2 ? '已连续 ' + work.above + ' 个月高于同部门中位数。' : '')
   return {
-    title: '本人投入与同部门中位数',
+    title: '个人投入与同部门中位数',
     period: '最近完整月 · 按有效工作日折算',
     rows,
     unit: '%',
@@ -331,11 +332,14 @@ function rotationPlot(x: Data): InsightPlot | undefined {
 }
 
 function reviewPlot(x: Data, complete: boolean): InsightPlot | undefined {
+  const review=complete?review360(x):undefined
+  if(review)return {title:'360评价 · 六项表现',period:review.source,unit:'分',
+    rows:axes.map((label,i)=>({label,value:review.scores[i],detail:review.records[i][2]})),note:review.strength+review.detail}
   const feedback = complete ? scriptedFeedback(x) : []
   if (feedback.length)
     return {
       title: '本轮分角色反馈覆盖',
-      period: '固定演示反馈 · 按角色汇总',
+      period: '预设反馈 · 按角色汇总',
       unit: '人',
       rows: feedback.map((row) => ({ label: row.role, value: row.count, detail: row.strength })),
       note:

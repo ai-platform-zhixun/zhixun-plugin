@@ -1,9 +1,13 @@
 # 人力画像本地数据
 
-工作台从此目录只读打开 `hr-profile.duckdb`。安装到只读目录时，可通过宿主环境变量 `ZHIXUN_HR_DATA_DIR` 指向独立的本机 `data` 目录。
+花名册、组织和员工画像、洞察、问答与分析引擎共用以下文件。
 
-`main` 提供经过本机验收的 1,532 人拟真快照。克隆仓库后文件已在本目录，也可以从 GitHub 下载原始文件。文件大小为 22,294,528 字节，SHA256 为 `636622337810577c041207d6dcc26ec4571067b679911ec07310c3b915598485`。[下载 hr-profile.duckdb](https://raw.githubusercontent.com/ai-platform-zhixun/zhixun-plugin/main/plugins/zx-hr-profile/data/hr-profile.duckdb)
+- `engine/hr-data.duckdb` 为 V1.3 只读业务库。
+- `engine/hr-profile.duckdb` 是标签库空模板。首次使用复制到当前用户数据目录，后续只读写用户副本。
+- `python/` 存放 Windows 离线运行环境。
 
-同一份快照已按表导出 CSV，可按来源表查找并用 Excel 导入。每日工时表分成两份，适配 Excel 单工作表行数上限。[CSV 表索引和导入说明](csv/README.md)
+禁止从外层单库、CSV 或网络回退。数据库、用户副本和 Python 运行环境不随源码提交。见[部署和复验](../docs/local-data.md)。
 
-安装、替换与复验见[安装使用说明](../docs/install.md)和[本地文件模式](../docs/local-data.md)。
+## 历史资料
+
+主分支保留 [1,532 人单库快照](hr-profile.duckdb) 和 [CSV 索引](csv/README.md) 供复核。1.0.27 运行时使用上面的双库。历史快照不参与预览启动和缺失数据回退。标准业务库构建见 [V1.3 模型](../docs/standard-hr-model/README.md)。

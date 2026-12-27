@@ -10,7 +10,7 @@ import { media, readAnswer, type Copy, type Progress } from './stream'
 import { prompts, fields } from './dimensions'
 import { QueryView } from './QueryView'
 import { charts, validSpec, compute, specTitle, type Spec } from './explore'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
 import { ProfileRibbon } from './ProfileRibbon'
@@ -62,6 +62,10 @@ import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
 import { InsightPage, type InsightState } from './InsightPage'
+import { hasCoverage, scopeAnswer, scopeRelease } from './scope-insights'
+import { selectedExample, liveReading, exampleReading, recommendedQuestions } from './executive-reading'
+import { PeopleLinks } from './LeaderBrief'
+import { answerFor, assessment, monthlyProfile, period } from './reading-basis'
 
 type Props = {
   insight: InsightState
@@ -81,7 +85,7 @@ type Props = {
 }
 export function Studio({
   insight: insightState,
-  x,
+  x: snapshot,
   board,
   plain,
   scope,
@@ -95,6 +99,8 @@ export function Studio({
   openEmployee,
   origin,
 }: Props) {
+  const readingId=board?undefined:selectedExample(snapshot)
+  const x=useMemo(()=>monthlyProfile(snapshot,readingId),[snapshot,readingId])
   const kind = kindOf(x),
     emp = kind === 'person',
     name = who(x),
@@ -103,7 +109,7 @@ export function Studio({
   const storage =
     'zx-hr-profile:plans:simulation:' + x.version + ':' + (x.scope ?? scope.path.join('.') + '-' + scope.tags.join('.'))
   const [boardPage, setBoardPage] = useState(0),
-    [rail, show] = useState(true)
+    [rail, show] = useState(false)
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
   const [history, remember] = useState<Plan[]>([])
   const methodStorage = 'zx-hr-profile:methods:simulation:v1:' + kind
@@ -130,13 +136,39 @@ export function Studio({
     setInfo(current => current && { ...current, ended, interrupted })
   }
   const [busy, waiting] = useState(false)
-  const [subject, mention] = useState('')
+  const [mentionedSubject, mention] = useState('')
   const [reportType, write] = useState('')
   const cancel = useRef<AbortController>()
   const main = useRef<HTMLElement>(null),
+    navigation = useRef<HTMLDivElement>(null),
     chat = useRef<HTMLDivElement>(null)
+  // The host ribbon is outside the scrollport. The tabs inside it can wrap as chat opens.
+  useLayoutEffect(() => {
+    const view = main.current
+    const tabs = navigation.current
+    if (!emp || insightState.active || !view || !tabs) return
+    const fitProfile = () => {
+      const gap = Math.max(6, parseFloat(getComputedStyle(tabs).marginBottom))
+      const top = tabs.offsetHeight + gap
+      const room = view.clientHeight - top - parseFloat(getComputedStyle(view).paddingBottom)
+      view.style.setProperty('--profile-top', top + 'px')
+      view.style.setProperty('--profile-height', Math.max(0, room) + 'px')
+    }
+    const observer = new ResizeObserver(fitProfile)
+    observer.observe(view)
+    observer.observe(tabs, { box: 'border-box' })
+    fitProfile()
+    return () => {
+      observer.disconnect()
+      view.style.removeProperty('--profile-top')
+      view.style.removeProperty('--profile-height')
+    }
+  }, [emp, insightState.active, board])
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
-  const dimensionDemo = !board && !p.topic && hasDimensionDemo(x,insightState.available,tab)
+  const subject=p.topic?undefined:readingId
+  const profile=useMemo(()=>board||p.topic?undefined:subject?exampleReading(subject,false,x):hasCoverage(x)||(x.person&&!x.tags?.length&&(x as Data&{release?:string}).release===scopeRelease)?liveReading(x,name):undefined,[board,p.topic,subject,x,name])
+  const dimensionDemo = !!profile || (!board && !p.topic && hasDimensionDemo(x,insightState.available,tab))
+  const dataDate=subject?period:x.date
   const tools = actions(kind, tab)
   const showAreas = !board && (tab !== 0 || p.topic)
   const [links, link] = useState<Key[]>([])
@@ -213,6 +245,15 @@ export function Studio({
           : inHours && department && roster.list
             ? [medianText + '，' + load.high.length + ' 人高于中位数，' + load.low.length + ' 人低于中位数', loadNote]
             : summary(x, p)
+  function selectOrganization(path: number[]) {
+    if (insightState.active) insightState.setTopic('全景')
+    select({ ...scope, path })
+  }
+  function enterProfile(path: number[]) {
+    insightState.setTopic('全景')
+    insightState.setInsights(true)
+    enter(path)
+  }
   function enter(path: number[]) {
     if (path.join() === x.path.join()) return goto(0)
     nav(0)
@@ -631,14 +672,19 @@ export function Studio({
     setLocalTurn(true)
     say(question)
     answer(undefined)
-    playLocal(dimensionAnswer(x, tab, question))
+    const reply=scopeAnswer(profile,question)
+    if(reply)return playLocal([reply])
+    if(subject){
+      const reading=exampleReading(subject,false,x)
+      playLocal(answerFor(reading,overview?0:tab-1,question))
+    }else playLocal(dimensionAnswer(x, tab, question))
   }
   function playLocal(lines: string[]) {
     const task = new AbortController()
     cancel.current = task
     setLocalTurn(true)
     setInfo(turn => turn && { ...turn, modelTurn: true,
-      reasoning: '依据当前画像的统计快照与预设规则，数据日期为 ' + x.date + '。' })
+      reasoning: '本期依据 · ' + dataDate + '。' })
     waiting(true)
     const cancelPlayback = playDemo(lines.join('\n\n'), generationDelay.question,
       title => streamCopy({ title, analysis: '', advice: '' }), () => {
@@ -804,9 +850,9 @@ export function Studio({
     const context =
       active === id &&
       keep &&
-      subject &&
+      mentionedSubject &&
       (/^(换成|再换|切回|把这张|这张|按人数|占比呢)/.test(question) || (op && question.startsWith(d.title + ' ·')))
-        ? subject
+        ? mentionedSubject
         : question
     mention(context)
     const info = insight(x, id, next, context)
@@ -925,6 +971,21 @@ export function Studio({
     const text = value.trim().replace(/\s+/g, '')
     if (!text || busy) return
     if (value === draft) edit('')
+    if(subject||profile?.rotation&&/轮岗|轮入|轮出|交流到岗|原岗接手/.test(text)||profile?.review&&/360|分角色反馈/.test(text))return askDimension(value.trim())
+    if (x.model === '1.3') {
+      const unavailable = [
+        [/360|分角色反馈/, '360评价'],
+        [/计划轮岗|轮岗计划|待轮岗/, '轮岗计划'],
+        [/预计退休|退休日期|退休人数/, '预计退休日期'],
+        [/编制|空编|缺编/, '核定编制'],
+        [/签报|研究文稿/, '签报和研究文稿分类'],
+      ] as const
+      const missing = unavailable.find(([pattern]) => pattern.test(text))
+      if (missing) {
+        clear()
+        return feedback(value.trim(), [missing[1] + '未登记，无法按当前数据回答。'])
+      }
+    }
     if (dimensionDemo) return askDimension(value.trim())
     const localReply = chatReply(text, selected, !!directory)
     if (localReply) {
@@ -1116,7 +1177,14 @@ export function Studio({
       ask(text)
     },
   ) => chips.push([text, fn])
-  if (dimensionDemo) {
+  if(profile?.rotation&&tab===2)chip(profile.rotation.question)
+  if(profile?.coverage&&!emp&&tab===1)chip('党员和男女构成如何？')
+  if(subject){
+    const reading=exampleReading(subject,false,x)
+    if(subject==='dept'&&tab===4)chip('哪些员工投入较高？')
+    if(!overview)chip(assessment(subject,tab-1,reading).question)
+    for(const q of recommendedQuestions(subject,reading,overview?undefined:tab-1).slice(0,5))if(!chips.some(([label])=>q===label))chip(q)
+  } else if (dimensionDemo) {
     for (const text of dimensionQuestions(emp, tab)) chip(text)
   } else if (area) {
     chip('查看本区统计依据', () => analyseArea(area, '依据'))
@@ -1358,16 +1426,16 @@ export function Studio({
   const dateButton = (
     <button
       className="qx-date"
-      aria-label={'本地数据 ' + x.date + ' 刷新'}
-      title={'本地文件 · ' + x.date + ' · 点击重新读取当前范围'}
+      aria-label={'本地数据 ' + dataDate + ' 刷新'}
+      title={'本地文件 · ' + dataDate + ' · 点击重新读取当前范围'}
       onClick={refresh}
     >
       <I k="restore" s={16} />
-      <span>{insightState.active ? '数据截至　' : '本地数据　'}{x.date}</span>
+      <span>{insightState.active ? '数据截至　' : '本地数据　'}{dataDate}</span>
     </button>
   )
   return (
-    <section data-hours="" data-wk="" data-board={board} className="hr-container">
+    <section data-hours="" data-wk="" data-board={board} data-reading={!board && insightState.active} className="hr-container">
       {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
       <div className="hr-stage">
         {!board && !insightState.active && rail && (
@@ -1519,7 +1587,7 @@ export function Studio({
           </aside>
         )}
         <main className="hr-content" ref={main} aria-label={heading}>
-          <div className="hw-top">
+          <div className="hw-top" ref={navigation}>
             {board && <div className="ribbon-tabs">{switcher}</div>}
             {!board && !insightState.active && !rail && (
               <button type="button" aria-label="展开智询" title="展开智询" onClick={() => show(true)}>
@@ -1584,8 +1652,8 @@ export function Studio({
                 {menu === 'org' ? (
                   <>
                     <b>选择组织</b>
-                    <button onClick={() => select({ ...scope, path: [] })}>集团整体</button>
-                    {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>select({...scope,path:[r.index]})}>
+                    <button onClick={() => selectOrganization([])}>集团整体</button>
+                    {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>selectOrganization([r.index])}>
                       {r.label}　{r.count} 人
                     </button>)}
                     {x.units.map((u, i) => x.rollups?.some(r=>r.index===i)?null:(
@@ -1593,7 +1661,7 @@ export function Studio({
                         key={i}
                         disabled={!u.label}
                         aria-pressed={i === a}
-                        onClick={() => select({ ...scope, path: [i] })}
+                        onClick={() => selectOrganization([i])}
                       >
                         {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}　{u.count} 人
                       </button>
@@ -1606,7 +1674,7 @@ export function Studio({
                             key={i}
                             disabled={!d.label}
                             aria-pressed={i === x.path[1]}
-                            onClick={() => select({ ...scope, path: [a, i] })}
+                            onClick={() => selectOrganization([a, i])}
                           >
                             {d.label ?? '未登记'}　{d.count} 人
                           </button>
@@ -1750,7 +1818,7 @@ export function Studio({
             />
           )}
           {insightState.active ? (
-            <InsightPage {...{x, name, insight: insightState, goto}} enter={enter} />
+            <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} enter={enter} />
           ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (
@@ -1903,10 +1971,28 @@ export function Studio({
                         ))}
                   </section>
                 )}
+                {home && !!x.published?.length && (
+                  <dl aria-label="已发布标签" className="portrait-results">
+                    {x.published.map((item, i) => (
+                      <div key={i} title={'版本 ' + item.version}>
+                        <dt>{item.label}</dt><dd>{item.value ?? '资料不足'}
+                            {!!item.evidence?.length && <details><summary>查看依据 · v{item.version}</summary>{item.evidence.join(' · ')}</details>}
+                          </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 {!board && drawQueries(previews, true)}
                 {!board && drawQueries(bound, false)}
-                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
+                {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone,profile,openEmployee,enter:enterProfile}}
                   demo={dimensionDemo}
+                  subject={subject}
+                  people={subject==='dept' && [2,4].includes(tab) && (
+                    <div className="ly-actions">
+                      <b>{tab===4?'持续高负荷':'岗位与交接'}</b>
+                      <PeopleLinks x={x} visit={openEmployee} people={tab===4?['staff-yue','staff-gao','staff-li']:['staff-jia','staff-yue','staff-zhang']}/>
+                    </div>
+                  )}
                   showEvidence={evidenceTab === tab}
                   reset={()=>{clear();setPanels([]);link([])}}
                   actions={actionsForPanels}

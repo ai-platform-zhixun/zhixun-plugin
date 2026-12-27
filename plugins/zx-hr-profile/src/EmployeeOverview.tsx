@@ -274,7 +274,7 @@ export function EmployeeOverview({
           <List
             items={[
               ...s.certs.map((r) => line(r.颁发日期 || '资格', r.资格名称, r.资格等级)),
-              ...rows(p.能力素质.模拟自述技能).map((r) => line('本人自述', r.技能, r.自述程度)),
+              ...rows(p.能力素质.模拟自述技能).map((r) => line('技能自评', r.技能, r.自述程度)),
             ]}
           />
         </Block>

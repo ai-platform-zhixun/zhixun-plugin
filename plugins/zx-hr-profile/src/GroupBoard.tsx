@@ -148,8 +148,8 @@ export function GroupBoard({
       </section>
     )
   }
-  const planned = Number(p.快照次日至次年末计划轮岗人数),
-    cumulative = Number(p.截至次年末计划轮岗人数)
+  const planned = p.快照次日至次年末计划轮岗人数,
+    cumulative = p.截至次年末计划轮岗人数
   function list(items: [string, unknown, string][], column: number) {
     const max = Math.max(1, ...items.map(([, v]) => Number(v) || 0))
     return (

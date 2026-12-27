@@ -128,7 +128,7 @@ function Compare({ x, enter, view }: { x: Data; enter: Props['enter']; view: num
   const ranks = (key: 'grades' | 'majors', i: number) => (
     <div className="bd-ranks">
       {Object.entries(top(visible[i].b![key], 3)).map(([key, n], j) => (
-        <span key={key} title={key} style={{ borderColor: ['#118efe', '#62cdaa', '#9578ed'][j] }}>
+        <span key={key} title={key} style={{ borderColor: ['#118efe', '#62cdaa', 'var(--hr-series-coral)'][j] }}>
           {key} <b>{n}</b>
         </span>
       ))}

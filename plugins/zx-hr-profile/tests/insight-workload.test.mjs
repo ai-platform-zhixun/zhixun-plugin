@@ -29,7 +29,7 @@ const employee = {
 const scope = {
   path: [0, 0],
   date: '2026-12-19',
-  version: 'P1-20261219.1',
+  version: 'V1.3-20261219',
   edition: 'simulation',
   tags: [],
   count: 20,

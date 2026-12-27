@@ -8,7 +8,7 @@ import { I } from './Charts'
 import type { ReactNode } from 'react'
 import type { Frequency } from './leadership'
 use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, CanvasRenderer])
-const colors = ['#119bfa', '#86caff', '#57d8be', '#ae99fa', '#8260ed', '#f0ab45', '#74a1cf']
+const colors = ['#119bfa', '#86caff', '#57d8be', '#f08360', '#29589b', '#f0ab45', '#74a1cf']
 type Values = (number | null)[]
 type Sets = Record<string, Values>
 type Props = {
@@ -122,7 +122,7 @@ export function Viz({ title, labels, values, kind = 'bar', pick, active }: Props
                     opacity: active == null || active === j ? 1 : 0.28,
                     color: multi
                       ? colors[i % colors.length]
-                      : ['#63bbff', '#189fff', '#57badc', '#81cbff', '#8f9ceb'][j % 5],
+                      : ['#63bbff', '#189fff', '#57badc', '#81cbff', '#316abb'][j % 5],
                   },
                 })),
               })),

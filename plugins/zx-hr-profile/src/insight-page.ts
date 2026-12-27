@@ -1,3 +1,4 @@
+import { review360 } from './review360.ts'
 import type { Data } from './analysis'
 import type { Row } from './layered-cache'
 import { readNamedWorkload, readPeerWorkload, utilization } from './insight-workload.ts'
@@ -50,7 +51,7 @@ export type Insight = {
 }
 export const canComplete = (x: Data) =>
   (x as Data & { edition?: string }).edition === 'simulation' &&
-  x.version === 'P1-20261219.1' &&
+  x.version === 'V1.3-20261219' &&
   x.date === '2026-12-19' &&
   !x.tags?.length
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -188,10 +189,11 @@ function orgDemo(x: Data) {
 
 export function insightReport(x: Data, topic: string, complete: boolean): Insight {
   const r: Insight = { lines: [], cards: [], pros: [], changes: [], watch: [], notice: '', charts: [] }
-  const full = complete && canComplete(x)
+  const available = complete && canComplete(x)
+  const full = available && x.model !== '1.3'
   const h = hours(x)
   const p = x.person
-  const peers = !p && h && full ? organizationPosition(x, h.b.date) : undefined
+  const peers = !p && h && available ? organizationPosition(x, h.b.date) : undefined
   if (h && peers) {
     h.ratio.caption = '集团内' + peers.level + '中位数 ' + pct(peers.work)
     h.ratio.details.push(...positionNotes(peers), '中位数按各可比较' + peers.level + '的同月折算值计算，各对象等权。')
@@ -217,7 +219,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       r.watch.push(finding(h.project, '核对工时构成', detail + '结合差旅、学习和其他工作明细查看变化来源。'))
     }
     if (!full)
-      r.notice = p ? '同岗位对照暂不可用，当前仅与本人前期比较。' : '排班和任务量未接入，仅凭工时不能判断人手是否充足。'
+      r.notice = p ? '同岗位对照暂不可用，当前仅与前期比较。' : '排班和任务量未接入，仅凭工时不能判断人手是否充足。'
     else if (!p && x.path.length === 0 && x.count === 1532 && h.b.date === '2026-11') {
       const task = card(
         '折算任务工时',
@@ -234,7 +236,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   }
   if (!p) {
     const group = x.path.length === 0
-    const demo = orgDemo(x)
+    const demo = full ? orgDemo(x) : undefined
     const scope = x.org?.[1]
     const rotate = scope?.快照次日至次年末计划轮岗人数,
       retire = scope?.未来三年预计退休人数,
@@ -263,7 +265,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
           '当前部门共 ' +
             fmt(x.count) +
             ' 人。' +
-            (chain
+            (chain?.工作组 != null
               ? '已登记 ' + String(chain.工作组 ?? '—') + ' 个工作组，具体分工可进入组织结构核对。'
               : '工作组资料暂不齐全。'),
         )
@@ -294,10 +296,10 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     const quota = full
       ? card(
           '核准编制',
-          fmt(x.count + demo.vacancy),
+          fmt(x.count + demo!.vacancy),
           '个',
           '已占用 ' + fmt(x.count) + ' 个',
-          ['主岗一人占编一个', '在册 ' + fmt(x.count) + ' 人', '空编 ' + demo.vacancy + ' 个', '在岗状态不影响占编。'],
+          ['主岗一人占编一个', '在册 ' + fmt(x.count) + ' 人', '空编 ' + demo!.vacancy + ' 个', '在岗状态不影响占编。'],
           2,
         )
       : undefined
@@ -323,7 +325,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
           fmt(x.count) +
           ' 人' +
           (num(present) ? '，在岗 ' + fmt(present) + ' 人，在岗率 ' + rate(present, x.count) + '。' : '。') +
-          (quota ? '核准编制 ' + quota.value + ' 个，尚有 ' + demo.vacancy + ' 个未占用。' : ''),
+          (quota ? '核准编制 ' + quota.value + ' 个，尚有 ' + demo!.vacancy + ' 个未占用。' : ''),
       )
       if (staff) {
         show(r, [people, quota, h?.daily])
@@ -379,7 +381,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
     }
     if (general || next) {
       if (cross && num(both)) {
-        const pending = demo.pending && both > 0 ? 1 : 0
+        const pending = demo?.pending && both > 0 ? 1 : 0
         const hand =
           full && both > 0
             ? pending
@@ -471,21 +473,21 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
       if (full) {
         const focus = card(
           '本月重点工作',
-          demo.priority,
+          demo!.priority,
           '',
           '12 月 26 日复核',
           ['当前节点　分工确认', '责任岗位　业务协调岗', '复核日期　12 月 26 日'],
           3,
         )
-        r.lines.push(demo.priority + '已进入分工确认阶段，需在 12 月 26 日前核对负责人和备份岗位。')
+        r.lines.push(demo!.priority + '已进入分工确认阶段，需在 12 月 26 日前核对负责人和备份岗位。')
         show(r, [focus])
         r.watch.push(finding(focus, '核实值班与备份安排', '确认关键岗位在任务节点前后均有人承接。'))
       } else r.notice = '组织级重点工作清单未接入，暂不能确认哪些项目属于重点工作。'
       if (projects.length) {
-        r.lines.push('当前可查到 ' + projects.length + ' 条项目参与摘要，可按分工和阶段核对。')
+        r.lines.push('当前列出 ' + projects.length + ' 条成果登记，可按参与分工核对。')
         r.cards.push(
           card(
-            '可见项目摘要',
+            '可见成果摘要',
             String(projects.length),
             '条',
             '按分工查看',
@@ -576,7 +578,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
         r.charts = [dist, ...[h?.sum, coverage].filter((a): a is Indicator => !!a)]
       } else if (general && x.path.length === 2) {
         const chain = x.facts?.chain?.[0]
-        if (chain)
+        if (chain?.工作组 != null)
           r.charts.push(
             card(
               '部门结构',
@@ -598,9 +600,9 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
   } else {
     employeeReport(x, p, r, topic, full, h)
   }
-  if (!p && h && (general || work || topic === '出差与调配')) addOrganizationReading(x, r, h, topic, full)
+  if (!p && h && (general || work || topic === '出差与调配')) addOrganizationReading(x, r, h, topic, available)
   if (h?.a && (general || work) && !r.changes.some((item) => item.basis === h.daily || item.basis === h.sum)) {
-    r.changes.push(finding(h.daily, p ? '与本人前一个可比月对照' : '近两期工作投入变化', h.text))
+    r.changes.push(finding(h.daily, p ? '与上一个可比月对照' : '近两期工作投入变化', h.text))
   }
   if (p && general) {
     if (h) addEmployeeReading(x, r, h, topic)
@@ -624,7 +626,7 @@ export function insightReport(x: Data, topic: string, complete: boolean): Insigh
             fmt(h.a.project, 1) +
             ' 与 ' +
             fmt(h.b.project, 1) +
-            ' 小时。建议结合本人分工和项目阶段了解投入变化。',
+            ' 小时。项目分工和所处阶段会影响投入水平。',
         ),
       )
     }
@@ -1039,23 +1041,23 @@ function addEmployeeReading(x: Data, r: Insight, h: NonNullable<ReturnType<typeo
       ? '留存复核意见、异常处理和待关闭事项，便于交接。'
       : '记录分析口径、数据例外和结论复核节点，便于后续复用。'
   const anchor = card(
-    '本人在研项目',
+    '参与的在研项目',
     '进行中',
     '',
     role,
     [
-      task + ' · 本人分工 ' + role + ' · 进行中。',
-      month + '全部项目工时 ' + fmt(h.b.project, 1) + ' 小时。工时为本人月度项目合计。',
+      task + ' · 项目分工 ' + role + ' · 进行中。',
+      month + '全部项目工时 ' + fmt(h.b.project, 1) + ' 小时。工时为个人月度项目合计。',
     ],
     4,
   )
   const projectSentence = '目前在' + task + '担任' + role + '。' + action
   if (topic === '全景') {
     r.lines.push('目前在' + task + '担任' + role + '，项目正在进行。')
-    r.watch.unshift(finding(anchor, '跟进在研项目的本人分工', projectSentence))
+    r.watch.unshift(finding(anchor, '在研项目中的职责', projectSentence))
     if (projectGain > 0) {
       r.pros.unshift(
-        finding(anchor, '在研工作有明确分工', project + '本人的登记分工为' + role + '，适合按里程碑核对实际交付。'),
+        finding(anchor, '在研工作有明确分工', project + '登记的项目分工为' + role + '，适合按里程碑核对实际交付。'),
       )
     }
   }
@@ -1113,7 +1115,9 @@ function addOrganizationPosition(
     '大连商品交易所行政服务有限责任公司',
   ]
   const selectedUnits = layout.flatMap((unit) => {
+    // The local model may supply display labels instead of registered names.
     const row = peers.units.find((item) => item.unit === unit)
+      ?? peers.units.find((item) => item.unit === unitName(unit).replace(/本级$/, ''))
     return row ? [unitName(row.unit) + ' ' + pct(row.work)] : []
   })
   const position =
@@ -1167,17 +1171,20 @@ function addOrganizationPosition(
         '，' +
         against(cur.age, (isGroup ? peers.age : group.age)!, isGroup ? reference : '集团整体') +
         '。'
-  const rotation =
-    '年内已轮岗 ' +
+  const rotation = cur.planned == null || cur.plan == null || group.plan == null || (isGroup && peers.plan == null)
+    ? '年内已轮岗 ' + fmt(cur.rotated) + ' 人。未来轮岗计划未登记。'
+    : '年内已轮岗 ' +
     fmt(cur.rotated) +
     ' 人；从快照次日起至 2027 年底计划轮岗 ' +
     fmt(cur.planned) +
     ' 人，占在册 ' +
     pct(cur.plan) +
     '，' +
-    against(cur.plan, isGroup ? peers.plan : group.plan, isGroup ? reference : '集团整体') +
+    against(cur.plan, isGroup ? peers.plan! : group.plan, isGroup ? reference : '集团整体') +
     '。'
-  const rotationBasis = card(
+  const rotationBasis = cur.planned == null || group.planned == null || group.plan == null
+    ? card('实际轮岗', String(cur.rotated), '人', '本年登记', [rotation], 2)
+    : card(
     '轮岗进展与计划',
     String(cur.planned),
     '人',
@@ -1258,7 +1265,7 @@ function addOrganizationPosition(
     finding(structureBasis, '团队学历与年龄位置', educational + age),
     ...r.changes.slice(1),
   ]
-  if (!r.watch.some((f) => /交接|轮岗/.test(f.title)) && cur.planned > 0) {
+  if (!r.watch.some((f) => /交接|轮岗/.test(f.title)) && cur.planned != null && cur.planned > 0) {
     r.watch.push(
       finding(
         rotationBasis,
@@ -1321,7 +1328,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
     const month = Number(current.month.slice(5)) + ' 月'
     workLine =
       month +
-      '本人折算工时饱和度 ' +
+      '个人折算工时饱和度 ' +
       pct(current.work) +
       '，' +
       (current.ref
@@ -1333,7 +1340,7 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
           ? '连续 ' + workload.aboveStandard + ' 个完整月高于每日 7 小时折算基准。'
           : '')
     const basis = card(
-      '本人投入与部门参照',
+      '个人投入与部门参照',
       pct(current.work),
       '',
       current.month,
@@ -1350,13 +1357,13 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
             pct(m.work) +
             (m.ref ? ' · 部门其他员工中位数 ' + pct(m.ref.median) + '（' + m.ref.n + ' 人）' : ''),
         ),
-        '参照组与本人均至少有 10 个有效工作日，部门样本至少 10 人。参照组不含本人。',
+        '比较对象为同部门其他员工，至少 10 人。参与比较的每人均至少有 10 个有效工作日。',
       ],
       5,
     )
     r.changes.unshift(finding(basis, '工作投入在部门中的位置', workLine))
     if (workload.above >= 3) {
-      r.watch.push(finding(basis, '投入连续高于部门中位数', workLine + '建议面谈时核对任务分配和备份安排。'))
+      r.watch.push(finding(basis, '投入连续高于部门中位数', workLine + '下月排班前，先看连续值班能否错开。'))
     }
     if (work) {
       r.lines.unshift(workLine)
@@ -1364,13 +1371,25 @@ function addEmployeeProfile(x: Data, r: Insight, topic: string, full: boolean) {
     }
   }
   let feedbackLine: string | undefined
+  const ratings=(overview||review)?review360(x):undefined
   const feedback = full && (overview || review) ? scriptedFeedback(x) : []
-  if (feedback.length) {
+  if(ratings){
+    feedbackLine=ratings.summary.replaceAll('*','')
+    const item=card('360评价',String(ratings.overall),'分',ratings.source,
+      [ratings.rule,...[...ratings.records,...ratings.comments].map(row=>row.join(' · '))],3)
+    r.pros.unshift(finding(item,ratings.title,feedbackLine))
+    if(ratings.signals.some(s=>s.meaning==='关注'))r.watch.unshift(finding(item,'360评价中的改进建议',ratings.next))
+    if(review){
+      r.lines=[...(annualLine?[annualLine]:[]),feedbackLine,ratings.next]
+      r.notice=ratings.source
+      show(r,[item,...r.cards.filter(c=>c.tab!==3)])
+    }
+  }else if (feedback.length) {
     const source = card(
       '本轮 360 分角色反馈',
       String(feedback.reduce((n, row) => n + row.count, 0)),
       '人',
-      '本机固定演示反馈 · 2026 年 12 月',
+      '预设反馈 · 2026 年 12 月',
       feedback.flatMap((row) => [
         row.role + ' · ' + row.count + ' 人。肯定：' + row.strength + '。',
         '建议：' + row.improvement + '。',
@@ -1563,7 +1582,7 @@ function employeeReport(
   if (main || project) {
     const result = outputs.length
       ? card(
-          '本年项目进展',
+          '本年成果登记',
           String(outputs.length),
           '条',
           '按评审状态查看',
@@ -1577,7 +1596,7 @@ function employeeReport(
           finding(
             result,
             '参与的项目已有成果采用',
-            '《' + accepted.项目 + '》已采用。' + (accepted.分工 ? '本人分工为' + accepted.分工 + '。' : ''),
+            '《' + accepted.项目 + '》已采用。' + (accepted.分工 ? '项目分工为' + accepted.分工 + '。' : ''),
           ),
         )
       if (returned) {
@@ -1590,12 +1609,12 @@ function employeeReport(
           (accepted ? '《' + accepted.项目 + '》已采用，' : '') + '《' + returned.项目 + '》退回完善。' + follow,
         )
       } else if (accepted) r.lines.push('参与的《' + accepted.项目 + '》已采用。')
-      else if (project) r.lines.push('目前可核实 ' + outputs.length + ' 条项目进展。')
+      else if (project) r.lines.push('目前可核实 ' + outputs.length + ' 条成果登记。')
     }
     if (project) {
       show(r, [result, cases, h?.project])
       if (!example) r.notice = '组织级重点工作清单未接入，当前仅展示可核实的项目参与情况。'
-      else r.lines.unshift('本月重点工作是跨市场价差监测，本人承担统计方法改进中的研究分析。')
+      else r.lines.unshift('本月重点工作是跨市场价差监测，该员工负责统计方法改进中的研究分析。')
     }
     if (main) {
       if (topic === '近期变化') {
@@ -1638,7 +1657,7 @@ function employeeReport(
           finding(
             result,
             '转岗后参与的研究成果已采用',
-            '《' + accepted.项目 + '》于 8 月 4 日采用。复盘时可让本人讲清自己承担的环节，沉淀可以复用的研究方法。',
+            '《' + accepted.项目 + '》于 8 月 4 日采用。其中独立完成并获采用的研究方法，可供其他项目参考。',
           ),
           finding(
             feedback,
@@ -1680,16 +1699,16 @@ function employeeReport(
         '小时',
         '部门同岗位 6 人',
         [
-          '11 月本人日均 8.40 小时',
+          '11 月个人日均 8.40 小时',
           '本部门同岗位 6 人 · 日均 8.32 小时',
           '集团同岗位 42 人 · 日均 8.21 小时',
           '集团同职级 126 人 · 日均 8.29 小时',
-          '三组分别统计，均不含本人。',
+          '三组分别统计，均已剔除当前员工。',
         ],
         5,
       )
-      r.lines.push('11 月本人日均 8.40 小时，比本部门另外 6 名同岗位员工日均多约 5 分钟。')
+      r.lines.push('11 月个人日均 8.40 小时，比本部门另外 6 名同岗位员工日均多约 5 分钟。')
       r.cards[2] = ref
-    } else r.notice = '同岗位有效参照组暂不可用，仅显示本人变化。'
+    } else r.notice = '同岗位有效参照组暂不可用，仅显示个人变化。'
   }
 }

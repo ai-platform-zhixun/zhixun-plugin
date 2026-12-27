@@ -1,3 +1,5 @@
+import { review360, axes } from './review360.ts'
+import { employeeEvidence } from './employee-evidence.ts'
 import type { Data } from './analysis'
 import type { Packet, Row } from './layered-cache'
 import {
@@ -23,6 +25,13 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     profile = core.profile?.[0] ?? {},
     annual = core.annual ?? [],
     courses = core.courses ?? []
+  // 两张表都可能引用同一份员工自填记录。仅改展示中的署名，保留原始材料和引文。
+  const withAuthor = (items: Row[], key: '个人贡献' | '贡献') => items.map(item => {
+    const detail = item[key]
+    return b.姓名 && typeof detail === 'string' && /^本人(?:主持|负责|提出|承担|参与)/.test(detail)
+      ? { ...item, [key]: String(b.姓名) + detail.slice(2) } : item
+  })
+  const contributions = withAuthor(rows(r.个人贡献), '个人贡献')
   const school = rows(b.教育经历),
     roles = rows(k.任职详情).slice().reverse(),
     internal = roles.filter((v) => v.任职类型 === '主要任职')
@@ -30,7 +39,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     tasks = rows(r.任务登记).filter((v) => String(v.完成日).startsWith(x.date.slice(0, 4)))
   const cert = rows(a.资格),
     last = annual.at(-1),
-    prior = annual.at(-2),
+    review = employeeEvidence(x).performance,
     hour = hours(x, d, hr)
   const months = Number(b.司龄整月)
   const duration = b.司龄整月 == null ? null : Math.floor(months / 12) + '年' + (months % 12) + '个月'
@@ -54,17 +63,19 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     ' 学时。' +
     (progress.length ? '最近的进阶主题为' + show(progress.at(-1)?.主题) + '。' : '暂无进阶记录。')
   const work = projects.length + ' 个项目累计投入 ' + sum(projects, '小时') + ' 小时。'
-  const performance = last
-    ? String(last.年度) + ' 年考核为' + show(last.等级) + '，分数 ' + show(last.分数) + '。'
-    : '暂无年度考核记录。'
+  const performance = review.summary.replaceAll('*','')
   const practical = hr
-    ? '请结合最近一次课程和同期任务，记录实际应用环节与下一次回访日期。'
-    : '请选一项近期任务，了解本人承担的判断和最终交付。'
+    ? '培训后是否独立承担过相关任务，是判断技能能否用于实际工作的关键。'
+    : '近期任务中独立作出的判断和实际交付，可作为下一次分工的依据。'
   const contact = hr ? '可以围绕当前岗位选择一项具体练习。' : '在下次工作回顾中了解过往经验在现岗的应用。'
   const position = core.position?.[0] ?? {}
   const skills = core.skills ?? []
   const skillTable = c('岗位专业技能及等级', skills, '类别 技能 等级 条数')
-  const evaluations = core.evaluation ?? []
+  const appraisal=tab===3?review360(x):undefined
+  const reviewRows:Row[]=appraisal?axes.map((name,i)=>({
+    来源:'360评价',起始:'2026-11-01',截至:'2026-11-30',分项:name,指标:name,均分:appraisal.scores[i],指标数:1,
+  })):[]
+  const evaluations=[...reviewRows,...(core.evaluation??[])]
   const assessment = c('评价分项与变化', evaluations, '来源 起始 截至 分项 均分 等级 指标数')
   const assignments = c('抽调与借调经历', core.secondments ?? [], '开始 结束 事项 部门')
   const rolesCount = rows(r.任务角色)
@@ -112,7 +123,8 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
   )
   const edu = f(
     '教育与专业',
-    { 院校: b.最高学历院校, 专业: b.专业, 学历: b.最高学历, 学位: b.最高学位, 毕业: school[0]?.截至 },
+    { 院校: b.最高学历院校, 专业: b.专业, 学历: b.最高学历, 学位: b.最高学位, 毕业: school.slice().reverse().find(v => (b.最高学位 && v.学位 === b.最高学位) ||
+      (!b.最高学位 && v.学历 === b.最高学历))?.截至 },
     1,
   )
   const life: Row[] = [
@@ -142,23 +154,14 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     const end = Number(last?.年度),
       begin = Math.max(end - limit + 1, Number(annual[0]?.年度))
     const data: Row[] = []
-    for (let y = begin; y <= end; y++)
-      data.push(annual.find((v) => Number(v.年度) === y) ?? { 年度: y, 分数: null })
+    for (let y = begin; y <= end; y++) {
+      const year = annual.filter(v => Number(v.年度) === y)
+      data.push(year.length === 1 ? year[0] : { 年度: y, 分数: null })
+    }
     return c(limit === 7 ? '近七年考核 · 分' : '历年考核分数', data, '年度 分数', 'line', 4)
   }
   const projectTime = c('项目投入 · 近三年', projects, '项目 小时', 'bar', 2)
-  const projectKinds = projects.some((r) => r.类型)
-    ? c('项目类型与占比', distribution(projects, '类型', '类型', '项目数'), '类型 项目数 占比', 'table', 2)
-    : c(
-        '项目类型与占比 · 示例',
-        [
-          { 类型: '监测分析', 项目数: 3, 占比: '60%' },
-          { 类型: '研究分析', 项目数: 2, 占比: '40%' },
-        ],
-        '类型 项目数 占比',
-        'table',
-        2,
-      )
+  const projectKinds = c('项目类型与占比', distribution(projects.filter(r => r.类型), '类型', '类型', '项目数'), '类型 项目数 占比', 'table', 2)
   const projectRoles = c(
     '项目角色与占比',
     distribution(projects, '角色', '分工', '项目数'),
@@ -231,7 +234,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
             ? [
                 s('职业发展全景', service, timeline, prizes, roleCounts, outcomes),
                 s('教育、能力与资格', learning, edu, credentials, training),
-                s('近三年项目与成果', work + '项目进度和本人分工分开列出。', projectAxis, task, projectKinds),
+                s('近三年项目与成果', work + '项目进度和个人分工分开列出。', projectAxis, task, projectKinds),
                 s('时间安排与近期关怀', contact, travel, hour.current.cards[1], care),
               ]
             : []),
@@ -241,7 +244,9 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
       return {
         title: post,
         metrics: {
-          年龄: b.周岁,
+          最高学历: b.最高学历,
+          最高学位: b.最高学位,
+          专业: b.专业,
           参加工作: b.参加工作日期,
           加入公司: b.加入公司日期,
           现职级起始: profile.职级起始,
@@ -323,7 +328,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           历任部门: new Set(internal.map((v) => v.部门).filter(Boolean)).size,
           内部主职: internal.length,
           抽调借调记录: core.secondments?.length,
-          轮岗: k.轮岗事件数 as number,
+          已生效轮岗次数: k.轮岗事件数 as number,
           晋升: k.晋升事件数 as number,
           项目小时: sum(projects, '小时'),
         },
@@ -398,7 +403,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
     }
     case 3:
       return {
-        title: skills.length
+        title: appraisal?appraisal.title:skills.length
           ? '专业技能 · ' + show(skills[0].技能)
           : progress.length
             ? '近期进阶方向 · ' + show(progress.at(-1)?.主题)
@@ -413,13 +418,14 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           专业资格: cert.length,
         },
         lead: '知悉',
-        note: learning + (hr ? '可从同月项目寻找课程应用样本。' : '判断是否独立掌握，还需要具体工作成果。'),
-        action: practical,
+        note: appraisal?appraisal.summary.replaceAll('*',''):learning + (hr ? '可从同月项目寻找课程应用样本。' : '判断是否独立掌握，还需要具体工作成果。'),
+        action: appraisal?.next??practical,
         sections: [
           s(
             '岗位技能与实践',
             '专业技能按等级列出，项目经历列明实际分工。',
             skillTable,
+            ...(rows(a.分角色反馈).length?[c('本轮 360 反馈',rows(a.分角色反馈),'角色 人数 肯定 建议','table',3)]:[]),
             c('分项评价记录', evaluations, '分项 等级 均分 来源 起始 截至'),
             outcomes,
             training,
@@ -462,7 +468,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                   assessment,
                   c('培训后的实践记录', d.applied ?? [], '培训日期 技能 实践日期 项目 分工 观察'),
                   c('自述技能', rows(a.模拟自述技能), '技能 自述程度'),
-                  c('测评分项', rows(a.测评指标), '起始 截至 分项 指标 均分'),
+                  c('测评分项', [...reviewRows,...rows(a.测评指标)], '起始 截至 分项 指标 均分'),
                 ),
               ]
             : []),
@@ -472,14 +478,11 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
       return {
         title: performance,
         metrics: {
-          最近考核: last?.等级,
-          年度得分: last?.分数,
-          较上年:
-            last?.分数 != null && prior?.分数 != null && Number(last.年度) - Number(prior.年度) === 1
-              ? Number((Number(last.分数) - Number(prior.分数)).toFixed(2))
-              : null,
-          本年完成任务: tasks.length,
-          关联签报: r.关联签报份数 as number,
+          最近考核: review.rows.at(-1)?.[1] ?? review.tag,
+          年度得分: review.score ?? null,
+          较上年: review.change ?? null,
+          近三年优秀: review.excellent==null ? '—' : review.excellent + ' 次',
+          累计奖励表彰: awards.filter(v=>/奖励|表彰|荣誉|获奖/.test(String(v.类型))).length + ' 次',
         },
         lead: '知悉',
         note:
@@ -492,6 +495,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
           s(
             '近期表现',
             performance + ' 协调、经办与牵头分别登记。',
+            ...(contributions.length?[c('个人分工与成果', contributions,'事项 分工 进展 个人贡献','table',4)]:[]),
             roleCounts,
             prizes,
             scores(7),
@@ -526,7 +530,7 @@ export function employeePage(x: Data, tab: number, full: boolean, hr: boolean, d
                 s(
                   '从参与到收尾',
                   '采用与评审按登记日期分别展示。',
-                  c('项目分工与成果应用', d.outputs ?? [], '项目 分工 进度 贡献 评审 采用'),
+                  c('项目分工与成果应用', withAuthor(d.outputs ?? [], '贡献'), '项目 分工 进度 贡献 评审 采用'),
                   c('项目过程', d.stages ?? [], '月份 项目 角色 阶段 小时'),
                   c(
                     '任务分工与进度',

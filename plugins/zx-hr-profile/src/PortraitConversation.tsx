@@ -21,6 +21,8 @@ export type HostConversation = {
 }
 export const ConversationHost = createContext<HostConversation | undefined>(undefined)
 
+import {Loading} from './Loading'
+
 export function PortraitTurn({ children, question, lines, info, historical = false, running = false }: {
   children: ReactNode
   question: string
@@ -34,9 +36,11 @@ export function PortraitTurn({ children, question, lines, info, historical = fal
   const { started, ended, reasoning, interrupted, usage, attempts } = info
   const content = interrupted ? lines.slice(0, -1) : lines
   const text = content.filter(Boolean).join('\n\n')
+  const starting=running&&info.modelTurn&&!text
   return <>{host('conversation.chat.scoped-turn',
     { question, text, started, ended, reasoning, interrupted, running, usage, attempts,
-      turnId: info.modelTurn ? info.id : undefined, historical, failed: info.failed }, { fallback: children })}</>
+      turnId: info.modelTurn ? info.id : undefined, historical, failed: info.failed }, { fallback: children })}
+    {starting&&<div className="hr-turn-start"><Loading inline/></div>}</>
 }
 
 export function PortraitConversation({ children, draft, edit, placeholder, tools, busy, submit, cancel, native = false }: {

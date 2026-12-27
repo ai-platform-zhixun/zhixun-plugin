@@ -7,11 +7,11 @@ declare const __HR_DEMO_FACES__: Record<string, string>
 const faces = typeof __HR_DEMO_FACES__ === 'undefined' ? {} : __HR_DEMO_FACES__
 const localPhoto = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/
 
-export function Face({ code, name, photo }: { code: unknown; name: string; photo?: string }) {
+export function Face({ code, name, photo, fallback }: { code: unknown; name: string; photo?: string; fallback?: 0 | 1 }) {
   const [bad, fail] = useState('')
   const demo = typeof code === 'string' && Object.prototype.hasOwnProperty.call(faces, code) ? faces[code] : undefined
   const src = photo && localPhoto.test(photo) ? photo : demo
-  const index = typeof code === 'string' ? styles[staffKey(code)] : undefined
+  const index = (typeof code === 'string' ? styles[staffKey(code)] : undefined) ?? fallback
   return (
     <span className="bd-face">
       {src && src !== bad ? (

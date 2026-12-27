@@ -113,7 +113,7 @@ export function EmployeeBoard({ x, goto }: { x: Data; goto: (i: number) => void 
         </>,
       )}
       {title(
-        '能力素质',
+        '360评价',
         3,
         'layers',
         <>

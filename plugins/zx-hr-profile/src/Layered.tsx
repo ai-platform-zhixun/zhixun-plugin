@@ -1,5 +1,7 @@
+import { RotationPanel } from './RotationPanel'
+import { ReviewRadar } from './ReviewRadar'
 import { intervalOrder } from './display'
-import { additions } from './profile-additions'
+
 import { Columns, Composition, spectrum } from './Visuals'
 import { CardHeader } from './Tile'
 import { I } from './Charts'
@@ -7,11 +9,18 @@ import { Stats } from './SourceCharts'
 import type { Area } from './regions'
 import type { Mode } from './studio'
 import { panelFacts, panelModes, position, type Panel } from './panel-source'
+import { Tags } from './InsightSignals'
+import { managementBrief } from './management-brief'
+import { TopicBoard, type LinkedSection } from './TopicBoard'
+import { topicPage } from './dimension-topics'
+import type { Reading as ScopeReading } from './executive-reading'
+import { ScopeFacts } from './ScopeFacts'
+import { assessment, plain } from './reading-basis'
 import { ReadingBody, BriefBody } from './ReadingBody'
 import { dimensionBrief, suitableReading } from './dimension-brief'
 import { chartGroupInsight, dimensionInsight } from './dimension-insights'
 import { GroupInsight, useDimensionGeneration } from './DimensionInsight'
-import { Loading } from './Loading'
+import { Generation, Loading } from './Loading'
 import { normalizeReading, isNoAction } from './reading-sections'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import type { Data } from './analysis'
@@ -252,6 +261,11 @@ type Props = {
   scope: Scope
   tab: number
   demo: boolean
+  subject?: string
+  profile?: ScopeReading
+  openEmployee: (code:string)=>void
+  enter: (path:number[])=>void
+  people?: ReactNode
   showEvidence: boolean
   goto: (i: number) => void
   tree: ReactNode
@@ -272,8 +286,11 @@ function Reading({
   session,
   refresh,
   demo,
+  subject,
+  profile,
+  people,
   showEvidence,
-}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence'>) {
+}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence' | 'subject' | 'profile' | 'people'>) {
   const { selected } = useModels()
   const modelKey = readingKey(id, selected?.provider, selected?.model)
   const [panel, set] = useState(showEvidence ? 'proof' : ''),
@@ -283,7 +300,20 @@ function Reading({
   const generation = useDimensionGeneration()
   const saved = session.readings.get(modelKey)
   const result = !demo && saved && suitableReading(saved) ? saved : undefined
-  const demoCopy = demo ? dimensionInsight(x, tab) : undefined
+  const dimension = profile?.dimensions[tab - 1]
+  const basis = subject && dimension ? assessment(subject, tab - 1, profile) : undefined
+  const nativeCopy=demo&&tab&&!subject?dimensionInsight(x,tab):undefined
+  const review=tab===3?profile?.review:undefined
+  const demoCopy = review&&dimension?{
+    title:review.title,analysis:plain(review.summary),advice:review.next,evidence:[...dimension.proof,...(basis?.records.slice(review.records.length+review.comments.length).map(row=>row.join(' · '))??[])],
+  }:subject && profile && dimension && basis ? {
+    ...managementBrief(subject, tab - 1, profile),
+    evidence: [plain(dimension.summary), basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),
+      session.hr && x.person ? '按个人实际承担的职责和生效期间复核。' : basis.limit],
+  } : profile?.coverage && dimension && profile.coverage.titles[tab-1] ? {
+    title:profile.coverage.titles[tab-1],analysis:plain(dimension.summary),advice:plain(dimension.next),
+    evidence:[...new Set([...(nativeCopy?.evidence??[]),...dimension.proof.map(plain)])],
+  } : nativeCopy
   const briefing = demoCopy ?? dimensionBrief(x, tab, session.hr)
   const pending = generation.pending || status === '正在解读'
   const followUp = result ? (isNoAction(result.advice) ? '' : result.advice) : briefing.advice
@@ -357,25 +387,28 @@ function Reading({
   const toggle = (v: string) => set(panel === v ? '' : v)
   const draftKey = readingKey(id, panel)
   return (
-    <div className="ly-reading" data-role={session.hr ? 'hr' : 'leader'}>
+    <div className="ly-reading" data-specialist={tab>0} data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
-        <span className="ly-ai">{tab ? '智询洞察' : 'AI'}</span>
+        <span className="ly-ai">{tab ? title + ' · 综合洞察' : 'AI'}</span>
+        {profile && dimension && <time>{profile.date}</time>}
       </div>
+      {profile && dimension && <Tags r={profile} id={subject} tags={dimension.tags} open={() => set('proof')} />}
       {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> :
         <BriefBody result={briefing} emphasizeAttention={demo} />}
       <div className="ly-actions">
         <button disabled={pending} onClick={() => void generate()}>
           {demo ? '重新生成' : result ? '重新解读' : '智询专业解读'}
         </button>
-        <button onClick={() => toggle('proof')}>查看依据</button>
+        <button className="ly-source-link" aria-expanded={panel === 'proof'} onClick={() => toggle('proof')}>查看依据</button>
         <button onClick={() => toggle('task')}>拟定跟进</button>
         <button onClick={() => toggle('note')}>{session.hr ? '记下跟进事项' : '记下安排'}</button>
         {!pending && <span role="status">{generation.refreshed ? '洞察已更新' : status}</span>}
         {status.includes('刷新') && <button onClick={refresh}>刷新画像</button>}
       </div>
       {panel === 'proof' ? (
-        <div className="ly-proof" aria-label="洞察依据">
-          {x.date} · {session.hr ? '人力' : '领导'}视角
+        <Generation delay={demo?720:0}><div className="ly-proof" aria-label="洞察依据">
+          {profile?.date ?? x.date} · {session.hr ? '人力' : '领导'}视角
+          {people}
           {result && (
             <p>
               调用技能 · {result.skills.join(' / ')}　模型 · {selected?.label}　统计提示 · {page.lead}
@@ -388,7 +421,7 @@ function Reading({
               </p>
             ))
           ) : demoCopy ? (
-            demoCopy.evidence.map(line => <p key={line}>{line}</p>)
+            Array.from(new Set(demoCopy.evidence)).map(line => <p key={line}>{line}</p>)
           ) : (
             <>
               <p>
@@ -403,14 +436,14 @@ function Reading({
               ))}
             </>
           )}
-        </div>
+        </div></Generation>
       ) : (
         panel && (
-          <Draft
+          <Generation key={draftKey} delay={demo&&panel==='task'&&!session.drafts.has(draftKey)?1250:0}><Draft
             key={draftKey}
             initial={session.drafts.get(draftKey) ?? (panel === 'task' ? followUp : '')}
             change={(v) => session.drafts.set(draftKey, v)}
-          />
+          /></Generation>
         )
       )}
     </div>
@@ -460,6 +493,11 @@ export function Layered({
   scope,
   tab,
   demo,
+  subject,
+  profile,
+  openEmployee,
+  enter,
+  people,
   showEvidence,
   goto,
   tree,
@@ -482,11 +520,14 @@ export function Layered({
   const base = emp ? { employee: scope.employee } : scope
   const req = { ...base, detail }
   const id = readingKey(x.version, x.revision, scope, tab, full, hr)
+  // Reading depth must never remove a chart. Keep the original overview request policy.
+  const dashboard = tab > 0 && !overview
+  const loadCharts = dashboard || full
   const key = readingKey(scope, detail, x.revision)
   const [loaded, save] = useState<{ key: string; facts?: Packet; failed?: boolean }>()
   const [retry, again] = useState(0)
   useEffect(() => {
-    if (!full) return
+    if (!loadCharts) return
     let live = true
     pool
       .get(req)
@@ -500,17 +541,23 @@ export function Layered({
     return () => {
       live = false
     }
-  }, [key, full, retry])
-  const cached = full ? pool.peek(req) : undefined
+  }, [key, loadCharts, retry])
+  const cached = loadCharts ? pool.peek(req) : undefined
   const payload =
-    full && cached?.detail === detail && cached?.revision === x.revision
+    loadCharts && cached?.detail === detail && cached?.revision === x.revision
       ? { key, facts: cached.facts, failed: false }
-      : full && loaded?.key === key
+      : loadCharts && loaded?.key === key
         ? loaded
         : undefined
-  const page = (emp ? employeePage : organizationPage)(x, tab, full && !!payload?.facts, hr, payload?.facts ?? {})
+  // The full packet includes older months. Overlay the same closed months as the home page.
+  const details = payload?.facts
+  const months = subject && details?.months && x.facts?.months
+    ? new Map([...details.months, ...x.facts.months].map(row => [String(row.月份), row]))
+    : undefined
+  const page = (emp ? employeePage : organizationPage)(x, tab, loadCharts && !!details, hr,
+    months ? { ...details, months: [...months.keys()].sort().map(key => months.get(key)!) } : details ?? {})
   const title = tab ? tabs[kind][tab] : emp ? '员工概览' : '组织概览'
-  const ready = full && !!payload?.facts
+  const ready = loadCharts && !!payload?.facts
   const [detailArea, showArea] = useState('')
   const placed = new Set<string>()
   const originals = new Set(zones.flatMap((z) => z.ids))
@@ -528,7 +575,7 @@ export function Layered({
   const homeCharts = emp ? ['专业资格'] : ['未来三年预计退休']
   const cardsForSection = page.sections.map((g, i) => {
     const group = zones.filter((z) => position(kind, tab, z.ids[0], ready) === i)
-    const cards = [...g.cards, ...additions(g.name, ready, hr)].flatMap((c, j) => {
+    const cards = g.cards.flatMap((c, j) => {
       const ref = [tab, Number(ready), i, j].join('.')
       const item = { ref, title: c.title }
       if (c.kind === 'tree') return tree ? [{ c, item }] : []
@@ -540,6 +587,10 @@ export function Layered({
     })
     return { cards, group, g }
   })
+  const focused = demo && subject && profile && tab && !overview
+    ? topicPage(subject, tab - 1, profile) : undefined
+  const metrics=tab===3&&profile?.review?profile.review.metrics:focused?.metrics.length?focused.metrics:profile?.coverage?.measures[tab-1]
+  const native: LinkedSection[] = []
   const sections = cardsForSection.map(({ cards, group, g }) => {
     const selected = cards.filter(({ c }) => panelFacts(c)).map(({ item }) => item)
     const more = detailArea === g.name
@@ -593,14 +644,12 @@ export function Layered({
     )
     const inline = group.find((z) => z.name === g.name) ?? group[0]
     const insight = (name: string, charts: Chart[], primary = true, note = '') => demo ? (
-      <GroupInsight key={id + name} name={name} primary={primary} copy={chartGroupInsight(x, tab, name, charts, note)} />
+      <GroupInsight key={id + name} name={name} primary={primary} copy={chartGroupInsight(x, tab, name, charts, note,profile)} />
     ) : undefined
-    const groupReading = insight(g.name, cards.map(({ c }) => c), true, g.note)
-    return (
-      <div key={tab + g.name} className="ly-section" data-section={g.name}>
-        {inline ? (
+    const groupReading = focused ? <></> : insight(g.name, cards.map(({ c }) => c), true, g.note)
+    const main = inline ? (
           drawZone(inline, {
-            title: g.name,
+            title: g.name.replace('本月截至 ',Number(x.date.slice(5,7))+' 月截至 '),
             cards: tiles.length ? tiles : null,
             targets: selected,
             showDetail: () => showArea(g.name),
@@ -620,17 +669,32 @@ export function Layered({
               <div>{tab > 0 && <b className="ly-insight-label">智询洞察</b>}{note}</div>
             </div>}
           </section>
-        )}
-        {group.filter((z) => z !== inline).map((z) => drawZone(z, undefined, insight(z.name, [], false)))}
+        )
+    const rest = group.filter((z) => z !== inline)
+    if (dashboard) {
+      const addSection=(name:string,count:number,body:ReactNode)=>{
+        native.push({name,count,body:<div className="ly-section" data-section={name}>{body}
+          {profile?.coverage&&<ScopeFacts x={x} reading={profile} name={name} charts={body===main?cards.map(({c})=>c):[]} index={tab-1} enter={enter} openEmployee={openEmployee}/>}
+        </div>})
+      }
+      addSection(inline?.name??g.name,tiles.length+(inline?.ids.length??0),main)
+      for(const z of rest) addSection(z.name,z.ids.length,
+        drawZone(z,undefined,focused?<></>:insight(z.name,[],false)))
+      return null
+    }
+    return (
+      <div key={tab + g.name} className="ly-section" data-section={g.name}>
+        {main}
+        {rest.map((z) => drawZone(z, undefined, insight(z.name, [], false)))}
       </div>
     )
   })
   const reading = (
-    <div key="professional-reading" className="canvas-reading" role="region"
+    <div key="professional-reading" className="canvas-reading" role="region" tabIndex={-1}
       aria-label={title + (tab ? ' 智询洞察' : ' AI 解读')}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
-        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, showEvidence }}
+        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, subject, profile, people, showEvidence }}
       />
     </div>
   )
@@ -642,7 +706,7 @@ export function Layered({
     >
       <div className="ly-top">
         <h2>智询分析画布</h2>
-        <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>
+        {!dashboard && <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>}
         <button
           className="vp-ask"
           onClick={(e) =>
@@ -651,7 +715,8 @@ export function Layered({
         >
           <I k="spark" s={16} /> {tab ? '查看智询洞察' : '查看解读'}
         </button>
-        <div className="ly-switch">
+        <div className="ly-switch" title={dashboard?'切换解读深度，两档均保留全部图表':undefined}>
+          {dashboard&&<span className="tp-depth-label">解读</span>}
           {['精简', '全面'].map((s, i) => (
             <button
               key={s}
@@ -685,9 +750,11 @@ export function Layered({
           ))}
         </div>
       </div>
-      {!orgHome && <Stats items={Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
-      {!orgHome && reading}
-      {full &&
+      {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
+      {!orgHome && <Generation delay={dashboard&&demo?830:0}>{reading}</Generation>}
+      {dashboard&&tab===2&&profile?.rotation&&<RotationPanel rotation={profile.rotation} x={x} enter={enter} visit={openEmployee}/>}
+      {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={readingKey('review',x.version,x.revision,scope)} review={profile.review}/>}
+      {loadCharts &&
         !payload?.facts &&
         (payload?.failed ? (
           <p role="alert">
@@ -706,7 +773,7 @@ export function Layered({
         ) : (
           <p role="status">正在读取全面明细</p>
         ))}
-      {overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
+      {dashboard ? <TopicBoard key={id} page={focused} native={native} full={full}/> : overview ? overview(orgHome ? [reading, ...sections] : sections) : sections}
     </div>
   )
 }

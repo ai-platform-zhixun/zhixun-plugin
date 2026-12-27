@@ -31,7 +31,7 @@ export function organizationPosition(x: Data, month: string) {
       !number(degrees) ||
       !number(young) ||
       !number(ageCount) ||
-      !number(planned) ||
+      (planned != null && !number(planned)) ||
       !number(rotated) ||
       !number(workCount) ||
       !number(hours) ||
@@ -50,7 +50,7 @@ export function organizationPosition(x: Data, month: string) {
         degrees,
         young,
         ageCount,
-        planned,
+        planned: planned ?? undefined,
         rotated,
         workCount,
         hours,
@@ -58,7 +58,7 @@ export function organizationPosition(x: Data, month: string) {
         work: utilization(hours, days),
         edu: share(degrees, n),
         age: ageCount > 0 ? share(young, ageCount) : undefined,
-        plan: share(planned, n),
+        plan: planned == null ? undefined : share(planned, n),
       },
     ]
   })
@@ -86,7 +86,7 @@ export function organizationPosition(x: Data, month: string) {
     work: median(peers.map((row) => row.work)),
     edu: median(peers.map((row) => row.edu)),
     age: ages.length >= 2 ? median(ages) : undefined,
-    plan: median(peers.map((row) => row.plan)),
+    plan: peers.every(row => row.plan != null) ? median(peers.map(row => row.plan!)) : undefined,
   }
 }
 
@@ -104,7 +104,7 @@ function rollupPosition(x: Data, unit: string, month: string) {
     !number(row.工时) ||
     !number(row.工作日) ||
     row.工作日 <= 0 ||
-    !number(plan) ||
+    (plan != null && !number(plan)) ||
     !number(rotated) ||
     !number(ageCount)
   )
@@ -127,15 +127,19 @@ function rollupPosition(x: Data, unit: string, month: string) {
     work: utilization(row.工时, row.工作日),
     edu: share(degrees, total),
     age: ageCount > 0 ? share(young, ageCount) : undefined,
-    plan: share(plan, total),
+    plan: plan == null ? undefined : share(plan, total),
   }
 }
 
 export function consecutiveReviews(x: Data) {
   const rows = new Map<number, Set<string>>()
+  const schemes = new Map<number, Set<string>>()
   for (const item of x.facts?.annual ?? []) {
     if (!/^\d{4}$/.test(String(item.年度)) || !string(item.等级)) continue
     const year = Number(item.年度)
+    const labels = schemes.get(year) ?? new Set<string>()
+    labels.add(string(item.方案))
+    schemes.set(year, labels)
     const grades = rows.get(year) ?? new Set<string>()
     grades.add(string(item.等级))
     rows.set(year, grades)
@@ -146,7 +150,8 @@ export function consecutiveReviews(x: Data) {
   const run: { year: number; grade: string }[] = []
   for (let year = latest; ; year--) {
     const grades = rows.get(year)
-    if (grades?.size !== 1) break
+    if (grades?.size !== 1 || schemes.get(year)?.size !== 1 ||
+        !schemes.get(latest)?.has([...schemes.get(year)!][0])) break
     const grade = [...grades][0]
     if (!['良好', '优秀'].includes(grade)) break
     run.push({ year, grade })
@@ -254,6 +259,7 @@ const reviews: ScriptedReview[] = [
 ]
 
 export function scriptedFeedback(x: Data) {
+  if (x.model === '1.3') return []
   const latest = x.facts?.months?.find((row) => row.月份 === '2026-11')
   return (
     reviews.find(

@@ -3,6 +3,7 @@ import { ScopePage, SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
+import { AnalysisEngine } from './AnalysisEngine'
 import { I } from './Charts'
 import { Report } from './Report'
 import { HoursCharts } from './HoursCharts'
@@ -417,7 +418,7 @@ type PortraitProps = {
 }
 export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   const [{ view, focus }, select] = useState<{ view: View; focus?: Focus }>({ view: '概览' })
-  const [rail, toggle] = useState(true)
+  const [rail, toggle] = useState(false)
   const [reading, setReading] = useState<Dimension | null>(null)
   function read(dim: Dimension | null) {
     setReading(dim)
@@ -436,7 +437,6 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   function closeOverlay() {
     if ((canvas.current?.closest('.hr-container')?.clientWidth ?? 0) <= 920) toggle(false)
   }
-  useEffect(closeOverlay, [])
   function show(next: View, tool?: Focus) {
     closeOverlay()
     setReading(null)
@@ -579,7 +579,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
 }
 export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   const [board, setBoard] = useState(false)
-  const [active, open] = useState<Kind | null>(null)
+  const [active, open] = useState<Kind | 'engine' | null>(null)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
   const [dark, setDark] = useState(theme)
   useEffect(() => {
@@ -591,7 +591,9 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   return (
     <SnapshotProvider entry={entry}>
       <div className="zx-hr" data-dark={dark}>
-        {active ? (
+        {active === 'engine' ? (
+          <AnalysisEngine back={() => open(null)} />
+        ) : active ? (
           <ModelProvider>
             <ScopePage person={active === '员工'} back={() => open(null)} />
           </ModelProvider>
@@ -601,7 +603,7 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
               <I k="back" s={17} />
               返回主会话
             </button>
-            <Home start={open} dark={dark} />
+            <Home start={open} dark={dark} engine={() => open('engine')} />
           </>
         )}
       </div>

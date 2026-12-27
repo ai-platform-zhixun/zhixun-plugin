@@ -311,8 +311,16 @@
 .zx-hr [data-wk] .hr-reading-body > p[data-section='总结'] {
   font-weight: 600;
 }
-.zx-hr [data-wk] .ly-reading .hr-reading-body > p > b {
-  color: var(--action);
+.zx-hr [data-wk] .ly-reading .hr-reading-body > p {
+  color: var(--hr-reading-text);
+}
+.zx-hr [data-wk] .ly-reading .hr-reading-body > p:first-child {
+  color: var(--hr-reading-title);
+}
+.zx-hr [data-wk] .ly-reading .hr-reading-body > p > b,
+.zx-hr .hr-container[data-wk] .ly .hw-stats section b,
+.zx-hr .hr-container[data-wk] .ly .ly-group-copy strong {
+  color: var(--hr-reading-key);
 }
 .zx-hr [data-wk] .ly .hr-insight-attention {
   padding: 5px 8px;

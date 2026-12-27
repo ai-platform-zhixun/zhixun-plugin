@@ -12,7 +12,7 @@ export type Peer = Snapshot['units'][number] & {
   trips: number
   leave: number
   qualified: number
-  reviews: number
+  reviews: number | null
   present: number
 }
 export type Data = Snapshot & import("./layered-cache").Extension & {
@@ -172,7 +172,7 @@ export function sheet(x: Data, id: Key): Grid[] {
         add(
           '测评年度',
           ['起始年及类型', '人数', '记录数'],
-          (a.测评登记 as RecordRow[]).map((r) => [r.起始年 + ' · ' + r.类型, r.人数, r.记录数]),
+          (a.测评登记 as RecordRow[]).map((r) => [[r.起始年 ?? '年度未登记', r.类型].filter(Boolean).join(' · '), r.人数, r.记录数]),
         )
         detail(a, '有明确年度的考核登记', '年度 登记等级 人数 条数', '考核年度')
         break
@@ -293,11 +293,11 @@ export function insight(x: Data, id: Key, p: Plan, q = ''): string[] {
     ]
   if (id === 'coverage' && !i)
     return [
-      '资格登记 ' + x.qualified + ' 人，共 ' + x.certificates + ' 条，与 360 测评交集 ' + a!.资格与360交集 + ' 人',
+      '资格登记 ' + x.qualified + ' 人，共 ' + x.certificates + ' 条，与 360 测评交集 ' + fmt(a!.资格与360交集 as V, ' 人'),
       d.basis,
     ]
   if (id === 'reviews' && !i)
-    return ['历史 360 测评覆盖 ' + x.reviews + ' 人，占 ' + percent(x.reviews, x.count), d.basis]
+    return x.reviews == null ? ['未登记 360 测评', '专项测评未标明评价来源。'] : ['历史 360 测评覆盖 ' + x.reviews + ' 人，占 ' + percent(x.reviews, x.count), d.basis]
   if (id === 'retirement')
     return [
       '未来三年预计退休 ' + fmt(x.retire, ' 人') + (top ? '，' + top[0] + ' 年最多，' + top[1] + ' 人' : ''),

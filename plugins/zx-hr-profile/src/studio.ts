@@ -2,7 +2,7 @@ import { validSet, type Spec } from './explore.ts'
 export type Kind = 'org' | 'person'
 export const tabs = {
   org: ['概览', '组织结构', '人员配置', '组织能力', '工时投入', '全部信息'],
-  person: ['概览', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入', '全部信息'],
+  person: ['概览', '基本信息', '关键历练', '360评价', '成就信息', '工作投入', '全部信息'],
 }
 export const tags = [
   '入司满10年',

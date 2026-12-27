@@ -38,7 +38,7 @@ export function GroupInsight({ name, copy, primary = true }: {
         <div className="ly-group-copy">
           <strong>{copy.title}</strong>
           <p>{copy.analysis}</p>
-          <p className="hr-insight-attention"><b>关注</b>　<InsightNumbers text={copy.advice} /></p>
+          {copy.advice&&<p className="hr-insight-attention"><b>关注</b>　<InsightNumbers text={copy.advice} /></p>}
           <details>
             <summary>查看依据</summary>
             <ul>{copy.evidence.map(line => <li key={line}>{line}</li>)}</ul>

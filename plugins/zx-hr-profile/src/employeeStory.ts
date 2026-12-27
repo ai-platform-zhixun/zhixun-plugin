@@ -62,7 +62,7 @@ export function story(x: Data) {
         ? annual.at(-1)![0] + ' 年考核登记为“' + annual.at(-1)![1].join('、') + '”'
         : ''
   const prompt = rep
-    ? '在“' + rep.任务名称 + '”中，哪些具体工作由本人承担？'
+    ? '在“' + rep.任务名称 + '”中，这位员工具体负责哪些工作？'
     : change
       ? '从' + change.原岗位 + '转岗后，哪些经验可以沿用？'
       : '现岗位最需要补充哪类实践经验？'

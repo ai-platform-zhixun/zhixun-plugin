@@ -8,7 +8,7 @@ import type { Data } from './analysis'
 
 // Same ECharts modules and renderer as the visual workbench, bundled independently.
 use([CanvasRenderer, PieChart, BarChart, GridComponent])
-export const spectrum = ['#5598ff', '#14b99e', '#eda324', '#879bb6', '#9274eb', '#df628e', '#35adcb']
+export const spectrum = ['#5598ff', '#14b99e', '#eda324', '#879bb6', '#254e89', '#e96d47', '#35adcb']
 export type Series = [string, number][]
 const format = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 3 })
 function Plot({
@@ -45,7 +45,7 @@ function Plot({
                   {
                     type: 'pie',
                     center: ['50%', '50%'],
-                    radius: ['76%', '97%'],
+                    radius: box.closest('.tp-board') ? [32, 41] : ['76%', '97%'],
                     label: { show: false },
                     labelLine: { show: false },
                     stillShowZeroSum: false,
@@ -132,7 +132,7 @@ export function Composition({
   select?: (i: number) => void
   status?: boolean
 }) {
-  const palette = status ? ['#9674ed', '#e05289', '#eda326', '#12b899', '#8292ac'] : spectrum
+  const palette = status ? ['#3276d6', '#e05289', '#eda326', '#12b899', '#8292ac'] : spectrum
   const complete = total > 0 && rows.reduce((sum, r) => sum + r[1], 0) === total
   return (
     <div className="vp-composition">
@@ -195,7 +195,7 @@ export function Coverage({ x, select }: { x: Data; select?: (i: number) => void 
       )}
       <footer>
         <span>资格登记 {format(x.qualified)} 人</span>
-        <span>360 测评 {format(x.reviews)} 人</span>
+        <span>360 测评 {x.reviews == null ? '未登记' : format(x.reviews) + ' 人'}</span>
       </footer>
     </div>
   )

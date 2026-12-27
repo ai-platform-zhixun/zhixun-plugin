@@ -5,6 +5,7 @@ import { media, streamResponse } from './stream.ts'
 import { isPrompt } from './semantic.ts'
 import { requestOK } from './studio.ts'
 import { query } from './bridge.mjs'
+import { validTagRequest } from './tag-model.ts'
 
 export const name = 'zx-hr-profile'
 export const inject = ['connection']
@@ -68,8 +69,14 @@ export function registerProfile(ctx: Context, scopedChat: boolean, read: typeof 
           return streamResponse((signal, send) => generate(ctx, body, signal, read, send), parent, () => { pending-- })
         }
         if (isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
-        if (body.refresh === true) delete body.refresh
-        if (!validPage(body) && (raw.length > 256 || !requestOK(body))) return json(null, 400)
+        if (body.op === 'tag') {
+          if (!validTagRequest(body)) return json(null, 400)
+        } else if (body.op === 'analysis') {
+          if (Object.keys(body).length !== 1) return json(null, 400)
+        } else {
+          if (body.refresh === true) delete body.refresh
+          if (!validPage(body) && (raw.length > 256 || !requestOK(body))) return json(null, 400)
+        }
         if (pending >= 3) return json(null, 429)
         pending++
         try {

@@ -17,7 +17,7 @@ test('总结只说一句，不能将长清单和空话塞回正文',()=>{
 })
 test('人力和领导都能直接结束汇报，不为凑建议再请求一次模型',async()=>{
   const revision='a'.repeat(32)
-  const snapshot=async()=>({edition:'simulation',version:'P1-20261219.1',date:'2026-12-19',revision,
+  const snapshot=async()=>({edition:'simulation',version:'V1.3-20261219',date:'2026-12-19',revision,
     org:[{},{},{},{}],count:10,path:[],tags:[],months:[
       {月份:'2026-10',记录人数:10,人均有效小时:160,人均工作日:20},
       {月份:'2026-11',记录人数:10,人均有效小时:176,人均工作日:22}]})

@@ -227,7 +227,7 @@ function employee(x: Data, tab: number, hr: boolean) {
       if (hr && own && coord)
         return brief(
           name + '已有经办和协调经验，具备向项目负责人发展的基础。',
-          '本人经办了“' + own.任务名称 + '”，并协调完成了“' + coord.任务名称 + '”。',
+          name + '经办了“' + own.任务名称 + '”，并协调完成了“' + coord.任务名称 + '”。',
           '下一次同类任务可以由' + name + '安排分工、把握进度，并对最终成果负责。',
         )
       return brief(

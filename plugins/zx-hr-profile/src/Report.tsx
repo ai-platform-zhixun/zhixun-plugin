@@ -26,7 +26,7 @@ const icons: Record<Dimension, string> = {
   工时投入: 'clock',
   基本信息: 'user',
   关键历练: 'work',
-  能力素质: 'layers',
+  '360评价': 'layers',
   成就信息: 'medal',
   工作投入: 'clock',
 }
@@ -173,7 +173,7 @@ function TimeAnalysis({ emp, compare }: { emp: boolean; compare: boolean }) {
         rows={
           emp
             ? [
-                ['本人', week.personal.toFixed(1) + ' 小时'],
+                ['个人', week.personal.toFixed(1) + ' 小时'],
                 ['部门人均', deptWeek.toFixed(1) + ' 小时'],
                 ['有效样本', '20 人周'],
               ]
@@ -206,7 +206,7 @@ function TimeAnalysis({ emp, compare }: { emp: boolean; compare: boolean }) {
           [
             '完整周工时',
             (emp ? week.personal : deptWeek).toFixed(1) + ' 小时',
-            week.period + ' · ' + (emp ? '本人' : '人均'),
+            week.period + ' · ' + (emp ? '个人' : '人均'),
           ],
         ]}
       />
@@ -418,7 +418,7 @@ function Evidence({ dim, focus }: { dim: Dimension; focus?: Focus['visual'] }) {
           </Box>
         </>
       )
-    case '能力素质':
+    case '360评价':
       return (
         <>
           {pair(

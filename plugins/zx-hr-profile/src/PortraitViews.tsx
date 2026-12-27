@@ -18,7 +18,7 @@ type Visit = (code: string) => void
 const number = (v: unknown) => (v == null ? '—' : String(v))
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) + '%' : '—')
 const time = (n: number | null) => (n == null ? '—' : Number(n.toFixed(2)) + ' 小时')
-const colors = ['var(--blue)', 'var(--jade)', '#9481ea', '#e79a30', '#38aecc']
+const colors = ['var(--blue)', 'var(--jade)', 'var(--hr-series-coral)', '#e79a30', '#38aecc']
 export function useRoster(x: Data, enabled: boolean) {
   const pool = useSnapshots()
   const [loaded, set] = useState<{ key: string; list: Member[] }>(),
@@ -151,7 +151,7 @@ export function Dash({
         {card(
           3,
           'layers',
-          '能力素质',
+          '360评价',
           '已登记 ' + number(c.资格登记条数) + ' 条专业资格。',
           '资格登记不代表当前有效，需结合岗位要求、测评和实际经历核查。',
           <div className="px-milestones">
@@ -217,7 +217,7 @@ export function Identity({
   }
   return (
     <section className="px-id">
-      <Face code={b.工号} name={who(x)} photo={typeof b.照片 === 'string' ? b.照片 : undefined} />
+      <Face code={b.工号} name={who(x)} fallback={x.facts?.profile?.[0]?.性别==='女'?1:0} photo={typeof b.照片 === 'string' ? b.照片 : undefined} />
       <h2>{who(x)}</h2>
       <p>{number(b.登记岗位)}</p>
       <button aria-label="查看完整基本信息" onClick={() => goto(1)}>
@@ -232,6 +232,7 @@ export function Identity({
           ['政治面貌', x.facts?.profile?.[0]?.党群],
           ['职级', b.职级],
           ['学历', b.最高学历],
+          ['学位', b.最高学位],
           ['专业', b.专业],
           ['司龄', duration('司龄整月')],
           ['现部门', typeof x.facts?.position?.[0]?.现部门月数 === 'number' ? x.facts.position[0].现部门月数 + ' 个月' : '—'],

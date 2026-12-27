@@ -7,7 +7,7 @@ export const question = '模拟在册10人，其中在岗8人、出差2人。按
 // Never use the file reader as a source for the live model.
 export async function syntheticScope(scope) {
   assert.deepEqual(scope, {path:[], tags:[]})
-  return {edition:'simulation',version:'P1-20261219.1',date:'2026-12-19',path:[],tags:[],
+  return {edition:'simulation',version:'V1.3-20261219',date:'2026-12-19',path:[],tags:[],
     count:10,org:[{},{},{},{}],status:{在岗:8,出差:2}}
 }
 
@@ -15,6 +15,7 @@ export async function checkLive({page, desk, out, trace, live}) {
   page.setDefaultTimeout(40000)
   await page.getByRole('button',{name:'组织画像',exact:true}).click()
   await desk.locator('nav.hw-tabs').getByText('概览',{exact:true}).click()
+  await desk.getByRole('button',{name:'展开智询',exact:true}).click()
   const rail = desk.locator('.hr-rail:visible')
   const input = rail.getByLabel('输入画像问题')
   const turns = rail.locator('[data-scoped-turn]')

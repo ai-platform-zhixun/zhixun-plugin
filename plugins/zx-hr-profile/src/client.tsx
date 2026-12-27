@@ -1,3 +1,9 @@
+import leader from './leader.css'
+import insightSignals from './insight-signals.css'
+import rotationStyles from './rotation.css'
+import reviewStyles from './review360.css'
+import topicBoard from './topic-board.css'
+import readingDensity from './reading-density.css'
 import { ConversationHost, type HostConversation } from './PortraitConversation'
 import chat from './chat.css'
 import insightPage from './insight-page.css'
@@ -16,6 +22,15 @@ import { OverviewEntry } from './overview-entry'
 import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
+import engine from './engine.css'
+import galleryStyles from './tag-gallery.css'
+import resultsStyles from './result-library.css'
+import queueStyles from './task-console.css'
+import demoStyles from './analysis-demo.css'
+import tags from './tags.css'
+import management from './tag-library.css'
+import sourceFields from './source-fields.css'
+import atlas from './tag-atlas.css'
 import workspace from './workspace.css'
 import views from './views.css'
 export const name = 'zx-hr-profile'
@@ -37,10 +52,10 @@ interface Client {
 function Icon() {
   return (
     <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="16.5" cy="8" r="3.5" fill="#62cbb2" />
-      <path d="M11 19a5.5 5.5 0 0 1 11 0Z" fill="#62cbb2" />
-      <circle cx="9" cy="7" r="4" fill="#169873" />
-      <path d="M1 20a8 8 0 0 1 16 0Z" fill="#169873" />
+      <circle cx="16.5" cy="8" r="3.5" fill="#f28354" />
+      <path d="M11 19a5.5 5.5 0 0 1 11 0Z" fill="#f28354" />
+      <circle cx="9" cy="7" r="4" fill="#2871d2" />
+      <path d="M1 20a8 8 0 0 1 16 0Z" fill="#2871d2" />
     </svg>
   )
 }
@@ -68,6 +83,8 @@ export function apply(ctx: Client) {
       layout +
       '\n' +
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
+    node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + reviewStyles + '\n' + rotationStyles
+    node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

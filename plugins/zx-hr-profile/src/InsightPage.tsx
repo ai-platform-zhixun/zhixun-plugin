@@ -1,8 +1,16 @@
+import { LeaderBrief } from './LeaderBrief'
+import brand from './brand.png'
+import { employeeAnswer, employeeEvidence } from './employee-evidence'
+import { answerFor, evidenceReport, period, plain, workPlot } from './reading-basis'
+import { hasCoverage, scopeAnswer, scopeRelease } from './scope-insights'
+import { exampleReading, liveReading, recommendedQuestions, selectedExample } from './executive-reading'
+import { leaderView } from './leader'
+import { Comparison } from './ReadingVisuals'
 import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Data, Peer } from './analysis'
 import { I } from './Charts'
-import { Loading } from './Loading'
+import { Generation, Loading } from './Loading'
 import { InsightNumbers } from './InsightText'
 import { generateInsightPlot, generationDelay, type GenerationReason, type InsightPlot } from './insight-generation'
 import { playDemo } from './demo-playback'
@@ -12,7 +20,11 @@ import { canComplete, insightQuestions, insightReport, insightTopics, type Indic
 import { crossDimensionInsight } from './cross-dimension-insight'
 import { tabs } from './studio'
 
+import { TagAnalysis } from './TagAnalysis'
+
 export type InsightState = {
+  tagId: string
+  setTagId: (id: string) => void
   active: boolean
   available: boolean
   setInsights: (v: boolean) => void
@@ -21,6 +33,7 @@ export type InsightState = {
 }
 
 type Props = {
+  openEmployee: (code: string) => void
   x: Data
   name: string
   insight: InsightState
@@ -28,7 +41,7 @@ type Props = {
   enter: (path: number[]) => void
 }
 type View = { topic: string; question?: string }
-type Job = { id: number; started: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean }
+type Job = { id: number; started: number; target: View; previous?: View; reason: GenerationReason; discuss: boolean; response?: string }
 type Turn = { view: View; question: string; reply: string; info: TurnInfo; stopped?: boolean }
 
 function chartTopic(item: Indicator, person: boolean) {
@@ -69,7 +82,7 @@ function QuestionChart({
       </header>
       {plot.comparisonLabel && plot.rows.some((row) => row.comparison != null) && (
         <p className="ix-key">
-          <span>本人</span>
+          <span>个人</span>
           <span>{plot.comparisonLabel}</span>
         </p>
       )}
@@ -246,12 +259,12 @@ function Evidence({
             <I k="x" />
           </button>
         </header>
-        <div className="ix-facts">
+        <Generation key={item.title}><div className="ix-facts">
           <p>{scope}</p>
           {item.details.map((v, i) => (
             <p key={i}>{v}</p>
           ))}
-        </div>
+        </div></Generation>
         <footer>
           <button onClick={close}>返回洞察</button>
           {drill && <button onClick={drill}>下钻生成</button>}
@@ -268,7 +281,6 @@ function Structure({ x, name, enter, goto }: Pick<Props, 'x' | 'name' | 'enter' 
   const [unit] = x.path
   const branch = x.path.length === 1
   const department = x.path.length === 2
-  const headquarters = branch && x.units[unit]?.label === '集团本部'
   const groups = (branch ? x.depts : x.units).flatMap((g, index) =>
     g.label && g.count > 0 && (branch || !x.rollups?.some((r) => r.index === index))
       ? [{ label: g.label, count: g.count, index }]
@@ -291,25 +303,23 @@ function Structure({ x, name, enter, goto }: Pick<Props, 'x' | 'name' | 'enter' 
         <div className="ix-structure-nodes">
           <span>正职 · {chain?.总监 ? '已登记' : '暂无登记'}</span>
           <span>副职 · {chain?.副总监 ? '已登记' : '暂无登记'}</span>
-          <span>工作组 · {chain?.工作组 == null ? '暂无登记' : chain.工作组 + ' 组'}</span>
+          <span>工作组 · {selectedExample(x)==='dept'?'4 组':chain?.工作组 == null ? '暂无登记' : chain.工作组 + ' 组'}</span>
         </div>
       ) : (
         <div className="ix-structure-nodes">
-          {groups.map((g, i) => {
-            const path = !branch ? [g.index] : headquarters && i < 3 ? [unit, g.index] : undefined
+          {groups.map((g) => {
+            const path = !branch ? [g.index] : [unit, g.index]
             const node = (
               <>
                 <strong>{g.label}</strong>
                 <small>{g.count} 人</small>
               </>
             )
-            return path ? (
+            return (
               <button key={g.index} aria-label={g.label + ' 洞察'} onClick={() => enter(path)}>
                 {node}
                 <I k="right" s={13} />
               </button>
-            ) : (
-              <span key={g.index}>{node}</span>
             )
           })}
         </div>
@@ -330,7 +340,20 @@ const patterns: [RegExp, string][] = [
   [/项目|成果|重点工作|跟进|研究/, '重点工作'],
   [/近期|变化/, '近期变化'],
 ]
-export function InsightPage({ x, name, insight, goto, enter }: Props) {
+
+// The home page and its suggested questions share one conversation.
+function profileReply(r: ReturnType<typeof exampleReading>, clean: string) {
+  const exact = r.questions.find(([q]) => q === clean)
+  if (exact) return plain(exact[1])
+  if (/加班|负荷|饱和度|360|上级评价|同级评价|下级评价/.test(clean) && r.dimensions.length === 5) return answerFor(r, 4, clean).join(' ')
+  const terms = [...new Set([...clean].slice(1).map((_, i) => clean.slice(i, i + 2)).filter(s => /^[\u4e00-\u9fa5]{2}$/.test(s)))]
+  const best = r.questions.map(([title, answer]) => ({
+    answer, score: terms.reduce((sum, term) => sum + (title.includes(term) ? 4 : answer.includes(term) ? 1 : 0), 0),
+  })).sort((a, b) => b.score - a.score)[0]
+  if (best?.score >= 4) return plain(best.answer)
+}
+
+export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Props) {
   const person = !!x.person
   const full = canComplete(x)
   const topics = insightTopics(person)
@@ -344,7 +367,33 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
     discuss: false,
   }))
   const [item, open] = useState<Indicator>()
-  const [panel, toggle] = useState(false)
+  const [presenting, setPresenting] = useState(false)
+  const [chatOpen, toggle] = useState(false)
+  const panel = chatOpen && !presenting
+  const example = selectedExample(x)
+  const [expandedReading, depth] = useState(!!example)
+  const [folded, fold] = useState(false)
+  const [library, setLibrary] = useState(false)
+  const [alternate, rephrase] = useState(false)
+  const reading=useMemo(()=>example?exampleReading(example,alternate,x):hasCoverage(x)||(x.person&&!x.tags?.length&&(x as Data&{release?:string}).release===scopeRelease)?liveReading(x,name):undefined,[example,alternate,x,name])
+  const date=example?period:x.date
+  const comparison = useMemo(()=>library && example==='group' ? leaderView(x) : undefined,[library,example,x])
+  function reportFor(value:string){
+    return example&&reading?evidenceReport(example,reading,value):insightReport(x,value,full)
+  }
+  function plotFor(value:string,query?:string){
+    if(!example||value==='考核与 360')return generateInsightPlot(x,name,value,full,query)
+    if(example==='group'&&(value==='工作投入'||value==='出差与调配'))return generateInsightPlot(x,name,value,full,query)
+    return value==='工作投入'?workPlot(example,query):undefined
+  }
+  useEffect(() => {
+    if (!presenting) return
+    const exit = (event:KeyboardEvent) => {
+      if (event.key === 'Escape' && !item) setPresenting(false)
+    }
+    window.addEventListener('keydown',exit)
+    return () => window.removeEventListener('keydown',exit)
+  },[presenting,item])
   const [draft, edit] = useState('')
   const [past, save] = useState<Turn[]>([])
   const [stack, history] = useState<View[]>([])
@@ -358,11 +407,17 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   }
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
+  function focusChat() {
+    setPresenting(false)
+    toggle(true)
+    requestAnimationFrame(() => top.current?.querySelector<HTMLElement>('.ix-chat [aria-label="输入画像问题"]')?.focus({preventScroll:true}))
+  }
   const topic = current?.view.topic ?? initialTopic
-  const r = useMemo(() => insightReport(x, topic, full), [x, topic, full])
+  const r = useMemo(() => reportFor(topic), [x, topic, full,reading])
   const question = current?.view.question
-  const plot = useMemo(() => generateInsightPlot(x, name, topic, full, question), [x, name, topic, full, question])
-  const cross = useMemo(() => topic === '全景' && !question ? crossDimensionInsight(x, insight.available) : undefined,
+  const panorama = topic==='全景' && !question
+  const plot = useMemo(() => plotFor(topic,question), [x, name, topic, full, question])
+  const cross = useMemo(() => !example && topic === '全景' && !question ? crossDimensionInsight(x, insight.available) : undefined,
     [x, topic, question, insight.available])
   const dimensions = tabs[person ? 'person' : 'org']
   const summary = question && plot ? [plot.note] : cross ? [cross.summary] : r.lines
@@ -376,7 +431,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
     }
     return insightQuestions[t]
   }
-  const compareQuestion = person ? '我的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
+  const compareQuestion = person ? example ? name + '的饱和度和部门相差多少？' : name + '的工时饱和度高于部门中位数吗？' : '各单位的工时饱和度差多少？'
   const showStructure = !person && (topic === '全景' || topic === '组织结构')
   const charts = showStructure ? r.charts.filter((chart) => !/分布|部门结构/.test(chart.title)).slice(0, 2) : r.charts
   const scroll = () => top.current?.closest('.hr-content')?.scrollTo(0, 0)
@@ -384,15 +439,21 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   useEffect(() => {
     if (!pending) return
     const { target, previous, reason, discuss } = pending
-    let reply = ''
-    if (discuss && target.question) {
-      const result = insightReport(x, target.topic, full)
-      const figure = generateInsightPlot(x, name, target.topic, full, target.question)
+    let reply = pending.response ?? ''
+    if (pending.response===undefined && discuss && target.question) {
+      const result = reportFor(target.topic)
+      const figure = plotFor(target.topic,target.question)
       reply = figure?.note || [result.lines[0], result.lines[1], result.watch[0]?.text]
         .filter((line, index, list) => !!line && list.indexOf(line) === index).join('\n') || result.notice
     }
     timer.current = playDemo(reply, generationDelay[reason], showPartial, () => {
       if (id.current !== pending.id) return
+      if(pending.response!==undefined){
+        save(list=>[...list.slice(-19),{view:target,question:target.question!,reply,
+          info:{...demoInfo(pending),ended:Date.now()}}])
+        schedule(undefined)
+        return
+      }
       if (
         previous &&
         reason !== 'entry' &&
@@ -407,6 +468,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
           { view: target, question: target.question!, reply, info: { ...demoInfo(pending), ended: Date.now() } },
         ])
       }
+      if(reason==='regenerate') rephrase(value=>!value)
       present({ view: target, generation: pending.id })
       setTopic(target.topic)
       schedule(undefined)
@@ -425,10 +487,16 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
     schedule({ id: ++id.current, started: Date.now(), target, previous: current?.view, reason, discuss })
     if (discuss) {
       edit('')
+      setPresenting(false)
       toggle(true)
     }
     open(undefined)
     scroll()
+  }
+
+  function showTopics() {
+    setLibrary(true)
+    requestAnimationFrame(()=>top.current?.querySelector('.ix-explore')?.scrollIntoView({block:'center'}))
   }
 
   function stop() {
@@ -455,12 +523,12 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
     history([])
     save([])
     edit('')
-    toggle(false)
     restore({ topic: '全景' })
   }
 
   function drillScope(path: number[], focus = '全景') {
-    if (pending || path.join() === x.path.join()) return
+    if (path.join() === x.path.join()) return
+    if(pending)stop()
     setTopic(focus)
     enter(path)
   }
@@ -475,26 +543,24 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
     if (!question || pending) return
     const preset = question === compareQuestion ? '工作投入' : topics.find((t) => questionFor(t) === question)
     const destination = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
-    if (!destination || /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)) {
+    const unsupported = /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)
+    const records = person && !unsupported && !preset ? employeeAnswer(reading?.employee ?? employeeEvidence(x), question) : undefined
+    const reply = (!unsupported && !preset && scopeAnswer(reading,question)) || records?.map(plain).join(' ') || (example && reading && !unsupported && !preset ? profileReply(reading, question) : undefined)
+    if (reply || !destination || unsupported) {
+      showPartial('')
       edit('')
-      toggle(true)
-      save((list) => [
-        ...list.slice(-19),
-        {
-          question,
-          info: { id: ++id.current, started: Date.now(), ended: Date.now() },
-          reply: '暂不支持这个问题。可以选下面的问题生成洞察。',
-          view: { topic },
-        },
-      ])
+      focusChat()
+      schedule({id:++id.current,started:Date.now(),target:{topic,question},reason:'question',discuss:true,
+        response:reply??'暂不支持这个问题。可以选下面的问题生成洞察。'})
       return
     }
     run({ topic: destination, question }, 'question', true)
   }
 
   const visibleQuestions = [
+    ...(example==='group'&&reading&&panorama?recommendedQuestions(example,reading).slice(0,4):[]),
     ...(x.path.length === 0 && question !== compareQuestion ? [compareQuestion] : []),
-    ...suggested.filter((t) => t !== topic).map(questionFor),
+    ...suggested.filter(t=>t!==topic&&(!(example==='group'&&panorama)||['工作投入','出差与调配','近期变化'].includes(t))).map(questionFor),
   ]
   const prompts = (
     <div className="ix-prompts" aria-label="推荐问题">
@@ -508,23 +574,28 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
   return (
     <div
       className="ix"
+      data-presenting={presenting}
       ref={top}
       data-topic={topic}
       data-generating={pending?.reason}
       data-generation={current?.generation}
     >
       {panel && (
-        <aside className="hr-rail ai-panel ix-chat">
-          <header>
-            <b>
-              <I k="spark" /> 智询
-            </b>
-            <button aria-label="收起洞察对话" onClick={() => toggle(false)}>
-              <I k="closePane" />
-            </button>
-          </header>
+        <aside className="hr-rail ai-panel ix-chat" aria-label="洞察对话">
+          <div className="ai-panel-header">
+            <div className="ai-panel-title"><img src={brand} width={20} alt="" />智询</div>
+            <div className="ai-panel-header-actions">
+              <button className="ai-header-btn" aria-label="新建对话" disabled={!!pending}
+                onClick={() => {save([]); edit(''); focusChat()}}>
+                <I k="newChat" />
+              </button>
+              <button className="ai-header-btn" aria-label="收起洞察对话" onClick={() => toggle(false)}>
+                <I k="closePane" />
+              </button>
+            </div>
+          </div>
           <small>
-            {name} · {x.date}
+            {name} · {date}
           </small>
           <PortraitConversation native
             draft={draft}
@@ -533,7 +604,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
             busy={!!pending}
             submit={() => ask(draft)}
             cancel={stop}
-            tools={null}
+            tools={<div className="hr-chat-tools"><span title={name}>{name}</span></div>}
           >
             <div className="hr-transcript">
               <div className="hr-chat" ref={log} role="log">
@@ -550,7 +621,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       {v.stopped && (
                         <small>
                           已停止{' '}
-                          <button disabled={!!pending} onClick={() => run(v.view, 'question', true)}>
+                          <button disabled={!!pending} onClick={() => ask(v.question)}>
                             重试
                           </button>
                         </small>
@@ -574,19 +645,26 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
       )}
       <div className="ix-main">
         <div className="ix-head">
-          <h2>智询洞察</h2>
+          <h2><img src={brand} width={24} height={24} alt=""/>智询洞察</h2>
           <span>
-            {name}
-            {person ? ' · ' + String(x.person?.基本信息.登记岗位 ?? '') : ''}
+            {panorama?person?'员工画像':'组织画像':name}
           </span>
+          {!panel && !presenting && <button type="button" className="lb-present" aria-label="展开洞察对话" onClick={focusChat}>
+            <I k="newChat" s={15}/>展开对话
+          </button>}
+          <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
+            <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
+          </button>
           <details className="ix-data">
             <summary>数据说明</summary>
             <div>
               <strong>
-                {name} · {x.date}
+                {name} · {date}
               </strong>
-              <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
-              {r.notice && <p>{r.notice}</p>}
+              {example?<p>统计至 11 月末。折算饱和度按有效工时除以有效人日与 7 小时的乘积计算，核准加班单列。未来任务以计划日期标注，试排不改动排班记录。</p>:<>
+                <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
+                {r.notice && <p>{r.notice}</p>}
+              </>}
             </div>
           </details>
           {current && (
@@ -605,7 +683,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
             </button>
           )}
         </div>
-        {((pending && pending.reason !== 'entry') || stack.length > 0 || current?.view.question) && (
+        {pending?.response===undefined && ((pending && pending.reason !== 'entry') || stack.length > 0 || current?.view.question) && (
           <div className="ix-state">
             <span>
               {pending ? (pending.target.question ?? pending.target.topic) : (current?.view.question ?? topic)}
@@ -628,16 +706,23 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
             <button onClick={home}>回到本期洞察</button>
           </div>
         )}
-        {pending ? (
+        {pending && pending.response===undefined ? (
           <div className="ix-canvas ix-generating">
             <Loading />
           </div>
         ) : (
           current && (
             <div className="ix-result" key={current.generation}>
+              {panorama && <LeaderBrief key={example??'live'} x={x} name={name} report={r} cross={cross}
+                evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab)}
+                discuss={question=>question?ask(question):focusChat()} prompts={panel?null:prompts} example={example} visit={code=>{setPresenting(false);openEmployee(code)}} alternate={alternate}
+                full={expandedReading} depth={depth} folded={folded} fold={fold} topics={showTopics}/>}
+              {panorama && <button className="rd-details" aria-expanded={library}
+                onClick={()=>setLibrary(!library)}>{library?'收起':'展开'}分析依据与专题 <I k="arrow" s={14}/></button>}
+              {(!panorama || library) && <>
               <article className="ix-canvas" aria-label="智询洞察画布" data-cross-dimension={!!cross}>
                 <section className="ix-summary">
-                  <h3>{topic === '全景' ? '智询总结' : topic + ' · 智询总结'}</h3>
+                  <h3>{topic === '全景' ? '分析依据' : topic + ' · 智询总结'}</h3>
                   <ol>
                     {summary.map((line, i) => (
                       <li key={i}>
@@ -648,6 +733,18 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                       </li>
                     ))}
                   </ol>
+                  {!!x.published?.length && (
+                    <dl className="portrait-results" aria-label="已发布标签">
+                      {x.published.map((item, i) => (
+                        <div key={i} title={'版本 ' + item.version}>
+                          <dt>{item.label}</dt>
+                          <dd>{item.value ?? '资料不足'}
+                            {!!item.evidence?.length && <details><summary>查看依据 · v{item.version}</summary>{item.evidence.join(' · ')}</details>}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                   {r.notice && (
                     <p className="ix-notice">
                       <I k="report" s={16} />
@@ -655,6 +752,12 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                     </p>
                   )}
                 </section>
+                {panorama && comparison && <Comparison view={comparison} enter={drillScope} show={()=>open({
+                  title:'日均工时与折算饱和度', value:comparison.now.rate.toFixed(1),unit:'%',caption:comparison.now.key,tab:person?5:4,
+                  details:['按有效工作日和每日 7 小时折算，仅作投入比较。',...comparison.series.map(m=>
+                    m.key+' · '+m.hours+' 小时 / '+m.days+' 人日 · '+m.rate.toFixed(1)+'%')]
+                })}/>}
+                {!!x.tagAnalysis?.length && <TagAnalysis selected={insight.tagId} choose={insight.setTagId} x={x} enter={drillScope} employee={openEmployee} />}
                 {plot && (
                   <QuestionChart plot={plot} showReading={!question} drill={(path) => drillScope(path, '工作投入')} />
                 )}
@@ -709,7 +812,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                   ))}
                 </div>}
               </article>
-              {!panel && (
+              {!panel && (!panorama || example) && (
                 <section className="ix-follow">
                   <h3>继续追问</h3>
                   {prompts}
@@ -805,6 +908,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
                   查看维度明细 <I k="right" />
                 </button>
               </footer>
+              </>}
             </div>
           )
         )}
@@ -812,7 +916,7 @@ export function InsightPage({ x, name, insight, goto, enter }: Props) {
       {item && (
         <Evidence
           item={item}
-          scope={name + ' · 截至 ' + x.date}
+          scope={name + ' · 截至 ' + date}
           close={() => open(undefined)}
           goto={goto}
           drill={chartTopic(item, person) ? () => drill(item) : undefined}

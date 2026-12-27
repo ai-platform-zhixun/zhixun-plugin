@@ -75,7 +75,7 @@ export function measures(g: Allocation) {
 }
 export function workloadNote(rows: { hours: number | null }[]) {
   const { valid, high, median } = workload(rows)
-  if (!valid.length) return '本周没有可比的完整记录，请先确认排班和打卡覆盖。'
+  if (!valid.length) return '本周没有完整的可比记录，暂无法判断工时差异。'
   if (valid.length === 1) return '仅有一人具备完整记录，暂不做团队比较。'
   const spread = rounded(valid[0].hours! - valid.at(-1)!.hours!)
   if (!spread) return '有效记录的工时相同，安排轮值前还需了解各岗位承担的任务。'
@@ -86,7 +86,7 @@ export function workloadNote(rows: { hours: number | null }[]) {
     high.length +
     ' 人高于团队中位数 ' +
     rounded(median!) +
-    ' 小时。请先对照项目节点和轮值安排，再决定是否调配支持。工时较短的同事需结合请假、外勤记录看待。'
+    ' 小时。项目集中交付和轮值都会拉大工时差距，调配人手时还需考虑休假和外勤。'
   )
 }
 
@@ -115,7 +115,7 @@ export function peerSummary(groups: Peer[], metric: number) {
     '人均天数不代表每个人都已休整，排班前请核对未休假人员的安排。',
     '确认外勤是否集中在少数人身上，提前安排轮换和返程休整。',
     '对照实际任务、排班和跨部门支持，再决定是否调整人手。',
-    '请先核对外勤、弹性班次与补签记录，再了解具体原因。',
+    '外勤、弹性班次与补签也会造成打卡差异，需结合排班判断。',
   ]
   return {
     question: [

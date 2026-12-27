@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { type Kind } from './model'
 import { daily, stats } from './attendance'
+import { meanings } from './demo-catalog'
+import { catalogPlans, recipeOf, scopeRows } from './demo-rules'
+import { derive } from './tag-condition'
+import { dimensions } from './portrait-tags'
 const paths = {
   arrow: 'M4 12h16m-6-6 6 6-6 6',
   user: 'M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM4.5 21c0-8.7 15-8.7 15 0',
@@ -23,21 +27,28 @@ const I = ({ k, size = 24 }: { k: keyof typeof paths; size?: number }) => (
     <path d={paths[k]} />
   </svg>
 )
+const entries = {
+  组织: { label: '组织画像', icon: 'group', detail: '看组织结构、人员配置、能力与投入' },
+  员工: { label: '员工画像', icon: 'user', detail: '从花名册查看员工履历、能力与成果' },
+  引擎: { label: 'AI 分析引擎', icon: 'ai', detail: '' },
+} as const
+
 function Entry({
-  emp,
+  kind,
   active,
   preview,
   start,
 }: {
-  emp: boolean
+  kind: keyof typeof entries
   active: boolean
   preview: () => void
   start: () => void
 }) {
+  const { label, icon, detail } = entries[kind]
   return (
     <button
       type="button"
-      aria-label={emp ? '员工画像' : '组织画像'}
+      aria-label={label}
       onPointerEnter={preview}
       onFocus={preview}
       onClick={start}
@@ -45,11 +56,11 @@ function Entry({
       data-creation={active ? 'single' : 'group'}
     >
       <span className="vw-welcome-action-icon">
-        <I k={emp ? 'user' : 'group'} />
+        <I k={icon} />
       </span>
       <span>
-        <strong>{emp ? '员工画像' : '组织画像'}</strong>
-        <small>{emp ? '从花名册查看员工履历、能力与成果' : '看组织结构、人员配置、能力与投入'}</small>
+        <strong>{label}</strong>
+        {detail && <small>{detail}</small>}
       </span>
       <I k="arrow" />
     </button>
@@ -80,11 +91,11 @@ function Hours({ emp }: { emp: boolean }) {
       <svg className="minitrend" width="100%" viewBox="0 0 264 58" preserveAspectRatio="none">
         <defs>
           <linearGradient id="hr-home-gradient" x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="#8beac5" stopOpacity=".27" />
-            <stop offset="1" stopColor="#8beac5" stopOpacity=".01" />
+            <stop stopColor="#78bcff" stopOpacity=".27" />
+            <stop offset="1" stopColor="#78bcff" stopOpacity=".01" />
           </linearGradient>
         </defs>
-        <path d="M6 33H258M132 2V56" stroke="#658e7d" strokeDasharray="3 4" />
+        <path d="M6 33H258M132 2V56" stroke="#678cb7" strokeDasharray="3 4" />
         {series.map((v, i) => {
           if (v === null) return null
           const prev = series[i - 1]
@@ -101,15 +112,15 @@ function Hours({ emp }: { emp: boolean }) {
                     ].join(' ')}
                     fill="url(#hr-home-gradient)"
                   />
-                  <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke="#92e7c6" strokeWidth={2.7} />
+                  <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke="#94d0ff" strokeWidth={2.7} />
                 </>
               )}
               <circle
                 cx={x(i)}
                 cy={y(v)}
                 r={i === series.length - 1 ? 4.1 : 2.8}
-                fill={i === series.length - 1 ? '#9cf0cd' : 'var(--welcome-card)'}
-                stroke="#92e7c6"
+                fill={i === series.length - 1 ? '#ffa27b' : 'var(--welcome-card)'}
+                stroke="#94d0ff"
                 strokeWidth="2"
               />
             </g>
@@ -177,7 +188,7 @@ function Rows({
             {!bars && (
               <i
                 style={{
-                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
+                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#ff956f' : '#f3cd7a', '#f3cd7a'][i],
                 }}
               />
             )}
@@ -187,7 +198,7 @@ function Rows({
                 <b
                   style={{
                     width: c + '%',
-                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
+                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#ff956f' : '#f3cd7a', '#f3cd7a'][i],
                   }}
                 />
               </div>
@@ -218,7 +229,64 @@ function Career() {
     </Block>
   )
 }
-function Preview({ emp }: { emp: boolean }) {
+function EnginePreview() {
+  const plans = catalogPlans()
+  const employee = plans.filter(p => recipeOf(p).stages[p.focus].target === '员工').length
+  const counts = meanings.map(kind => plans.filter(p => p.signals[p.focus].kind === kind).length)
+  const colors = ['#a5bdd9', '#89dfbc', '#f3cd7a', '#f39898']
+  const source = plans.find(p => p.topic === 'portrait:连续优秀人数')
+  const rule = source && derive(source, 'welcome', '至少十人连续优秀')
+  if (rule?.condition) rule.condition.value = '10'
+  const results = rule ? scopeRows(rule) : []
+  return (
+    <section className="vw-welcome-dashboard full">
+      <div className="titleRow"><h2>AI 分析引擎</h2></div>
+      <div className="answer">
+        <div className="eyebrow"><I k="ai" />标签设计空间</div>
+        <p>从数据源定义标签，验证规则后发布任务，追溯每条洞察的生成依据。</p>
+      </div>
+      <div className="quads">
+        <Block name="标签总览" note={dimensions.length + ' 个维度'}>
+          <div className="mix">
+            <div className="donut">
+              <svg viewBox="0 0 110 110" width="100%" fill="none" strokeWidth="11" aria-hidden="true">
+                <circle cx="55" cy="55" r="47" stroke="#8fb9f1" />
+                <circle cx="55" cy="55" r="47" stroke="#86dfbc" pathLength="100"
+                  strokeDasharray={100 * employee / plans.length + ' 100'} transform="rotate(-90 55 55)" />
+              </svg>
+              <div>{plans.length}<small>个</small></div>
+            </div>
+            <div className="legend">
+              <div><i style={{background:'#8fb9f1'}} />组织<b>{plans.length - employee} 个</b></div>
+              <div><i style={{background:'#86dfbc'}} />员工<b>{employee} 个</b></div>
+            </div>
+          </div>
+        </Block>
+        <Block name="业务含义" note="标签数量">
+          <div className="rows">
+            {meanings.map((name,i) => <div key={name} className="datum">
+              <span>{name}</span>
+              <div className="track"><b style={{width: 100 * counts[i] / Math.max(...counts) + '%', background: colors[i]}} /></div>
+              <strong>{counts[i]} 个</strong>
+            </div>)}
+          </div>
+        </Block>
+        <Rows name="标签规则" note="条件判定" data={[
+          ['引用标签', '连续优秀人数'], ['判定条件', '≥ 10 人'], ['适用对象', '组织'],
+        ]} />
+        <Block name="验证结果" note={results.length + ' 个组织'}>
+          <div className="rows">
+            {results.map(row => <div key={row.subject} className="datum">
+              <span>{row.subject}</span><strong>{row.values[0]}</strong>
+              <span style={{color:row.values[1] === '命中' ? '#89dfbc' : '#bfd4f0'}}>{row.values[1]}</span>
+            </div>)}
+          </div>
+        </Block>
+      </div>
+    </section>
+  )
+}
+function EmployeePreview() {
   return (
     <section className="vw-welcome-dashboard full">
       <div className="titleRow">
@@ -234,7 +302,7 @@ function Preview({ emp }: { emp: boolean }) {
       <div className="quads">
         <Career />
         <Rows
-          name="能力素质"
+          name="360评价"
           note="资格登记"
           data={[
             ['项目管理', '2 项'],
@@ -257,8 +325,9 @@ function Preview({ emp }: { emp: boolean }) {
     </section>
   )
 }
-export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boolean }) {
-  const [kind, preview] = useState<Kind>('组织')
+export function Home({ start, dark, engine }: { start: (kind: Kind) => void; dark: boolean; engine?: () => void }) {
+  const [selection, preview] = useState<keyof typeof entries>('组织')
+  const active = selection === '引擎' && !engine ? '组织' : selection
   return (
     <div className="vw-gallery-shell" data-preview-theme={dark ? 'dark' : 'light'}>
       <main className="vw-gallery-main" data-welcome="">
@@ -266,21 +335,26 @@ export function Home({ start, dark }: { start: (kind: Kind) => void; dark: boole
           <div className="vw-gallery-welcome">
             <div className="vw-welcome-intro">
               <h1>人力画像</h1>
-              <p>选择组织或员工，查看 AI 分析和数据看板。</p>
+              <p>{engine ? '查看组织与员工画像，或进入分析引擎核对数据。' : '选择组织或员工，查看 AI 分析和数据看板。'}</p>
               <div className="vw-welcome-actions">
                 {(['组织', '员工'] as const).map((k) => (
                   <Entry
                     key={k}
-                    emp={k === '员工'}
-                    active={kind === k}
+                    kind={k}
+                    active={active === k}
                     preview={() => preview(k)}
                     start={() => start(k)}
                   />
                 ))}
+                {engine && (
+                  <Entry kind="引擎" active={active === '引擎'} preview={() => preview('引擎')} start={engine} />
+                )}
               </div>
             </div>
-            {kind === '员工' ? (
-              <Preview emp />
+            {active === '引擎' ? (
+              <EnginePreview />
+            ) : active === '员工' ? (
+              <EmployeePreview />
             ) : (
               <section className="vw-welcome-dashboard full">
                 <div className="titleRow">
