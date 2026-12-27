@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // Measure the scrollport inside the host, including its real ribbon and wrapping tabs.
@@ -7,6 +7,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   const card = desk.locator('.px-id')
   const main = desk.locator('main.hr-content')
   const audit = []
+  if (process.env.HR_EVIDENCE) await mkdir(process.env.HR_EVIDENCE, { recursive: true })
   const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
   async function inspect(name, scrolled = false) {
     await settle()

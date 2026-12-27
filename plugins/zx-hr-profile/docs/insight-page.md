@@ -6,6 +6,8 @@
 
 在 Windows 独立 Electron 和 RC2 桌面设置 HR_LAYOUT=profile-height。scripts/profile-height-check.mjs 从花名册进入高帆，测量六页以及滚动前后页签与卡底边界，检查助手开合、末行可见及横向溢出。独立环境另测深色短窗、折行、窄屏和放宽。仅用于开发验收。
 
+Windows RC2 开发验收 · 2026-12-27。先以 fe39746 构建普通包和头像包，再更新[桌面清单 6e006d101](https://github.com/ai-platform-zhixun/zhixun-desktop/commit/6e006d101779d892259bf9a8d754db12644d2353)。桌面 [main 配套合并 075be4cc2](https://github.com/ai-platform-zhixun/zhixun-desktop/commit/075be4cc2e3fcc41ff3da35524244813f4e6a420)。综合预览 integrated-6bH52d 的候选和默认程序均加载 1.0.27-portraits.5。默认程序 SHA-256 为 `d74c91af817c8ca48c7e9a5c559bf0c7bbea1d75fd5dd1e7bb331ba226b4965c`。验收脚本现于写入测量文件前创建目标目录，不涉及运行归档。原头像包在宽屏实际多留 222 像素，当前花名册前 20 人均对齐。独立插件 18 组状态、239 项单测、Windows 实机六页滚动及会话开合通过。原主分支模型文档及历史快照保留，运行仍用 V1.3 双库。未改变底座、宿主或权限，未在 Web 与 Linux 生产验收，未发布。
+
 ## 1.0.26 · K200 / K197 / K199 · 默认收起对话与工作台配色
 
 2026-12-27。领导先用整个可用宽度阅读画像。集团、机构、部门和员工的智询洞察、维度分析首次进入均收起对话。缩放窗口不自动展开。主动点展开入口、追问智询或推荐问题时打开，收起后能继续本对象的对话，切换对象不带出上一对象的内容。汇报时隐藏对话，退出恢复汇报前状态。
