@@ -673,13 +673,18 @@ export function Layered({
         )
     const rest = group.filter((z) => z !== inline)
     if (dashboard) {
-      const addSection=(name:string,count:number,body:ReactNode)=>{
-        native.push({name,count,body:<div className="ly-section" data-section={name}>{body}
+      const addSection=(area:Area|undefined,count:number,body:ReactNode)=>{
+        const name=area?.name??g.name
+        // Keep the map with the original travel charts as the detailed rows load.
+        const travel=tab===(emp?5:4)&&area?.ids.includes(emp?'trip':'travel')
+        native.push({name,count,
+          supplement:travel?<TravelMap x={x} key={readingKey('map',x.version,x.revision,scope)}/>:undefined,
+          body:<div className="ly-section" data-section={name}>{body}
           {profile?.coverage&&<ScopeFacts x={x} reading={profile} name={name} charts={body===main?cards.map(({c})=>c):[]} index={tab-1} enter={enter} openEmployee={openEmployee}/>}
         </div>})
       }
-      addSection(inline?.name??g.name,tiles.length+(inline?.ids.length??0),main)
-      for(const z of rest) addSection(z.name,z.ids.length,
+      addSection(inline,tiles.length+(inline?.ids.length??0),main)
+      for(const z of rest) addSection(z,z.ids.length,
         drawZone(z,undefined,focused?<></>:insight(z.name,[],false)))
       return null
     }
@@ -754,7 +759,6 @@ export function Layered({
       {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && <Generation delay={dashboard&&demo?830:0}>{reading}</Generation>}
       {dashboard&&tab===2&&profile?.rotation&&<RotationPanel rotation={profile.rotation} x={x} enter={enter} visit={openEmployee}/>}
-      {dashboard&&tab===(x.person?5:4)&&<TravelMap x={x} key={readingKey('map',x.version,x.revision,scope)}/>}
       {dashboard&&tab===3&&profile?.review&&<ReviewRadar key={readingKey('review',x.version,x.revision,scope)} review={profile.review}/>}
       {loadCharts &&
         !payload?.facts &&

@@ -84,7 +84,28 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   assert.doesNotMatch(await structure28.locator('.ly-reading').innerText(),/过半在飞创|技术支援/)
   await capture('组织结构研判')
   await checkBoard('group')
-  const travel28=(await tab28('工时投入')).locator('.hr-travel')
+  const checkTravelOrder = async (dimension, first, travel) => {
+    const panel = await tab28(dimension)
+    await panel.getByText('正在读取全面明细').waitFor({state:'hidden'})
+    const map = panel.locator('.hr-travel')
+    await map.waitFor()
+    assert.equal(await map.count(), 1)
+    const boards = panel.locator('.tp-original')
+    assert.equal(await boards.first().getAttribute('data-jump'), 'panel-' + first)
+    assert.equal(await map.evaluate(el => el.closest('.tp-original')?.dataset.jump), 'panel-' + travel,
+      '目的地地图只能补充原差旅图组')
+    const region = panel.locator('[data-jump="panel-' + travel + '"]')
+    const charts = region.locator('.wk-tile')
+    assert.ok(await charts.count() > 0, '保留差旅原图表')
+    assert.ok(await region.evaluate(el => {
+      const map = el.querySelector('.hr-travel')
+      return [...el.querySelectorAll('.wk-tile, .tp-insight')].every(chart =>
+        !!(chart.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING))
+    }), '差旅原图表和解读之后才显示目的地地图')
+    await capture(dimension+'原始图组顺序')
+    return map
+  }
+  const travel28=await checkTravelOrder('工时投入','工时与作息','出差与休假')
   await travel28.locator('.travel-dot').first().waitFor()
   assert.match(await travel28.locator('header').innerText(),/287 人次/)
   assert.equal(await travel28.locator('.travel-dot').count(),await travel28.locator('.travel-list button').count())
@@ -115,7 +136,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   await capture('三组评价')
   await checkQuestionToggle(desk,false,capture)
   await checkBoard('employee')
-  const myMap=(await tab28('工作投入')).locator('.hr-travel')
+  const myMap=await checkTravelOrder('工作投入','工时与打卡','差旅与休假')
   await myMap.getByRole('button',{name:'1—11 月',exact:true}).click()
   await myMap.locator('.travel-dot').first().waitFor()
   await myMap.scrollIntoViewIfNeeded()
