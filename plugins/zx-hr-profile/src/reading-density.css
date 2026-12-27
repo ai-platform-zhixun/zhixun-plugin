@@ -139,6 +139,11 @@
   & .rd-plot-key {color:var(--lb-quiet);font-size:12px;margin-block:7px}
   & .rd-plot-key i {display:inline-block;width:12px;vertical-align:middle}
   & .rd-double {display:grid;grid-template-columns:7em 1fr 2em;align-items:center;gap:6px;font-size:13px;padding:4px 0}
+  & .rd-leadership .rd-title {margin-bottom:9px;gap:4px 10px}
+  & .rd-leadership .rd-title h5 {margin:0}
+  & .rd-leadership .rd-title button {padding:0;font-size:12px}
+  & .rd-leadership .rd-stages b {color:var(--ink)}
+  & .rd-leadership .rd-stages>div:last-child b {color:var(--lb-accent)}
   & .rd-stages {display:grid;grid-template-columns:repeat(3,1fr);margin:9px 0}
   & .rd-stages>div {font-size:13px;text-align:center;color:var(--lb-quiet)}
   & .rd-stages>div+div {border-left:1px solid var(--lb-edge)}
@@ -153,6 +158,7 @@
   & .rd-dim[data-wide=true] .rd-records {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
   & .rd-records>div {display:grid;grid-template-columns:5.75em minmax(0,1fr);gap:7px;padding:5px 0;font-size:13px;line-height:1.55}
   & .rd-records>div+div {border-top:1px dashed var(--lb-edge)}
+  & .rd-dim[data-wide=true] .rd-records>div:nth-child(2) {border-top:0}
   & .rd-records dt {font-weight:650;color:var(--ink)}
   & .rd-records dd {margin:0;color:var(--lb-quiet);overflow-wrap:anywhere}
   & .rd-records dd b {color:var(--ink);font-weight:550;margin-right:8px}
@@ -205,7 +211,7 @@
  .zx-hr .hr-container[data-wk] .ix{
    & .rd-board,& .rd-pair,& .rd-dim[data-wide=true] .rd-records {grid-template-columns:minmax(0,1fr)}
    & .rd-board .rd-dim:not([data-wide=true]):nth-child(even),& .rd-dim:not([data-wide=true]):nth-child(odd){padding-inline:0;border-left:0}
-   & .rd-board .rd-dim+.rd-dim {border-top:1px solid var(--lb-edge)}
+   & .rd-board .rd-dim+.rd-dim,& .rd-dim[data-wide=true] .rd-records>div:nth-child(2) {border-top:1px solid var(--lb-edge)}
    & .rd-lead li button {grid-template-columns:22px 1fr auto;row-gap:2px}
    & .rd-lead li button>span {grid-column:2/-1}
    & .rd-lead li small {grid-column:3;grid-row:1}

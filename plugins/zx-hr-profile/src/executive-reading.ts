@@ -4,6 +4,7 @@ import { attachEmployee, type EmployeeEvidence } from './employee-evidence.ts'
 import { organizationPosition } from './insight-profile.ts'
 import { leaderView, amount } from './leader.ts'
 import { scenarios } from './reading-examples.ts'
+import { groupFollowUps } from './group-insights.ts'
 import { assessment, decorate, period } from './reading-basis.ts'
 
 export type Bars = [string,number][]
@@ -48,6 +49,11 @@ export function exampleReading(id:string, alternate=false, x?:Data):Reading {
   if(!x?.person||!id.startsWith('staff-'))return r
   return attachEmployee(r,x,true)
 }
+export function recommendedQuestions(id:string,r:Reading,dimension?:number):string[] {
+  if(id!=='group')return r.questions.map(([q])=>q)
+  return groupFollowUps.filter(item=>dimension===undefined||item.dimension===dimension).map(item=>item.question)
+}
+
 export function readingReport(r:Reading, full:boolean) {
   const current=scenarios.find(s=>s.name===r.name&&r.date===period)
   return [r.name+' · 智询洞察　'+r.date,r.info.join('　'),r.tags.join(' · '),'综合评价',

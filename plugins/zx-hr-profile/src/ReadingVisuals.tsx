@@ -158,7 +158,7 @@ export function SupportingChart({reading:r,index,id,unit}:{reading:Reading;index
   if(index===1)return group?<History series={monthly.group.slice(0,1)} title="人员变化">
       <h5>24 个空编的分布</h5><BarsChart values={[[ '集团本部',9],['飞创公司',6],['其他单位',9]]} unit="个"/>
     </History>:<History series={monthly.dept.slice(0,3)} title="人员变化"/>
-  if(index===2)return group?<div><h5>调研成果 · 获奖与采用有 5 项重合</h5>
+  if(index===2)return group?<div><h5>调研成果 · 8 项获奖，5 项已被业务采用</h5>
       <BarsChart values={[[ '完成调研',42],['获奖',8],['业务采用',16]]} unit="项"/></div>:
     <div><h5>能独立完成常规变更的人数</h5><BarsChart values={[[ '跟岗前',9],['跟岗后',11]]}/></div>
   return <History series={group?monthly.group.slice(1):monthly.dept.slice(3)} title="工时投入">

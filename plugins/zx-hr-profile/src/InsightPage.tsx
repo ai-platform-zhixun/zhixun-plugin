@@ -2,7 +2,7 @@ import { LeaderBrief } from './LeaderBrief'
 import brand from './brand.png'
 import { employeeAnswer, employeeEvidence } from './employee-evidence'
 import { answerFor, evidenceReport, period, plain, workPlot } from './reading-basis'
-import { exampleReading, selectedExample } from './executive-reading'
+import { exampleReading, recommendedQuestions, selectedExample } from './executive-reading'
 import { leaderView } from './leader'
 import { Comparison } from './ReadingVisuals'
 import type { CSSProperties } from 'react'
@@ -564,8 +564,9 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   }
 
   const visibleQuestions = [
+    ...(example==='group'&&reading&&panorama?recommendedQuestions(example,reading).slice(0,4):[]),
     ...(x.path.length === 0 && question !== compareQuestion ? [compareQuestion] : []),
-    ...suggested.filter((t) => t !== topic).map(questionFor),
+    ...suggested.filter(t=>t!==topic&&(!(example==='group'&&panorama)||['工作投入','出差与调配','近期变化'].includes(t))).map(questionFor),
   ]
   const prompts = (
     <div className="ix-prompts" aria-label="推荐问题">

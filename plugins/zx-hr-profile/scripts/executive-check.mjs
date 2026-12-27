@@ -20,7 +20,10 @@ export async function checkExecutive({page,desk,capture,app}) {
         label:el.querySelector('.rd-depth summary')?.textContent,
         order:heading&&lead&&depth&&heading.bottom<lead.top&&lead.bottom<depth.top&&depth.bottom<rect('.rd-dim header').top,
         tags:dims.every(d=>rect('.rd-tags',d).top>=rect('header',d).bottom+5&&rect('.rd-summary',d).top>=rect('.rd-tags',d).bottom+5),
-        flow:dims.every(d=>rect('.rd-analysis',d).top>=rect('.rd-graphic',d).bottom&&rect('.rd-analysis .rd-links',d).top>=rect('.rd-next',d).bottom),
+        flow:dims.every(d=>{
+          const last=el.dataset.example==='group'?'.rd-analysis .rd-records':'.rd-next'
+          return rect('.rd-analysis',d).top>=rect('.rd-graphic',d).bottom&&rect('.rd-analysis .rd-links',d).top>=rect(last,d).bottom
+        }),
         rows:[...el.querySelectorAll('.rd-lead li button')].every(row=>{
           const style=getComputedStyle(row)
           const size=parseFloat(style.fontSize)
@@ -127,6 +130,33 @@ export async function checkExecutive({page,desk,capture,app}) {
   await capture('集团洞察')
   await fits()
   assert.match(await hero.innerText(),/飞创/)
+  assert.equal(await hero.locator('.rd-next').count(),0)
+  assert.doesNotMatch(await hero.innerText(),/年度优秀组织数|三家连续优秀|组织考核/)
+  const capability=hero.locator('.rd-leadership')
+  assert.deepEqual(await capability.locator('.rd-stages b').allTextContents(),['92 人','18 人','15 人'])
+  await hero.locator('.rd-dim').nth(2).scrollIntoViewIfNeeded()
+  await capture('集团组织能力')
+  await capability.getByRole('button',{name:'看项目实例'}).click()
+  const exampleDialog=hero.locator('dialog[open]')
+  assert.match(await exampleDialog.innerText(),/3 人的项目尚未验收[\s\S]*周远航[\s\S]*林沐/)
+  await capture('骨干带队实例')
+  await page.keyboard.press('Escape')
+  const follow=hero.locator('.rd-prompts')
+  const mainQuestions=['两项延期工作卡在哪一步？','哪些岗位需要提前交接？','骨干首次带队，交付结果如何？','哪些岗位最需要安排替班？']
+  assert.deepEqual(await follow.getByRole('button').allTextContents(),[...mainQuestions,'更多追问'])
+  await follow.getByText('更多追问',{exact:true}).click()
+  assert.doesNotMatch(await follow.innerText(),/飞创|飞泰|物业|商务运营/)
+  await follow.scrollIntoViewIfNeeded()
+  await capture('集团推荐追问')
+  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/18 人.*15 人.*3 人/,/现场协调岗 2 人.*客户服务岗 1 人/]
+  for(const [i,q] of mainQuestions.entries()){
+    await follow.getByRole('button',{name:q,exact:true}).click()
+    await chat.getByText(replies[i]).first().waitFor()
+  }
+  await capture('集团追问回答')
+  await follow.getByText('收起问题',{exact:true}).click()
+  await chat.getByRole('button',{name:'新建对话'}).click()
+  await hero.getByRole('button',{name:/回到顶部/}).click()
   const summaries=()=>hero.locator('.rd-summary').allTextContents()
   const before=await summaries()
   assert.equal(before.length,4)

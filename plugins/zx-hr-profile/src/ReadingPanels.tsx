@@ -5,6 +5,7 @@ import type { Data } from './analysis'
 import { type Reading } from './executive-reading'
 import { assessment, absence, delivery, roles, travel, work, fmt, type Stack, type Row } from './reading-basis'
 import { units, monthly } from './reading-examples'
+import { firstLeads, pendingLeads } from './group-insights'
 import { History, SupportingChart, BarsChart } from './ReadingVisuals'
 
 export function Text({value}:{value:string}){
@@ -120,7 +121,21 @@ function Trips({id}:{id:string}){
       <p>{group?'联调上线与市场调研共 202 人次，占 70.4%。':'8 人次共 22 人天，其中 18 人天用于系统联合测试。'}</p></>}
   </div>
 }
-export function Visual({r,id,index:i,unit}:{r:Reading;id:string;index:number;unit:(i:number)=>void}){
+function GroupLeadership({open}:{open:()=>void}){
+  return <div className="rd-chart rd-leadership">
+    <div className="rd-title"><h5>骨干首次牵头所重点工作</h5>
+      <button onClick={open}>看项目实例 <I k="right" s={12}/></button>
+    </div>
+    <div className="rd-stages">
+      <div>连续三年优秀<b>{firstLeads.excellent} 人</b></div>
+      <div>今年首次牵头<b>{firstLeads.first} 人</b></div>
+      <div>项目已验收<b>{firstLeads.accepted} 人</b></div>
+    </div>
+    <p>另有 {pendingLeads} 人负责的项目尚未验收。其中，核心设备更新已按计划完成 8 台，余下 2 台。</p>
+  </div>
+}
+
+export function Visual({r,id,index:i,unit,leads}:{r:Reading;id:string;index:number;unit:(i:number)=>void;leads:()=>void}){
   const group=id==='group'
   if(group||id==='dept'){
     if(i===0)return <div className="rd-chart">
@@ -136,10 +151,12 @@ export function Visual({r,id,index:i,unit}:{r:Reading;id:string;index:number;uni
       <p>{group?'近三个月净增 8 人，比此前三个月少 5 人。':'本月净增 2 人，一线增加 3 人，技术管理组减少 1 人。'}</p>
     </div>
     if(i===2)return <div className="rd-pair">
-      <div className="rd-chart"><h5>{group?'年度优秀组织数':'部门年度绩效'}</h5><div className="rd-stages">
-        {(group?['5 个','6 个','6 个']:['良好','优秀','优秀']).map((x,k)=><div key={x+k}>{2023+k} 年<b>{x}</b></div>)}</div>
-        <p>{group?'同批 20 个考核对象中，3 个连续三年优秀。':'连续两年优秀。员工表现按三年完整记录单列。'}</p>
-      </div><div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/></div>
+      {group?<GroupLeadership open={leads}/>:<div className="rd-chart"><h5>部门年度绩效</h5>
+        <div className="rd-stages">{['良好','优秀','优秀'].map((x,k)=>
+          <div key={k}>{2023+k} 年<b>{x}</b></div>)}</div>
+        <p>连续两年优秀。员工表现按三年完整记录单列。</p>
+      </div>}
+      <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/></div>
     </div>
     return <div className="rd-pair">
       <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/></div><Trips id={id}/></div>

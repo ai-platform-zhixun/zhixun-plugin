@@ -62,7 +62,7 @@ import { useSnapshots,type Scope } from './Scope'
 import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
 import { InsightPage, type InsightState } from './InsightPage'
-import { selectedExample, exampleReading } from './executive-reading'
+import { selectedExample, exampleReading, recommendedQuestions } from './executive-reading'
 import { PeopleLinks } from './LeaderBrief'
 import { answerFor, assessment, monthlyProfile, period } from './reading-basis'
 
@@ -1149,7 +1149,7 @@ export function Studio({
     const reading=exampleReading(subject,false,x)
     if(subject==='dept'&&tab===4)chip('哪些员工投入较高？')
     if(!overview)chip(assessment(subject,tab-1,reading).question)
-    for(const [q] of reading.questions.slice(0,5))chip(q)
+    for(const q of recommendedQuestions(subject,reading,overview?undefined:tab-1).slice(0,5))chip(q)
   } else if (dimensionDemo) {
     for (const text of dimensionQuestions(emp, tab)) chip(text)
   } else if (area) {

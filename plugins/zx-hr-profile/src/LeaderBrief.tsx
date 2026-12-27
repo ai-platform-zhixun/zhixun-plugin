@@ -6,8 +6,9 @@ import { I } from './Charts'
 import { useRoster } from './PortraitViews'
 import { useSnapshots } from './Scope'
 import { leaderView } from './leader'
-import { exampleReading, examples, liveReading, readingReport, type Reading } from './executive-reading'
+import { exampleReading, examples, liveReading, readingReport, recommendedQuestions, type Reading } from './executive-reading'
 import { groupEvents, projects, units } from './reading-examples'
+import { firstLeadExamples, firstLeadResult } from './group-insights'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
 import { Cue, ProfileTop, Tags, Text, Visual, Records, AnnualReview } from './ReadingPanels'
 import { assessment, plain, work } from './reading-basis'
@@ -29,7 +30,7 @@ function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
     <p>{a.limit}</p><small>来源　{a.source}</small>
   </div>
 }
-type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'projects'|'events'|'focus'|'training'}
+type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'leads'|'plan'|'report'|'projects'|'events'|'focus'|'training'}
 const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
 function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
@@ -123,6 +124,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const [changed,toggle]=useState<number[]>([])
   const [more,expand]=useState(false)
   const group=example==='group',dept=example==='dept'
+  const questions=example?recommendedQuestions(example,r):[]
+  const leadExamples=()=>show({title:'首次带队的项目进展',mode:'leads'})
   const page=useRef<HTMLElement>(null)
   const person=r.dimensions.length===5
   function jump(index:number){
@@ -234,6 +237,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           ? person&&i===2?proof.records.slice(skillStart,skillStart+(r.skills?.length??0))
             :proof.records.slice(i===last?work(example).length:0,i===last?9:wide?10:5)
           :undefined
+        // The group chart already displays these counts. Keep the row in evidence and reports.
+        const visibleRows=group&&i===2?rows?.filter(([label])=>label!=='骨干带队'):rows
         return <section tabIndex={-1} className="rd-dim" key={d.name} data-open={open} data-wide={wide}>
           <header>
             <strong><I k={(person?['user','work','medal','degree','clock']:['tree','people','medal','clock'])[i]} s={17}/>{d.name}</strong>
@@ -245,13 +250,13 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
               {i===last&&view?<><Trace view={view}/><Comparison view={view} enter={enter} show={()=>explain(i)}/></>:
-                example?<Visual r={r} id={example} index={i} unit={openUnit}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
+                example?<Visual r={r} id={example} index={i} unit={openUnit} leads={leadExamples}/>:<SupportingChart reading={r} index={i} unit={openUnit}/>}
             </div>}
             <div className="rd-analysis">
               {!example&&i===3&&r.employee&&<AnnualReview rows={r.employee.performance.rows}/>}
-              {rows?<Records rows={rows}/>:
+              {visibleRows?<Records rows={visibleRows}/>:
                 !proof&&d.proof.slice(i===3&&r.employee?r.employee.performance.rows.length:0).slice(0,2).map((s,j)=><p key={j}><Text value={s}/></p>)}
-              <p className="rd-next">{d.next}</p>
+              {!group&&<p className="rd-next">{d.next}</p>}
               <div className="rd-links">
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
                 {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 3 人',people:high,lines:[d.proof.at(-1)!]})}>查看 3 人</button>}
@@ -293,8 +298,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
         <button onClick={()=>jump(-1)}>回到顶部 ↑</button>
       </div></div>
       {example?<div className="rd-links rd-prompts">
-        {r.questions.slice(0,more?r.questions.length:4).map(([q])=><button key={q} onClick={()=>discuss(q)}>{q}</button>)}
-        {r.questions.length>4&&<button onClick={()=>expand(!more)}>{more?'收起问题':'更多追问'}</button>}
+        {questions.slice(0,more?questions.length:4).map(q=><button key={q} onClick={()=>discuss(q)}>{q}</button>)}
+        {questions.length>4&&<button onClick={()=>expand(!more)}>{more?'收起问题':'更多追问'}</button>}
       </div>:prompts}
     </div>
     {detail&&<Dialog title={detail.title} close={()=>show(undefined)}>
@@ -306,6 +311,14 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       {detail.people&&links(detail.people)}
       {detail.path&&<div className="rd-links"><button onClick={()=>enter(detail.path!)}>进入{detail.title}洞察 <I k="right" s={13}/></button></div>}
       {detail.mode==='report'&&<Report r={r} full={full}/>}
+      {detail.mode==='leads'&&<>
+        <p>{firstLeadResult}</p>
+        <h4>信息科技二部的两个项目</h4>
+        {firstLeadExamples.map(([state,title,description])=>
+          <p key={title}><strong>{title} · {state}</strong><br/>{description}</p>)}
+        <p>按首次牵头人统计。项目是否延期，以原计划验收日期为准。</p>
+        <DepartmentLink x={x} enter={enter}/>
+      </>}
       {detail.mode==='plan'&&<Swap/>}
       {detail.mode==='training'&&<>
         <p><strong>郑莹</strong>　已练习切换备用系统，可独立巡检。</p><p><strong>薛晴</strong>　已练习核对交易结果，可独立巡检。</p>
