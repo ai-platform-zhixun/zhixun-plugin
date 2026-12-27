@@ -11,6 +11,9 @@
     padding: 0 11px 10px;
     container: board / size;
   }
+  & .hr-content:has(> .px-person) {
+    container-name: board pxview;
+  }
   & .hr-content .hw-top {
     background: var(--bc-card);
     border-bottom: 1px solid var(--bc-line);

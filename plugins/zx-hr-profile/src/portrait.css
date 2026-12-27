@@ -900,15 +900,27 @@
   }
   & .px-person > .hw-body:first-child {
     position: sticky;
-    top: 86px;
+    top: var(--profile-top);
   }
   & .px-person .px-id {
     background: linear-gradient(180deg, var(--tint) 0, var(--surface) 192px);
     padding: 24px 19px;
     text-align: center;
-    max-height: calc(100vh - 240px);
+    height: var(--profile-height, auto);
+    box-sizing: border-box;
     overflow: auto;
     scrollbar-width: thin;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    & > * { flex-shrink: 0 }
+    & dl {
+      align-self: stretch;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+    }
   }
   & .px-monogram {
     width: 82px;
@@ -1026,7 +1038,12 @@
   .zx-hr [data-wk] .px-person > .hw-body:first-child {
     position: static;
   }
-  .zx-hr [data-wk] .px-id dl {
+  .zx-hr [data-wk] .px-person .px-id {
+    height: auto;
+    display: block;
+    flex-direction: row;
+  }
+  .zx-hr [data-wk] .px-person .px-id dl {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 24px;

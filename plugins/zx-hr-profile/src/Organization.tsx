@@ -140,7 +140,30 @@ export function Studio({
   const [reportType, write] = useState('')
   const cancel = useRef<AbortController>()
   const main = useRef<HTMLElement>(null),
+    navigation = useRef<HTMLDivElement>(null),
     chat = useRef<HTMLDivElement>(null)
+  // The host ribbon is outside the scrollport. The tabs inside it can wrap as chat opens.
+  useLayoutEffect(() => {
+    const view = main.current
+    const tabs = navigation.current
+    if (!emp || insightState.active || !view || !tabs) return
+    const fitProfile = () => {
+      const gap = Math.max(6, parseFloat(getComputedStyle(tabs).marginBottom))
+      const top = tabs.offsetHeight + gap
+      const room = view.clientHeight - top - parseFloat(getComputedStyle(view).paddingBottom)
+      view.style.setProperty('--profile-top', top + 'px')
+      view.style.setProperty('--profile-height', Math.max(0, room) + 'px')
+    }
+    const observer = new ResizeObserver(fitProfile)
+    observer.observe(view)
+    observer.observe(tabs, { box: 'border-box' })
+    fitProfile()
+    return () => {
+      observer.disconnect()
+      view.style.removeProperty('--profile-top')
+      view.style.removeProperty('--profile-height')
+    }
+  }, [emp, insightState.active, board])
   const p = board ? standard(kind, tab) : (plans[tab] ?? standard(kind, tab))
   const subject=p.topic?undefined:readingId
   const profile=useMemo(()=>board||p.topic?undefined:subject?exampleReading(subject,false,x):hasCoverage(x)||(x.person&&!x.tags?.length&&(x as Data&{release?:string}).release===scopeRelease)?liveReading(x,name):undefined,[board,p.topic,subject,x,name])
@@ -1564,7 +1587,7 @@ export function Studio({
           </aside>
         )}
         <main className="hr-content" ref={main} aria-label={heading}>
-          <div className="hw-top">
+          <div className="hw-top" ref={navigation}>
             {board && <div className="ribbon-tabs">{switcher}</div>}
             {!board && !insightState.active && !rail && (
               <button type="button" aria-label="展开智询" title="展开智询" onClick={() => show(true)}>
