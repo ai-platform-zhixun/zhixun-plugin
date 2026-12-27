@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { useState } from 'react'
 import { I } from './Charts'
 import { Face } from './Face'
 import type { Data } from './analysis'
-import { exampleReading, type Reading } from './executive-reading'
-import { assessment, absence, delivery, roles, travel, work, fmt, plain, type Stack, type Row } from './reading-basis'
-import { units, monthly, projects } from './reading-examples'
+import { type Reading } from './executive-reading'
+import { assessment, absence, delivery, roles, travel, work, fmt, type Stack, type Row } from './reading-basis'
+import { units, monthly } from './reading-examples'
 import { History, SupportingChart, BarsChart } from './ReadingVisuals'
 
 export function Text({value}:{value:string}){
@@ -148,108 +148,4 @@ export function Visual({r,id,index:i,unit}:{r:Reading;id:string;index:number;uni
   }
   if(i===2)return <div className="rd-chart"><SupportingChart reading={r} index={i} id={id} unit={unit}/></div>
   return <div className="rd-chart rd-cycle"><Records rows={a.records}/></div>
-}
-
-function Refresh({name,render}:{name:string;render:(alternate:boolean)=>ReactNode}){
-  const [state,set]=useState({pending:false,alternate:false,done:false})
-  const timer=useRef<ReturnType<typeof setTimeout>>()
-  useEffect(()=>()=>clearTimeout(timer.current),[])
-  return <>
-    <div className="rd-refresh"><small role="status">{state.pending?'智能生成中……':state.done?'洞察已更新':''}</small>
-      <button aria-label={name} disabled={state.pending} onClick={()=>{
-        set({...state,pending:true})
-        timer.current=setTimeout(()=>set({pending:false,alternate:!state.alternate,done:true}),650)
-      }}><I k="restore" s={13}/>重新生成</button></div>
-    {render(state.alternate)}
-  </>
-}
-function EvidenceGroup({rows,name,copy,watch}:{rows:Row[];name:string;copy:string;watch:string}){
-  return <section className="ly-section"><div className="wk-region">
-    <h4>{name}</h4>
-    <Records rows={rows}/>
-    <div className="ly-group-insight"><h5>智询洞察</h5>
-      <Refresh name={'重新生成智询洞察 · '+name} render={alternate=><div className="ly-group-copy">
-        <p>{alternate?rows[0][1]+'。'+rows[0][2]:copy}</p>
-        <p className="hr-insight-attention"><b>关注</b>　{watch}</p>
-        <details><summary>核对依据</summary><ul>{rows.map(row=><li key={row[0]}>{row.join('　')}</li>)}</ul></details>
-      </div>}/>
-    </div>
-  </div></section>
-}
-
-type CanvasProps={x:Data;id:string;tab:number;goto:(tab:number)=>void;back:()=>void;ask:(q:string)=>void;enter:(path:number[])=>void;tree?:ReactNode;people?:ReactNode}
-export function SubjectCanvas({x,id,tab,goto,back,ask,enter,tree,people}:CanvasProps){
-  const [full,depth]=useState(false),[hr,role]=useState(false)
-  const [company,select]=useState<number>()
-  const r=exampleReading(id),i=tab-1,d=r.dimensions[i]
-  const emp=!!x.person
-  const [source,set]=useState(false)
-  function unit(j:number){
-    select(j)
-  }
-  const names:Record<string,string>={'物业管理公司':'物业公司','行政服务公司本级':'行政服务公司'}
-  const target=company==null?undefined:units[company],unitIndex=target?x.units.findIndex(u=>u.label===(names[target.name]??target.name)):-1
-  const extra=target&&<div className="rd-unit"><b>{target.name}</b>　{target.text.join(' ')}
-    {unitIndex>=0&&<button onClick={()=>enter([unitIndex])}>进入{target.name}洞察</button>}<button onClick={()=>select(undefined)}>收起</button></div>
-  const title=d?.name??(tab?'全部信息':'概览')
-  const panel=(n:number)=>{
-    const basis=assessment(id,n),dim=r.dimensions[n]
-    return <section key={n} className="rd-all">
-      <header><h3>{dim.name}</h3><button onClick={()=>goto(n+1)}>进入分析 <I k="right" s={13}/></button></header>
-      <Tags tags={dim.tags} r={r}/><p><Text value={dim.summary}/></p>
-      {tab>0&&<><Records rows={basis.records}/><small>{basis.source}　·　{r.date}</small></>}
-    </section>
-  }
-  const a=d&&assessment(id,i)
-  const showChart=!emp||i===2||i===4
-  const current=r.lead.filter(p=>p.index===i)
-  const related=d&&r.dimensions.filter((_,j)=>i!==j)
-  return <div className="ix rd-screen"><div className="ix-main"><div className="ix-leader rd-canvas ly" data-dimension={title}>
-    <header className="rd-tool"><h3><I k="graph" s={17}/>{title}</h3>
-      <small>{r.name}　·　{r.date}</small><button onClick={back}>返回智询洞察</button>
-      {d&&<>{[[full,depth,'精简','全面'],[hr,role,'领导视角','人力视角']].map(([active,change,left,right])=>
-        <div key={String(left)} className="rd-segment">{[left,right].map((v,j)=><button key={String(v)}
-          aria-pressed={!!active===!!j} onClick={()=>(change as (v:boolean)=>void)(!!j)}>{String(v)}</button>)}</div>)}</>}
-    </header>
-    {emp&&(!d||i===0)&&<div className="rd-person-record">
-      <StaffFace x={x} name={r.name}/><div><h3>{r.name}<Tags tags={r.tags} r={r}/></h3>
-      <p>{profileFields(x,r).join('　·　')}</p><small>工号 {String(x.person!.基本信息.工号)}　　{String(x.person!.基本信息.单位)}　　{String(x.person!.基本信息.专业??'')}</small></div></div>}
-    {!d||!a?<>{r.dimensions.map((_,n)=>panel(n))}{tree}</>:<>
-      <div className="canvas-reading" role="region" aria-label={title+' 智询洞察'}>
-        <div className="ly-reading" data-specialist="true">
-          <Refresh name="重新生成" render={alternate=><>
-            <h3>{a.question}</h3>
-            <Tags tags={d.tags} r={r} open={()=>set(!source)}/>
-            <p><Text value={alternate?d.proof[0]:d.summary}/></p>
-            {current.map(p=><p key={p.title}><b>{p.title}　</b><Text value={p.text}/></p>)}
-            <p className="hr-insight-attention"><b>关注</b>　{hr?a.limit:d.next}</p></>}/>
-          <small aria-label="洞察依据">{a.source}　·　{r.date}</small>
-          <div className="rd-links">
-            <button onClick={()=>set(!source)}>{source?'收起':'查看'}分析依据</button>
-            <button onClick={()=>ask(a.question)}>追问智询 <I k="right" s={12}/></button>
-          </div>
-          {source&&<Records rows={a.records}/>}
-        </div>
-      </div>
-      {showChart&&<Visual r={r} id={id} index={i} unit={unit}/>}
-      {extra}
-      <div className="rd-study">
-        <EvidenceGroup rows={a.records} name={i===r.dimensions.length-1?'月度比较与工作分布':'任务与记录核对'} copy={plain(a.records.at(-1)!.join('　'))} watch={a.limit}/>
-        <section className="rd-evidence"><h4>判断依据</h4>
-          {d.proof.map((line,j)=><p key={j}><Text value={line}/></p>)}
-          <h4>{hr?'人力部门核查':'下一步安排'}</h4><p>{hr?d.next:a.limit}</p>
-          {hr&&<p>核对材料　{a.source}。按个人实际承担的职责和生效期间复核。</p>}
-          <div className="rd-links">{related.map(v=><button key={v.name} onClick={()=>goto(r.dimensions.indexOf(v)+1)}>对照{v.name}</button>)}</div>
-        </section>
-        {full&&<>
-          {id==='dept'&&(i===0||i===2)&&<section className="rd-evidence"><h4>所重点工作 · 6 项</h4>
-            <Records rows={projects.map(([state,name,detail])=>[name,state,detail])}/></section>}
-          {id==='group'&&<section className="rd-evidence"><h4>七个单位分项</h4><Records rows={units.map(u=>[u.name,u.staff+' 人 · 验收 '+u.done+' / '+u.total+' 项',u.text[i===0?0:i===3?1:2]])}/></section>}
-          {related.map(v=><section key={v.name} className="ly-section rd-evidence"><h4>关联{v.name}</h4><p><Text value={v.summary}/></p>
-            <p>{v.next}</p><button onClick={()=>goto(r.dimensions.indexOf(v)+1)}>查看{v.name}依据</button></section>)}
-        </>}
-      </div>
-      {people}{tree}
-    </>}
-  </div></div></div>
 }

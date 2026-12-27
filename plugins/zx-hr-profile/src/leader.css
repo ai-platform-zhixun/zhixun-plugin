@@ -129,10 +129,6 @@
   & .rd-dialog .ix-facts p {padding:11px 2px;font-size:14px}
   & .rd-dialog .rd-links {margin-block:12px}
   & .rd-dialog pre {font-size:14px;line-height:1.9;font-family:inherit;white-space:pre-wrap;user-select:text}
-  & .rd-dialog form {display:flex;gap:8px;margin:8px 0}
-  & .rd-dialog input {border:1px solid var(--lb-edge);padding:9px 12px;border-radius:8px;flex:1;min-width:0;background:var(--surface);color:var(--ink)}
-  & .rd-messages {max-height:27vh;overflow:auto;padding:10px 0}
-  & .rd-messages p {margin-bottom:8px}
   & .rd-slots {display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:10px;margin-top:12px}
   & .rd-slots>div {padding:9px;background:var(--rd-wash);border-radius:7px}
   & .rd-slots>div:nth-child(2) {color:var(--lb-warm);background:var(--hr-attention-fill)}

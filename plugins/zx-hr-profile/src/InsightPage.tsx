@@ -1,5 +1,6 @@
 import { LeaderBrief } from './LeaderBrief'
-import { evidenceReport, period, workPlot } from './reading-basis'
+import brand from './brand.png'
+import { answerFor, evidenceReport, period, plain, workPlot } from './reading-basis'
 import { exampleReading, selectedExample } from './executive-reading'
 import { leaderView } from './leader'
 import { Comparison } from './ReadingVisuals'
@@ -337,6 +338,19 @@ const patterns: [RegExp, string][] = [
   [/项目|成果|重点工作|跟进|研究/, '重点工作'],
   [/近期|变化/, '近期变化'],
 ]
+
+// The home page and its suggested questions share one conversation.
+function profileReply(r: ReturnType<typeof exampleReading>, clean: string) {
+  const exact = r.questions.find(([q]) => q === clean)
+  if (exact) return plain(exact[1])
+  if (/加班|负荷|饱和度/.test(clean) && r.dimensions.length === 5) return answerFor(r, 4, clean).join(' ')
+  const terms = [...new Set([...clean].slice(1).map((_, i) => clean.slice(i, i + 2)).filter(s => /^[\u4e00-\u9fa5]{2}$/.test(s)))]
+  const best = r.questions.map(([title, answer]) => ({
+    answer, score: terms.reduce((sum, term) => sum + (title.includes(term) ? 4 : answer.includes(term) ? 1 : 0), 0),
+  })).sort((a, b) => b.score - a.score)[0]
+  if (best?.score >= 4) return plain(best.answer)
+}
+
 export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Props) {
   const person = !!x.person
   const full = canComplete(x)
@@ -351,8 +365,10 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     discuss: false,
   }))
   const [item, open] = useState<Indicator>()
-  const [panel, toggle] = useState(false)
   const [presenting, setPresenting] = useState(false)
+  const [manual, toggle] = useState<boolean>()
+  const [wide, setWide] = useState(false)
+  const panel = !presenting && (manual ?? wide)
   const example = selectedExample(x)
   const [expandedReading, depth] = useState(!!example)
   const [folded, fold] = useState(false)
@@ -390,6 +406,18 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   }
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = top.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 1040))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  function focusChat() {
+    setPresenting(false)
+    toggle(true)
+    requestAnimationFrame(() => top.current?.querySelector<HTMLElement>('.ix-chat [aria-label="输入画像问题"]')?.focus({preventScroll:true}))
+  }
   const topic = current?.view.topic ?? initialTopic
   const r = useMemo(() => reportFor(topic), [x, topic, full,reading])
   const question = current?.view.question
@@ -459,6 +487,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     schedule({ id: ++id.current, started: Date.now(), target, previous: current?.view, reason, discuss })
     if (discuss) {
       edit('')
+      setPresenting(false)
       toggle(true)
     }
     open(undefined)
@@ -494,7 +523,6 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     history([])
     save([])
     edit('')
-    toggle(false)
     restore({ topic: '全景' })
   }
 
@@ -514,15 +542,17 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
     if (!question || pending) return
     const preset = question === compareQuestion ? '工作投入' : topics.find((t) => questionFor(t) === question)
     const destination = preset ?? patterns.find(([re, t]) => topics.includes(t) && re.test(question))?.[1]
-    if (!destination || /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)) {
+    const unsupported = /工资|薪酬|健康|家庭|离职风险|淘汰|排名|性格/.test(question)
+    const reply = reading && !unsupported && !preset ? profileReply(reading, question) : undefined
+    if (reply || !destination || unsupported) {
       edit('')
-      toggle(true)
+      focusChat()
       save((list) => [
         ...list.slice(-19),
         {
           question,
           info: { id: ++id.current, started: Date.now(), ended: Date.now() },
-          reply: '暂不支持这个问题。可以选下面的问题生成洞察。',
+          reply: reply ?? '暂不支持这个问题。可以选下面的问题生成洞察。',
           view: { topic },
         },
       ])
@@ -554,15 +584,19 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       data-generation={current?.generation}
     >
       {panel && (
-        <aside className="hr-rail ai-panel ix-chat">
-          <header>
-            <b>
-              <I k="spark" /> 智询
-            </b>
-            <button aria-label="收起洞察对话" onClick={() => toggle(false)}>
-              <I k="closePane" />
-            </button>
-          </header>
+        <aside className="hr-rail ai-panel ix-chat" aria-label="洞察对话">
+          <div className="ai-panel-header">
+            <div className="ai-panel-title"><img src={brand} width={20} alt="" />智询</div>
+            <div className="ai-panel-header-actions">
+              <button className="ai-header-btn" aria-label="新建对话" disabled={!!pending}
+                onClick={() => {save([]); edit(''); focusChat()}}>
+                <I k="newChat" />
+              </button>
+              <button className="ai-header-btn" aria-label="收起洞察对话" onClick={() => toggle(false)}>
+                <I k="closePane" />
+              </button>
+            </div>
+          </div>
           <small>
             {name} · {date}
           </small>
@@ -573,7 +607,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             busy={!!pending}
             submit={() => ask(draft)}
             cancel={stop}
-            tools={null}
+            tools={<div className="hr-chat-tools"><span title={name}>{name}</span></div>}
           >
             <div className="hr-transcript">
               <div className="hr-chat" ref={log} role="log">
@@ -614,10 +648,13 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
       )}
       <div className="ix-main">
         <div className="ix-head">
-          <h2><I k="spark" s={18}/>智询洞察</h2>
+          <h2><img src={brand} width={24} height={24} alt=""/>智询洞察</h2>
           <span>
             {panorama?person?'员工画像':'组织画像':name}
           </span>
+          {!panel && !presenting && <button type="button" className="lb-present" aria-label="展开洞察对话" onClick={focusChat}>
+            <I k="newChat" s={15}/>展开对话
+          </button>}
           <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
             <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
           </button>
@@ -681,7 +718,7 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
             <div className="ix-result" key={current.generation}>
               {panorama && <LeaderBrief key={example??'live'} x={x} name={name} report={r} cross={cross}
                 evidence={open} enter={path=>{setPresenting(false); drillScope(path)}} navigate={tab=>goto(tab,true)}
-                discuss={()=>toggle(true)} prompts={panel?null:prompts} example={example} visit={code=>{setPresenting(false);openEmployee(code)}} alternate={alternate}
+                discuss={question=>question?ask(question):focusChat()} prompts={panel?null:prompts} example={example} visit={code=>{setPresenting(false);openEmployee(code)}} alternate={alternate}
                 full={expandedReading} depth={depth} folded={folded} fold={fold} topics={showTopics}/>}
               {panorama && <button className="rd-details" aria-expanded={library}
                 onClick={()=>setLibrary(!library)}>{library?'收起':'展开'}分析依据与专题 <I k="arrow" s={14}/></button>}

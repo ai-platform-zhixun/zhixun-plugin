@@ -172,7 +172,7 @@ export function sheet(x: Data, id: Key): Grid[] {
         add(
           '测评年度',
           ['起始年及类型', '人数', '记录数'],
-          (a.测评登记 as RecordRow[]).map((r) => [r.起始年 + ' · ' + r.类型, r.人数, r.记录数]),
+          (a.测评登记 as RecordRow[]).map((r) => [[r.起始年 ?? '年度未登记', r.类型].filter(Boolean).join(' · '), r.人数, r.记录数]),
         )
         detail(a, '有明确年度的考核登记', '年度 登记等级 人数 条数', '考核年度')
         break

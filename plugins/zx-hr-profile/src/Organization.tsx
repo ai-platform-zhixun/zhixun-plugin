@@ -63,7 +63,6 @@ import type { Panel } from './panel-source'
 import { GroupBoard } from './GroupBoard'
 import { InsightPage, type InsightState } from './InsightPage'
 import { selectedExample, exampleReading } from './executive-reading'
-import { SubjectCanvas } from './ReadingPanels'
 import { PeopleLinks } from './LeaderBrief'
 import { answerFor, assessment, monthlyProfile, period } from './reading-basis'
 
@@ -1402,7 +1401,7 @@ export function Studio({
     </button>
   )
   return (
-    <section data-hours="" data-wk="" data-board={board} data-reading={!board&&(insightState.active||!!subject)} className="hr-container">
+    <section data-hours="" data-wk="" data-board={board} data-reading={!board && insightState.active} className="hr-container">
       {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
       <div className="hr-stage">
         {!board && !insightState.active && rail && (
@@ -1598,8 +1597,8 @@ export function Studio({
                 </button>
               ))}
             </nav>
-            {(board || insightState.active || subject) && dateButton}
-            {!board && !insightState.active && !subject && (
+            {(board || insightState.active) && dateButton}
+            {!board && !insightState.active && (
               <div className="hw-topics">
                 <button onClick={undo} disabled={!history.length}>
                   撤销
@@ -1786,15 +1785,6 @@ export function Studio({
           )}
           {insightState.active ? (
             <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} enter={enter} />
-          ) : subject ? (
-            <SubjectCanvas key={subject+tab} id={subject} {...{x,tab,goto}}
-              ask={askDimension} tree={structure||tab===0&&!emp?orgTree:undefined}
-              back={()=>{clear();insightState.setTopic('全景');insightState.setInsights(true);main.current?.scrollTo(0,0)}}
-              enter={path=>{insightState.setInsights(true);insightState.setTopic('全景');enter(path)}}
-              people={department&&[2,4].includes(tab)?<div className="rd-links rd-roster">
-                <b>{tab===4?'持续高负荷':'岗位与交接'}</b>
-                <PeopleLinks x={x} visit={openEmployee} people={tab===4?['staff-yue','staff-gao','staff-li']:['staff-jia','staff-yue','staff-zhang']}/>
-              </div>:undefined}/>
           ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (
@@ -1962,6 +1952,13 @@ export function Studio({
                 {!board && drawQueries(bound, false)}
                 {layered ? <Layered key={tab} {...{x,scope,tab,goto,refresh,zones,drawZone}}
                   demo={dimensionDemo}
+                  subject={subject}
+                  people={subject==='dept' && [2,4].includes(tab) && (
+                    <div className="ly-actions">
+                      <b>{tab===4?'持续高负荷':'岗位与交接'}</b>
+                      <PeopleLinks x={x} visit={openEmployee} people={tab===4?['staff-yue','staff-gao','staff-li']:['staff-jia','staff-yue','staff-zhang']}/>
+                    </div>
+                  )}
                   showEvidence={evidenceTab === tab}
                   reset={()=>{clear();setPanels([]);link([])}}
                   actions={actionsForPanels}

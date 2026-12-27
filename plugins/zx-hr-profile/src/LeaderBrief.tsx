@@ -10,12 +10,12 @@ import { exampleReading, examples, liveReading, readingReport, type Reading } fr
 import { groupEvents, projects, units } from './reading-examples'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
 import { Cue, ProfileTop, Tags, Text, Visual, Records } from './ReadingPanels'
-import { assessment, answerFor, plain, work } from './reading-basis'
+import { assessment, plain, work } from './reading-basis'
 
 type Props = {
   x:Data; name:string; report:Insight; cross?:CrossInsight
   evidence:(item:Indicator)=>void; enter:(path:number[])=>void
-  navigate:(tab:number)=>void; discuss:()=>void; prompts:ReactNode
+  navigate:(tab:number)=>void; discuss:(question?:string)=>void; prompts:ReactNode
   example?:string; visit:(code:string)=>void; alternate:boolean
   full:boolean; depth:(full:boolean)=>void; folded:boolean; fold:(v:boolean)=>void
   topics:()=>void
@@ -29,7 +29,7 @@ function Proof({id,index,reading}:{id:string;index:number;reading:Reading}){
     <p>{a.limit}</p><small>来源　{a.source}</small>
   </div>
 }
-type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'chat'|'projects'|'events'|'focus'|'training'; index?:number}
+type Detail={title:string; basis?:number; focus?:number; path?:number[]; lines?:string[]; people?:string[]; mode?:'plan'|'report'|'projects'|'events'|'focus'|'training'}
 const high=['staff-yue','staff-gao','staff-li']
 const roster=examples.filter(e=>e.id.startsWith('staff-'))
 function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
@@ -46,32 +46,6 @@ function Dialog({title,children,close}:{title:string;children:ReactNode;close:()
       <footer><button onClick={close}>返回洞察</button></footer></div>
   </dialog>
 }
-function Discussion({r,first}:{r:Reading;first?:number}){
-  const [draft,edit]=useState('')
-  const [turns,setTurns]=useState<string[][]>(first==null?[]:[r.questions[first]])
-  const log=useRef<HTMLDivElement>(null)
-  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[turns])
-  function ask(text:string){
-    const clean=text.trim()
-    if(!clean)return
-    const terms=Array.from(new Set([...clean].slice(1).map((_,i)=>clean.slice(i,i+2)).filter(s=>/^[\u4e00-\u9fa5]{2}$/.test(s))))
-    const match=r.questions.map(([title,answer])=>({answer,score:title===clean?100:
-      terms.reduce((s,t)=>s+(title.includes(t)?4:answer.includes(t)?1:0),0)})).sort((a,b)=>b.score-a.score)[0]
-    const answer=/加班|负荷|饱和度/.test(clean)&&r.dimensions.length===5?answerFor(r,4,clean).join(' '):match?.score>=4?match.answer:'当前洞察资料无法直接回答，请选择下方相关问题。'
-    setTurns(list=>[...list.slice(-9),[clean,answer]])
-    edit('')
-  }
-  return <>
-    <div className="rd-messages" ref={log} role="log">
-      {turns.map(([q,a],i)=><div key={i}><b>{q}</b><p><Text value={a}/></p></div>)}
-    </div>
-    <form onSubmit={e=>{e.preventDefault();ask(draft)}}><input value={draft} maxLength={180} aria-label="继续追问"
-      placeholder={'继续了解'+r.name} onChange={e=>edit(e.target.value)}/>
-      <button disabled={!draft.trim()} className="ix-primary">发送</button></form>
-    <div className="rd-links">{r.questions.map(([q])=><button key={q} onClick={()=>ask(q)}>{q}</button>)}</div>
-  </>
-}
-
 function Report({r,full}:{r:Reading;full:boolean}){
   const [layout,setLayout]=useState(full?'完整汇报':'领导速览')
   const [status,note]=useState('')
@@ -207,7 +181,6 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   }
   const related=r.actions.map(([title,...lines],i)=><button key={title} onClick={()=>show({title,lines,people:dept&&i===3?['staff-yue']:undefined})}>
     <span>{title}</span><I k="right" s={13}/></button>)
-  const discussExample=(index?:number)=>show({title:'智询对话',mode:'chat',index})
   return <section ref={page} tabIndex={-1} className="ix-leader" data-example={example} aria-label="管理速览">
     <ProfileTop x={x} r={r} id={example} project={projectList} open={openTag} basic={()=>navigate(1)}/>
     <div className="rd-core">
@@ -292,11 +265,11 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       <div className="rd-title"><h3>推荐追问</h3><div className="rd-links">
         <button onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>管理专题</button>
         <button onClick={()=>show({title:'生成汇报',mode:'report'})}>生成汇报</button>
-        <button onClick={example?()=>discussExample():discuss}><I k="spark" s={14}/> 追问智询</button>
+        <button onClick={()=>discuss()}><I k="spark" s={14}/> 追问智询</button>
         <button onClick={()=>jump(-1)}>回到顶部 ↑</button>
       </div></div>
       {example?<div className="rd-links rd-prompts">
-        {r.questions.slice(0,more?r.questions.length:4).map(([q],i)=><button key={q} onClick={()=>discussExample(i)}>{q}</button>)}
+        {r.questions.slice(0,more?r.questions.length:4).map(([q])=><button key={q} onClick={()=>discuss(q)}>{q}</button>)}
         {r.questions.length>4&&<button onClick={()=>expand(!more)}>{more?'收起问题':'更多追问'}</button>}
       </div>:prompts}
     </div>
@@ -308,7 +281,6 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       </div>}
       {detail.people&&links(detail.people)}
       {detail.path&&<div className="rd-links"><button onClick={()=>enter(detail.path!)}>进入{detail.title}洞察 <I k="right" s={13}/></button></div>}
-      {detail.mode==='chat'&&<Discussion r={r} first={detail.index}/>}
       {detail.mode==='report'&&<Report r={r} full={full}/>}
       {detail.mode==='plan'&&<Swap/>}
       {detail.mode==='training'&&<>

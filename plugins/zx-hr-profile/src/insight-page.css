@@ -48,7 +48,7 @@
   & .ix-axis {
     justify-content: space-between;
   }
-  & button {
+  & :where(.ix-main, .ix-prompts) button {
     font: inherit;
     display: inline-flex;
     align-items: center;
@@ -66,7 +66,7 @@
     outline: 2px solid var(--blue);
     outline-offset: 2px;
   }
-  & button:hover {
+  & :where(.ix-main, .ix-prompts) button:hover {
     color: var(--blueText);
   }
   & .ix-head {
@@ -364,6 +364,7 @@
   }
   & .ix-structure-nodes strong {
     min-width: 0;
+    white-space: normal;
     overflow-wrap: anywhere;
   }
   & .ix-structure-nodes button svg {
@@ -780,9 +781,9 @@
   }
   & .ix-chat {
     position: sticky;
-    top: 48px;
-    height: calc(100cqh - 65px);
-    max-height: calc(100vh - 215px);
+    top: 42px;
+    height: calc(100cqh - 56px);
+    max-height: calc(100vh - 155px);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -790,19 +791,19 @@
     border-radius: 12px;
     overflow: hidden;
   }
-  & .ix-chat header {
-    padding: 12px 14px 0;
-  }
-  & .ix-chat header b {
-    color: var(--blueText);
-    display: flex;
-    gap: 7px;
-    font-size: 15px;
-  }
-  & .ix-chat > small {
-    padding: 0 14px 12px;
+  & .ix-chat .ai-panel-header {
+    flex: none;
     border-bottom: 1px solid var(--grid);
   }
+  & .ix-chat .ai-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & .ix-chat > small {
+    padding: 2px 14px 0;
+  }
+  & .ix-chat .ai-send-btn { color: white; }
   & .ix-chat .hr-chat {
     width: 100%;
   }
@@ -844,7 +845,7 @@
     padding: 14px;
   }
 }
-@container pxview (max-width:810px) {
+@container pxview (max-width:1039px) {
   .zx-hr .hr-container[data-wk] .ix .ix-chat {
     position: fixed;
     top: 15%;

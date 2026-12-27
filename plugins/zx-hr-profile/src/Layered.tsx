@@ -7,6 +7,8 @@ import { Stats } from './SourceCharts'
 import type { Area } from './regions'
 import type { Mode } from './studio'
 import { panelFacts, panelModes, position, type Panel } from './panel-source'
+import { exampleReading } from './executive-reading'
+import { assessment, plain } from './reading-basis'
 import { ReadingBody, BriefBody } from './ReadingBody'
 import { dimensionBrief, suitableReading } from './dimension-brief'
 import { chartGroupInsight, dimensionInsight } from './dimension-insights'
@@ -252,6 +254,8 @@ type Props = {
   scope: Scope
   tab: number
   demo: boolean
+  subject?: string
+  people?: ReactNode
   showEvidence: boolean
   goto: (i: number) => void
   tree: ReactNode
@@ -272,8 +276,10 @@ function Reading({
   session,
   refresh,
   demo,
+  subject,
+  people,
   showEvidence,
-}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence'>) {
+}: { page: Page; id: string; session: ReadingSession } & Pick<Props, 'x' | 'scope' | 'tab' | 'refresh' | 'demo' | 'showEvidence' | 'subject' | 'people'>) {
   const { selected } = useModels()
   const modelKey = readingKey(id, selected?.provider, selected?.model)
   const [panel, set] = useState(showEvidence ? 'proof' : ''),
@@ -283,7 +289,17 @@ function Reading({
   const generation = useDimensionGeneration()
   const saved = session.readings.get(modelKey)
   const result = !demo && saved && suitableReading(saved) ? saved : undefined
-  const demoCopy = demo ? dimensionInsight(x, tab) : undefined
+  const profile = subject && tab ? exampleReading(subject) : undefined
+  const dimension = profile?.dimensions[tab - 1]
+  const basis = subject && dimension ? assessment(subject, tab - 1) : undefined
+  const demoCopy = profile && dimension && basis ? {
+    title: generation.refreshed ? basis.question : dimension.tags.slice(0, 3).join(' · '),
+    analysis: [dimension.summary, ...profile.lead.filter(p => p.index === tab - 1).slice(0, 1).map(p => p.text)]
+      .map(plain).join(' '),
+    advice: session.hr ? basis.limit : dimension.next,
+    evidence: [basis.source, ...basis.records.map(row => plain(row.join('　'))), ...dimension.proof.map(plain),
+      session.hr && x.person ? '按个人实际承担的职责和生效期间复核。' : basis.limit],
+  } : demo && tab ? dimensionInsight(x, tab) : undefined
   const briefing = demoCopy ?? dimensionBrief(x, tab, session.hr)
   const pending = generation.pending || status === '正在解读'
   const followUp = result ? (isNoAction(result.advice) ? '' : result.advice) : briefing.advice
@@ -375,7 +391,8 @@ function Reading({
       </div>
       {panel === 'proof' ? (
         <div className="ly-proof" aria-label="洞察依据">
-          {x.date} · {session.hr ? '人力' : '领导'}视角
+          {profile?.date ?? x.date} · {session.hr ? '人力' : '领导'}视角
+          {people}
           {result && (
             <p>
               调用技能 · {result.skills.join(' / ')}　模型 · {selected?.label}　统计提示 · {page.lead}
@@ -460,6 +477,8 @@ export function Layered({
   scope,
   tab,
   demo,
+  subject,
+  people,
   showEvidence,
   goto,
   tree,
@@ -508,7 +527,13 @@ export function Layered({
       : full && loaded?.key === key
         ? loaded
         : undefined
-  const page = (emp ? employeePage : organizationPage)(x, tab, full && !!payload?.facts, hr, payload?.facts ?? {})
+  // The full packet includes older months. Overlay the same closed months as the home page.
+  const details = payload?.facts
+  const months = subject && details?.months && x.facts?.months
+    ? new Map([...details.months, ...x.facts.months].map(row => [String(row.月份), row]))
+    : undefined
+  const page = (emp ? employeePage : organizationPage)(x, tab, full && !!details, hr,
+    months ? { ...details, months: [...months.keys()].sort().map(key => months.get(key)!) } : details ?? {})
   const title = tab ? tabs[kind][tab] : emp ? '员工概览' : '组织概览'
   const ready = full && !!payload?.facts
   const [detailArea, showArea] = useState('')
@@ -630,7 +655,7 @@ export function Layered({
       aria-label={title + (tab ? ' 智询洞察' : ' AI 解读')}>
       <Reading
         key={readingKey(id, selected?.provider, selected?.model)}
-        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, showEvidence }}
+        {...{ page, id, x, scope: base as Scope, tab, session, refresh, demo, subject, people, showEvidence }}
       />
     </div>
   )
