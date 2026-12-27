@@ -18,7 +18,8 @@ function rowsOf(plans:Plan[]){
     plan.id===plan.topic||plan.focus===index?[{plan,stage,index}]:[]))
 }
 function TagFlow({plan,active,choose}:{plan:Plan;active?:number;choose?:(i:number)=>void}){
-  return <div className="dm-path">{plan.names.map((n,i)=><button key={i} type="button" data-hot={i===active}
+  const steps=flow(plan)
+  return <div className="dm-path">{plan.names.map((n,i)=><button key={i} type="button" data-hot={i===active} data-parallel={i>0&&!steps[i].refs.length}
     disabled={!choose} onClick={()=>choose?.(i)}>{n}</button>)}<span>洞察结论</span></div>
 }
 
@@ -170,7 +171,9 @@ export function AnalysisDemo({leave,reset,back}:{leave?:()=>void;reset:()=>void;
                   <p>{s.target}　·　{s.method}　·　{p.frequency}</p>
                   <h4>判断口径</h4><p>{displayRule(p,i)}</p>
                   <h4>来源与字段</h4><p>{s.source}　·　{s.fields.join('、')}</p>
-                  <h4>标签关系</h4><TagFlow plan={p} active={i} choose={j=>locate(p.id===p.topic||i===j?p:plans.find(v=>v.id===p.topic)!,j)}/>
+                  <h4>标签关系</h4>
+                  {s.refs.length>0&&<p>直接引用　{s.refs.map(j=>p.names[j]).join('、')}</p>}
+                  <TagFlow plan={p} active={i} choose={j=>locate(p.id===p.topic||i===j?p:plans.find(v=>v.id===p.topic)!,j)}/>
                   <div className="dm-head"><h4>用于「{recipe.title}」</h4>
                     {latest&&<button className="dm-link" onClick={()=>view(latest,prompt)}>查看洞察</button>}</div>
                   <div className="dm-note"><b>{prompt.subject}　·　{prompt.values[i]}</b><p>{prompt.evidence[i]}</p></div>

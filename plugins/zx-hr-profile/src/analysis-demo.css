@@ -52,6 +52,7 @@
 .zx-hr .dm .dm-path{gap:6px}
 .zx-hr .dm .dm-path>*{font-weight:500;border:1px solid var(--grid);background:var(--raised);border-radius:5px;display:inline-flex;padding:6px 9px;color:var(--secondary);opacity:1;max-width:100%}
 .zx-hr .dm .dm-path>*+*:before{content:'→';margin-right:7px}
+.zx-hr .dm .dm-path>[data-parallel=true]:before{content:'＋'}
 .zx-hr .dm .dm-path>[data-hot=true]{color:var(--action);background:var(--hint);border-color:var(--action)}
 .zx-hr .dm .dm-path>*:last-child{color:var(--good)}
 .zx-hr .dm .dm-more{padding:14px 0;border-top:1px solid var(--grid)}

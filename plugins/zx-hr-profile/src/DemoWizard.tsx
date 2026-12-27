@@ -66,7 +66,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         <div className="dm-note"><b>{stage.target}标签　·　{stage.method}</b><p>{recipe.question}</p>
           <p>关联洞察　{recipe.title}　／　{recipe.period}</p></div>
         <h3>生成顺序</h3>
-        <div className="dm-path">{p.names.map((n,i)=><span data-hot={i===p.focus} key={i}>{n||'新标签'}</span>)}<span>洞察结论</span></div>
+        <div className="dm-path">{p.names.map((n,i)=><span data-hot={i===p.focus} data-parallel={i>0&&!recipe.stages[i].refs.length} key={i}>{n||'新标签'}</span>)}<span>洞察结论</span></div>
         {draft.fresh&&<p>新标签沿用本场景的其他规则，独立保存配置，原有标签保持不变。</p>}
       </>}
       {step===1&&<div className="dm-config">
@@ -107,7 +107,7 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
           <p>任务将按顺序读取字段、生成标签、组织洞察。发布后在任务中心启动。</p></div>
         <label>刷新方式<select value={p.frequency} onChange={e=>set({...p,frequency:e.target.value})}>
           {['手动刷新','每月结账后','考核与验收更新后','每次演练后'].map(v=><option key={v}>{v}</option>)}</select></label>
-        <div className="dm-path">{p.names.map((n,i)=><span key={i} data-hot={p.focus===i}>{n}</span>)}<span>{recipe.title}</span></div>
+        <div className="dm-path">{p.names.map((n,i)=><span key={i} data-hot={p.focus===i} data-parallel={i>0&&!recipe.stages[i].refs.length}>{n}</span>)}<span>{recipe.title}</span></div>
         <p>刷新方式仅供讲解。本次演示需手动运行，退出后不保留更改。</p>
       </>}
     </div>

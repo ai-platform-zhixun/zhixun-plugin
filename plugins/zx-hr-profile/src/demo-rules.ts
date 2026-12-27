@@ -1,4 +1,4 @@
-import { scenario, topics, type Topic, type Degree, type Story } from './demo-catalog'
+import { scenario, topics, type Topic, type Degree, type Story } from './demo-catalog.ts'
 
 export type Plan = {
   id:string; topic:Topic; focus:number; names:string[]; enabled:boolean[]; version:number
@@ -56,4 +56,3 @@ export function focusPlan(base:Plan,focus:number):Plan{
 }
 export const phaseLabels=['待运行','取数完成','标签已生成','洞察已生成']
 export const actions=['运行任务','生成标签','生成洞察']
-

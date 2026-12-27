@@ -48,4 +48,3 @@ await mkdir(dest,{recursive:true})
 const path=join(dest,'AI分析引擎-标签与洞察演示.html')
 await writeFile(path,html,'utf8')
 console.log(path, Buffer.byteLength(html),'bytes')
-
