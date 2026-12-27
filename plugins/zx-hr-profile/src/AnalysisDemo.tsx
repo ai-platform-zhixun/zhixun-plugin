@@ -112,7 +112,7 @@ function JobDetail({job,plans,advance,open}:{job:Job;plans:Plan[];advance:()=>vo
     <div className="dm-head"><h3>{p.names[p.focus]} · v{p.version}</h3><span>任务 #{job.id}</span>
       {phase<3?<button disabled={!!issue} className="tg-primary" onClick={advance}>{actions[phase]}</button>:
         <button className="tg-primary" onClick={()=>open(rows[0])}>查看洞察</button>}</div>
-    <p>{p.scope}　·　{recipe.period}　·　{p.frequency}</p>
+    <p>{p.scope}　·　{recipe.period}　｜　刷新方式 · {p.frequency}</p>
     <div className="dm-progress">{['读取字段','生成标签','生成洞察'].map((label,i)=>
       <div key={i} data-status={phase>i?'done':phase===i?'current':'waiting'}><b>{phase>i?<Mark name="check"/>:i+1}</b>{label}</div>)}</div>
     {issue&&<div className="dm-alert" role="alert">{issue}</div>}

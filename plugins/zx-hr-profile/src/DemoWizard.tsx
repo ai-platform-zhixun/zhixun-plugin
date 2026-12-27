@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {Mark} from './DemoArt'
 import {degreeOptions, isOrg, scenario, topics, type Degree, type Topic} from './demo-catalog'
-import {displayRule,flow,fork,newPlan,promptFor,recipeOf,scopeRows,type Plan} from './demo-rules'
+import {displayRule,flow,fork,newPlan,promptFor,recipeOf,refreshModes,scopeRows,type Plan} from './demo-rules'
 
 export type Draft={plan:Plan; fresh:boolean}
 type Props={draft:Draft; plans:Plan[]; cancel:()=>void; save:(d:Draft)=>void; publish:(p:Plan)=>void}
@@ -111,10 +111,14 @@ export function DemoWizard({draft,plans,cancel,save,publish}:Props){
         <h3>确认任务配置</h3>
         <div className="dm-note"><b>{name}　v{p.version}</b><p>{recipe.period}　·　{p.scope}　·　已复核 {reviewed.length} 项</p>
           <p>任务将按顺序读取字段、生成标签、组织洞察。发布后在任务中心启动。</p></div>
-        <label>刷新方式<select value={p.frequency} onChange={e=>set({...p,frequency:e.target.value})}>
-          {['手动刷新','每月结账后','考核与验收更新后','每次演练后'].map(v=><option key={v}>{v}</option>)}</select></label>
+        <div className="dm-refresh" role="group" aria-label="刷新方式">
+          <span>刷新方式</span>
+          {refreshModes.map(mode=><label key={mode}>
+            <input type="radio" name="refresh-mode" checked={p.frequency===mode} onChange={()=>set({...p,frequency:mode})}/>
+            {mode}
+          </label>)}
+        </div>
         <h3>生成顺序</h3><div className="dm-path">{p.names.map((n,i)=><span key={i} data-hot={p.focus===i} data-parallel={i>0&&!recipe.stages[i].refs.length}>{n}</span>)}<span>{recipe.title}</span></div>
-        <p>刷新方式仅供讲解。本次演示需手动运行，退出后不保留更改。</p>
       </>}
     </div>
     <div className="dm-foot"><button className="tg-secondary" onClick={()=>save({plan:p,fresh:draft.fresh})}>保存草稿</button>

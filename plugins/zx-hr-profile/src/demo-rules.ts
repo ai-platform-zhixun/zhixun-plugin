@@ -1,8 +1,9 @@
 import { scenario, topics, type Topic, type Degree, type Story } from './demo-catalog.ts'
 
+export const refreshModes=['定时','手动'] as const
 export type Plan = {
   id:string; topic:Topic; focus:number; names:string[]; enabled:boolean[]; version:number
-  degree:Degree; scope:string; prompt:string; purpose:'情况与建议'|'只看事实'; frequency:string
+  degree:Degree; scope:string; prompt:string; purpose:'情况与建议'|'只看事实'; frequency:typeof refreshModes[number]
   inputs:string[]
 }
 export type Job = {id:number; plan:Plan; phase:number}
@@ -10,7 +11,7 @@ export function newPlan(topic:Topic,focus=0):Plan {
   const recipe=scenario(topic)
   return {topic,id:topic,names:recipe.stages.map(s=>s.name),focus,version:1,
     enabled:recipe.stages.map(()=>true),degree:'硕士及以上',scope:'全部对象',inputs:recipe.stages[focus].fields,
-    purpose:'情况与建议',prompt:'',frequency:topic==='performance'?'考核与验收更新后':'每月结账后'}
+    purpose:'情况与建议',prompt:'',frequency:topic==='performance'||topic==='handover'?'手动':'定时'}
 }
 export const initialPlans=()=>topics.map(t=>newPlan(t))
 export const recipeOf=(p:Plan)=>scenario(p.topic,p.degree)
