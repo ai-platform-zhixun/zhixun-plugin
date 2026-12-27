@@ -138,7 +138,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await capture('集团组织能力')
   await capability.getByRole('button',{name:'统计口径'}).click()
   const exampleDialog=hero.locator('dialog[open]')
-  assert.match(await exampleDialog.innerText(),/1,281 人[\s\S]*51 人[\s\S]*473 人[\s\S]*37 人[\s\S]*27 人[\s\S]*5 人[\s\S]*14 人[\s\S]*10 人/)
+  assert.match(await exampleDialog.innerText(),/1,281 人[\s\S]*51 人[\s\S]*473 人[\s\S]*37 人[\s\S]*27 人[\s\S]*5 人[\s\S]*14 人[\s\S]*10 名新人尚无考核记录/)
   await capture('绩效统计口径')
   await page.keyboard.press('Escape')
   const follow=hero.locator('.rd-prompts')
