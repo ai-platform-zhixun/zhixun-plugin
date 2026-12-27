@@ -3,6 +3,40 @@ import {readFile} from 'node:fs/promises'
 import {exampleReading,examples} from '../src/executive-reading.ts'
 import {assessment,period,work} from '../src/reading-basis.ts'
 
+// Read the displayed groups independently so a changed role order, denominator
+// or cached employee cannot pass by comparing two copies of the same object.
+async function checkReview(screen,home,id) {
+  const radar=screen.locator('.review360')
+  const expected={'staff-jia':16,'staff-mu':7,'staff-zhou':8,'staff-gao':7,'staff-yue':7,'staff-li':4,'staff-zhang':8}
+  assert.equal(await radar.count(),1,id)
+  assert.equal(await radar.locator('button[aria-pressed=true]').innerText(),'综合')
+  assert.equal(home.length,6,id)
+  const groups=await radar.locator('.rv-top button').allInnerTexts()
+  if(id==='staff-jia')assert.deepEqual(groups,['综合','上级','同级','下级'])
+  if(id==='staff-li')assert.deepEqual(groups,['综合','同级'])
+  if(id==='staff-zhang')assert.match(await radar.innerText(),/跟岗反馈/)
+  const totals=home.map(()=>0)
+  let n=0
+  for(const name of groups.slice(1)){
+    await radar.getByRole('button',{name,exact:true}).click()
+    const size=Number((await radar.locator('.rv-legend').innerText()).match(/(\d+) 人/)?.[1])
+    assert.ok(size>=3,id+' '+name)
+    const values=await radar.locator('.rv-line b').allTextContents()
+    assert.equal(values.length,6)
+    values.forEach((value,i)=>{
+      const score=Number(value)
+      assert.ok(score>=0&&score<=100)
+      totals[i]+=score*size
+    })
+    n+=size
+  }
+  assert.equal(n,expected[id],id)
+  assert.deepEqual(totals.map(sum=>Math.round(sum/n*10)/10),home.map(Number),id)
+  assert.deepEqual(await radar.locator('.rv-line strong').allTextContents(),home,id)
+  await radar.getByRole('button',{name:'综合',exact:true}).click()
+  assert.equal(await radar.locator('.rv-peer').count(),0)
+}
+
 // Both depths must keep the original business groups. The optional baseline stays on the test machine.
 async function checkPanels({screen,topics,id,name,title,index,baseline}){
   const depth=screen.locator('.ly-switch').first()
@@ -121,6 +155,7 @@ export async function checkBasis({desk,page,capture,app}){
         points++
       }
     }
+    const reviewScores=await hero.locator('.review360 .rv-line strong').allTextContents()
     const top=await hero.locator('.rd-top .rd-tags button').allInnerTexts()
     assert.ok(top.length>0&&top.length<=6,r.name+' 首页只保留核心标签')
     const states=await hero.locator('.rd-dim .rd-tags').evaluateAll(rows=>rows.map(row=>Array.from(row.querySelectorAll('button'),b=>[b.innerText,b.dataset.meaning])))
@@ -204,6 +239,7 @@ export async function checkBasis({desk,page,capture,app}){
         await sub.getByText('返回图表',{exact:true}).click()
         await sub.locator('summary').click()
       }
+      if(offset&&i===2)await checkReview(screen,reviewScores,id)
       await checkPanels({screen,topics,id,name:r.name,title:d.name,index:i,baseline})
       if(id.startsWith('staff-'))await desk.locator('.px-id .bd-face').waitFor()
       const proof=screen.locator('.ly-proof')
