@@ -149,7 +149,7 @@ def apply_insight_cast(db):
         ('高帆','2025-12-19','交易异常场景检查清单','运行保障先进个人'),
     ])
     db.executemany("INSERT INTO insight_contributions VALUES (?,?,?,?,?,?)",[
-        ('林沐','2026-11-18','核心设备更新','牵头人','在推进','本人主持第二批更换，提出逐台核对连接状态，许嘉负责制作检查表'),
+        ('林沐','2026-11-18','核心设备更新','牵头人','在推进','主持第二批更换，提出逐台核对连接状态，许嘉负责制作检查表'),
         ('周远航','2026-11-28','交易网关升级','牵头人','已验收','组织切换与恢复演练，整理的操作步骤已纳入组内手册'),
         ('高帆','2026-11-28','交易网关升级','协调人','已验收','组织交易验证，补充撤单后订单状态检查'),
         ('林嘉宁','2026-11-28','交易网关升级','协调人','已验收','协调跨组测试人员和切换时间，由周远航组织上线'),
@@ -282,6 +282,10 @@ def prepare_portrait(db, release=None):
     if db.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary AND table_name='portrait_staff'").fetchone()[0]:
         return
     db.execute("""
+    CREATE TEMP TABLE extra_study(emp VARCHAR,school VARCHAR,major VARCHAR,education VARCHAR,
+        degree VARCHAR,start_date DATE,finish DATE);
+    CREATE TEMP TABLE roster_details(actor VARCHAR PRIMARY KEY,specialty VARCHAR,next_check VARCHAR,
+        leader BOOLEAN,novice BOOLEAN,peers INTEGER,reports INTEGER);
     CREATE TEMP TABLE insight_awards(actor VARCHAR,issue_date DATE,title VARCHAR,award VARCHAR);
     CREATE TEMP TABLE insight_feedback(actor VARCHAR,role_name VARCHAR,respondents INTEGER,strength VARCHAR,development VARCHAR);
     CREATE TEMP TABLE insight_contributions(actor VARCHAR,event_day DATE,task VARCHAR,role_name VARCHAR,status VARCHAR,contribution VARCHAR);
@@ -326,6 +330,7 @@ def prepare_portrait(db, release=None):
     if release == INSIGHT_RELEASE:
         apply_insight_cast(db)
         supplement_directory(db)
+        complete_roster_background(db)
     db.execute("""
     CREATE TEMP TABLE portrait_people AS SELECT m.emp,m.alias,m.unit,m.dept,m.parent_org,
       m.dept_start,m.family,m.sector,m.major AS major_group,b.emp boss,
@@ -398,7 +403,8 @@ def prepare_portrait(db, release=None):
         AND m.edu='硕士' AND m.dept='业务创新部' AND m.major='财务管理' AND e.school=m.school
         AND e.major=m.major AND e.degree IS NULL THEN m.degree ELSE e.degree END AS degree,
       e.start_on start_date,e.finish_on finish FROM core.education e JOIN members m USING(person_id)
-      WHERE e.start_on IS NULL OR e.start_on<=m.basis;
+      WHERE e.start_on IS NULL OR e.start_on<=m.basis
+      UNION ALL SELECT * FROM extra_study;
     CREATE TEMP VIEW assessments AS SELECT m.emp,a.session_key assessment_id,'专项测评' kind,
       a.assessed_on period_start,NULL::DATE period_end,a.assessed_on assessment_date,
       NULL::VARCHAR dimension,a.indicator,a.score,a.grade FROM core.assessment a JOIN members m USING(person_id)
@@ -436,7 +442,8 @@ def prepare_portrait(db, release=None):
       WHERE r.from_on<=m.basis AND (m.insight_since IS NULL OR r.from_on>=m.insight_since)
       UNION ALL SELECT m.emp,i.task,i.role_name,i.event_day,
         IF(i.status IN ('已验收','已采用','已完成'),i.event_day,NULL),i.status
-      FROM insight_contributions i JOIN members m ON i.actor=m.insight_actor;
+      FROM insight_contributions i JOIN members m ON i.actor=m.insight_actor
+      WHERE NOT starts_with(i.actor,'directory-work-');
     CREATE TEMP VIEW coursework AS SELECT m.emp,t.learned_on on_day,t.course,t.hours,s.name skill,
       NULL::VARCHAR AS level,NULL::DOUBLE score FROM core.training t JOIN members m USING(person_id)
       LEFT JOIN core.training_skill ts ON ts.training_id=t.id LEFT JOIN core.skill s ON s.id=ts.skill_id
@@ -451,7 +458,8 @@ def prepare_portrait(db, release=None):
       NULL::VARCHAR reviewed,NULL::VARCHAR adopted FROM core.deliverable d
       JOIN core.contributor c ON d.id=c.deliverable_id JOIN members m USING(person_id)
       WHERE (m.insight_since IS NULL OR d.delivered_on>=m.insight_since)
-      UNION ALL SELECT m.emp,'work-'||i.task,i.task,i.event_day,i.event_day,i.role_name,i.status,i.contribution,
+      UNION ALL SELECT m.emp,IF(starts_with(i.actor,'directory-work-'),'personal-'||i.actor,'work-'||i.task),
+        i.task,i.event_day,i.event_day,i.role_name,i.status,i.contribution,
         IF(i.status='已验收',i.status,NULL),IF(i.status='已采用',i.status,NULL)
       FROM insight_contributions i JOIN members m ON i.actor=m.insight_actor;
     CREATE TEMP VIEW applied_skills AS SELECT m.emp,t.learned_on on_day,s.name skill,p.practiced_on practice_day,
@@ -467,6 +475,8 @@ def prepare_portrait(db, release=None):
 
     """)
     rotation_schedule(db,release)
+    if release == INSIGHT_RELEASE:
+        add_roster_cases(db)
     db.execute("""
     CREATE TEMP TABLE portrait_staff AS
     WITH week AS (SELECT emp,sum(hours) total_hours,count(day_out) punches,

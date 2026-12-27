@@ -10,7 +10,7 @@ def run():
     arguments = sys.argv.copy()
     root = Path(__file__).resolve().parents[1]
     reader = {"__name__": "tests"}
-    for name in ("profile_metrics", "portrait_source", "profile_queries", "standard_semantics",
+    for name in ("profile_metrics", "roster_cases", "portrait_source", "profile_queries", "standard_semantics",
                  "standard_catalog", "profile_store", "tag_workflow", "field_rules", "read_profile"):
         exec((root / "runtime" / (name + ".py")).read_text(encoding="utf8"), reader)
     source = root / "data/engine/hr-data.duckdb"
@@ -70,7 +70,7 @@ def run():
             assert record["facts"]["annual"]
             assert record["person"]["基本信息"]["姓名"]==item["name"]
         assert len(distinct)==20
-        assert not read(employee=people[20]["emp"])["person"]["成就信息"].get("个人贡献")
+        assert read(employee=people[20]["emp"])["person"]["成就信息"].get("个人贡献")
         if "--ui-data" in arguments:
             from decimal import Decimal
             import subprocess
@@ -113,7 +113,7 @@ def run():
                 worker.stdin.close()
                 if worker.wait():
                     raise RuntimeError("Profile check failed")
-        print("PASS 88 department identities, complete roster totals, 20 linked contributions, filtered scope and next employee")
+        print("PASS 88 department identities, complete roster totals, 20 linked contributions, filtered scope and roster extension")
 
 if __name__ == "__main__":
     run()

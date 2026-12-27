@@ -267,6 +267,8 @@ try {
     await (await import('./conversation-check.mjs')).checkConversation({page, desk, out, app, native:!!process.env.HR_CHAT_FIXTURE})
   } else if(process.env.HR_LAYOUT === 'rotation'){
     await (await import('./rotation-check.mjs')).checkRotation({page,desk,app,capture})
+  } else if(process.env.HR_LAYOUT === 'roster-sample'){
+    await (await import('./roster-ui-check.mjs')).checkRosterSamples({page,desk,capture})
   } else if(process.env.HR_LAYOUT === 'scope-coverage'){
     await (await import('./scope-links-check.mjs')).checkScopeLinks({page,desk,app,capture,click,out})
   } else if(process.env.HR_LAYOUT === 'basis'){
@@ -318,7 +320,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'tag-demo') {
     await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})

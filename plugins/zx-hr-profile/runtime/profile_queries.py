@@ -207,6 +207,7 @@ def extend(cur,ids,part,person_scope):
             string_agg(distinct role,'、' order by role) AS 分工,max(ends) AS 截至,
             max(reviewed) AS 评审,max(adopted) AS 采用 FROM work_products
             WHERE emp=ANY(?::VARCHAR[]) AND starts<='2026-12-19' AND ends>='2026-01-01'
+            '''+("" if person_scope else "AND NOT starts_with(project_id,'personal-directory-work-')")+'''
             GROUP BY project_id,title,status ORDER BY 3 DESC,5 DESC,1 LIMIT 12''')
     if not person_scope and not part:
         rows("summary",'''WITH pool AS (SELECT unnest(?::text[]) emp)
@@ -412,7 +413,7 @@ def person(cur):
     if s.get("insight_actor")=="陈岳":
         records["基本信息"]["预计退休日"]="2027-05-31"
     if s.get("insight_actor"):
-        # Use the designated cohort for the current seven profiles only.
+        # Only the fixed local release has supplementary work items.
         if s["school"] in ("大连理工大学","西北工业大学") and s["edu"]=="硕士":
             records["基本信息"]["名校经历"]=s["school"]
         records["能力素质"]["分角色反馈"]=select(cur,'''SELECT role_name AS 角色,
@@ -420,8 +421,10 @@ def person(cur):
           WHERE actor=? ORDER BY CASE role_name WHEN '上级' THEN 1 WHEN '同级' THEN 2 ELSE 3 END''',
           (s["insight_actor"],))
         records["成就信息"]["个人贡献"]=select(cur,'''SELECT event_day AS 日期,task AS 事项,
-          role_name AS 分工,status AS 进展,contribution AS 个人贡献
-          FROM insight_contributions WHERE actor=? ORDER BY event_day DESC''',(s["insight_actor"],))
+          role_name AS 分工,status AS 进展,contribution AS 个人贡献,
+          specialty AS 专长,next_check AS 跟进,leader::INTEGER AS 带队,novice::INTEGER AS 跟岗,peers AS 同级人数,reports AS 下级人数
+          FROM insight_contributions LEFT JOIN roster_details USING(actor)
+          WHERE actor=? ORDER BY event_day DESC''',(s["insight_actor"],))
     career=records["关键历练"]
     career["任职详情"]=select(cur,'''SELECT CASE scope WHEN 'PRE_ENTRY' THEN '入职前'
       WHEN 'EXTERNAL_SECONDMENT' THEN '外派' ELSE assignment END AS 任职类型,
@@ -577,7 +580,7 @@ def scope_breakdown(cur, staff):
         f["directoryWork"]=select(cur,"""SELECT m.emp AS 工号,m.alias AS 姓名,i.task AS 事项,
           i.role_name AS 分工,i.status AS 进度,i.contribution AS 贡献 FROM members m
           JOIN insight_contributions i ON i.actor=m.insight_actor
-          WHERE m.emp=ANY(?::VARCHAR[]) AND starts_with(i.actor,'directory-') ORDER BY i.event_day""",(ids,))
+          WHERE m.emp=ANY(?::VARCHAR[]) ORDER BY i.event_day,m.emp""",(ids,))
 
 
 def company(cur):

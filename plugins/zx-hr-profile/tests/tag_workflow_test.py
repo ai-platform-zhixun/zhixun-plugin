@@ -8,7 +8,7 @@ import duckdb
 
 root = Path('runtime')
 context = {'__name__': 'tests'}
-for module in ['profile_metrics','portrait_source','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','field_rules','read_profile']:
+for module in ['profile_metrics','roster_cases', 'portrait_source','profile_queries','standard_semantics','standard_catalog','profile_store','tag_workflow','field_rules','read_profile']:
     exec((root / (module + '.py')).read_text(encoding='utf8'), context)
 source = Path('data/engine/hr-data.duckdb').resolve()
 sys.argv = ['test', str(source)]
