@@ -368,9 +368,8 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   }))
   const [item, open] = useState<Indicator>()
   const [presenting, setPresenting] = useState(false)
-  const [manual, toggle] = useState<boolean>()
-  const [wide, setWide] = useState(false)
-  const panel = !presenting && (manual ?? wide)
+  const [chatOpen, toggle] = useState(false)
+  const panel = chatOpen && !presenting
   const example = selectedExample(x)
   const [expandedReading, depth] = useState(!!example)
   const [folded, fold] = useState(false)
@@ -408,13 +407,6 @@ export function InsightPage({ x, name, insight, goto, enter, openEmployee }: Pro
   }
   const top = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = top.current
-    if (!el) return
-    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 1040))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
   function focusChat() {
     setPresenting(false)
     toggle(true)

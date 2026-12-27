@@ -281,12 +281,11 @@ export async function checkBasis({desk,page,capture,app}){
         assert.ok((await screen.locator('.hw-stats').first().innerText()).includes(String(work(id).at(-1).hours)))
         await screen.locator('.ly-actions').getByText('查看依据',{exact:true}).click()
         await proof.getByText(/按个人实际承担/).waitFor()
+        await click('展开智询')
         const input=desk.locator('.hr-rail textarea').last()
-        if(await input.count()){
-          await input.fill('加班增加了多少')
-          await input.press('Enter')
-          await desk.locator('.hr-rail').getByText(/32 小时.*35 小时.*38 小时/).first().waitFor()
-        }
+        await input.fill('加班增加了多少')
+        await input.press('Enter')
+        await desk.locator('.hr-rail').getByText(/32 小时.*35 小时.*38 小时/).first().waitFor()
       }
       dimensions++
     }

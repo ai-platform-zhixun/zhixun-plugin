@@ -6,7 +6,6 @@
   --hr-attention: #f0be78;
 }
 .zx-hr .hr-container[data-wk] .ix {
-  --ix-violet: #6741b7;
   display: flex;
   align-items: start;
   gap: 16px;
@@ -85,7 +84,7 @@
     width: 4px;
     height: 19px;
     border-radius: 3px;
-    background: var(--ix-violet);
+    background: var(--blueText);
   }
   & .ix-head > span {
     margin-right: auto;
@@ -165,7 +164,7 @@
   }
   & .ix-canvas {
     background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--ix-violet) 23%, var(--grid));
+    border: 1px solid color-mix(in srgb, var(--blueText) 23%, var(--grid));
     border-radius: 15px;
     padding: clamp(12px, 1.7cqi, 24px);
     box-shadow: 0 3px 12px color-mix(in srgb, var(--ink) 4%, transparent);
@@ -261,7 +260,7 @@
     background: var(--blue);
   }
   & .ix-bar-track i.ix-bar-baseline {
-    background: var(--ix-violet);
+    background: var(--blueText);
     opacity: 0.54;
   }
   & .ix-bar-track em {
@@ -269,7 +268,7 @@
     top: 0;
     bottom: 0;
     width: 1px;
-    background: var(--ix-violet);
+    background: var(--blueText);
   }
   & .ix-question-chart .ix-key {
     display: flex;
@@ -288,7 +287,7 @@
     background: var(--blue);
   }
   & .ix-key span + span::before {
-    background: var(--ix-violet);
+    background: var(--blueText);
     opacity: 0.54;
   }
   & .ix-question-chart .ix-chart-reading {
@@ -378,8 +377,8 @@
     background: var(--tint);
   }
   & .ix-summary {
-    border: 1px solid color-mix(in srgb, var(--ix-violet) 15%, var(--grid));
-    background: color-mix(in srgb, var(--ix-violet) 4%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--blueText) 15%, var(--grid));
+    background: color-mix(in srgb, var(--blueText) 4%, var(--surface));
     border-radius: 12px;
     padding: 17px 22px 18px;
   }
@@ -402,7 +401,7 @@
   }
   & .ix-summary li .hr-insight-number {
     font-weight: 650;
-    color: var(--ix-violet);
+    color: var(--blueText);
   }
   & .ix-summary em {
     flex: none;
@@ -413,9 +412,9 @@
     font-size: 12px;
     font-weight: 650;
     font-style: normal;
-    background: color-mix(in srgb, var(--ix-violet) 11%, var(--surface));
+    background: color-mix(in srgb, var(--blueText) 11%, var(--surface));
     border-radius: 50%;
-    color: var(--ix-violet);
+    color: var(--blueText);
   }
   & .ix-notice {
     display: flex;
@@ -481,7 +480,7 @@
     --ix-accent: #2d89de;
   }
   & .ix-kpi:nth-child(3) {
-    --ix-accent: #8566d6;
+    --ix-accent: var(--hr-series-coral);
   }
   & .ix-kpi:nth-child(4) {
     --ix-accent: #14a589;
@@ -538,7 +537,7 @@
     margin-top: 14px;
   }
   & .ix-finds section {
-    --ix-find: var(--ix-violet);
+    --ix-find: var(--blueText);
     padding: 16px 20px;
     min-width: 0;
     background: color-mix(in srgb, var(--ix-find) 5%, var(--surface));
@@ -579,8 +578,8 @@
     margin: 5px 0 0;
   }
   & .ix-finds button {
-    color: var(--ix-violet);
-    border: 1px solid color-mix(in srgb, var(--ix-violet) 23%, var(--grid));
+    color: var(--blueText);
+    border: 1px solid color-mix(in srgb, var(--blueText) 23%, var(--grid));
     background: var(--surface);
     padding: 3px 10px;
     border-radius: 20px;
@@ -819,9 +818,6 @@
     align-items: center;
     justify-content: space-between;
   }
-}
-.zx-hr[data-dark='true'] .hr-container[data-wk] .ix {
-  --ix-violet: #c3aafe;
 }
 @container insight (max-width:1000px) {
   .zx-hr .hr-container[data-wk] .ix .ix-grid {

@@ -6,7 +6,7 @@ import type { Point } from './source'
 import { catalog, styles, type Key, type Mode, type Plan } from './studio'
 import { mode, modes, currentGrid, sheet, peers, fmt, type Data, type Grid } from './analysis'
 import { I } from './Charts'
-const colors = ['var(--blue)', 'var(--jade)', '#9677df', '#dc9331', '#d96994', '#7397b0', '#829152', '#5f82bd']
+const colors = ['var(--blue)', 'var(--jade)', 'var(--hr-series-coral)', '#dc9331', '#45a6c6', '#7397b0', '#829152', '#5f82bd']
 const text = (a: Grid['rows'][number]) => a.filter((v) => v != null).join(' · ')
 function Comparison({ x, m }: { x: Data; m: Mode }) {
   const groups = peers(x).filter((g) => g.count)

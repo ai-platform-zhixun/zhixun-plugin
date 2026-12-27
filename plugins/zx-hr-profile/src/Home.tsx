@@ -91,11 +91,11 @@ function Hours({ emp }: { emp: boolean }) {
       <svg className="minitrend" width="100%" viewBox="0 0 264 58" preserveAspectRatio="none">
         <defs>
           <linearGradient id="hr-home-gradient" x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="#8beac5" stopOpacity=".27" />
-            <stop offset="1" stopColor="#8beac5" stopOpacity=".01" />
+            <stop stopColor="#78bcff" stopOpacity=".27" />
+            <stop offset="1" stopColor="#78bcff" stopOpacity=".01" />
           </linearGradient>
         </defs>
-        <path d="M6 33H258M132 2V56" stroke="#658e7d" strokeDasharray="3 4" />
+        <path d="M6 33H258M132 2V56" stroke="#678cb7" strokeDasharray="3 4" />
         {series.map((v, i) => {
           if (v === null) return null
           const prev = series[i - 1]
@@ -112,15 +112,15 @@ function Hours({ emp }: { emp: boolean }) {
                     ].join(' ')}
                     fill="url(#hr-home-gradient)"
                   />
-                  <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke="#92e7c6" strokeWidth={2.7} />
+                  <line x1={x(i - 1)} y1={y(prev)} x2={x(i)} y2={y(v)} stroke="#94d0ff" strokeWidth={2.7} />
                 </>
               )}
               <circle
                 cx={x(i)}
                 cy={y(v)}
                 r={i === series.length - 1 ? 4.1 : 2.8}
-                fill={i === series.length - 1 ? '#9cf0cd' : 'var(--welcome-card)'}
-                stroke="#92e7c6"
+                fill={i === series.length - 1 ? '#ffa27b' : 'var(--welcome-card)'}
+                stroke="#94d0ff"
                 strokeWidth="2"
               />
             </g>
@@ -188,7 +188,7 @@ function Rows({
             {!bars && (
               <i
                 style={{
-                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
+                  background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#ff956f' : '#f3cd7a', '#f3cd7a'][i],
                 }}
               />
             )}
@@ -198,7 +198,7 @@ function Rows({
                 <b
                   style={{
                     width: c + '%',
-                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#b9abd9' : '#edc38a', '#edc38a'][i],
+                    background: ['#89dfbc', '#8fb9f1', data.length === 4 ? '#ff956f' : '#f3cd7a', '#f3cd7a'][i],
                   }}
                 />
               </div>
@@ -233,7 +233,7 @@ function EnginePreview() {
   const plans = catalogPlans()
   const employee = plans.filter(p => recipeOf(p).stages[p.focus].target === '员工').length
   const counts = meanings.map(kind => plans.filter(p => p.signals[p.focus].kind === kind).length)
-  const colors = ['#a5bdd9', '#89dfbc', '#edc38a', '#f39898']
+  const colors = ['#a5bdd9', '#89dfbc', '#f3cd7a', '#f39898']
   const source = plans.find(p => p.topic === 'portrait:连续优秀人数')
   const rule = source && derive(source, 'welcome', '至少十人连续优秀')
   if (rule?.condition) rule.condition.value = '10'
@@ -278,7 +278,7 @@ function EnginePreview() {
           <div className="rows">
             {results.map(row => <div key={row.subject} className="datum">
               <span>{row.subject}</span><strong>{row.values[0]}</strong>
-              <span style={{color:row.values[1] === '命中' ? '#89dfbc' : '#b2cfc1'}}>{row.values[1]}</span>
+              <span style={{color:row.values[1] === '命中' ? '#89dfbc' : '#bfd4f0'}}>{row.values[1]}</span>
             </div>)}
           </div>
         </Block>

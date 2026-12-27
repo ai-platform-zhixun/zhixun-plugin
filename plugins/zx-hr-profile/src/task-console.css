@@ -1,6 +1,6 @@
 .zx-hr .dm main[data-console=true] .dm-page{height:100%;min-height:575px}
 .zx-hr .dm .qc-board,.zx-hr .dm .qc-detail{
-  --q0:#8593a8;--q1:var(--action);--q2:var(--warn);--q3:#cc3d4b;--q4:var(--good);--q5:var(--violet);
+  --q0:#8593a8;--q1:var(--action);--q2:var(--warn);--q3:#cc3d4b;--q4:var(--good);--q5:var(--org-ink);
   font-variant-numeric:tabular-nums
 }
 .zx-hr[data-dark=true] .dm :is(.qc-board,.qc-detail){--q3:#ff8e97;--q0:#adbbcd}

@@ -4,7 +4,7 @@
   & .hr-content .hw-top {min-height:36px;padding:3px 0;gap:3px 10px}
 }
 .zx-hr .hr-container[data-wk] .ix {
-  --lb-accent:#5940c7;--lb-forest:#087e70;--lb-warm:#a44b0d;
+  --lb-forest:#087e70;--lb-warm:#a44b0d;
   --lb-edge:color-mix(in srgb,var(--lb-accent) 13%,var(--surface));
   --rd-wash:color-mix(in srgb,var(--lb-accent) 4%,var(--surface));
   --rd-gutter:clamp(14px,1.85cqi,24px);
@@ -15,14 +15,17 @@
   & .ix-head h2 img {width:24px;height:24px;object-fit:contain}
   & .ix-head>span {font-size:13px}
   & .ix-head :is(.lb-present,.ix-regenerate) {padding:4px 9px;font-size:12px}
-  & .ix-head .ix-regenerate {color:white;background:var(--lb-accent);border:0}
+  & .ix-head .ix-regenerate {color:white;background:var(--hr-action-fill);border:0}
+  & .ix-head .ix-regenerate:not(:disabled):hover {background:#104796}
+  & .ix-head .lb-present svg {color:var(--lb-accent)}
+  & .ix-head .lb-present[aria-label="展开洞察对话"] svg,& .rd-foot .rd-title .rd-links button svg {color:var(--hr-brand-mark)}
   & .ix-leader {line-height:1.6;font-size:14px;background:none;box-shadow:none;border:0;gap:12px}
   & .ix-leader :is(small,figcaption){font-size:12px}
   & .ix-leader h3 {font-size:16px;line-height:1.42;letter-spacing:normal}
   & .ix-leader h4,& .rd-dim header strong{font-size:15px;font-weight:650}
   & .rd-top,& .rd-core,& .rd-findings,& .rd-foot {
     border-radius:9px;border:1px solid var(--lb-edge);background:var(--surface);min-width:0;
-    box-shadow:0 2px 8px #31276f04;
+    box-shadow:0 2px 8px #102a4a06;
   }
   & .rd-top {padding:0;position:relative;overflow:hidden;background:linear-gradient(100deg,var(--surface) 60%,var(--rd-wash))}
   & .rd-profile {padding:15px var(--rd-gutter) 13px;display:flex;align-items:center;gap:15px;position:relative}
@@ -48,16 +51,16 @@
   & .rd-meter {display:flex;width:100%;height:8px;gap:2px;border-radius:5px;overflow:hidden}
   & .rd-project .rd-meter {width:13%;min-width:76px}
   & .rd-meter i {background:#aeb8cf;border-radius:2px}
-  & .rd-meter i:first-child,& .rd-key span:first-child:before {background:#7361de}
+  & .rd-meter i:first-child,& .rd-key span:first-child:before {background:var(--blue)}
   & .rd-meter i:nth-child(2),& .rd-key span:nth-child(2):before {background:#629de2}
   & .rd-meter i:nth-child(3),& .rd-key span:nth-child(3):before {background:#1d9b8c}
   & .rd-key span:before,& .rd-project>span:not(.rd-meter):before {display:inline-block;content:"";height:7px;width:7px;margin-right:6px;background:#aeb8cf;border-radius:2px}
   & .rd-project>span:nth-child(3):before,& .rd-project .rd-meter>i:first-child {background:#1fab97}
-  & .rd-project>span:nth-child(4):before,& .rd-project .rd-meter>i:nth-child(2) {background:#8369e1}
+  & .rd-project>span:nth-child(4):before,& .rd-project .rd-meter>i:nth-child(2) {background:var(--blue)}
   & .rd-project>span:nth-child(5):before,& .rd-project .rd-meter>i:nth-child(3) {background:#eea153}
   & .rd-core {padding:13px var(--rd-gutter) 16px}
   & .rd-heading {margin-bottom:9px}
-  & .rd-heading h3::before {content:"";width:4px;height:1em;background:var(--lb-accent);border-radius:3px}
+  & .rd-heading h3::before {content:"";width:4px;height:1em;background:var(--blue);border-radius:3px}
   & .rd-dim header .rd-see {padding:3px 0;font-size:12px;color:var(--lb-accent);gap:2px}
   & .rd-lead {padding:12px 16px 8px;background:linear-gradient(100deg,var(--rd-wash),color-mix(in srgb,var(--lb-accent) 2%,var(--surface)));border:1px solid var(--lb-edge);border-radius:7px}
   & .rd-lead h3 {color:var(--hr-reading-title);font-size:15px}
@@ -69,7 +72,7 @@
   & .rd-lead em {font:600 12px/1.4 'Segoe UI',sans-serif;background:none;color:var(--hr-reading-key)}
   & .rd-micro {display:grid;gap:3px;min-width:46px;margin-right:5px}
   & .rd-micro i,& .rd-plot-key i {height:5px;background:#aeb8ce;border-radius:2px}
-  & .rd-micro i+i,& .rd-plot-key i+i {background:#7664df}
+  & .rd-micro i+i,& .rd-plot-key i+i {background:var(--blue)}
   & .rd-depth {padding:0;margin:12px 0 4px}
   & .rd-depth>div {padding:3px;border-radius:7px}
   & .rd-depth>div button {font-size:13px;padding:3px 11px}
@@ -77,7 +80,7 @@
   & .rd-jump summary {display:flex;align-items:center;gap:4px;min-height:28px;padding:0;margin:0;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
   & .rd-jump[open] summary,& .rd-jump summary:hover {color:var(--lb-accent)}
   & .rd-jump[open] summary svg {transform:rotate(180deg)}
-  & .rd-jump nav {position:absolute;top:calc(100% + 5px);left:0;z-index:3;background:var(--surface);box-shadow:0 6px 20px #26185920;
+  & .rd-jump nav {position:absolute;top:calc(100% + 5px);left:0;z-index:3;background:var(--surface);box-shadow:0 6px 20px #102a4a20;
     border-radius:8px;border:1px solid var(--lb-edge);padding:5px;display:grid;min-width:132px}
   & .rd-jump button {padding:6px 10px;color:var(--ink);border-radius:5px;justify-content:flex-start}
   & .rd-jump button:is(:hover,:focus-visible) {background:var(--rd-wash);color:var(--lb-accent)}
@@ -105,7 +108,7 @@
   & .rd-companies button {display:grid;grid-template-columns:minmax(6em,auto) minmax(15px,1fr) auto;gap:7px;align-items:center;text-align:left;font-size:13px;padding:2px 0}
   & .rd-companies button:hover span {color:var(--lb-accent)}
   & .rd-companies i {height:5px;border-radius:3px;background:var(--lb-edge)}
-  & .rd-companies i b {display:block;height:100%;background:#9e90e1;border-radius:3px}
+  & .rd-companies i b {display:block;height:100%;background:color-mix(in srgb,var(--blue) 74%,var(--surface));border-radius:3px}
   & .rd-trend-current {display:flex;align-items:baseline;gap:12px;margin:0 0 8px}
   & .rd-trend-current b {color:var(--hr-reading-key);font-size:22px}
   & .rd-trend-current span {color:var(--hr-reading-key);font-size:13px}
@@ -176,8 +179,7 @@
   & .rd-details {margin-block:5px}
 }
 .zx-hr[data-dark=true] .hr-container[data-wk] .ix {
-  --lb-accent:#b6a7ff;--lb-warm:#f5bf83;--lb-forest:#75dfce;--rd-wash:color-mix(in srgb,var(--lb-accent) 7%,var(--surface));
-  & .ix-head .ix-regenerate {background:#5741b8}
+  --lb-warm:#f5bf83;--lb-forest:#75dfce;--rd-wash:color-mix(in srgb,var(--lb-accent) 7%,var(--surface));
 }
 @container insight (min-width:841px){
  .zx-hr .hr-container[data-wk] .ix {

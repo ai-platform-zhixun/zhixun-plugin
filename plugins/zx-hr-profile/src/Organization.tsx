@@ -109,7 +109,7 @@ export function Studio({
   const storage =
     'zx-hr-profile:plans:simulation:' + x.version + ':' + (x.scope ?? scope.path.join('.') + '-' + scope.tags.join('.'))
   const [boardPage, setBoardPage] = useState(0),
-    [rail, show] = useState(true)
+    [rail, show] = useState(false)
   const [plans, setPlans] = useState<Record<number, Plan>>(seed ? { [seed.tab]: seed } : {})
   const [history, remember] = useState<Plan[]>([])
   const methodStorage = 'zx-hr-profile:methods:simulation:v1:' + kind

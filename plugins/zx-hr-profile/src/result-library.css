@@ -34,7 +34,7 @@
 .zx-hr .dm .ri-scroll tr:hover{background:var(--raised)}
 .zx-hr .dm .ri-scroll tr[aria-selected=true]{background:var(--hint)}
 .zx-hr .dm .ri-subject{font-size:13px;gap:8px;font-weight:600;white-space:nowrap;color:var(--ink)}
-.zx-hr .dm .ri-subject i{font-weight:600;font-style:normal;display:grid;place-items:center;font-size:13px;flex:none;border-radius:50%;width:30px;height:30px;color:var(--violet);background:var(--purple)}
+.zx-hr .dm .ri-subject i{font-weight:600;font-style:normal;display:grid;place-items:center;font-size:13px;flex:none;border-radius:50%;width:30px;height:30px;color:var(--org-ink);background:var(--org-fill)}
 .zx-hr .dm .ri-subject i[data-org=true]{border-radius:7px;color:var(--action);background:var(--hint)}
 .zx-hr .manager.dm .ri-finding{display:grid;width:100%;text-align:left;justify-content:stretch;gap:3px;font-size:13px;padding:0;background:none;white-space:normal}
 .zx-hr .dm .ri-finding b{font-weight:600;color:var(--ink)}

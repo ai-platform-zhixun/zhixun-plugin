@@ -2,7 +2,7 @@ import { Fragment, useId, useState, type CSSProperties } from 'react'
 import { taxonomy, categoryOf, configOf, tagStatus, type Group, type Tag } from './tag-model'
 
 const dimensions=['业务分组','标签类型','适用对象','发布状态'] as const
-const colors=['#4167df','#0b9987','#cc771c','#8158d6','#cf5594','#58768c']
+const colors=['#2168c8','#0b9987','#cc771c','#3d97c0','#e7694d','#58768c']
 export const otherGroups='rest'
 export const audience=(tag:Tag)=>configOf(tag).subject==='person'?'person':'org'
 export function groupBuckets(tags:Tag[],groups:Group[]){

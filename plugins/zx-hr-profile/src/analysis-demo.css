@@ -3,15 +3,15 @@
 .zx-hr .manager.dm{
   --canvas:#f5f6f8;--surface:#fff;--raised:#f7f9fc;--ink:#202735;--body:#394251;--secondary:#626d7d;
   --subtle:#737e8f;--grid:#e6eaf1;--control:#d8dee9;--brand:#2466d5;--action:#205dc2;
-  --hint:#eaf2ff;--good:#068567;--mint:#e6f7f1;--warn:#bb5a11;--violet:#7757d9;--purple:#f2eeff;
+  --hint:#eaf2ff;--good:#068567;--mint:#e6f7f1;--warn:#bb5a11;--org-ink:#135e87;--org-fill:#e4f3fd;
   --shadow:0 2px 5px #24386205,0 1px 2px #24386204;
   font:13px/1.55 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
   font-variant-numeric:tabular-nums;color:var(--ink);background:var(--canvas);letter-spacing:0
 }
 .zx-hr[data-dark=true] .manager.dm{
   --canvas:#12161f;--surface:#1c222f;--raised:#232c3b;--ink:#f1f4fb;--body:#d2d9e6;--secondary:#a9b5ca;--subtle:#96a6bf;
-  --grid:#303a4c;--control:#445167;--brand:#4164ea;--action:#93aeff;--hint:#24375e;--good:#61daba;--mint:#163d37;
-  --warn:#ffb37e;--violet:#beaaff;--purple:#352b52;--shadow:none;color-scheme:dark
+  --grid:#303a4c;--control:#445167;--brand:#215fbe;--action:#90bfff;--hint:#24375e;--good:#61daba;--mint:#163d37;
+  --warn:#ffb37e;--org-ink:#91d7ff;--org-fill:#163950;--shadow:none;color-scheme:dark
 }
 .zx-hr .manager.dm :is(button,input,select,textarea){font-family:inherit;font-size:13px;letter-spacing:0}
 .zx-hr .manager.dm button{display:inline-flex;justify-content:center;align-items:center;gap:7px;line-height:1.5;min-width:0;padding:5px 10px;color:var(--body);border-radius:5px}
@@ -96,7 +96,7 @@
 .zx-hr .manager.dm .da-name:hover:not(:disabled){background:none;color:var(--action)}
 .zx-hr .dm :is(.da-object,.da-method){display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
 .zx-hr .dm .da-object{padding:2px 7px;border-radius:5px;background:var(--hint);color:var(--action);font-size:12px;font-weight:500}
-.zx-hr .dm .da-object.org{color:var(--violet);background:var(--purple)}
+.zx-hr .dm .da-object.org{color:var(--org-ink);background:var(--org-fill)}
 .zx-hr .dm .da-method svg{color:var(--secondary)}
 .zx-hr .manager.dm .da-switch{padding:5px 0;gap:8px;color:var(--secondary)}
 .zx-hr .manager.dm .da-switch i{display:block;position:relative;width:30px;height:17px;background:var(--control);border-radius:12px;transition:background .18s}
@@ -357,12 +357,12 @@
   .zx-hr .dm .dm-cats strong{margin:0;font-size:15px}
   .zx-hr .dm .dm-cats{padding:4px}
 }
-.zx-hr .dm .da-art[data-topic=performance]{background:var(--purple);color:var(--violet)}
+.zx-hr .dm .da-art[data-topic=performance]{background:var(--org-fill);color:var(--org-ink)}
 .zx-hr .dm .da-art[data-topic=load]{background:var(--mint);color:var(--good)}
 .zx-hr .dm .da-art[data-topic=handover]{background:color-mix(in srgb,var(--warn) 9%,var(--surface));color:var(--warn)}
 .zx-hr .dm .da-directory .da-object{background:none;color:var(--body);padding:0;font-size:13px}
 .zx-hr .dm .da-directory .da-object svg{color:var(--secondary)}
-.zx-hr .dm .da-directory .da-object.org svg{color:var(--violet)}
+.zx-hr .dm .da-directory .da-object.org svg{color:var(--org-ink)}
 .zx-hr .dm .da-directory .da-actions{gap:13px}
 .zx-hr .dm .da-directory .da-actions button+button:before{content:'';width:1px;height:11px;background:var(--grid);position:relative;left:-3px}
 .zx-hr .dm .dm-index button[aria-pressed=true]{font-weight:500}

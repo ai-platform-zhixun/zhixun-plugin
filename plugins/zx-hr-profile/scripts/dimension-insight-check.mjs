@@ -104,6 +104,8 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
         assert.match(await layer.locator('.canvas-reading').innerText(), /3 人连续 3 个月高负荷/)
         await layer.locator('.canvas-reading').scrollIntoViewIfNeeded()
         await capture('部门工时投入-智询洞察')
+        assert.equal(await desk.locator('.hr-rail:visible').count(),0)
+        await click('展开智询')
         const chat = desk.getByRole('log', { name: '画像会话' })
         await chat.getByRole('button', { name: '哪些员工投入较高？', exact: true }).click()
         await chat.getByText('智能生成中……', { exact: true }).waitFor()
@@ -137,6 +139,8 @@ export async function checkDimensionInsights({ page, app, desk, capture }) {
       const reading = layer.locator('.canvas-reading')
       if (skill) {
         assert.match(await reading.innerText(), /人参与，综合/)
+        assert.equal(await desk.locator('.hr-rail:visible').count(),0)
+        await click('展开智询')
         const chat = desk.getByRole('log', { name: '画像会话' })
         assert.equal(await desk.getByText('无可用模型 · 重试', { exact: true }).count(), 0)
         await chat.getByRole('button', { name: '360评价里，大家看法一致吗？', exact: true }).click()

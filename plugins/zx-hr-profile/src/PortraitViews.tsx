@@ -18,7 +18,7 @@ type Visit = (code: string) => void
 const number = (v: unknown) => (v == null ? '—' : String(v))
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) + '%' : '—')
 const time = (n: number | null) => (n == null ? '—' : Number(n.toFixed(2)) + ' 小时')
-const colors = ['var(--blue)', 'var(--jade)', '#9481ea', '#e79a30', '#38aecc']
+const colors = ['var(--blue)', 'var(--jade)', 'var(--hr-series-coral)', '#e79a30', '#38aecc']
 export function useRoster(x: Data, enabled: boolean) {
   const pool = useSnapshots()
   const [loaded, set] = useState<{ key: string; list: Member[] }>(),

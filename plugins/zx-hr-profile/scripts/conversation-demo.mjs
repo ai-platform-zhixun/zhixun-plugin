@@ -6,6 +6,7 @@ export async function checkDemo({ page, desk }) {
     if (request.url().endsWith('api/zx-hr-profile/v1') && request.postDataJSON()?.op === 'generate') generation++
   })
   await page.getByRole('button', { name: '组织画像', exact: true }).click()
+  await desk.getByRole('button',{name:'展开洞察对话',exact:true}).click({timeout:40000})
   await desk.locator('.ix-chat .ix-prompts').getByRole('button', { name: '工时为什么变化？' }).click({ timeout: 40000 })
   const panel = desk.locator('.ix-chat:visible')
   const send = panel.getByLabel('提问', { exact: true })
@@ -15,6 +16,7 @@ export async function checkDemo({ page, desk }) {
     button.parentElement.getBoundingClientRect().right - button.getBoundingClientRect().right)
   assert.ok(rightGap >= 0 && rightGap <= 24, 'Insights send button right gap: ' + rightGap)
   await desk.locator('nav.hw-tabs:visible').getByText('概览', { exact: true }).click({ timeout: 40000 })
+  await desk.getByRole('button',{name:'展开智询',exact:true}).click()
   const rail = desk.locator('.hr-rail:visible')
   const field = rail.getByLabel('输入画像问题')
   const log = rail.getByRole('log')
@@ -52,6 +54,7 @@ export async function checkDemo({ page, desk }) {
   await page.getByRole('button', { name: '员工画像', exact: true }).click()
   await desk.locator('.rg-person').first().click({ timeout: 40000 })
   await desk.locator('nav.hw-tabs:visible').getByText('概览', { exact: true }).click({ timeout: 40000 })
+  await desk.getByRole('button',{name:'展开智询',exact:true}).click()
   await field.waitFor({ timeout: 40000 })
   await field.waitFor({ timeout: 40000 })
   assert.doesNotMatch(await rail.innerText(), /本地演示/)

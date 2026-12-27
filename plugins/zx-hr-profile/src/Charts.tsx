@@ -82,7 +82,7 @@ export function Box({
     </section>
   )
 }
-const shades = ['var(--blue)', 'var(--jade)', '#8e70e8', '#e59a26', '#e15590']
+const shades = ['var(--blue)', 'var(--jade)', 'var(--hr-series-coral)', '#e59a26', '#45a6c6']
 export function Tiles({ items }: { items: Metric[] }) {
   return (
     <div className="hr-tiles">

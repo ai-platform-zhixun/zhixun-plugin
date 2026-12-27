@@ -116,7 +116,7 @@
 .zx-hr .dm .ga-group span{font-size:12px;color:var(--secondary)}
 .zx-hr .dm .ga-group i{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px}
 .zx-hr .dm .ga-group i[data-topic=education]{color:var(--action);background:var(--hint)}
-.zx-hr .dm .ga-group i[data-topic=application]{color:var(--violet);background:var(--purple)}
+.zx-hr .dm .ga-group i[data-topic=application]{color:var(--org-ink);background:var(--org-fill)}
 .zx-hr .dm .ga-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .zx-hr .manager.dm button.ga-tag{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;justify-content:stretch;gap:6px 4px;min-height:72px;text-align:left;white-space:normal;padding:11px 13px;background:var(--surface);border:1px solid var(--control);border-radius:7px;box-shadow:var(--shadow);transition:border-color .15s,background .15s}
 .zx-hr .manager.dm .ga-tag:hover,.zx-hr .manager.dm .ga-tag[data-highlight=true]{background:var(--hint);border-color:var(--brand)}

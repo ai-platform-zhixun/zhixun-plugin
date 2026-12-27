@@ -15,6 +15,7 @@ export async function checkLive({page, desk, out, trace, live}) {
   page.setDefaultTimeout(40000)
   await page.getByRole('button',{name:'组织画像',exact:true}).click()
   await desk.locator('nav.hw-tabs').getByText('概览',{exact:true}).click()
+  await desk.getByRole('button',{name:'展开智询',exact:true}).click()
   const rail = desk.locator('.hr-rail:visible')
   const input = rail.getByLabel('输入画像问题')
   const turns = rail.locator('[data-scoped-turn]')

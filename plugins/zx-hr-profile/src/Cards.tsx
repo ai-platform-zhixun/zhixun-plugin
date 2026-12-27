@@ -4,7 +4,7 @@ import { descending, displayRows, fields, labels, percent, type Id, type Op, typ
 import type { Snapshot } from './source'
 export type View = { mode: Op; sorted?: boolean }
 export type Select = (plan: Plan, q?: string) => void
-const color = ['var(--blue)', 'var(--jade)', '#9677df', '#e89d30', '#de648f', '#6d96ad', '#829152', '#5082bb']
+const color = ['var(--blue)', 'var(--jade)', 'var(--hr-series-coral)', '#e89d30', '#45a6c6', '#6d96ad', '#829152', '#5082bb']
 export function Controls({ id, mode, drive }: { id: Id; mode: Op; drive: Select }) {
   const { title, modes } = fields[id]
   return (

@@ -8,7 +8,7 @@ import { fmt } from './reading-basis'
 import type { Plot, Topic, TopicPage, Method } from './dimension-topics'
 
 const methods: Record<Method,string> = { 比:'比较', 拆:'拆分', 联:'关联', 缺:'缺口' }
-const palette=['var(--tp-blue)','var(--tp-teal)','#9776dc','#d69b57','#849cbb']
+const palette=['var(--tp-blue)','var(--tp-teal)','var(--hr-series-coral)','#d69b57','#849cbb']
 const text=(n:number,unit:string)=>unit==='%'?n.toFixed(1)+'%':fmt(n)+' '+unit
 const delta=(n:number)=>Math.abs(n)<0.05?'持平':(n>0?'+':'')+n.toFixed(1)
 function values(p:Plot): string[][] {

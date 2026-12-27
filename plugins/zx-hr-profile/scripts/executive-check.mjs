@@ -101,11 +101,19 @@ export async function checkExecutive({page,desk,capture,app}) {
   await ready('group')
   const chat=desk.locator('.ix-chat')
   const field=chat.getByLabel('输入画像问题')
+  async function collapsed(){
+    assert.equal(await chat.count(),0,'新画像默认收起对话')
+    await desk.getByRole('button',{name:'展开洞察对话',exact:true}).waitFor()
+  }
+  await collapsed()
+  await capture('集团默认收起')
+  await click('展开洞察对话')
   await field.waitFor()
   assert.ok(await field.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
   assert.ok(await desk.locator('.ix-head h2 img').evaluate(logo=>logo.complete&&logo.naturalWidth>0&&
     logo.src===logo.closest('.ix').querySelector('.ix-chat .ai-panel-title img')?.src))
   await capture('集团洞察对话')
+  await click('收起洞察对话')
   if(app){
     await resize(920,760)
     await chat.waitFor({state:'hidden'})
@@ -114,14 +122,12 @@ export async function checkExecutive({page,desk,capture,app}) {
     await fits()
     await checkReadingOrder(false)
     await capture('窄窗对话')
+    await click('收起洞察对话')
     await resize(1440,900)
   }
-  await click('收起洞察对话')
-  await chat.waitFor({state:'hidden'})
+  await collapsed()
   await checkReadingOrder(false)
   await capture('集团阅读布局')
-  await click('展开洞察对话')
-  await field.waitFor()
   async function checkEmphasis(dark) {
     const sample=await hero.evaluate(root=>{
       const rgb=el=>getComputedStyle(el).color.match(/\d+/g).map(Number)
@@ -133,6 +139,9 @@ export async function checkExecutive({page,desk,capture,app}) {
     const key=dark?[220,239,255]:[16,61,96]
     for(const color of sample.ink)assert.deepEqual(color,key,'数据强调使用独立的明暗配色')
     assert.notDeepEqual(sample.link,key,'交互链接与正文强调分色')
+    assert.deepEqual(sample.link,dark?[130,187,255]:[24,89,187],'使用工作台链接蓝')
+    const primary=await desk.locator('.ix-head .ix-regenerate').evaluate(el=>getComputedStyle(el).backgroundColor)
+    assert.equal(primary,'rgb(24, 89, 187)')
   }
   await checkEmphasis(false)
   const values=hero.locator('.rd-trend b')
@@ -217,6 +226,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await desk.locator('.ix-evidence').waitFor()
   await page.keyboard.press('Escape')
   await org(/^信息科技二部\s+52 人$/,'dept')
+  await collapsed()
   const dept=await summaries()
   assert.equal(dept.length,4)
   assert.match(await hero.innerText(),/分管领导 周明远/)
@@ -267,6 +277,7 @@ export async function checkExecutive({page,desk,capture,app}) {
     await search.fill(name)
     await desk.locator('.rg-person').filter({hasText:name}).first().click()
     await ready('staff-'+id)
+    await collapsed()
     assert.equal(await hero.locator('.rd-top h3').innerText(),name)
     assert.equal(await hero.locator('.rd-top .bd-face').count(),1)
     assert.doesNotMatch(await hero.innerText(),/演示|样稿|拟真|本人|我的(?:工时|饱和度|绩效)/)
@@ -297,6 +308,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await click('展开成就信息')
   await hero.locator('.rd-annual').scrollIntoViewIfNeeded()
   await capture('员工成就')
+  await click('展开洞察对话')
   await field.fill('高帆的近三年绩效如何变化？')
   await field.press('Enter')
   await chat.getByText(/81.8.*86.7.*92.3/).first().waitFor()

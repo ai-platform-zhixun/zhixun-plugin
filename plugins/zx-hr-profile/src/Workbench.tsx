@@ -418,7 +418,7 @@ type PortraitProps = {
 }
 export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   const [{ view, focus }, select] = useState<{ view: View; focus?: Focus }>({ view: '概览' })
-  const [rail, toggle] = useState(true)
+  const [rail, toggle] = useState(false)
   const [reading, setReading] = useState<Dimension | null>(null)
   function read(dim: Dimension | null) {
     setReading(dim)
@@ -437,7 +437,6 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   function closeOverlay() {
     if ((canvas.current?.closest('.hr-container')?.clientWidth ?? 0) <= 920) toggle(false)
   }
-  useEffect(closeOverlay, [])
   function show(next: View, tool?: Focus) {
     closeOverlay()
     setReading(null)

@@ -34,6 +34,8 @@ export async function checkRibbon({ page, app, desk, out }) {
   await bar.waitFor()
   await verify('组织')
   await desk.locator('nav.hw-tabs').getByText('概览',{exact:true}).click()
+  assert.equal(await desk.locator('.hr-rail:visible').count(),0)
+  await button('展开智询').click()
   await desk.locator('textarea').fill('保留这段输入')
   // The overview itself loads the HQ branch and its department rosters asynchronously.
   await page.waitForFunction(()=>{

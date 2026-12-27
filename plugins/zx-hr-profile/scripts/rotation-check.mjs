@@ -10,6 +10,7 @@ export async function checkRotation({page,desk,app,capture}){
   const home=async name=>{
     await hero.locator('.rd-top h3').filter({hasText:name}).waitFor()
     assert.ok((await hero.locator('.rd-rotation').count())===1)
+    assert.equal(await desk.locator('.hr-rail:visible').count(),0,'下钻到新画像保持收起')
   }
   const open=async()=>{
     const then=Date.now()
@@ -76,6 +77,7 @@ export async function checkRotation({page,desk,app,capture}){
   await desk.locator('.hw-tabs').getByRole('button',{name:'关键历练',exact:true}).click()
   const career=desk.locator('.ly[data-dimension="关键历练"]')
   await loading(career)
+  assert.equal(await desk.locator('.hr-rail:visible').count(),0,'初次进入维度页保持收起')
   await button(career,'查看轮岗记录').click()
   await loading(career.locator('.rot-panel'))
   await career.locator('.rot-step').waitFor()

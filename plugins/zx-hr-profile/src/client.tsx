@@ -52,10 +52,10 @@ interface Client {
 function Icon() {
   return (
     <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="16.5" cy="8" r="3.5" fill="#62cbb2" />
-      <path d="M11 19a5.5 5.5 0 0 1 11 0Z" fill="#62cbb2" />
-      <circle cx="9" cy="7" r="4" fill="#169873" />
-      <path d="M1 20a8 8 0 0 1 16 0Z" fill="#169873" />
+      <circle cx="16.5" cy="8" r="3.5" fill="#f28354" />
+      <path d="M11 19a5.5 5.5 0 0 1 11 0Z" fill="#f28354" />
+      <circle cx="9" cy="7" r="4" fill="#2871d2" />
+      <path d="M1 20a8 8 0 0 1 16 0Z" fill="#2871d2" />
     </svg>
   )
 }
