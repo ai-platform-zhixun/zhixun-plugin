@@ -8,7 +8,8 @@ test('skill evidence separates unreported from below-reference assessments and g
   ]}]}}}
   const [r]=skillRows(s)
   assert.deepEqual([r.total,r.below,r.missing,r.met,r.upper],[6,2,1,3,2])
-  assert.match(skillDecision(r).advice,/误判/)
+  assert.match(skillDecision(r).advice,/专业评定/)
+  assert.doesNotMatch(skillDecision(r).advice,/案例|误判|试做/)
   assert.deepEqual(skillRows({team:{}}),[])
 })
 
@@ -24,7 +25,9 @@ test('monthly pressure uses the occupation at settlement and a zero denominator 
 test('a rollout recommendation needs a matched initiative and a valid monthly denominator',()=>{
   const s={review:{allocation:[['研发',2121,1890]],project:['跨模块代码联调',817]}}
   assert.match(rollout(s).analysis,/38.5%/)
-  assert.match(rollout(s).advice,/按期交付/)
+  assert.match(rollout(s).advice,/长期.*调配/)
+  assert.doesNotMatch(rollout(s).analysis,/试接|明年推广/)
+  assert.equal(rollout({review:{...s.review,project:['其他项目',NaN]}}),undefined)
   s.review.allocation[0][1]=0
   assert.equal(rollout(s),undefined)
   assert.equal(rollout({}),undefined)

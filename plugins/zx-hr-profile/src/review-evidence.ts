@@ -26,14 +26,11 @@ export function skillDecision(row?:SkillRow){
   const key=row.job+'的'+row.name
   if(row.below){
     const fact=key+'有 '+row.below+' 人自评低于岗位参考要求。'
-    if(row.name.includes('模型评测'))return {analysis:fact+'智能监查试点前，最需要确认的是团队能否识别业务不能接受的漏判和误判。',
-      advice:'请业务部门提供易误判的案例，与算法团队共同确定哪些情形必须人工复核。按实测结果决定是否需要专项训练。'}
-    if(row.name.includes('应用集成'))return {analysis:fact+'下一批产品线若仍依赖原团队全程支持，会占用新项目的人手。',
-      advice:'先由接入部门按现有说明试做，区分工具问题与技能差距，再决定如何投入培训。'}
-    return {analysis:fact+'单凭自评无法判断能否胜任。',advice:'请业务负责人选一次近期交付，对照岗位要求复核实际结果，再决定是否需要专项培养。'}
+    const priority=row.upper?'其中 '+row.upper+' 人为中级及以上，优先核实该职级的专业要求是否达标。':'自评不足以认定岗位能力缺口。'
+    return {analysis:fact+priority,advice:'将'+row.name+'列为'+row.job+'的专业评定重点。确认存在共性差距后再安排专项培养，个别差距纳入个人发展计划。'}
   }
   return row.missing?{analysis:key+'还有 '+row.missing+' 人未登记，当前无法判断整体覆盖。',advice:'先核对现有评审记录，再决定是否追加培训。'}:
-    {analysis:key+'的自评均达到岗位参考要求。',advice:'暂不安排普遍补训，下一次业务验收时再核对实际效果。'}
+    {analysis:key+'的自评均达到岗位参考要求。',advice:'暂不追加普遍培训预算，岗位任用仍以专业评定为准。'}
 }
 export function workloadRows(s:Signals){
   return (s.team.staffing?.posts??[]).flatMap(p=>p.hours&&p.month?[{
@@ -44,8 +41,8 @@ export function workloadRows(s:Signals){
 }
 export function rollout(s:Signals){
   const e=s.review, project=e?.project, research=e?.allocation?.find(row=>row[0]==='研发')?.[1]
-  if(!project||!research||project[1]<=0||project[1]>research)return
+  if(!project||!research||!Number.isFinite(research)||!Number.isFinite(project[1])||project[1]<=0||project[1]>research)return
   const portion=(project[1]*100/research).toFixed(1)
-  return {analysis:'明年推广代码知识工程，建议先用现有人手试接一条产品线。上次联调用了 '+portion+'% 的研发工时。',
-    advice:'请接入部门试做，记录需要多少人天支援。原有项目能按期交付再扩大范围，若仍需全程支持，先分批推广再决定是否增编。'}
+  return {analysis:project[0]+'占当月研发工时的 '+portion+'%。这一投入反映当月研发资源的分配，不能直接折算为新增编制。',
+    advice:'核定研发编制时，只将长期新增职责计入常态用人需求。阶段性高峰优先通过内部调配解决。'}
 }

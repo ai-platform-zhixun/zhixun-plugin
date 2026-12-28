@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { Card } from './ui'
 import { GroupTitle } from './GroupTitle'
-import { skillRows,workloadRows,rollout } from './review-evidence'
+import { skillRows,workloadRows } from './review-evidence'
 import { Summary } from './OrgInsights'
 import { ShareRing, useInsightTopic } from './OrgTopics'
 import { OrgComparison } from './OrgComparison'
@@ -52,7 +52,6 @@ export function OrgDashboard(props:DashboardProps){
   const jobs=workloadRows(s)
   const pressure=jobs.filter(v=>(v.rate??0)>110).length
   const leave=jobs.filter(v=>(v.leave??0)>20).length
-  const plan=data&&!a.missed&&!data.count?rollout(s):undefined
   const day=r.day,month=s.review?.months?.at(-1)?.[0]??r.trend.at(-1)?.[0]
   const changeMonth=month?Number(month.slice(-2))+' 月':'已核'
   const runDetail=()=>props.report?choose(1):to(4)
@@ -119,7 +118,7 @@ export function OrgDashboard(props:DashboardProps){
     </div>
     <Card className="od-summary">
       <header><InsightLogo size={30}/><h2>综合洞察</h2></header>
-      <p>{plan?plan.analysis+(a.sustained?' '+a.sustained.name+'有 '+a.sustained.sustained+' 人连续三个月高负荷。':''):a.reading}{(plan||a.action)&&<strong>建议　{plan?.advice??a.action}</strong>}</p>
+      <p>{a.reading}{a.action&&<strong>建议　{a.action}</strong>}</p>
       {!props.report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}
     </Card>
     <section ref={review} className="oi-review" aria-label="组织分析">

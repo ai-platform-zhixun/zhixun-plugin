@@ -128,7 +128,7 @@ export function Operations({insights:s,compare,to,a,enter}:Context){
       <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>
       {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，建议核对在岗替补。</p>}
-      {a.sustained&&<p><b>建议　</b>{a.pressure&&a.pressure.name!==a.sustained.name?a.pressure.name+'本月高负荷占比最高，'+a.sustained.name+'的压力持续更久。':''}先为{a.sustained.name}安排同专业人员分担工作，下月观察持续高负荷人数是否下降。</p>}
+      {a.sustained&&<p><b>建议　</b>{a.pressure&&a.pressure.name!==a.sustained.name?a.pressure.name+'本月高负荷占比最高，'+a.sustained.name+'的压力持续更久。':''}优先评估{a.sustained.name}的同专业调配空间。若临时离岗影响消除后仍持续承压，再核定长期用人需求。</p>}
       <p className="od-rule">个人饱和度超过 110% 计为高负荷。{r.day&&r.day.present==null?r.day.date+' 当日记录不完整，在岗人数不能替代实际到岗。':''}</p>
     </Panel>
     <div className="od-highlights">

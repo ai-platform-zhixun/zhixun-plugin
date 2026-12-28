@@ -34,7 +34,7 @@ export function PeopleEvidence({signals:s,data:d}:{signals:Signals;data:Review})
   return <>
     <Block id="ages" name="年龄结构" warning={false} status={!ageKnown?'资料不全':young>known/2?'年轻型组织':'在册人员'}
       reading={{analysis:rows.length&&young?young+' 名未满 35 岁的员工中有 '+experienced+' 人已工作满 5 年。采用统一的新手培养计划，可能重复占用已有经验员工的时间。':'年龄构成只用于了解队伍分布，无法判断岗位胜任情况。',
-      advice:'试点分工先核对相近项目经历。有经验的员工优先熟悉业务规则，初次接触岗位的员工再安排实践指导。'}}>
+      advice:'按从业经历和专业评定确定培养对象，避免把所有年轻员工列入新手培训。'}}>
       <div className="ev-split"><div><h3>在册人员 · 年龄分布</h3><Bars names={['未满 35 岁','35 至 44 岁','45 岁及以上']} values={ages}/></div>
       {rows.length>0&&<Table labels={['岗位','未满 35 岁','35 至 44 岁','45 岁及以上']} rows={rows.map(([job,a,b,c])=>[shortRole(job),a,b,c])}/>}</div>
     </Block>
@@ -76,7 +76,7 @@ function Capability({s}:{s:Signals}){
     </Block>
     <Block id="register" name="岗位技能登记" warning={!!missing} status={missing?missing+' 条待补':'已登记'}
       reading={{analysis:skills?diff+' 条自评差异涉及 '+skills[1]+' 人，其中 '+skills[2]+' 人有多项差异。按技能逐项组织测评会重复占用同一批人的时间。':'自评按技能统计，一人可以涉及多项。',
-        advice:missing?'先补齐缺失登记，避免把没有记录的员工列入补训。':'请人力按人合并复核。同一个项目能验证多项技能的，只安排一次业务评审。'}}>
+        advice:missing?'先补齐缺失登记，避免把没有记录的员工列入补训。':'培养规模按实际涉及人数核定，同一人的多项差异合并评估，避免重复安排培训。'}}>
       <Table labels={['岗位','必需技能','已登记人次','低于参考人次','未登记人次']} rows={[...new Set(all.map(a=>a.job))].map(job=>{
         const arr=all.filter(a=>a.job===job)
         return [job,arr.length,sum(arr.map(a=>a.total-a.missing)),sum(arr.map(a=>a.below)),sum(arr.map(a=>a.missing))]
@@ -84,7 +84,7 @@ function Capability({s}:{s:Signals}){
     </Block>
     <Block id="training" name="培养与验证" warning={!!diff&&!!skills&&skills[5]<diff} status={skills?'按同人同技能核对':'培养记录待核'}
       reading={{analysis:skills&&diff&&skills[5]<diff?'尚有自评差异缺少对应的专业评定。现有材料不足以决定要不要追加培训预算。':'培训记录反映培养安排，实际成效还要结合交付结果判断。',
-      advice:diff?'请业务负责人先复核一项对下阶段工作影响最大的技能。确认实际差距后，再决定用内部实践还是外部培训。':'先沿用现有培养安排，业务方向变化时再评估。'}}>
+      advice:diff?'培养预算优先用于专业评定已确认、且多人存在的能力差距。仅有自评差异时先安排专业评定。':'先沿用现有培养安排，业务方向变化时再评估。'}}>
       {skills?<div className="ev-stats">{['自评低于参考','有对应培养安排','有对应专业评定'].map((label,i)=><div key={label}>{label}<strong>{[diff,skills[4],skills[5]][i]} <small>条</small></strong></div>)}</div>:<p>当前范围暂无对应培养及评定数据。</p>}
     </Block>
   </>
@@ -103,7 +103,7 @@ function WorkReview({s}:{s:Signals}){
       reading={shift?{analysis:'加班增加 '+amount(latest[4]-prev[4])+' 小时，但实际工作总时数减少 '+amount(prev[3]-latest[3])+' 小时。可用时间减少了 '+amount(prev[2]-latest[2])+' 小时，暂不宜据此扩大编制。',
       advice:'可用时间恢复后，再看哪些工作仍要靠加班完成。如果相同岗位持续承压且无法调配，再讨论长期补员。'}:
       {analysis:s.facts.sustained?'连续三个月负荷偏高的有 '+s.facts.sustained+' 人，值得优先核实工作分配。':'现有工时记录不足以单独判断长期用人缺口。',
-        advice:'结合下一期必须完成的工作安排人手，优先协调交付时间重叠的任务。'}}>
+        advice:'将持续高负荷岗位与空编、离岗情况对照，区分短期替补和常设岗位需求。'}}>
       <div className="ev-split"><div><h3>近六个月工时饱和度</h3><Trend points={trend}/>
         <small>已核工时 ÷ 可用工时。可用工时为应出勤扣除休假。</small></div>
         {!!months.length&&<Table labels={['月份','可用工时','已核工时','批准加班','高负荷']} rows={months.map(([m,,free,used,ot,n])=>[m.slice(5)+' 月',amount(free),amount(used),amount(ot),n+' 人'])}/>}</div>
@@ -112,17 +112,17 @@ function WorkReview({s}:{s:Signals}){
     <Block id="pressure" name="岗位负荷与持续性" warning={!!long||!!load.length}
       status={long?'存在持续高负荷':load.length?load.length+' 个岗位需关注':rows.length?'按岗位核对':'暂无岗位明细'}
       reading={long?{analysis:long.job+'有 '+long.lasting+' 人连续三个月高负荷。优先缓解持续压力，单月集中的岗位另看临时任务。',
-        advice:'请部门在下轮排期前重新分配重复工作。下月复看持续高负荷人数和交付变化，再决定是否跨部门调配。'}:
+        advice:'优先向持续承压的岗位调配同专业人员。若短期离岗人员返岗后压力仍持续，再评估常设岗位需求。'}:
         {analysis:load.length?'本期部分岗位投入偏高，需要区分临时赶工和长期缺口。':'当前没有足够依据支持长期增编。',
-        advice:'优先评估短期支援能否解决问题，再结合下一期交付安排判断。'}}>
+        advice:'若高负荷仅出现在单月，优先考虑临时调配，暂不新增常设岗位。'}}>
       {rows.length?<Table labels={['岗位','饱和度','高负荷 / 有效人数','连续三个月','休假占比']} rows={rows.map(v=>[v.job,v.rate==null?'—':<Scale text={pct(v.rate)} width={v.rate*100/Math.max(110,...rows.map(a=>a.rate??0))} warm={v.rate>110}/>,v.high+' / '+v.n,v.lasting,pct(v.leave)])}/>:<p>当前组织暂无可比岗位记录。</p>}
       <small>个人饱和度超过 110% 计入高负荷。连续三个月按同一人核对。休假占比按工时计算。</small>
     </Block>
     <Block id="allocation" name="工时投入方向" warning={false} status={match?'月初计划对照':'分项待核'}
       reading={match&&initiative?initiative:{analysis:match?'各类工作占用的时间决定下期还有多少人力可调配。投入增加本身不能说明产出增加。':'分项工时暂时无法与当月总量核对，不能据此判断资源使用情况。',
-        advice:'下次排期优先明确哪些投入会重复发生。学习计划有调整的，由业务负责人说明影响和补足时间。'}}>
+        advice:'编制测算以常态工作量为依据，单月投入变化不宜直接作为增减员理由。'}}>
       {match?<Table labels={['工作方向','计划小时','实际小时','与计划差额']} rows={plan.map(([label,used,target])=>[label,target,<Scale text={amount(used)} width={100*used/Math.max(1,...plan.map(a=>a[1]))}/>,target==null?null:signed(used-target)])}/>:<p>暂无可核对的工时分项。</p>}
-      {match&&initiative&&<small>{e?.project?.[0]} · {e?.project?.[1]} 小时。推广方向依据下一年度代码知识工程规划。</small>}
+      {match&&initiative&&<small>{e?.project?.[0]} · {e?.project?.[1]} 小时，按当月研发工时计算占比。</small>}
     </Block>
   </>
 }
@@ -138,7 +138,7 @@ export function ProfessionalReview({signals:s,name,tab,back}:{signals:Signals;na
       <Bars names={['未满 35 岁','35 至 44 岁','45 岁及以上']} values={s.facts.ages}/>
       {rows?.length?<Table labels={['组织','在册','近三年入职','在岗']} rows={rows.map(v=>[v.label,v.count,v.facts.fresh,v.onDuty])}/>:<p>当前范围暂无可比的岗位职级标准。</p>}
     </Block>:rows?.length?<Block id="branches" name={tab===3?'各组织交付情况':'各组织工作负荷'} warning={false} status="同层对照"
-      reading={tab===3?{analysis:'各部门承担的工作难度不同，按期交付只能用于选择需要进一步了解的部门。',advice:'优先看未按期事项，再进入相关部门核对岗位能力和资源分配。'}:{analysis:'优先关注持续高负荷与交付延迟同时出现的部门。',advice:'先协调共同的交付节点，再决定是否需要跨部门支援。'}}>
+      reading={tab===3?{analysis:'各部门承担的工作难度不同，按期交付只能用于选择需要进一步了解的部门。',advice:'优先看未按期事项，再进入相关部门核对岗位能力和资源分配。'}:{analysis:'优先关注持续高负荷与交付延迟同时出现的部门。',advice:'优先比较同专业岗位的空编和负荷，判断跨部门调配能否缓解持续压力。'}}>
       <Table labels={tab===3?['组织','在册','到期','按期验收']:['组织','饱和度','高负荷','持续高负荷']} rows={rows.map(v=>tab===3?[v.label,v.count,v.due,v.met]:[v.label,pct(v.rate),v.facts.high,v.facts.sustained])}/>
     </Block>:tab===3?<Capability s={s}/>:<WorkReview s={s}/>}
   </div>

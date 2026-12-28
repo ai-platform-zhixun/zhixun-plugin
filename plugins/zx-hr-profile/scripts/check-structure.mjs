@@ -63,7 +63,9 @@ export async function checkStructure(page,out){
   }
   assert.equal(await page.locator('[data-topic="0"] button:has-text("成员名册")').count(),1)
   await at('.v2-main').evaluate(el=>el.scrollTop=0)
-  assert.match(await at('.od-summary').innerText(),/应用岗.*连续三个月高负荷/)
+  const executive=await at('.od-summary').innerText()
+  assert.match(executive,/满编.*应用岗.*中级 1 人.*最低要求 2 人.*连续三个月高负荷.*任职评估.*20%.*25%.*调配.*增编/s)
+  assert.doesNotMatch(executive,/试接|试做|联调|按期交付|支援人天/)
   assert.match(await at('.sr-briefs').innerText(),/岗位和部门可同时达标/)
   await snapshot('.od-summary','综合洞察')
   await snapshot('.sr-briefs','两维研判')
