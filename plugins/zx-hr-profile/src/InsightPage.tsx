@@ -487,7 +487,7 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
       present({ view: target, generation: pending.id })
       setTopic(target.topic)
       schedule(undefined)
-    })
+    }, reason === 'question' ? 'chat' : 'canvas')
     return () => timer.current?.()
   }, [pending, x, full, name, setTopic])
 

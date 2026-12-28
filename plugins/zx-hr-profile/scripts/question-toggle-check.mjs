@@ -16,10 +16,27 @@ export async function checkQuestionToggle(desk, insight, capture) {
     assert.equal(await toggle.getAttribute('aria-expanded'),'false')
   }
   await chips.first().waitFor()
+  const sent = performance.now()
   await chips.first().click()
   await stop.waitFor()
   await collapsed()
-  await stop.waitFor({state:'hidden'})
+  const loading = rail.locator('.hr-loading:visible').first()
+  await loading.waitFor()
+  // Sample the visible transitions without the increasing delay of locator retries.
+  const waitUntilGone = selector => rail.evaluate(async (el, query) => {
+    const deadline = performance.now() + 10000
+    while (el.querySelector(query)?.getClientRects().length) {
+      if (performance.now() > deadline) throw new Error('回答超时 ' + query)
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }, selector)
+  await waitUntilGone('.hr-loading')
+  const first = performance.now() - sent
+  await waitUntilGone('[aria-label="停止生成"]')
+  await stop.waitFor({ state: 'hidden' })
+  const total = performance.now() - sent
+  assert.ok(first >= 900 && total >= 1650, name + '应先显示生成状态，再分段回答')
+  console.log('PASS', name, '首段', Math.round(first), 'ms，回答完成', Math.round(total), 'ms')
   await collapsed()
   await capture(name+'回答后收起')
   await toggle.click()
