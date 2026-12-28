@@ -132,13 +132,14 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
             {capacity?<><Metric label="休产假" value={capacity.leave} unit="人"/>
               <Metric label="当前可到岗" value={capacity.available} unit="人"/></>:f.short||f.over?<><Metric label="岗位缺编" value={f.short} unit="人"/><Metric label="岗位超编" value={f.over} unit="人"/></>:
               <><Difference label="与上月比" current={n} previous={s.team.last}/>
-              <Difference label="与去年同期比" current={n} previous={s.team.year}/></>}
+              {!s.team.formed&&<Difference label="与去年同期比" current={n} previous={s.team.year}/>}</>}
           </div>
           {g?<div className="pf-chart">{g.label==='职级'?<GradeDistribution items={g.values} total={n}/>:
             <Composition label={g.label} items={g.values} total={n}/>}</div>:
             <div className="pf-empty">暂无人员构成记录</div>}
         </div>
         <div className="pf-conclusion">
+          {s.team.rotations?.map(row=><p className="pf-leadership" key={row.origin}>从{row.origin}轮入 {row.count} 人</p>)}
           {capacity&&<p className="pf-leadership">12 月入职 {capacity.hires} 人　<span>{capacity.roles.filter(r=>r.hires).map(r=>short(r.label)+' '+r.hires+' 人').join('、')}</span></p>}
           <h3>{people.judgment}</h3><Finding value={people}/>
 

@@ -37,7 +37,7 @@ export function OrgDashboard(props:DashboardProps){
   const location=props.heading??(root?title+'画像':children?title:unit+' - '+title)
   const compare=(i:number)=>{select(i);choose(3)}
   const ctx={...props,a,compare}
-  const workMode=()=>w.gap?to(3,'同期任务与候选人'):to(3,a.missed?'本月交付':w.upcoming?'下月交付':'交付与验收')
+  const workMode=()=>to(3,a.missed?'本月交付':w.upcoming?'下月交付':'交付与验收')
   return <section className={focused?'oi-board od-board pf-board':'oi-board od-board'} data-detail={focused?false:undefined}
     data-report={props.report} aria-label="组织近期洞察">
     <div className="v2-title oi-title"><GroupTitle title={location}/></div>
@@ -47,16 +47,16 @@ export function OrgDashboard(props:DashboardProps){
         comparison={<span className="od-quota">核定 {num(f.slots)} 人{f.slots!==count?' · '+(count<f.slots?'少 ':'多 ')+Math.abs(f.slots-count)+' 人':''}</span>}
         baseline={<div className="od-baselines">
           <span>与上月比 <b>{shift(a.change)}</b></span>
-          <span>与去年同期比 <b>{shift(a.year)}</b></span>
+          {s.team.formed?<span>{s.team.formed.slice(0,4)} 年新设部门</span>:<span>与去年同期比 <b>{shift(a.year)}</b></span>}
         </div>}
         visual={<Usage slots={f.slots} count={count}/>}
-        note={a.teamNote} alert={!!a.mix} go={()=>choose(0)} open={()=>choose(0)}/>
+        note={a.teamNote} alert={a.roleConcern} go={()=>choose(0)} open={()=>choose(0)}/>
       <Summary icon="graph" label="运行情况" caption="本月工时投入率"
         metric={a.now==null?'—':<>{a.now.toFixed(1)}<small>%</small></>}
         comparison={<span className="od-quota">高负荷 <b>{f.high}</b> 人</span>}
         baseline={<div className="od-baselines">
           <span>与上月比 <b>{point(r.change)}</b></span>
-          <span>与去年同期比 <b>{point(r.yearChange)}</b></span>
+          {s.team.formed?<span>新设部门，暂无同期数据</span>:<span>与去年同期比 <b>{point(r.yearChange)}</b></span>}
         </div>}
         visual={<Trend points={r.trend} mini/>} note={a.highNote}
         alert={!!(f.sustained||f.frequent)} go={()=>choose(1)} open={()=>choose(1)}/>
@@ -68,7 +68,7 @@ export function OrgDashboard(props:DashboardProps){
           <span>下次交付 <b>{f.next?Number(f.next[1].slice(5,7))+' 月 '+Number(f.next[1].slice(-2))+' 日':'—'}</b></span>
         </div>}
         visual={<div className="oi-independent">{w.due>0&&<><ShareRing value={w.met} total={w.due} label="按期率"/>按期率</>}</div>}
-        note={w.direction&&!a.workRisk?w.direction:a.workNote} alert={a.workRisk} go={()=>choose(2)} open={()=>choose(2)}/>
+        note={a.workNote} alert={a.workRisk} go={()=>choose(2)} open={()=>choose(2)}/>
     </div>
     <Card className="od-summary">
       <header><I k="sparkle" s={26}/><h2>综合洞察</h2></header>

@@ -9,13 +9,13 @@ export type Facts = {
   conflicts:number;near:number;late:[string,string]|null;next:[string,string]|null;conflict:[string,string]|null
 }
 export type Child = {
-  label:string;path:number[];count:number;change:number;year:number;hires:number|null;exits:number|null;transfers:number
+  label:string;path:number[];count:number;change:number;year:number|null;hires:number|null;exits:number|null;transfers:number
   due:number;met:number;upcoming:number;rate:number|null;delta:number|null;yoy:number|null;facts:Facts
 }
 type YearPair = {label:string;current:string;next:string}
 export type Signals = {
   facts:Facts;children?:Child[]
-  team:{last:number|null;year:number|null;hires?:number|null;exits?:number|null;transfers?:number;outside?:number
+  team:{last:number|null;year:number|null;formed?:string;rotations?:{origin:string;count:number}[];hires?:number|null;exits?:number|null;transfers?:number;outside?:number
     management?:{title:string;count:number;job:string;area:string;reports:number}[]
     capacity?:{original:number;increase:number;hires:number;leave:number;available:number
       roles:{label:string;slots:number;count:number;hires:number;leave:number;available:number}[]}
@@ -40,61 +40,73 @@ export const day=(date:string)=>Number(date.slice(5,7))+' 月 '+Number(date.slic
 export function ranked<T>(list:T[],score:(x:T)=>number){
   return [...list].sort((a,b)=>score(b)-score(a))
 }
+export const roleName=(label:string)=>label.replace(/^人工智能(?=产品经理|应用工程师|评测工程师)/,'').replace(/工程师$/,'岗')
+// Assess the immediate reporting level. Department evidence stops at roles, never calendar owners.
 export function diagnose(s:Signals,count:number){
   const {facts:f,work:w,team,run}=s
-  const children=s.children??[],roles=f.roles??[]
+  const children=s.children??[]
+  const roles=children.length?[]:f.roles??[]
   const change=team.last==null?null:count-team.last
   const year=team.year==null?null:count-team.year
   const now=run.trend.at(-1)?.[1]??null
   const difference=now==null||f.groupRate==null?null:now-f.groupRate
   const gap=f.slots-f.frozen-count
-  const missed=w.due-w.met
-  const peak=ranked(children,c=>c.facts.high)[0]
-  const busy=ranked(children,c=>c.facts.sustained)[0]
+  const missed=Math.max(0,w.due-w.met)
   const travel=ranked(children,c=>c.facts.frequent)[0]
-  const pinch=ranked(children,c=>c.facts.conflicts)[0]
-  const misaligned=children.find(c=>c.facts.over&&c.facts.short)
+  const misaligned=ranked(children.filter(c=>c.facts.over&&c.facts.short),c=>c.facts.short+c.facts.over)[0]
   const vacancy=ranked(children,c=>c.facts.short)[0]
-  const lack=ranked(roles,r=>r.short)[0],surplus=ranked(roles,r=>r.over)[0]
   const senior=ranked(children.filter(c=>c.count>=8),c=>c.facts.ages[2]/c.count)[0]
-  const older=ranked(roles.filter(c=>c.n>=5&&c.young===0&&c.senior>=2),r=>r.senior/r.n)[0]
+  const older=ranked(roles.filter(c=>c.n>=5&&c.young===0&&c.senior>=2),c=>c.senior/c.n)[0]
   const ageFlag=count>=8&&f.ages[2]/count>=.4&&f.ages[0]/count<.2
   const clustered=senior&&senior.facts.ages[2]/senior.count>=.4&&senior.facts.ages[0]/senior.count<.2
-  const nowGap=gap>0?'缺编 '+gap+' 人':gap<0?'超编 '+(-gap)+' 人':'编制已满'
-  const mix=f.short&&f.over?'岗位缺编 '+f.short+' 人、超编 '+f.over+' 人':f.short?'岗位缺编 '+f.short+' 人':f.over?'岗位超编 '+f.over+' 人':''
-  const teamNote=[
-    mix,
-    ageFlag?'年龄结构集中':clustered?senior.label+'需看梯队':f.critical&&!f.over?'关键岗缺 '+f.critical+' 人':!mix&&f.conflicts?'经办人排期重叠':''
-  ].filter(Boolean).join(' · ')
-  const loadNote=f.sustained?f.sustained+' 人连续三个月高负荷':f.frequent?f.frequent+' 人本月出差至少 3 次':
-    f.high&&peak?peak.label+'高负荷 '+peak.facts.high+' 人':''
-  const pressure=busy?.facts.sustained?busy:peak
-  const rank=run.rank&&run.peers>1?'集团同类 '+run.rank+' / '+run.peers+' 名':''
-  const highNote=[loadNote,rank].filter(Boolean).join(' · ')
-  const task=f.conflict??f.late??(f.near?f.next:null)
-  const workRisk=!!(f.conflicts||w.gap||missed)
-  const workNote=f.conflicts?f.conflicts+' 项排期冲突'+(f.conflict?' · '+f.conflict[0]:''):
-    w.gap?'同期缺 '+w.gap+' 名经办人':missed?missed+' 项未按期'+(task?' · '+task[0]:''):
-    f.near&&task?day(task[1])+' 到期 · '+task[0]:w.due?'正常 · 本月均按期验收':'本月没有到期工作'
-  const high=now==null?'本月投入待核':f.sustained?(pressure?pressure.label+' '+pressure.facts.sustained:f.sustained)+' 人持续高负荷':
+  const units=children.length?children.map(c=>({name:c.label,n:c.count,...selectFacts(c.facts)})):
+    roles.map(r=>({name:roleName(r.label),n:r.n,...selectFacts(r)}))
+  const sole=roles.find(r=>r.critical&&r.n===1)
+  const thin=roles.find(r=>r.critical&&r.n>=2&&r.verified<2)
+  const lacks=ranked(units.filter(r=>r.short>0),r=>r.short)
+  const excess=ranked(units.filter(r=>r.over>0),r=>r.over)
+  const lack=lacks[0], extra=excess[0]
+  const pair=misaligned?misaligned.label+'缺编 '+misaligned.facts.short+' 人，超编 '+misaligned.facts.over+' 人':''
+  const mix=pair||[lack&&lack.name+'缺编 '+lack.short+' 人',extra&&extra.name+'超编 '+extra.over+' 人'].filter(Boolean).join('，')
+  const balanced=roles.length>0&&roles.reduce((n,r)=>n+r.n,0)===count&&count>0&&!f.short&&!f.over&&gap===0&&
+    roles.every(r=>!r.short&&!r.over&&r.slots-(r.frozen??0)===r.n)
+  const coverage=thin?roleName(thin.label)+'仅 '+thin.verified+' 人有独立履职记录':
+    sole?roleName(sole.label)+'仅 1 人在岗':''
+  const structure=mix||(balanced?roles.length+' 类岗位均满编':count===0?'暂无在岗记录':
+    gap>0?'可用编制空缺 '+gap+' 人':gap<0?'超出可用编制 '+(-gap)+' 人':'在岗与可用编制总量相符')
+  const teamNote=mix||[structure,coverage||(clustered?senior.label+'需核对后备':'')].filter(Boolean).join(' · ')
+  const pressure=ranked(units.filter(r=>r.n>0&&r.high>0&&r.high<=r.n),r=>r.high/r.n)[0]
+  const sustained=ranked(units.filter(r=>r.sustained>0),r=>r.sustained)[0]
+  const highNote=pressure?pressure.name+'高负荷 '+pressure.high+' / '+pressure.n+' 人，占 '+share(pressure.high,pressure.n):
+    sustained?sustained.name+'持续高负荷 '+sustained.sustained+' 人':travel?.facts.frequent?travel.label+'频繁出差 '+travel.facts.frequent+' 人':
     f.high?'本月 '+f.high+' 人高负荷':'本月未见高负荷'
-  const structure=misaligned?misaligned.label+'存在岗位错配':
-    lack?.short&&surplus?.over?lack.label+'缺 '+lack.short+' 人，'+surplus.label+'超 '+surplus.over+' 人':
-    vacancy?.facts.short?vacancy.label+'有 '+vacancy.facts.short+' 个岗位名额待补':
-    lack?.short?lack.label+'缺 '+lack.short+' 人':surplus?.over?surplus.label+'超 '+surplus.over+' 人':
-    ageFlag?'45 岁及以上占 '+share(f.ages[2],count):clustered?senior.label+'年龄梯队集中':
-    gap?nowGap:'在岗人数与可用编制相符'
-  const work=f.conflicts?(pinch?pinch.label+' '+pinch.facts.conflicts:f.conflicts)+' 项工作拟派时间重叠':
-    w.gap?'同期任务缺 '+w.gap+' 名经办人':missed?missed+' 项未按期验收':f.near?f.near+' 项一周内到期':
-    w.due?'本月到期工作均按期验收':'本月没有到期工作'
-  const action=f.conflicts||w.gap?'先核对授权和备选人，再确定交付排期。':
-    f.short&&f.over?'先核对岗位要求与实际分工，再评估调配。':
-    f.frequent?'核对出差期间的岗位替补。':missed?'逐项核对验收和补交日期。':
-    ageFlag||older||clustered?'核对关键岗位的带教与接续安排。':f.sustained?'核对下月排班与休假安排。':''
-  const same=misaligned&&misaligned===pinch&&misaligned===busy&&f.conflicts&&f.sustained
-  const reading=same?misaligned.label+'有岗位缺编，也有岗位超编。'+misaligned.facts.sustained+' 人连续三个月高负荷，'+misaligned.facts.conflicts+' 项同期任务拟由同一人经办。':
-    structure+'。'+high+'，'+work+'。'
-  return {change,year,now,difference,gap,missed,peak,busy,travel,pinch,misaligned,vacancy,lack,surplus,senior,
-    older,ageFlag,clustered,nowGap,mix,teamNote,highNote,workRisk,workNote,structure,action,
-    reading}
+  const points=pressure&&count&&f.high<=count?Number((100*(pressure.high/pressure.n-f.high/count)).toFixed(1)):0
+  const pressureText=pressure&&points>0?pressure.name+'高负荷占比高于'+(children.length?'本组织':'部门')+'平均值 '+points+' 个百分点':highNote
+  const late=ranked(children.filter(c=>c.due>c.met),c=>c.due-c.met)[0]
+  const next=ranked(children.filter(c=>c.upcoming>0),c=>c.upcoming)[0]
+  const workNote=late?late.label+'有 '+(late.due-late.met)+' 项未按期验收':
+    missed?missed+' 项未按期验收':next?next.label+'下月交付 '+next.upcoming+' 项':
+    w.direction||(!w.due?'本月没有到期工作':'本月全部按期验收')
+  const workRisk=!!(late||missed)
+  const link=late?.facts.short?late:undefined
+  const evidence=link?link.label+'缺编 '+link.facts.short+' 人，同时有 '+(link.due-link.met)+' 项未按期验收':
+    workRisk?workNote:w.due?'本月 '+w.due+' 项工作均按期验收':'本月没有到期工作'
+  const reading=(!gap&&mix?'总量平衡，':'')+structure+'，'+evidence+'。'+pressureText+'。'
+  function roleAction(){
+    if(!units.length)return ''
+    if(mix&&lack&&extra)return children.length?'按岗位核对缺口与富余，优先评估内部调配。':'先核对两岗技能能否互补，再决定转岗培养或补员。'
+    if(lack)return '先核实'+lack.name+'的关键职责覆盖，再确定补员顺序。'
+    if(extra)return '核对'+extra.name+'的岗位归属及可调配人选。'
+    if(thin||sole)return '优先核实'+roleName((thin??sole)!.label)+'的后备人选。'
+    if(pressure&&points>0)return '建议核实'+pressure.name+'是否持续高负荷，再评估人员需求。'
+    if(sustained)return '结合连续三个月的负荷记录核实人员需求。'
+    if(clustered||ageFlag||older)return '核实关键岗位接续安排。'
+    return ''
+  }
+  return {change,year,now,difference,gap,missed,travel,misaligned,vacancy,senior,older,ageFlag,clustered,
+    mix,teamNote,highNote,workRisk,workNote,structure,action:roleAction(),reading,pressure,sustained,units,
+    pressureText,roleConcern:!!(mix||thin||sole)}
+}
+function selectFacts(x:Pick<Role,'short'|'over'|'high'|'sustained'|'verified'>){
+  return {short:x.short,over:x.over,high:x.high,sustained:x.sustained,verified:x.verified}
 }

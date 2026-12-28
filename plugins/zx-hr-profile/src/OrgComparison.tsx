@@ -5,7 +5,7 @@ import { type Child, num, point, rate, ranked } from './org-reading'
 const headers=[
   ['月末在岗','岗位缺编','岗位超编','45 岁及以上','独立履职'],
   ['投入率','与上月比','与去年同期比','高负荷 / 持续','出差 / 频繁'],
-  ['按期 / 到期','未按期','下月交付','一周内到期','排期重叠'],
+  ['按期 / 到期','未按期','下月交付','一周内到期','关键岗缺编'],
   ['上月在岗','入职','离职','净调入','本月在岗'],
   ['35 岁以下','35 至 44 岁','45 岁及以上','男 / 女','党员占比'],
 ]
@@ -14,7 +14,7 @@ const pending=(n:number)=>n>0?n+' 人':'—'
 function fields(row:Child,mode:number){
   const a=row.facts
   if(mode===1)return [rate(row.rate),point(row.delta),point(row.yoy),a.high+' / '+a.sustained+' 人',a.travel+' 次 / '+a.frequent+' 人']
-  if(mode===2)return [row.due?row.met+' / '+row.due+' 项':'—',row.due-row.met+' 项',row.upcoming+' 项',a.near+' 项',a.conflicts+' 项']
+  if(mode===2)return [row.due?row.met+' / '+row.due+' 项':'—',row.due-row.met+' 项',row.upcoming+' 项',a.near+' 项',a.critical+' 人']
   if(mode===3)return [asCount(row.count-row.change),asCount(row.hires),asCount(row.exits),
     row.hires==null?'—':(row.transfers>0?'+':'')+row.transfers+' 人',asCount(row.count)]
   if(mode===4)return [...a.ages.map(asCount),a.men+' / '+a.women+' 人',
@@ -24,14 +24,14 @@ function fields(row:Child,mode:number){
 function warn(r:Child,mode:number,col:number){
   if(mode===0)return (col===1&&r.facts.short>0)||(col===2&&r.facts.over>0)
   if(mode===1)return (col===3&&r.facts.sustained>0)||(col===4&&r.facts.frequent>0)
-  return mode===2&&((col===1&&r.due>r.met)||(col===4&&r.facts.conflicts>0))
+  return mode===2&&((col===1&&r.due>r.met)||(col===4&&r.facts.critical>0))
 }
 
 export function OrgComparison({rows,enter,tier,mode,select}:{
   rows:Child[];enter:(path:number[])=>void;tier:string;mode:number;select:(i:number)=>void
 }){
   const order=mode===1?ranked(rows,c=>c.facts.sustained*10000+c.facts.high):
-    mode===2?ranked(rows,c=>c.facts.conflicts*10000+c.due-c.met):rows
+    mode===2?ranked(rows,c=>(c.due-c.met)*10000+c.facts.critical):rows
   return <section tabIndex={-1} data-topic="3" className="od-group">
     <Card className="oi-list">
       <header><h2>{tier==='单位'?'直属单位':'所属部门'}对比</h2>

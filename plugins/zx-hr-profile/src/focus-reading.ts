@@ -1,3 +1,4 @@
+import { diagnose } from './org-reading.ts'
 import type { Role, Signals } from './org-reading'
 
 export type FocusProfile = {
@@ -59,7 +60,7 @@ function staffing(p:FocusProfile){
     add('职级',grades.map((label,i)=>[label,levels[i]]),gap?describe(
       family(gap.label)+'暂无中级人员',
       '共 '+amount(gap.count)+'，专家和高级人员合计 '+amount(gap.levels[1]+gap.levels[2])+'，初级 '+amount(gap.levels[4])+'。',
-      '核对能独立承担复核的人选，再确定培养或调配安排。'):describe(
+      '结合独立履职记录，核实中级岗位的接续需求。'):describe(
       '专家和高级人员占 '+pct(experts+high,n),
       core&&core.levels[1]+core.levels[2]>0?family(core.label)+'有专家 '+amount(core.levels[1])+'、高级 '+amount(core.levels[2])+'。':
         '部门管理 '+amount(heads)+'，中级 '+amount(middle)+'，初级 '+amount(junior)+'。',
@@ -155,8 +156,8 @@ export function assess(p:FocusProfile,requested?:number){
     diff?describe(family(diff.label)+'编制与规划有差异',years[0]+' 年规划 '+amount(current!.get(diff.label)!)+'，已核定 '+amount(diff.slots)+'。','核对岗位职责变化和编制审批范围。'):
     rise&&target!=null?describe('岗位齐备，'+family(rise.label).replace('工程师','岗')+'增幅最大',
       family(rise.label)+'核编 '+amount(rise.slots)+'，'+year+' 年规划增至 '+amount(rise.target!)+'。',
-      '明确'+family(rise.label)+'的复核分工，分批培养后备。'):
-    current&&target!=null?describe('当前岗位与年度规划一致',years[0]+' 年规划 '+amount(target)+'，'+current.size+' 类岗位均已设置。','定期复核各岗位的职责和协作边界。'):
+      '按规划增量核对内部培养、转岗和外部引进人数。'):
+    current&&target!=null?describe('当前岗位与年度规划一致',years[0]+' 年规划 '+amount(target)+'，'+current.size+' 类岗位均已设置。','对照业务规划核实岗位职责是否齐全。'):
     describe(count?'编制与在岗人数相符':'暂无在岗记录',status,'结合岗位职责核对分工和后备人选。')
   const matched=!!current&&!absent&&!diff&&rows.every(r=>current.get(r.label)===r.slots)
   const groups=staffing(p)
@@ -170,6 +171,14 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
   const a=assess(p,year||selectedYear)
   const lines=(v:Assessment)=>[v.judgment,v.evidence,'建议'+v.action]
   const {work,team}=p.insights
+  if(/复核|审批分工/.test(question))return ['当前画像无法确认具体复核分工。岗位规划和在岗人数只能说明人员配置。']
+  if(!year&&/缺编|超编|缺岗|满编|冗余|人手|负荷|工时|出差|运行情况|岗位不足|接续|综合洞察|优先关注|重点工作/.test(question)){
+    const insight=diagnose(p.insights,p.count??0)
+    if(/负荷|工时|出差|运行情况/.test(question))return [insight.highNote,...insight.units.filter(r=>r.sustained>0).map(r=>r.name+'有 '+amount(r.sustained)+'连续三个月高负荷。')]
+    if(/重点工作/.test(question)&&!work?.annual?.length)return [insight.workNote,work?.goal??''].filter(Boolean)
+    if(/缺编|超编|缺岗|满编|岗位不足/.test(question))return [insight.teamNote,...insight.units.filter(r=>r.short||r.over).map(r=>r.name+'在岗 '+amount(r.n)+'，缺编 '+amount(r.short)+'、超编 '+amount(r.over)+'。'),insight.action].filter(Boolean)
+    if(!work?.annual?.length||!/重点工作/.test(question))return [insight.reading,insight.action].filter(Boolean)
+  }
   const staffing=team.capacity
   if(staffing&&/产假|可到岗|可投入|在岗人数|实际出勤/.test(question)){
     const onLeave=staffing.roles.filter(r=>r.leave>0)
@@ -203,7 +212,7 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
     const g=a.groups.find(i=>i.label===group)
     return g?lines(g):['当前范围缺少可公开的'+group+'汇总。']
   }
-  if(/工时|负荷|考勤|出差|休假/.test(question))return ['当前可分析组织结构和人员配置。可以询问编制、岗位分工或人员梯队。']
+  if(/考勤|休假/.test(question))return ['本月休假 '+(p.insights.run.leave??'—')+' 小时，当前仅展示组织汇总。']
   const role=a.rows.find(r=>question.includes(family(r.label))||question.includes(r.label)||question.includes(family(r.label).replace('工程师','岗')))
   if(role)return [role.label,'核定 '+amount(role.slots)+'，在岗 '+amount(role.n)+'。',role.target==null?'':a.year+' 年规划 '+amount(role.target)+'。'].filter(Boolean)
   if(/人员配置|人员构成|梯队|员工结构/.test(question)||(!/编制|岗位|结构|规划/.test(question)&&!year&&tab===2))return lines(a.people)
