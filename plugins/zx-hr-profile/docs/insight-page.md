@@ -8,6 +8,8 @@ src/demo-playback.ts 只调整本地答复。src/InsightPage.tsx 按问题与画
 
 用 node --test tests/demo-playback.test.mjs tests/rotation.test.mjs 检查首段、句间停顿、长答上限、停止与画布时间。HR_LAYOUT=profile-height 通过 scripts/question-toggle-check.mjs 核对洞察和维度对话的实际生成状态、问题收放及停止。
 
+2026-12-28 · Windows RC2 开发验收。源码 5f4ab73，配套桌面引用 90a224ed5，桌面 main 19594899127216d1a01e6215cef2cf5d269b9a3f。独立插件、头像包、综合候选和默认预览均核对组织洞察和员工维度的首段、完整回答、停止与清空，抽测一名员工。插件 252 项、预览 36 项、启动及工作区 345 项通过。综合包 integrated-KsK7se，默认程序 SHA-256 ef4d925fa8b73dd066dd027da4656bdb5eab41073ff0fdd2fecc4d580edd861b。不改底座、数据及权限。未发布，Web 和 Linux 生产待验。
+
 ## 1.0.34 · K197 / K199 / K200 · 左侧智询入口
 
 组织和员工在「智询洞察」与各维度共用顶部导航最左侧的「智询」按钮。智询图标、文字及位置由 src/Organization.tsx 统一提供。移除洞察标题栏原有的「展开对话」。沿用原来的智询洞察标题、页尾追问和各维度对话功能。
