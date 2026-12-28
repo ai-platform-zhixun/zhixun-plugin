@@ -294,6 +294,16 @@ export async function checkV2({page,app,out}) {
       for(const [department,scope,n] of [['测试一部','日终重跑',5],['测试二部','会员权限',5],['交易产品部','峰值延迟',8]]){
         await shell.locator('.oi-child').filter({hasText:department}).click()
         await compareTitle(department)
+        if(layered){
+          await resize(1500,1450)
+          for(const label of ['运行情况','重点工作','运行情况']){
+            await navButton(label).click()
+            await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+            assert.equal(await navButton(label).getAttribute('aria-pressed'),'true','Short reports keep '+label+' selected at the scroll boundary')
+          }
+          await resize(1500,900)
+          await shell.locator('.v2-main').evaluate(el=>el.scrollTop=0)
+        }
         if(layered&&department==='测试二部'&&process.env.HR_VERIFY_BOARD==='1'){
           assert.match(await shell.innerText(),/非功能测试工程师缺 1 人/)
           await capture('38-满编错配')

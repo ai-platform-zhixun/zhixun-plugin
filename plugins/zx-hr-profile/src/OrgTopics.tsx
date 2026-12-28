@@ -6,12 +6,15 @@ type Topic = readonly [label:string, icon:string]
 export function useInsightTopic(){
   const review=useRef<HTMLElement>(null)
   const [view,setView]=useState(0)
+  const selectedAt=useRef<number|null>(null)
   function choose(id:number){
     const target=review.current?.querySelector<HTMLElement>('[data-topic="'+id+'"]')
     const host=target?.closest('.v2-main')
     if(!target||!host)return
     setView(id)
     host.scrollTop+=target.getBoundingClientRect().top-host.getBoundingClientRect().top-12
+    // Two short sections may share the same maximum scroll position. Honor the explicit choice there.
+    selectedAt.current=host.scrollTop
     target.focus({preventScroll:true})
   }
   useEffect(()=>{
@@ -19,6 +22,8 @@ export function useInsightTopic(){
     const entries=review.current?.querySelectorAll<HTMLElement>('[data-topic]')
     if(!main||!entries?.length)return
     const track=()=>{
+      if(selectedAt.current!=null&&Math.abs(main.scrollTop-selectedAt.current)<1)return
+      selectedAt.current=null
       const top=main.getBoundingClientRect().top+28
       let current=0
       for(const section of entries)if(section.getBoundingClientRect().top<=top)current=Number(section.dataset.topic)
