@@ -26,7 +26,7 @@ test('Portrait demonstration keeps field requirements and upstream rules attache
 
 test('Tags in a topic keep independent schedules and copies track the current upstream state',()=>{
   const plans=catalogPlans()
-  assert.equal(plans.length,117)
+  assert.equal(plans.length,36)
   const [employee,org]=plans
   assert.equal(refreshText(org),'定时 · 每月 1 日 09:00')
   const updated={...employee,frequency:'手动',degree:'仅博士',names:['博士学历',employee.names[1]],enabled:[false,true]}

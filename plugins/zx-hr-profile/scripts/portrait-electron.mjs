@@ -282,7 +282,7 @@ try {
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: 'AI 分析引擎' }).click()
     await page.locator('.dm .ga-tag').first().waitFor({timeout:15000})
-    assert.equal(await page.locator('.dm .ga-tag').count(),117)
+    assert.equal(await page.locator('.dm .ga-tag').count(),36)
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
       await page.waitForEvent('close', { timeout: 0 })

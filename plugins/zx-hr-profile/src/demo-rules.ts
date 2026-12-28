@@ -1,5 +1,5 @@
 import {bindingText,evidenceFor,type Binding} from './tag-mcp.ts'
-import {portraitKeys,portraitRecipe} from './portrait-tags.ts'
+import {managedPortraitKeys,portraitRecipe} from './portrait-tags.ts'
 import {conditionRecipe,conditionText,type Condition} from './tag-condition.ts'
 import { isOrg, scenario, topics, type Meaning, type Topic, type Degree, type Story } from './demo-catalog.ts'
 
@@ -122,7 +122,7 @@ export function chain(p:Plan,row:Story){
 }
 // Each tag owns one editable row. Jobs keep immutable snapshots of the whole chain.
 export function catalogPlans(){
-  return [...corePlans(),...portraitKeys.map(key=>newPlan(key))]
+  return [...corePlans(),...managedPortraitKeys.map(key=>newPlan(key))]
 }
 export function corePlans(){
   return initialPlans().flatMap(base=>base.names.map((_,i)=>focusPlan(base,i)))

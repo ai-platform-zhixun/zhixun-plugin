@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {decorate} from '../src/reading-basis.ts'
 import {scenarios} from '../src/reading-examples.ts'
-import {catalogPlans,flow,scopeRows,blockers,promptFor} from '../src/demo-rules.ts'
-import {dimensionOf,dimensions,origins} from '../src/portrait-tags.ts'
+import {catalogPlans,corePlans,newPlan,flow,scopeRows,blockers,promptFor} from '../src/demo-rules.ts'
+import {dimensionOf,dimensions,origins,portraitKeys} from '../src/portrait-tags.ts'
 import {derive,supportsCondition} from '../src/tag-condition.ts'
 import {executeNow} from '../src/demo-queue.ts'
 import {entries} from '../src/demo-results.ts'
@@ -14,7 +14,7 @@ test('Every portrait badge is traceable to its original subject and one of nine 
   assert.equal(new Set(names).size,names.length)
   assert.equal(dimensions.length,9)
   assert.deepEqual(new Set(plans.map(dimensionOf)),new Set(dimensions))
-  const all=plans.flatMap(origins)
+  const all=[...corePlans(),...portraitKeys.map(key=>newPlan(key))].flatMap(origins)
   for(const s of scenarios){
     const displayed=[true,false].flatMap(mode=>{
       const r=decorate(s,s.id,mode)
@@ -26,6 +26,20 @@ test('Every portrait badge is traceable to its original subject and one of nine 
     }
   }
 })
+test('Only reusable definitions are offered for management and new rules',()=>{
+  const names=plans.map(p=>p.names[p.focus])
+  assert.equal(names.length,36)
+  assert.deepEqual(dimensions.map(d=>plans.filter(p=>dimensionOf(p)===d).length),[2,5,6,3,6,3,3,2,6])
+  for(const name of ['演练改期','协助线路恢复','投入接近集团水平','制定验收方案','名校经历覆盖','40岁以下人员过半']){
+    assert.ok(!names.includes(name),name)
+  }
+  const age=plans.find(p=>p.names[p.focus]==='40岁以下人员占比')
+  assert.deepEqual(scopeRows(age).map(row=>row.values[0]),['51.6%','30.8%'])
+  const cutoff=derive(age,'under40','40岁以下占比达到五成')
+  assert.deepEqual(scopeRows(cutoff).map(row=>row.values.at(-1)),['命中','未命中'])
+  assert.equal(scopeRows(plans.find(p=>p.names[p.focus]==='年内净增人数'))[0].values[0],'12 人')
+})
+
 test('Performance headcounts stay numeric for follow-up rules and never cross organization scope',()=>{
   const find=name=>plans.find(p=>p.names[p.focus]===name)
   const excellent=find('连续优秀人数')

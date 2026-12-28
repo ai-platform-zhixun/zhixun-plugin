@@ -9,7 +9,7 @@ export async function checkTagDemo({page,app,out}){
   const enter=async()=>{
     await page.getByRole('button',{name:'AI 分析引擎',exact:true}).click()
     await root.locator('.ga-tag').first().waitFor({timeout:5000})
-    assert.equal(await root.locator('.ga-tag').count(),117)
+    assert.equal(await root.locator('.ga-tag').count(),36)
     assert.equal(await root.locator('nav [aria-current="page"]').getAttribute('aria-label'),'标签总览')
     assert.equal(await button(/标签设计空间|返回工作区/).count(),0)
   }
@@ -162,7 +162,7 @@ export async function checkTagDemo({page,app,out}){
   }
   await click('标签总览')
   const cards=root.locator('.ga-tag')
-  assert.equal(await cards.count(),117)
+  assert.equal(await cards.count(),36)
   await shot('28-标签总览')
   await click('画像取值口径')
   assert.equal(await root.locator('.ga-handbook dt').count(),36)
@@ -174,10 +174,10 @@ export async function checkTagDemo({page,app,out}){
   await click('能力素质')
   await shot('34-九维窄屏')
   await resize(1360)
-  await click('员工标签'); assert.equal(await cards.count(),66)
-  await click('组织标签'); assert.equal(await cards.count(),51)
+  await click('员工标签'); assert.equal(await cards.count(),20)
+  await click('组织标签'); assert.equal(await cards.count(),16)
   await click('组织能力')
-  assert.equal(await cards.count(),24)
+  assert.equal(await cards.count(),6)
   await click('连续优秀人数')
   await expect(/连续优秀51人/)
   await expect('5人持续高绩效')
@@ -185,7 +185,7 @@ export async function checkTagDemo({page,app,out}){
   await click('关闭详情')
   await click('员工标签')
   await click('工作投入')
-  assert.equal(await cards.count(),15)
+  assert.equal(await cards.count(),6)
   await shot('33-员工工作投入')
   await root.getByLabel('搜索标签名称').fill('兼岗时间冲突')
   assert.equal(await cards.count(),1)
@@ -217,7 +217,7 @@ export async function checkTagDemo({page,app,out}){
   await click('复核通过');await click('复核通过')
   await click('继续配置发布');await click('发布并立即运行')
   await expect('已发布并完成运行')
-  assert.equal(await cards.count(),118)
+  assert.equal(await cards.count(),37)
   await shot('30-发布后标签总览')
   await click('高学历占比达标')
   await shot('31-新标签运行结果')
@@ -609,7 +609,7 @@ export async function checkTagDemo({page,app,out}){
     await fresh()
     await click('标签总览')
     const names=await cards.locator('b').allTextContents()
-    assert.equal(names.length,117)
+    assert.equal(names.length,36)
     await click('标签管理')
     for(const copy of [false,true]){
       for(const name of names){
