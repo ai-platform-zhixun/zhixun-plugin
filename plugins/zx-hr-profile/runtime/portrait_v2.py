@@ -159,9 +159,16 @@ def v2_read(db, body, *, allow_roster=True):
                     JOIN O22 r ON r.岗位=v.岗位号 AND r.能力=x.能力
                     JOIN E31 k ON k.记录号=x.能力
                     WHERE v.单位号='O11-0000035' GROUP BY v.员工""").fetchall())
+                # Select a shared illustration without sending photo bytes or raw personnel fields.
+                portraits=dict(db.execute("""SELECT v.员工,CASE e.性别 WHEN '男' THEN 'male' WHEN '女' THEN 'female' END
+                    FROM v2_roster v JOIN E11 e ON v.员工=e.记录号
+                    WHERE v.单位号 IN ('O11-0000020','O11-0000035','O11-0000051','O11-0000057')
+                      AND e.性别 IN ('男','女')""").fetchall())
                 for member in out["directory"]:
                     if member["id"] in matched:
                         member["jobSkills"]=matched[member["id"]]
+                    if member["id"] in portraits:
+                        member["defaultPortrait"]=portraits[member["id"]]
             specialties=v2_specialties(db)
             registered=v2_registered_skills(db) if skills else {}
             for row in out["directory"]:

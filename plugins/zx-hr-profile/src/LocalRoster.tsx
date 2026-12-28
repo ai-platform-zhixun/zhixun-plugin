@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { request } from './Scope'
 import { I } from './Charts'
+import { Illustration } from './Illustration'
 import { Button, Card } from './ui'
 
 export type LocalMember = {
   id:string; name:string; unit:string; department:string; job:string; skills:string; fresh:boolean|null
   grade?:string;position?:string;specialty?:string;initiative?:string|null
   rotated?:boolean;currentSkills?:string;jobSkills?:string
+  defaultPortrait?:'male'|'female'
   record?:{number:string;grade:string|null;review:boolean;photo:boolean;education:number|null;history:number|null}
 }
 export type BookRecord = {
@@ -21,6 +23,13 @@ export type BookOverview = {
 const size=12
 const list=(v:string)=>v.split(/\r?\n/).filter(x=>x.trim()&&x.trim()!=='—')
 const count=(v:number|null|undefined,label:string)=>v==null?'':v+' '+label
+
+export function DefaultPortrait({kind}:{kind:LocalMember['defaultPortrait']}){
+  if(kind!=='male'&&kind!=='female')return null
+  return <span className="rb-photo rb-default" role="img" aria-label={kind==='female'?'默认女性头像':'默认男性头像'}>
+    <Illustration index={kind==='female'?1:0}/>
+  </span>
+}
 
 /** Load only the visible page. Do not retain picture URLs in the shared snapshot pool. */
 export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(id:string)=>void;revision:string}){
@@ -55,7 +64,8 @@ export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(i
         const r=m.record
         return <tr key={m.id}>
           <td><div className="rb-identity">
-            {r&&<span className="rb-photo" aria-hidden="true">{images?.[m.id]&&<img alt="" src={images[m.id]}/>}</span>}
+            {r?<span className="rb-photo" aria-hidden="true">{images?.[m.id]&&<img alt="" src={images[m.id]}/>}</span>:
+              <DefaultPortrait kind={m.defaultPortrait}/>}
             <div><button type="button" onClick={()=>inspect(m.id)}>{m.name}<I k="right" s={14}/></button>
             {r&&<small>{r.number}{r.review&&<em>同名待核</em>}</small>}</div>
           </div></td>

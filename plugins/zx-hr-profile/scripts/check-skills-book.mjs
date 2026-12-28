@@ -13,6 +13,8 @@ export async function checkSkillsBook({page,out}) {
   await choose('智能产品部')
   assert.deepEqual(await directory.locator('th').allTextContents(),['姓名','部门','岗位','职务','职级','专业方向','登记技能','集团新人'])
   assert.equal(await rows.count(),12)
+  assert.equal(await rows.locator('.rb-default svg').count(),12)
+  await save('飞创智能产品部花名册',directory)
   assert.equal(await rows.filter({hasText:'智能产品部'}).count(),12)
   await click('下一页')
   assert.equal(await rows.count(),10)

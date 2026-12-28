@@ -107,6 +107,17 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
       ['期货测试部',45],['证券基金测试部',38],['技术测试部',32],['系统部',17],
       ['人力资源部',9],['审计部',6],['质控部',13],['纪检办公室',5],
     ])
+    const totals={}
+    for(const m of group.directory){
+      if(['飞创公司','飞泰公司','研究中心','行政服务公司'].includes(m.unit)){
+        assert.ok(['male','female'].includes(m.defaultPortrait))
+        assert.equal(m.record,undefined)
+        const key=m.unit+'-'+m.defaultPortrait
+        totals[key]=(totals[key]??0)+1
+      }else assert.equal(m.defaultPortrait,undefined)
+    }
+    assert.deepEqual(totals,{'飞创公司-male':218,'飞创公司-female':217,'飞泰公司-male':72,'飞泰公司-female':93,
+      '研究中心-male':37,'研究中心-female':54,'行政服务公司-male':40,'行政服务公司-female':46})
     const people=group.directory.filter(p=>p.unit==='飞泰公司')
     assert.equal(new Set(people.map(p=>p.id)).size,165)
     for(const person of people){
