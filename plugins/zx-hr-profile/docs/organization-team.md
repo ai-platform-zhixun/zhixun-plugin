@@ -6,7 +6,7 @@
 
 当前年度库由 runtime/portrait_v2.py 的 v2_direct_comparison 只读计算。先按组织、月份与人员或事项分别聚合，再按直接上级归属。人员变动按各行可核月份列示，不混合月份。11 月工时按有效工时分母加权，持续高负荷按 9 至 11 月逐月超过 110% 计算。11 月验收沿用当时组织关系，12 月调整的飞泰部门不继承旧部门成绩。缺记录显示横线，专业自评只提示评定方向，部门中级比例对照本部门标准。未更改数据库、权限、岗位配置或员工画像。旧快照未提供比较行时沿用原入口。
 
-src/PortraitSession.tsx 检查直属路径和人数，失败允许重新读取。src/PeerBoard.tsx、src/peer-insights.ts 与 src/ProfileDialogue.tsx 共用同一范围，先匹配完整组织名。运行 node --test tests/peer-insights.test.mjs，设置 HR_LAYOUT=structure-review 和 HR_VERIFY_PEERS=1 运行 node scripts/portrait-electron.mjs。Windows 独立窗口实测集团、本部、飞创、智能产品部、四维、工作、跨级追问、逐级返回、汇报及 768 至 1440 宽度深浅主题。综合包另按桌面 P15、F305 记录核验。
+src/PortraitSession.tsx 检查直属路径和人数，失败允许重新读取。src/PeerBoard.tsx、src/peer-insights.ts 与 src/ProfileDialogue.tsx 共用同一范围，先匹配完整组织名。运行 node --test tests/peer-insights.test.mjs，设置 HR_LAYOUT=structure-review 和 HR_VERIFY_PEERS=1 运行 node scripts/portrait-electron.mjs。Windows 独立窗口实测集团、本部、飞创、智能产品部、四维、工作、跨级追问、逐级返回、汇报及 768 至 1440 宽度深浅主题。综合包另按桌面 P15、F305 记录核验。scripts/check-peers.mjs 同时识别独立窗口 textarea 和桌面宿主 contenteditable，均输入同一问题并断言直属范围答复。该项仅修正验收脚本，不变更 72c0e42 成品。
 
 ## P15 · 领导与人力洞察核查
 

@@ -32,7 +32,7 @@ export async function checkPeers(page,out,desktop=false){
   }
   const ask=async(q,fragment)=>{
     await click('追问智询')
-    const input=at('.pf-chat textarea:visible')
+    const input=at('.pf-chat').locator('textarea:visible,[contenteditable=true]:visible').first()
     await input.fill(q)
     await input.press('Enter')
     await at('.pf-chat [role=log]').getByText(fragment,{exact:false}).first().waitFor()
