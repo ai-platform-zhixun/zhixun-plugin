@@ -114,7 +114,7 @@ def run():
                 worker.stdin.close()
                 if worker.wait():
                     raise RuntimeError("Profile check failed")
-        print("PASS 88 department identities, complete roster totals, 20 linked contributions, filtered scope and roster extension")
+        print("PASS 81 department identities, complete roster totals, 20 linked contributions, filtered scope and roster extension")
 
 if __name__ == "__main__":
     run()

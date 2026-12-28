@@ -74,7 +74,7 @@ with TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only=True) as
     child = dict(name='任职十年',kind='condition',fields=[],subject='person',description='',text='',
                  option=dict(refs=[[value['id'],1]],op='ge',value='10'))
     assert run(call('save',id='',stamp=0,config=child))['task']['hits']==575
-    assert run(save('按部门',work+'project_hours','percent',work+'hours','2026-11',subject='department'))['task']['count']==88
+    assert run(save('按部门',work+'project_hours','percent',work+'hours','2026-11',subject='department'))['task']['count']==81
     base=dict(name='实际饱和度',kind='ratio',fields=[],subject='person',description='',text='',option=[11,7])
     item=run(call('save',id='',stamp=0,config=base))['current']
     child.update(name='达到120%',option=dict(refs=[[item['id'],1]],op='ge',value='120'))

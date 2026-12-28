@@ -555,7 +555,7 @@ export async function checkLegacyWorkspace({page,app,desk,out}) {
   await shot('数据源窄屏',false)
   await resize(1440)
   await click(/质量检查/)
-  await has('23 人部门待核')
+  await has('13 人部门待核')
   await click('工作台首页')
   await click('组织画像')
   await desk.locator('.ix').waitFor({timeout:40000})

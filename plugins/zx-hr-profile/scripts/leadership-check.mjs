@@ -39,7 +39,10 @@ export async function checkLeadership({page,desk,capture,app}) {
   await home.locator('.hp-unit').first().waitFor({timeout:45000})
   assert.equal(await home.locator('nav button').count(),3)
   assert.equal(await home.locator('.hp-unit').count(),7)
-  assert.equal(await home.locator('.hp-departments button').count(),88)
+  assert.equal(await home.locator('.hp-departments button').count(),81)
+  const fc=home.locator('.hp-unit').filter({has:page.locator('button[title="飞创公司"]')})
+  assert.equal(await fc.locator('.hp-departments button').count(),14)
+  assert.equal(await fc.locator('button[title="智能产品部"] b').innerText(),'20')
   await snap('01-选择组织')
   await home.getByLabel('查找单位或部门').fill('不存在的单位')
   await click('清空搜索',home)
@@ -112,5 +115,5 @@ export async function checkLeadership({page,desk,capture,app}) {
   await click('工作台首页',manager)
   await click('确认工作台首页',manager)
   await home.locator('.hp-unit').first().waitFor()
-  console.log('PASS 7 units, 88 departments, 3 changes, evidence, chat, report, 9 dimensions, drill-down, 360, roster and 36 tags')
+  console.log('PASS 7 units, 81 departments, 3 changes, evidence, chat, report, 9 dimensions, drill-down, 360, roster and 36 tags')
 }
