@@ -90,7 +90,7 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
   const s=p.insights!,f=s.facts
   const {capacity,management}=s.team
   const n=p.count??0
-  const g=a.groups.find(item=>item.label===topic)??a.groups[0]
+  const g=a.groups.find(item=>item.label===topic)??a.groups.find(item=>item===a.people)??a.groups[0]
   const people=g??a.people
   const go=(label:string)=>highlight(role===label?'':label)
   const chosen=a.rows.find(row=>row.label===role)
@@ -98,7 +98,7 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
   const numbers=chosen?'核编 '+chosen.slots+' 人，在岗 '+chosen.n+' 人'+(chosen.target!=null?'，'+a.year+' 年规划 '+chosen.target+' 人':'')+'。':''
   const open=(index:number)=>report?undefined:()=>to(index)
   const panels=<div className="pf-columns">
-      <Card className="pf-pane pf-structure">
+      <Card className="pf-pane pf-structure" tabIndex={-1} data-evidence="structure" aria-label="组织结构依据">
         <div className="pf-visual">
           <Heading icon="tree" label="组织结构" action={open(1)}>
             {a.years.length>0&&<Options label="岗位规划年度" items={a.years.map(y=>y+' 年')} value={a.year+' 年'}
@@ -122,7 +122,7 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
 </>}
         </div>
       </Card>
-      <Card className="pf-pane pf-people">
+      <Card className="pf-pane pf-people" tabIndex={-1} data-evidence="staffing" aria-label="人员配置依据">
         <div className="pf-visual">
           <Heading icon="people" label="人员配置" action={open(2)}>
             <Options label="人员构成" value={g?.label??''} items={a.groups.map(i=>i.label)} onPick={select}/>
@@ -148,7 +148,10 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
     </div>
   // The four professional pages have their own lifecycle. Keep every insight chapter on this page.
   return <OrgDashboard title={p.title} heading={name} count={n} insights={s}
-    {...{enter,to,more,ask,inspect,report}} teamContent={<>
+    {...{enter,to,more,ask,inspect,report}} onEvidence={key=>{
+      if(key)select(key)
+      else highlight(a.roles.find(r=>!r.n&&r.slots>(r.frozen??0))?.label??'')
+    }} teamContent={<>
       {panels}
       {!report&&a.years.length>0&&<div className="pf-footer"><span>规划依据　《人工智能行动计划》 · 队伍建设</span></div>}
     </>}/>

@@ -13,6 +13,7 @@ import { diagnose, num, point, shift, share, type OpenDetail, type Signals } fro
 export type DashboardProps={
   title:string;unit?:string;count:number;insights:Signals
   enter:(path:number[])=>void;to:OpenDetail;more:()=>void;inspect:(id:string)=>void;ask:()=>void
+  onEvidence?:(topic?:'职级'|'年龄')=>void
   teamContent?: ReactNode; heading?:string; report?:boolean
   assignment?:string;skillRows?:(string|number|null)[][]
 }
@@ -24,6 +25,15 @@ function Usage({slots,count}:{slots:number;count:number}){
     编制使用率
   </div>
 }
+type TeamRowProps={label:'组织结构'|'人员配置';text:string;alert:boolean;open:()=>void}
+function TeamRow({label,text,alert,open}:TeamRowProps){
+  const status=alert?'提醒':'正常'
+  const short=text.length>18?text.replace(/岗?(缺|超)编 (\d+) 人/g,'$1$2人'):text
+  return <button type="button" data-team-row={label} data-team-status={status}
+    aria-label={label+'，'+status+'，'+text} title={label+' · '+status+' · '+text} onClick={open}>
+    <i aria-hidden="true"/><b>{label}</b><span>{short}</span>
+  </button>
+}
 export function OrgDashboard(props:DashboardProps){
   const {title,unit,count,insights:s,enter,to,more,ask}=props
   const {facts:f,run:r,work:w,children}=s
@@ -34,6 +44,11 @@ export function OrgDashboard(props:DashboardProps){
   const tier=root?'单位':'部门'
   const topics=[['人员队伍','people'],['运行情况','graph'],['重点工作','work']] as const
   const a=diagnose(s,count)
+  const movement=a.flow?'入职 '+s.team.hires+' · 离职 '+s.team.exits+(s.team.transfers?' · 净调'+(s.team.transfers>0?'入 ':'出 ')+Math.abs(s.team.transfers):''):''
+  function evidence(topic?:'职级'|'年龄'){
+    props.onEvidence?.(topic)
+    choose(0,topic?'staffing':'structure')
+  }
   const location=props.heading??(root?title+'画像':children?title:unit+' - '+title)
   const compare=(i:number)=>{select(i);choose(3)}
   const ctx={...props,a,compare}
@@ -46,11 +61,16 @@ export function OrgDashboard(props:DashboardProps){
         metric={<>{num(count)}<small>人</small></>}
         comparison={<span className="od-quota">核定 {num(f.slots)} 人{f.slots!==count?' · '+(count<f.slots?'少 ':'多 ')+Math.abs(f.slots-count)+' 人':''}</span>}
         baseline={<div className="od-baselines">
-          <span>与上月比 <b>{shift(a.change)}</b></span>
+          <span title={a.flow||undefined}>与上月比 <b>{shift(a.change)}{movement&&<small className="od-flow-detail" aria-label={a.flow}>{movement}</small>}</b></span>
           {s.team.formed?<span>{s.team.formed.slice(0,4)} 年新设部门</span>:<span>与去年同期比 <b>{shift(a.year)}</b></span>}
         </div>}
         visual={<Usage slots={f.slots} count={count}/>}
-        note={a.teamNote} alert={a.roleConcern} go={()=>choose(0)} open={()=>choose(0)}/>
+        go={()=>choose(0)}>
+        <div className="oi-note oi-team-notes">
+          <TeamRow label="组织结构" text={a.teamNote} alert={a.roleConcern} open={()=>evidence()}/>
+          <TeamRow label="人员配置" text={a.config.text} alert={a.config.alert} open={()=>evidence(a.config.topic)}/>
+        </div>
+      </Summary>
       <Summary icon="graph" label="运行情况" caption="本月工时投入率"
         metric={a.now==null?'—':<>{a.now.toFixed(1)}<small>%</small></>}
         comparison={<span className="od-quota">高负荷 <b>{f.high}</b> 人</span>}

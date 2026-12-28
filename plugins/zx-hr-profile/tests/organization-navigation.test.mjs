@@ -34,6 +34,8 @@ test('dashboard orders people, operations and work before a scoped judgment with
   const p={title:'样例集团',count:8,insights,sections:[{title:'组织结构',tables:[]},{title:'人员配置',tables:[]}]}
   for(const report of [false,true]){
     const page=renderToStaticMarkup(createElement(FocusBoard,{name:'样例集团画像',p,tab:0,report}))
+    assert.equal(page.match(/data-team-status="正常"/g)?.length,2)
+    assert.match(page,/data-team-row="组织结构"[\s\S]+data-team-row="人员配置"/)
     assert.equal(page.match(/class="[^"]*oi-summary"/g)?.length??0,3,'组织画像实际入口应先显示三张卡')
     assert.match(page,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+综合洞察[\s\S]+组织结构[\s\S]+人员配置/)
     assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+交付研判[\s\S]+直属单位对比/)

@@ -60,7 +60,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year}:{
     if(open&&follow.current&&log.current)log.current.scrollTop=log.current.scrollHeight
   },[turns,pending,open])
   const choices=person?p.sections.map(s=>s.title+'怎么样？'):[
-    '当前岗位设置合理吗？','哪些岗位缺编或超编？','人员配置有哪些问题？','哪些岗位负荷集中？','重点工作进展如何？',
+    '哪些岗位还没有人员？','哪些岗位缺编或超编？','人员配置有哪些问题？','哪些岗位负荷集中？','重点工作进展如何？',
     ...(p.sections[1].tables.some(t=>t.title==='年度规划')?['2027 年岗位规划有什么变化？']:[]),
     '年龄梯队有什么特点？',
   ]

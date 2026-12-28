@@ -47,3 +47,55 @@ test('missing role evidence cannot create a recommendation to recruit',()=>{
   const a=diagnose(p.insights,0)
   assert.doesNotMatch(a.teamNote+a.action+a.reading,/满编|补员|增编|招聘|NaN|Infinity/)
 })
+
+test('two independent signals stay visible, including green and green',()=>{
+  const p=profile([role('应用工程师',10,10),role('算法工程师',10,10)])
+  const s=p.insights
+  s.team.hires=2;s.team.exits=2;s.team.transfers=0
+  const a=diagnose(s,20)
+  assert.equal(a.roleConcern,false)
+  assert.equal(a.config.alert,false)
+  assert.match(a.teamNote,/2 类岗位均满编/)
+  assert.match(a.config.text,/年龄/)
+  assert.match(a.flow,/入职 2.*离职 2/)
+  assert.equal(a.change,0)
+  s.team.ladder=[{label:'应用工程师',count:10,levels:[0,0,4,0,6]},{label:'算法工程师',count:10,levels:[0,0,4,3,3]}]
+  s.team.levels=[0,0,8,3,9]
+  const b=diagnose(s,20)
+  assert.equal(b.roleConcern,false)
+  assert.equal(b.config.alert,true)
+  assert.match(b.config.text,/应用岗.*中级/)
+  assert.equal(b.config.topic,'职级')
+  assert.match(organizationReply(p,'人员配置是否合理？',0).join(''),/应用.*中级/)
+})
+test('unoccupied active roles come first while freezes and part vacancies differ',()=>{
+  const p=profile([role('风控工程师',0,1),role('研发工程师',12,14),role('开发工程师',8,8)])
+  const s=p.insights
+  s.facts.slots=23
+  const a=diagnose(s,20)
+  assert.match(a.teamNote,/风控岗.*无人/)
+  assert.equal(a.roleConcern,true)
+  assert.equal(a.config.alert,false)
+  const r=s.facts.roles[0]
+  r.frozen=1;r.short=0;s.facts.frozen=1;s.facts.short=2
+  s.facts.roles[1].young=0;s.facts.roles[1].senior=6
+  const b=diagnose(s,20)
+  assert.match(b.teamNote,/研发岗缺编 2 人/)
+  assert.doesNotMatch(b.teamNote,/无人|风控/)
+  assert.equal(b.config.alert,true)
+  assert.equal(b.config.topic,'年龄')
+  assert.match(b.config.text,/研发岗.*35 岁以下/)
+})
+test('an active parent only diagnoses its own units, incomplete evidence stays pending',()=>{
+  const p=profile([role('越级岗',20,20)],[{label:'业务部',count:20,facts:{ages:[1,7,12],short:0,over:0,high:0},due:0,met:0}])
+  const s=p.insights
+  s.team.ladder=[{label:'隐藏岗位',count:20,levels:[0,0,5,0,15]}]
+  s.team.levels=[0,0,5,0,15]
+  const a=diagnose(s,20)
+  assert.equal(a.config.alert,true)
+  assert.match(a.config.text,/业务部.*45 岁/)
+  assert.doesNotMatch(a.config.text,/隐藏|越级/)
+  const empty=diagnose(profile([]).insights,0)
+  assert.equal(empty.config.alert,true)
+  assert.doesNotMatch(empty.config.text,/正常|均有|齐全/)
+})

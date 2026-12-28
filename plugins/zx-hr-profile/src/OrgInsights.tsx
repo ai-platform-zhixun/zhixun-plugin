@@ -65,8 +65,8 @@ export function Composition({label,items,total}:{label:string;items:[string,numb
   </div></div>
 }
 
-export function Summary({icon,label,caption,metric,comparison,baseline,visual,note,go,open,alert=false}:{
-  icon:string;label:string;caption:string;metric:ReactNode;comparison:ReactNode;baseline?:ReactNode;visual:ReactNode;note:string;go:()=>void;open?:()=>void;alert?:boolean
+export function Summary({icon,label,caption,metric,comparison,baseline,visual,note,children,go,open,alert=false}:{
+  icon:string;label:string;caption:string;metric:ReactNode;comparison:ReactNode;baseline?:ReactNode;visual:ReactNode;note?:string;children?:ReactNode;go:()=>void;open?:()=>void;alert?:boolean
 }){
   return <Card className="oi-summary">
     <h2><button onClick={go}><i><I k={icon} s={22}/></i>{label}<I k="right" s={20}/></button></h2>
@@ -75,6 +75,7 @@ export function Summary({icon,label,caption,metric,comparison,baseline,visual,no
       <div>{visual}</div>
     </div>
     {baseline}
+    {children}
     {note&&<button className="oi-note" data-alert={alert} onClick={open??go} title={note}><i/><span>{note}</span></button>}
   </Card>
 }

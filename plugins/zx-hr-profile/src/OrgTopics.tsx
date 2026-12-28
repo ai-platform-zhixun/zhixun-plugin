@@ -7,8 +7,9 @@ export function useInsightTopic(){
   const review=useRef<HTMLElement>(null)
   const [view,setView]=useState(0)
   const selectedAt=useRef<number|null>(null)
-  function choose(id:number){
-    const target=review.current?.querySelector<HTMLElement>('[data-topic="'+id+'"]')
+  function choose(id:number,evidence?:'structure'|'staffing'){
+    const chapter=review.current?.querySelector<HTMLElement>('[data-topic="'+id+'"]')
+    const target=evidence?chapter?.querySelector<HTMLElement>('[data-evidence="'+evidence+'"]')??chapter:chapter
     const host=target?.closest('.v2-main')
     if(!target||!host)return
     setView(id)
