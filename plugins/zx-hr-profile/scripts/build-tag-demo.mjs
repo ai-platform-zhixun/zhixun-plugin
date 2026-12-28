@@ -17,6 +17,11 @@ const client=await build({
     createRoot(node).render(<AnalysisDemo/>)
   `},
   plugins:[{name:'demo-ratings',setup(builder){
+    // The tag gallery uses only aggregate helpers from reading-basis. The desktop
+    // review responder and its dependencies must never ship in the offline HTML.
+    builder.onResolve({filter:/^\.\/review360\.ts$/},args=>({
+      path:resolve(args.resolveDir,args.path),sideEffects:false,
+    }))
     builder.onLoad({filter:/[/\\]group-performance\.json$/},async({path})=>{
       // Only aggregate counts used in the curated portrait evidence.
       const values=JSON.parse(await readFile(path,'utf8'))
@@ -31,7 +36,13 @@ const client=await build({
   platform:'browser',format:'iife',target:'chrome104',minify:true,metafile:true,legalComments:'inline'
 })
 const allowed=/^src\/((tag-mcp|SourceBrowser|McpConfig|reading-basis|employee-evidence|portrait-fields|reading-examples|group-insights|portrait-tags|TagGallery|tag-condition|ResultLibrary|demo-results|TaskConsole|demo-queue|AnalysisDemo|DemoWizard|DemoAssistant|DemoArt|TagViews|demo-catalog|demo-rules|demo-assistant)\.tsx?|brand\.png|group-performance\.json|personnel-rollup\.ts|personnel-rollup\.json)$/
-for(const file of Object.keys(client.metafile.inputs))if(file.startsWith('src/'))assert.match(file,allowed)
+const desktopOnly=/^src\/(review360|review-traits|review-comments|reading-sections|decision|employeeStory|reading|layered-model)\.ts$/
+for(const file of Object.keys(client.metafile.inputs)){
+  if(!file.startsWith('src/'))continue
+  if(desktopOnly.test(file)){
+    for(const output of Object.values(client.metafile.outputs))assert.ok(!Object.hasOwn(output.inputs,file),file)
+  }else assert.match(file,allowed)
+}
 const style=`
 *{box-sizing:border-box}
 body{margin:0}
