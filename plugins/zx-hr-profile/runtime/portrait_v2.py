@@ -225,14 +225,21 @@ def v2_read(db, body, *, allow_roster=True):
             out["directory"].sort(key=lambda row:("record" not in row,row["path"],
                 order.get(row.get("position"),3) if "record" not in row else 3,row["id"]))
     db.execute(f"CREATE TEMP TABLE v2_scope AS SELECT * FROM {roster} WHERE "+where, args)
+    local_peers = book and annual and skills and 'O30' in tables and len(scope_path)<2
+    if local_peers:
+        peers=v2_direct_comparison(db,scope_path,structure[scope_path[0]] if scope_path else units)
     if book and (not scope_path or units[scope_path[0]]["id"]=="O11-0000002"):
         out["profile"]=v2_book_organization(db,scope_path,name,unit,units,structure)
+        if local_peers:
+            out["profile"]["peers"]=peers
         return out
     if len(scope_path)<2:
         labels=structure[scope_path[0]] if scope_path else units
         out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
     else:
         out["profile"]=v2_org(db,name,unit,"部门",monthly,planned,exchange,annual)
+    if local_peers:
+        out["profile"]["peers"]=peers
     branches=labels if len(scope_path)<2 else []
     v2_board_facts(db,out["profile"],scope_path,branches,"O27" in tables)
     v2_attendance_day(db,out["profile"],tables)
@@ -1675,6 +1682,118 @@ def v2_book_person(db, who):
            missing("敬业度","已授权的回访资料")]
     return dict(title=who["姓名"],subtitle=who["单位"]+" / "+who["部门"],headline=basic_section["heading"],
         detail=note,metrics=[["编号",code],["职级",grade]],sections=parts,focus=0,bookRecord=facts)
+
+
+def v2_direct_comparison(db, path, labels):
+    """Project each source at its own grain before joining by direct organization."""
+    key = '部门号' if path else '单位号'
+    result = [{'label':node['label'], 'path':path+[i], 'count':node['count']}
+              for i,node in enumerate(labels)]
+    nodes = {node['id']:row for node,row in zip(labels,result)}
+    db.execute(f"CREATE TEMP VIEW peer_members AS SELECT *, {key} AS peer FROM v2_scope")
+    db.execute("CREATE TEMP VIEW peer_units AS SELECT DISTINCT peer,部门号 AS dept FROM peer_members")
+
+    # Feitai changed departments in December. November effort and deliveries still
+    # belong to the same company, but cannot be assigned to its new departments.
+    db.execute("CREATE TEMP VIEW peer_history AS " + (
+        "SELECT peer,dept FROM peer_units" if path else
+        "SELECT 上级 AS peer,记录号 AS dept FROM O11 WHERE 上级 IN (SELECT peer FROM peer_units)"))
+
+    def attach(sql):
+        for rec in v2_records(db,sql):
+            node=nodes[rec.pop('peer')]
+            if node.keys() & rec.keys():
+                raise ValueError('Duplicate comparison metric')
+            node.update(rec)
+
+    attach("""SELECT peer,count(distinct 部门号) AS groups_n,
+        countif(新人) FILTER (WHERE 首入集团日 IS NOT NULL) AS fresh,
+        countif(e.出生年月>(SELECT strftime(d - INTERVAL 35 YEAR,'%Y-%m') FROM v2_asof)) AS young,
+        countif(e.出生年月<=(SELECT strftime(d - INTERVAL 45 YEAR,'%Y-%m') FROM v2_asof)) AS older,
+        countif(职级 IN ('初级','助理级')) AS junior,countif(职级='中级') AS middle_n,
+        countif(职级 IN ('专家级','资深级','执行级','高级','资深')) AS senior,
+        countif(a.员工 IS NULL) AS present_n
+        FROM peer_members s JOIN (SELECT 记录号,出生年月 FROM E11) e ON s.员工=e.记录号 LEFT JOIN (SELECT DISTINCT 员工 FROM E65
+          WHERE 类型='产假' AND 起日<=(SELECT d FROM v2_asof) AND (止日 IS NULL OR 止日>=(SELECT d FROM v2_asof))) a USING(员工)
+        GROUP BY peer""")
+    attach("""SELECT peer,sum(z.核定人数-z.冻结人数) AS slots
+        FROM peer_units b JOIN O21 z ON z.部门=b.dept
+        WHERE z.起日<=(SELECT d FROM v2_asof) AND (z.止日 IS NULL OR z.止日>=(SELECT d FROM v2_asof))
+        GROUP BY peer""")
+    attach("""WITH latest AS (SELECT * FROM O15 WHERE 月份<='2026-12'
+          QUALIFY row_number() OVER(PARTITION BY 部门 ORDER BY 月份 DESC)=1)
+        SELECT peer,max(月份) AS move_month,sum(期初) AS before_n,sum(期末) AS after_n,
+          sum(入职) AS hires,sum(离职) AS exits,sum(调入-调出) AS transfers,
+          CASE WHEN count(上年同期)=count(*) THEN sum(上年同期) END AS prior_year
+        FROM peer_units LEFT JOIN latest ON dept=部门 GROUP BY peer
+        HAVING count(期末)=count(*) AND min(月份)=max(月份)""")
+    attach("""WITH claims AS (
+        SELECT peer,s.员工,r.能力,s.职级,e.自评 FROM peer_members s
+        JOIN O22 r ON r.岗位=s.岗位号 AND r.要求='必需'
+        LEFT JOIN E32 e ON e.能力=r.能力 AND e.员工=s.员工 AND e.申报日<=(SELECT d FROM v2_asof)
+        WHERE s.职级 NOT IN ('部门级','部门管理')
+        QUALIFY row_number() OVER(PARTITION BY s.员工,r.能力 ORDER BY e.申报日 DESC,e.记录号 DESC)=1
+      ), people AS (
+        SELECT peer,员工,bool_or(自评 IS NULL) incomplete,
+          bool_or(自评='了解' OR (职级 NOT IN ('初级','助理级') AND 自评='熟悉')) below_n
+        FROM claims GROUP BY peer,员工)
+      SELECT peer,count(*) AS assessed,countif(below_n) AS gap,countif(incomplete) AS unregistered
+      FROM people GROUP BY peer""")
+    # Hours follow the department responsible for the confirmed month, not a later transfer.
+    attach("""WITH hours AS (
+        SELECT peer,m.员工,m.月份,m.核实工作小时 used_h,m.应出勤小时-m.休假小时 capacity
+        FROM peer_history b JOIN O41 o ON o.部门=b.dept JOIN E61 m ON m.标准=o.记录号 AND m.月份=o.月份
+        WHERE o.确认='已核' AND m.状态='已核' AND m.月份 IN ('2025-11','2026-09','2026-10','2026-11')
+      ), amounts AS (
+        SELECT peer,月份,sum(used_h) actual_h,sum(capacity) capacity_h FROM hours GROUP BY 1,2
+      ), people AS (
+        SELECT peer,员工,count(distinct 月份) FILTER (WHERE 月份>='2026-09' AND capacity>0 AND 100*used_h>110*capacity) AS pressure,
+          bool_or(月份='2026-11' AND capacity>0 AND 100*used_h>110*capacity) high_n
+        FROM hours GROUP BY 1,2 HAVING bool_or(月份='2026-11' AND capacity>0)
+      ), loads AS (
+        SELECT peer,count(*) covered,countif(high_n) high_n,countif(pressure=3) sustained FROM people GROUP BY 1
+      )
+      SELECT a.peer,covered,high_n,sustained,cast(a.actual_h AS DOUBLE) AS hours_n,cast(a.capacity_h AS DOUBLE) available,
+        100*b.actual_h/nullif(b.capacity_h,0) AS last_rate,100*c.actual_h/nullif(c.capacity_h,0) AS prior_rate
+      FROM amounts a JOIN loads USING(peer)
+      LEFT JOIN amounts b ON b.peer=a.peer AND b.月份='2026-10'
+      LEFT JOIN amounts c ON c.peer=a.peer AND c.月份='2025-11'
+      WHERE a.月份='2026-11' AND a.capacity_h>0""")
+    attach("""SELECT peer,countif(trips>=3) frequent FROM (
+        SELECT peer,s.员工,count(t.记录号) trips FROM peer_history b JOIN O41 o ON o.部门=b.dept
+        JOIN E61 s ON s.标准=o.记录号 AND s.月份=o.月份 LEFT JOIN E63 t
+        ON s.员工=t.员工 AND t.结果<>'取消' AND t.起日<='2026-11-30' AND t.止日>='2026-11-01'
+        WHERE o.确认='已核' AND s.状态='已核' AND s.月份='2026-11'
+        GROUP BY 1,2) GROUP BY peer""")
+    attach("""WITH work AS (
+        SELECT peer,t.记录号,t.类型,t.承诺日,t.实际完成日,
+          bool_and(coalesce(e.结果='通过' AND e.验收日<=t.承诺日,false)) accepted
+        FROM peer_history b JOIN O31 t ON b.dept=t.责任部门 LEFT JOIN E51 e ON e.任务=t.记录号
+        WHERE t.状态<>'取消' AND t.承诺日 BETWEEN '2026-11-01' AND '2026-12-31'
+        GROUP BY ALL)
+      SELECT peer,countif(承诺日<='2026-11-30') AS due,
+        countif(承诺日<='2026-11-30' AND 实际完成日<=承诺日 AND accepted) AS met,
+        countif(承诺日>'2026-11-30' AND 实际完成日 IS NULL) AS upcoming,
+        countif(承诺日<='2026-11-30' AND 类型 IN ('项目','专项')) AS projects
+      FROM work GROUP BY peer""")
+    if path:
+        attach("""SELECT peer,max(方向) FILTER(WHERE 年度=2026) AS priority,
+                 max(方向) FILTER(WHERE 年度=2027) AS outlook
+            FROM peer_units JOIN O14 ON 责任部门=dept GROUP BY 1""")
+        attach("""SELECT peer,中级参考 AS target_mid,正职计划+副职计划 AS manager_plan
+            FROM peer_units JOIN O30 ON 部门=dept WHERE 基准日=(SELECT d FROM v2_asof)""")
+    attach("""SELECT peer,countif(职务 IN ('部门正职','总监','部门副职','副总监')) AS managers
+              FROM peer_members GROUP BY peer""")
+    for row in result:
+        if 'before_n' in row and (row.pop('after_n')!=row['count'] or
+                row['before_n']+row['hires']-row['exits']+row['transfers']!=row['count']):
+            raise ValueError('Comparison headcount mismatch')
+        # The imported head office book has only an employee roster. Its placeholders
+        # must not be interpreted as an approved quota, on-duty count or zero trips.
+        if 'slots' not in row:
+            for name in ('managers','present_n','frequent','junior','middle_n','senior','fresh'):
+                row.pop(name,None)
+    return result
 
 
 def v2_book_organization(db, path, name, unit, units, tree):

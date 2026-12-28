@@ -1,3 +1,4 @@
+import peerStyles from './peer-board.css'
 import priorityStyles from './work-priorities.css'
 import leader from './leader.css'
 import employeeStyles from './employee-dashboard.css'
@@ -95,7 +96,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + travelStyles + '\n' + reviewStyles + '\n' + rotationStyles
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
-    node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles + '\n' + knowledgeStyles + '\n' + priorityStyles
+    node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles + '\n' + knowledgeStyles + '\n' + priorityStyles + '\n' + peerStyles
     node.textContent += '\n' + employeeStyles
     node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)

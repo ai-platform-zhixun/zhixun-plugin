@@ -1,0 +1,102 @@
+// Only the server's direct children cross this boundary. Neither the directory nor leaf evidence is consulted.
+export type Peer={
+  path:number[];label:string;count:number;groups_n:number;slots?:number;present_n?:number
+  managers?:number;manager_plan?:number;target_mid?:number;junior?:number;middle_n?:number;senior?:number
+  young:number;older:number;fresh?:number;move_month?:string;before_n?:number;hires?:number;exits?:number;transfers?:number;prior_year?:number|null
+  assessed?:number;gap?:number;unregistered?:number;high_n?:number;sustained?:number;frequent?:number;covered?:number
+  hours_n?:number;available?:number;last_rate?:number|null;prior_rate?:number|null
+  due?:number;met?:number;upcoming?:number;projects?:number;priority?:string;outlook?:string
+}
+export const peerTopics=['组织结构','人员配置','组织能力','工时投入','重点工作']
+export const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—'
+export const signed=(n:number)=>n>0?'+'+n:String(n)
+export const loadRate=(r:Peer)=>r.available&&r.hours_n!=null?100*r.hours_n/r.available:null
+export const deficit=(r:Peer)=>r.slots==null?0:r.slots-r.count
+export const midRate=(r:Peer)=>r.middle_n==null?null:100*r.middle_n/Math.max(1,(r.junior??0)+r.middle_n+(r.senior??0))
+export const weakMiddle=(r:Peer)=>r.target_mid!=null&&midRate(r)!=null&&midRate(r)!<r.target_mid-5
+export const late=(r:Peer)=>(r.due??0)-(r.met??0)
+const total=(rows:Peer[],value:(p:Peer)=>number)=>rows.reduce((n,r)=>n+value(r),0)
+export function validatePeers(rows:Peer[],path:number[],count:number){
+  return path.length<=1&&rows.length>0&&total(rows,r=>r.count)===count&&
+    rows.every((r,i)=>r.path.length===path.length+1&&path.every((v,j)=>r.path[j]===v)&&
+      r.path[path.length]===i&&!!r.label&&Number.isInteger(r.count)&&r.count>=0)
+}
+const top=(rows:Peer[],score:(r:Peer)=>number)=>[...rows].sort((a,b)=>score(b)-score(a)||b.count-a.count)[0] as Peer|undefined
+export type Finding={title:string;why:string;action:string;focus?:Peer}
+export function comparePeers(rows:Peer[]){
+  const group=rows[0].path.length===1,tier=group?'单位':'部门'
+  const count=total(rows,r=>r.count),largest=top(rows,r=>r.count)!
+  const planned=rows.filter(r=>r.slots!=null),slots=total(planned,r=>r.slots!)
+  const available=rows.filter(r=>r.present_n!=null)
+  const staffed=total(available,r=>r.present_n!)
+  const missing=planned.filter(r=>deficit(r)>0),excess=planned.filter(r=>deficit(r)<0)
+  const short=top(missing,deficit),vacant=total(missing,deficit)
+  const manager=rows.filter(r=>r.manager_plan!=null&&r.managers!==r.manager_plan)
+  const ladder=rows.filter(weakMiddle)
+  const assessed=rows.filter(r=>r.assessed),gaps=assessed.filter(r=>r.gap)
+  const complete=assessed.filter(r=>r.unregistered===0)
+  const gap=top(complete.filter(r=>r.gap),r=>r.gap!/r.assessed!)
+  const loads=rows.filter(r=>loadRate(r)!=null)
+  const rate=loads.length?100*total(loads,r=>r.hours_n!)/total(loads,r=>r.available!):null
+  const high=total(loads,r=>r.high_n!),persistent=total(loads,r=>r.sustained!)
+  const pressure=top(loads.filter(r=>r.sustained),r=>r.sustained!/r.covered!)
+  const concentration=top(loads.filter(r=>r.high_n),r=>r.high_n!/r.covered!)
+  const delivery=rows.filter(r=>r.due!=null)
+  const due=total(delivery,r=>r.due!),met=total(delivery,r=>r.met!)
+  const delays=delivery.filter(r=>late(r)>0)
+  const delayed=top(delays,late)
+  const weak=top(ladder,r=>r.target_mid!-midRate(r)!)
+  const burden=pressure??concentration
+  const read:Finding[]=[
+    !planned.length?{title:'先看队伍规模',why:'缺少核定编制，人数多不能说明超编。',action:'取得同一时期的编制标准后再判断是否需要调配。'}:
+    short?{title:short.label+'有编制空缺',focus:short,
+      why:short.sustained?'空缺与持续高负荷出现在同一'+tier+'，需要先确认二者是否落在相同职责上。':'有可用名额，但没有足够证据说明空缺已影响运转。',
+      action:manager.length?'把管理人数差异与总量缺口分开处理，先确认管理分工能否覆盖。':'先在现有编制内调配，有持续缺口再补人。'}:
+    excess.length?{title:excess[0].label+'在册超过可用编制',focus:excess[0],why:'其他'+tier+'的空缺不能直接抵消这部分超编。',action:'先核对实际分工与人员归属，再安排调配。'}:
+    {title:'在册与编制相符',why:'现有编制没有总量缺口，但满编不代表人员结构合适。',action:'若负荷持续集中，优先核对内部配置。'},
+    weak?{title:weak.label+'中级力量偏少',focus:weak,why:'中级占比低于本部门参考区间，可能让资深人员承担更多日常交付。',action:'先评估内部独立履职能力，再决定培养或调入中级人员。'}:
+    {title:'按职责比较队伍结构',focus:largest,why:group?'各单位的专业分工和职级体系不同，统一中级比例会掩盖用人差异。':'年龄构成只能说明队伍特点，不能据此断定人才断层。',action:'结合各自的职级目标、专业评定和实际负荷判断是否需要调整。'},
+    gap?{title:gap.label+'优先做专业评定',focus:gap,why:'在技能登记完整的'+tier+'中，自评低于参考的人员占比最高。先区分标准差异和实际能力差距。',action:'对照实际成果评定。能独立履职的可扩大分工，有差距的定向培养。'}:
+    {title:complete.length===rows.length?'沿用现有能力配置':'暂不比较能力强弱',why:complete.length===rows.length?'自评没有显示低于参考的情况，仍需结合实际表现判断。':'岗位技能登记覆盖不一致，缺记录不能认定能力不足。',action:'以同一口径的专业评定作为调配依据。'},
+    pressure?{title:pressure.label+'存在持续高负荷',focus:pressure,why:'月平均值会掩盖连续三个月承压的情况。先判断压力由少数人员承担，还是整个'+tier+'都缺人。',action:'先分担持续高负荷工作，内部调整后仍长期超负荷再评估补员。'}:
+    concentration?{title:concentration.label+'高负荷占比较高',focus:concentration,why:'单月集中尚未形成持续压力，暂不据此增加固定编制。',action:'下一期关注压力是否持续，再决定是否调配。'}:
+    {title:loads.length?'暂未发现持续高负荷':'缺少同口径工时',why:loads.length?'已核工时中没有持续压力信号。':'未核工时不能作为人员有余力的依据。',action:loads.length?'维持当前分工，继续观察。':'取得确认工时后再比较投入。'},
+    delayed?{title:delayed.label+'有未按期验收事项',focus:delayed,why:delayed.sustained?'交付偏差和持续高负荷同时出现，需辨别是工作集中还是能力缺口。':'单凭验收偏差无法判断人手不足。',action:'先核对所需技能和可调配人员，排除外部依赖后再决定是否增援。'}:
+    {title:due?'已到期工作均按期验收':'暂无可比验收结果',why:due?'按期验收不能证明仍有人员余量。':'没有到期记录不代表工作量低。',action:'结合下一阶段的工作方向和负荷，再决定人员安排。'},
+  ]
+  const overall:Finding=pressure&&weak===pressure&&delayed&&pressure!==delayed?
+    {title:'先调配中级力量，再判断是否增编',why:pressure.label+'持续承压，中级力量又偏少。'+delayed.label+'有验收偏差，两处需要分别处理。',action:'先为'+pressure.label+'调配能独立承担工作的中级人员，观察负荷是否回落。另查'+delayed.label+'的验收偏差。'}:
+    pressure&&delayed&&pressure!==delayed?
+    {title:'交付偏差和持续负荷分布不同',why:pressure.label+'有持续高负荷，'+delayed.label+'的未按期事项'+(delays.length>1?'最多':'需要关注')+'。两处问题不宜用同一种补人方案解决。',action:'优先为'+pressure.label+'分担持续负荷，另查'+delayed.label+'的验收偏差，暂不据此增编。'}:
+    pressure&&weak===pressure?{title:'优先优化人员配置',why:weak.label+'中级力量偏少，同时存在持续高负荷。两项信号值得一起查，但不能认定承压的就是中级人员。',action:'先核对分工和独立履职能力，优先调配合适的人员，再评估编制。'}:
+    pressure?read[3]:weak?read[1]:delayed?read[4]:read[0]
+  return {group,tier,count,largest,slots,planned,staffed,available,missing,excess,manager,vacant,ladder,gaps,assessed,loads,rate,high,persistent,burden,delivery,due,met,delays,delayed,read,overall}
+}
+
+// Scope answers to organizations already present on the page. Never fall through to role search.
+export function peerAnswer(rows:Peer[],q:string,tab=0):string[]{
+  const all=comparePeers(rows),t=all.tier
+  let question=q
+  const named=[...rows].sort((a,b)=>b.label.length-a.label.length).filter(r=>{
+    if(!question.includes(r.label))return false
+    question=question.replaceAll(r.label,'')
+    return true
+  })
+  if(/具体人员|员工姓名|哪些员工|谁|姓名|岗位|个人|名单|工程师|产品经理|业务经理|程序员|总监|主管|下属部门|质控部|审计部|财务部|产品部|平台部|系统部|办公室|研发部|测试.部|人力资源部/.test(question)){
+    return ['当前画像只比较直属'+t+'。请先进入'+(named[0]?.label??'对应'+t)+'画像，再查看下一层。']
+  }
+  const index=/职级|中级|年龄|人员配置|梯队|新人/.test(question)?1:/技能|能力|专业评定/.test(question)?2:
+    /工作进展|交付|验收|重点工作|延期/.test(question)?4:/压力|负荷|工时|饱和|出差|运行/.test(question)?3:/编制|管理|缺编|超编|人数|结构|人员变动/.test(question)?0:tab-1
+  if(named.length){
+    const answers=named.map(r=>{
+      if(index===4)return r.label+' · '+(r.priority||'重点工作')+'，'+(r.due?('11 月按期验收 '+r.met+' / '+r.due+' 项。'+(late(r)?'先查偏差原因，不能直接归因于缺人。':'按期完成不能说明人员有余力。')):'暂无到期记录。')
+      if(index===3)return r.label+' · '+(r.covered?'11 月工时饱和度 '+loadRate(r)!.toFixed(1)+'%，'+(r.sustained?'存在持续高负荷，应先分担压力。':'未观察到连续三个月高负荷。'):'缺少可比工时，不能推断有余力。')
+      if(index===2)return r.label+' · '+(r.assessed?(r.unregistered?'有必需技能未登记，先补齐再评定。':r.gap?'自评存在差异，先用工作成果做专业评定。':'暂未发现自评低于参考。'):'缺少同口径技能记录。')
+      if(index===1)return r.label+' · '+(r.target_mid!=null&&midRate(r)!=null?'中级占比 '+(midRate(r)??0).toFixed(1)+'%，参考 '+r.target_mid+'%。'+(weakMiddle(r)?'建议评估内部培养或调入。':'中级占比不低于参考下限。'):'35 岁以下占 '+pct(r.young,r.count)+'，年龄构成不能单独说明梯队是否合理。')
+      return r.label+' · 在册 '+r.count+' 人，'+(r.slots==null?'缺少核定编制。':deficit(r)?'较可用编制'+(deficit(r)>0?'少':'多')+Math.abs(deficit(r))+' 人。':'在册与可用编制相符。')
+    })
+    return answers
+  }
+  const f=/增编|补人|调配建议/.test(question)?all.overall:all.read[index]??all.overall
+  return [f.title+'。'+f.why,'建议　'+f.action]
+}

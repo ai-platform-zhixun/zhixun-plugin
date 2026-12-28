@@ -272,7 +272,8 @@ try {
   if (process.env.HR_LAYOUT==='employee-review') {
     await (await import('./check-employee.mjs')).checkEmployee(page,out)
   } else if (process.env.HR_LAYOUT==='structure-review') {
-    await (await import('./check-structure.mjs')).checkStructure(page,out)
+    if(process.env.HR_VERIFY_PEERS==='1')await (await import('./check-peers.mjs')).checkPeers(page,out)
+    else await (await import('./check-structure.mjs')).checkStructure(page,out)
   } else if (rosterCheck || (privateRoster && process.env.HR_LAYOUT==='portrait-v2')) {
     await (await import('./check-local-book.mjs')).checkLocalBook({page,app,out:process.env.HR_BOOK_EVIDENCE||out})
   } else if (process.env.HR_LAYOUT === 'portrait-v2') {

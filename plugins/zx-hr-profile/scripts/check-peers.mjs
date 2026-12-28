@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+export async function checkPeers(page,out,desktop=false){
+  const root=page.locator('.zx-hr:visible').first()
+  const at=q=>root.locator(q)
+  const click=name=>root.getByRole('button',{name,exact:true}).first().click()
+  const shot=async name=>{if(out)await at('.v2-main:visible').first().screenshot({path:join(out,name+'.png'),animations:'disabled'})}
+  const board=at('.peer-board')
+  const units=at('.pc-units button')
+  const chapter=i=>at('.pc-chapter[data-topic="'+i+'"]')
+  const check=async (n,exclude)=>{
+    await units.nth(n-1).waitFor()
+    assert.equal(await units.count(),n)
+    assert.doesNotMatch(await board.innerText(),exclude)
+    assert.deepEqual(await at('.oi-summary h2 button').allTextContents(),['人员队伍','运行情况','重点工作'])
+    assert.equal(await at('.pc-chapter').count(),5)
+    assert.equal(await at('.pc-finding').count(),5)
+    assert.equal(await at('.pc-finding img').count(),5)
+    assert.equal(await at('.oi-summary h2 i svg').count(),3)
+  }
+  const tabs=async (n,exclude)=>{
+    for(const [i,label] of ['组织结构','人员配置','组织能力','工时投入'].entries()){
+      await at('.pr-dimensions button').filter({hasText:label}).click()
+      await at('.pc-back').waitFor()
+      await chapter(i).locator('.pc-table button').nth(n-1).waitFor()
+      assert.equal(await at('.pc-table button').count(),n)
+      assert.doesNotMatch(await board.innerText(),exclude)
+      if(i===3||i===1)await shot((n===5?'集团':'飞创')+label)
+    }
+    await click('返回智询洞察')
+    await units.nth(n-1).waitFor()
+  }
+  const ask=async(q,fragment)=>{
+    await click('追问智询')
+    const input=at('.pf-chat').locator('textarea:visible,[contenteditable=true]:visible').first()
+    await input.fill(q)
+    await input.press('Enter')
+    await at('.pf-chat [role=log]').getByText(fragment,{exact:false}).first().waitFor()
+    await click('收起智询')
+  }
+  await at('.hp-unit').first().waitFor()
+  await click('组织画像')
+  const scope=/交易产品部|智能产品部|数据产品部|应用工程师/
+  const roles=/应用工程师|评测工程师|算法工程师/
+  await check(5,scope)
+  assert.match(await board.innerText(),/1,114/)
+  assert.deepEqual(await units.locator('strong').allTextContents(),['集团本部','飞创公司','飞泰公司','研究中心','行政服务公司'])
+  assert.match(await at('.oi-grid').innerText(),/4\s*\/\s*5/)
+  await shot('集团首屏')
+  await ask('智能产品部负荷高吗','当前画像只比较直属单位')
+  await tabs(5,scope)
+  await click('汇报')
+  await board.locator('.pc-directory').waitFor()
+  await at('.peer-board[data-report=true]').waitFor()
+  assert.doesNotMatch(await board.innerText(),scope)
+  await click('汇报')
+  await at('.peer-board[data-report=false]').waitFor()
+  await click('查看飞创公司画像')
+  await check(17,roles)
+  const cards=await at('.oi-grid').innerText()
+  assert.match(cards,/435\s*人/)
+  assert.match(cards,/实际在岗\s*434\s*人/)
+  assert.match(await board.innerText(),/管理岗 45 人/)
+  assert.match(await board.innerText(),/交易产品部/)
+  assert.match(await board.innerText(),/智能产品部/)
+  assert.match(await chapter(0).innerText(),/业务产品部-1 人、测试二部-1 人/)
+  await shot('飞创公司首屏')
+  if(!desktop){
+    const width=await page.evaluate(()=>window.innerWidth)
+    for(const w of [1440,1240,940,768]){
+      await page.setViewportSize({width:w,height:880})
+      await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),w===1240)
+      await page.waitForTimeout(220)
+      assert.deepEqual(await board.locator('.pc-table,.pc-units,.oi-grid,.oi-summary').evaluateAll(els=>els.filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.scrollWidth,el.clientWidth])),[],'width '+w)
+      if(w===1240||w===940)await shot('飞创公司-'+w)
+    }
+    await page.setViewportSize({width,height:930})
+  }
+  await ask('智能产品部负荷情况','存在持续高负荷')
+  await ask('应用工程师负荷高吗','当前画像只比较直属部门')
+  await tabs(17,roles)
+  await at('.oi-summary h2 button').last().click()
+  await at('.pc-chapter[data-topic="4"]:focus').waitFor()
+  await chapter(4).locator('.pc-more').click()
+  assert.equal(await chapter(4).locator('.pc-table button').count(),17)
+  assert.match(await chapter(4).innerText(),/新一代核心交易系统建设/)
+  await shot('飞创重点工作')
+  await click('查看智能产品部画像')
+  await at('.oi-grid').waitFor()
+  await at('.v2-title').filter({hasText:'智能产品部'}).waitFor()
+  assert.equal(await board.count(),0)
+  assert.match(await at('.oi-grid').innerText(),/22\s*人/)
+  await at('.oi-parent').click()
+  await check(17,roles)
+  await at('.oi-parent').click()
+  await check(5,scope)
+  await click('查看集团本部画像')
+  await check(21,roles)
+  assert.match(await at('.oi-grid').innerText(),/0\s*\/\s*21/)
+  await click('工作台首页')
+  await at('.hp-unit').first().waitFor()
+  console.log('PASS direct peers, 5 units, 17 Feichuang departments, 21 HQ departments, 4 dimensions, work, scoped dialogue, report and leaf return')
+}

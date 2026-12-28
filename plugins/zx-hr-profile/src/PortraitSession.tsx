@@ -1,3 +1,5 @@
+import { PeerBoard } from './PeerBoard'
+import { validatePeers, type Peer } from './peer-insights'
 import { ProfessionalReview } from './ProfessionalReview'
 import { StructureReview } from './StructureReview'
 import { deriveStructure } from './structure-review'
@@ -26,7 +28,7 @@ type Reporting = {label:string;span:number;direct:number;branches:[string,number
 type Dimension = {title: string; heading: string; detail: string; metrics: Metric[]; bars: [string, number][];
   basis?:string;hierarchy?:Reporting;outlook?:{current:number;next:number;roles:[string,number,number][]};
   tables: Evidence[]}
-type Profile = { title: string; subtitle: string; headline: string; detail: string;
+type Profile = { peers?:Peer[]; title: string; subtitle: string; headline: string; detail: string;
   bookRecord?:BookRecord; bookOverview?:BookOverview;
   count?: number; newcomers?: number; insights?: Signals; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
@@ -317,12 +319,12 @@ export function PortraitSession(props:Props) {
     readEmployee({profile:p,member,directory:group.directory,catalog:group.catalog,when:group.date??''}):undefined,[p,member,group])
   useEffect(()=>{
     if(roster) return
-    if(!person && !path?.length && !attempt) {update({id:cacheKey,p:group.profile});return}
+    if(!person && !path?.length && !attempt) {update({id:cacheKey,p:!group.profile.peers||validatePeers(group.profile.peers,[],group.profile.count??-1)?group.profile:undefined});return}
     const abort=new AbortController()
     const data=person?{employee}:{path:path??[],tags:[]}
     request(data,abort.signal,attempt>0).then(r=>{
       if(abort.signal.aborted) return
-      if(r.model!=='2.0'||r.revision!==group.revision || r.profile.sections.length!==(person?7:4)
+      if((!person&&r.profile.peers&&!validatePeers(r.profile.peers,path??[],r.profile.count??-1))||r.model!=='2.0'||r.revision!==group.revision || r.profile.sections.length!==(person?7:4)
           || (person && employeeLabels.some((label,i)=>label!==r.profile.sections[i].title))
           || (person && (r.profile.title!==member?.name)))
         throw Error('画像范围已变更')
@@ -374,11 +376,12 @@ export function PortraitSession(props:Props) {
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
           <div className="pf-stage" data-chat={query&&!report}>
-          <ProfileDialogue key={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
+          <ProfileDialogue key={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person||p.peers?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
-            {!person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
+            {!person&&p.peers?<PeerBoard rows={p.peers} title={p.title} tab={report?0:tab} report={report} ask={()=>setQuery(true)} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
+            !person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
               <StructureReview signals={p.insights} name={p.subtitle+' - '+p.title} people={tab===2} back={()=>navigate(0)}/>:
             !person&&tab>=2&&p.insights?.facts?
               <ProfessionalReview signals={p.insights} name={p.subtitle?p.subtitle+' - '+p.title:p.title} tab={tab} back={()=>navigate(0)}/>:
