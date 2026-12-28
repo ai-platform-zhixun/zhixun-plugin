@@ -47,8 +47,15 @@ export async function checkLeadership({page,desk,capture,app}) {
   assert.equal(await fc.locator('button[title="智能产品部"]').count(),1)
   await snap('01-组织结构图')
   if (app) {
-    for(const [w,h] of [[1440,900],[3440,1440],[375,812],[1024,768]]) {
+    for(const [w,h] of [[1440,900],[3440,1440],[375,812],[760,820],[1024,768]]) {
       await resize(w,h)
+      const units=home.locator('.hp-unit-title')
+      if(w>=1024) assert.equal(await units.evaluateAll(nodes=>new Set(nodes.map(n=>n.offsetTop+n.parentElement.offsetTop)).size),1,'七个单位首行可见')
+      const aligned=await home.locator('.hp-enter').evaluate(n=>{
+        const name=n.querySelector('strong').getBoundingClientRect(), arrow=n.lastElementChild.getBoundingClientRect()
+        return Math.abs(name.top+name.height/2-arrow.top-arrow.height/2)<2
+      })
+      assert.ok(aligned,'集团箭头与名称水平居中 '+w)
       await snap('首页-'+w)
     }
     await resize(1366,768)

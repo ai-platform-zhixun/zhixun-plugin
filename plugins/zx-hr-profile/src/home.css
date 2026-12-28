@@ -85,7 +85,7 @@
   & .hp-members summary {font-weight:600;color:var(--blueText);cursor:pointer}
   & .org-tools {margin:12px 0}
 }
-@container directory (min-width:958px) {
+@container directory (min-width:890px) {
   .zx-hr .hp-map[data-grouped=true] .hp-branches[data-columns="7"] {
     grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;position:relative;margin-top:38px;
     &::before, &::after, & .hp-unit::before {content:"";background:var(--hp-rule);position:absolute;pointer-events:none}
@@ -94,14 +94,14 @@
     & .hp-unit::before {height:19px;top:-20px;width:1px;left:50%}
   }
 }
-@container directory (min-width:958px) and (max-width:1149px) {
+@container directory (min-width:890px) and (max-width:1149px) {
   .zx-hr .hp-map[data-grouped=true] .hp-branches[data-columns="7"] {
     gap:7px;
     & .hp-unit-title {padding:10px}
     & .hp-departments button {padding:7px 4px;font-size:14px}
   }
 }
-@container directory (max-width:957px) {
+@container directory (max-width:889px) {
   .zx-hr .hp-map[data-grouped=true] .hp-branches {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
 }
 
@@ -196,6 +196,22 @@
     & .hp-departments button {padding:7px 6px;font-size:15px}
   }
 }
+@container directory (min-width:890px) and (max-width:1020px) {
+  .zx-hr .hp-home .hp-picker .hp-map .hp-unit-title {
+    padding:10px 5px;gap:2px;
+    & strong {font-size:15px}
+    & svg {width:14px;height:14px}
+  }
+}
+@container directory (max-width:889px) {
+  .zx-hr .hp-home .hp-picker .hp-map[data-grouped=true] .hp-branches {
+    grid-template-columns:1fr;position:relative;gap:14px;margin:0 0 0 8px;padding:15px 0 0 15px;
+    &::before {content:"";position:absolute;top:0;bottom:0;left:0;width:1px;background:var(--hp-rule)}
+    & .hp-unit::before {content:"";position:absolute;top:22px;left:-15px;width:15px;height:1px;background:var(--hp-rule)}
+    & .hp-departments {grid-template-columns:repeat(auto-fit,minmax(min(182px,100%),1fr))}
+  }
+  .zx-hr .hp-home .hp-picker .hp-map[data-grouped=true] .hp-root button {width:100%}
+}
 @container hr (max-width:940px) {
   .zx-hr .hp-home .hp-start nav button {
     height:98px;padding:12px 14px;
@@ -226,5 +242,5 @@
   .zx-hr .hp-start header {gap:0}
   .zx-hr .hp-start h1 {font-size:19px;gap:6px}
   .zx-hr .hp-home .hp-picker .hp-modes {width:100%; & button {flex:1;padding:6px 2px}}
-  .zx-hr .hp-home .hp-picker .hp-root button {padding:9px 6px;gap:6px;width:100%; & b {display:none}}
+  .zx-hr .hp-home .hp-picker .hp-map .hp-root button {padding:9px 6px;gap:6px;width:100%;flex-wrap:nowrap; & b {display:none}}
 }
