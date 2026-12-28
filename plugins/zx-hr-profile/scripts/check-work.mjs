@@ -14,6 +14,18 @@ export async function checkWork(page,out,desktop=false){
     assert.equal(await at('.od-stack>section:last-child .wp-grid').count(),1)
     assert.equal(await at('.pr-dimensions button:has-text("重点工作")').count(),0)
   }
+  const companyPlan=async active=>{
+    await click('查看飞创公司画像')
+    await at('.pc-units button').nth(16).waitFor()
+    if(active){
+      await at('.pc-plans summary').click()
+      const content=await at('.pc-plans').innerText()
+      assert.match(content,/智能产品部.*评测结果复现/)
+      assert.doesNotMatch(content,/不应用的编辑|交易产品部/)
+      await save('.pc-plans','公司重点工作联动')
+    }else assert.equal(await at('.pc-plans').count(),0)
+    await click('工作台首页')
+  }
   const open=async()=>{
     await click('人力知识库')
     await click('知识管理')
@@ -122,6 +134,7 @@ export async function checkWork(page,out,desktop=false){
   console.log('PASS conditional staffing advice and scoped evidence')
   await save('[data-topic="2"]','自定义技能判断')
   await click('工作台首页')
+  await companyPlan(true)
   await open()
   await field('选择工作方向').selectOption('5')
   await click('删除方向')
@@ -149,5 +162,7 @@ export async function checkWork(page,out,desktop=false){
   await enter()
   assert.doesNotMatch(await at('.wp-grid').innerText(),/验证两个试点系统的代码检索/)
   await click('工作台首页')
+  await companyPlan(false)
+  console.log('PASS company knowledge plan applied, scoped and restored')
   console.log('PASS five directions, thirteen priorities, skill filter, knowledge edits, return and reset')
 }

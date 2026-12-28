@@ -20,6 +20,15 @@ export function WorkPlanScope({children}:{children:ReactNode}){
   }
   return <WorkContext.Provider value={{plans,apply}}>{children}</WorkContext.Provider>
 }
+// Keep edited commitments separate from verified monthly outcomes.
+export function useDirectPlans(unit:string,rows?:import('./peer-insights').Peer[]){
+  const store=useContext(WorkContext)
+  if(!store?.plans.size||rows?.[0]?.path.length!==2)return rows
+  return rows.map(row=>{
+    const plan=store.plans.get(scopeKey(unit,row.label,'2026年'))
+    return plan?{...row,planItems:plan.flatMap(g=>g.items.map(item=>item.name))}:row
+  })
+}
 export function useDepartmentWork(unit:string,title:string,s:Signals){
   const store=useContext(WorkContext)
   const key=scopeKey(unit,title,s.work.period)

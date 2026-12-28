@@ -928,7 +928,10 @@ def v2_recent_work(db, requirements, gap, peak, monthly):
     # The work deadline, the staffing window and the acceptance date answer different questions.
     this_month=db.execute("""SELECT t.名称,d.名称,t.承诺日,t.实际完成日,
           CASE WHEN t.实际完成日<=t.承诺日 AND bool_and(e.结果='通过' AND e.验收日<=t.承诺日)
-            THEN '按期验收' ELSE '未按期验收' END state
+            THEN '按期验收'
+            WHEN t.实际完成日<=t.承诺日 AND bool_and(coalesce(e.结果 IN ('通过','有条件通过') AND e.验收日<=t.承诺日,false))
+              AND bool_or(e.结果='有条件通过') THEN '有条件通过'
+            ELSE '未按期验收' END state
         FROM O31 t JOIN O11 d ON t.责任部门=d.记录号 LEFT JOIN E51 e ON e.任务=t.记录号
         WHERE t.责任部门 IN (SELECT 部门号 FROM v2_scope) AND t.状态<>'取消'
          AND t.承诺日 BETWEEN DATE '2026-11-01' AND DATE '2026-11-30'
@@ -952,7 +955,7 @@ def v2_recent_work(db, requirements, gap, peak, monthly):
             AND DATE '2026-11-30' BETWEEN p.起日 AND p.止日
             AND t.实际完成日 IS NULL AND t.状态<>'取消' AND t.承诺日=?""",[next_due]).fetchall()
     direction,goal,period=strategy[0] if len(strategy)==1 else (None,None,None)
-    return this_month, dict(direction=direction,goal=goal,period=period,due=due,met=met,upcoming=upcoming,nextDue=next_due,items=upcoming_rows,
+    return this_month, dict(conditions=[r[0] for r in this_month if r[-1]=='有条件通过'],direction=direction,goal=goal,period=period,due=due,met=met,upcoming=upcoming,nextDue=next_due,items=upcoming_rows,
                 gap=gap,overlap=peak,required=sum(r["最少人数"] for r in focus),
                 until=min((r["止日"] for r in focus),default=None),
                 specialty=list(dict.fromkeys(r["专长"] for r in focus)))
@@ -1754,6 +1757,8 @@ def v2_direct_comparison(db, path, labels):
         SELECT peer,count(*) covered,countif(high_n) high_n,countif(pressure=3) sustained FROM people GROUP BY 1
       )
       SELECT a.peer,covered,high_n,sustained,cast(a.actual_h AS DOUBLE) AS hours_n,cast(a.capacity_h AS DOUBLE) available,
+        b.actual_h::DOUBLE AS last_hours,b.capacity_h::DOUBLE AS last_capacity,
+        c.actual_h::DOUBLE AS year_hours,c.capacity_h::DOUBLE AS year_capacity,
         100*b.actual_h/nullif(b.capacity_h,0) AS last_rate,100*c.actual_h/nullif(c.capacity_h,0) AS prior_rate
       FROM amounts a JOIN loads USING(peer)
       LEFT JOIN amounts b ON b.peer=a.peer AND b.月份='2026-10'
@@ -1766,13 +1771,19 @@ def v2_direct_comparison(db, path, labels):
         WHERE o.确认='已核' AND s.状态='已核' AND s.月份='2026-11'
         GROUP BY 1,2) GROUP BY peer""")
     attach("""WITH work AS (
-        SELECT peer,t.记录号,t.类型,t.承诺日,t.实际完成日,
+        SELECT peer,t.记录号,t.名称,t.类型,t.承诺日,t.实际完成日,
+          bool_and(coalesce(e.结果 IN ('通过','有条件通过') AND e.验收日<=t.承诺日,false))
+          AND bool_or(e.结果='有条件通过') AND t.实际完成日<=t.承诺日 AS conditional_ok,
           bool_and(coalesce(e.结果='通过' AND e.验收日<=t.承诺日,false)) accepted
         FROM peer_history b JOIN O31 t ON b.dept=t.责任部门 LEFT JOIN E51 e ON e.任务=t.记录号
         WHERE t.状态<>'取消' AND t.承诺日 BETWEEN '2026-11-01' AND '2026-12-31'
-        GROUP BY ALL)
+        GROUP BY peer,t.记录号,t.名称,t.类型,t.承诺日,t.实际完成日)
       SELECT peer,countif(承诺日<='2026-11-30') AS due,
         countif(承诺日<='2026-11-30' AND 实际完成日<=承诺日 AND accepted) AS met,
+        countif(承诺日<='2026-11-30' AND conditional_ok) AS conditional,
+        list(名称 ORDER BY 承诺日,记录号) FILTER(WHERE 承诺日<='2026-11-30' AND conditional_ok) AS conditions,
+        list(名称 ORDER BY 承诺日,记录号) FILTER(WHERE 承诺日<='2026-11-30' AND NOT coalesce(实际完成日<=承诺日 AND (accepted OR conditional_ok),false)) AS outstanding,
+        first(名称 ORDER BY 承诺日,记录号) FILTER(WHERE 承诺日>'2026-11-30' AND 实际完成日 IS NULL) AS next_item,
         countif(承诺日>'2026-11-30' AND 实际完成日 IS NULL) AS upcoming,
         countif(承诺日<='2026-11-30' AND 类型 IN ('项目','专项')) AS projects
       FROM work GROUP BY peer""")

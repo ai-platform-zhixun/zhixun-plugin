@@ -149,7 +149,7 @@ export function Deliveries({insights:s,a,compare,enter,openWork,table,to:ctxOpen
       </div>}>
       <h4>{w.direction||a.workNote}</h4>
       {w.goal&&<p>{w.goal}</p>}
-      {!rows&&w.due>0&&<p>{a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
+      {!rows&&w.due>0&&<p>{w.conditions?.length?'「'+w.conditions.join('」「')+'」已按时完成，验收为有条件通过。先落实验收条件，不据此增编。':a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
       {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
       {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
     </Panel>

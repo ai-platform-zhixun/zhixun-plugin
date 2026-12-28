@@ -110,7 +110,7 @@ export function OrgDashboard(props:DashboardProps){
         metric={w.due?<>{num(w.met)}<small> / {num(w.due)} 项</small></>:'—'}
         comparison={<span className="od-quota">下月交付 {num(w.upcoming)} 项</span>}
         baseline={<div className="od-baselines">
-          <span>未按期 <b>{a.missed} 项</b></span>
+          <span>{w.conditions?.length?'有条件通过':'未按期'} <b>{w.conditions?.length||a.missed} 项</b></span>
           <span>下次交付 <b>{f.next?Number(f.next[1].slice(5,7))+' 月 '+Number(f.next[1].slice(-2))+' 日':'—'}</b></span>
         </div>}
         visual={<div className="oi-independent">{w.due>0&&<><ShareRing value={w.met} total={w.due} label="按期率"/>按期率</>}</div>}
