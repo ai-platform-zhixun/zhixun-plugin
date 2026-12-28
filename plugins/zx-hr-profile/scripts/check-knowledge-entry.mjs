@@ -13,7 +13,7 @@ export async function checkKnowledgeEntry({page,save}) {
   for(const name of ['语料管理','标签总览','知识管理','任务中心','洞察结果'])
     assert.equal(await nav.getByRole('button',{name,exact:true}).count(),1)
   if(save)await save('人力知识库')
-  if(save)await checkOrganizationStandards({root,click,save})
+  if(save)await checkOrganizationStandards({root,click,save,page})
   await click('语料管理')
   assert.equal(await root.locator('.ds-heading h2').innerText(),'语料管理')
   assert.doesNotMatch(await root.innerText(),/数据源管理|数据库管理|独立标签演练/)
@@ -37,7 +37,7 @@ export async function checkKnowledgeEntry({page,save}) {
   console.log('PASS 人力知识库 → 标签总览 → 语料管理 → 岗位与能力要求 → 保留搜索 → 首页')
 }
 
-async function checkOrganizationStandards({root,click,save}){
+async function checkOrganizationStandards({root,click,save,page}){
   await click('知识管理')
   const config=root.locator('.kb-config')
   const settings=config.locator('.quick').first()
@@ -55,6 +55,26 @@ async function checkOrganizationStandards({root,click,save}){
   await click('核对岗位与人员')
   assert.match(await config.locator('.kbTiles').innerText(),/10 \/ 6 \/ 4 人/)
   assert.match(await config.locator('.quickrule').nth(1).innerText(),/2 项需关注/)
+  assert.equal(await settings.locator('.quickrule').count(),4)
+  assert.match(await settings.locator('[data-section=staff]').innerText(),/年轻型组织/)
+  assert.match(await settings.locator('[data-section=hours]').innerText(),/当日记录不全/)
+  if(process.env.HR_VERIFY_KNOWLEDGE==='1'){
+    const initial=page.viewportSize()??await page.evaluate(()=>({width:innerWidth,height:innerHeight}))
+    const dark=await page.evaluate(()=>document.body.hasAttribute('data-ds-dark-theme'))
+    try{
+      for(const width of [1440,1024,768]){
+        await page.setViewportSize({width,height:960})
+        await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),width===1024)
+        await page.waitForTimeout(150)
+        assert.deepEqual(await settings.locator('.rulespair,.quickrule,.signal').evaluateAll(nodes=>nodes.filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.className)),[],String(width))
+        if(width===1024)await save('深色标准')
+        if(width===768)await save('窄屏标准')
+      }
+    }finally{
+      await page.setViewportSize(initial)
+      await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
+    }
+  }
   await save('岗位与人员')
   await config.locator('.kbTiles button').filter({hasText:'职级配置'}).click()
   await dialogUI.waitFor()
@@ -64,6 +84,8 @@ async function checkOrganizationStandards({root,click,save}){
   await click('关闭')
   await click('调整人员配置')
   assert.match(await dialogUI.innerText(),/12 人近三年首次入职集团/)
+  assert.match(await dialogUI.innerText(),/未满 35 岁[\s\S]*13 人/)
+  await click('增加年轻型组织占比界线')
   await click('增加近三年新入职占比下限')
   await click('应用到本次试算')
   assert.match(await settings.innerText(),/26%/)
@@ -76,6 +98,14 @@ async function checkOrganizationStandards({root,click,save}){
   assert.equal(await settings.locator('.sr-pair').count(),0)
   await settings.locator('.results-tabs button').filter({hasText:'人员配置'}).click()
   assert.equal(await settings.locator('.sr-pair').count(),3)
+  assert.match(await settings.innerText(),/超过 51%/)
+  const trial=settings.locator('.kb-trial')
+  await settings.locator('.results-tabs button').filter({hasText:'组织能力'}).click()
+  assert.match(await trial.innerText(),/自评低于参考[\s\S]*9 条[\s\S]*7 人/)
+  await save('技能试算')
+  await settings.locator('.results-tabs button').filter({hasText:'运行情况'}).click()
+  assert.match(await trial.innerText(),/当日实际到岗[\s\S]*—[\s\S]*110.0%[\s\S]*当日记录不全[\s\S]*工时投入方向/)
+  await save('运行试算')
   await click('返回设置')
   await click('恢复推荐设置')
   await click('查看组织画像')
@@ -108,12 +138,17 @@ async function checkOrganizationStandards({root,click,save}){
   assert.equal(await dialogUI.locator('select').last().inputValue(),'3')
   await click('常规执行')
   assert.equal(await dialogUI.locator('select').last().inputValue(),'2')
+  assert.match(await dialogUI.innerText(),/按人重新核对/)
   await save('岗位快捷标签')
   await click('关闭')
   await click('组织能力')
   assert.equal(await dialogUI.locator('select').last().inputValue(),'3')
   await click('关闭')
   await click('工时投入')
+  assert.match(await dialogUI.innerText(),/工作负荷\s*2 项需关注/)
+  await click('增加岗位平均工时饱和度关注线')
+  assert.match(await dialogUI.innerText(),/工作负荷\s*正常/)
+  assert.match(await dialogUI.innerText(),/出勤休假\s*当日记录不全/)
   assert.match(await dialogUI.innerText(),/统计月份 20\d\d-\d\d/)
   await click('关闭')
   await click('重点工作')

@@ -63,3 +63,29 @@ test('changing a template keeps verified posts, JD, manager and explicit excepti
   assert.deepEqual(expert.seats,current.seats)
   assert.deepEqual(current.ratio,[50,30,20])
 })
+test('age is descriptive and workload checks keep missing attendance distinct from real zeros',()=>{
+ const d={...dept,ages:[13,7,2],day:{present:null,travel:0,leave:null},jobs:jobs.map((j,i)=>({...j,hours:[2,1,i?110:111],absence:[0,100]}))}
+ const c=preset(d),a=facts(d,c)
+ assert.equal(a.profile.age,'年轻型组织')
+ assert.equal(a.topics[4].status,'当日记录不全')
+ assert.equal(a.topics[4].alerts.length,0)
+ assert.equal(a.topics[3].alerts.length,1)
+ const b=facts({...d,day:{present:21,leave:0,travel:0}},{...c,young:60,load:111})
+ assert.equal(b.topics[4].status,'正常')
+ assert.equal(b.profile.age,'未达标签条件')
+ assert.equal(b.topics[1].alerts.length,a.topics[1].alerts.length)
+ assert.equal(b.topics[3].alerts.length,0)
+ assert.equal(facts({...d,ages:[11,10,1]},c).profile.age,'未达标签条件')
+ assert.equal(facts({...d,ages:[13,0,0]},c).profile.age,'年龄资料不全')
+ assert.equal(facts({...d,ages:[13,7,2]},withOrg(preset(d,1),{...c,young:60})).profile.age,'未达标签条件')
+})
+test('skill trial counts registrations and never reuses headcount or training totals after a change',()=>{
+ const j={...jobs[0],skills:['集成'],register:[['集成',0,3,1,1,0,0]]}
+ const d={...dept,jobs:[j,...jobs.slice(1)],review:{skills:[2,1,0,1,1,0]}}
+ const c=preset(d),p=facts(d,c).profile
+ assert.deepEqual([p.below,p.missing,p.skills[1]],[1,1,1])
+ const q=facts(d,{...c,standard:{[j.name]:[2,2,2]}}).profile
+ assert.deepEqual([q.below,q.missing,q.skills],[2,1,null])
+ assert.equal(facts(dept,c).profile.below,null)
+ assert.equal(facts(dept,c).topics[3].status,'暂无记录')
+})

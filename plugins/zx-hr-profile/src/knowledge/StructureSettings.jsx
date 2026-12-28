@@ -42,7 +42,7 @@ export function Bars({data,cols}){
 }
 export function SettingsSummary({f,c,open}){
  const checks=checkSet(f,c),m=management(f.d,c)
- return <section className="kbChecks"><div className="rowhead"><h2>组织洞察标准</h2><button onClick={()=>open('org')}>调整组织标准 ›</button></div>
+ return <section className="kbChecks"><div className="rowhead"><h2>岗位、编制与职级核对</h2><button onClick={()=>open('org')}>调整组织标准 ›</button></div>
  <div className="kbTiles">{checks.map(r=><button key={r.name} onClick={()=>open(r.index===2?'grade':'org')}>
  <b>{r.name}</b><span>{[c.required.length+' 类必设岗位',f.jobs.length+' 类岗位 · '+f.quota+' 人',f.goal.join(' / ')+' 人',m.known?'上限 '+m.limit+' 人 · 实配 '+m.n+' 人':'暂无数据'][r.index]}</span><Status r={r}/></button>)}</div>
  </section>

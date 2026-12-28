@@ -29,7 +29,7 @@ export function skillChecks(j,c){
    const upper=data.filter(r=>r.band>0).reduce((n,r)=>n+r.total,0)
    proof='中级及以上 '+upper+' 人中'+(below===upper?'，全部':'有 '+below+' 人')+'登记水平低于“'+levels[rules[1]]+'”'
   }
-  const focus=skill==='模型评测'?'请算法骨干展示一次完整评测，重点看能否独立选取指标并解释结果。':skill==='应用集成'?'用近期集成案例检验独立排障能力，优先补足中级骨干的实操经验。':'结合最近的'+skill+'成果验证实际水平，再决定是否安排专项训练。'
+  const focus=skill==='模型评测'?'请业务部门提供容易误判的案例，实测哪些情形必须人工复核。':skill==='应用集成'?'用下一条产品线试接，核对原团队需要提供多少额外支援。':'结合最近的'+skill+'成果验证实际水平，再决定是否安排专项训练。'
   const advice=(missing?'先补齐技能登记。':'')+(below?focus:'')
   checks.push({...check('skill/'+j.name+'/'+skill,below+missing>0,title,proof?proof+'。':'各职级登记水平均达到要求。',advice),data,met,total,skill,job:j.name,below,missing})
  }
@@ -83,7 +83,7 @@ export function evaluate(f,c){
  const org=orgChecks(f,c),staff=[]
  const expert=jobs[c.expJob]
  const role=main.n&&c.min?check('level/'+main.name,senior<c.min,main.name.replace('工程师','岗')+type+'人员'+(senior<c.min?'少 '+(c.min-senior)+' 人':'已达标'),
-  main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min?'初级员工有 '+main.grades[0]+' 人，日常指导力量偏薄。':''),
+  main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min?'初级员工有 '+main.grades[0]+' 人，需核实指导安排。':''),
   smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先复核现有人员的职责和任职条件，确有岗位缺口再考虑调入。':'核对现有人员的独立履职经历，再决定内部培养或调入。'):null
  const lead=c.expert&&expert.n?check('expert/'+expert.name,!expert.experts,expert.name+(expert.experts?'已配备专家':'暂无专家级人员'),
   '该岗要求至少 1 名专家，现有 '+expert.experts+' 名。','先明确谁能牵头专业工作，再决定内部调配或外部引进。'):null
@@ -102,13 +102,13 @@ export function evaluate(f,c){
  staff.push(...(c.staffFirst?[role,lead]:[lead,role]).filter(Boolean))
  if(prof&&c.fresh>0&&Number.isInteger(d.new)&&d.new>=0&&d.new<=prof){
   const low=100*d.new/prof<c.fresh
-  staff.push(check('fresh',low,low?'近三年新入职人员占比偏低':'新入职占比达标',prof+' 名专业人员中，'+d.new+' 人近三年首次入职集团，占 '+pct(100*d.new/prof)+'，'+(low?'低于':100*d.new/prof===c.fresh?'达到':'高于')+'部门设定的 '+c.fresh+'% 下限。','结合岗位需求安排校园招聘和内部培养，保持人才接续。'))
+  staff.push(check('fresh',low,low?'近三年新入职人员占比偏低':'新入职占比达标',prof+' 名专业人员中，'+d.new+' 人近三年首次入职集团，占 '+pct(100*d.new/prof)+'，'+(low?'低于':100*d.new/prof===c.fresh?'达到':'高于')+'部门设定的 '+c.fresh+'% 下限。','先核对未来工作需要和已有经验，再决定是否调整培养安排。'))
  }
  const skills=jobs.flatMap(j=>skillChecks(j,c))
  const workload=labor.map(j=>check('load/'+j.name,j.hours[2]>c.load,j.name+'工时饱和度 '+pct(j.hours[2]),
   '岗位关注线为 '+c.load+'%，'+j.hours[0]+' 人中有 '+j.hours[1]+' 人超过个人高负荷线 110%。',
   '比较近几个月的人员变化，持续高负荷的岗位优先安排同专业人员分担。'))
- const leave=jobs.filter(j=>leaveRate(j)!==null).map(j=>check('leave/'+j.name,leaveRate(j)>c.leave,j.name+'休假工时占比 '+pct(leaveRate(j)),
+ const leave=jobs.filter(j=>Number.isFinite(leaveRate(j))).map(j=>check('leave/'+j.name,leaveRate(j)>c.leave,j.name+'休假工时占比 '+pct(leaveRate(j)),
   '应出勤 '+j.absence[1]+' 小时，休假 '+j.absence[0]+' 小时，关注线为 '+c.leave+'%。','提前安排同岗位人员接替，保障正常休假。'))
  const topics=[topic('组织结构',org),topic('人员配置',staff),topic('组织能力',skills),topic('工作负荷',workload),topic('出勤休假',leave)]
  const manager=org.find(x=>x.key==='management')
