@@ -77,7 +77,7 @@ export function Home({ exit, engine }: Props) {
           </div>
         </Card>}
     </div>
-    {current && (path || people || catalog) && <PortraitSession group={group as GroupV2} path={path}
+    {current && (path || people || catalog) && <PortraitSession key={path?.join('-')??'people'} enter={select} group={group as GroupV2} path={path}
       catalog={catalog} openEngine={engine}
       back={()=>{showCatalog(false);setPeople(false);select(undefined)}}/>}
     {path && group && !current && <ModelProvider><ScopePage person={false} initial={{path,tags:[]}} back={()=>select(undefined)} /></ModelProvider>}

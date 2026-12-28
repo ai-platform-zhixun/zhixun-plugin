@@ -1,0 +1,84 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { apply } from '../dist/index.js'
+
+test('V2 leadership cards keep periods, roles and concurrent assignments separate', {
+  skip: process.env.HR_VERIFY_V2 !== '1',
+}, async () => {
+  let api
+  apply({effect:f=>f(),get:()=>({fetch:{register:r=>{api=r;return ()=>{}}}})})
+  const load=async path=>{
+    const res=await api.fetch(new Request('http://localhost'+api.path,{method:'POST',
+      headers:{'content-type':'application/json'},body:JSON.stringify({path,tags:[]})}))
+    assert.equal(res.status,200)
+    return res.json()
+  }
+  const group=await load([])
+  const member=group.directory.find(m=>m.unit==='飞创公司'&&m.department==='智能产品部')
+  const {profile}=await load(member.path)
+  assert.ok(profile.insights,'The organization needs three recent, scoped assessments')
+  const {team,work,run}=profile.insights
+  const monthly=group.revision==="dc3251a4ac46c53082b944761cb57ace"
+  assert.equal(team.last,20)
+  assert.equal(team.year,monthly?19:20)
+  assert.equal(team.series[0][0],'技术与数据')
+  assert.equal(team.series[0][1],12)
+  assert.equal(team.independent,15)
+  assert.equal(team.outside,5)
+  assert.equal(team.younger,12)
+  assert.equal(team.vacant,1)
+  assert.equal(team.slots-team.frozen-team.vacant,profile.count)
+  assert.equal(team.openings[0][2],1)
+  if(monthly)assert.equal(run.sustained,1)
+  assert.equal(work.backup,'萧晗和')
+  assert.deepEqual(work.checks,['授权','档期','原岗交接'])
+  assert.equal(work.coverage[0][1],2)
+  assert.equal(work.direction,monthly?'制度问答跨单位推广':null)
+  assert.equal(work.due,8)
+  assert.equal(work.met,8)
+  assert.equal(work.gap,1)
+  assert.equal(work.overlap,'2026-12-07')
+  assert.equal(work.upcoming,2)
+  assert.equal(work.nextDue,'2026-12-18')
+  assert.equal(run.trend.length,6)
+  assert.equal(run.trend.at(-1)[1],monthly?109.96:105.07)
+  assert.equal(run.change,monthly?2.9:0.04)
+  assert.equal(run.yearChange,monthly?6.25:null)
+  assert.equal(run.rank,monthly?4:7)
+  assert.equal(run.peers,62)
+  assert.equal(run.leave,88)
+  assert.equal(run.travel,monthly?2:0)
+  assert.equal(run.lastTravel,1)
+  assert.equal(run.lastLeave,80)
+  assert.equal(run.follow[0][2],monthly?71:57.5)
+  assert.equal(group.profile.insights.run.rank,null)
+  const rows=group.profile.insights.children
+  assert.equal(rows.length,7)
+  assert.equal(rows.reduce((s,v)=>s+v.count,0),group.profile.count)
+  assert.equal(rows.reduce((s,v)=>s+v.due,0),group.profile.insights.work.due)
+  assert.equal(rows.reduce((s,v)=>s+v.met,0),group.profile.insights.work.met)
+  assert.equal(rows.reduce((s,v)=>s+v.transfers,0),0)
+  if(monthly){
+    assert.equal(group.profile.insights.team.last,1526)
+    assert.equal(group.profile.insights.team.year,1511)
+    assert.equal(rows.reduce((s,v)=>s+v.hires,0),16)
+    assert.equal(rows.reduce((s,v)=>s+v.exits,0),10)
+    assert.equal(rows.find(v=>v.label==='飞创公司').transfers,2)
+    assert.equal(rows.find(v=>v.label==='集团本部').transfers,-2)
+  }
+  assert.equal(group.profile.insights.children.reduce((n,r)=>n+r.count,0),1532)
+  const unit=await load([member.path[0]])
+  assert.equal(unit.profile.insights.run.peers,7)
+  assert.equal(unit.profile.insights.children.length,14)
+  assert.ok(unit.profile.insights.children.every(r=>r.path.length===2))
+  assert.equal(group.profile.insights.children.find(r=>r.label==='飞创公司').count,unit.profile.count)
+  for(const p of [group.profile,unit.profile]){
+    assert.doesNotMatch(JSON.stringify(p),/杜旭轩|萧晗和|E11-[0-9]/)
+    assert.ok(p.sections.every(s=>s.tables.every(t=>t.rows.every(r=>!r.employee))))
+  }
+  assert.equal(unit.profile.insights.children.reduce((n,r)=>n+r.count,0),402)
+  const other=await load([member.path[0],member.path[1]===0?1:0])
+  assert.equal(other.profile.insights.work.overlap,null)
+  assert.equal(other.profile.insights.work.upcoming,1)
+  assert.equal(other.profile.insights.work.gap,0)
+})

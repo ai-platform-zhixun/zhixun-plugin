@@ -25,6 +25,7 @@ import { Workbench } from './Workbench'
 import home from './home.css'
 import leadership from './leadership.css'
 import portraitV2 from './portrait-v2.css'
+import orgStyles from './org-insights.css'
 declare const __HR_UTILITIES__: string
 import engine from './engine.css'
 import galleryStyles from './tag-gallery.css'
@@ -88,7 +89,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + travelStyles + '\n' + reviewStyles + '\n' + rotationStyles
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
-    node.textContent += '\n' + portraitV2
+    node.textContent += '\n' + portraitV2 + '\n' + orgStyles
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

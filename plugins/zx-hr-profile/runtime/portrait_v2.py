@@ -4,13 +4,14 @@ from pathlib import Path as V2Path
 import hashlib as v2_hash
 
 V2_SHA = "1da6f1d1ea062ce8dc3947d6f663337857d4f6876cadd7fb136f2e82e49ee7fe"
+V2_MONTHLY_SHA = "dc3251a4ac46c53082b944761cb57ace1c17c17216716f426f9c06ee9875845d"
 V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
 
 
 def v2_approved(file):
     with V2Path(file).open("rb") as stream:
-        return v2_hash.file_digest(stream, "sha256").hexdigest() == V2_SHA
+        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA)
 
 
 def v2_table(title, headings, rows, source, links=False):
@@ -45,8 +46,9 @@ def v2_read(db, body):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
+    monthly = db.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema='main' AND table_name='O14'").fetchone()[0]
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
-               revision=V2_SHA[:32], path=scope_path, tags=[], file="hr-data.duckdb")
+               revision=(V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
           a.记录号 AS 任职,a.职务,a.职级,a.起日 AS 现岗起日,
@@ -93,7 +95,11 @@ def v2_read(db, body):
           r.准入,j.核心任务,j.验收条件 FROM O22 r JOIN O12 j ON j.记录号=r.岗位
           JOIN E31 a ON a.记录号=r.能力 ORDER BY r.记录号""").fetchall()
     db.execute("CREATE TEMP TABLE v2_scope AS SELECT * FROM v2_roster WHERE "+where, args)
-    out["profile"] = v2_org(db, name, unit)
+    if len(scope_path)<2:
+        labels=structure[scope_path[0]] if scope_path else units
+        out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
+    else:
+        out["profile"]=v2_org(db,name,unit,"部门",monthly)
     return out
 
 
@@ -104,10 +110,12 @@ def v2_records(db, sql, args=()):
 
 
 def v2_hours(db, org):
-    series = db.execute("""SELECT m.月份,sum(m.核实工作小时),sum(m.应出勤小时-m.休假小时),
+    cohort = ("WHERE s.部门 IN (SELECT 部门号 FROM v2_scope)" if org else
+              "WHERE m.员工 IN (SELECT 员工 FROM v2_scope)")
+    series = db.execute(f"""SELECT m.月份,sum(m.核实工作小时),sum(m.应出勤小时-m.休假小时),
                sum(m.批准加班小时),count(*)
-        FROM E61 m JOIN v2_scope USING(员工) JOIN O41 s ON m.标准=s.记录号
-        WHERE m.状态='已核' AND s.确认='已核' GROUP BY 1 ORDER BY 1""").fetchall()
+        FROM E61 m JOIN O41 s ON m.标准=s.记录号
+        {cohort} AND s.月份=m.月份 AND m.状态='已核' AND s.确认='已核' GROUP BY 1 ORDER BY 1""").fetchall()
     if not series:
         return v2_section("工时投入" if org else "工作投入", "本期暂无核实工时", "待核对出勤与班制。", [], [])
     month, total, base, overtime, coverage = series[-1]
@@ -235,7 +243,211 @@ def v2_coverage(db):
     return reqs,rows,primary,alternative,deficit,exposed
 
 
-def v2_org(db,name,unit):
+def v2_recent_team(db, count, outside, independent, vacant):
+    # Retain today's department boundary but resolve primary assignments at each period end.
+    last, year = db.execute("""WITH dates AS (
+        SELECT DATE '2026-10-31' AS d UNION ALL SELECT DATE '2025-11-30'
+      ), totals AS (
+        SELECT d,count(DISTINCT p.员工) n FROM dates
+        LEFT JOIN (SELECT a.员工,a.起日,a.止日 FROM E21 a
+          JOIN O21 s ON s.记录号=a.岗位额度
+          WHERE a.关系='主岗' AND s.部门 IN (SELECT 部门号 FROM v2_scope)) p
+          ON p.起日<=d AND (p.止日 IS NULL OR p.止日>=d) GROUP BY d)
+      SELECT max(n) FILTER (d=DATE '2026-10-31'),min(n) FILTER (d=DATE '2025-11-30') FROM totals""").fetchone()
+    jobs = db.execute("""SELECT j.序列,count(*) n FROM v2_scope v JOIN O12 j
+        ON v.岗位号=j.记录号 GROUP BY 1 ORDER BY n DESC,1""").fetchall()
+    ages = db.execute("""SELECT countif(出生年月>'1991-11'),countif(出生年月 BETWEEN '1981-12' AND '1991-11'),
+          countif(出生年月<='1981-11') FROM E11 WHERE 记录号 IN (SELECT 员工 FROM v2_scope)""").fetchone()
+    return dict(last=last or None, year=year or None, series=jobs, independent=independent,
+                outside=outside, younger=ages[0], ages=ages, vacant=vacant,
+                ageUnknown=count-sum(ages))
+
+
+def v2_recent_work(db, requirements, gap, peak, monthly):
+    # The work deadline, the staffing window and the acceptance date answer different questions.
+    this_month=db.execute("""SELECT t.名称,d.名称,t.承诺日,t.实际完成日,
+          CASE WHEN t.实际完成日<=t.承诺日 AND bool_and(e.结果='通过' AND e.验收日<=t.承诺日)
+            THEN '按期验收' ELSE '未按期验收' END state
+        FROM O31 t JOIN O11 d ON t.责任部门=d.记录号 LEFT JOIN E51 e ON e.任务=t.记录号
+        WHERE t.责任部门 IN (SELECT 部门号 FROM v2_scope) AND t.状态<>'取消'
+         AND t.承诺日 BETWEEN DATE '2026-11-01' AND DATE '2026-11-30'
+        GROUP BY t.记录号,t.名称,d.名称,t.承诺日,t.实际完成日 ORDER BY state DESC,t.名称""").fetchall()
+    due=len(this_month)
+    met=sum(r[-1]=="按期验收" for r in this_month)
+    upcoming_rows = db.execute("""SELECT t.名称,t.开始日,t.承诺日,d.名称 FROM O31 t
+        JOIN O11 d ON d.记录号=t.责任部门
+        WHERE t.责任部门 IN (SELECT 部门号 FROM v2_scope) AND t.状态<>'取消'
+          AND t.实际完成日 IS NULL AND t.承诺日 BETWEEN DATE '2026-12-01' AND DATE '2026-12-31'
+        ORDER BY t.承诺日,t.记录号""").fetchall()
+    upcoming=len(upcoming_rows)
+    next_due=upcoming_rows[0][2] if upcoming_rows else None
+    focus=[r for r in requirements if peak and r["起日"]<=peak<=r["止日"]]
+    strategy=[]
+    if monthly:
+        strategy=db.execute("""SELECT DISTINCT p.方向,p.阶段目标
+            FROM O14 p JOIN O31 t ON t.责任部门=p.责任部门 AND t.记录号=p.任务 AND t.关联职责=p.关联职责
+            JOIN O13 h ON h.记录号=t.关联职责 AND h.组织=p.责任部门
+            WHERE p.责任部门 IN (SELECT 部门号 FROM v2_scope) AND p.规划期='十五五'
+            AND DATE '2026-11-30' BETWEEN p.起日 AND p.止日
+            AND t.实际完成日 IS NULL AND t.状态<>'取消' AND t.承诺日=?""",[next_due]).fetchall()
+    direction,goal=strategy[0] if len(strategy)==1 else (None,None)
+    return this_month, dict(direction=direction,goal=goal,due=due,met=met,upcoming=upcoming,nextDue=next_due,items=upcoming_rows,
+                gap=gap,overlap=peak,required=sum(r["最少人数"] for r in focus),
+                until=min((r["止日"] for r in focus),default=None),
+                specialty=list(dict.fromkeys(r["专长"] for r in focus)))
+
+
+def v2_recent_run(db, level):
+    # Aggregate across a standard cohort first. A sum of department ratios overweights small teams.
+    monthly = db.execute("""SELECT m.月份,sum(m.核实工作小时),sum(m.应出勤小时-m.休假小时),
+          sum(m.休假小时),sum(m.批准加班小时),count(DISTINCT m.员工),count(*)
+        FROM E61 m JOIN O41 s ON s.记录号=m.标准
+        WHERE s.部门 IN (SELECT 部门号 FROM v2_scope) AND s.月份=m.月份
+          AND s.确认='已核' AND m.状态='已核' AND m.月份 BETWEEN '2025-11' AND '2026-11'
+        GROUP BY 1 ORDER BY 1""").fetchall()
+    months={r[0]:r for r in monthly}
+    def pct(m):
+        a=months.get(m)
+        if a and a[2] and a[2]>0:
+            return 100*float(a[1])/float(a[2])
+        return None
+    now=pct('2026-11')
+    def delta(m):
+        b=pct(m)
+        return None if b is None or now is None else round(now-b,2)
+    def value(m,i):
+        return months[m][i] if m in months else None
+    trend=[]
+    for m in range(6,12):
+        key=f"2026-{m:02d}"
+        val=pct(key)
+        trend.append((key,None if val is None else round(val,2)))
+    rank=None
+    peers=0
+    if level!='集团' and now is not None:
+        rates=db.execute("""WITH cohort AS (
+           SELECT DISTINCT s.班制 FROM O41 s WHERE s.月份='2026-11' AND s.确认='已核'
+             AND s.部门 IN (SELECT 部门号 FROM v2_scope))
+           SELECT CASE WHEN ?='部门' THEN r.部门号 ELSE r.单位号 END,
+             100*sum(m.核实工作小时)/nullif(sum(m.应出勤小时-m.休假小时),0) AS rate
+           FROM E61 m JOIN O41 s ON s.记录号=m.标准 JOIN v2_roster r USING(员工)
+           WHERE s.确认='已核' AND m.状态='已核' AND m.月份='2026-11'
+             AND s.班制 IN (SELECT 班制 FROM cohort)
+           GROUP BY 1 HAVING rate IS NOT NULL""",[level]).fetchall()
+        peers=len(rates)
+        if peers>1:
+            rank=1+sum(round(r[1],6)>round(now,6) for r in rates)
+    trips, last_trips=db.execute("""SELECT countif(起日<=DATE '2026-11-30' AND 止日>=DATE '2026-11-01'),
+         countif(起日<=DATE '2026-10-31' AND 止日>=DATE '2026-10-01')
+         FROM E63 WHERE 结果<>'取消' AND 员工 IN (SELECT 员工 FROM v2_scope)""").fetchone()
+    follow=[] if level!="部门" else db.execute("""SELECT m.员工,v.姓名,sum(m.批准加班小时) h,
+        sum(m.批准加班小时) FILTER(m.月份='2026-11')
+        FROM E61 m JOIN v2_scope v USING(员工) JOIN O41 s ON m.标准=s.记录号
+        WHERE m.月份 BETWEEN '2026-09' AND '2026-11' AND m.状态='已核' AND s.确认='已核'
+        GROUP BY m.员工,v.姓名 HAVING count(DISTINCT m.月份)=3 AND h>0
+        ORDER BY h DESC,1 LIMIT 3""").fetchall()
+    return dict(level=level,trend=trend,change=delta('2026-10'),yearChange=delta('2025-11'),
+                rank=rank,peers=peers,leave=value('2026-11',3),lastLeave=value('2026-10',3),
+                travel=trips,lastTravel=last_trips,hours=value('2026-11',1),net=value('2026-11',2),
+                extra=value('2026-11',4),follow=follow)
+
+
+def v2_branches(db, path, labels, monthly, name, unit, level):
+    """Aggregate from stable department keys, never a list of named staff."""
+    # Only an approved movement ledger contains departures that are absent from today's directory.
+    movement = """SELECT 部门,期初,期末,上年同期,入职,离职,调入-调出 AS 调整
+        FROM O15 WHERE 月份='2026-11'""" if monthly else """
+        SELECT z.部门,
+            countif(a.起日<='2026-10-31' AND (a.止日 IS NULL OR a.止日>='2026-10-31')),
+            countif(a.起日<='2026-11-30' AND (a.止日 IS NULL OR a.止日>='2026-11-30')),
+            countif(a.起日<='2025-11-30' AND (a.止日 IS NULL OR a.止日>='2025-11-30')),
+            NULL::INTEGER,NULL::INTEGER,0
+        FROM E21 a JOIN O21 z ON a.岗位额度=z.记录号 WHERE a.关系='主岗' GROUP BY 1"""
+    codes={node['id']:(pos,node['label'],node['count']) for pos,node in enumerate(labels)}
+    entries=db.execute(f"""WITH links AS (
+          SELECT DISTINCT 部门号 AS dept, CASE WHEN ? THEN 单位号 ELSE 部门号 END AS node FROM v2_scope
+        ), moves(dept,before_n,after_n,year_n,hires,exits,adjust) AS ({movement}),
+        staff AS (
+          SELECT node,sum(before_n),sum(after_n),sum(year_n),sum(hires),sum(exits),sum(adjust)
+          FROM links JOIN moves USING(dept) GROUP BY node
+        ), tasks AS (
+          SELECT node,t.记录号,t.承诺日,t.实际完成日,
+            bool_and(e.结果='通过' AND e.验收日<=t.承诺日) verified
+          FROM links JOIN O31 t ON t.责任部门=dept LEFT JOIN E51 e ON e.任务=t.记录号
+          WHERE t.状态<>'取消' AND t.承诺日 BETWEEN DATE '2026-11-01' AND DATE '2026-12-31'
+          GROUP BY node,t.记录号,t.承诺日,t.实际完成日
+        ), delivery AS (
+          SELECT node,countif(承诺日<='2026-11-30') due,
+            countif(承诺日<='2026-11-30' AND 实际完成日<=承诺日 AND verified) met,
+            countif(承诺日>'2026-11-30' AND 实际完成日 IS NULL) upcoming
+          FROM tasks GROUP BY node
+        ), effort AS (
+          SELECT node,m.月份 month_id,100*sum(m.核实工作小时)/nullif(sum(m.应出勤小时-m.休假小时),0) rate
+          FROM links JOIN O41 o ON o.部门=dept JOIN E61 m ON m.标准=o.记录号 AND m.月份=o.月份
+          WHERE o.确认='已核' AND m.状态='已核' AND m.月份 IN ('2026-11','2026-10','2025-11')
+          GROUP BY node,month_id
+        ), rates AS (
+          SELECT node,max(rate) FILTER(month_id='2026-11') now_r,max(rate) FILTER(month_id='2026-10') then_r,
+            max(rate) FILTER(month_id='2025-11') year_r FROM effort GROUP BY node
+        )
+        SELECT staff.*,coalesce(due,0),coalesce(met,0),coalesce(upcoming,0),
+               round(now_r,2),round(now_r-then_r,2),round(now_r-year_r,2)
+        FROM staff LEFT JOIN delivery USING(node) LEFT JOIN rates USING(node) ORDER BY node""",[not path]).fetchall()
+    children=[]
+    for code,before,count,year,hires,exits,shift,due,met,upcoming,rate,delta,yoy in entries:
+        index,label,current=codes[code]
+        if current!=count or (monthly and before+hires-exits+shift!=count):
+            raise ValueError("Movement snapshot mismatch")
+        children.append(dict(label=label,path=path+[index],count=count,change=count-before,year=count-year,
+            hires=hires,exits=exits,transfers=shift,due=due,met=met,upcoming=upcoming,rate=rate,delta=delta,yoy=yoy))
+    if len(children)!=len(labels):
+        raise ValueError("Incomplete unit coverage")
+    def total(key):
+        return sum(row[key] for row in children)
+    count=total("count")
+    n=total("change")
+    count_text=f"净增 {n} 人" if n>0 else f"净减 {-n} 人" if n<0 else "在岗人数持平"
+    tier="部门" if path else "单位"
+    flow=(f"本月入职 {total('hires')} 人，离职 {total('exits')} 人。"
+          if monthly else "未提供单独的入离职流水。")
+    if path and monthly:
+        flow+=f"跨单位净调入 {total('transfers'):+d} 人。"
+    below=[r for r in children if r['due']>r['met']]
+    increases=[r for r in children if (r["delta"] or 0)>.05]
+    hours=v2_recent_run(db,level)
+    current_rate=hours['trend'][-1][1]
+    hours['follow']=[]
+    peak=max((r for r in children if r['rate'] is not None),key=lambda r:r['rate'],default=None)
+    due,met,upcoming=total('due'),total('met'),total('upcoming')
+    sections=[
+        v2_section("组织结构",f"{len(children)} 个直属{tier}，{count:,} 人在岗",
+            f"本月{count_text}。{flow}",[v2_table("组织规模",tier+" 月末在岗 环比人数 同比人数",
+              [(r["label"],r["count"],r["change"],r["year"]) for r in children],"月末有效主岗，同一层级汇总")],[]),
+        v2_section("人员配置",f"本月{count_text}",flow,
+            [v2_table("人员流动",tier+" 上月在岗 入职 离职 净调入 净变化 本月在岗",
+                [(r["label"],r["count"]-r["change"],r["hires"],r["exits"],r["transfers"],r["change"],r["count"]) for r in children],
+                "O15 人员流动月报" if monthly else "E21 月末主岗")],[]),
+        v2_section("组织能力",f"{met} 项按期验收，{due-met} 项未按期验收",
+            f"未按期验收涉及 {len(below)} 个{tier}。下月计划交付 {upcoming} 项。",
+            [v2_table("重点工作",tier+" 本月到期 按期验收 未按期 按期率 下月交付",
+                [(r["label"],r["due"],r["met"],r["due"]-r["met"],v2_rate(r["met"],r["due"]),r["upcoming"])
+                 for r in sorted(children,key=lambda x:x["met"]-x["due"])],"O31 按任务去重，全部对应成果在承诺日内通过验收")],[]),
+        v2_section("工时投入",f"{len(increases)} 个{tier}投入率较上月上升",
+            f"{peak['label']}投入率最高，为 {peak['rate']:.1f}%。" if peak else "缺少可比工时。",
+            [v2_table("工时对比",tier+" 投入率 环比（百分点） 同比（百分点）",
+                [(r["label"],None if r["rate"] is None else f"{r['rate']:.1f}%",r["delta"],r["yoy"]) for r in children],
+              "E61 核实工时除以扣除休假的应出勤小时")],[])]
+    team=dict(last=count-n,year=count-total("year"),hires=total("hires") if monthly else None,
+              exits=total("exits") if monthly else None,transfers=total("transfers"))
+    work=dict(due=due,met=met,upcoming=upcoming)
+    return dict(title=name,subtitle=unit or ("集团所属单位" if path else "集团汇总"),
+        count=count,sections=sections,focus=2,headline=sections[2]["heading"],detail=sections[2]["detail"],
+        insights=dict(team=team,work=work,run=hours,children=children),
+        metrics=[["月末在岗",f"{count:,} 人"],["净变化",f"{n:+d} 人"],["按期验收",f"{met}/{due} 项"],
+                 ["工时投入率",f"{current_rate:.1f}%" if current_rate is not None else "待核"]])
+
+
+def v2_org(db,name,unit,level,monthly):
     count,fresh= db.execute("SELECT count(*),countif(新人) FROM v2_scope").fetchone()
     if not count: raise ValueError("Empty scope")
     groups=db.execute("SELECT 岗位族,count(*),countif(新人) FROM v2_scope GROUP BY 1 ORDER BY 2 DESC,1").fetchall()
@@ -341,7 +553,47 @@ def v2_org(db,name,unit):
         JOIN O11 d ON d.记录号=p.接收部门 ORDER BY p.开始日 DESC,p.记录号""").fetchall()
     if support:
         workload["tables"].append(v2_table("支援记录","员工 接收部门 开始日 结束日 目的 原岗接续 反馈",support,"O42 支援安排，不另加工时",True))
-    return dict(title=name,subtitle=unit or ("集团所属单位" if name!="大连商品交易所集团" else "集团汇总"),
+    this_month,work=v2_recent_work(db,requirements,gap,peak,monthly)
+    if monthly:
+        previous=db.execute("SELECT 期初,上年同期 FROM O15 WHERE 月份='2026-11' AND 部门 IN (SELECT 部门号 FROM v2_scope)").fetchone()
+    if main and unit:
+        work.update(conflicts=len(conflicting),owner=main["姓名"],backup=alt["姓名"] if alt else None,checks=alt["missing"] if alt else [])
+    if work["items"]:
+        capability["tables"].append(v2_table("下月交付","任务 启动日 承诺日 责任部门",work["items"],"O31 未完成且未取消的下一月承诺"))
+    skill_map=V2Groups(set)
+    for employee,_,_,_,skills in people:
+        for label in skills.split('、'):
+            skill_map[label].add(employee)
+    work["coverage"]=sorted(((name,len(ids)) for name,ids in skill_map.items()),
+                            key=lambda k:(k[0] not in work["specialty"],-k[1],k[0]))
+    if work["coverage"]:
+        capability["tables"].append(v2_table("能力分布","已验证能力 独立履职人数",work["coverage"],"按履职人和能力去重"))
+    insights=dict(team=v2_recent_team(db,count,outside,len(people),vacant),
+                  work=work,
+                  run=v2_recent_run(db,level))
+    if monthly:
+        insights["team"].update(last=previous[0],year=previous[1])
+    insights["team"].update(slots=slots,frozen=frozen,families=len(groups),
+        openings=[(d,job,n) for _,d,job,_,_,_,n in gaps])
+    if this_month:
+        capability["tables"].append(v2_table("本月交付","任务 责任部门 承诺日 完成日 验收",this_month,"O31、E51 按任务核对承诺及全部验收记录"))
+    sustained=db.execute("""SELECT v.员工,v.姓名,v.部门,
+        max(rate) FILTER(WHERE 月份='2026-09'),max(rate) FILTER(WHERE 月份='2026-10'),
+        max(rate) FILTER(WHERE 月份='2026-11')
+      FROM v2_scope v JOIN (SELECT m.员工,m.月份,
+        100*m.核实工作小时/nullif(m.应出勤小时-m.休假小时,0) rate
+        FROM E61 m JOIN O41 s ON s.记录号=m.标准 WHERE m.状态='已核' AND s.确认='已核' AND m.应出勤小时>m.休假小时
+        AND m.月份 BETWEEN '2026-09' AND '2026-11') a USING(员工)
+      WHERE rate>110 GROUP BY 1,2,3 HAVING count(DISTINCT 月份)=3 ORDER BY 6 DESC,1""").fetchall()
+    insights["run"]["sustained"]=len(sustained)
+    if sustained:
+        workload["tables"].append(v2_table("持续高负荷","员工 部门 9月投入率 10月投入率 11月投入率",
+           [(e,n,d,*(f"{x:.1f}%" for x in rates)) for e,n,d,*rates in sustained],
+           "连续三个月投入率超过 110%，仅用于本次排班演示",True))
+    if insights["run"]["follow"]:
+        workload["tables"].append(v2_table("近期加班","员工 近三月合计 本月小时",
+                  insights["run"]["follow"],"E61 连续三个月已核，按批准加班小时排序，最多列三名",True))
+    return dict(title=name,insights=insights,subtitle=unit or ("集团所属单位" if name!="大连商品交易所集团" else "集团汇总"),
         count=count,newcomers=fresh,headline=head,detail=finding,
         sections=[structure,staffing,capability,workload],focus=2,
         metrics=[["主岗人数",f"{count:,}"],["集团新人",str(fresh)],["独立履职人数",str(len(people))],

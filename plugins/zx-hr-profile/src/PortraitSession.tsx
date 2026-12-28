@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
+import { OrgComparison, type Rollup } from './OrgComparison'
+import { OrgInsights, type OrgSignals } from './OrgInsights'
 import { ProfileRibbon } from './ProfileRibbon'
 import { I } from './Charts'
 import { Button, Card } from './ui'
@@ -15,9 +18,9 @@ type Evidence = {title: string; source: string; columns: string[]; rows: {employ
 type Dimension = {title: string; heading: string; detail: string; metrics: Metric[]; bars: [string, number][];
   tables: Evidence[]}
 type Profile = { title: string; subtitle: string; headline: string; detail: string;
-  count?: number; metrics: Metric[]; sections: Dimension[]; focus: number }
+  count?: number; newcomers?: number; insights?: OrgSignals|Rollup; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
-type Props = {group: GroupV2; path?: number[]; catalog: boolean; back: () => void; openEngine: () => void}
+type Props = {group: GroupV2; enter: (path:number[])=>void; path?: number[]; catalog: boolean; back: () => void; openEngine: () => void}
 type Inspect = (id: string) => void
 
 const matchPath = (a: number[], b: number[]) => b.every((v, i) => a[i] === v)
@@ -128,6 +131,46 @@ function Questions({p,navigate,close}: {p:Profile; navigate:(i:number)=>void; cl
   </div>
 }
 
+function OrgTree({group,path=[],enter}:{group:GroupV2;path?:number[];enter:(path:number[])=>void}){
+  const branches=organizationBranches(group,'').filter(u=>!path.length||u.index===path[0])
+  return <Card className="oi-tree" aria-label="组织结构图">
+    <button onClick={()=>enter([])}><I k="org" s={22}/>{group.profile.title}</button>
+    <div className="oi-branches" data-focused={!!path.length}>
+      {branches.map(u=><div key={u.index}>
+        <button onClick={()=>enter([u.index])}>{u.label}</button>
+        {!!path.length&&<div>{u.departments.map(d=>
+          <button key={d.index} aria-current={path[1]===d.index?'location':undefined}
+            onClick={()=>enter([u.index,d.index])}>{d.label}<I k="right" s={16}/></button>)}</div>}
+      </div>)}
+    </div>
+  </Card>
+}
+
+function OrgDetail({p,group,path,enter,tab,inspect,more,table}:{
+  p:Profile;group:GroupV2;path?:number[];enter:(path:number[])=>void;tab:number;inspect:Inspect;more:()=>void;table?:string
+}){
+  const s=p.sections[tab-1]
+  const [selected,choose]=useState(table)
+  const current=s.tables.find(t=>t.title===selected)??s.tables.find(t=>t.rows.length)??s.tables[0]
+  return <div className="v2-body oi-detail">
+    <section className="v2-title"><h1>{p.title}</h1>
+      {path?.length===2&&<Button variant="outline" onClick={more} aria-label={'成员 '+p.count}><I k="people" s={18}/>成员名册</Button>}
+    </section>
+    {tab===1&&<OrgTree {...{group,path,enter}}/>}
+    <Card className="oi-verdict">
+      <div className="v2-judgment">
+        <h3>{s.title}</h3><h2>{s.heading}</h2><p>{s.detail}</p>
+      </div>
+      {s.bars.length>0?<Bars section={s}/>:<Metrics data={s.metrics}/>}
+    </Card>
+    {current&&<Card className="oi-sources">
+      <nav aria-label="选择明细">{s.tables.map(t=>
+        <button aria-pressed={t===current} key={t.title} onClick={()=>choose(t.title)}>{t.title}</button>)}</nav>
+      <EvidenceTable key={current.title} table={current} inspect={inspect}/>
+    </Card>}
+  </div>
+}
+
 function View({p,tab,to,inspect,more,person,report}:
   {p:Profile;tab:number;to:(i:number)=>void;inspect:Inspect;more:()=>void;
    person:boolean;report:boolean}) {
@@ -140,7 +183,7 @@ function View({p,tab,to,inspect,more,person,report}:
       <span className="v2-icon"><I k={person?'user':'org'} s={32}/></span>
       <div><small>{p.subtitle}</small><h1>{p.title}</h1></div>
       <Metrics data={p.metrics}/>
-      {!person && <Button onClick={more} variant="outline"><I k="people" s={18}/>成员 {p.count}</Button>}
+      {!person && p.insights&&!('children' in p.insights) && <Button onClick={more} variant="outline"><I k="people" s={18}/>成员 {p.count}</Button>}
     </section>
     {!report && <Card className="v2-lead">
       <div className="v2-judgment">
@@ -170,6 +213,8 @@ export function PortraitSession(props:Props) {
   const [employee,setEmployee]=useState('')
   const [list,setList]=useState(path===undefined)
   const [orgTab,setOrgTab]=useState(0)
+  const [table,pickTable]=useState<string>()
+  const [deep,setDeep]=useState(false)
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
   const [query,setQuery]=useState(false)
@@ -196,8 +241,8 @@ export function PortraitSession(props:Props) {
     }).catch(()=>{if(!abort.signal.aborted)update({id:cacheKey})})
     return ()=>abort.abort()
   },[cacheKey,roster,catalog,person,path,employee,group,attempt])
-  useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey])
-  const navigate=(i:number)=>{setReport(false);setQuery(false);if(person)setPersonTab(i);else setOrgTab(i)}
+  useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey,table])
+  const navigate=(i:number,tableName?:string)=>{if(!person)pickTable(tableName);setReport(false);setQuery(false);if(person)setPersonTab(i);else setOrgTab(i)}
   const clearResult=()=>{retry(0);update(undefined)}
   const inspect=(id:string)=>{setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
   const leave=()=>{
@@ -210,7 +255,7 @@ export function PortraitSession(props:Props) {
   const title=path?.length===2?members[0]?.department:path?.length?members[0]?.unit:'集团'
   const refresh=()=>{setQuery(false);retry(n=>n+1)}
   const prev=person?(list?'花名册':title):'工作台首页'
-  return <div className="hr-container v2-shell" data-wk="v2">
+  return <div className="hr-container v2-shell" data-wk="v2" data-organization={!person}>
     {catalog?<div className="v2-main"><Catalog {...props}/></div>:<>
       {list && <div className="v2-main" hidden={person}>
         <RegisterV2 members={members} title={title} inspect={inspect} back={leave}/>
@@ -223,11 +268,21 @@ export function PortraitSession(props:Props) {
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
               <button aria-pressed={report} onClick={()=>{setReport(!report);setQuery(false)}}><I k="report"/>汇报</button></>}>
             <button className="hr-back" onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
-            <span className="hr-board">演示数据 · 2026.11.30</span>
+            {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
+              <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:
+              <span className="hr-board">演示数据 · 2026.11.30</span>}
           </ProfileRibbon>
           <div className="v2-main" ref={scroll}>
+            {!person&&!tab&&!report&&p.insights&&p.count!=null&&'children' in p.insights?
+              <OrgComparison title={p.title} count={p.count} insights={p.insights} enter={props.enter} to={navigate}/>:
+            !person&&!tab&&!report&&p.insights&&!('children' in p.insights)&&p.count!=null&&p.newcomers!=null?
+              <OrgInsights p={{...p,insights:p.insights,count:p.count,newcomers:p.newcomers}} to={navigate}
+                more={()=>{setQuery(false);setList(true)}} inspect={inspect} deep={deep} setDeep={setDeep}/>:
+            !person&&tab>0&&!report&&p.insights?
+              <OrgDetail key={cacheKey+'-'+tab+'-'+table} {...{p,group,path,tab,table,inspect}} enter={props.enter}
+                more={()=>{setQuery(false);setList(true)}}/>:
             <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} to={navigate}
-              more={()=>{setQuery(false);setReport(false);setList(true)}}/>
+              more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
           </div>
           {query && <Questions p={p} navigate={navigate} close={()=>setQuery(false)}/>}
         </>:<div className="v2-state" role="status">

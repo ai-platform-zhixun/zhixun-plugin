@@ -10,6 +10,8 @@ import { verifyWeKnora } from './weknora-desktop.mjs'
 // Inspect the same local build as the avatar regression without adding photos to ordinary packages.
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
   (process.env.HR_FACE_PACKAGE && ['inspect','profile-height','leadership','layer-org','layer-person','rotation','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT))
+const monthly=process.argv.includes('--monthly')
+if(monthly)process.env.ZHIXUN_HR_DATA_DIR=resolve('data/monthly')
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
@@ -294,7 +296,10 @@ try {
     console.log('PASS interactive analysis preview')
   } else if(interactive){
     await page.locator('.hp-unit').first().waitFor({timeout:45000})
-    if (process.argv.includes('--intelligent')) {
+    if(monthly){
+      await page.getByRole('button',{name:'组织画像',exact:true}).click()
+      await page.locator('.oi-comparison .oi-child').first().waitFor({timeout:30000})
+    } else if (process.argv.includes('--intelligent')) {
       await page.getByRole('button',{name:'查看智能产品部画像',exact:true}).first().click()
       await page.locator('.v2-title h1').waitFor({timeout:30000})
     }
