@@ -1734,18 +1734,22 @@ def v2_person(db, who, planned=False):
         v2_table("授权边界","能力 权限 范围 状态 截止日",licenses,"E36 业务授权")],
         [["本人申报",len(claims)],["独立验证",len(ok)],["授权记录",len(licenses)]])
     contributions=q("""SELECT g.验收日,g.成果名称,c.贡献,c.具体贡献,g.结果,
-            (SELECT count(DISTINCT 采用方) FROM E55 WHERE 成果=g.记录号 AND 状态='持续使用'),g.记录号
+            (SELECT count(DISTINCT 采用方) FROM E55 WHERE 成果=g.记录号 AND 状态='持续使用'),
+            f.角色,if(a.记录号=(SELECT 任职 FROM v2_scope),'现岗','原岗'),
+            (SELECT 名称 FROM E31 WHERE 记录号=f.能力),
+            (SELECT string_agg(DISTINCT 结论,'、' ORDER BY 结论) FROM E35 WHERE 分工=f.记录号 AND 成果=g.记录号),
+            g.记录号
             FROM E52 c JOIN E24 f ON c.分工=f.记录号 JOIN E21 a ON f.任职=a.记录号
             JOIN E51 g ON g.记录号=c.成果 AND g.任务=f.任务 WHERE a.员工=? AND c.确认<>'待核'
             ORDER BY g.验收日 DESC,g.记录号""")
     annual=q("SELECT 年度,等级,发布日,适用标准 FROM E53 WHERE 员工=? ORDER BY 1 DESC")
-    awards=q("SELECT 名称,层级,角色,获得日 FROM E54 WHERE 员工=? ORDER BY 获得日 DESC")
+    awards=q("SELECT 名称,层级,角色,获得日,类型 FROM E54 WHERE 员工=? ORDER BY 获得日 DESC")
     accepted={r[-1] for r in contributions if r[4]=='通过'}
     reused={r[-1] for r in contributions if r[5] and r[-1] in accepted}
-    output_tables=[v2_table("已确认的贡献","验收日 成果 贡献类型 本人工作 验收 复用部门",
-                            [r[:-1] for r in contributions],"E51、E52、E55 按成果号去重"),
+    output_tables=[v2_table("已确认的贡献","验收日 成果 贡献类型 本人工作 验收 复用部门 任务角色 任职阶段 任务能力 履职结论",
+                            [r[:-1] for r in contributions],"E24 分工、E35 同分工同成果、E51、E52、E55"),
                    v2_table("年度考核","年度 结果 发布日 口径",annual,"E53 已发布结果")]
-    if awards:output_tables.append(v2_table("荣誉与创新","名称 层级 角色 获得日",awards,"E54 荣誉创新"))
+    if awards:output_tables.append(v2_table("荣誉与创新","名称 层级 角色 获得日 类型",awards,"E54 荣誉创新"))
     results=v2_section("成就信息",f"参与 {len(accepted)} 项通过验收的成果"+(f"，其中 {len(reused)} 项被复用" if reused else ""),
          contributions[0][3]+"。" if contributions else "尚无已确认贡献，不能从项目署名推定。",output_tables,
          [["通过验收",len(accepted)],["持续复用",len(reused)],["荣誉记录",len(awards)]])
