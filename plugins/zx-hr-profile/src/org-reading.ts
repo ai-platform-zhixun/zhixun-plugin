@@ -16,14 +16,23 @@ export type Child = {
   due:number;met:number;upcoming:number;rate:number|null;delta:number|null;yoy:number|null;facts:Facts
 }
 type YearPair = {label:string;current:string;next:string}
+export type ReviewEvidence={
+  ages:[string,number,number,number,number,number,number,number,number][]
+  skills?:[number,number,number,number,number,number]
+  months?:[string,number,number,number,number,number][]
+  pressure?:[string,number][]
+  allocation?:[string,number,number|null][]
+  project?:[string,number]|null
+}
 export type Signals = {
+  review?:ReviewEvidence
   facts:Facts;children?:Child[]
   team:{staffing?:Staffing;last:number|null;year:number|null;formed?:string;rotations?:{origin:string;count:number}[];hires?:number|null;exits?:number|null;transfers?:number;outside?:number
     management?:{title:string;count:number;job:string;area:string;reports:number}[]
     capacity?:{original:number;increase:number;hires:number;leave:number;available:number
       roles:{label:string;slots:number;count:number;hires:number;leave:number;available:number}[]}
     levels?:number[];ladder?:{label:string;count:number;levels:number[];path?:number[]}[]}
-  run:{level:string;trend:Period[];change:number|null;yearChange:number|null;rank:number|null;peers:number
+  run:{day?:{date:string;present:number|null;leave:number|null;travel:number|null};level:string;trend:Period[];change:number|null;yearChange:number|null;rank:number|null;peers:number
     leave:number|null;lastLeave:number|null;follow?:[string,string,number,number][];extra:number|null}
   work:{met:number;due:number;upcoming:number;gap?:number;overlap?:string;until?:string;owner?:string;backup?:string
     annual?:(YearPair&{path:number[]})[]

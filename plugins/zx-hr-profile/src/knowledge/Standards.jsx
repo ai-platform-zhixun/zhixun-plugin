@@ -102,8 +102,8 @@ function Jobs({f,c,open,editJob}){
 function Settings({c,f,open,pickTemplate,step,editJob}){
  const {jobs,d,a,b,orgWarn,issue,quota}=f
  const rows=[
- ['组织结构','tree',[['岗位编制',jobs.length+' 类岗位 · '+quota+' 个编制'],['管理人员配比',c.firstBand+' 人内最多 '+c.baseManagers+' 人，每增 '+c.band+' 人加 '+c.increment+' 人'],['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%']],a,orgWarn,'org'],
- ['人员配置','people',[['专业人员',f.prof+' 人'],['近三年首次入职集团',d.new+' 人 · '+(f.prof?+(100*d.new/f.prof).toFixed(1)+'%':'—')],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff']]
+ ['组织结构','tree',[['岗位编制',jobs.length+' 类岗位 · '+quota+' 个编制'],['管理人员配比',c.firstBand+' 人内最多 '+c.baseManagers+' 人，每增 '+c.band+' 人加 '+c.increment+' 人']],a,orgWarn,'org'],
+ ['人员配置','people',[['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员',f.prof+' 人'],['近三年首次入职集团',d.new+' 人 · '+(f.prof?+(100*d.new/f.prof).toFixed(1)+'%':'—')],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff']]
  return step===0?<Positioning {...{c,f,open,pickTemplate}}/>:<>
  <Jobs {...{c,f,open,editJob}}/>
  <SettingsSummary f={f} c={c} open={open}/>
@@ -145,7 +145,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  {modal==='staff'&&<>
  <h3>新老员工搭配</h3><p>统计近三年首次入职集团的专业人员，不含部门级管理人员。</p>
  <NumberField {...props} text="近三年新入职占比下限" k="fresh" unit="%" min={0} max={100}/>
- <p>{test.topics[1].conclusion||test.topics[1].alerts[0]?.proof||(draft.fresh?'暂无专业人员记录。':'已关闭占比判断。')}</p>
+ <p>{[...test.topics[1].alerts,...test.topics[1].ok].find(a=>a.key==='fresh')?.proof||(draft.fresh?'暂无专业人员记录。':'已关闭占比判断。')}</p>
  </>}
  {modal==='grade'&&<>
  <h3>职级比例 · 初级 / 中级 / 高级及以上</h3><GradeSource c={draft}/><StandardMatrix f={test} c={draft}/>
@@ -173,7 +173,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  </>}</>
 }
 
-const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'组织结构 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'工时投入',tasks:'重点工作'}
+const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'人员配置 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'工时投入',tasks:'重点工作'}
 
 function Choose({departments,name,pick}){
  const [query,search]=useState('')
@@ -230,11 +230,11 @@ function Preview({f,c,previous,back}){
   </section>
   <div className="results-tabs">{f.topics.map((t,i)=><button key={t.name} aria-pressed={index===i} onClick={()=>choose(i)}>{t.name} · {t.status}</button>)}</div>
   <section>
-   {index<2&&<div className="hr-container v2-shell" data-wk="v2"><div className="sr-review">
-    {index===0&&<GradeChart data={{goal:f.goal,actual:f.grade}}/>}
+   {index===1&&<div className="hr-container v2-shell" data-wk="v2"><div className="sr-review">
+    <GradeChart data={{goal:f.goal,actual:f.grade}}/><Stacks data={f}/>
     <Stacks data={f} tenure={index===1}/>
    </div></div>}
-   {index===0&&<><StandardMatrix f={f} c={c}/><BandChart d={f.d} c={c}/></>}
+   {index===0?<BandChart d={f.d} c={c}/>:index===1&&<StandardMatrix f={f} c={c}/>}
    {index===1&&<div className="plainline">近三年首次入职集团<b>{f.d.new} / {f.prof} 名专业人员</b></div>}
    {index===2&&<p>按已登记的岗位必需技能和职级标准核对。缺少登记不等于不具备能力。</p>}
    {index>=3&&<p>统计月份 {f.d.month||'暂无记录'}</p>}

@@ -84,7 +84,7 @@ export function evaluate(f,c){
  const expert=jobs[c.expJob]
  const role=main.n&&c.min?check('level/'+main.name,senior<c.min,main.name.replace('工程师','岗')+type+'人员'+(senior<c.min?'少 '+(c.min-senior)+' 人':'已达标'),
   main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min?'初级员工有 '+main.grades[0]+' 人，日常指导力量偏薄。':''),
-  smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先从能独立交付的初级员工中选拔骨干，再考虑跨部门调入。':'核对现有人员的独立履职经历，再决定内部培养或调入。'):null
+  smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先复核现有人员的职责和任职条件，确有岗位缺口再考虑调入。':'核对现有人员的独立履职经历，再决定内部培养或调入。'):null
  const lead=c.expert&&expert.n?check('expert/'+expert.name,!expert.experts,expert.name+(expert.experts?'已配备专家':'暂无专家级人员'),
   '该岗要求至少 1 名专家，现有 '+expert.experts+' 名。','先明确谁能牵头专业工作，再决定内部调配或外部引进。'):null
  if(prof){
@@ -96,10 +96,10 @@ export function evaluate(f,c){
   const advice=role?.warn&&!c.scope&&roleGap<=-diff[1]
    ?'中级人员差额中，优先解决'+main.name.replace('工程师','岗')+'的 '+roleGap+' 人缺口。先评估内部培养和调配，避免重复增员。'
    :'结合岗位要求评估内部培养和调配，职级差额不直接作为增编人数。'
-  org.push(check('mix',!!outside.length,outside.length?'职级配置 · '+outside.join('、'):'部门职级比例符合目标',
+  staff.push(check('mix',!!outside.length,outside.length?'职级配置 · '+outside.join('、'):'部门职级比例符合目标',
    deltas.length?prof+' 名专业人员中，与目标相比，'+deltas.join('，')+'。':'各档人数与目标一致。',advice))
  }
- org.push(...(c.staffFirst?[role,lead]:[lead,role]).filter(Boolean))
+ staff.push(...(c.staffFirst?[role,lead]:[lead,role]).filter(Boolean))
  if(prof&&c.fresh>0&&Number.isInteger(d.new)&&d.new>=0&&d.new<=prof){
   const low=100*d.new/prof<c.fresh
   staff.push(check('fresh',low,low?'近三年新入职人员占比偏低':'新入职占比达标',prof+' 名专业人员中，'+d.new+' 人近三年首次入职集团，占 '+pct(100*d.new/prof)+'，'+(low?'低于':100*d.new/prof===c.fresh?'达到':'高于')+'部门设定的 '+c.fresh+'% 下限。','结合岗位需求安排校园招聘和内部培养，保持人才接续。'))
@@ -113,8 +113,8 @@ export function evaluate(f,c){
  const topics=[topic('组织结构',org),topic('人员配置',staff),topic('组织能力',skills),topic('工作负荷',workload),topic('出勤休假',leave)]
  const manager=org.find(x=>x.key==='management')
  const summary=[
-  [jobs.length?jobs.length+' 类岗位的在册人数均与编制一致':'',manager?manager.title:'',prof?'各职级占比符合目标':''].filter(Boolean).join('，')+'。',
-  staff.length?staff[0].title+'。'+staff[0].proof:'',
+  [jobs.length?jobs.length+' 类岗位的在册人数均与编制一致':'',manager?manager.title:''].filter(Boolean).join('，')+'。',
+  staff.map(item=>item.title+'。'+item.proof).join(''),
   skills.length+' 项岗位技能检查均通过，各职级的技能登记水平均达到要求。',
   workload.length+' 类岗位的平均工时饱和度均未超过 '+c.load+'% 的关注线。',
   leave.length+' 类岗位的休假工时占比均未超过 '+c.leave+'% 的关注线。',

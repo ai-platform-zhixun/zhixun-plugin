@@ -1,3 +1,4 @@
+import { AbilityBrief, PeopleEvidence } from './ProfessionalReview'
 import { InsightLogo } from './InsightLogo'
 import { type ReactNode } from 'react'
 import { I } from './Charts'
@@ -5,13 +6,13 @@ import type { Signals } from './org-reading'
 import { deriveStructure, labels, type Review } from './structure-review'
 import { sum, share, details } from './staffing'
 
-function Reading({children}:{children:Review['grades']}){
+export function Reading({children}:{children:Review['grades']}){
   const {analysis,advice}=children
   return <div className="sr-reading"><strong><InsightLogo size={28}/>智询洞察</strong><div><b>分析</b>{analysis}<p><b>建议</b>{advice}</p></div></div>
 }
-function Block({id,name,warning,action,children,reading}:{id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:Review['grades']}){
+export function Block({id,name,warning,action,children,reading,status}:{status?:string;id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:Review['grades']}){
   return <section className={'sr-block sr-'+id} tabIndex={-1}>
-    <header><h2>{name}</h2><span data-alert={warning}>{warning?'需关注':'正常'}</span>{action}</header>
+    <header><h2>{name}</h2><span data-alert={warning}>{status??(warning?'需关注':'正常')}</span>{action}</header>
     <div className="sr-body">{children}</div>
     <Reading>{reading}</Reading>
   </section>
@@ -87,9 +88,7 @@ export function StructureReview({signals,name,people,back}:{signals:Signals;name
       <h1>{name} · {people?'人员配置':'组织结构'}</h1>
       <span>核编 <b>{signals.facts.slots}</b>　 在册 <b>{p.count}</b>　 在岗 <b>{p.onDuty}</b></span>
     </div>
-    {people?<Block id="tenure" name="新老员工搭配" warning={d.staffAlert} reading={d.staff}>
-      <h3>各岗位专业人员 · 按首次入职集团时间</h3><Stacks data={d} tenure/>
-    </Block>:<>
+    {people?<><GradeBlock data={d}/><PeopleEvidence signals={signals} data={d}/></>:<>
       <Block id="roles" name="岗位设置" warning={!!d.missing.length} reading={d.roles}>
         <div className="sr-tree"><b>{p.label}</b><div>{jobs.map(j=>
           <div key={j.label} title={j.task}><strong>{j.name}</strong><span>编制 {j.slots} 人</span></div>)}</div></div>
@@ -112,16 +111,14 @@ export function StructureReview({signals,name,people,back}:{signals:Signals;name
           </table>
         </div>
       </Block>
-      <GradeBlock data={d}/>
     </>}
   </div>
 }
 
-export function ReviewBriefs({data:d,open,report,rotations}:{data:Review;rotations:Signals['team']['rotations'];open:(i:number)=>void;report:boolean}){
+export function ReviewBriefs({data:d,open,report,signals}:{data:Review;signals:Signals;open:(i:number)=>void;report:boolean}){
   return <div className="sr-briefs">{['组织结构','人员配置'].map((name,i)=>
     <section key={name} tabIndex={-1} data-evidence={i?'staffing':'structure'} className="sr-block">
       <header><h2>{name}</h2>{!report&&<button aria-label={name+'维度详情'} onClick={()=>open(i+1)}>维度详情 <I k="right" s={16}/></button>}</header>
-      <Reading>{i?d.staff:d.summary}</Reading>
-      {i===1&&rotations?.map(row=><small key={row.origin}>从{row.origin}轮入 {row.count} 人</small>)}
-    </section>)}</div>
+      <Reading>{i?d.scenario?d.summary:d.staffCount?d.grades:d.staff:d.structureOnly}</Reading>
+    </section>)}<AbilityBrief signals={signals} open={open} report={report}/></div>
 }

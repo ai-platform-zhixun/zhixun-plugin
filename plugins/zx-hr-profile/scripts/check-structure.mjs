@@ -18,11 +18,18 @@ export async function checkStructure(page,out){
   await at('.pr-dimensions button:has-text("组织结构")').click()
   await at('.sr-review').waitFor()
   const text=()=>at('.sr-review').innerText()
+  assert.doesNotMatch(await text(),/职级配置/)
+  assert.match(await text(),/最多 2 名/)
+  assert.equal(await page.locator('.sr-block').count(),3)
+  for(const id of ['roles','seats','managers'])await snapshot('.sr-'+id,id+'-1440')
+  await button('返回智询洞察').click()
+  await button('人员配置维度详情').click()
+  await at('.sr-grades').waitFor()
+  assert.match(await text(),/年龄结构.*新老员工搭配/s)
   assert.match(await text(),/初级.*中级/s)
   assert.match(await text(),/中级少 2 人/)
-  assert.match(await text(),/最多 2 名/)
-  assert.equal(await page.locator('.sr-block').count(),4)
-  assert.equal(await page.locator('.sr-reading').count(),4)
+  assert.equal(await page.locator('.sr-block').count(),3)
+  assert.equal(await page.locator('.sr-reading').count(),3)
   for(const [width,dark] of [[1440,false],[1240,true],[940,false],[768,true]]){
     await page.setViewportSize({width,height:960})
     await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
@@ -39,11 +46,11 @@ export async function checkStructure(page,out){
           centered:Math.abs(mid(label)-mid(row))<=1&&!!logo&&Math.abs(mid(logo)-mid(label))<=1}
       })
     })
-    assert.deepEqual(alignment,Array(4).fill({logo:true,centered:true}))
+    assert.deepEqual(alignment,Array(3).fill({logo:true,centered:true}))
     console.log('PASS insight logo and vertical center',width,dark)
     if(width===1440)await snapshot('.sr-grades .sr-reading','智询洞察')
 
-    if(width>=1200)for(const id of ['roles','seats','managers','grades'])await snapshot('.sr-'+id,id+'-'+width)
+    if(width>=1200)for(const id of ['grades','ages','tenure'])await snapshot('.sr-'+id,id+'-'+width)
   }
   assert.doesNotMatch(await text(),/数据库参考|知识库方案/)
   assert.match(await text(),/部门目标/)
@@ -59,8 +66,26 @@ export async function checkStructure(page,out){
   await button('返回智询洞察').click()
   await at('.oi-grid').waitFor()
   assert.match(await at('.oi-grid').innerText(),/2 项需关注/)
+  for(const [name,first,parts] of [['组织能力','ability',['ability','register','training']],['工时投入','load',['load','pressure','allocation']]]){
+    await at('.pr-dimensions button:has-text("'+name+'")').click()
+    await at('.sr-'+first).waitFor()
+    assert.equal(await page.locator('.sr-reading').count(),3)
+    if(first==='ability'){
+      assert.match(await text(),/9 条.*7 人/s)
+      await button('全部技能').click()
+      await at('.ev-skill button:nth-of-type(2)').click()
+    }else assert.match(await text(),/817 小时/)
+    for(const width of [1440,1240,940,768]){
+      await page.setViewportSize({width,height:960})
+      await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),width===1240||width===768)
+      await page.waitForTimeout(230)
+      assert.deepEqual(await page.locator('.sr-review,.sr-body,.sr-block,.ev-split').evaluateAll(ns=>ns.filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.className)),[])
+      if(width>=1200)for(const id of parts)await snapshot('.sr-'+id,id+'-'+width)
+    }
+    await button('返回智询洞察').click()
+    await at('.oi-grid').waitFor()
+  }
   await button('组织结构维度详情').click()
-  await at('.sr-review').waitFor()
-  assert.match(await text(),/中级少 2 人/)
+  await at('.sr-roles').waitFor()
   console.log('PASS department structure / local data / charts / themes / both entrances')
 }

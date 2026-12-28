@@ -6,11 +6,12 @@ import { useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { Card } from './ui'
 import { GroupTitle } from './GroupTitle'
-import { Summary, Trend } from './OrgInsights'
+import { skillRows,workloadRows,rollout } from './review-evidence'
+import { Summary } from './OrgInsights'
 import { ShareRing, TopicNav, useInsightTopic } from './OrgTopics'
 import { OrgComparison } from './OrgComparison'
 import { PeopleSection, Operations, Deliveries } from './OrgSections'
-import { diagnose, num, point, shift, share, type OpenDetail, type Signals } from './org-reading'
+import { diagnose, num, shift, share, type OpenDetail, type Signals } from './org-reading'
 
 export type DashboardProps={
   title:string;unit?:string;count:number;insights:Signals
@@ -27,7 +28,7 @@ function Usage({slots,count}:{slots:number;count:number}){
     编制使用率
   </div>
 }
-type TeamRowProps={label:'组织结构'|'人员配置';text:string;alert:boolean;open:()=>void}
+type TeamRowProps={label:'组织结构'|'人员配置'|'组织能力';text:string;alert:boolean;open:()=>void}
 function TeamRow({label,text,alert,open}:TeamRowProps){
   const status=alert?'提醒':'正常'
   const short=text.length>18?text.replace(/岗?(缺|超)编 (\d+) 人/g,'$1$2人'):text
@@ -47,7 +48,16 @@ export function OrgDashboard(props:DashboardProps){
   const topics=[['人员队伍','people'],['运行情况','graph'],['重点工作','work']] as const
   const a=diagnose(s,count)
   const data=focused?deriveStructure(s):undefined
-  const onDuty=s.team.staffing?.onDuty??s.team.capacity?.available
+  const skills=skillRows(s), tasks=skills.filter(v=>v.below||v.missing).length
+  const jobs=workloadRows(s)
+  const pressure=jobs.filter(v=>(v.rate??0)>110).length
+  const leave=jobs.filter(v=>(v.leave??0)>20).length
+  const plan=data&&!a.missed&&!data.count?rollout(s):undefined
+  const day=r.day,month=s.review?.months?.at(-1)?.[0]??r.trend.at(-1)?.[0]
+  const changeMonth=month?Number(month.slice(-2))+' 月':'已核'
+  const runDetail=()=>props.report?choose(1):to(4)
+  const date=day?Number(day.date.slice(5,7))+' 月 '+Number(day.date.slice(-2))+' 日':'当日'
+  const alertCount=(n:number)=>n?n+' 项需关注':'正常'
   const movement=a.flow?'入职 '+s.team.hires+' · 离职 '+s.team.exits+(s.team.transfers?' · 净调'+(s.team.transfers>0?'入 ':'出 ')+Math.abs(s.team.transfers):''):''
   function evidence(topic?:'职级'|'年龄'){
     props.onEvidence?.(topic)
@@ -63,7 +73,7 @@ export function OrgDashboard(props:DashboardProps){
     <div className="oi-grid">
       <Summary icon="people" label="人员队伍" caption="在册人数"
         metric={<>{num(count)}<small>人</small></>}
-        comparison={<span className="od-quota">核定 {num(f.slots)} 人{onDuty!=null?' · 实际在岗 '+num(onDuty)+' 人':f.slots!==count?' · '+(count<f.slots?'少 ':'多 ')+Math.abs(f.slots-count)+' 人':''}</span>}
+        comparison={<span className="od-quota">核定 {num(f.slots)} 人{f.slots!==count?' · '+(count<f.slots?'少 ':'多 ')+Math.abs(f.slots-count)+' 人':''}</span>}
         baseline={<div className="od-baselines">
           <span title={a.flow||undefined}>与上月比 <b>{shift(a.change)}{movement&&<small className="od-flow-detail" aria-label={a.flow}>{movement}</small>}</b></span>
           {s.team.formed?<span>{s.team.formed.slice(0,4)} 年新设部门</span>:<span>与去年同期比 <b>{shift(a.year)}</b></span>}
@@ -72,19 +82,26 @@ export function OrgDashboard(props:DashboardProps){
         go={()=>choose(0)}>
         <div className="oi-note oi-team-notes">
           <TeamRow label="组织结构" text={data?data.count?data.count+' 项需关注':'正常':a.teamNote} alert={data?!!data.count:a.roleConcern} open={()=>evidence()}/>
-          <TeamRow label="人员配置" text={data?data.staffAlert?'1 项需关注':data.smart&&data.prof?'正常':data.prof?'近三年新入职 '+data.fresh+' 人':'暂无记录':a.config.text} alert={data?data.staffAlert:a.config.alert} open={()=>evidence(data?'年龄':a.config.topic)}/>
+          <TeamRow label="人员配置" text={data?alertCount(data.staffCount):a.config.text} alert={data?!!data.staffCount:a.config.alert} open={()=>evidence(data?'年龄':a.config.topic)}/>
+          {data&&<TeamRow label="组织能力" text={skills.length?tasks?tasks+' 项待核实':'正常':'待核实'} alert={!!tasks} open={()=>choose(0,'capability')}/>}
+
         </div>
       </Summary>
-      <Summary icon="graph" label="运行情况" caption="本月工时投入率"
-        metric={a.now==null?'—':<>{a.now.toFixed(1)}<small>%</small></>}
-        comparison={<span className="od-quota">高负荷 <b>{f.high}</b> 人</span>}
-        baseline={<div className="od-baselines">
-          <span>与上月比 <b>{point(r.change)}</b></span>
-          {s.team.formed?<span>新设部门，暂无同期数据</span>:<span>与去年同期比 <b>{point(r.yearChange)}</b></span>}
-        </div>}
-        visual={<Trend points={r.trend} mini/>} note={a.highNote}
-        alert={!!(f.sustained||f.frequent)} go={()=>choose(1)} open={()=>choose(1)}/>
-      <Summary icon="work" label="重点工作" caption="本月按期验收"
+      <Card className="oi-summary">
+        <h2><button onClick={()=>choose(1)}><i><I k="graph" s={22}/></i>运行情况<I k="right" s={20}/></button></h2>
+        <button type="button" className="ev-grid" onClick={runDetail} aria-label={'运行情况详情 · '+date}>
+        {([['当日实际到岗',day?.present,'人','people'],[changeMonth+'饱和度',a.now,'%','clock'],['当日休假',day?.leave,'人','calendar'],['当日出差',day?.travel,'人','work']] as const).map(([label,value,unit,icon],i)=>
+          <span key={label} title={i===1?month+' 已核工时 ÷ 可用工时':date+' · '+(value==null?'当日记录不完整':label)}>
+            <span><I k={icon} s={16}/>{label}</span>
+            {value==null?<b className="ev-missing">待核</b>:<strong>{i===1?value.toFixed(1):num(value)}<small>{unit}</small></strong>}
+          </span>)}
+        </button>
+        <div className="ev-links">
+          <button onClick={runDetail} data-alert={jobs.length?!!pressure:!!f.high}>工作负荷<b>{jobs.length?alertCount(pressure):f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
+          <button onClick={()=>choose(1)} data-alert={!!leave}>出勤休假<b>{day&&day.present==null?'当日待核':jobs.length?alertCount(leave):'查看月度记录'}</b><I k="right" s={16}/></button>
+        </div>
+      </Card>
+      <Summary icon="work" label="重点工作" caption={s.review?.months?.length?changeMonth+'按期验收':'本月按期验收'}
         metric={w.due?<>{num(w.met)}<small> / {num(w.due)} 项</small></>:'—'}
         comparison={<span className="od-quota">下月交付 {num(w.upcoming)} 项</span>}
         baseline={<div className="od-baselines">
@@ -96,7 +113,7 @@ export function OrgDashboard(props:DashboardProps){
     </div>
     <Card className="od-summary">
       <header><InsightLogo size={30}/><h2>综合洞察</h2></header>
-      <p>{a.reading}{a.action&&<strong>建议　{a.action}</strong>}</p>
+      <p>{plan?plan.analysis+(a.sustained?' '+a.sustained.name+'有 '+a.sustained.sustained+' 人连续三个月高负荷。':''):a.reading}{(plan||a.action)&&<strong>建议　{plan?.advice??a.action}</strong>}</p>
       {!props.report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}
     </Card>
     <section ref={review} className="oi-review" aria-label="组织分析">

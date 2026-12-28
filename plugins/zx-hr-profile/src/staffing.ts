@@ -3,7 +3,7 @@ export type DepartmentStaffing = {
   heads:number;expected:number;deputies:number;planned:number;limit:number;step:number;activeManagers:number
   grades:number[];activeGrades:number[];bands:number[];activeBands:number[];reference:number[]|null
 }
-export type Staffing = DepartmentStaffing & {departments:DepartmentStaffing[];posts?:{label:string;on:number;levels:number[];recent:number;task:string}[]}
+export type Staffing = DepartmentStaffing & {departments:DepartmentStaffing[];posts?:{register?:[string,number,number,number,number,number,number][];hours?:[number,number,number|null];absence?:[number,number];month?:string;label:string;on:number;levels:number[];recent:number;task:string}[]}
 
 export const gradeNames=['专家级','资深级','执行级','高级','中级','初级','助理级']
 export const bandNames=['高级及以上','中级','初级及以下']

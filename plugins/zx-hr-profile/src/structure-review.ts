@@ -37,9 +37,10 @@ function structureFacts(s:Signals){
   })
   const app=smart?jobs.find(j=>j.name==='应用工程师'):undefined
   const appGap=app&&app.n>0?Math.max(0,2-app.levels[1]):0
-  const count=missing.length+gaps.length+Number(managerIssue)+Number(!!changes.length)+Number(!!appGap)
+  const count=missing.length+gaps.length+Number(managerIssue)
   const staffAlert=smart&&prof>0&&fresh*100<prof*25
-  return {policy,jobs,smart,missing,gaps,cap,managerIssue,actual,prof,fresh,ratio,goal,app,appGap,changes,count,staffAlert}
+  const staffCount=Number(!!changes.length)+Number(!!appGap)+Number(staffAlert)
+  return {staffCount,policy,jobs,smart,missing,gaps,cap,managerIssue,actual,prof,fresh,ratio,goal,app,appGap,changes,count,staffAlert}
 }
 export type StructureFacts=NonNullable<ReturnType<typeof structureFacts>>
 export function deriveStructure(s:Signals){
