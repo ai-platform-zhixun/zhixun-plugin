@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { type ReactNode } from 'react'
 import { I } from './Charts'
 import type { Signals } from './org-reading'
@@ -5,7 +6,7 @@ import { deriveStructure, labels, type Review } from './structure-review'
 import { sum, share, details } from './staffing'
 
 function Reading({children}:{children:ReactNode}){
-  return <div className="sr-reading"><strong><I k="sparkle" s={19}/>智询洞察</strong><div>{children}</div></div>
+  return <div className="sr-reading"><strong><InsightLogo size={28}/>智询洞察</strong><div>{children}</div></div>
 }
 function Block({id,name,warning,action,children,reading}:{id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:ReactNode}){
   return <section className={'sr-block sr-'+id} tabIndex={-1}>

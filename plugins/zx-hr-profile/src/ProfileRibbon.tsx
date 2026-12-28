@@ -1,11 +1,12 @@
+import { InsightLogo } from './InsightLogo'
 import type { ReactNode } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
 import { tabs, type Kind } from './studio'
 
 const icons = {
-  org: ['sparkle', 'tree', 'people', 'medal', 'clock'],
-  person: ['sparkle', 'user', 'work', 'medal', 'degree', 'clock'],
+  org: ['tree', 'people', 'medal', 'clock'],
+  person: ['user', 'work', 'medal', 'degree', 'clock'],
 }
 
 interface Props {
@@ -23,7 +24,7 @@ interface Props {
 export function ProfileRibbon({ kind, active, insights, navigate, children, chat, tools, dimensionLabels }: Props) {
   const labels = ['智询洞察', ...(dimensionLabels ?? tabs[kind].slice(1, -1))]
   const symbols = dimensionLabels && kind === 'person'
-    ? ['sparkle', 'user', 'work', 'medal', 'compare', 'degree', 'clock', 'trend'] : icons[kind]
+    ? ['user', 'work', 'medal', 'compare', 'degree', 'clock', 'trend'] : icons[kind]
   return (
     <header className="profile-ribbon">
       <div className="pr-controls">{children}</div>
@@ -34,7 +35,7 @@ export function ProfileRibbon({ kind, active, insights, navigate, children, chat
         </button>}
         {labels.map((label, i) => (insights || i > 0) && (
           <button type="button" key={label} aria-pressed={active === i} onClick={() => navigate(i)}>
-            <I k={symbols[i]} s={25} />
+            {i === 0 ? <InsightLogo size={25}/> : <I k={symbols[i - 1]} s={25} />}
             <span>{label}</span>
           </button>
         ))}

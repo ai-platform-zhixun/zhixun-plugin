@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { analysisGroups } from './analysis-groups'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { I } from './Charts'
@@ -95,7 +96,7 @@ function TopicRow({topic,source,full}:{topic:Topic;source:string;full:boolean}){
   const gen=useDimensionGeneration()
   const evidence=topic.evidence.length?topic.evidence:topic.plots.flatMap(values)
   return <section tabIndex={-1} className="tp-section ly-group-insight tp-insight" data-section={topic.name} aria-label={topic.name+' 智询洞察'}>
-    <h4 className="ly-insight-label" aria-label="智询洞察" title="智询洞察"><I k="spark" s={14}/>{topic.name}</h4>
+    <h4 className="ly-insight-label" aria-label="智询洞察" title="智询洞察"><InsightLogo/>{topic.name}</h4>
     <div className="ly-group-copy">
       {gen.pending?<Loading inline/>:<p className="tp-result"><InsightNumbers text={topic.insight}/></p>}
       {full&&<p className="tp-context">{topic.context}</p>}

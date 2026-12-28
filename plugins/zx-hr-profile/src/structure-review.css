@@ -23,7 +23,7 @@
   & .sr-block header>[data-alert=true] {color:var(--sr-warn);background:#eb9c191c}
   & .sr-block header>button {margin-left:auto}
   & .sr-body {flex:1;display:flex;flex-direction:column;justify-content:center}
-  & .sr-reading {display:flex;gap:16px;align-items:baseline;color:var(--oi-ink);padding:14px 18px;
+  & .sr-reading {display:flex;gap:16px;align-items:center;color:var(--oi-ink);padding:14px 18px;
     background:var(--tint);border-radius:12px;line-height:1.65;flex-wrap:wrap}
   & .sr-reading strong {display:inline-flex;align-items:center;gap:7px;flex:none;color:var(--oi-blue)}
   & .sr-reading>div {flex:1 1 240px}

@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { RotationPanel } from './RotationPanel'
 import { TravelMap } from './TravelMap'
 import { ReviewRadar } from './ReviewRadar'
@@ -390,7 +391,7 @@ function Reading({
   return (
     <div className="ly-reading" data-specialist={tab>0} data-role={session.hr ? 'hr' : 'leader'}>
       <div className="ly-cap">
-        <span className="ly-ai">{tab ? title + ' · 综合洞察' : 'AI'}</span>
+        <span className="ly-ai">{!!tab && <InsightLogo/>}{tab ? title + ' · 综合洞察' : 'AI'}</span>
         {profile && dimension && <time>{profile.date}</time>}
       </div>
       {profile && dimension && <Tags r={profile} id={subject} tags={dimension.tags} open={() => set('proof')} />}
@@ -675,8 +676,8 @@ export function Layered({
             {!!tiles.length && <div className={'wk-grid' + (tiles.length === 1 ? ' single' : '')}>{tiles}</div>}
             {detail}
             {groupReading ?? <div className="ot-note ly-note">
-              <I k="pin" s={16} />
-              <div>{tab > 0 && <b className="ly-insight-label">智询洞察</b>}{note}</div>
+              {!tab && <I k="pin" s={16} />}
+              <div>{tab > 0 && <b className="ly-insight-label"><InsightLogo/>智询洞察</b>}{note}</div>
             </div>}
           </section>
         )
@@ -728,7 +729,7 @@ export function Layered({
             e.currentTarget.closest('.ly')?.querySelector('.canvas-reading')?.scrollIntoView({ block: 'start' })
           }
         >
-          <I k="spark" s={16} /> {tab ? '查看智询洞察' : '查看解读'}
+          {tab ? <InsightLogo size={21}/> : <I k="spark" s={16} />} {tab ? '查看智询洞察' : '查看解读'}
         </button>
         <div className="ly-switch" title={dashboard?'切换解读深度，两档均保留全部图表':undefined}>
           {dashboard&&<span className="tp-depth-label">解读</span>}
