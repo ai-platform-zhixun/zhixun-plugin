@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-// Mask the local book. The synthetic Feitai sample has no imported identities or photos.
+// Mask the local book. Each synthetic company sample has no imported identities or photos.
 export async function checkLocalBook({page,app,out}) {
   const at=s=>page.locator(s)
   const button=name=>page.getByRole('button',{name,exact:true}).first()
@@ -156,15 +156,28 @@ export async function checkLocalBook({page,app,out}) {
     assert.deepEqual(await at('.rb-list th').allTextContents(),['姓名','单位','部门','岗位','自报技能','集团新人'])
     assert.ok(await rows.locator('td:first-child button').evaluateAll(buttons=>buttons.length===12&&buttons.every(b=>b.innerText.trim()&&b.offsetWidth&&b.offsetHeight)))
     assert.ok((await rows.locator('td:nth-child(2)').allTextContents()).every(v=>v==='飞泰公司'))
-    assert.equal(await rows.locator('.rb-photo').count(),0)
+    assert.equal(await rows.locator('.rb-default svg').count(),12)
+    const kind=await rows.first().locator('.rb-default').getAttribute('aria-label')
+    assert.match(kind,/^默认[男女]性头像$/)
+    await rows.first().locator('td:first-child button').click()
+    const head=at('.v2-title .rb-default:visible')
+    await head.waitFor()
+    assert.equal(await head.getAttribute('aria-label'),kind)
+    await at('.hr-back:visible').first().click()
+    await nav.waitFor()
     assert.doesNotMatch(await rows.first().innerText(),/推广组织|服务回访/)
     await save('飞泰花名册')
-    await choose('研究中心')
-    assert.equal(await nav.locator('.rb-subtree button').count(),5)
-    await choose('行政服务公司')
-    assert.equal(await nav.locator('.rb-subtree button').count(),6)
+    for(const [unit,departments] of [['研究中心',5],['行政服务公司',6]]){
+      await choose(unit)
+      assert.equal(await nav.locator('.rb-subtree button').count(),departments)
+      assert.equal(await rows.locator('.rb-default svg').count(),12)
+      assert.equal(await rows.locator('img').count(),0)
+      assert.ok((await rows.locator('td:nth-child(2)').allTextContents()).every(v=>v===unit))
+      await save(unit+'花名册')
+    }
   }
   await choose('集团本部')
+  assert.equal(await rows.locator('.rb-default').count(),0)
   await at('.rb-photo img').first().waitFor()
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.rb-photo img')).every(i=>i.complete&&i.naturalWidth))
   assert.ok((await at('.v2-directory>.v2-tablehead').innerText()).includes(hqCount+' 人'))

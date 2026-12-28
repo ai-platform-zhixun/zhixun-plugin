@@ -7,7 +7,7 @@ import { ProfileDialogue } from './ProfileDialogue'
 import { Loading, Generation } from './Loading'
 import type { Signals } from './org-reading'
 import { ProfileRibbon } from './ProfileRibbon'
-import { BookBoard, BookPerson, LocalRows, type BookOverview, type BookRecord, type LocalMember } from './LocalRoster'
+import { BookBoard, BookPerson, DefaultPortrait, LocalRows, type BookOverview, type BookRecord, type LocalMember } from './LocalRoster'
 import { I } from './Charts'
 import { Button, Card } from './ui'
 import type { Data } from './analysis'
@@ -16,7 +16,7 @@ import brand from './brand.png'
 type Cell = string | number | null
 type Metric = [string, Cell]
 type Member = LocalMember & { family:string;path:number[] }
-type Evidence = {title: string; source: string; columns: string[]; rows: {employee?: string; values: Cell[]}[]}
+type Evidence = {title: string; source: string; columns: string[]; rows: {employee?: string; defaultPortrait?:LocalMember['defaultPortrait']; values: Cell[]}[]}
 type Reporting = {label:string;span:number;direct:number;branches:[string,number][]}
 type Dimension = {title: string; heading: string; detail: string; metrics: Metric[]; bars: [string, number][];
   basis?:string;hierarchy?:Reporting;outlook?:{current:number;next:number;roles:[string,number,number][]};
@@ -49,10 +49,12 @@ function EvidenceTable({table, inspect, role, compact=false}: {table: Evidence;r
     <div className="v2-tablehead"><h3>{table.title}</h3><span>{table.source}</span></div>
     {n ? <div className="v2-scroll"><table aria-label={table.title}>
       <thead><tr>{table.columns.map(c=><th key={c}>{c}</th>)}</tr></thead>
-      <tbody>{table.rows.slice(page*size,(page+1)*size).map(({values,employee},i)=>
+      <tbody>{table.rows.slice(page*size,(page+1)*size).map(({values,employee,defaultPortrait},i)=>
         <tr key={i} data-selected={!!role&&values[0]===role}>{values.map((cell,j)=><td key={j} data-mark={typeof cell==='string' && cell.startsWith('排期冲突') ? 'warn' :
           cell==='独立完成' || cell==='通过' ? 'pass' : undefined}>
-          {employee && j===link?<button onClick={()=>inspect(employee)}>{displayCell(cell)}<I k="right" s={14}/></button>:displayCell(cell)}
+          {employee && j===link?<button aria-label={defaultPortrait?String(cell):undefined} onClick={()=>inspect(employee)}>
+            {defaultPortrait&&<DefaultPortrait kind={defaultPortrait}/>}{displayCell(cell)}<I k="right" s={14}/>
+          </button>:displayCell(cell)}
         </td>)}</tr>)}</tbody>
     </table></div> : <p className="v2-empty">当前范围暂无符合条件的记录</p>}
     {n>size && <footer><span>{page*size+1} – {Math.min(n,(page+1)*size)} / {n}</span>
@@ -101,7 +103,7 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
     rows:hasBook?[]:rows.map(m=>{
       const newcomer=m.fresh==null?'':m.fresh?'是':'否'
       const skills=(m.jobSkills??m.skills)||'未申报'
-      return {employee:m.id,values:professional?
+      return {employee:m.id,defaultPortrait:m.defaultPortrait,values:professional?
         [m.name,m.department,m.job,m.position??'',m.grade??'',m.specialty??'',skills,newcomer]:
         [m.name,m.unit,m.department,m.job,skills,newcomer]}
     })
@@ -222,9 +224,9 @@ function OrgDetail({p,group,path,enter,tab,inspect,more,table,role}:{
   </div>
 }
 
-function View({p,tab,to,inspect,more,person,report}:
+function View({p,tab,to,inspect,more,person,report,portrait}:
   {p:Profile;tab:number;to:(i:number)=>void;inspect:Inspect;more:()=>void;
-   person:boolean;report:boolean}) {
+   person:boolean;report:boolean;portrait?:LocalMember['defaultPortrait']}) {
   const focus=person?p.focus:Math.min(1,p.focus)
   const current=tab?p.sections[tab-1]:p.sections[focus]
   const bars=tab?current:p.sections[person?5:0]
@@ -232,7 +234,7 @@ function View({p,tab,to,inspect,more,person,report}:
   const reduce=useReducedMotion()
   return <motion.div className="v2-body" initial={reduce?false:{opacity:.55}} animate={{opacity:1}} transition={{duration:.13}}>
     <section className="v2-title">
-      <span className="v2-icon"><I k={person?'user':'org'} s={32}/></span>
+      {person&&portrait?<DefaultPortrait kind={portrait}/>:<span className="v2-icon"><I k={person?'user':'org'} s={32}/></span>}
       <div><small>{p.subtitle}</small><h1>{p.title}</h1></div>
       <Metrics data={p.metrics}/>
       {!person && p.insights&&!('children' in p.insights) && <Button onClick={more} variant="outline"><I k="people" s={18}/>成员 {p.count}</Button>}
@@ -293,6 +295,7 @@ export function PortraitSession(props:Props) {
   const [attempt,retry]=useState(0)
   const scroll=useRef<HTMLDivElement>(null)
   const person=!!employee
+  const member=person?group.directory.find(m=>m.id===employee):undefined
   const tab=person?personTab:orgTab
   const roster=list&&!person
   const cacheKey=JSON.stringify([path,employee,attempt])
@@ -307,7 +310,7 @@ export function PortraitSession(props:Props) {
       if(abort.signal.aborted) return
       if(r.model!=='2.0'||r.revision!==group.revision || r.profile.sections.length!==(person?7:4)
           || (person && employeeLabels.some((label,i)=>label!==r.profile.sections[i].title))
-          || (person && (r.profile.title!==group.directory.find(m=>m.id===employee)?.name)))
+          || (person && (r.profile.title!==member?.name)))
         throw Error('画像范围已变更')
       update({id:cacheKey,p:r.profile})
     }).catch(()=>{if(!abort.signal.aborted)update({id:cacheKey})})
@@ -370,7 +373,7 @@ export function PortraitSession(props:Props) {
             !person&&p.insights?.facts&&p.count!=null?
               <FocusBoard name={path?.length===2?p.subtitle+' - '+p.title:path?.length?p.title:p.title+'画像'}
                 p={p} tab={report?0:tab} ask={()=>setQuery(true)} {...{year,plan,topic,select,role,highlight,inspect}} report={report} enter={props.enter} to={drill} more={()=>setList(true)}/>:
-            <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} to={navigate}
+            <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} portrait={member?.record?undefined:member?.defaultPortrait} to={navigate}
               more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
           </Generation>
           </div></div>

@@ -6,6 +6,10 @@
   & .rb-identity small {display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
   & :is(.rb-profile,.rb-identity) em {white-space:nowrap;font-size:13px;font-style:normal;font-weight:550;color:var(--hp-warn)}
   & .rb-photo {width:38px;height:46px;display:block;flex:none;overflow:hidden;border-radius:6px}
+  & .rb-default {display:flex;justify-content:center}
+  & .rb-default svg {flex:none;width:auto;height:100%;aspect-ratio:1}
+  & .rb-list button .rb-default {margin-right:11px}
+  & .v2-title .rb-default {width:54px;height:54px;border-radius:12px}
   & .rb-photo img {width:100%;height:100%;object-fit:cover;object-position:center top}
   & .rb-list .v2-scroll td {padding-block:8px}
   & .rb-list .v2-scroll td:first-child {width:19%;min-width:11em}
