@@ -53,3 +53,14 @@ test('knowledge recommendations and generated decisions do not dispatch operatio
     assert.match(audienceTask('org',mode==='hr-full',true),/编制/)
   }
 })
+
+test('a full job name wins over a shorter job, skill name or training intent inside it',()=>{
+  const s=sample()
+  const post=(label,name,rate)=>({label,month:'11月',hours:[1,0,rate],register:[[name,1,1,0,0,1,0]]})
+  s.team.staffing={posts:[post('功能测试工程师','功能测试',98),post('非功能测试工程师','性能测试',125),
+    post('培训管理岗','培训课程设计',93),post('云资源配置工程师','云资源配置',101)]}
+  assert.match(ask(s,'非功能测试工程师的负荷如何'),/^非功能测试工程师.*125%/)
+  assert.match(ask(s,'非功能测试工程师的性能测试是否需要培训'),/^非功能测试工程师的性能测试/)
+  assert.match(ask(s,'培训管理岗的负荷如何'),/饱和度为 93%/)
+  assert.match(ask(s,'云资源配置工程师的负荷如何'),/饱和度为 101%/)
+})
