@@ -111,7 +111,11 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
       const example=rows.find(m=>m.job==='非功能测试工程师')
       assert.match(example.skills,/稳定性测试/)
       const person=(await get({employee:example.id})).profile
-      assert.match(JSON.stringify(person.sections[1]),/响应分位/)
+      if(person.employeeContext){
+        assert.match(JSON.stringify(person.sections[1]),/任职历程/)
+        assert.ok(person.sections[1].tables[0].rows.some(r=>r.values[3]===example.job))
+        assert.doesNotMatch(JSON.stringify(person.sections[1]),/响应分位|分工与角色/)
+      }else assert.match(JSON.stringify(person.sections[1]),/响应分位/)
       assert.match(JSON.stringify(person.sections[2]),/性能测试/)
       assert.doesNotMatch(JSON.stringify(person),/兼岗|市场推广|产品推广|营销/)
     }
@@ -169,16 +173,25 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   const employee=root.directory.find(v=>v.unit==='飞创公司'&&v.name==='萧晗和').id
   const person=await get({employee})
   assert.deepEqual(person.profile.sections.map(x=>x.title),['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度'])
-  assert.match(JSON.stringify(person.profile),/专家接手/)
-  assert.match(JSON.stringify(person.profile),/独立完成/)
-  assert.deepEqual(person.profile.sections[1].tables[0].rows.map(r=>r.values[3]),['专家接手','例行复核'])
-  assert.match(JSON.stringify(person.profile.sections[1].tables[1]),/杜旭轩/)
+  if(person.profile.employeeContext){
+    const [career]=person.profile.sections[1].tables
+    assert.equal(career.title,'任职历程')
+    assert.equal(career.rows[0].values[2],'智能产品部')
+    assert.match(JSON.stringify(person.profile.sections[4]),/年度考核/)
+    assert.doesNotMatch(JSON.stringify(person.profile),/专家接手|例行复核|已确认的贡献|分工与角色/)
+  }else{
+    assert.match(JSON.stringify(person.profile),/专家接手/)
+    assert.match(JSON.stringify(person.profile),/独立完成/)
+    assert.deepEqual(person.profile.sections[1].tables[0].rows.map(r=>r.values[3]),['专家接手','例行复核'])
+    assert.match(JSON.stringify(person.profile.sections[1].tables[1]),/杜旭轩/)
+  }
   assert.doesNotMatch(JSON.stringify(person),/仅本人|本人演示|体验回顾V1|情境自述V1/)
   assert.match(person.profile.sections[3].heading,/审慎求证/)
   assert.match(person.profile.sections[3].detail,/归口部门|依赖关系/)
   if (team.profile.sections[0].tables.some(t=>t.title==='岗位职责')) {
     assert.doesNotMatch(JSON.stringify(person.profile),/制度归口|推广|试岗|单位混用|历史费用/)
-    assert.match(JSON.stringify(person.profile),/授权评审/)
+    if(person.profile.employeeContext)assert.doesNotMatch(JSON.stringify(person.profile.sections[1]),/授权评审/)
+    else assert.match(JSON.stringify(person.profile),/授权评审/)
   }
   const feedback=person.profile.sections[6]
   assert.match(feedback.heading,/主动担责/)

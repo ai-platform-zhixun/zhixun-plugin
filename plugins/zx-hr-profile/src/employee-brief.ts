@@ -10,6 +10,7 @@ export type EmployeeContext={
   skills:Compared<string>[]
   ratings:Compared<number>[]
   cycle:string|null
+  performance?:import('./employee-performance').PerformanceReference|null
   work:WorkStats|null
 }
 type Input={
@@ -28,6 +29,9 @@ function safe<T>(s?:Group<T>):Group<T>{
 }
 export function professionalArea(specialty:string,job:string,family:string){
   if(/统筹/.test(specialty))return specialty.replace('统筹','')
+  if(specialty==='会议纪要与内容提取')return '智能应用开发与文本信息抽取'
+  if(specialty==='智能会议应用')return '语音识别与智能应用开发'
+  if(specialty==='智能会议产品设计')return '智能语音产品设计'
   if(/代码知识/.test(specialty))return '代码知识库建设'
   if(/代码生成/.test(specialty))return '智能编程工具开发'
   if(/语料治理|脱敏|知识检索|数据治理/.test(specialty))return '数据治理与知识检索'

@@ -1,3 +1,4 @@
+import { performanceReview } from './employee-performance.ts'
 import { executiveOverview } from './employee-brief.ts'
 import type { FocusProfile } from './focus-reading'
 import type { LocalMember } from './LocalRoster'
@@ -15,7 +16,10 @@ export function employeeEvidence<T extends Table>(p:{sections:{tables:T[]}[]},in
   const original=p.sections[index].tables
   const ability=p.sections[2].tables
   if(index===2)return ability.filter(t=>['本人申报','技能来源'].includes(t.title))
-  if(index===1)return [...original,...ability.filter(t=>['履职验证','专业评审','授权边界'].includes(t.title))]
+  if(index===1)return original.filter(t=>['任职历程','轮岗经历'].includes(t.title))
+  if(index===4)return original.filter(t=>['年度考核','荣誉与创新'].includes(t.title)).map(t=>t.title!=='年度考核'?t:{
+    ...t,rows:t.rows.map(r=>({...r,values:r.values.map((v,i)=>t.columns[i]==='口径'&&v==='年度考核V1'?'年度考核（统一标准）':v)}))
+  })
   if(index===3)return [...original.filter(t=>t.title!=='五因素性格测评'||!original.some(r=>r.title==='性格测评')),
     ...ability.filter(t=>t.title==='360 评价')]
   return original
@@ -107,11 +111,11 @@ export function readEmployee(input:Input){
   const evaluation=compareFeedback(rows(2,'360 评价'))
   const {feedback,radar}=evaluation
   const personality=m.record?undefined:readPersonality(rows(3,'五因素性格测评'),when,rows(3,'性格测评'))
-  const annual=rows(4,'年度考核').filter(r=>r.结果&&/^\d{4}$/.test(r.年度)&&(!r.发布日||!when||r.发布日<=when)).map(r=>({
-    year:r.年度,result:r.结果,period:!home?'未分岗位':r.年度+'-12-31'<home.生效日?'原岗':r.年度+'-01-01'<home.生效日?'跨岗年度':'现岗'
-  })).sort((a,b)=>b.year.localeCompare(a.year))
+  const isExecutive=!!p.employeeContext&&!m.record
+  const performance=performanceReview(rows(4,'年度考核'),when,home?.生效日,isExecutive?p.employeeContext?.performance:undefined)
+  const annual=performance.annual
   const awards=rows(4,'荣誉与创新').filter(r=>['表彰','奖励','嘉奖'].includes(r.类型))
-  const outputs=rows(4,'已确认的贡献').filter(r=>r.验收==='通过'&&r.成果&&r.验收日&&(!when||r.验收日<=when))
+  const outputs=isExecutive?[]:rows(4,'已确认的贡献').filter(r=>r.验收==='通过'&&r.成果&&r.验收日&&(!when||r.验收日<=when))
     .sort((a,b)=>b.验收日.localeCompare(a.验收日))
   const current=outputs.filter(r=>home&&r.任职阶段==='现岗'&&r.验收日>=home.生效日)
   const leads=current.filter(r=>r.任务角色==='牵头')
@@ -140,7 +144,7 @@ export function readEmployee(input:Input){
     effort.latest?.rate!=null&&effort.latest.rate>100?'最近一个月核实工时已超过净应出勤，跨部门增派职责需同步调整原岗承担的工作。':
     '现有记录无法说明原部门能否释放这个岗位，跨部门调配还需核实接续安排。'
   const collaboration=collaborationReading({personality,evaluation,observed:style,lead:leads.length>0,contribution:!!featured,reused:reuse})
-  const summary=remit+proof+distribution+collaboration.boundary
+  const detailSummary=remit+proof+distribution+collaboration.boundary
   const placement=!home?'当前主岗归属不清，暂不能把历史经验计入现岗人员储备。':
     repeated&&coverage?.middle!=null&&m.grade==='初级'&&coverage.middle<=1?
     '本部门同岗 '+coverage.total+' 人中，中级有 '+coverage.middle+' 人。'+p.title+'现为初级，已有 '+times+' 次独立牵头并通过验收的经历。补强中级梯队时，可纳入内部培养考察，能否承担更大范围的责任仍需验证。':previous?
@@ -173,11 +177,33 @@ export function readEmployee(input:Input){
   const skillsNote=registered.length?'本人登记为“'+registered[0].level+'”的技能包括'+strengths+'。'+
     (overview.comparisons.some(t=>t.team.value&&t.company.value)?
       '部门和公司中位档按同一技能的登记者计算，未登记者不参与比较。':'同一技能的登记者较少，暂不作跨组织水平判断。'):capability
-  const notes=[placement,scope,p.employeeContext?skillsNote:capability,styleNote,achievement,workNote,message]
-  return {member:m,overview,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
+  const history=rows(2,'技能来源')
+  const career=jobs.map(r=>{
+    const current=r===home
+    const names=current?overview.top.filter(s=>s.active).map(s=>s.name):
+      history.filter(s=>s.阶段!=='现岗'&&s.对应经历===r.部门+' · '+r.岗位).map(s=>s.技能)
+    return {start:r.生效日.slice(0,7),end:r.止日?.slice(0,7),department:r.部门,job:r.岗位,current,
+      skills:[...new Set(names)].filter(n=>n&&!/复验|主责|待办/.test(n)).slice(0,4)}
+  })
+  const prior=career.find(r=>!r.current&&r.end&&home&&r.end<=home.生效日)
+  const direction=previous?'从'+previous.部门+previous.岗位+'转入'+m.department+'，现从事'+overview.area+'。':
+    '在'+m.department+'从事'+overview.area+'。'
+  const pathway=prior?.skills.length?'曾在'+prior.department+'使用'+prior.skills.slice(0,2).join('、')+'。':''
+  const focus=pathway+(strengths?'现岗登记的主要技能有'+strengths+'。':'')+
+    (previous?'两段经历可作为衔接'+previous.部门+'与'+m.department+'业务的选人依据。':
+    '专业选人可优先考虑'+overview.area+'方向。')
+  if(isExecutive&&performance.streak>=2){
+    const highlight=performance.series.slice(0,performance.streak).every(a=>a?.period==='原岗')?'原岗':''
+    overview.conclusion=overview.conclusion.replace(/^([^。]+。)/,'$1'+highlight+'连续'+(performance.streak===3?'三':'两')+'年优秀。')
+  }
+  const summary=isExecutive?overview.conclusion+performance.summary:detailSummary
+  const notes=isExecutive?[direction+performance.summary,focus,skillsNote,styleNote,
+    performance.summary+performance.advice,workNote,message]:
+    [placement,scope,capability,styleNote,achievement,workNote,message]
+  return {member:m,overview,performance,career,direction,isExecutive,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
     repeated,times,reuse,rating:collaboration.rating,concern:evaluation.concern,coaching:evaluation.pairs.find(p=>p.name==='人才辅导'),
     specialty,pulse,before,after,signal,style,example,summary,notes,remit,distribution,...effort,
-    education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}
+    education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:isExecutive?[]:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}
 }
 
 export type EmployeeReading=ReturnType<typeof readEmployee>

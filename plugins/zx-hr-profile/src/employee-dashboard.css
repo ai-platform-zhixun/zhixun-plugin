@@ -93,16 +93,6 @@
   & .ep-ring svg{display:block;width:100%}
   & .ep-ring span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--oi-muted)}
   & .ep-ring b{font:650 22px/1.1 var(--oi-number);color:var(--oi-ink)}
-  & .ep-years{display:flex;justify-content:center;align-items:start;flex-wrap:wrap;row-gap:14px;margin-block:18px;font-size:var(--od-sm)}
-  & .ep-years span{display:grid;justify-items:center;gap:7px;flex:1 0 70px;color:var(--oi-muted)}
-  & .ep-years b{color:var(--od-violet);font-size:1.14em}
-  & .ep-years i{display:grid;place-items:center;width:100%;height:2px;background:var(--od-line);margin-block:5px}
-  & .ep-years i:before{content:'';width:10px;height:10px;background:var(--od-violet);border-radius:50%;margin-top:-4px;box-shadow:0 0 0 3px var(--surface)}
-  & .ep-years span:first-child i{background:linear-gradient(90deg,transparent 50%,var(--od-line) 50%)}
-  & .ep-years span:last-child i{background:linear-gradient(90deg,var(--od-line) 50%,transparent 50%)}
-  & .ep-years span:only-child i{background:none}
-  & .ep-years[data-mini=true]{font-size:clamp(12px,.97cqw,16px);margin:0}
-  & .ep-years[data-mini=true] span{flex-basis:32px}
   & .ep-section{min-width:0}
   & .ep-section:focus-visible{outline:2px solid var(--oi-blue);border-radius:16px}
   & .ep-panel{padding:var(--oi-pad);display:grid;gap:var(--oi-pad);grid-template-columns:minmax(0,1fr);line-height:1.6;overflow-wrap:anywhere}
@@ -132,10 +122,9 @@
   & .ep-path li{position:relative;padding-left:20px;display:grid}
   & .ep-path li:not(:last-child){border-left:2px solid var(--od-line);padding-bottom:15px}
   & .ep-path li:before{content:'';position:absolute;left:-6px;top:7px;background:var(--oi-blue);width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 4px var(--od-field)}
-  & .ep-contributions>div{display:grid;grid-template-columns:minmax(125px,.6fr) minmax(0,2fr) minmax(78px,.6fr);gap:14px;padding:15px 8px;align-items:center}
-  & .ep-contributions>div+div,& .ep-list>div+div,& .ep-pair+.ep-pair{border-top:1px solid var(--grid)}
-  & .ep-contributions>div>div b{color:var(--oi-blue)}
-  & .ep-contributions small,& .ep-list small{display:block}
+
+  & .ep-list>div+div,& .ep-pair+.ep-pair{border-top:1px solid var(--grid)}
+
   & .ep-list>div,& .ep-pair{padding-block:9px}
   & .ep-pair>span{color:var(--oi-muted)}
   & .ep-list>div>span:last-child,& .ep-pair b{text-align:right}
@@ -204,7 +193,7 @@
     & .ep-id{display:grid;grid-template-columns:auto minmax(0,1fr)}
     & .ep-preferences{grid-column:1/-1;padding:0}
     & .ep-panel .ep-radar{grid-template-columns:minmax(0,1fr)}
-    & .ep-panel .ep-contributions>div{grid-template-columns:1fr}
+
     & .ep-panel .ep-facts{grid-template-columns:minmax(0,1fr)}
     & .ep-panel h4 small{display:block;margin:0}
   }
@@ -340,4 +329,52 @@
    & .ex-route{padding-top:8px;margin-top:8px}
    & .ex-bench :is(th,td){padding-block:5px}
  }
+}
+
+.zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+  & .ex-years small.ex-performance-tag{font-weight:600;color:var(--oi-blue);font-size:.9em}
+  & .ep-path>div{display:grid;gap:8px 20px;align-items:center;grid-template-columns:1fr 1.5fr 2fr;padding:14px 0;border-top:1px solid var(--grid)}
+  & .ep-path time{color:var(--oi-blue);font-variant-numeric:tabular-nums}
+  & .ep-results{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:var(--oi-pad);font-variant-numeric:tabular-nums}
+  & .ep-review{display:flex;flex-direction:column;justify-content:space-evenly}
+  & .ep-review-status,& .ep-grades,& .ep-award-line{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+  & .ep-review-status b{color:var(--oi-blue);font-size:clamp(21px,1.8cqw,30px);line-height:1.25}
+  & .ep-review-status span,& .ep-grades{font-size:var(--od-sm);color:var(--oi-muted)}
+  & .ep-annual{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0;padding:14px 0;background:var(--od-field);border-radius:12px}
+  & .ep-annual>div{display:grid;gap:2px;justify-items:center}
+  & .ep-annual>div+div{border-left:1px solid var(--od-line)}
+  & .ep-annual b{font-size:1.2em}
+  & .ep-annual [data-best=true]{color:var(--oi-green)}
+  & .ep-cohort{display:grid;grid-template-columns:5.8em minmax(0,1fr) 10.2em;gap:12px;align-items:center;margin:12px 0;font-size:var(--od-sm)}
+  & .ep-cohort span:last-child{text-align:right}
+  & .ep-grade-bar{display:flex;height:14px;overflow:hidden;border-radius:5px}
+  & [data-grade="0"]{background:var(--oi-green)}
+  & [data-grade="1"]{background:#5488df}
+  & [data-grade="2"]{background:#a6bfdd}
+  & [data-grade="3"]{background:#db9247}
+  & .ep-grades i{display:inline-block;margin-right:6px;border-radius:3px;width:10px;height:10px}
+  & .ep-nine p{margin:0 0 14px;line-height:1.5}
+  & .ep-nine p b{color:var(--oi-blue);white-space:nowrap}
+  & .ep-matrix{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;font-size:clamp(13px,1.04cqw,17px)}
+  & .ep-matrix>small{writing-mode:vertical-rl;letter-spacing:.25em;padding-bottom:18px}
+  & .ep-matrix-row{display:grid;grid-template-columns:1.2em repeat(3,minmax(0,1fr));gap:5px;align-items:center;text-align:center;margin-bottom:5px}
+  & .ep-matrix-row>div{min-height:clamp(56px,4.7cqw,75px);display:grid;gap:2px;align-content:center;justify-items:center;padding:4px;color:var(--oi-ink);
+    line-height:1.35;border-radius:7px;background:color-mix(in srgb,var(--oi-blue) 7%,var(--surface))}
+  & .ep-matrix [data-cell-tone="0"],& .ep-matrix [data-cell-tone="1"]{background:color-mix(in srgb,#d68734 11%,var(--surface))}
+  & .ep-matrix [data-cell-tone="3"],& .ep-matrix [data-cell-tone="4"]{background:color-mix(in srgb,var(--oi-green) 12%,var(--surface))}
+  & .ep-matrix [data-placed=true]{background:#245cd0;color:white;font-weight:550;box-shadow:0 2px 6px #245cd02b}
+  & .ep-matrix strong{display:flex;align-items:center;gap:5px;font-size:.91em}
+  & .ep-matrix strong:before{content:"";background:white;width:7px;height:7px;border-radius:50%}
+  & .ep-matrix-row small{font-size:.94em}
+  & .ep-axis-name{display:block;text-align:center;padding-left:3em;margin-bottom:8px;letter-spacing:.18em}
+  & .ep-award-line{grid-column:1/-1;border-top:1px solid var(--grid);padding-top:12px}
+  & .ep-award-line small{margin-left:auto}
+}
+@container employee (max-width:870px){
+  .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+    & .ep-panel .ep-results,& .ep-panel .ep-path>div{grid-template-columns:minmax(0,1fr)}
+    & .ep-panel .ep-nine{padding:12px}
+    & .ep-panel .ep-matrix-row{gap:3px}
+    & .ep-panel .ep-cohort{gap:6px}
+  }
 }

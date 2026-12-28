@@ -6,7 +6,8 @@ import { DefaultPortrait } from './LocalRoster'
 import { EmployeeLeadership, Benchmarks, Career } from './EmployeeLeadership'
 import { useInsightTopic } from './OrgTopics'
 import { Card } from './ui'
-import { Effort, EmployeeSkills, Pulse, Radar, YearTrack } from './EmployeeCharts'
+import { Effort, EmployeeSkills, Pulse, Radar } from './EmployeeCharts'
+import { EmployeePerformance } from './EmployeePerformance'
 import { employeeTopics, type EmployeeReading } from './employee-reading'
 import { PersonalityPanel, PreferenceLabels } from './EmployeePersonality'
 import { Loading } from './Loading'
@@ -22,8 +23,8 @@ function Basics({x}:Detail){
   const {member:m}=x
   const degree=x.education.slice().sort((a,b)=>(b.结束月??'').localeCompare(a.结束月??'')).find(r=>r.学校||r.核验==='已核')
   const facts=[
-    ['专业方向',x.specialty||m.family],['岗位职级',m.grade],['当前主岗起始',x.home?.生效日],
-    ['年度重点工作',m.initiative],['教育经历',degree&&[degree.专业,degree.学历].filter(Boolean).join(' · ')],
+    ['专业方向',x.overview.area],['岗位职级',m.grade],['当前主岗起始',x.home?.生效日],
+    ['绩效概况',x.performance.tag],['教育经历',degree&&[degree.专业,degree.学历].filter(Boolean).join(' · ')],
     ['资格记录',x.certs.find(c=>c.核验==='已核')?.名称]
   ].filter(([,value])=>value)
   return <div className="ep-split">
@@ -32,14 +33,16 @@ function Basics({x}:Detail){
   </div>
 }
 
-function Contributions({x}:Detail){
-  if(!x.outputs.length)return x.tasks.length?<div className="ep-list">{x.tasks.slice(0,4).map((r,i)=><div key={i}><b>{r.任务}</b><span>{r.角色}</span></div>)}</div>:<p>暂无已确认的履职经历。</p>
-  return <div className="ep-contributions">
-    {x.outputs.slice(0,4).map((r,i)=><div key={i}>
-      <div><b>{r.验收日}</b><small>{r.任职阶段||'任职经历'} · 通过验收</small></div>
-      <span><b>{r.成果}</b><small>{r.本人工作}</small></span>
-      <span>{r.任务角色||r.贡献类型}<small>{r.履职结论||r.任务能力}</small></span>
+function ProfessionalJourney({x}:Detail){
+  return <div className="ep-path">
+    <h4>{x.overview.area}<small>专业历练</small></h4>
+    {x.career.map(r=><div key={r.start+r.department}>
+      <time>{r.start} 至 {r.end||'今'}</time>
+      <span><b>{r.department}</b> · {r.job}</span>
+      <span>{r.skills.join('、')}</span>
     </div>)}
+    {!x.career.length&&<p>暂无任职经历。</p>}
+    {x.career.some(r=>r.skills.length>0)&&<small>技能按本人登记的使用时期列示。</small>}
   </div>
 }
 
@@ -53,17 +56,7 @@ function Style({x}:Detail){
     </div></div>
 }
 
-function Performance({x}:Detail){
-  return <div className="ep-split">
-    <div><h4>年度绩效</h4><YearTrack x={x}/></div>
-    <div className="ep-field"><h4>奖惩情况</h4>
-      {x.awards.length?x.awards.map((r,i)=><div key={i} className="ep-pair">
-        <span>{r.获得日} · {r.层级}</span><b>{r.名称} · {r.角色}</b></div>):<p>当前资料未见表彰或奖励记录</p>}
-      <small>处分资料未接入，不能据此判断有无处分。</small>
-    </div></div>
-}
-
-const charts=[Basics,Contributions,EmployeeSkills,Style,Performance,Effort,Pulse]
+const charts=[Basics,ProfessionalJourney,EmployeeSkills,Style,EmployeePerformance,Effort,Pulse]
 
 function ReviewHeader({view,reset,choose,ask}:{
   view:EmployeeReview;reset?:()=>void;choose:(i:number)=>void;ask:()=>void
