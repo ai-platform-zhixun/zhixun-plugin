@@ -14,6 +14,8 @@ V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
 V2_ANNUAL_SHA = "74e6acd5de0b2774c72ea7b7de80cdd1d2576a15b15b5239e848cb2394450276"
 V2_GRADE_SHA = "ce7cb0ef1b48eb1ed2482dfbee6f53798c47074add7daec4758cd83565b5ef25"
+V2_DEMO_FILE = "hr-personality-demo.duckdb"
+V2_DEMO_SHA = "e2f31eaf286f20403fccfbcb985a5e9a4643d48b3628491d37d1b6dfc48d0038"
 V2_DIRECTORY_SHA = "c05cb4a729db53ff71f1926ccf3f36be87e1f3d35b5eba90e75c23f01f93884c"
 V2_SKILLS_SHA = "c8ecbf9eaac7a576c220f23af22c32a825d681286a9f0cf9e82b80540c916db4"
 V2_CLEAN_BOOK_SHA = "f9de9fc36c0a6b1bcee4be806648d71287cfb8f6ceb9fcba980182c9165bd910"
@@ -58,6 +60,32 @@ def v2_validated(assignment):
     return (assignment["结论"] == "独立完成" and assignment["结果"] == "通过"
             and assignment["介入"] in ("无", "例行复核")
             and assignment["角色"] in ("主办", "牵头"))
+
+
+def v2_demo_factors(file, revision, employee):
+    """Read one authorized synthetic record. The supplement is optional and local only."""
+    if revision != V2_GRADE_SHA[:32]:
+        return None
+    import duckdb
+    source = V2Path(file).with_name(V2_DEMO_FILE)
+    try:
+        if source.is_symlink() or not source.is_file() or V2Path(str(source)+'.wal').exists():
+            return None
+        with source.open('rb') as stream:
+            if v2_hash.file_digest(stream, 'sha256').hexdigest() != V2_DEMO_SHA:
+                return None
+        config = {'enable_external_access': False, 'autoinstall_known_extensions': False,
+                  'autoload_known_extensions': False, 'threads': 1}
+        with duckdb.connect(str(source), read_only=True, config=config) as demo:
+            rows = demo.execute("""SELECT 测评日,版本,来源,外向性,宜人性,尽责性,情绪稳定性,开放性
+                FROM E44 WHERE 员工=? AND 发布状态='演示可见' AND 来源='模拟自评'
+                AND 版本='BF5-D1' AND 测评日<=DATE '2026-12-28' LIMIT 2""", [employee]).fetchall()
+    except (OSError, duckdb.Error):
+        return None
+    if len(rows) != 1 or any(n is None or not 1 <= n <= 5 for n in rows[0][3:]):
+        return None
+    return v2_table('五因素性格测评', '测评日 版本 来源 外向性 宜人性 尽责性 情绪稳定性 开放性',
+                    rows, 'E44 · 五因素模拟自评，1 至 5 分。仅供展示偏好，未经实际作答或常模换算。')
 
 
 def v2_read(db, body, *, allow_roster=True):
@@ -113,6 +141,9 @@ def v2_read(db, body, *, allow_roster=True):
         local = v2_book_person(db,who[0]) if book else None
         out["profile"] = local if local is not None else v2_person(db, who[0], planned)
         if annual and local is None:
+            factors = v2_demo_factors(file, revision, identity)
+            if factors:
+                out["profile"]["sections"][3]["tables"].append(factors)
             focus=db.execute("""SELECT s.职务,s.岗位,s.职级,p.专业方向,coalesce(w.事项,y.方向) FROM v2_scope s
                 JOIN O29 p ON p.任职=s.任职 JOIN O14 y ON y.责任部门=s.部门号 AND y.年度=2026
                 LEFT JOIN O19 w ON w.记录号=p.专项 AND w.部门=s.部门号 AND w.年度=y.年度""").fetchall()

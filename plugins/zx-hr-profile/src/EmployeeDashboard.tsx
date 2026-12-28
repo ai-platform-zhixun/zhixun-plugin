@@ -8,6 +8,7 @@ import { useInsightTopic } from './OrgTopics'
 import { Card } from './ui'
 import { Effort, EmployeeSkills, Pulse, Radar, RegistrationRing, YearTrack } from './EmployeeCharts'
 import { employeeTopics, type EmployeeReading } from './employee-reading'
+import { PersonalityPanel, PreferenceLabels } from './EmployeePersonality'
 
 const topics=employeeTopics.map((name,i)=>[name,['user','work','medal','compare','degree','clock','trend'][i]] as const)
 type Props={reading:EmployeeReading;tab:number;report:boolean;to:(i:number)=>void;ask:()=>void;evidence:(i:number)=>ReactNode}
@@ -41,6 +42,7 @@ function Contributions({x}:Detail){
 }
 
 function Style({x}:Detail){
+  if(x.personality)return <PersonalityPanel key={x.member.id} x={x} result={x.personality}/>
   return <div className="ep-split ep-style">
     <div className="ep-field"><h4>协作评价 {x.radar.length>0&&<small>{x.feedback[0].轮次}</small>}</h4><Radar x={x}/></div>
     <div><h4>工作中的表现</h4>
@@ -94,6 +96,7 @@ export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
     return <section key={title} className="ep-section" data-topic={i} tabIndex={-1} aria-label={title}>
       <Card className="ep-panel">
         <header><h2><I k={icon} s={23}/>{title}</h2>
+          {i===3&&x.personality&&<PreferenceLabels result={x.personality}/>}
           <button className="ep-link" onClick={()=>to(tab?0:i+1)}>{tab?'返回综合洞察':'单独查看'}<I k="right" s={16}/></button>
         </header>
         <Chart x={x}/>
@@ -109,6 +112,9 @@ export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
     <div className="v2-title oi-title"><GroupTitle>
       <div className="ep-id">{m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={38}/>}
         <div><h1>{m.name}</h1><small>{[m.unit,m.department,m.job,m.grade].filter(Boolean).join('　/　')}</small></div>
+        {x.personality&&tab!==4&&<button className="ep-preferences" onClick={()=>to(4)} aria-label="查看性格测评和协作评价">
+          <PreferenceLabels result={x.personality}/><I k="right" s={16}/>
+        </button>}
       </div>
     </GroupTitle></div>
     {tab?chapter(tab-1):<>

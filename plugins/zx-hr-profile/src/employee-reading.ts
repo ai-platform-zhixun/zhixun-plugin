@@ -1,5 +1,6 @@
 import type { FocusProfile } from './focus-reading'
 import type { LocalMember } from './LocalRoster'
+import { collaborationReading, compareFeedback, readPersonality } from './employee-personality.ts'
 
 type Employee=LocalMember & {family:string;path:number[]}
 type Input={profile:FocusProfile;member:Employee;directory:Employee[];catalog:string[][];when:string}
@@ -7,7 +8,7 @@ type Table=FocusProfile['sections'][number]['tables'][number]
 type Row=Record<string,string>
 export const employeeLevels=['精通','熟练','熟悉','了解']
 export const employeeTopics=['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度']
-export const leaderQuestions=['哪些工作可以考虑这位员工？','跨部门调配要考虑什么？','当前绩效能说明什么？','能否扩大牵头范围？']
+export const leaderQuestions=['哪些工作可以考虑这位员工？','跨部门调配要考虑什么？','性格测评和他人评价怎么看？','当前绩效能说明什么？','能否扩大牵头范围？']
 
 const text=(v:unknown)=>v==null||v==='—'?'':String(v).trim()
 const numeric=(v:unknown)=>{
@@ -41,22 +42,6 @@ function peerUsage({member:m,directory,catalog}:Input,skills:ReturnType<typeof r
   const middle=grades.every(g=>g&&['初级','中级','高级','专家级','见习','助理级'].includes(g))?
     grades.filter(g=>g==='中级').length:undefined
   return {total:peers.length,entries,middle,distinct:entries.find(s=>s.number===1&&['熟练','精通'].includes(s.level))}
-}
-
-function compareFeedback(rows:Row[]){
-  const feedback=rows.filter(r=>r.轮次&&r.能力&&['同事','上级','下级'].includes(r.来源)&&
-    (numeric(r.人数)??0)>=(r.来源==='上级'?1:3)&&score(r.组均值)!=null)
-  const axes=[...new Set(feedback.map(r=>r.能力))]
-  const pairs=axes.map(name=>{
-    const ratings=feedback.filter(r=>r.能力===name)
-    const value=(source:string)=>score(ratings.find(r=>r.来源===source)?.组均值)
-    return {name,manager:value('上级'),peer:value('同事')}
-  })
-  const radar=axes.length>=3&&axes.length<=8&&new Set(feedback.map(r=>r.轮次)).size===1&&
-    rows.filter(r=>r.来源==='上级'||r.来源==='同事').length===axes.length*2&&
-    pairs.every(p=>p.manager!==null&&p.peer!==null)?
-    pairs.map(p=>({name:p.name,manager:p.manager!,peer:p.peer!})):[]
-  return {feedback,radar}
 }
 
 function readPulse(table?:Table){
@@ -108,7 +93,9 @@ export function readEmployee(input:Input){
   const skills=readSkills(rows(2,'本人申报'),m)
   const counts=employeeLevels.map(level=>skills.filter(s=>s.level===level).length)
   const coverage=home?peerUsage(input,skills):undefined
-  const {feedback,radar}=compareFeedback(rows(2,'360 评价'))
+  const evaluation=compareFeedback(rows(2,'360 评价'))
+  const {feedback,radar}=evaluation
+  const personality=m.record?undefined:readPersonality(rows(3,'五因素性格测评'),when)
   const annual=rows(4,'年度考核').filter(r=>r.结果&&/^\d{4}$/.test(r.年度)&&(!r.发布日||!when||r.发布日<=when)).map(r=>({
     year:r.年度,result:r.结果,period:!home?'任期待核':r.年度+'-12-31'<home.生效日?'原岗':r.年度+'-01-01'<home.生效日?'跨岗年度':'现岗'
   })).sort((a,b)=>b.year.localeCompare(a.year))
@@ -141,7 +128,8 @@ export function readEmployee(input:Input){
     reuse?'已有成果被其他部门持续采用。可先在采用部门推广已有做法，再决定是否需要人员长期调入。':
     effort.latest?.rate!=null&&effort.latest.rate>100?'最近一个月核实工时已超过净应出勤，跨部门增派职责需同步调整原岗承担的工作。':
     '现有记录无法说明原部门能否释放这个岗位，跨部门调配还需核实接续安排。'
-  const summary=remit+proof+distribution
+  const collaboration=collaborationReading({personality,evaluation,observed:style,lead:leads.length>0,contribution:!!featured,reused:reuse})
+  const summary=remit+proof+distribution+collaboration.boundary
   const placement=!home?'当前主岗归属不清，暂不能把历史经验计入现岗人员储备。':
     repeated&&coverage?.middle!=null&&m.grade==='初级'&&coverage.middle<=1?
     '本部门同岗 '+coverage.total+' 人中，中级有 '+coverage.middle+' 人。'+p.title+'现为初级，已有 '+times+' 次独立牵头并通过验收的经历。补强中级梯队时，可纳入内部培养考察，能否承担更大范围的责任仍需验证。':previous?
@@ -156,24 +144,23 @@ export function readEmployee(input:Input){
     common?'同岗 '+coverage!.total+' 人均登记使用“'+common.name+'”。这一项无法区分人选，选拔时更应看本人在验收成果中承担的责任。':
     (skills.length?'本人登记了“'+skills.slice(0,2).map(s=>s.name).join('”“')+'”等能力。':'暂无本人登记的能力。')+
       '现有记录不足以判断部门内能否相互替补，不能据此压减岗位。'
-  const gap=[...radar].sort((a,b)=>Math.abs(b.manager-b.peer)-Math.abs(a.manager-a.peer))[0]
-  const styleNote=gap&&Math.abs(gap.manager-gap.peer)>=1?
-    '在“'+gap.name+'”上，上级评价 '+gap.manager.toFixed(1)+' 分，同事评价 '+gap.peer.toFixed(1)+' 分。若拟扩大到跨团队统筹，需结合平级协作成果判断，单看主管意见会遗漏重要分歧。':
-    style.length?'工作观察显示“'+(style.find(r=>r.情境==='协作')??style[0]).观察结果+'”。从专业分工转向团队管理，还需带队结果支持，个人工作习惯无法证明管理能力。':
-    '暂无核准的行为观察，不宜据此判断跨团队协作或带队能力。'
+  const styleNote=collaboration.note
   const last=annual[0]
   const achievement=last?last.year+' 年考核为“'+last.result+'”。'+(last.period==='原岗'?'这次考核早于现岗任职。'+(current.length?'评议现岗表现时，应另看转岗后通过验收的工作，避免用原岗等级遮蔽新岗位贡献。':'新岗位绩效仍待确认。'):
     last.period==='跨岗年度'?'该年度跨越岗位变动，不能把全年等级归于当前岗位。':
     last.period==='现岗'?'可作为本岗位选人的参考。扩大任用范围还需看拟任职责与本人已承担责任是否一致。':'任职期间尚待核实，不能据此评定现岗表现。'):
     '当前没有可用的年度考核结果，专项验收和奖项不能代替年度绩效。'
   const notes=[placement,scope,capability,styleNote,achievement,effort.finding,message]
-  return {member:m,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,
+  return {member:m,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
     specialty,pulse,before,after,signal,style,example,summary,notes,remit,distribution,...effort,
     education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}
 }
 
 export type EmployeeReading=ReturnType<typeof readEmployee>
 export function employeeAnswer(x:EmployeeReading,question:string,tab:number){
+  if(/性格|五因素|大五|自评偏好|他人评价|同事评价|上级评价|360|测评结果/.test(question)){
+    return [x.notes[3],x.personality?'五因素分值为模拟自评，仅说明工作偏好，不作为任用依据。':'暂无可展示的五因素测评结果。']
+  }
   if(/调配|借调|调出|跨部门支援/.test(question))return [x.distribution,x.finding]
   if(/扩大|带队|统筹|牵头/.test(question))return [x.notes[1],x.notes[3]]
   if(/选人|人选|考虑这位|适合|用人/.test(question))return [x.summary]

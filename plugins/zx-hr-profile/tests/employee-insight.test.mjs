@@ -19,6 +19,68 @@ function sample(){
   return {profile:{title:'案例0',sections,metrics:[]},member:directory[0],directory,catalog,when:'2026-12-28'}
 }
 
+function withFactors(scores=[2.1,3.3,4.2,3.5,3.8]){
+  const s=sample()
+  s.profile.sections[3].tables.push(table('五因素性格测评','测评日 版本 来源 外向性 宜人性 尽责性 情绪稳定性 开放性',
+    [['2026-11-25','BF5-D1','模拟自评',...scores]]))
+  return s
+}
+
+test('five factors describe preferences without changing selection or transferring a score to a new employee',()=>{
+  const a=readEmployee(withFactors()), b=readEmployee(withFactors([4.6,2.8,2.2,3.2,3]))
+  assert.equal(a.personality.axes.length,5)
+  assert.deepEqual(a.personality.tags,['计划有序','先思后说','探索新法'])
+  assert.notDeepEqual(b.personality.tags,a.personality.tags)
+  assert.match(a.notes[3],/模拟自评/)
+  assert.equal(a.summary,b.summary)
+  assert.equal(a.remit,readEmployee(sample()).remit)
+  assert.deepEqual(readEmployee(withFactors([3,3.1,3.2,3.5,2.8])).personality.tags,[])
+  assert.match(employeeAnswer(a,'性格测评和同事评价怎么看？',0).join(''),/计划有序/)
+  assert.equal(readEmployee(sample()).personality,undefined)
+})
+
+test('no preference tags for untrusted, incomplete, future or duplicate records and roster-only people',()=>{
+  for(const update of [r=>r[0]='2027-12-01',r=>r[0]='2026-11-31',r=>r[1]='other',r=>r[2]='他评',
+    r=>r[3]=0,r=>r[4]=null,r=>r[5]=5.1,r=>r[6]='NaN',r=>r.pop(),
+    (_,s)=>s.member.record=true,(_,s)=>s.profile.sections[3].tables[0].rows.push({values:[]})]){
+    const s=withFactors()
+    update(s.profile.sections[3].tables[0].rows[0].values,s)
+    const x=readEmployee(s)
+    assert.equal(x.personality,undefined)
+    assert.doesNotMatch(x.notes[3],/模拟自评|计划有序/)
+  }
+})
+
+test('leadership distinguishes boss, peer and report judgements and retains the performance boundary',()=>{
+  const s=withFactors()
+  s.profile.sections[2].tables.push(table('360 评价','轮次 能力 来源 人数 组均值 行为反馈',
+    [['秋季','沟通表达','上级',1,5,'条理清楚'],['秋季','沟通表达','同事',4,3.1,'范围待明确'],
+     ['秋季','沟通表达','下级',2,3,'不可见'],['秋季','人才辅导','下级',3,3.7,'辅导有帮助']]))
+  const x=readEmployee(s)
+  assert.equal(x.feedback.length,3)
+  assert.equal(x.radar.length,0)
+  assert.match(x.notes[3],/上级.*5.0.*同事.*3.1/)
+  assert.match(x.notes[3],/跨部门/)
+  assert.doesNotMatch(JSON.stringify(x),/不可见/)
+  s.profile.sections[2].tables.at(-1).rows[1].values[0]='春季'
+  assert.doesNotMatch(readEmployee(s).notes[3],/5.0.*3.1/)
+})
+
+test('staff development includes the people coached, and shared concerns are visible alongside disagreements',()=>{
+  const s=withFactors()
+  const ratings=table('360 评价','轮次 能力 来源 人数 组均值 行为反馈',[
+    ['秋季','沟通表达','上级',1,5,''],['秋季','沟通表达','同事',3,3.2,''],
+    ['秋季','协作推进','上级',1,2,''],['秋季','协作推进','同事',3,2.7,'']])
+  s.profile.sections[2].tables.push(ratings)
+  assert.match(readEmployee(s).notes[3],/协作推进.*2.0.*2.7/)
+  ratings.rows.push(...[['上级',1,5],['同事',4,3.7],['下级',3,2.8]].map(v=>({values:['秋季','人才辅导',...v,'']})))
+  const lead=readEmployee(s)
+  assert.match(lead.notes[3],/人才辅导.*上级.*5.0.*同事.*3.7.*下级.*2.8/)
+  assert.match(lead.notes[3],/梯队|接任/)
+  ratings.rows.at(-1).values[3]=2
+  assert.doesNotMatch(readEmployee(s).notes[3],/下级.*2.8/)
+})
+
 test('selection weighs role evidence and cost to the home team, never converts self reports into availability',()=>{
   const s=sample(), x=readEmployee(s)
   assert.equal(x.coverage.total,5)

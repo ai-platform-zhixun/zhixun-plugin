@@ -1,6 +1,42 @@
 .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
   & .pr-title{padding:12px 18px}
-  & .ep-id{display:flex;align-items:center;gap:16px}
+  & .ep-id{display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:relative;z-index:1}
+  & .ep-id>div{min-width:0}
+  & .ep-id>svg,& .ep-id .rb-default{flex:none}
+  & .ep-panel header{flex-wrap:wrap}
+  & .ep-preferences,& .ep-labels{display:flex;align-items:center;gap:7px}
+  & .ep-preferences{min-width:0;max-width:100%;border-radius:9px;padding:5px}
+  & .ep-preferences:hover{background:var(--surface)}
+  & .ep-preferences svg{position:static;flex:none;width:16px;height:16px;color:var(--oi-blue)}
+  & .ep-labels{flex-wrap:wrap;justify-content:flex-start}
+  & .ep-labels b{font-size:var(--od-sm);padding:3px 9px;border-radius:7px;background:var(--tint);color:var(--oi-blue);font-weight:550}
+  & .ep-personality .ep-split{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}
+  & .ep-axes{display:grid;align-items:center;grid-template-columns:minmax(0,1.9fr) minmax(130px,1fr);gap:10px}
+  & .ep-axes svg{width:100%;max-height:268px}
+  & .ep-factor-list button,& .ep-rate,& .ep-rate-head{width:100%;border-radius:8px;display:flex;align-items:center;justify-content:space-between;padding:8px;gap:5px;font-size:var(--od-sm)}
+  & :is(.ep-factor-list button,.ep-rate):is([aria-pressed=true],:hover){color:var(--oi-blue);background:var(--tint)}
+  & .ep-factor-list b,& .ep-rate b{font-variant-numeric:tabular-nums}
+  & .ep-explain{margin-block:6px;font-size:var(--od-sm);min-height:3.2em}
+  & .ep-explain b{color:var(--oi-blue);margin-right:10px}
+  & .ep-five>small{font-size:.8em;display:block}
+  & .ep-ratings{--groups:2}
+  & .ep-ratings[data-count="3"]{--groups:3}
+  & .ep-ratings[data-count="1"]{--groups:1}
+  & .ep-rate-head,& .ep-rate{display:grid;grid-template-columns:5em repeat(var(--groups),minmax(0,1fr));gap:12px;text-align:left}
+  & .ep-rate-head{color:var(--oi-muted)}
+  & :is(.ep-rate,.ep-rate-head)>:nth-child(2){color:var(--oi-blue)}
+  & :is(.ep-rate,.ep-rate-head)>:nth-child(3){color:var(--oi-green)}
+  & :is(.ep-rate,.ep-rate-head)>:nth-child(4){color:var(--od-violet)}
+  & .ep-rate>span{display:flex;align-items:center;gap:6px;min-width:0}
+  & .ep-rate i{display:block;height:7px;border-radius:7px;background:var(--oi-track);flex:1}
+  & .ep-rate i i{background:currentColor}
+  & .ep-comments{min-height:5.4em;margin-top:13px;border-top:1px solid var(--grid);padding:10px 8px 0;font-size:var(--od-sm)}
+  & .ep-comments>div{display:flex;gap:12px;padding:3px 0}
+  & .ep-comments b{flex:none}
+  & .ep-observation{margin-top:var(--oi-pad)}
+  & .ep-observation>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  & .ep-observation>div span{display:grid;gap:3px}
+  & .ep-observation p{margin:10px 0 0;color:var(--oi-muted);font-size:var(--od-sm)}
   & .ep-id>svg{position:static;z-index:0}
   & .ep-id .rb-default svg{position:static;z-index:auto}
   & .ep-panel .oi-trend{--tone:var(--oi-green);height:clamp(140px,11cqw,184px);margin-top:22px}
@@ -103,6 +139,8 @@
 }
 @container hr (max-width:960px){
   .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+    & .ep-observation>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .ep-panel header .ep-labels{order:3;flex-basis:100%}
     & .oi-grid{grid-template-columns:minmax(0,1fr)}
     & .oi-summary .oi-key{grid-template-columns:minmax(105px,.88fr) minmax(0,1fr)}
     & .oi-grid .oi-summary .od-baselines{display:flex;justify-content:space-between;flex-wrap:wrap}
@@ -115,6 +153,13 @@
 }
 @container hr (max-width:610px){
   .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+    & .ep-axes{grid-template-columns:minmax(0,1fr)}
+    & .ep-factor-list{display:flex;gap:5px;flex-wrap:wrap}
+    & .ep-factor-list button{width:auto;padding:4px 7px}
+    & .ep-rate,& .ep-rate-head{padding-inline:3px;gap:5px;grid-template-columns:4.4em repeat(var(--groups),minmax(0,1fr))}
+    & .ep-ratings[data-count="3"] .ep-rate i{display:none}
+    & .ep-id{display:grid;grid-template-columns:auto minmax(0,1fr)}
+    & .ep-preferences{grid-column:1/-1;padding:0}
     & .ep-panel .ep-radar{grid-template-columns:minmax(0,1fr)}
     & .ep-panel .ep-contributions>div{grid-template-columns:1fr}
     & .ep-panel .ep-facts{grid-template-columns:minmax(0,1fr)}
