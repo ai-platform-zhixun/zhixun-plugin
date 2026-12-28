@@ -1,5 +1,6 @@
 """Check the offline demo and the employee boundary without printing roster details."""
 import hashlib
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -8,7 +9,7 @@ import duckdb
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'runtime'))
-from portrait_v2 import v2_read, v2_demo_factors, V2_GRADE_SHA, V2_DEMO_FILE
+from portrait_v2 import v2_read, v2_demo_factors, V2_GRADED_SOURCES, V2_DEMO_FILE
 
 
 def digest(file):
@@ -17,9 +18,10 @@ def digest(file):
 
 
 def run():
-    main = root / 'data/engine/hr-data.duckdb'
+    main = Path(os.environ.get('ZHIXUN_HR_DATA_DIR', root / 'data')) / 'engine/hr-data.duckdb'
     extra = main.with_name(V2_DEMO_FILE)
-    assert digest(main) == V2_GRADE_SHA
+    original = digest(main)
+    assert original in V2_GRADED_SOURCES
     before = digest(extra)
     with duckdb.connect(str(main), read_only=True, config={'enable_external_access': False}) as db:
         demo = {r[0] for r in db.execute('SELECT 记录号 FROM E11 e ANTI JOIN R01 r ON r.员工=e.记录号').fetchall()}
@@ -37,13 +39,13 @@ def run():
             tables = result['profile']['sections'][3]['tables']
             assert sum(t['title'] == '五因素性格测评' for t in tables) == int(staff in demo)
         assert not v2_demo_factors(main, 'wrong', sorted(demo)[0])
-        assert not v2_demo_factors(main, V2_GRADE_SHA[:32], sorted(local)[0])
+        assert not v2_demo_factors(main, original[:32], sorted(local)[0])
         with tempfile.TemporaryDirectory() as folder:
             fake = Path(folder) / main.name
-            assert not v2_demo_factors(fake, V2_GRADE_SHA[:32], sorted(demo)[0])
+            assert not v2_demo_factors(fake, original[:32], sorted(demo)[0])
             fake.with_name(V2_DEMO_FILE).write_bytes(b'incomplete')
-            assert not v2_demo_factors(fake, V2_GRADE_SHA[:32], sorted(demo)[0])
-    assert digest(main) == V2_GRADE_SHA and digest(extra) == before
+            assert not v2_demo_factors(fake, original[:32], sorted(demo)[0])
+    assert digest(main) == original and digest(extra) == before
     print('PASS E44 · 777 synthetic records, 337 protected records, isolated reads, missing and damaged file')
 
 

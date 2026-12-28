@@ -14,6 +14,9 @@ V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
 V2_ANNUAL_SHA = "74e6acd5de0b2774c72ea7b7de80cdd1d2576a15b15b5239e848cb2394450276"
 V2_GRADE_SHA = "ce7cb0ef1b48eb1ed2482dfbee6f53798c47074add7daec4758cd83565b5ef25"
+V2_PRODUCT_SHA = "79464dda8c9ab20aa9c7c30b6e8c4821d45ef34f8b837194aefe9b2d4d6458eb"
+V2_GRADED_SOURCES = (V2_GRADE_SHA, V2_PRODUCT_SHA)
+V2_GRADED_REVISIONS = tuple(sha[:32] for sha in V2_GRADED_SOURCES)
 V2_DEMO_FILE = "hr-personality-demo.duckdb"
 V2_DEMO_SHA = "e2f31eaf286f20403fccfbcb985a5e9a4643d48b3628491d37d1b6dfc48d0038"
 V2_DIRECTORY_SHA = "c05cb4a729db53ff71f1926ccf3f36be87e1f3d35b5eba90e75c23f01f93884c"
@@ -25,7 +28,7 @@ def v2_approved_revision(file, *, allow_roster=True):
     """Identify the approved file even when two releases use the same tables."""
     with V2Path(file).open("rb") as stream:
         digest=v2_hash.file_digest(stream,"sha256").hexdigest()
-    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA, V2_DIRECTORY_SHA, V2_GRADE_SHA):
+    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA, V2_DIRECTORY_SHA, *V2_GRADED_SOURCES):
         return digest[:32] if allow_roster else None
     if digest in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA):
         return digest[:32]
@@ -64,7 +67,7 @@ def v2_validated(assignment):
 
 def v2_demo_factors(file, revision, employee):
     """Read one authorized synthetic record. The supplement is optional and local only."""
-    if revision != V2_GRADE_SHA[:32]:
+    if revision not in V2_GRADED_REVISIONS:
         return None
     import duckdb
     source = V2Path(file).with_name(V2_DEMO_FILE)
@@ -139,7 +142,7 @@ def v2_read(db, body, *, allow_roster=True):
         if len(who) != 1:
             raise ValueError("Employee outside snapshot")
         local = v2_book_person(db,who[0]) if book else None
-        out["profile"] = local if local is not None else v2_person(db, who[0], planned)
+        out["profile"] = local if local is not None else v2_person(db, who[0], planned, as_of=out["date"])
         if annual and local is None:
             factors = v2_demo_factors(file, revision, identity)
             if factors:
@@ -185,7 +188,7 @@ def v2_read(db, body, *, allow_roster=True):
             titles={eid:(grade,title) for eid,grade,title in db.execute(
                 "SELECT 员工,职级,职务 FROM v2_appointments WHERE 单位号<>'O11-0000002'").fetchall()}
             # Retain historical declarations in profiles. Only show relevant declarations for reassigned staff.
-            if revision in (V2_DIRECTORY_SHA[:32],V2_GRADE_SHA[:32]):
+            if revision in (V2_DIRECTORY_SHA[:32], *V2_GRADED_REVISIONS):
                 matched=dict(db.execute("""SELECT v.员工,string_agg(DISTINCT k.名称,'、' ORDER BY k.名称)
                     FROM v2_roster v JOIN E32 x ON x.员工=v.员工
                     JOIN O22 r ON r.岗位=v.岗位号 AND r.能力=x.能力
@@ -1906,7 +1909,7 @@ def v2_leadership(db):
     return style,engagement
 
 
-def v2_person(db, who, planned=False):
+def v2_person(db, who, planned=False, *, as_of=None):
     e=who["员工"]
     def q(sql):
         return db.execute(sql,[e]).fetchall()
@@ -1932,7 +1935,11 @@ def v2_person(db, who, planned=False):
         (f"曾有{history[0][0]}行业记录（{history[0][-1]}）。" if history else "尚无已登记的集团外经历。"),
         titles,[["岗位族",who["岗位族"]],["职务",who["职务"]],["开始工作",str(who["参加工作日"])[:7]]])
     if planned and plans:
-        basic["detail"]+=f" 计划于 {plans[0][3].month} 月 {plans[0][3].day} 日进行{plans[0][2]}，当前{plans[0][1]}。"
+        _, status, action, due, _ = plans[0]
+        if as_of and due.isoformat() < as_of:
+            basic["detail"] += f" {action}原定于 {due.month} 月 {due.day} 日，盘点时为“{status}”，实际进展需确认。"
+        else:
+            basic["detail"] += f" 计划于 {due.month} 月 {due.day} 日进行{action}，当前{status}。"
     parts=q("""SELECT t.名称,a.角色,a.环节,k.名称,a.责任 FROM E24 a JOIN E21 r ON r.记录号=a.任职
        JOIN O31 t ON t.记录号=a.任务 JOIN E31 k ON k.记录号=a.能力
        WHERE r.员工=? ORDER BY a.起日 DESC,a.记录号""")

@@ -2,7 +2,7 @@
 import os,sys,duckdb,base64,json,hashlib,re
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'runtime'))
-from portrait_v2 import v2_read,v2_approved,V2_GRADE_SHA,V2_DEMO_FILE,V2_DEMO_SHA
+from portrait_v2 import v2_read,v2_approved,V2_GRADED_REVISIONS,V2_DEMO_FILE,V2_DEMO_SHA
 
 def check(db,query):
     with db.cursor() as view:
@@ -114,7 +114,7 @@ def main():
                     assert any(t['title']=='技能核对' for t in result['sections'][2]['tables'])
                 totals+=1
         print('PASS five units,' ,totals+1,'organization profiles, 4 dimensions, head office',groups,'groups, retained exchange service teams',flush=True)
-        revised=revision in ('c05cb4a729db53ff71f1926ccf3f36be','ce7cb0ef1b48eb1ed2482dfbee6f5379')
+        revised=revision in ('c05cb4a729db53ff71f1926ccf3f36be',*V2_GRADED_REVISIONS)
         assert totals+1==(63 if focused else 62)-(22-groups)+int(revised)
         if focused:assert len(actual)==17
         members=[m for m in root['directory'] if m.get('record')]
@@ -137,7 +137,7 @@ def main():
             raise AssertionError('An invalid image request succeeded')
         print('PASS all page image requests, empty, duplicate, foreign and oversized requests rejected',flush=True)
         extra=p.with_name(V2_DEMO_FILE)
-        supplement=revision==V2_GRADE_SHA[:32] and extra.is_file() and hashlib.sha256(extra.read_bytes()).hexdigest()==V2_DEMO_SHA
+        supplement=revision in V2_GRADED_REVISIONS and extra.is_file() and hashlib.sha256(extra.read_bytes()).hexdigest()==V2_DEMO_SHA
         filled_ratings=0
         factor_count=0
         for i,m in enumerate(root['directory'],1):

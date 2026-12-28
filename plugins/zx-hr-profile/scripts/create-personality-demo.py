@@ -9,7 +9,7 @@ import duckdb
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'runtime'))
-from portrait_v2 import V2_GRADE_SHA, V2_DEMO_FILE, V2_DEMO_SHA
+from portrait_v2 import V2_GRADED_SOURCES, V2_DEMO_FILE, V2_DEMO_SHA
 
 ENGINE = root / 'data/engine'
 TARGET = ENGINE / V2_DEMO_FILE
@@ -23,7 +23,7 @@ def digest(file: Path) -> str:
 
 def build() -> None:
     source = ENGINE / 'hr-data.duckdb'
-    if source.is_symlink() or digest(source) != V2_GRADE_SHA or Path(str(source)+'.wal').exists():
+    if source.is_symlink() or digest(source) not in V2_GRADED_SOURCES or Path(str(source)+'.wal').exists():
         raise ValueError('Expected the approved, closed grade snapshot')
     with duckdb.connect(str(source), read_only=True, config=CONFIG) as db:
         keys = db.execute('''SELECT e.记录号 FROM E11 e ANTI JOIN R01 r ON r.员工=e.记录号

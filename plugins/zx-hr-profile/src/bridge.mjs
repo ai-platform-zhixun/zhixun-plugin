@@ -50,7 +50,8 @@ export async function query(request, signal) {
          'f9de9fc36c0a6b1bcee4be806648d712'].includes(value.revision)) ||
       (value.edition === 'local' && value.version === 'V2.1-20261228' && value.model === '2.0' &&
        value.date === '2026-12-28' && ['74e6acd5de0b2774c72ea7b7de80cdd1',
-         'c8ecbf9eaac7a576c220f23af22c32a8', 'c05cb4a729db53ff71f1926ccf3f36be', 'ce7cb0ef1b48eb1ed2482dfbee6f5379'].includes(value.revision)) ||
+         'c8ecbf9eaac7a576c220f23af22c32a8', 'c05cb4a729db53ff71f1926ccf3f36be', 'ce7cb0ef1b48eb1ed2482dfbee6f5379',
+         '79464dda8c9ab20aa9c7c30b6e8c4821'].includes(value.revision)) ||
       (value.edition === 'simulation' && value.version === 'V2.1-20261130' && value.model === '2.0' &&
        value.date === '2026-11-30' && ['1da6f1d1ea062ce8dc3947d6f6633378','dc3251a4ac46c53082b944761cb57ace',
          'bbcd3128baa76876538a6cc8795ca795','6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(value.revision))) ||

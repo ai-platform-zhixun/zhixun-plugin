@@ -1,8 +1,16 @@
 # P15 · 人力数据部署
 
+## 1.0.79 · 智能产品部场景数据
+
+本机 V2.1-20261228 在原职级版之外核准快照 `V2_PRODUCT_SHA`，SHA-256 为 `79464dda8c9ab20aa9c7c30b6e8c4821d45ef34f8b837194aefe9b2d4d6458eb`。适用 22 名合成人员。按 16 项工作分别记录交付物、验收条件及用途，区分 40 条责任与贡献、45 条过程事实、263 条能力应用和 298 段历练。评价保留原来源和评分。旧经历中的技术按实际时间对应当时的技能。既有绩效结果、工时、证据关联、组织归属和 E44 未变。R01、R02 与其余部门保持隔离。
+
+仅在授权本机核对候选库与原库的范围、字段、内容差异及完整摘要。候选数据目录包含 engine 下的 hr-data.duckdb 和同版 hr-personality-demo.duckdb。将 ZHIXUN_HR_DATA_DIR 设为候选数据目录、ZHIXUN_HR_PYTHON 设为本机现有 DuckDB 解释器。Node 24 下启用 HR_VERIFY_PRODUCT_STAFF、HR_VERIFY_V2、HR_VERIFY_SKILLS、HR_VERIFY_DIALOGUE、HR_VERIFY_FACTORS 为 1 后执行 `npm.cmd test`。另用该解释器执行 `-B -X utf8 tests/verify-local-book.py` 与 `-B -X utf8 tests/verify-personality.py`。
+
+先升级读取端，再在无使用进程且无 WAL 时原子换入已通过验收的库。1.0.78 及更早读取端使用原职级库，退出时先恢复配套旧数据。新版继续识别两版整库摘要，权限不足或未知摘要拒绝读取。不得将数据库、资料快照和本机验收材料放入归档或提交。
+
 ## 1.0.69 · 五因素测评演示
 
-使用原 2026-12-28 职级版本 `V2_GRADE_SHA` 的本机开发环境，在插件目录执行。使用本地 Python 和 DuckDB、Node 24 及已有锁定依赖。
+使用 2026-12-28 核准职级版本之一（`V2_GRADED_SOURCES`）的本机开发环境，在插件目录执行。使用本地 Python 和 DuckDB、Node 24 及已有锁定依赖。
 
 ```powershell
 data/python/Scripts/python.exe -B -X utf8 scripts/create-personality-demo.py
