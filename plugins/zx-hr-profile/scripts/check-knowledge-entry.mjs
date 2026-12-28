@@ -72,6 +72,8 @@ async function checkOrganizationStandards({root,click,save}){
   await click('应用到本次试算')
   await click('查看组织画像')
   assert.match(await settings.innerText(),/尚未设置专项评审岗/)
+  assert.equal(await settings.locator('.sr-pair').count(),0)
+  await settings.locator('.results-tabs button').filter({hasText:'人员配置'}).click()
   assert.equal(await settings.locator('.sr-pair').count(),3)
   await click('返回设置')
   await click('恢复推荐设置')
