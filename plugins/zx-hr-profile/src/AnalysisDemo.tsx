@@ -17,8 +17,8 @@ import {dimensionOf,originTerms,origins,themeOf,type Dimension} from './portrait
 import {topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
 import {actions,blockers,catalogPlans,completedFor,displayRule,flow,focusPlan,fork,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
 
-type Nav='标签总览'|'数据源管理'|'标签管理'|'任务中心'|'洞察结果'
-const pages:Nav[]=['数据源管理','标签总览','标签管理','任务中心','洞察结果']
+type Nav='标签总览'|'语料管理'|'标签管理'|'任务中心'|'洞察结果'
+const pages:Nav[]=['语料管理','标签总览','标签管理','任务中心','洞察结果']
 const glyphs=[
   'M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 1 0 18 0V6M3 12a9 3 0 1 0 18 0',
   'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -82,10 +82,10 @@ function JobDetail({job,plans,advance,open}:{job:Task;plans:Plan[];advance:()=>v
   </div>
 }
 
-export function AnalysisDemo({back}:{back?:()=>void}){
+export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=>void}){
   const [page,go]=useState<Nav>(()=>{
     if(back)return '标签总览'
-    const routes:Record<string,Nav>={'#sources':'数据源管理','#tasks':'任务中心','#results':'洞察结果'}
+    const routes:Record<string,Nav>={'#sources':'语料管理','#tasks':'任务中心','#results':'洞察结果'}
     return routes[location.hash]??'标签总览'
   })
   const [recent,highlight]=useState<Job>()
@@ -322,7 +322,7 @@ export function AnalysisDemo({back}:{back?:()=>void}){
                     <button className="tg-primary" disabled={!!issue} onClick={()=>task(focusPlan(p,i))}>创建任务</button></div>
                 </Drawer>
               })()}
-          {page==='数据源管理'&&<SourceBrowser plans={plans} drafts={drafts.map(d=>d.plan)} directory={directory} update={setDirectory}
+          {page==='语料管理'&&<SourceBrowser openCatalog={openCatalog} plans={plans} drafts={drafts.map(d=>d.plan)} directory={directory} update={setDirectory}
             create={s=>{
               const org=s.bindings[0].key==='org_code'
               const base=plans.find(p=>p.topic==='load'&&p.focus===(org?2:1)&&supportsCondition(p))??

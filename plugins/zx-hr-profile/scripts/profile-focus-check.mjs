@@ -1,3 +1,4 @@
+import { checkKnowledgeEntry } from './check-knowledge-entry.mjs'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 
@@ -176,10 +177,7 @@ export async function checkFocus({page,out,resize}){
   assert.equal(await shell.locator('tbody tr').count(),12)
   assert.equal(await shell.locator('.rb-directory :is(input,select)').count(),0)
   await click('返回')
-  await click('人力知识库')
-  await page.getByLabel('查找岗位要求').fill('绩效')
-  assert.ok(await shell.locator('tbody tr').count())
-  await click('返回')
+  await checkKnowledgeEntry({page})
   await home.locator('.hp-unit').first().waitFor()
   console.log('PASS three opening cards, synthesis, all insight chapters, four paused professional tabs, annual plan, large toolbar, scoped conversation, stop, clear, charts, employee seven dimensions, roster and catalog')
 }

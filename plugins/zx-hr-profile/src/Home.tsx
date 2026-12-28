@@ -17,11 +17,10 @@ const destinations = [
 ] as const
 
 
-interface Props { exit: () => void; engine: () => void }
+interface Props { exit: () => void; engine: (catalog?: string[][]) => void }
 
 export function Home({ exit, engine }: Props) {
   const [people, setPeople] = useState(false)
-  const [catalog, showCatalog] = useState(false)
   const [path, select] = useState<number[]>()
   const pool = useSnapshots()
   const [group, setGroup] = useState<Data | undefined>(()=>pool.peek(groupScope))
@@ -51,7 +50,7 @@ export function Home({ exit, engine }: Props) {
           aria-current={people && index===1 ? 'page' : undefined}
           whileHover={reduce||people?undefined:{y:-3}} whileTap={reduce?undefined:{scale:.99}}
           transition={{duration:.16}} onClick={()=>{
-            if (index===2) return group?.model==='2.0' ? showCatalog(true) : engine()
+            if (index===2) return engine(group?.model==='2.0' ? (group as GroupV2).catalog : undefined)
             if (people) setPeople(index===1)
             else if (index===0) select([])
             else setPeople(true)
@@ -66,7 +65,7 @@ export function Home({ exit, engine }: Props) {
   const current = group?.model === '2.0'
   if (people && group && !current) return <ModelProvider><ScopePage person back={()=>setPeople(false)} landing={header}/></ModelProvider>
   return <>
-    <div className="hp-home" hidden={!!group && (!!path || people || catalog)}>
+    <div className="hp-home" hidden={!!group && (!!path || people)}>
       {header}
       {group ? <OrganizationDesk x={group} enter={select}/> :
         <Card className="hp-directory">
@@ -76,9 +75,8 @@ export function Home({ exit, engine }: Props) {
           </div>
         </Card>}
     </div>
-    {current && (path || people || catalog) && <PortraitSession key={path?.join('-')??'people'} enter={select} group={group as GroupV2} path={path}
-      catalog={catalog} openEngine={engine}
-      back={()=>{showCatalog(false);setPeople(false);select(undefined)}}/>}
+    {current && (path || people) && <PortraitSession key={path?.join('-')??'people'} enter={select} group={group as GroupV2} path={path}
+      back={()=>{setPeople(false);select(undefined)}}/>}
     {path && group && !current && <ModelProvider><ScopePage person={false} initial={{path,tags:[]}} back={()=>select(undefined)} /></ModelProvider>}
   </>
 }

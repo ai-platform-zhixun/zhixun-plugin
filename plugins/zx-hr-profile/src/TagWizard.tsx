@@ -39,7 +39,7 @@ function BindingPicker({bindings:all,c,change}:Form & {bindings:Binding[]}){
       <option value="">已选字段</option>
       {Array.from(tables,([source,name])=><option key={source} value={source}>{name}</option>)}
     </select>
-    {!bindings.length?<p>请在数据源管理中为字段添加语义。</p>:!visible.length&&<p>{term?'没有匹配字段':'选择来源表，或在全部字段中搜索。'}</p>}
+    {!bindings.length?<p>请在语料管理中为字段添加语义。</p>:!visible.length&&<p>{term?'没有匹配字段':'选择来源表，或在全部字段中搜索。'}</p>}
     <div className="binding-list">{visible.map(b=><label key={b.id} title={b.note}>
       <input type="checkbox" aria-label={b.label} checked={ids.includes(b.id)}
         disabled={!ids.includes(b.id)&&(!b.valid||ids.length>=20||taken.includes(sourceKey(b)))}

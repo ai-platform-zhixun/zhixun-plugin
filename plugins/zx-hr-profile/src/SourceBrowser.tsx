@@ -25,10 +25,11 @@ export const noteKey=(source:string,field:string)=>source+' / '+field
 export const meaningOf=(d:Directory,source:string,field:string)=>d.notes[noteKey(source,field)]??fieldMeanings[field]??field
 
 type Props={
+  openCatalog?:()=>void
   plans:Plan[];drafts:Plan[];directory:Directory;update:(d:Directory)=>void
   start:(p:Plan,i:number)=>void;assist:(p:Plan)=>void;create:(s:ManagedSource)=>void
 }
-export function SourceBrowser({plans,drafts,directory,update,start,assist,create}:Props){
+export function SourceBrowser({openCatalog,plans,drafts,directory,update,start,assist,create}:Props){
   const {systems}=directory
   const rows=plans.map(plan=>({plan,stage:flow(plan)[plan.focus]}))
   const local=Array.from(new Set(rows.filter(r=>!r.plan.condition).map(r=>r.stage.source)))
@@ -76,8 +77,9 @@ export function SourceBrowser({plans,drafts,directory,update,start,assist,create
     define(undefined);tell('字段语义已保存')
   }
   return <>
-    <div className="dm-head ds-heading"><h2>数据源管理</h2>
+    <div className="dm-head ds-heading"><h2>语料管理</h2>
       <span>{local.length} 个本地来源　·　{systems.length} 个 MCP 系统</span>
+      {openCatalog&&<button className="tg-secondary" onClick={openCatalog}>岗位与能力要求</button>}
       <button className="tg-primary" onClick={()=>edit('new')}><Mark name="plus" size={16}/>新增 MCP 系统</button>
     </div>
     <div className="dm-split ds-layout">

@@ -115,7 +115,7 @@ function Inspector({bindings,tags,row,group,close,edit,copy,move,invoke,busy,err
         <dl>{references(c).map(f=><div key={f}><dt>{fields[f]}</dt><dd>{sources[f]}</dd></div>)}
           {semantics.map((b,i)=><div key={i}>
             <dt>{b?.label??'字段待复核'}</dt>
-            <dd>{b?.valid?<>{(c.kind==='ai'||c.kind==='source')&&<div>{sourceKey(b)}</div>}{b.note}</>:'请在数据源管理中复核'}</dd>
+            <dd>{b?.valid?<>{(c.kind==='ai'||c.kind==='source')&&<div>{sourceKey(b)}</div>}{b.note}</>:'请在语料管理中复核'}</dd>
           </div>)}
         </dl></>}
       {error&&<div role="alert" className="tg-error">{error}</div>}
