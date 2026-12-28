@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
-import { OrgComparison, type Rollup } from './OrgComparison'
-import { OrgInsights, type OrgSignals } from './OrgInsights'
+import { OrgDashboard } from './OrgDashboard'
+import type { Signals } from './org-reading'
 import { ProfileRibbon } from './ProfileRibbon'
 import { I } from './Charts'
 import { Button, Card } from './ui'
@@ -20,7 +20,7 @@ type Dimension = {title: string; heading: string; detail: string; metrics: Metri
   basis?:string;hierarchy?:Reporting;outlook?:{current:number;next:number;roles:[string,number,number][]};
   tables: Evidence[]}
 type Profile = { title: string; subtitle: string; headline: string; detail: string;
-  count?: number; newcomers?: number; insights?: OrgSignals|Rollup; metrics: Metric[]; sections: Dimension[]; focus: number }
+  count?: number; newcomers?: number; insights?: Signals; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
 type Props = {group: GroupV2; enter: (path:number[])=>void; path?: number[]; catalog: boolean; back: () => void; openEngine: () => void}
 type Inspect = (id: string) => void
@@ -168,7 +168,7 @@ function OrgDetail({p,group,path,enter,tab,inspect,more,table}:{
   const [selected,choose]=useState(table)
   const current=s.tables.find(t=>t.title===selected)??s.tables.find(t=>t.rows.length)??s.tables[0]
   return <div className="v2-body oi-detail" data-planned={!!s.basis}>
-    <section className="v2-title"><h1>{p.title}</h1>
+    <section className="v2-title"><h1>{path?.length===2?p.subtitle+' - '+p.title:p.title}</h1>
       {s.basis&&<span className="oi-basis">{s.basis}</span>}
       {path?.length===2&&<Button variant="outline" onClick={more} aria-label={'成员 '+p.count}><I k="people" s={18}/>成员名册</Button>}
     </section>
@@ -296,11 +296,10 @@ export function PortraitSession(props:Props) {
               <span className="hr-board">演示数据 · 2026.11.30</span>}
           </ProfileRibbon>
           <div className="v2-main" ref={scroll}>
-            {!person&&!tab&&!report&&p.insights&&p.count!=null&&'children' in p.insights?
-              <OrgComparison key={cacheKey} title={p.title} count={p.count} insights={p.insights} enter={props.enter} to={navigate}/>:
-            !person&&!tab&&!report&&p.insights&&!('children' in p.insights)&&p.count!=null&&p.newcomers!=null?
-              <OrgInsights key={cacheKey} p={{...p,insights:p.insights,count:p.count,newcomers:p.newcomers}} to={navigate}
-                more={()=>{setQuery(false);setList(true)}} inspect={inspect}/>:
+            {!person&&!tab&&!report&&p.insights?.facts&&p.count!=null?
+              <OrgDashboard key={cacheKey} title={p.title} unit={p.subtitle} count={p.count} insights={p.insights}
+                enter={props.enter} to={navigate} more={()=>{setQuery(false);setList(true)}} inspect={inspect}
+                ask={()=>setQuery(true)} assignment={p.sections[0].heading} skillRows={p.sections[2].tables.find(t=>t.title==='技能核对')?.rows.map(r=>r.values)}/>:
             !person&&tab>0&&!report&&p.insights?
               <OrgDetail key={cacheKey+'-'+tab+'-'+table} {...{p,group,path,tab,table,inspect}} enter={props.enter}
                 more={()=>{setQuery(false);setList(true)}}/>:

@@ -7,13 +7,14 @@ V2_SHA = "1da6f1d1ea062ce8dc3947d6f663337857d4f6876cadd7fb136f2e82e49ee7fe"
 V2_MONTHLY_SHA = "dc3251a4ac46c53082b944761cb57ace1c17c17216716f426f9c06ee9875845d"
 V2_PLAN_SHA = "bbcd3128baa76876538a6cc8795ca7952e1fbb88f51e339a94fe68269e0fbe93"
 V2_EXCHANGE_SHA = "6afb36823f03c7921d0f060f0cee5aa86e9b7dcb42517efd82c3a44c97db75cd"
+V2_BOARD_SHA = "00e8ea128e21159cac813b9c0386ed2f9f87d6fb8f8785a53a40c9f7123c68bb"
 V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
 
 
 def v2_approved(file):
     with V2Path(file).open("rb") as stream:
-        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA)
+        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA)
 
 
 def v2_table(title, headings, rows, source, links=False):
@@ -48,11 +49,11 @@ def v2_read(db, body):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27')").fetchall()}
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
-               revision=(V2_EXCHANGE_SHA if exchange else V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
+               revision=(V2_BOARD_SHA if "O27" in tables else V2_EXCHANGE_SHA if exchange else V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
           a.记录号 AS 任职,a.职务,a.职级,a.起日 AS 现岗起日,
@@ -104,6 +105,7 @@ def v2_read(db, body):
         out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
     else:
         out["profile"]=v2_org(db,name,unit,"部门",monthly,planned,exchange)
+    v2_board_facts(db, out["profile"], scope_path, labels if len(scope_path)<2 else [], "O27" in tables)
     return out
 
 
@@ -354,6 +356,139 @@ def v2_recent_run(db, level):
                 rank=rank,peers=peers,leave=value('2026-11',3),lastLeave=value('2026-10',3),
                 travel=trips,lastTravel=last_trips,hours=value('2026-11',1),net=value('2026-11',2),
                 extra=value('2026-11',4),follow=follow)
+
+
+def v2_board_facts(db, profile, path, labels, supplemental):
+    """Aggregate once per primary position. Keep workforce, deadline and scheduling denominators separate."""
+    insights = profile["insights"]
+    roles = v2_records(db, """WITH validated AS (
+        SELECT DISTINCT a.员工 FROM E35 k JOIN E24 x ON x.记录号=k.分工
+        JOIN E21 a ON a.记录号=x.任职 JOIN E51 f ON f.记录号=k.成果 AND f.任务=x.任务
+        WHERE k.结论='独立完成' AND k.介入 IN ('无','例行复核') AND f.结果='通过'
+          AND x.角色 IN ('主办','牵头')
+      ), hours AS (
+        SELECT m.员工, count(DISTINCT m.月份) FILTER(WHERE
+          100*m.核实工作小时>110*(m.应出勤小时-m.休假小时))=3 sustained,
+          bool_or(m.月份='2026-11' AND 100*m.核实工作小时>110*(m.应出勤小时-m.休假小时)) high
+        FROM E61 m JOIN O41 s ON s.记录号=m.标准 AND s.月份=m.月份
+        WHERE m.月份 BETWEEN '2026-09' AND '2026-11' AND s.确认='已核' AND m.状态='已核'
+          AND m.应出勤小时>m.休假小时 GROUP BY 1
+      ), trips AS (
+        SELECT 员工,countif(起日<='2026-11-30' AND 止日>='2026-11-01') times_n,
+               countif(起日<='2026-10-31' AND 止日>='2026-10-01') before_n
+        FROM E63 WHERE 结果<>'取消' GROUP BY 1
+      ), members AS (
+        SELECT v.员工,a.岗位额度,v.新人,e.性别,e.出生年月,k.员工 IS NOT NULL checked,
+               h.high,h.sustained,t.times_n,t.before_n FROM v2_scope v JOIN E21 a ON v.任职=a.记录号
+        JOIN E11 e ON v.员工=e.记录号 LEFT JOIN validated k ON k.员工=v.员工
+        LEFT JOIN hours h ON h.员工=v.员工 LEFT JOIN trips t ON t.员工=v.员工
+      )
+      SELECT z.部门 dept,d.上级 parent,j.记录号 job,j.名称 AS label,z.核定人数 AS slots,z.冻结人数 frozen,
+        z.是否关键='是' critical,count(m.员工) AS n,count(*) FILTER(WHERE m.出生年月>'1991-11') young,
+        count(*) FILTER(WHERE m.出生年月 BETWEEN '1981-12' AND '1991-11') middle_n,
+        count(*) FILTER(WHERE m.出生年月<='1981-11') senior,count(*) FILTER(WHERE m.性别='男') men,count(*) FILTER(WHERE m.性别='女') women,
+        count(*) FILTER(WHERE m.新人) fresh,count(*) FILTER(WHERE m.checked) verified,count(*) FILTER(WHERE m.high) high,
+        count(*) FILTER(WHERE m.sustained) sustained,count(*) FILTER(WHERE m.times_n>=3) frequent,
+        coalesce(sum(m.times_n),0) travel,coalesce(sum(m.before_n),0) previous
+      FROM O21 z JOIN O11 d ON z.部门=d.记录号 JOIN O12 j ON j.记录号=z.岗位
+      LEFT JOIN members m ON m.岗位额度=z.记录号 WHERE z.部门 IN (SELECT 部门号 FROM v2_scope)
+      AND z.起日<='2026-11-30' AND (z.止日 IS NULL OR z.止日>='2026-11-30')
+      GROUP BY z.记录号,z.部门,d.上级,j.记录号,j.名称,z.核定人数,z.冻结人数,z.是否关键
+      ORDER BY z.部门,z.记录号""")
+    members = {}
+    if supplemental:
+        members = {dept:(total,n) for dept,total,n in db.execute("""SELECT 部门,统计人数,党员人数 FROM O27
+            WHERE 月份='2026-11' AND 部门 IN (SELECT 部门号 FROM v2_scope)""").fetchall()}
+    # A missed acceptance is historical. A future overlap is a warning even if this month is on time.
+    tasks = v2_records(db, """WITH nominated AS (
+          SELECT DISTINCT r.任务 task_id,a.员工 eid,r.起日 starts,r.止日 ends
+          FROM O33 a JOIN O32 r ON r.记录号=a.需求 JOIN O31 t ON t.记录号=r.任务
+          WHERE a.调度='拟派' AND t.状态<>'取消' AND t.实际完成日 IS NULL
+            AND r.止日>='2026-12-01' AND r.起日<='2026-12-31'
+        ), conflict AS (
+          SELECT DISTINCT a.task_id FROM nominated a JOIN nominated b
+          ON a.task_id<>b.task_id AND a.eid=b.eid AND a.starts<=b.ends AND a.ends>=b.starts
+        )
+        SELECT t.责任部门 dept,t.名称 AS label,t.承诺日 AS deadline,c.task_id IS NOT NULL AS clash,
+          t.承诺日<='2026-11-30' AS past, coalesce(t.实际完成日<=t.承诺日 AND
+          bool_and(coalesce(e.结果='通过' AND e.验收日<=t.承诺日,false)),false) AS ok
+        FROM O31 t LEFT JOIN E51 e ON e.任务=t.记录号 LEFT JOIN conflict c ON c.task_id=t.记录号
+        WHERE t.责任部门 IN (SELECT 部门号 FROM v2_scope) AND t.状态<>'取消'
+          AND (t.承诺日 BETWEEN '2026-11-01' AND '2026-11-30' OR
+               (t.承诺日 BETWEEN '2026-12-01' AND '2026-12-31' AND t.实际完成日 IS NULL))
+        GROUP BY t.记录号,t.责任部门,t.名称,t.承诺日,t.实际完成日,c.task_id
+        ORDER BY t.承诺日,t.记录号""")
+    for role in roles:
+        balance=role['slots']-role['frozen']-role['n']
+        role.update(short=max(balance,0),over=max(-balance,0))
+    def summarize(rows, count, leaf=False):
+        departments = {r['dept'] for r in rows}
+        def total(key):
+            return sum(r[key] for r in rows)
+        if total('n')!=count:
+            raise ValueError('Active position total does not match primary assignments')
+        present=[members[d] for d in departments if d in members]
+        party=None
+        if len(present)==len(departments) and all(n==sum(r['n'] for r in rows if r['dept']==d)
+              and 0<=p<=n for d,(n,p) in members.items() if d in departments):
+            party=sum(p for _,p in present)
+        current=[t for t in tasks if t['dept'] in departments]
+        late=[t for t in current if t['past'] and not t['ok']]
+        upcoming=[t for t in current if not t['past']]
+        clashes=[t for t in upcoming if t['clash']]
+        def first(items):
+            return [items[0]['label'],items[0]['deadline']] if items else None
+        result={key:total(key) for key in ('slots','frozen','short','over','fresh','verified',
+                'high','sustained','travel','previous','frequent','women','men')}
+        result.update(jobs=len({r['job'] for r in rows}),critical=sum(r['short'] for r in rows if r['critical']),
+            ages=[total('young'),total('middle_n'),total('senior')],party=party,
+            conflicts=len(clashes),late=first(late),next=first(upcoming),conflict=first(clashes),
+            near=sum(t['deadline'].day<=7 for t in upcoming))
+        if leaf:
+            result['roles']=[{k:v for k,v in r.items() if k not in ('dept','parent','job','men','women')}
+                             for r in rows]
+        return result
+
+    facts=summarize(roles,profile['count'],len(path)==2)
+    for row in insights.get('children',[]):
+        code=labels[row['path'][-1]]['id']
+        child=summarize([r for r in roles if r['dept' if path else 'parent']==code],row['count'])
+        row['facts']=child
+    facts['groupRate']=db.execute("""SELECT round(100*sum(m.核实工作小时)/nullif(sum(m.应出勤小时-m.休假小时),0),2)
+        FROM E61 m JOIN O41 s ON s.记录号=m.标准 AND s.月份=m.月份
+        WHERE s.确认='已核' AND m.状态='已核' AND m.月份='2026-11'""").fetchone()[0]
+    insights['facts']=facts
+    if len(path)==2:
+        if facts['sustained']!=insights['run']['sustained'] or facts['verified']!=insights['team']['independent']:
+            raise ValueError('Department evidence mismatch')
+        view=[(r['label'],r['n'],r['young'],r['middle_n'],r['senior'],r['fresh']) for r in facts['roles']]
+        profile['sections'][1]['tables'].append(v2_table('年龄与梯队','岗位 在岗 35岁以下 35至44岁 45岁及以上 近三年新入职',
+            view,'E11 出生年月及首入集团日，E21 有效主岗'))
+        profile['sections'][3]['tables'].append(v2_table('岗位负荷','岗位 在岗 高负荷 持续三月 出差次数 频繁出差人数',
+            [(r['label'],r['n'],r['high'],r['sustained'],r['travel'],r['frequent']) for r in facts['roles']],
+            'E61 投入率超过 110%，E63 当月出差至少 3 次'))
+    else:
+        rows=insights['children']
+        tier='部门' if path else '单位'
+        profile['sections'][0]['tables'].append(v2_table('岗位核对',tier+' 岗位种类 核定 冻结 在岗 岗位缺编 岗位超编',
+            [(r['label'],a['jobs'],a['slots'],a['frozen'],r['count'],a['short'],a['over']) for r in rows for a in [r['facts']]],
+            'O21 核定扣冻结后逐岗核对 E21，超缺不抵消'))
+        profile['sections'][1]['tables'].append(v2_table('年龄与梯队',tier+' 在岗 35岁以下 35至44岁 45岁及以上 近三年新入职',
+            [(r['label'],r['count'],*r['facts']['ages'],r['facts']['fresh']) for r in rows],
+            'E11 出生年月，E21 有效主岗'))
+        section=profile['sections'][2]
+        section['heading']=f"{facts['verified']:,} 人有独立履职记录"
+        section['detail']=f"按同一任务的分工、独立完成记录和成果验收核对。{facts['conflicts']} 项下月任务拟派人选存在时间重叠。" if facts['conflicts'] else "按同一任务的分工、独立完成记录和成果验收核对。"
+        section['tables'].insert(0,v2_table('履职与交付',tier+' 在岗 独立履职人数 按期验收 未按期 下月交付 排期重叠',
+            [(r['label'],r['count'],r['facts']['verified'],r['met'],r['due']-r['met'],r['upcoming'],r['facts']['conflicts']) for r in rows],
+            'E24、E35、E51 按人去重。O32、O33 核对同人重叠拟派'))
+        profile['sections'][3]['tables'].append(v2_table('负荷与出差',tier+' 本月高负荷 持续三月 本月出差 上月出差 频繁出差人数',
+            [(r['label'],a['high'],a['sustained'],a['travel'],a['previous'],a['frequent']) for r in rows for a in [r['facts']]],
+            '高负荷为投入率超过 110%，频繁出差为本月不少于 3 次'))
+    for r in [*insights.get('children',[]),{'count':profile['count'],'facts':facts}]:
+        a=r['facts']
+        if a['party'] is not None and (r['count']<8 or min(a['party'],r['count']-a['party'])<3):
+            a['party']=None
 
 
 def v2_branches(db, path, labels, monthly, name, unit, level):
@@ -631,6 +766,9 @@ def v2_service_sections(db, count, fresh, positions, previous, people):
     org["basis"]="2026 年 11 月末 · 部门职责与行政汇报为演示设定"
     gaps=sum(max(0,p[-1]) for p in positions)
     gap=f"可补 {gaps} 人" if gaps else "现有岗位均已配齐"
+    excess=sum(max(0,-p[-1]) for p in positions)
+    if excess:
+        gap=f'分岗缺 {gaps} 人、超 {excess} 人'
     note=f"其中 {fresh} 人近三年首次加入集团，{len(people)} 人有独立完成并通过验收的记录。"
     scarce=[r[0] for r in configs if r[2]>1 and r[-1]<2]
     if scarce:note+='、'.join(scarce)+'的独立履职记录不足两人，建议核查接续条件。'

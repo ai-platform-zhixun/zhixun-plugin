@@ -25,7 +25,7 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.equal(root.directory.length,1532)
   const unit=root.units.findIndex(v=>v.label==='飞创公司')
   assert.equal(root.units[unit].count,402)
-  const services=root.revision==='6afb36823f03c7921d0f060f0cee5aa8'
+  const services=['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(root.revision)
   if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(services)
   assert.equal(root.structure[unit].length,services?16:14)
   if(services){

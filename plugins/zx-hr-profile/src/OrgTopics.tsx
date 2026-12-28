@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { I } from './Charts'
 
 type Topic = readonly [label:string, icon:string]
@@ -7,14 +7,27 @@ export function useInsightTopic(){
   const review=useRef<HTMLElement>(null)
   const [view,setView]=useState(0)
   function choose(id:number){
+    const target=review.current?.querySelector<HTMLElement>('[data-topic="'+id+'"]')
+    const host=target?.closest('.v2-main')
+    if(!target||!host)return
     setView(id)
-    const el=review.current
-    const host=el?.closest('.v2-main')
-    if(!el||!host)return
-    const offset=el.getBoundingClientRect().top-host.getBoundingClientRect().top
-    // Keep the summary in sight when the first rows are already visible.
-    if(offset<0||offset>host.clientHeight-270)host.scrollTop+=offset-12
+    host.scrollTop+=target.getBoundingClientRect().top-host.getBoundingClientRect().top-12
+    target.focus({preventScroll:true})
   }
+  useEffect(()=>{
+    const main=review.current?.closest('.v2-main')
+    const entries=review.current?.querySelectorAll<HTMLElement>('[data-topic]')
+    if(!main||!entries?.length)return
+    const track=()=>{
+      const top=main.getBoundingClientRect().top+28
+      let current=0
+      for(const section of entries)if(section.getBoundingClientRect().top<=top)current=Number(section.dataset.topic)
+      if(main.scrollTop>0&&main.scrollHeight-main.scrollTop-main.clientHeight<3)current=entries.length-1
+      setView(current)
+    }
+    main.addEventListener('scroll',track,{passive:true})
+    return ()=>main.removeEventListener('scroll',track)
+  },[])
   return {review,view,choose}
 }
 

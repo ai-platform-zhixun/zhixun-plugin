@@ -10,7 +10,9 @@ export async function checkV2({page,app,out}) {
   const tabs=shell.locator('.pr-dimensions button span')
   const compareTitle=async name=>{
     await title.filter({hasText:name}).waitFor()
-    assert.equal(await title.innerText(),name)
+    const subject=await title.innerText()
+    if(subject.includes(' - '))assert.equal(subject,'飞创公司 - '+name)
+    else assert.equal(subject,name)
   }
   const dimensions=async labels=>{
     assert.deepEqual(await tabs.allTextContents(),['智询洞察',...labels])
@@ -85,21 +87,40 @@ export async function checkV2({page,app,out}) {
   }
   const navigation=!!app||process.env.HR_VERIFY_NAV==='1'||await topics.count()>0
   const current=await board.count()>0
+  const layered=await shell.locator('.od-board').count()>0
   if(app || process.env.HR_VERIFY_V2==='1')assert.ok(current,'Expected 1.0.44 or newer')
   if(!current)assert.match(await shell.innerText(),/萧晗和/)
   await capture('01-智能产品部')
   if(current){
-    assert.deepEqual(await board.locator('h2').allTextContents(),['人员队伍','重点工作','运行情况'])
+    assert.deepEqual(await board.locator('h2').allTextContents(),layered?['人员队伍','运行情况','重点工作']:['人员队伍','重点工作','运行情况'])
     assert.equal(await board.locator('table').count(),0)
   }
   const geometry=()=>shell.evaluate(el=>{
     const boxes=['.pr-title','.oi-grid','.oi-review'].map(q=>el.querySelector(q)?.getBoundingClientRect())
-    return boxes.every((box,i)=>box&&(!i||box.top>=boxes[i-1].bottom-1))&&boxes[1].height<=300&& !el.querySelector('.oi-facts')
+    return boxes.every((box,i)=>box&&(!i||box.top>=boxes[i-1].bottom-1))&&boxes[1].height<=(el.querySelector('.od-board')?360:300)&& !el.querySelector('.oi-facts')
   })
   if(current){
     assert.ok(await geometry(),'Title, three small cards and analysis must coexist')
     const brief=await board.innerText()
-    if(navigation){
+    if(layered){
+      assert.equal(await title.innerText(),'飞创公司 - 智能产品部')
+      await checkNav(['人员队伍','运行情况','重点工作'])
+      assert.match(await shell.locator('.od-summary').innerText(),/高负荷/)
+      assert.deepEqual(await review.locator('[data-topic="0"] .od-text h3').allTextContents(),['组织结构','人员配置','组织能力'])
+      assert.match(brief,/与上月比/)
+      assert.match(brief,/与去年同期比/)
+      await board.locator('h2 button').first().click()
+      await capture('20-部门构成')
+      await navButton('运行情况').focus()
+      await page.keyboard.press('Enter')
+      await review.locator('[data-topic="1"]:focus').waitFor()
+      assert.match(await review.innerText(),/与集团平均值/)
+      await board.locator('h2 button').last().click()
+      await review.locator('[data-topic="2"]:focus').waitFor()
+      assert.match(await review.innerText(),/萧晗和/)
+      await navButton('人员队伍').click()
+      assert.equal(await board.innerText(),brief)
+    }else if(navigation){
       await checkNav(['近期交付','队伍构成','能力梯队','负荷出勤'])
       assert.match(await review.innerText(),/萧晗和/)
       await board.locator('h2 button').first().click()
@@ -114,7 +135,7 @@ export async function checkV2({page,app,out}) {
       await navButton('队伍构成').click()
       assert.equal(await board.innerText(),brief)
     }
-    await click('结构图')
+    await click(layered?'查看组织结构':'结构图')
     await shell.locator('.oi-tree').waitFor()
     assert.doesNotMatch(await shell.locator('.oi-tree').innerText(),/杜旭轩|萧晗和/)
     if(await shell.locator('.oi-plan-tree').count()){
@@ -153,7 +174,7 @@ export async function checkV2({page,app,out}) {
       await resize(1500,900)
     } else assert.notEqual(process.env.HR_VERIFY_PLAN,'1')
     await click('智询洞察')
-    if(navigation)await navButton('近期交付').click()
+    if(navigation)await navButton(layered?'重点工作':'近期交付').click()
     await click('交付明细')
     assert.ok(await shell.locator('table[aria-label="下月交付"]').count())
   }
@@ -222,8 +243,25 @@ export async function checkV2({page,app,out}) {
   if(current){
     assert.ok(await geometry())
     assert.equal(await shell.locator('.oi-child').count(),7)
-    const groupDelivery=navigation?await board.locator('.oi-donut strong').innerText():null
-    if(navigation){
+    const groupDelivery=navigation?await board.locator('.oi-donut strong').last().innerText():null
+    if(layered){
+      await checkNav(['人员队伍','运行情况','重点工作','单位对比'])
+      await capture('21-直属单位对比')
+      assert.equal(await board.locator('.oi-donut strong').first().innerText(),'99.4%')
+      assert.match(await board.innerText(),/287/)
+      assert.match(await board.innerText(),/岗位缺编/)
+      for(const index of [0,1,2]){
+        await board.locator('h2 button').nth(index).click()
+        await review.locator('[data-topic="'+index+'"]:focus').waitFor()
+        assert.equal(await topics.getByRole('button').nth(index).getAttribute('aria-pressed'),'true')
+      }
+      await capture('22-本月交付')
+      await navButton('单位对比').click()
+      for(const label of ['运行','流动','构成','交付','编制']){
+        await review.getByRole('group',{name:'对比指标'}).getByRole('button',{name:label}).click()
+        assert.equal(await review.locator('.oi-child').count(),7)
+      }
+    }else if(navigation){
       await checkNav(['单位对比','人员流动','重点工作','运行情况'])
       const rows=review.locator('.oi-rows')
       const first=board.locator('.oi-summary').first()
@@ -248,7 +286,7 @@ export async function checkV2({page,app,out}) {
     if(navigation)assert.equal(groupDelivery,exchange?'96.2%':'96%')
     if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(exchange)
     assert.equal(await shell.locator('.oi-child').count(),exchange?16:14)
-    if(navigation)await checkNav(['部门对比','人员流动','重点工作','运行情况'])
+    if(navigation)await checkNav(layered?['人员队伍','运行情况','重点工作','部门对比']:['部门对比','人员流动','重点工作','运行情况'])
     assert.doesNotMatch(await shell.innerText(),/杜旭轩|萧晗和|成员名册/)
     if(exchange){
       const select=name=>shell.getByRole('navigation',{name:'选择明细'}).getByRole('button',{name,exact:true}).click()
@@ -256,6 +294,10 @@ export async function checkV2({page,app,out}) {
       for(const [department,scope,n] of [['测试一部','日终重跑',5],['测试二部','会员权限',5],['交易产品部','峰值延迟',8]]){
         await shell.locator('.oi-child').filter({hasText:department}).click()
         await compareTitle(department)
+        if(layered&&department==='测试二部'&&process.env.HR_VERIFY_BOARD==='1'){
+          assert.match(await shell.innerText(),/非功能测试工程师缺 1 人/)
+          await capture('38-满编错配')
+        }
         await click('组织结构')
         assert.equal(await table('职责与岗位').locator('tbody tr').count(),n)
         if(department==='测试一部')await capture('31-测试一部组织结构')

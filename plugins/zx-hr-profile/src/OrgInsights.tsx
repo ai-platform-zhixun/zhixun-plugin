@@ -1,34 +1,10 @@
 import { useId, useState, type ReactNode } from 'react'
-import { GroupTitle } from './GroupTitle'
 import { I } from './Charts'
 import { Card } from './ui'
-import { ShareRing, shareText, TopicNav, useInsightTopic } from './OrgTopics'
+import { shareText } from './OrgTopics'
+import { num, type Period } from './org-reading'
 
-export type Period = [string, number | null]
-type Team = {
-  last: number | null; year: number | null; series: [string,number][]; independent: number
-  outside: number; younger: number; ages: number[]; ageUnknown: number; vacant: number; slots:number; frozen:number; families:number; openings:[string,string,number][]
-}
-type Work = {
-  due: number; met: number; upcoming: number; nextDue: string | null; items: [string,string,string,string][]
-  gap: number; overlap: string | null; until: string | null; required: number; specialty: string[]
-  direction?: string; goal?: string; period?: string; backup?: string; owner?: string; conflicts?:number; checks?: string[]; coverage?: [string,number][]
-}
-type Run = {
-  level: string; sustained:number; trend: Period[]; change: number | null; yearChange: number | null; peers: number; rank: number | null
-  hours: number | null; net: number | null; extra: number | null; follow: [string,string,number,number][]
-  travel: number; lastTravel: number; leave: number | null; lastLeave: number | null
-}
-export type OrgSignals = {team: Team; work: Work; run: Run}
-type Open = (id: string)=>void
-type Subject = {title:string; subtitle:string; count:number; newcomers:number; insights:OrgSignals}
-export const num = (n:number|null) => n==null?'—':n.toLocaleString('zh-CN',{maximumFractionDigits:2})
-export const percent = (n:number,d:number) => d?Math.round(100*n/d)+'%':'—'
-const day = (value:string|null) => value ? Number(value.slice(5,7))+'月'+Number(value.slice(-2))+'日' : '待定'
-export const delta = (v:number|null, unit:string) => v==null?'—':!v?'持平':(v>0?'+':'−')+num(Math.abs(v))+unit
-const ratio = (v:number|null) => v==null?'—':num(v)+'%'
-const difference = (n:number,b:number|null) => b==null?null:n-b
-const dateRange = (w:Work) => day(w.overlap)+(w.until && w.until!==w.overlap?'至'+day(w.until):'')
+const ratio=(v:number|null)=>v==null?'—':num(v)+'%'
 export function Trend({points,mini=false}:{points:Period[];mini?:boolean}) {
   const id='run'+useId().replace(/:/g,'')
   const [hover,show]=useState<number|null>(null)
@@ -69,7 +45,7 @@ export function Trend({points,mini=false}:{points:Period[];mini?:boolean}) {
   </div>
 }
 
-function Composition({label,items,total}:{label:string;items:[string,number][];total:number}){
+export function Composition({label,items,total}:{label:string;items:[string,number][];total:number}){
   if(!total||!items.length||items.some(([,n])=>n<0)||items.reduce((sum,[,n])=>sum+n,0)!==total)return <p>{label}待核</p>
   const shown=items.length<=4?items:items.slice(0,3)
   if(items.length>4)shown.push(['其他',items.slice(3).reduce((s,[,v])=>s+v,0)])
@@ -89,17 +65,8 @@ function Composition({label,items,total}:{label:string;items:[string,number][];t
   </div></div>
 }
 
-function Heading({icon,label,action,click}:{icon:string;label:string;action:string;click:()=>void}){
-  return <header><h2><I k={icon} s={25}/>{label}</h2>
-    <button onClick={click}>{action}<I k="right" s={17}/></button></header>
-}
-function Deltas({month,year}:{month:string;year:string}){
-  return <div className="oi-deltas"><span>环比 <b>{month}</b></span>
-    <span>同比 <b title={year==='—'?'缺少上年同期可比记录':undefined}>{year}</b></span></div>
-}
-
-export function Summary({icon,label,caption,metric,comparison,visual,note,go,open,alert=false}:{
-  icon:string;label:string;caption:string;metric:ReactNode;comparison:ReactNode;visual:ReactNode;note:string;go:()=>void;open?:()=>void;alert?:boolean
+export function Summary({icon,label,caption,metric,comparison,baseline,visual,note,go,open,alert=false}:{
+  icon:string;label:string;caption:string;metric:ReactNode;comparison:ReactNode;baseline?:ReactNode;visual:ReactNode;note:string;go:()=>void;open?:()=>void;alert?:boolean
 }){
   return <Card className="oi-summary">
     <h2><button onClick={go}><i><I k={icon} s={22}/></i>{label}<I k="right" s={20}/></button></h2>
@@ -107,117 +74,7 @@ export function Summary({icon,label,caption,metric,comparison,visual,note,go,ope
       <div><span>{caption}</span><strong>{metric}</strong>{comparison}</div>
       <div>{visual}</div>
     </div>
-    <button className="oi-note" data-alert={alert} onClick={open??go} title={note}><i/>{note}</button>
+    {baseline}
+    {note&&<button className="oi-note" data-alert={alert} onClick={open??go} title={note}><i/><span>{note}</span></button>}
   </Card>
-}
-
-function Pair({name,value}:{name:string;value:ReactNode}){
-  return <div className="oi-pair"><span>{name}</span><b>{value}</b></div>
-}
-
-export function OrgInsights({p,to,more,inspect}:{p:Subject;to:(i:number,table?:string)=>void;more:()=>void;
- inspect:Open}){
-  const {review,view,choose}=useInsightTopic()
-  const topics=[['近期交付','work'],['队伍构成','people'],['能力梯队','medal'],['负荷出勤','graph']] as const
-  const {team:t,work:w,run:r}=p.insights
-  const size=p.count
-  const bands=['35 岁以下','35 至 44 岁','45 岁及以上']
-  const ages:[string,number][]=t.ages.map((count,i)=>[bands[i],count])
-  if(t.ageUnknown)ages.push(['年龄待核',t.ageUnknown])
-  const recent=r.trend[r.trend.length-1]?.[1]??null
-  const plan=w.items[0],first=r.follow[0]
-  const missing=w.due-w.met
-  const rateChange=(v:number|null)=>v!=null&&Math.abs(v)<.1?'基本持平':delta(v==null?null:Math.round(v*10)/10,' 个百分点')
-  const headcount=(b:number|null)=>delta(difference(size,b),' 人')
-  const opening=t.openings[0]
-  const teamNote=opening?(t.openings.length===1?opening[1]+'可补 '+t.vacant+' 人':t.openings.length+' 个岗位待补，共 '+t.vacant+' 人'):
-    p.newcomers?('新员工中 '+t.outside+' 人有过往工作经历'):'在岗人员覆盖 '+t.families+' 类岗位'
-  const workNote=missing?missing+' 项未按期验收，需复核进度':w.gap?'同期任务还缺 '+w.gap+' 名经办人':
-    w.upcoming?day(w.nextDue)+' 迎来下月首批交付':'查看本月交付记录'
-  const hoursNote=r.sustained?r.sustained+' 人连续三个月投入率超过 110%':
-    first?first[1]+' 近三月加班 '+num(first[2])+' 小时':'查看工时分配'
-  const load=recent==null?'本期投入待核':r.trend.slice(-4).every((v,i,a)=>v[1]!==null&&(!i||Number(v[1])>Number(a[i-1][1])))?
-    '投入连续三个月上升':r.change==null?'本月工时投入':Math.abs(r.change)<.1?'投入与上月基本持平':'本月投入'+(r.change>0?'上升':'下降')
-  const effort=r.rank?'集团同班制'+r.level+'第 '+r.rank+' / '+r.peers+' 名':'11 月加班 '+num(r.extra)+' 小时'
-  const idGroup=r.level==='集团'
-  const title=p.title+(idGroup?'画像':'')
-  const strategy=w.direction&&w.specialty.length===1
-  const pending=w.gap?dateRange(w)+'，'+(w.owner?w.conflicts+' 项任务都拟由'+w.owner+'经办':w.required+' 个席位中仍有 '+w.gap+' 个待落实'):
-    w.upcoming?'下月有 '+w.upcoming+' 项工作待交付':w.due?'本月有 '+w.due+' 项工作到期':'暂无后续交付计划'
-  const nextWork=()=>to(3,w.gap?'同期任务与候选人':plan?'下月交付':'交付与验收')
-  return <section className="oi-board" aria-label="组织近期洞察">
-    <div className="v2-title oi-title"><GroupTitle title={title}/></div>
-    <div className="oi-grid">
-      <Summary icon="people" label="人员队伍" caption="月末在岗" metric={<>{num(size)}<small>人</small></>}
-        comparison={<Deltas month={headcount(t.last)} year={headcount(t.year)}/>}
-        visual={<div className="oi-independent"><ShareRing value={t.independent} total={size} label="独立履职"/>独立履职</div>}
-        note={teamNote} go={()=>choose(1)} open={()=>to(opening?2:1)}/>
-      <Summary icon="work" label="重点工作" caption="本月按期验收" metric={<>{w.due?num(w.met):'—'}<small>{w.due?' / '+num(w.due)+' 项':''}</small></>}
-        comparison={<b>下月计划交付 {num(w.upcoming)} 项</b>}
-        visual={<ShareRing value={w.met} total={w.due} label="按期率"/>}
-        note={workNote} alert={!!(w.gap||missing)} go={()=>choose(0)} open={missing?()=>to(3,'本月交付'):nextWork}/>
-      <Summary icon="graph" label="运行情况" caption="11 月工时投入率"
-        metric={recent==null?'—':<>{recent.toFixed(1)}<small>%</small></>}
-        comparison={<b>环比 {rateChange(r.change)}</b>}
-        visual={<Trend points={r.trend} mini/>} note={hoursNote} alert={!!r.sustained} go={()=>choose(3)} open={()=>to(4,r.sustained?'持续高负荷':'近期加班')}/>
-    </div>
-    <section ref={review} className="oi-review" aria-label="部门分析">
-      <TopicNav items={topics} view={view} choose={choose}>
-        <button type="button" className="oi-members" onClick={more} aria-label={'成员 '+size}><I k="people" s={20}/>成员名册<I k="right" s={17}/></button>
-      </TopicNav>
-      <div className="oi-blocks">
-        {view===0&&<Card className="oi-panel oi-delivery">
-          <Heading icon="work" label={strategy?(w.period??'十五五')+' · '+w.direction:'近期交付'} action="交付明细" click={()=>to(3,plan?'下月交付':'交付与验收')}/>
-          <h3>{pending}</h3>
-          {w.gap>0&&<p>{w.backup?'备选人'+w.backup+'已独立完成同类任务，仍需核实'+w.checks?.join('、')+'。':
-             '可同时到岗 '+(w.required-w.gap)+' 人。先核对人选和授权，再决定是否错峰。'}</p>}
-          {!!plan&&<div className="oi-schedule">
-            <span><b>{day(plan[1])}</b>{strategy?w.specialty[0]:plan[3]+'启动'}</span>
-            <i/><span><b>{day(w.nextDue)}</b>首批交付 {w.items.filter(x=>x[2]===w.nextDue).length} 项</span>
-          </div>}
-          <div className="oi-extra">
-            {strategy&&w.goal&&<p>{w.goal}</p>}
-            {w.items.slice(0,3).map(([name,,due,dept],index)=>
-              <Pair key={index} name={name} value={dept+'　'+day(due)}/>)}
-            {!plan&&<Pair name="本月未按期验收" value={missing+' 项'}/>}
-          </div>
-          <button className="oi-link" onClick={nextWork}>{w.gap?'查看排期与备选人':'查看交付安排'}<I k="right" s={18}/></button>
-        </Card>}
-        {view===3&&<Card className="oi-panel">
-          <Heading icon="graph" label="负荷与出勤" action="工时明细" click={()=>to(4)}/>
-          <h3>{load}</h3><p>{effort}</p>
-          <div className="oi-two">
-            <span>投入率同比<b>{rateChange(r.yearChange)}</b></span>
-            <span>休假时长<b>{num(r.leave)} 小时</b></span>
-            <span>出差次数<b>{r.travel} 次</b></span>
-          </div>
-          <div className="oi-extra">
-            <Trend points={r.trend}/>
-            <Pair name="核实工作 / 净应出勤" value={num(r.hours)+' / '+num(r.net)+' 小时'}/>
-            <Pair name="上月休假 / 出差" value={num(r.lastLeave)+' 小时 / '+r.lastTravel+' 次'}/>
-            {r.follow.slice(1).map(([id,name,extra])=><button key={id} onClick={()=>inspect(id)}>{name}　近三月加班 {num(extra)} 小时</button>)}
-          </div>
-          {first&&<button className="oi-link" onClick={()=>inspect(first[0])}>{first[1]}近三月加班 {num(first[2])} 小时<I k="right" s={18}/></button>}
-        </Card>}
-        {view===1&&<Card className="oi-panel">
-          <Heading icon="tree" label="队伍构成" action="结构图" click={()=>to(1)}/>
-          <div className="oi-composition">
-            <Composition label="岗位序列" items={t.series} total={size}/>
-            <Composition label="年龄分布" items={ages} total={size}/>
-          </div>
-          <p>近三年加入集团的 {p.newcomers} 人中，{t.outside} 人有过往工作经历。</p>
-          <button className="oi-link" onClick={()=>to(2)}>核对岗位与接续<I k="right" s={18}/></button>
-        </Card>}
-        {view===2&&<Card className="oi-panel">
-          <Heading icon="medal" label="能力梯队" action="能力分布" click={()=>to(3,'能力分布')}/>
-          <h3>{num(t.independent)} 人有独立履职记录</h3>
-          {strategy&&w.coverage?.[0]?.[0]===w.specialty[0]&&
-            <p>{w.specialty[0]}有 {w.coverage[0][1]} 人完成过。{w.gap?'当前排期仍缺 '+w.gap+' 人。':''}</p>}
-          {w.coverage?.slice(0,8).map(([name,count])=>
-            <div key={name} className="oi-skill"><span>{name}</span><i><i style={{width:percent(count,Math.max(1,...(w.coverage||[]).map(x=>x[1])))}}/></i><b>{count} 人</b></div>)}
-          <button className="oi-link" onClick={()=>to(3,'独立履职记录')}>查看履职证据<I k="right" s={18}/></button>
-        </Card>}
-      </div>
-    </section>
-  </section>
 }

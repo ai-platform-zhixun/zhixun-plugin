@@ -18,7 +18,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   const {profile}=await load(member.path)
   assert.ok(profile.insights,'The organization needs three recent, scoped assessments')
   const {team,work,run}=profile.insights
-  const exchange=group.revision==='6afb36823f03c7921d0f060f0cee5aa8'
+  const exchange=['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(group.revision)
   const planned=profile.sections[0].tables.some(t=>t.title==='岗位职责')
   const monthly=planned||group.revision==="dc3251a4ac46c53082b944761cb57ace"
   assert.equal(team.last,20)
