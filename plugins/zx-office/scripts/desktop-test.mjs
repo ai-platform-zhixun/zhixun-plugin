@@ -512,7 +512,8 @@ try {
       assert.equal(await entry.count(),1)
       assert.equal(await manage.count(),0)
       assert.equal(await dialog.count(),0)
-      await enterWorkbench(entry)
+      assert.equal(await entry.getAttribute('aria-current'),'page')
+      await active('文字')
     }else{
       await manage.click()
       const names=dialog.locator('.dsh-wt_itemName')
