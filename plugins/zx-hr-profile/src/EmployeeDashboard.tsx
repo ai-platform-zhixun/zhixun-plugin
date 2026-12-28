@@ -4,7 +4,7 @@ import { GroupTitle } from './GroupTitle'
 import { InsightLogo } from './InsightLogo'
 import { DefaultPortrait } from './LocalRoster'
 import { Summary } from './OrgInsights'
-import { TopicNav, useInsightTopic } from './OrgTopics'
+import { useInsightTopic } from './OrgTopics'
 import { Card } from './ui'
 import { Effort, EmployeeSkills, Pulse, Radar, RegistrationRing, YearTrack } from './EmployeeCharts'
 import { employeeTopics, type EmployeeReading } from './employee-reading'
@@ -87,7 +87,7 @@ const charts=[Basics,Contributions,EmployeeSkills,Style,Performance,Effort,Pulse
 
 export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
   const {member:m}=x
-  const {review,view,choose}=useInsightTopic()
+  const {review,choose}=useInsightTopic()
   function chapter(i:number){
     const Chart=charts[i]
     const [title,icon]=topics[i]
@@ -122,7 +122,7 @@ export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
         <button key={title} className="v2-tile" onClick={()=>to(i+1)}><span><I k={icon}/>{title}<I k="right" s={16}/></span>
           <p>{x.notes[i]}</p></button>)}</div>:
         <section ref={review} className="oi-review" aria-label="员工七维洞察">
-          <TopicNav items={topics} view={view} choose={choose}/><div className="od-stack">{topics.map((_,i)=>chapter(i))}</div>
+          <div className="od-stack">{topics.map((_,i)=>chapter(i))}</div>
         </section>}
     </>}
   </section>

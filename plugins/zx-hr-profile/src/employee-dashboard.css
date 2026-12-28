@@ -103,7 +103,6 @@
 }
 @container hr (max-width:960px){
   .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
-    & .oi-review .oi-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
     & .oi-grid{grid-template-columns:minmax(0,1fr)}
     & .oi-summary .oi-key{grid-template-columns:minmax(105px,.88fr) minmax(0,1fr)}
     & .oi-grid .oi-summary .od-baselines{display:flex;justify-content:space-between;flex-wrap:wrap}
@@ -118,7 +117,6 @@
   .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
     & .ep-panel .ep-radar{grid-template-columns:minmax(0,1fr)}
     & .ep-panel .ep-contributions>div{grid-template-columns:1fr}
-    & .oi-review .oi-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
     & .ep-panel .ep-facts{grid-template-columns:minmax(0,1fr)}
     & .ep-panel h4 small{display:block;margin:0}
   }

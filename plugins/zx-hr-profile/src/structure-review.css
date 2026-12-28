@@ -142,6 +142,8 @@
   & .ev-links button[data-alert=true]:before{background:#efa428}
   & .ev-links button b{margin-left:auto;font-weight:530;color:var(--oi-green)}
   & .ev-links button[data-alert=true] b{color:var(--sr-warn,#ad5e0b)}
+  & .ev-links button[data-missing=true]:before{background:var(--oi-muted)}
+  & .ev-links button[data-missing=true] b{color:var(--oi-muted)}
   & .ev-links button:hover{background:var(--od-field)}
   & .oi-team-notes button span{text-align:right}
   & .oi-team-notes button[data-team-status="提醒"] span{color:var(--sr-warn,#ad5e0b)}

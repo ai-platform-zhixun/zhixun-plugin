@@ -90,6 +90,12 @@ export async function checkV2({page,app,out}) {
     assert.doesNotMatch(await shell.innerText(),/初步洞察|深度洞察|四维洞察|精简版|完整版/)
     assert.equal(await topics.locator('[aria-pressed=true]').innerText(),labels[0])
   }
+  const checkDirect=async()=>{
+    assert.equal(await topics.count(),0)
+    assert.equal(await shell.locator('.oi-rail,.oi-nav').count(),0)
+    assert.equal(await review.locator(':scope > .od-stack').count(),1)
+  }
+  const card=label=>board.getByRole('button',{name:label,exact:true})
   const navigation=!!app||process.env.HR_VERIFY_NAV==='1'||await topics.count()>0
   const current=await board.count()>0
   const layered=await shell.locator('.od-board').count()>0
@@ -109,21 +115,21 @@ export async function checkV2({page,app,out}) {
     const brief=await board.innerText()
     if(layered){
       assert.equal(await title.innerText(),'飞创公司 - 智能产品部')
-      await checkNav(['人员队伍','运行情况','重点工作'])
+      await checkDirect()
       assert.match(await shell.locator('.od-summary').innerText(),/高负荷/)
       assert.deepEqual(await review.locator('[data-topic="0"] .od-text h3').allTextContents(),['组织结构','人员配置','组织能力'])
       assert.match(brief,/与上月比/)
       assert.match(brief,/与去年同期比/)
       await board.locator('h2 button').first().click()
       await capture('20-部门构成')
-      await navButton('运行情况').focus()
+      await card('运行情况').focus()
       await page.keyboard.press('Enter')
       await review.locator('[data-topic="1"]:focus').waitFor()
       assert.match(await review.innerText(),/与集团平均值/)
       await board.locator('h2 button').last().click()
       await review.locator('[data-topic="2"]:focus').waitFor()
       assert.match(await review.innerText(),/萧晗和/)
-      await navButton('人员队伍').click()
+      await card('人员队伍').click()
       assert.equal(await board.innerText(),brief)
     }else if(navigation){
       await checkNav(['近期交付','队伍构成','能力梯队','负荷出勤'])
@@ -179,7 +185,8 @@ export async function checkV2({page,app,out}) {
       await resize(1500,900)
     } else assert.notEqual(process.env.HR_VERIFY_PLAN,'1')
     await click('智询洞察')
-    if(navigation)await navButton(layered?'重点工作':'近期交付').click()
+    if(layered)await card('重点工作').click()
+    else if(navigation)await navButton('近期交付').click()
     await click('交付明细')
     assert.ok(await shell.locator('table[aria-label="下月交付"]').count())
   }
@@ -250,7 +257,7 @@ export async function checkV2({page,app,out}) {
     assert.equal(await shell.locator('.oi-child').count(),7)
     const groupDelivery=navigation?await board.locator('.oi-donut strong').last().innerText():null
     if(layered){
-      await checkNav(['人员队伍','运行情况','重点工作','单位对比'])
+      await checkDirect()
       await capture('21-直属单位对比')
       assert.equal(await board.locator('.oi-donut strong').first().innerText(),'99.4%')
       assert.match(await board.innerText(),/287/)
@@ -258,10 +265,9 @@ export async function checkV2({page,app,out}) {
       for(const index of [0,1,2]){
         await board.locator('h2 button').nth(index).click()
         await review.locator('[data-topic="'+index+'"]:focus').waitFor()
-        assert.equal(await topics.getByRole('button').nth(index).getAttribute('aria-pressed'),'true')
       }
       await capture('22-本月交付')
-      await navButton('单位对比').click()
+      await review.getByRole('button',{name:'对比各组织交付'}).click()
       for(const label of ['运行','流动','构成','交付','编制']){
         await review.getByRole('group',{name:'对比指标'}).getByRole('button',{name:label}).click()
         assert.equal(await review.locator('.oi-child').count(),7)
@@ -291,7 +297,8 @@ export async function checkV2({page,app,out}) {
     if(navigation)assert.equal(groupDelivery,exchange?'96.2%':'96%')
     if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(exchange)
     assert.equal(await shell.locator('.oi-child').count(),exchange?16:14)
-    if(navigation)await checkNav(layered?['人员队伍','运行情况','重点工作','部门对比']:['部门对比','人员流动','重点工作','运行情况'])
+    if(layered)await checkDirect()
+    else if(navigation)await checkNav(['部门对比','人员流动','重点工作','运行情况'])
     assert.doesNotMatch(await shell.innerText(),/杜旭轩|萧晗和|成员名册/)
     if(exchange){
       const select=name=>shell.getByRole('navigation',{name:'选择明细'}).getByRole('button',{name,exact:true}).click()
@@ -302,9 +309,9 @@ export async function checkV2({page,app,out}) {
         if(layered){
           await resize(1500,1450)
           for(const label of ['运行情况','重点工作','运行情况']){
-            await navButton(label).click()
+            await card(label).click()
             await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
-            assert.equal(await navButton(label).getAttribute('aria-pressed'),'true','Short reports keep '+label+' selected at the scroll boundary')
+            await review.locator('[data-topic="'+(label==='运行情况'?1:2)+'"]:focus').waitFor()
           }
           await resize(1500,900)
           await shell.locator('.v2-main').evaluate(el=>el.scrollTop=0)

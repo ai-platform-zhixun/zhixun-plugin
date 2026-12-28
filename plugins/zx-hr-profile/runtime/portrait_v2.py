@@ -301,7 +301,7 @@ def v2_review_facts(db,profile,tables):
     details['pressure']=db.execute("""WITH streak AS (
         SELECT emp FROM review_hours WHERE m>=strftime((?||'-01')::DATE-INTERVAL 2 MONTH,'%Y-%m')
         AND available>0 AND used*100>110*available GROUP BY emp HAVING count(DISTINCT m)=3
-        ) SELECT job,count(streak.emp) FROM review_hours h LEFT JOIN streak USING(emp) WHERE m=? GROUP BY 1""",
+        ) SELECT job,count(streak.emp) FROM review_hours h LEFT JOIN streak USING(emp) WHERE m=? GROUP BY 1 ORDER BY 2 DESC,1""",
         [latest,latest]).fetchall()
     if not {'E62','O43'}<=set(tables):
         return
