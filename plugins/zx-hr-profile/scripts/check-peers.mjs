@@ -36,6 +36,8 @@ export async function checkPeers(page,out,desktop=false){
     await input.fill(q)
     await input.press('Enter')
     await at('.pf-chat [role=log]').getByText(fragment,{exact:false}).first().waitFor()
+    // A matching line may appear before the final advice is appended.
+    await at('.pf-chat button[aria-label="新建对话"]:enabled').waitFor()
     await click('收起智询')
   }
   await at('.hp-unit').first().waitFor()

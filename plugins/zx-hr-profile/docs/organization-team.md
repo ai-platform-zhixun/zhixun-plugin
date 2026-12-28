@@ -6,7 +6,7 @@
 
 runtime/portrait_v2.py 仅读取原库。工时以有效标准工时加权，缺报单位排除；公司同月合计须与当前部门汇总相符才可使用公司自身历史及集团排名。按饱和度保留两位小数，同分并列。呈现人员进出和当月净变化。按期完成、且所有验收意见均为按期通过或有条件通过并含至少一条附条件意见时，单列有条件通过。严格通过率分子不含该类。src/OrgDashboard.tsx、OrgSections.tsx、org-reading.ts、focus-reading.ts 保持同一口径，不凭验收条件推断延期或缺编。
 
-src/WorkPriorities.tsx 复用当前会话批准的计划，按单位、部门、年度关联。仅显示应用过的近期工作，不覆盖实际验收记录，恢复后移除。权限、存储和宿主均不变。node --test tests/peer-insights.test.mjs 覆盖加权、混合状态、缺报、并列和去重。HR_LAYOUT=structure-review 下用 HR_VERIFY_PEERS=1 与 HR_VERIFY_WORK=1 分别执行 node scripts/portrait-electron.mjs。检查点击后焦点、公司调整前历史、条件验收追问、编辑隔离与恢复。Windows 综合包另按 P15、F305 实测登记。
+src/WorkPriorities.tsx 复用当前会话批准的计划，按单位、部门、年度关联。仅显示应用过的近期工作，不覆盖实际验收记录，恢复后移除。权限、存储和宿主均不变。node --test tests/peer-insights.test.mjs 覆盖加权、混合状态、缺报、并列和去重。HR_LAYOUT=structure-review 下用 HR_VERIFY_PEERS=1 与 HR_VERIFY_WORK=1 分别执行 node scripts/portrait-electron.mjs。检查点击后焦点、公司调整前历史、条件验收追问、编辑隔离与恢复。连续追问必须等本轮完整答复结束后再发下一问，scripts/check-peers.mjs 以新建对话按钮恢复可用为准。该调整只影响验收脚本，运行包保持 373242c。Windows 综合包另按 P15、F305 实测登记。
 
 ## P15 · 1.0.76 直属组织比较
 
