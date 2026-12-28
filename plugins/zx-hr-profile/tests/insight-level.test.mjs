@@ -82,7 +82,7 @@ test('unoccupied active roles come first while freezes and part vacancies differ
   const b=diagnose(s,20)
   assert.match(b.teamNote,/研发岗缺编 2 人/)
   assert.doesNotMatch(b.teamNote,/无人|风控/)
-  assert.equal(b.config.alert,true)
+  assert.equal(b.config.alert,false)
   assert.equal(b.config.topic,'年龄')
   assert.match(b.config.text,/研发岗.*35 岁以下/)
 })
@@ -92,7 +92,7 @@ test('an active parent only diagnoses its own units, incomplete evidence stays p
   s.team.ladder=[{label:'隐藏岗位',count:20,levels:[0,0,5,0,15]}]
   s.team.levels=[0,0,5,0,15]
   const a=diagnose(s,20)
-  assert.equal(a.config.alert,true)
+  assert.equal(a.config.alert,false)
   assert.match(a.config.text,/业务部.*45 岁/)
   assert.doesNotMatch(a.config.text,/隐藏|越级/)
   const empty=diagnose(profile([]).insights,0)

@@ -20,7 +20,7 @@ test('集团按连续三年和新人入职后至少一次统计两档绩效，�
 test('全集团推荐追问以管理问题为主，四维均有可回答的问题，保留机构自由提问',()=>{
   const r=exampleReading('group')
   const shown=recommendedQuestions('group',r)
-  assert.deepEqual(shown.slice(0,4),['两项延期工作卡在哪一步？','哪些岗位需要提前交接？','连续优秀和优秀新人各有多少？','哪些岗位最需要安排替班？'])
+  assert.deepEqual(shown.slice(0,4),['两项延期是否需要增派人手？','哪些岗位需要提前交接？','连续优秀和优秀新人各有多少？','哪些岗位应优先获得人员支持？'])
   assert.equal(new Set(shown).size,shown.length)
   assert.doesNotMatch(shown.join(' '),/飞创|飞泰|物业|商务运营|研究中心/)
   const answers=shown.map(q=>{
@@ -29,7 +29,7 @@ test('全集团推荐追问以管理问题为主，四维均有可回答的问�
     assert.deepEqual(answerFor(r,0,q),[answer])
     return answer
   })
-  for(const [i,test] of [/复测.*补访/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*23 人.*6 人.*11 人/,/洗车场.*2 人.*运营部主管.*1 人/].entries())assert.match(answers[i],test)
+  for(const [i,test] of [/暂不支持增员.*复测.*补访/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*23 人.*6 人.*11 人/,/洗车场.*2 人.*运营部主管.*1 人/].entries())assert.match(answers[i],test)
   for(const i of [0,1,2,3]){
     const list=recommendedQuestions('group',r,i)
     assert.ok(list.length&&list.every(q=>shown.includes(q)))

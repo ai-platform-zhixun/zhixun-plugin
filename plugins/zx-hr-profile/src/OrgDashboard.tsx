@@ -50,7 +50,7 @@ export function OrgDashboard(props:DashboardProps){
   const data=focused?deriveStructure(s):undefined
   const skills=skillRows(s), tasks=skills.filter(v=>v.below||v.missing).length
   const jobs=workloadRows(s)
-  const pressure=jobs.filter(v=>(v.rate??0)>110).length
+  const pressure=jobs.filter(v=>v.decision.warn).length
   const leave=jobs.filter(v=>(v.leave??0)>20).length
   const day=r.day,month=s.review?.months?.at(-1)?.[0]??r.trend.at(-1)?.[0]
   const changeMonth=month?Number(month.slice(-2))+' 月':'已核'
@@ -101,7 +101,7 @@ export function OrgDashboard(props:DashboardProps){
           </span>)}
         </button>
         <div className="ev-links">
-          <button onClick={runDetail} data-alert={jobs.length?!!pressure:!!f.high}>工作负荷<b>{jobs.length?alertCount(pressure):f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
+          <button onClick={runDetail} data-alert={jobs.length?!!pressure:!!(f.high||f.sustained)}>工作负荷<b>{jobs.length?alertCount(pressure):f.sustained?f.sustained+' 人持续高负荷':f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
           <button onClick={()=>choose(1)} data-alert={!!leave} data-missing={attendanceMissing&&!leave}>出勤休假<b>{leave?alertCount(leave):attendanceMissing?'当日记录不全':jobs.length?'正常':'查看月度记录'}</b><I k="right" s={16}/></button>
         </div>
       </Card>

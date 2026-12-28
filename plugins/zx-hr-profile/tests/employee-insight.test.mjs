@@ -223,3 +223,19 @@ test('only classified awards count and a partial work breakdown cannot support a
   assert.equal(x.latest.rate,112.5)
   assert.doesNotMatch(x.finding,/管理协调/)
 })
+test('reuse of one deliverable and an individual registration cannot prove continuity or a vacancy',()=>{
+  const s=sample()
+  s.profile.sections[4].tables[1].rows[0].values[5]=1
+  const x=readEmployee(s)
+  assert.doesNotMatch(x.summary+x.notes.join(''),/持续采用|持续复用/)
+  const answer=employeeReview(x,'跨部门调配要考虑什么？')
+  assert.doesNotMatch(answer.conclusion,/会给.*留下.*缺口/)
+  assert.match(answer.conclusion,/登记/)
+})
+test('professional authorization is scoped to the actual work, not an unrelated specialty',()=>{
+  const s=sample()
+  s.member.specialty='模型评测'
+  const x=readEmployee(s)
+  assert.match(x.remit,/行业调研/)
+  assert.doesNotMatch(x.remit,/模型评测/)
+})

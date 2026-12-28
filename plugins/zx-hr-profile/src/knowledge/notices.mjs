@@ -1,3 +1,4 @@
+import {pressureDecision} from '../workload-policy.ts'
 // A row represents one decision. All summaries and drill-downs consume the same rows.
 export function topic(name, rows) {
  const unique = [...new Map(rows.map(item => [item.key,item])).values()]
@@ -83,8 +84,8 @@ export function evaluate(f,c){
  const org=orgChecks(f,c),staff=[]
  const expert=jobs[c.expJob]
  const role=main.n&&c.min?check('level/'+main.name,senior<c.min,main.name.replace('工程师','岗')+type+'人员'+(senior<c.min?'少 '+(c.min-senior)+' 人':'已达标'),
-  main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min?'初级员工有 '+main.grades[0]+' 人，需核实指导安排。':''),
-  smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先复核现有人员的职责和任职条件，确有岗位缺口再考虑调入。':'核对现有人员的独立履职经历，再决定内部培养或调入。'):null
+  main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min?'初级及以下有 '+main.grades[0]+' 人，职级差额不能直接换算为招聘人数。':''),
+  smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先复核现有人员的职责和任职条件，确有岗位缺口再考虑调入。':'先按岗位任职标准评估内部培养和同专业调配的可行性。'):null
  const lead=c.expert&&expert.n?check('expert/'+expert.name,!expert.experts,expert.name+(expert.experts?'已配备专家':'暂无专家级人员'),
   '该岗要求至少 1 名专家，现有 '+expert.experts+' 名。','先明确谁能牵头专业工作，再决定内部调配或外部引进。'):null
  if(prof){
@@ -105,17 +106,22 @@ export function evaluate(f,c){
   staff.push(check('fresh',low,low?'近三年新入职人员占比偏低':'新入职占比达标',prof+' 名专业人员中，'+d.new+' 人近三年首次入职集团，占 '+pct(100*d.new/prof)+'，'+(low?'低于':100*d.new/prof===c.fresh?'达到':'高于')+'部门设定的 '+c.fresh+'% 下限。','先核对未来工作需要和已有经验，再决定是否调整培养安排。'))
  }
  const skills=jobs.flatMap(j=>skillChecks(j,c))
- const workload=labor.map(j=>check('load/'+j.name,j.hours[2]>c.load,j.name+'工时饱和度 '+pct(j.hours[2]),
-  '岗位关注线为 '+c.load+'%，'+j.hours[0]+' 人中有 '+j.hours[1]+' 人超过个人高负荷线 110%。',
-  '对照连续高负荷人数和临时离岗情况。优先评估同专业调配，单月高峰不足以支持增编。'))
+ const workload=labor.map(j=>{
+  const count=d.review?.pressure?.find(([name])=>name===(j.fullName||j.name))?.[1]
+  const lasting=Number.isInteger(count)&&count>=0&&count<=j.hours[0]?count:undefined
+  const decision=pressureDecision(j.hours[2],lasting,c.load)
+  const detail=lasting==null?'持续负荷资料不全。':lasting+' 人连续三个月高负荷。'
+  return check('load/'+j.name,decision.warn,j.name+'工时饱和度 '+pct(j.hours[2]),
+   '岗位关注线为 '+c.load+'%，'+j.hours[0]+' 人中有 '+j.hours[1]+' 人超过个人高负荷线 110%。'+detail,decision.advice,decision.sustained)
+ })
  const leave=jobs.filter(j=>Number.isFinite(leaveRate(j))).map(j=>check('leave/'+j.name,leaveRate(j)>c.leave,j.name+'休假工时占比 '+pct(leaveRate(j)),
-  '应出勤 '+j.absence[1]+' 小时，休假 '+j.absence[0]+' 小时，关注线为 '+c.leave+'%。','提前安排同岗位人员接替，保障正常休假。'))
+  '应出勤 '+j.absence[1]+' 小时，休假 '+j.absence[0]+' 小时，关注线为 '+c.leave+'%。','优先保障正常休假。若岗位覆盖不足，先评估临时替补成本，不能把休假直接折算成常设编制。'))
  const topics=[topic('组织结构',org),topic('人员配置',staff),topic('组织能力',skills),topic('工作负荷',workload),topic('出勤休假',leave)]
  const manager=org.find(x=>x.key==='management')
  const summary=[
   [jobs.length?jobs.length+' 类岗位的在册人数均与编制一致':'',manager?manager.title:''].filter(Boolean).join('，')+'。',
   staff.map(item=>item.title+'。'+item.proof).join(''),
-  skills.length+' 项岗位技能检查均通过，各职级的技能登记水平均达到要求。',
+  skills.length+' 项技能登记符合参考标准。任用与培养仍需结合专业评定。',
   workload.length+' 类岗位的平均工时饱和度均未超过 '+c.load+'% 的关注线。',
   leave.length+' 类岗位的休假工时占比均未超过 '+c.leave+'% 的关注线。',
  ]

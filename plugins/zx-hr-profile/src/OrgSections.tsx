@@ -57,12 +57,8 @@ function Distribution({ctx}:{ctx:Context}){
   const first=peers[0],last=peers.at(-1)
   const comparable=first&&last&&first!==last
   const partyText=(x:Child)=>x.label+' '+share(Number(x.facts.party),x.count)
-  const details=mode===0?<><h4>{a.ageFlag?'45 岁及以上占 '+share(f.ages[2],count)+'，关注梯队接续':
-    a.clustered&&a.senior?a.senior.label+'的梯队需要关注':'35 岁以下 '+f.ages[0]+' 人，近三年新入职 '+f.fresh+' 人'}</h4>
-    <p>{a.older?a.older.label+'共 '+a.older.n+' 人，暂没有 35 岁以下员工。建议核对后备人选及带教安排。':
-      a.clustered&&a.senior?'45 岁及以上 '+a.senior.facts.ages[2]+' 人，35 岁以下 '+a.senior.facts.ages[0]+' 人。建议查看关键岗接续。':
-      s.team.outside!=null?'近三年加入集团的员工中，'+s.team.outside+' 人有过往工作经历。':
-      a.senior?a.senior.label+'的 45 岁及以上人员占比最高，为 '+share(a.senior.facts.ages[2],a.senior.count)+'。':'暂无可比机构。'}</p></>:
+  const details=mode===0?<><h4>{known<count?'有 '+(count-known)+' 人年龄待核':'45 岁及以上占 '+share(f.ages[2],count)}</h4>
+    <p>年龄分布不能说明岗位缺人。人员配置应对照岗位空缺、专业职级和任职要求判断。</p></>:
     mode===1?<><h4>男 {f.men} 人，女 {f.women} 人</h4>
       <p>男性占 {share(f.men,count)}，女性占 {share(f.women,count)}。{rows?'可按下一级组织查看人数和构成。':''}</p></>:
     <><h4>{f.party==null?'本范围未展示党员统计':'党员 '+f.party+' 人，占 '+share(f.party,count)}</h4>
@@ -89,7 +85,7 @@ export function PeopleSection(ctx:Context){
   const description=rows?rows.length+' 个'+tier+'，'+f.jobs+' 类岗位':f.jobs+' 类岗位，'+count+' 人在册'
   const positions=misaligned?misaligned.label+'按岗核对，缺 '+misaligned.facts.short+' 人、超 '+misaligned.facts.over+' 人。':
       a.mix&&roles.length?a.structure+'。':vacancy?.facts.short?vacancy.label+'有 '+vacancy.facts.short+' 个可补名额。':
-      a.older?a.older.label+'需要核对后备梯队。':'各岗位在册人数与可用名额相符。'
+      '各岗位在册人数与可用名额相符。'
   const match=misaligned??(vacancy?.facts.short?vacancy:undefined)
   const focus=rows&&match?{label:'查看'+match.label,run:()=>enter(match.path)}:
     {label:'核对岗位与编制',run:()=>rows?compare(0):to(2,'岗位配置')}
@@ -111,15 +107,15 @@ export function PeopleSection(ctx:Context){
     {(!s.team.staffing?.posts?.length||!!rows)&&<Panel title="组织能力" graph={bars.length?<><div className="od-chartlabel">{a.units.length>5?'独立履职人数 · 前五':'独立履职人数'}</div><Bars rows={bars}/></>:<p>暂无独立履职记录</p>}
       action={{label:unchecked?'逐项核对技能':'查看履职证据',run:()=>to(3,rows?'履职与交付':unchecked?'技能核对':'独立履职记录')}}>
       <h4>{num(f.verified)} 人有独立履职记录</h4>
-      <p>{unchecked?unchecked[0]+'有 '+unchecked[1]+' 人登记，尚无同项独立验收记录。建议调取专项复验材料。':
-        narrow?narrow.label+'仅 '+narrow.verified+' 人有独立记录，需核对岗位接续。':
-        '还有 '+(count-f.verified)+' 人暂无独立验收记录，可逐项核实任务分工。'}</p>
+      <p>{unchecked?unchecked[0]+'有 '+unchecked[1]+' 人登记，尚无同项独立验收记录。现有登记不足以支持扩大专业授权。':
+        narrow?narrow.label+'仅 '+narrow.verified+' 人有独立记录，暂不宜认定同岗人员均能替代。':
+        '还有 '+(count-f.verified)+' 人暂无独立验收记录，不能据此认定能力不足。'}</p>
     </Panel>}
   </Chapter>
 }
 export function Operations({insights:s,compare,to,a,enter}:Context){
   const {run:r,facts:f,children:rows}=s
-  const keys=rows?ranked(rows,x=>x.facts.sustained*100000+x.facts.frequent*1000+x.facts.high).slice(0,3):[]
+  const keys=rows?ranked(rows,x=>x.count?x.facts.sustained/x.count:0).slice(0,3):[]
   const pointText=a.difference==null?'—':Math.abs(a.difference)<.05?'持平':(a.difference>0?'高 ':'低 ')+num(Number(Math.abs(a.difference).toFixed(1)))+' 个百分点'
   return <Chapter index={1} title="运行情况" icon="graph" action={rows?{label:'对比各组织运行',run:()=>compare(1)}:
     {label:'运行情况详情',run:()=>to(4)}}>
@@ -127,8 +123,9 @@ export function Operations({insights:s,compare,to,a,enter}:Context){
       <h4>{f.high} 人高负荷，{f.sustained} 人连续三个月高负荷</h4>
       <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>
-      {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，建议核对在岗替补。</p>}
-      {a.sustained&&<p><b>建议　</b>{a.pressure&&a.pressure.name!==a.sustained.name?a.pressure.name+'本月高负荷占比最高，'+a.sustained.name+'的压力持续更久。':''}优先评估{a.sustained.name}的同专业调配空间。若临时离岗影响消除后仍持续承压，再核定长期用人需求。</p>}
+      {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，出差属于工作投入，不能直接折算为岗位空缺。</p>}
+      <p>{a.loadDecision.analysis}</p>
+      <p><b>建议　</b>{a.loadDecision.advice}</p>
       <p className="od-rule">个人饱和度超过 110% 计为高负荷。{r.day&&r.day.present==null?r.day.date+' 当日记录不完整，在岗人数不能替代实际到岗。':''}</p>
     </Panel>
     <div className="od-highlights">
@@ -152,7 +149,7 @@ export function Deliveries({insights:s,a,compare,enter,openWork,table,to:ctxOpen
       </div>}>
       <h4>{w.direction||a.workNote}</h4>
       {w.goal&&<p>{w.goal}</p>}
-      {!rows&&w.due>0&&<p>{a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。下轮安排任务时，应保留人员轮换和休整空间。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
+      {!rows&&w.due>0&&<p>{a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
       {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
       {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
     </Panel>

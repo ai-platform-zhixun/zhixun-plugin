@@ -1,5 +1,5 @@
-import { skillDecision,skillRows } from './review-evidence.ts'
-import { deriveStructure } from './structure-review.ts'
+import { skillDecision,skillRows,workloadRows } from './review-evidence.ts'
+import { shortRole,deriveStructure } from './structure-review.ts'
 import { bandNames, professionalSummary, share, staffingReply, sum } from './staffing.ts'
 import { diagnose, fullCount, staffingSignal } from './org-reading.ts'
 import type { Role, Signals } from './org-reading'
@@ -56,7 +56,7 @@ function staffing(p:FocusProfile){
   if(policy&&sum(policy.bands)>0){
     const {bands,reference}=policy
     const total=sum(bands)
-    const above=reference&&100*bands[2]>reference[2]*total
+    const above=reference&&100*bands[2]>(reference[2]+5)*total
     const middleGap=reference?Number((reference[1]-100*bands[1]/total).toFixed(1)):0
     const evidence=above&&middleGap>0?
       '中级人员占 '+share(bands[1],total)+'，比参考比例低 '+middleGap+' 个百分点。'+
@@ -65,7 +65,7 @@ function staffing(p:FocusProfile){
     const title=above?'初级及以下占专业人员 '+share(bands[2],total):'高级及以上占专业人员 '+share(bands[0],total)
     groups.push({label:'职级',values:bandNames.map((label,i)=>[label,bands[i]]),...describe(title,
       evidence,
-      above?'核对中级人员能独立承担的工作和带教安排，结合岗位需求判断是否需要调配。':'结合独立履职记录核实各岗位的专业人员配置。')})
+      above?'优先对照各岗位的中级人数要求，只有任职评估达标才考虑职级调整。':'职级比例不能反映岗位余量，暂不据此增减编制。')})
   }else if(fullCount(levels,n)){
     const [heads,experts,high,middle,junior]=levels
     const gap=signal.gradeGap
@@ -73,26 +73,26 @@ function staffing(p:FocusProfile){
     add('职级',grades.map((label,i)=>[label,levels[i]]),gap?describe(
       family(gap.label)+'暂无中级人员',
       '共 '+amount(gap.count)+'，专家和高级人员合计 '+amount(gap.levels[1]+gap.levels[2])+'，初级 '+amount(gap.levels[4])+'。',
-      '结合独立履职记录，核实中级岗位的接续需求。'):describe(
+      '若岗位有明确的中级人数下限，优先考虑内部培养或同专业调配。'):describe(
       '专家和高级人员占 '+pct(experts+high,n),
       core&&core.levels[1]+core.levels[2]>0?family(core.label)+'有专家 '+amount(core.levels[1])+'、高级 '+amount(core.levels[2])+'。':
         '部门管理 '+amount(heads)+'，中级 '+amount(middle)+'，初级 '+amount(junior)+'。',
-      '结合专业分工和独立履职记录核对关键岗位后备。'))
+      '是否需要调整职级配置，取决于各岗位的任职要求。'))
   }
   const rows=f.roles??[]
   const lead=top(rows,r=>r.fresh)
   const young=f.ages[0],senior=f.ages[2]
   const {ageFlag:concentrated,older:succession,senior:aging}=signal
   const age=describe(
-    concentrated?'45 岁及以上占 '+pct(senior,n)+'，需核对后备':aging?aging.label+'需关注年龄梯队':'35 岁以下占 '+pct(young,n),
-    succession?family(succession.label)+'共 '+amount(succession.n)+'，没有 35 岁以下员工。':
+    sum(f.ages)!==n?'45 岁及以上已登记 '+amount(senior)+'，年龄资料不全':concentrated?'45 岁及以上占 '+pct(senior,n):aging?aging.label+'的 45 岁及以上人员占比较高':'35 岁以下占 '+pct(young,n),
+    sum(f.ages)!==n?'已登记年龄 '+amount(sum(f.ages))+'，暂不判断各年龄段占比。':succession?family(succession.label)+'共 '+amount(succession.n)+'，没有 35 岁以下员工。':
       aging?aging.label+'有 '+amount(aging.facts.ages[2])+'达到 45 岁，占该组织的 '+pct(aging.facts.ages[2],aging.count)+'。':
       '35 岁以下 '+amount(young)+'，45 岁及以上 '+amount(senior)+'。',
-    concentrated||aging?'按岗位核实后备人选和独立履职记录。':'结合岗位经验核对各年龄段的接续安排。')
+    '年龄构成本身不说明岗位缺人，人员调整应依据岗位空缺和任职要求。')
   const ages=()=>add('年龄',[['35 岁以下',young],['35 至 44 岁',f.ages[1]],['45 岁及以上',senior]],age)
   if(concentrated||aging||succession)ages()
   const fresh=f.fresh
-  const positionTable=p.sections[1].tables.find(t=>t.title==='岗位配置')
+  const positionTable=p.sections[1]?.tables.find(t=>t.title==='岗位配置')
   const roleHistory=positionTable?.rows.find(r=>r.values[0]===lead?.label)?.values[positionTable.columns.indexOf('其中有入职前经历')]
   const joiners=lead&&lead.fresh>0
   const period='近三年入职'
@@ -102,7 +102,7 @@ function staffing(p:FocusProfile){
   if(qualified(fresh)&&fresh<=n)add('入职年限',[['入职不足三年',fresh],['三年及以上',n-fresh]],
     describe(fresh===0?'近三年无新入职员工':fresh*2===n?'半数员工为集团新人':period+'占 '+pct(fresh,n),
       text,
-      joiners?'优先核对'+family(lead.label)+'的带教分工与独立交付记录。':'按岗位核对人员接续和培养需求。'))
+      joiners?'区分已有同类经验和首次从事该岗位的员工，培养投入优先支持专业评定确认的短板。':'入职时间不能代替岗位经验，培养投入以评定结果为准。'))
   if(!concentrated&&!aging&&!succession)ages()
   add('性别',[['男',f.men],['女',f.women]],describe(
     '男性 '+amount(f.men)+'，女性 '+amount(f.women),
@@ -168,7 +168,7 @@ export function assess(p:FocusProfile,requested?:number){
       family(rise.label)+'核编 '+amount(rise.slots)+'，'+year+' 年规划增至 '+amount(rise.target!)+'。',
       '按规划增量核对内部培养、转岗和外部引进人数。'):
     current&&target!=null?describe('本年核编与岗位规划一致',years[0]+' 年规划 '+amount(target)+'，'+current.size+' 类岗位均已设置。','核对各岗实际到岗与本月进出情况。'):
-    describe(count?'编制与在册人数相符':'暂无在岗记录',status,'结合岗位职责核对分工和后备人选。')
+    describe(count?'编制与在册人数相符':'暂无在岗记录',status,'总量相符仍需对照逐岗编制和职级要求。')
   const matched=!!current&&!absent&&!diff&&rows.every(r=>current.get(r.label)===r.slots)
   const groups=staffing(p)
   const signal=staffingSignal(p.insights!,count)
@@ -180,20 +180,37 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
   if(!p.insights?.facts)return p.sections.slice(0,2).flatMap(s=>[s.heading,s.detail].filter((s):s is string=>!!s))
   const year=Number(question.match(/20\d\d/)?.[0])
   const review=!year?deriveStructure(p.insights):undefined
-  if(review){
+  if(!year){
     const q=question
     if(/到岗|实际出勤|今天.*出差|当日.*休假/.test(q)){
       const day=p.insights.run.day
       return day?[day.date+' 实际到岗 '+(day.present??'待核')+'、休假 '+(day.leave??'待核')+'、出差 '+(day.travel??'待核')+'（人）。','当天的出勤与编制在岗分开核对。']:['当前缺少当日出勤记录。']
     }
-    if(/组织能力|模型评测|专业技能|技能差距/.test(q)){
-      const row=skillDecision(skillRows(p.insights)[0])
-      return [row.analysis,row.advice]
+    const jobs=(p.insights.team.staffing?.posts??[]).map(post=>shortRole(post.label))
+    const job=jobs.find(name=>q.includes(name)||q.includes(name.replace(/工程师$/,'岗')))
+    const unknownJob=!job&&/[一-龥]{2}(?:岗的|岗是否|岗需|工程师的)/.test(q)
+    const skills=skillRows(p.insights)
+    const named=skills.filter(row=>q.includes(row.name))
+    if(named.length||/组织能力|模型评测|专业技能|技能差距|培训|培养预算/.test(q)){
+      if(p.insights.children?.length)return ['汇总人数无法判断各岗位的技能差距，培养预算应依据各部门同岗位的专业评定。']
+      const pool=(named.length?named:skills).filter(row=>!job||row.job===job)
+      if(unknownJob||!pool.length||!named.length&&/模型评测/.test(q))return ['暂无对应岗位和技能的评定依据，暂不建议追加专项培养预算。']
+      const selected=named.length?pool:pool.slice(0,1)
+      return selected.flatMap(item=>{const row=skillDecision(item);return [row.analysis,row.advice]})
     }
-    if(/产品线|推广|代码知识工程|综合洞察/.test(q)||(/增编|招人|招聘|补员/.test(q)&&!/职级|中级|高级|初级/.test(q))){
-      const {reading,action}=diagnose(p.insights,p.count??review.policy.count)
+    if(unknownJob&&/工时|负荷|饱和度/.test(q))return ['缺少该岗位的工时资料，不能用部门平均值代替。']
+    if(job&&/工时|负荷|饱和度/.test(q)){
+      const row=workloadRows(p.insights).find(r=>r.job===job)
+      if(!row)return [job+'缺少本期工时依据，暂不判断人员余量。']
+      return [job+'本月饱和度为 '+row.rate+'%。'+(row.lasting!=null?'连续三个月高负荷 '+amount(row.lasting)+'。':''),row.decision.advice]
+    }
+    if(/产品线|推广|代码知识工程|综合洞察/.test(q)||(/增编|招人|招聘|补员/.test(q)&&!/职级|中级|高级|初级|本月|12\s*月/.test(q))){
+      const {reading,action}=diagnose(p.insights,p.count??review?.policy.count??0)
       return [reading,action].filter(Boolean)
     }
+  }
+  if(review){
+    const q=question
     if(/(中级|职级|增编|招聘|招人|补员)/.test(q)&&/怎么|如何补|要招|能否|需要|建议|不增编|该不该/.test(q)&&review.scenario){
       const {moves,after,toTarget}=review.scenario
       return [review.grades.analysis,review.grades.advice,
@@ -223,9 +240,10 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
     return insight.empty.length?insight.empty.map(r=>family(r.label)+'可用编制 '+amount(r.slots-(r.frozen??0))+'，无人到岗。'):
       ['有可用编制的岗位均已有人到岗。',insight.teamNote]
   }
-  if(!year&&/缺编|超编|缺岗|满编|冗余|人手|负荷|工时|出差|运行情况|岗位不足|接续|综合洞察|优先关注|重点工作/.test(question)){
+  if(!year&&/缺编|超编|缺岗|满编|冗余|人手|负荷|工时|饱和度|出差|运行情况|岗位不足|接续|综合洞察|优先关注|重点工作/.test(question)){
     const insight=diagnose(p.insights,p.count??0)
-    if(/负荷|工时|出差|运行情况/.test(question))return [insight.highNote,...insight.units.filter(r=>r.sustained>0).map(r=>r.name+'有 '+amount(r.sustained)+'连续三个月高负荷。')]
+    if(/出差/.test(question))return ['本月出差 '+p.insights.facts.travel+' 次。出差属于工作投入，不能直接折算为缺岗人数。']
+    if(/负荷|工时|饱和度|运行情况/.test(question))return [insight.loadDecision.analysis,insight.loadDecision.advice]
     if(/重点工作/.test(question)&&!work?.annual?.length)return [insight.workNote,work?.goal??''].filter(Boolean)
     if(/缺编|超编|缺岗|满编|岗位不足/.test(question))return [insight.teamNote,...insight.units.filter(r=>r.short||r.over).map(r=>r.name+'在册 '+amount(r.n)+'，缺编 '+amount(r.short)+'、超编 '+amount(r.over)+'。'),insight.action].filter(Boolean)
     if(!work?.annual?.length||!/重点工作/.test(question))return [insight.reading,insight.action].filter(Boolean)

@@ -44,17 +44,17 @@ export function managementBrief(id:string,index:number,r:Reading){
     }
     if(index===3&&lead){
       analysis=groupLoad+'商务运营 '+commerce.sustained+' 人，占集团持续高负荷人数的 '+(100*commerce.sustained/groupMonth.sustained).toFixed(1)+'%，高于其在册人数占比 '+(100*commerce.staff/groupMonth.staff).toFixed(1)+'%。'+plain(lead.text)
-      advice='商务运营两次延休的 3 人中，洗车场 2 人、运营部主管 1 人。先为这两个岗位排定替班，再确认补休日期。'
+      advice='商务运营两次延休的 3 人中，洗车场 2 人、运营部主管 1 人。这两个岗位优先保障休假和同岗替补，暂不据此增加全员编制。'
     }
   }else if(id==='dept'){
-    if(index===1)advice='陈岳明年 5 月退休前，安排两名学员分别主持一次模拟恢复，确认谁能独立指挥。'
+    if(index===1)advice='陈岳明年 5 月退休前，优先培养灾备指挥人选，独立巡检记录不足以支持指挥授权。'
     if(index===2){
       analysis='交易系统连续 11 个月无重大故障。'+analysis
-      advice='12 月 4 日前确认备用线路复测结果，再决定能否按 6 日的安排演练。'
+      advice='系统运行平稳不能证明人员可相互替代。扩大授权应依据同岗位独立处置记录。'
     }
     if(index===3&&lead){
       analysis=plain(lead.text)+'这两人月加班均超过 30 小时，另一人夜班集中。'+allocation
-      advice='先核对演练与值守是否撞班，再排替班和补休。夜班密集的员工需要单独调整轮班间隔。'
+      advice='优先减轻持续承压人员的兼任负担并保障休息。只有常态职责长期超出可用工时，才考虑增编。'
     }
   }else if(r.employee&&index===0&&r.employee.summary){
     analysis=plain(r.employee.summary)
