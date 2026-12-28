@@ -33,8 +33,6 @@ type Props={summary:WorkSummary;period:string;smart:boolean;changed:boolean;annu
 export function PriorityCard({summary:r,period,smart,go,annual}:Props&{go:()=>void}){
   const ongoing=r.groups.filter(g=>g.goal).length
   const infrastructure=r.rows.filter(x=>x.kind==='基础').length
-  const signal=r.unlinked?r.unlinked+' 个方向未关联近期工作':r.priority?r.priority.name+'涉及 '+r.priority.tasks.length+' 项工作':
-    r.missing?r.missing+' 项工作未配置技能':r.skills.length?r.skills.length+' 项所需技能':'查看工作安排'
   return <Card className="oi-summary wp-card">
     <h2><button type="button" onClick={go}><i><I k="work" s={22}/></i>重点工作<I k="right" s={20}/></button></h2>
     <div className="wp-kpis">
@@ -48,7 +46,7 @@ export function PriorityCard({summary:r,period,smart,go,annual}:Props&{go:()=>vo
       {annual&&<button className="od-work-detail" onClick={annual}>年度明细<I k="right" s={15}/></button>}</div>
       {r.rows.length>0&&<div className="wp-share" aria-hidden="true"><i style={{width:100*infrastructure/r.rows.length+'%'}}/><i style={{width:100*r.applications/r.rows.length+'%'}}/></div>}
     </div>
-    <button type="button" className="wp-link" onClick={go}><I k="layers" s={18}/><span>{signal}</span><I k="right" s={17}/></button>
+    <button type="button" className="wp-link" onClick={go}><I k="layers" s={18}/><span>{r.signal}</span><I k="right" s={17}/></button>
   </Card>
 }
 
@@ -91,7 +89,9 @@ export function WorkTable({summary:r,period,smart,changed}:Props){
       })}
     </div>
     {selected.analysis&&<div className="wp-reading">
-      <strong><InsightLogo size={26}/>智询洞察</strong><div><p>{selected.analysis}</p><p><b>建议</b>{selected.advice}</p></div>
+      <strong><InsightLogo size={26}/>智询洞察</strong><div><p>{selected.analysis}</p><p><b>建议</b>{selected.advice}</p>
+      <details key={active} className="wp-basis"><summary>判断依据</summary>{selected.basis}</details>
+    </div>
     </div>}
   </div>
 }
