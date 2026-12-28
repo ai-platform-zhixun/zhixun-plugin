@@ -1,3 +1,5 @@
+import { StructureReview } from './StructureReview'
+import { deriveStructure } from './structure-review'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
@@ -333,6 +335,7 @@ export function PortraitSession(props:Props) {
   const drill=(i:number,name?:string)=>{
     if(!i)return navigate(0)
     if(i<1||i>organizationDimensions.length)return
+    if(!name&&i<=2&&p?.insights&&deriveStructure(p.insights))return navigate(i)
     const source=p?.sections[i-1]
     const table=name?source?.tables.find(t=>t.title===name):source?.tables[0]
     showEvidence({name:name??table?.title??organizationDimensions[i-1],table})
@@ -370,7 +373,9 @@ export function PortraitSession(props:Props) {
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
-            {!person&&tab>0?<DimensionPending tab={tab} back={()=>navigate(0)}/>:
+            {!person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
+              <StructureReview signals={p.insights} name={p.subtitle+' - '+p.title} people={tab===2} back={()=>navigate(0)}/>:
+            !person&&tab>0?<DimensionPending tab={tab} back={()=>navigate(0)}/>:
             person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
             !person&&!p.insights?.facts&&p.bookOverview&&p.count!=null?

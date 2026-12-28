@@ -343,14 +343,15 @@ def v2_staffing(db,profile):
     """Count the occupied post once, including leave. Vacancy and management plans use different denominators."""
     team=profile['insights']['team']
     structure,staff=profile['sections'][:2]
-    plans=db.execute("""SELECT s.部门号,s.部门,p.正职计划,p.副职人数档,p.副职计划,p.高级参考,p.中级参考,p.初级参考,
+    plans=db.execute("""SELECT s.部门号,s.部门,p.正职计划,p.副职计划,p.高级参考,p.中级参考,p.初级参考,
         count(*) n, countif(s.职务 IN ('部门正职','总监')),countif(s.职务 IN ('部门副职','副总监')),
         countif(a.员工 IS NOT NULL),countif(s.职级='部门管理' AND a.员工 IS NULL)
         FROM v2_scope s JOIN O30 p ON p.部门=s.部门号 AND p.基准日=(SELECT d FROM v2_asof)
         LEFT JOIN v2_absent a ON a.员工=s.员工 GROUP BY ALL ORDER BY 1""").fetchall()
     by_dept={}
-    for key,label,heads,step,planned,high,mid,low,n,chief,deputies,leave,active in plans:
-        by_dept[key]=dict(label=label,heads=chief,expected=heads,limit=(n+step-1)//step,step=step,
+    for key,label,heads,planned,high,mid,low,n,chief,deputies,leave,active in plans:
+        cap=2+(max(0,n-30)+14)//15
+        by_dept[key]=dict(label=label,heads=chief,expected=heads,limit=max(0,cap-heads),managerCap=cap,step=15,
             planned=planned,deputies=deputies,count=n,leave=leave,onDuty=n-leave,activeManagers=active,
             reference=[high,mid,low],grades=[0]*len(V2_PRO_GRADES),activeGrades=[0]*len(V2_PRO_GRADES))
     for key,grade,n,active in db.execute("""SELECT s.部门号,s.职级,count(*),countif(a.员工 IS NULL)
@@ -364,7 +365,7 @@ def v2_staffing(db,profile):
     if not rows or sum(r['count'] for r in rows)!=profile['count']:
         raise ValueError('Incomplete staffing plan')
     total={k:sum(r[k] for r in rows) for k in
-           ('heads','expected','limit','planned','deputies','count','leave','onDuty','activeManagers')}
+           ('heads','expected','limit','managerCap','planned','deputies','count','leave','onDuty','activeManagers')}
     for k in ('grades','activeGrades'):
         total[k]=[sum(v) for v in zip(*(r[k] for r in rows))]
     total.update(label=profile['title'],departments=rows if len(rows)>1 else [],
@@ -378,6 +379,15 @@ def v2_staffing(db,profile):
             raise ValueError('Professional and management totals disagree')
     if team.get('capacity') and team['capacity']['available']!=total['onDuty']:
         raise ValueError('Availability differs across roles')
+    # Only aggregate the current drill scope. No employee names or IDs leave the query.
+    if len(rows)==1 and profile['insights']['facts'].get('roles'):
+        posts=db.execute("""SELECT s.岗位,countif(a.员工 IS NULL),
+             countif(s.职级 IN ('助理级','初级')),countif(s.职级='中级'),
+             countif(s.职级 IN ('高级','执行级','资深级','专家级')),
+             countif(s.新人 AND s.职级<>'部门管理'),max(s.核心任务)
+             FROM v2_scope s LEFT JOIN v2_absent a ON a.员工=s.员工
+             GROUP BY 1 ORDER BY 1""").fetchall()
+        total['posts']=[dict(label=p[0],on=p[1],levels=list(p[2:5]),recent=p[5],task=p[6] or '') for p in posts]
     team['staffing']=total
     children=profile['insights'].get('children',[])
     active={r['label']:r['onDuty'] for r in rows}
@@ -390,7 +400,7 @@ def v2_staffing(db,profile):
     structure['tables'].append(v2_table('管理职数','部门 在册 实际在岗 正职计划 正职实配 副职上限 副职计划 副职实配 缺副职',
         [(r['label'],r['count'],r['onDuty'],r['expected'],r['heads'],r['limit'],r['planned'],r['deputies'],
           max(0,r['planned']-r['deputies'])) for r in rows],
-        'O30 部门计划与 E21 主岗职务。可设上限按部门在册分档，计划与实配比较，职数差额不计入岗位缺编。'))
+        '按 O30 正副职计划与 E21 实配核对。管理人员上限为前 30 人 2 名，其后每 15 人加 1 名，扣除正职计划为副职上限，计划与实配比较，职数差额不计入岗位缺编。'))
     staff['tables'].append(v2_table('专业人员分层','部门 统计口径 专业人数 高级及以上 中级 初级及以下',
         [(r['label'],scope,sum(r[key]),*(f"{n} 人（{v2_rate(n,sum(r[key]))}）" for n in r[key]))
          for r in rows for key,scope in [('bands','在册'),('activeBands','实际在岗')]],

@@ -40,7 +40,9 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     assert.deepEqual(company.team.staffing.departments.filter(d=>d.planned>d.deputies).map(d=>d.label).sort(),['业务产品部','测试二部'])
     const policy=team.staffing
     assert.deepEqual([policy.count,policy.onDuty,policy.leave],[22,21,1])
-    assert.deepEqual([policy.heads,policy.deputies,policy.planned,policy.limit],[1,1,1,2])
+    assert.deepEqual([policy.heads,policy.deputies,policy.planned,policy.limit,policy.managerCap],[1,1,1,1,2])
+    assert.equal(policy.posts.reduce((sum,r)=>sum+r.recent,0),12)
+    assert.equal(policy.posts.find(r=>r.label.includes('应用工程师')).levels[1],1)
     assert.deepEqual(policy.grades,[1,0,2,1,4,12,0])
     assert.deepEqual(policy.bands,[4,4,12])
     assert.deepEqual(policy.activeBands,[4,4,11])

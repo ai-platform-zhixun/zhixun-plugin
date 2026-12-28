@@ -1,9 +1,9 @@
 export type DepartmentStaffing = {
-  label:string;count:number;onDuty:number;leave:number
+  managerCap?:number;label:string;count:number;onDuty:number;leave:number
   heads:number;expected:number;deputies:number;planned:number;limit:number;step:number;activeManagers:number
   grades:number[];activeGrades:number[];bands:number[];activeBands:number[];reference:number[]|null
 }
-export type Staffing = DepartmentStaffing & {departments:DepartmentStaffing[]}
+export type Staffing = DepartmentStaffing & {departments:DepartmentStaffing[];posts?:{label:string;on:number;levels:number[];recent:number;task:string}[]}
 
 export const gradeNames=['专家级','资深级','执行级','高级','中级','初级','助理级']
 export const bandNames=['高级及以上','中级','初级及以下']
@@ -36,7 +36,7 @@ export function staffingReply(s:Staffing,question:string){
     const gaps=r===s?s.departments.filter(d=>d.deputies<d.planned):[]
     return [prefix+'在册管理人员 '+count+' 人，占 '+share(count,r.count)+'，计划占比 '+share(r.expected+r.planned,r.count)+'。'+managementText(r),
       ...gaps.map(d=>d.label+'缺 '+(d.planned-d.deputies)+' 名副职。'),
-      '按部门在册人数每 '+r.step+' 人一档，不足一档按一档。按计划核对副职，职数差额单独统计。']
+      r.managerCap!=null?'管理人员合计上限 '+r.managerCap+' 名。各部门在册 30 人以内最多 2 名，之后每 15 人增加 1 名。':'按部门职数计划分别核对正副职。']
   }
   if(/产假|休假|在册|在岗|实际出勤|可投入|可到岗/.test(question)){
     return [prefix+'在册 '+r.count+' 人，休产假 '+r.leave+' 人，实际在岗 '+r.onDuty+' 人，占在册的 '+share(r.onDuty,r.count)+'。',

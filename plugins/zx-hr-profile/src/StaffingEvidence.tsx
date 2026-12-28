@@ -7,7 +7,7 @@ export function ManagementEvidence({policy:r,open}:{policy:Staffing;open:(name:s
     <p>{managementText(r)}</p>
     {names.length>0&&<div>{names.map(d=><button key={d.label} type="button" className="pf-link"
       onClick={()=>open(d.label)}>{d.label}缺 {d.planned-d.deputies} 名副职</button>)}</div>}
-    <small>每 {r.step} 人一档，按部门在册人数计算。副职按计划核对，职数差额单列。</small>
+    <small>部门在册 30 人内最多配 2 名管理人员，此后每 15 人增加 1 名。副职按计划核对，职数差额单列。</small>
   </div>
 }
 

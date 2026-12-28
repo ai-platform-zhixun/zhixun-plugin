@@ -26,6 +26,7 @@ import home from './home.css'
 import entryPhoto from './entry-light.png'
 import leadership from './leadership.css'
 import portraitV2 from './portrait-v2.css'
+import structureStyles from './structure-review.css'
 import focusStyles from './focus.css'
 import orgStyles from './org-insights.css'
 declare const __HR_UTILITIES__: string
@@ -91,7 +92,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + travelStyles + '\n' + reviewStyles + '\n' + rotationStyles
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
-    node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles
+    node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles
     node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)
     return () => node.remove()

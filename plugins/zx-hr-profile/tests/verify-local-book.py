@@ -78,7 +78,8 @@ def main():
                     assert sum(team['levels'])==dept['count']==sum(r['count'] for r in team['ladder'])
                     if 'staffing' in team:
                         policy=team['staffing']
-                        assert 1==policy['heads'] and 1<=policy['deputies']<=policy['planned']<=policy['limit']==(dept['count']+19)//20
+                        assert 1==policy['heads'] and 1<=policy['deputies']<=policy['planned']
+                        assert policy['limit']+policy['expected']==policy['managerCap']==2+(max(0,dept['count']-30)+14)//15
                         assert team['levels'][0]==1+policy['deputies']
                         assert sum(policy['bands'])==sum(policy['grades'])==dept['count']-team['levels'][0]
                         assert policy['onDuty']==dept['count']-int(dept['label']=='智能产品部')

@@ -1,3 +1,4 @@
+import { deriveStructure } from './structure-review'
 // Keep the three executive measures visible together. The short synthesis and evidence on the right
 // are explicit requirements. Each statement is constructed from the currently loaded scope.
 import { useState, type ReactNode } from 'react'
@@ -44,6 +45,7 @@ export function OrgDashboard(props:DashboardProps){
   const tier=root?'单位':'部门'
   const topics=[['人员队伍','people'],['运行情况','graph'],['重点工作','work']] as const
   const a=diagnose(s,count)
+  const data=focused?deriveStructure(s):undefined
   const onDuty=s.team.staffing?.onDuty??s.team.capacity?.available
   const movement=a.flow?'入职 '+s.team.hires+' · 离职 '+s.team.exits+(s.team.transfers?' · 净调'+(s.team.transfers>0?'入 ':'出 ')+Math.abs(s.team.transfers):''):''
   function evidence(topic?:'职级'|'年龄'){
@@ -68,8 +70,8 @@ export function OrgDashboard(props:DashboardProps){
         visual={<Usage slots={f.slots} count={count}/>}
         go={()=>choose(0)}>
         <div className="oi-note oi-team-notes">
-          <TeamRow label="组织结构" text={a.teamNote} alert={a.roleConcern} open={()=>evidence()}/>
-          <TeamRow label="人员配置" text={a.config.text} alert={a.config.alert} open={()=>evidence(a.config.topic)}/>
+          <TeamRow label="组织结构" text={data?data.count?data.count+' 项需关注':'正常':a.teamNote} alert={data?!!data.count:a.roleConcern} open={()=>evidence()}/>
+          <TeamRow label="人员配置" text={data?data.staffAlert?'1 项需关注':data.smart&&data.prof?'正常':data.prof?'近三年新入职 '+data.fresh+' 人':'暂无记录':a.config.text} alert={data?data.staffAlert:a.config.alert} open={()=>evidence(data?'年龄':a.config.topic)}/>
         </div>
       </Summary>
       <Summary icon="graph" label="运行情况" caption="本月工时投入率"
