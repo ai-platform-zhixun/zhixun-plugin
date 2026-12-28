@@ -1,3 +1,5 @@
+import { DepartmentCard } from './StructureReview'
+import { workloadRows } from './review-evidence'
 import { useState, type ReactNode } from 'react'
 import { Card } from './ui'
 import { I } from './Charts'
@@ -11,11 +13,11 @@ function Link({label,run}:Action){
   return <button type="button" className="oi-link" onClick={run}>{label}<I k="right" s={17}/></button>
 }
 function Chapter({index,title,icon,action,extra,children}:{
-  index:number;title:string;icon:string;action:Action;extra?:ReactNode;children:ReactNode
+  index:number;title:string;icon:string;action?:Action;extra?:ReactNode;children:ReactNode
 }){
   return <section className="od-group" data-topic={index} tabIndex={-1} aria-label={title+'分析'}>
     <Card className="od-section">
-      <header><h2><I k={icon} s={24}/>{title}</h2><div className="od-actions">{extra}<Link {...action}/></div></header>
+      <header><h2><I k={icon} s={24}/>{title}</h2><div className="od-actions">{extra}{action&&<Link {...action}/>}</div></header>
       {children}
     </Card>
   </section>
@@ -104,7 +106,17 @@ export function PeopleSection(ctx:Context){
     <Distribution ctx={ctx}/>
     </>}
     {t.hires!=null&&t.exits!=null&&rows&&<button className="od-flow" onClick={()=>compare(3)}>本月入职 {t.hires} 人，离职 {t.exits} 人{t.transfers?'，净调'+(t.transfers>0?'入 ':'出 ')+Math.abs(t.transfers)+' 人':''}<I k="right" s={17}/></button>}
-    {(!s.team.staffing?.posts?.length||!!rows)&&<Panel title="组织能力" graph={bars.length?<><div className="od-chartlabel">{a.units.length>5?'独立履职人数 · 前五':'独立履职人数'}</div><Bars rows={bars}/></>:<p>暂无独立履职记录</p>}
+    {!rows&&ctx.teamContent&&!s.team.staffing?.posts?.length?<div className="di-runtime">
+      <DepartmentCard name="组织能力" evidence="capability" open={()=>to(3)} report={ctx.report}
+        reading={{analysis:unchecked?unchecked[0]+'有 '+unchecked[1]+' 人登记，尚无同项独立验收记录。':
+          narrow?narrow.label+'仅 '+narrow.verified+' 人有独立记录，岗位替代能力有限。':
+          '有 '+num(f.verified)+' 人具备独立履职记录，缺少记录不能据此认定能力不足。',
+          advice:'结合岗位要求和同类工作的验收结果，确定可独立承担工作的人员。'}}>
+        <div className="sr-panel"><h3>独立履职人数{a.units.length>5?' · 前五':''}</h3>
+          {bars.length?<Bars rows={bars}/>:<p>暂无独立履职记录</p>}</div>
+      </DepartmentCard>
+    </div>:
+    (!s.team.staffing?.posts?.length||!!rows)&&<Panel title="组织能力" graph={bars.length?<><div className="od-chartlabel">{a.units.length>5?'独立履职人数 · 前五':'独立履职人数'}</div><Bars rows={bars}/></>:<p>暂无独立履职记录</p>}
       action={{label:unchecked?'逐项核对技能':'查看履职证据',run:()=>to(3,rows?'履职与交付':unchecked?'技能核对':'独立履职记录')}}>
       <h4>{num(f.verified)} 人有独立履职记录</h4>
       <p>{unchecked?unchecked[0]+'有 '+unchecked[1]+' 人登记，尚无同项独立验收记录。现有登记不足以支持扩大专业授权。':
@@ -113,10 +125,40 @@ export function PeopleSection(ctx:Context){
     </Panel>}
   </Chapter>
 }
-export function Operations({insights:s,compare,to,a,enter}:Context){
+export function Operations({insights:s,compare,to,a,enter,report,teamContent}:Context){
   const {run:r,facts:f,children:rows}=s
   const keys=rows?ranked(rows,x=>x.count?x.facts.sustained/x.count:0).slice(0,3):[]
   const pointText=a.difference==null?'—':Math.abs(a.difference)<.05?'持平':(a.difference>0?'高 ':'低 ')+num(Number(Math.abs(a.difference).toFixed(1)))+' 个百分点'
+  if(!rows&&teamContent){
+    const pressure=workloadRows(s)
+    return <Chapter index={1} title="运行情况" icon="graph">
+      <div className="di-runtime">
+        <DepartmentCard name="工时投入" evidence="effort" open={()=>to(4)} report={report} reading={a.loadDecision}>
+          <div className="di-split ev-split">
+            <div className="sr-panel"><h3>近六个月工时饱和度</h3><Trend points={r.trend}/>
+              <div className="di-note">与上月比{point(r.change)} · {s.team.formed?'新设部门暂无同期数据':'与去年同期比'+point(r.yearChange)}</div>
+            </div>
+            <div className="sr-panel di-pressure"><h3>岗位高负荷分布</h3>
+              <div><span>岗位</span><span>高负荷 / 总人数</span><span>连续三个月</span></div>
+              {pressure.slice(0,5).map(row=><button key={row.job} onClick={()=>to(4,'岗位负荷')} disabled={report}>
+                <strong>{row.job}</strong><span><i><i style={{width:share(row.high,row.n)}}/></i>{row.high} / {row.n}</span>
+                <b data-lower={!!row.lasting}>{row.lasting==null?'—':row.lasting+' 人'}</b>
+              </button>)}
+              {!pressure.length&&<p>暂无同期岗位工时明细</p>}
+              <div className="di-note">个人饱和度超过 110% 计为高负荷</div>
+            </div>
+          </div>
+          <div className="di-meta">
+            {f.groupRate!=null&&<span>与集团平均值 {rate(f.groupRate)} 比{pointText}{r.rank!=null&&' · 同班制第 '+r.rank+' / '+r.peers+' 名'}</span>}
+            <span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span>
+            <span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span>
+          </div>
+          {f.frequent>0&&<div className="di-note">{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，出差计入工作投入。</div>}
+          {r.day&&r.day.present==null&&<div className="di-note">{r.day.date} 当日记录不完整，在岗人数不能替代实际到岗。</div>}
+        </DepartmentCard>
+      </div>
+    </Chapter>
+  }
   return <Chapter index={1} title="运行情况" icon="graph" action={rows?{label:'对比各组织运行',run:()=>compare(1)}:
     {label:'运行情况详情',run:()=>to(4)}}>
     <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工时投入率</div><Trend points={r.trend}/></>}>

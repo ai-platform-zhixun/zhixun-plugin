@@ -1,5 +1,11 @@
 # P15 组织画像 · 人员队伍卡
 
+## P15 · 1.0.78 部门智询洞察首页
+
+保留三卡、综合洞察及末尾重点工作。部门首页四维按图表、智询分析与建议、维度详情阅读。组织结构用部门到岗位的树图，区分核编、在册与在岗。人员配置用分组柱对照部门职级目标和实际，配合岗位构成堆叠条定位梯队缺口。组织能力按岗位技能显示自评达到参考、低于参考与未登记人数，点选技能同步智询判断。工时投入用六个月趋势和同月岗位高负荷分布，持续高负荷单列。缺乏参照不补造目标，缺少工时不填零。汇报保留图和分析，隐藏详情操作。
+
+实现见 src/StructureReview.tsx、ProfessionalReview.tsx、OrgSections.tsx、FocusBoard.tsx、structure-review.css 和 focus.css。沿用部门已加载的岗位及工时数据，未改变集团和公司直属比较、员工画像、知识库、权限或宿主接口。升级按包替换，返回详情时沿用原路由。运行 npm run typecheck、npm run pack:release、node --test tests/*.test.mjs。使用配套库和本地 Electron 运行 HR_LAYOUT=structure-review 的 scripts/portrait-electron.mjs，通过 scripts/check-structure.mjs 调用 scripts/check-department-charts.mjs 验证 768、940、1240、1440 像素下的图文顺序、图例数据、标识居中、切换技能、详情往返与汇报。Windows 综合包验收由 F305 另记，未发布生产。
+
 ## P15 · 1.0.77 直属组织画像核查
 
 1.0.76 已接入集团与公司层级，缺少三类队伍提示、首屏历史比较、具体事项及应用后的计划联动。沿用原组织入口与四维。src/PeerBoard.tsx 和 src/peer-board.css 使三行分别进入结构、配置与能力。按直属组织计数并去重，缺标准保留描述性分布，不能把未登记当作不胜任。src/peer-insights.ts 与 src/ProfileDialogue.tsx 共用判断和比较。集团只分析直属单位，单位只分析直属部门。成员名单仍需手动打开。

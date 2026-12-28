@@ -1,7 +1,7 @@
 import {SkillSource} from './WorkPriorities'
 import { useState } from 'react'
 import { diagnose, type Signals } from './org-reading'
-import { Block,Reading } from './StructureReview'
+import { Block,DepartmentCard } from './StructureReview'
 import { Trend } from './OrgInsights'
 import { I } from './Charts'
 import { shortRole,type Review } from './structure-review'
@@ -47,11 +47,28 @@ export function PeopleEvidence({signals:s,data:d}:{signals:Signals;data:Review})
 }
 
 export function AbilityBrief({signals:s,open,report}:{signals:Signals;open:(i:number)=>void;report:boolean}){
-  return <section className="sr-block" data-evidence="capability" tabIndex={-1}>
-    <header><h2>组织能力</h2>{!report&&<button aria-label="组织能力维度详情" onClick={()=>open(3)}>维度详情<I k="right" s={16}/></button>}</header>
+  const rows=skillRows(s).slice(0,5)
+  const [choice,choose]=useState('')
+  const current=rows.find(row=>row.job+'-'+row.name===choice)??rows[0]
+  const bands=['自评达标','低于参考','未登记']
+  return <DepartmentCard name="组织能力" evidence="capability" open={()=>open(3)} report={report} reading={skillDecision(current)}>
+    <div className="sr-panel di-skills">
+      <div className="sr-caption"><h3>岗位技能与参考要求</h3>
+        <div className="sr-key">{bands.map((v,i)=><span key={v}><i data-band={i}/>{v}</span>)}</div>
+      </div>
+      {rows.map(row=>{
+        const key=row.job+'-'+row.name
+        return <button key={key} type="button" aria-pressed={row===current} onClick={()=>choose(key)}>
+          <strong>{row.name}</strong><span>{row.job}</span>
+          <span className="di-bands">{[row.met,row.below,row.missing].map((n,i)=>n>0&&
+            <b key={i} style={{flex:n}} data-band={i} aria-label={bands[i]+n+' 人'} title={bands[i]+n+' 人'}>{n/row.total>=.07?n:''}</b>)}</span>
+          <span>{row.total} 人</span>
+        </button>
+      })}
+      {!rows.length&&<p>暂无可对照的岗位技能记录</p>}
+    </div>
     <SkillSource/>
-    <Reading>{skillDecision(skillRows(s)[0])}</Reading>
-  </section>
+  </DepartmentCard>
 }
 
 function Capability({s}:{s:Signals}){

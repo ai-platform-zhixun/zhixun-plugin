@@ -11,6 +11,7 @@ export async function checkStructure(page,out){
   }
   await button('查看智能产品部画像').click()
   await at('.oi-grid').waitFor()
+  await (await import('./check-department-charts.mjs')).checkDepartmentCharts(page,out)
   const cards=page.locator('.oi-grid .oi-summary')
   assert.deepEqual(await cards.locator('h2').allTextContents(),['人员队伍','运行情况','重点工作'])
   assert.doesNotMatch(await cards.nth(2).innerText(),/后备|人才保障/)
