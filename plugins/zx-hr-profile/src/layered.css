@@ -105,6 +105,18 @@
   justify-content: space-between;
   margin-bottom: 6px;
 }
+.zx-hr .hr-insight-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+.zx-hr [data-wk] .ly .ly-reading .ly-ai,
+.zx-hr [data-wk] .ly .ly-insight-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
 .zx-hr [data-wk] .ly .ly-insight-label {
   margin: 0;
   color: var(--blueText);

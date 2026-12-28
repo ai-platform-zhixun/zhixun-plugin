@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { PortraitConversation, PortraitTurn } from './PortraitConversation'
 import { appendTurn, chatReply, scopeHint, type Turn, type TurnInfo } from './portrait-chat'
 import { ReadingBody } from './ReadingBody'
@@ -1378,9 +1379,9 @@ export function Studio({
         </div>
         {extra?.detail}
         {insight ?? <div className={extra?"ot-note ly-note":"ot-note"}>
-          <I k={remembered ? 'spark' : 'pin'} s={16} />
+          {!(layered && tab > 0) && <I k={remembered ? 'spark' : 'pin'} s={16} />}
           <div>
-            {layered && tab > 0 && <b className="ly-insight-label">智询洞察</b>}
+            {layered && tab > 0 && <b className="ly-insight-label"><InsightLogo/>智询洞察</b>}
             <b>{remembered?.title ?? peer?.question ?? questions[zone.ids[0]]}</b>
             <span>{remembered?.analysis ?? peer?.brief ?? stats.brief}</span>
             <p>{remembered?.advice ?? peer?.advice ?? attention(zone, x, stats.advice)}</p>

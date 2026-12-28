@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { useEffect, useState } from 'react'
 import { request } from './Scope'
 import { I } from './Charts'
@@ -118,6 +119,14 @@ export function BookBoard({title,count:n,summary:s,more,enter,to}:{
   title:string;count:number;summary:BookOverview;more:()=>void;enter:(p:number[])=>void;to:(i:number)=>void
 }){
   const root=s.level==='集团'
+  const ranked=s.children.filter(c=>c.count>0&&c.groups&&c.groups>0)
+    .map(c=>({...c,average:c.count/c.groups!})).sort((a,b)=>b.average-a.average)
+  const largest=ranked[0]
+  const mean=s.groups>0?n/s.groups:0
+  const compare=root&&ranked.length>1&&ranked.length===s.children.length&&mean>0&&
+    ranked.reduce((sum,c)=>sum+c.count,0)===n&&ranked.reduce((sum,c)=>sum+c.groups!,0)===s.groups&&
+    largest.average>mean
+
   const items=root?[
     ['在册人数',n,'人'],['直属单位',s.children.length,'个'],['部门总数',s.groups,'个']
   ]:[
@@ -130,6 +139,11 @@ export function BookBoard({title,count:n,summary:s,more,enter,to}:{
     <div className="rb-measures">{items.map(([label,v,unit])=><Card key={label}>
       <h3>{label}</h3><strong>{v.toLocaleString('zh-CN')}<small> {unit}</small></strong>
     </Card>)}</div>
+    {compare&&<Card className="rb-insight">
+      <strong><InsightLogo size={28}/>智询洞察</strong>
+      <div>{largest.label}每个部门平均 {largest.average.toFixed(1)} 人，高于集团的 {mean.toFixed(1)} 人。团队规模较大，直接比较高负荷人数会放大规模差异。
+        <p>建议比较同类部门持续高负荷人员的占比，优先支持压力集中且有岗位空缺的部门。</p></div>
+    </Card>}
     {s.children.length>0?<Card className="rb-children">
       <div className="v2-tablehead"><h2>{root?'直属单位':'下设部门'}</h2><button onClick={()=>to(1)}>组织结构<I k="right" s={16}/></button></div>
       <div className="rb-rows" data-group={root}>

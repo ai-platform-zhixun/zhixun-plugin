@@ -41,6 +41,10 @@
   & .rb-performance dt {font-size:14px;color:var(--secondary)}
   & .rb-performance dd {margin:6px 0 0;font-size:17px;font-weight:600;min-height:1.4em}
   & .rb-board :is(.v2-title,.v2-tablehead) button {margin-left:auto}
+  & .rb-insight {display:flex;flex-flow:row wrap;align-items:center;gap:10px 20px;background:var(--tint);padding:16px 22px;font-size:16px;line-height:1.65}
+  & .rb-insight strong {display:flex;align-items:center;gap:7px;color:var(--blueText)}
+  & .rb-insight>div {flex:1 1 360px}
+  & .rb-insight p {margin:4px 0 0}
   & .rb-measures {display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
   & .rb-measures>[data-slot=card] {padding:17px 22px;gap:6px}
   & .rb-measures h3 {font-size:15px;color:var(--secondary);font-weight:550}

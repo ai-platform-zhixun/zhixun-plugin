@@ -1,3 +1,4 @@
+import { deriveStructure } from './structure-review.ts'
 import { bandNames, professionalSummary, share, staffingReply, sum } from './staffing.ts'
 import { diagnose, fullCount, staffingSignal } from './org-reading.ts'
 import type { Role, Signals } from './org-reading'
@@ -177,6 +178,19 @@ export function assess(p:FocusProfile,requested?:number){
 export function organizationReply(p:FocusProfile,question:string,tab:number,selectedYear?:number):string[]{
   if(!p.insights?.facts)return p.sections.slice(0,2).flatMap(s=>[s.heading,s.detail].filter((s):s is string=>!!s))
   const year=Number(question.match(/20\d\d/)?.[0])
+  const review=!year?deriveStructure(p.insights):undefined
+  if(review){
+    const q=question
+    if(/(中级|职级|增编|招聘|招人|补员)/.test(q)&&/怎么|如何补|要招|能否|需要|建议|不增编|该不该/.test(q)&&review.scenario){
+      const {moves,after,toTarget}=review.scenario
+      return [review.grades.analysis,review.grades.advice,
+        '按原有 '+review.prof+' 名专业人员测算，三档人数将为 '+after.join('、')+' 人。'+
+        (toTarget&&toTarget>moves?'精确达到目标需调整 '+toTarget+' 人。':'')+'建议以独立交付和解决复杂问题的实际表现评估。若暂无合适人选，先安排同专业人员支持。']
+    }
+    const finding=/人员配置.*(问题|合理|建议)|新老搭配/.test(q)?review.staff:
+      /组织结构.*(问题|合理|建议)/.test(q)?review.summary:undefined
+    if(finding)return [finding.analysis,'建议'+finding.advice]
+  }
   const a=assess(p,year||selectedYear)
   const lines=(v:Assessment)=>[v.judgment,v.evidence,'建议'+v.action]
   const {work,team}=p.insights

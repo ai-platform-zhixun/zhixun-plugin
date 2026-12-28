@@ -11,6 +11,10 @@ export async function checkStructure(page,out){
   await button('查看智能产品部画像').click()
   await at('.oi-grid').waitFor()
   await snapshot('.oi-grid','洞察三卡')
+  assert.match(await at('.od-summary').innerText(),/应用岗.*连续三个月高负荷/)
+  assert.match(await at('.sr-briefs').innerText(),/岗位和部门可同时达标/)
+  await snapshot('.od-summary','综合洞察')
+  await snapshot('.sr-briefs','两维研判')
   await at('.pr-dimensions button:has-text("组织结构")').click()
   await at('.sr-review').waitFor()
   const text=()=>at('.sr-review').innerText()
@@ -25,10 +29,28 @@ export async function checkStructure(page,out){
     await page.waitForTimeout(220)
     const overflow=await page.locator('.sr-review,.sr-review *').evaluateAll(nodes=>nodes.filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+2).map(n=>n.className).slice(0,8))
     assert.deepEqual(overflow,[])
+    const alignment=await page.locator('.sr-reading').evaluateAll(rows=>{
+      const mid=node=>{const r=node.getBoundingClientRect();return r.top+r.height/2}
+      const brand=document.querySelector('.pr-dimensions button[aria-expanded] img')?.src
+      return rows.map(row=>{
+        const label=row.querySelector('strong')
+        const logo=label.querySelector('img')
+        return {logo:!!brand&&logo?.src===brand&&logo.naturalWidth>0,
+          centered:Math.abs(mid(label)-mid(row))<=1&&!!logo&&Math.abs(mid(logo)-mid(label))<=1}
+      })
+    })
+    assert.deepEqual(alignment,Array(4).fill({logo:true,centered:true}))
+    console.log('PASS insight logo and vertical center',width,dark)
+    if(width===1440)await snapshot('.sr-grades .sr-reading','智询洞察')
+
     if(width>=1200)for(const id of ['roles','seats','managers','grades'])await snapshot('.sr-'+id,id+'-'+width)
   }
   assert.doesNotMatch(await text(),/数据库参考|知识库方案/)
   assert.match(await text(),/部门目标/)
+  await at('.sr-scenario summary').click()
+  assert.match(await at('.sr-scenario').innerText(),/11 人.*55%.*5 人.*25%.*4 人.*20%/s)
+  await snapshot('.sr-scenario','方案测算')
+  await at('.sr-scenario summary').click()
   await at('.sr-exact summary').click()
   assert.match(await text(),/中级 4 人/)
   await at('.sr-exact summary').click()

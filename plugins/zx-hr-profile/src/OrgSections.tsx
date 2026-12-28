@@ -126,6 +126,7 @@ export function Operations({insights:s,compare,to,a,enter}:Context){
       <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>
       {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，建议核对在岗替补。</p>}
+      {a.sustained&&<p><b>建议　</b>{a.pressure&&a.pressure.name!==a.sustained.name?a.pressure.name+'本月高负荷占比最高，'+a.sustained.name+'的压力持续更久。':''}先为{a.sustained.name}安排同专业人员分担工作，下月观察持续高负荷人数是否下降。</p>}
       <p className="od-rule">本月投入率超过 110% 计为高负荷。</p>
     </Panel>
     <div className="od-highlights">
@@ -136,7 +137,7 @@ export function Operations({insights:s,compare,to,a,enter}:Context){
   </Chapter>
 }
 export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Context&{openWork:()=>void}){
-  const {work:w,children:rows}=s
+  const {work:w,children:rows,facts:f}=s
   const tasks=ranked(rows??[],r=>(r.due-r.met)*1000+r.facts.critical)
     .filter(r=>r.met<r.due||r.facts.critical||r.facts.near)
   return <Chapter index={2} title="重点工作" icon="work" action={rows?{label:'对比各组织交付',run:()=>compare(2)}:
@@ -148,6 +149,7 @@ export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Cont
       </div>}>
       <h4>{w.direction||a.workNote}</h4>
       {w.goal&&<p>{w.goal}</p>}
+      {!rows&&w.due>0&&<p>{a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。下轮安排任务时，应保留人员轮换和休整空间。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
       {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
       {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
     </Panel>

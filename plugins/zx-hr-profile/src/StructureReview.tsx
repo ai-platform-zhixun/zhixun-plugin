@@ -1,13 +1,15 @@
+import { InsightLogo } from './InsightLogo'
 import { type ReactNode } from 'react'
 import { I } from './Charts'
 import type { Signals } from './org-reading'
 import { deriveStructure, labels, type Review } from './structure-review'
 import { sum, share, details } from './staffing'
 
-function Reading({children}:{children:ReactNode}){
-  return <div className="sr-reading"><strong><I k="sparkle" s={19}/>智询洞察</strong><div>{children}</div></div>
+function Reading({children}:{children:Review['grades']}){
+  const {analysis,advice}=children
+  return <div className="sr-reading"><strong><InsightLogo size={28}/>智询洞察</strong><div><b>分析</b>{analysis}<p><b>建议</b>{advice}</p></div></div>
 }
-function Block({id,name,warning,action,children,reading}:{id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:ReactNode}){
+function Block({id,name,warning,action,children,reading}:{id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:Review['grades']}){
   return <section className={'sr-block sr-'+id} tabIndex={-1}>
     <header><h2>{name}</h2><span data-alert={warning}>{warning?'需关注':'正常'}</span>{action}</header>
     <div className="sr-body">{children}</div>
@@ -43,9 +45,9 @@ export function GradeChart({data:d}:{data:Pick<Review,"goal"|"actual">}){
   </div>
 }
 function GradeBlock({data:d}:{data:Review}){
+  const scenario=d.scenario
   return <Block id="grades" name="职级配置" warning={!!(d.changes.length||d.appGap)}
-    reading={<>{d.gradeText}{d.appGap>0?<p>建议先评估应用岗初级人员能否独立承担中级工作，再考虑内部调配。岗位差额和部门差额不重复相加。</p>:
-      d.changes.length>0?<p>结合各岗位的专业要求安排培养或调配，职级差额不直接作为增编人数。</p>:null}</>}>
+    reading={d.grades}>
     <div className="sr-gradegrid">
       {d.goal.length>0&&<div className="sr-panel"><GradeChart data={d}/>
         <h3 className="sr-rule">岗位职级分布</h3><Stacks data={d}/></div>}
@@ -63,6 +65,12 @@ function GradeBlock({data:d}:{data:Review}){
         {d.app&&<div className="sr-app"><b>应用工程师 · 中级</b><span>至少 2 人</span><strong data-gap={!!d.appGap}>实际 {d.app.levels[1]} 人</strong></div>}
       </div>
     </div>
+    {scenario&&<details className="sr-scenario">
+      <summary>不增编，如何达到职级要求？</summary>
+      <p>假设应用岗有 {scenario.moves} 人经任职评估从初级及以下转为中级，专业人员总数保持 {d.prof} 人。</p>
+      <p>{labels.map((name,i)=>name+' '+scenario.after[i]+' 人（'+share(scenario.after[i],d.prof)+'）').join('　')}</p>
+      <p>三档比例均在允许范围内，应用岗中级达到最低要求。{scenario.toTarget!=null&&scenario.toTarget>scenario.moves?'若要精确达到目标人数，合计需调整 '+scenario.toTarget+' 人。':''}</p>
+    </details>}
     <details className="sr-exact"><summary>各职级明细 · 在册 {d.prof} 人 / 在岗 {sum(d.policy.activeBands)} 人</summary>
       <p>在册　{details(d.policy.grades)}</p><p>在岗　{details(d.policy.activeGrades)}</p>
     </details>
@@ -79,20 +87,20 @@ export function StructureReview({signals,name,people,back}:{signals:Signals;name
       <h1>{name} · {people?'人员配置':'组织结构'}</h1>
       <span>核编 <b>{signals.facts.slots}</b>　 在册 <b>{p.count}</b>　 在岗 <b>{p.onDuty}</b></span>
     </div>
-    {people?<Block id="tenure" name="新老员工搭配" warning={d.staffAlert} reading={d.staffText}>
+    {people?<Block id="tenure" name="新老员工搭配" warning={d.staffAlert} reading={d.staff}>
       <h3>各岗位专业人员 · 按首次入职集团时间</h3><Stacks data={d} tenure/>
     </Block>:<>
-      <Block id="roles" name="岗位设置" warning={!!d.missing.length} reading={d.jobText}>
+      <Block id="roles" name="岗位设置" warning={!!d.missing.length} reading={d.roles}>
         <div className="sr-tree"><b>{p.label}</b><div>{jobs.map(j=>
           <div key={j.label} title={j.task}><strong>{j.name}</strong><span>编制 {j.slots} 人</span></div>)}</div></div>
       </Block>
-      <Block id="seats" name="岗位编制" warning={!!d.gaps.length} reading={d.seatText}>
+      <Block id="seats" name="岗位编制" warning={!!d.gaps.length} reading={d.seats}>
         <table><thead><tr>{['岗位','核编',...(signals.facts.frozen?['冻结']:[]),'在册','在岗','余缺'].map(h=><th key={h}>{h}</th>)}</tr></thead>
           <tbody>{jobs.map(j=><tr key={j.label}><td>{j.name}</td><td>{j.slots}</td>{!!signals.facts.frozen&&<td>{j.frozen}</td>}
             <td>{j.n}</td><td>{j.on}</td><td data-gap={!!(j.short||j.over)}>{j.short?'缺 '+j.short:j.over?'超 '+j.over:'配齐'}</td></tr>)}</tbody>
         </table>
       </Block>
-      <Block id="managers" name="管理人员配比" warning={d.managerIssue} reading={d.managerText}>
+      <Block id="managers" name="管理人员配比" warning={d.managerIssue} reading={d.managers}>
         <div className="sr-managergrid">
           <div className="sr-tiers">{[first,first+1,first+2].map(i=><div key={i} data-current={i+2===d.cap}>
             <span>{i?16+i*15:1}～{30+i*15} 人</span>
@@ -113,6 +121,7 @@ export function ReviewBriefs({data:d,open,report,rotations}:{data:Review;rotatio
   return <div className="sr-briefs">{['组织结构','人员配置'].map((name,i)=>
     <section key={name} tabIndex={-1} data-evidence={i?'staffing':'structure'} className="sr-block">
       <header><h2>{name}</h2>{!report&&<button aria-label={name+'维度详情'} onClick={()=>open(i+1)}>维度详情 <I k="right" s={16}/></button>}</header>
-      <Reading>{i?d.staffText:d.summary}{i===1&&rotations?.map(row=><p key={row.origin}>从{row.origin}轮入 {row.count} 人</p>)}</Reading>
+      <Reading>{i?d.staff:d.summary}</Reading>
+      {i===1&&rotations?.map(row=><small key={row.origin}>从{row.origin}轮入 {row.count} 人</small>)}
     </section>)}</div>
 }

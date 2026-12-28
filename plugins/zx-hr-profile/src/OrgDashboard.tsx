@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { deriveStructure } from './structure-review'
 // Keep the three executive measures visible together. The short synthesis and evidence on the right
 // are explicit requirements. Each statement is constructed from the currently loaded scope.
@@ -94,8 +95,8 @@ export function OrgDashboard(props:DashboardProps){
         note={a.workNote} alert={a.workRisk} go={()=>choose(2)} open={()=>choose(2)}/>
     </div>
     <Card className="od-summary">
-      <header><I k="sparkle" s={26}/><h2>综合洞察</h2></header>
-      <p>{a.reading}{a.action&&<strong>{a.action}</strong>}</p>
+      <header><InsightLogo size={30}/><h2>综合洞察</h2></header>
+      <p>{a.reading}{a.action&&<strong>建议　{a.action}</strong>}</p>
       {!props.report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}
     </Card>
     <section ref={review} className="oi-review" aria-label="组织分析">

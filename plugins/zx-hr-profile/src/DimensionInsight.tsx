@@ -1,3 +1,4 @@
+import { InsightLogo } from './InsightLogo'
 import { useEffect, useRef, useState } from 'react'
 import { generationDelay } from './insight-generation'
 import type { DimensionCopy } from './dimension-insights'
@@ -30,7 +31,7 @@ export function GroupInsight({ name, copy, primary = true }: {
     <section className={'ot-note ly-group-insight' + (primary ? ' ly-note' : '')}
       aria-label={name + ' 智询洞察'}>
       <div className="ly-group-header">
-        <h4 className="ly-insight-label">智询洞察</h4>
+        <h4 className="ly-insight-label"><InsightLogo/>智询洞察</h4>
         <button type="button" disabled={generation.pending} onClick={generation.regenerate}
           aria-label={name + ' 重新生成智询洞察'}>重新生成</button>
       </div>

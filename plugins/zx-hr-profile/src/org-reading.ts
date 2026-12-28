@@ -1,3 +1,4 @@
+import { deriveStructure } from './structure-review.ts'
 // The snapshot is closed at November month end. A period delta is in points, a headcount delta is in people.
 import { share, sum, type Staffing } from './staffing.ts'
 export { share }
@@ -141,20 +142,37 @@ export function diagnose(s:Signals,count:number){
   const link=late?.facts.short?late:undefined
   const evidence=link?link.label+'缺编 '+link.facts.short+' 人，同时有 '+(link.due-link.met)+' 项未按期验收':
     workRisk?workNote:w.due?'本月 '+w.due+' 项工作均按期验收':'本月没有到期工作'
-  const reading=(!gap&&mix?'总量平衡，':'')+(link===misaligned&&link?'':structure+'，')+evidence+'。'+pressureText+'。'
-  function roleAction(){
-    if(!units.length)return ''
-    if(mix&&lack&&extra)return children.length?'按岗位核对缺口与富余，优先评估内部调配。':'先核对两岗技能能否互补，再决定转岗培养或补员。'
-    if(lack)return '先核实'+lack.name+'的关键职责覆盖，再确定补员顺序。'
-    if(extra)return '核对'+extra.name+'的岗位归属及可调配人选。'
-    if(thin||sole)return '优先核实'+roleName((thin??sole)!.label)+'的后备人选。'
-    if(pressure&&points>0)return '建议核实'+pressure.name+'是否持续高负荷，再评估人员需求。'
-    if(sustained)return '结合连续三个月的负荷记录核实人员需求。'
-    if(clustered||ageFlag||older)return '核实关键岗位接续安排。'
-    return ''
-  }
+  const d=deriveStructure(s)
+  const delivery=missed?missed+' 项未按期验收':w.due?w.due+' 项全部按期验收':'本月无到期工作'
+  const ongoing=sustained?sustained.name+'有 '+sustained.sustained+' 人连续三个月高负荷':''
+  let reading=(!gap&&mix?'总量平衡，':'')+(link?'':structure+'，')+evidence+'。'+pressureText+'。'
+  let action=''
+  if(link){
+    reading=evidence+'。'+(ongoing&&sustained?.name!==link.label?ongoing+'。':'')
+    action='优先为'+link.label+'安排同专业支援。若延期环节确实缺少该岗位的人手，再优先补员。'
+  }else if(d&&(d.gaps.length||d.missing.length||d.managerIssue)){
+    reading=d.summary.analysis+'本月'+delivery+'。'
+    action=d.summary.advice
+  }else if(d?.appGap&&d.app){
+    const priority=d.app.sustained?'应用岗同时存在骨干不足和持续高负荷，人员接续风险更突出。':'应用岗缺少能承接复杂开发工作的中级力量。'
+    reading='本月'+delivery+'。'+(d.app.sustained&&pressure&&points>0&&pressure.name!==roleName(d.app.label)?
+      pressure.name+'本月高负荷占比最高，但应用岗中级人员不足，且有 '+d.app.sustained+' 人连续三个月高负荷。':priority)
+    action='优先培养能独立负责模块的应用开发人员，短期由同专业骨干分担复杂工作。'
+  }else if(d?.changes.length){
+    reading=d.grades.analysis+'本月'+delivery+'。'
+    action=d.grades.advice
+  }else if(mix&&lack&&extra)action='先比较缺编和超编岗位的专业要求，技能匹配时优先内部调配。'
+  else if(lack)action='优先为'+lack.name+'补充能独立承担职责的人员。'
+  else if(extra)action='区分临时支援和长期超编，优先向专业相近的空岗调配。'
+  else if(sustained){
+    reading=delivery+'。'+(pressure&&pressure.name!==sustained.name&&points>0?pressureText+'，':'')+ongoing+'。'
+    action=(pressure&&pressure.name!==sustained.name&&points>0?pressure.name+'先安排短期支援，':'')+sustained.name+'优先调整长期分工，下月观察负荷变化。'
+  }else if(thin||sole)action='为'+roleName((thin??sole)!.label)+'安排第二人参与关键工作，降低人员离岗的影响。'
+  else if(pressure&&points>0)action='先在'+pressure.name+'分担集中任务，避免按单月峰值扩大长期编制。'
+  else if(clustered||ageFlag||older)action='优先为缺少后备力量的岗位培养接替人选。'
+  else if(units.length)action='维持当前配置，下一轮补员优先考虑关键专业的长期接续。'
   return {change,year,now,difference,gap,missed,travel,misaligned,vacancy,senior,older,ageFlag,clustered,
-    empty,mix,teamNote,highNote,workRisk,workNote,structure,action:roleAction(),reading,pressure,sustained,units,
+    empty,mix,teamNote,highNote,workRisk,workNote,structure,action,reading,pressure,sustained,units,
     pressureText,roleConcern,config,flow}
 }
 function selectFacts(x:Pick<Role,'short'|'over'|'high'|'sustained'|'verified'>){

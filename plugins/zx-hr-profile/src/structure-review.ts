@@ -1,5 +1,6 @@
 import type { Signals } from './org-reading.ts'
-import { share, sum } from './staffing.ts'
+import { decisions } from './department-decisions.ts'
+import { sum } from './staffing.ts'
 
 export const labels=['初级及以下','中级','高级及以上']
 export const shortRole=(name:string)=>name.replace('人工智能','').replace('大模型算法工程师','算法工程师')
@@ -9,7 +10,8 @@ export function allocate(n:number,ratios:number[]){
   for(const {i} of order.slice(0,n-sum(counts)))counts[i]++
   return counts
 }
-export function deriveStructure(s:Signals){
+function structureFacts(s:Signals){
+  if(s.children?.length)return
   const policy=s.team.staffing,roles=s.facts.roles
   if(!policy?.posts?.length||!roles?.length||!policy.managerCap||policy.departments.length)return
   const jobs=roles.map(r=>{
@@ -36,19 +38,12 @@ export function deriveStructure(s:Signals){
   const app=smart?jobs.find(j=>j.name==='应用工程师'):undefined
   const appGap=app&&app.n>0?Math.max(0,2-app.levels[1]):0
   const count=missing.length+gaps.length+Number(managerIssue)+Number(!!changes.length)+Number(!!appGap)
-  const gradeText=[changes.length?changes.join('，')+'。':comparable?'各职级比例均在目标范围内。':'暂无可比的职级目标。',
-    appGap?'应用岗中级现有 '+app!.levels[1]+' 人，距最低要求还差 '+appGap+' 人。':''].join('')
-  const managerText=(conflict?'管理职数超过上限。':managerIssue?'正副职实配与计划不符。':'正副职按计划配齐。')+
-    '在册 '+policy.count+' 人，最多 '+cap+' 名管理人员，实配 '+(heads+deputies)+' 名，占 '+share(heads+deputies,policy.count)+'。'
-  const jobText=missing.length?'尚未设置'+missing.join('、')+'。':smart?'4 类必设岗位均已设置。':'现设 '+jobs.length+' 类岗位。'
-  const seatText=(gaps.length?gaps.map(j=>j.name+(j.over?'超编 '+j.over:'缺编 '+j.short)+' 人').join('，')+'。':'各岗位均按可用编制配齐。')+
-    (policy.leave?'其中 '+policy.leave+' 人休产假，仍占编制。':'')
   const staffAlert=smart&&prof>0&&fresh*100<prof*25
-  const staffText=prof?prof+' 名专业人员中，'+fresh+' 人近三年首次入职集团，占 '+share(fresh,prof)+
-    (smart?(staffAlert?'，低于':'，达到')+'部门设定的 25% 下限。':'。'):'暂无专业人员记录。'
-  const summary=[missing.length?jobText:'',gaps.length?seatText:'',managerIssue?managerText:'',changes.length||appGap?gradeText:''].join('')||
-    jobText+seatText+gradeText
-  return {policy,jobs,smart,missing,gaps,cap,managerIssue,actual,prof,fresh,ratio,goal,app,appGap,changes,count,gradeText,
-    managerText,jobText,seatText,staffAlert,staffText,summary}
+  return {policy,jobs,smart,missing,gaps,cap,managerIssue,actual,prof,fresh,ratio,goal,app,appGap,changes,count,staffAlert}
+}
+export type StructureFacts=NonNullable<ReturnType<typeof structureFacts>>
+export function deriveStructure(s:Signals){
+  const facts=structureFacts(s)
+  if(facts)return {...facts,...decisions(facts)}
 }
 export type Review=NonNullable<ReturnType<typeof deriveStructure>>
