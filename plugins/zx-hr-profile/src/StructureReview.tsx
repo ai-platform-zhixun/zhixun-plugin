@@ -115,10 +115,43 @@ export function StructureReview({signals,name,people,back}:{signals:Signals;name
   </div>
 }
 
+export function DepartmentCard({name,evidence,open,report,children,reading}:{
+  name:string;evidence:string;open:()=>void;report?:boolean;children:ReactNode;reading:Review['grades']
+}){
+  return <section className="sr-block di-card" data-evidence={evidence} tabIndex={-1}>
+    <header><h2>{name}</h2>{!report&&<button aria-label={name+'维度详情'} onClick={open}>维度详情<I k="right" s={16}/></button>}</header>
+    <figure aria-label={name+'依据'}>{children}</figure>
+    <Reading>{reading}</Reading>
+  </section>
+}
+
 export function ReviewBriefs({data:d,open,report,signals}:{data:Review;signals:Signals;open:(i:number)=>void;report:boolean}){
-  return <div className="sr-briefs">{['组织结构','人员配置'].map((name,i)=>
-    <section key={name} tabIndex={-1} data-evidence={i?'staffing':'structure'} className="sr-block">
-      <header><h2>{name}</h2>{!report&&<button aria-label={name+'维度详情'} onClick={()=>open(i+1)}>维度详情 <I k="right" s={16}/></button>}</header>
-      <Reading>{i?d.scenario?d.summary:d.staffCount?d.grades:d.staff:d.structureOnly}</Reading>
-    </section>)}<AbilityBrief signals={signals} open={open} report={report}/></div>
+  const p=d.policy
+  return <div className="sr-briefs">
+    <DepartmentCard name="组织结构" evidence="structure" open={()=>open(1)} report={report} reading={d.structureOnly}>
+      <div className="di-map">
+        <strong>{p.label}</strong>
+        <div className="di-jobs" data-wide={d.jobs.length>5} style={{gridTemplateColumns:'repeat('+d.jobs.length+', minmax(0,1fr))'}}>
+          {d.jobs.map(j=><div key={j.label} title={j.task}><div data-gap={!!(j.short||j.over)}>
+            <h3>{j.name}</h3>
+            <div><span>核编<b>{j.slots}</b></span><span>在册<b>{j.n}</b></span><span>在岗<b data-lower={j.on<j.n}>{j.on}</b></span></div>
+            {!!j.frozen&&<small>冻结 {j.frozen} 人</small>}
+          </div></div>)}
+        </div>
+        <div className="di-note">管理人员 {p.heads+p.deputies} 人 · 上限 {d.cap} 人{p.leave>0&&'　休产假 '+p.leave+' 人，保留编制'}</div>
+      </div>
+    </DepartmentCard>
+    <DepartmentCard name="人员配置" evidence="staffing" open={()=>open(2)} report={report}
+      reading={d.scenario?d.summary:d.changes.length||d.appGap?d.grades:d.staff}>
+      <div className="di-split">
+        {d.goal.length?<div className="sr-panel" role="img" aria-label={labels.map((v,i)=>v+'目标 '+d.goal[i]+' 人，实际 '+d.actual[i]+' 人').join('。')}>
+          <GradeChart data={d}/>
+        </div>:<div className="sr-panel"><h3>专业人员入职年限</h3><Stacks data={d} tenure/></div>}
+        <div className="sr-panel"><h3>岗位职级分布</h3><Stacks data={d}/>
+          <div className="di-note">{d.app?<>应用工程师 · 中级至少 2 人，实际 <b>{d.app.levels[1]} 人</b></>:<>专业人员 {d.prof} 人，近三年入职 {d.fresh} 人</>}</div>
+        </div>
+      </div>
+    </DepartmentCard>
+    <AbilityBrief signals={signals} open={open} report={report}/>
+  </div>
 }

@@ -123,7 +123,7 @@
   & .pf-nodes button span {grid-column:1/-1;color:var(--oi-muted);font-size:.95em}
   & .pf-footer {display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:15px;color:var(--oi-muted)}
   & .pf-board.od-board .pf-columns {grid-template-columns:minmax(0,1fr);margin-bottom:14px;gap:14px}
-  & .pf-board.od-board .pf-pane {display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,.93fr);grid-template-rows:auto;
+  & .pf-board.od-board .pf-pane {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
     align-items:center;gap:clamp(18px,1.7cqw,36px);padding:clamp(14px,1.28cqw,24px);border:1px solid var(--grid);box-shadow:none}
   & .pf-board.od-board .pf-visual {padding:clamp(13px,1.15cqw,24px);border-radius:12px;background:var(--od-field)}
   & .pf-board.od-board .pf-conclusion {margin:0;padding:0;border:0;min-width:0}

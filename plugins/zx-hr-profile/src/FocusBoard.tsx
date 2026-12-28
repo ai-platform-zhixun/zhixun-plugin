@@ -1,4 +1,5 @@
-import { ReviewBriefs } from './StructureReview'
+import { AbilityBrief } from './ProfessionalReview'
+import { Reading, ReviewBriefs } from './StructureReview'
 import { deriveStructure } from './structure-review'
 import { type ReactNode } from 'react'
 import { ManagementEvidence, ProfessionalGrades } from './StaffingEvidence'
@@ -33,10 +34,7 @@ function GradeDistribution({items,total}:{items:[string,number][];total:number})
 }
 
 function Finding({value}:{value:Assessment}){
-  return <div className="pf-finding">
-    <p>{value.evidence}</p>
-    <p><I k="sparkle" s={18}/><b>建议</b>{value.action}</p>
-  </div>
+  return <Reading>{{analysis:value.evidence,advice:value.action}}</Reading>
 }
 function Metric({label,value,unit}:{label:string;value:number;unit:string}){
   return <div><span>{label}</span><strong>{num(value)}<small>{unit}</small></strong></div>
@@ -51,7 +49,7 @@ function Difference({label,current,previous}:{label:string;current:number;previo
 function Heading({label,icon,action,children}:{label:string;icon:string;action?:()=>void;children?:ReactNode}){
   return <header className="pf-heading">
     <h2><i><I k={icon} s={22}/></i>{label}</h2>{children}
-    {action&&<button className="pf-link" onClick={action}>查看详情<I k="right" s={16}/></button>}
+    {action&&<button className="pf-link" aria-label={label+"维度详情"} onClick={action}>维度详情<I k="right" s={16}/></button>}
   </header>
 }
 const short=(label:string)=>label.replace(/^人工智能(?=产品经理|应用工程师|评测工程师)/,'')
@@ -102,7 +100,7 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
   const numbers=chosen?'核编 '+chosen.slots+' 人，在册 '+chosen.n+' 人'+(capacity?'，实际在岗 '+(capacity.roles.find(r=>r.label===chosen.label)?.available??chosen.n)+' 人':'')+(chosen.target!=null?'，'+a.year+' 年规划 '+chosen.target+' 人':'')+'。':''
   const open=(index:number)=>report?undefined:()=>to(index)
   const data=deriveStructure(s)
-  const panels=data?<ReviewBriefs data={data} signals={s} open={to} report={report}/>:<div className="pf-columns">
+  const panels=data?<ReviewBriefs data={data} signals={s} open={to} report={report}/>:<div className="pf-columns di-runtime">
       <Card className="pf-pane pf-structure" tabIndex={-1} data-evidence="structure" aria-label="组织结构依据">
         <div className="pf-visual">
           <Heading icon="tree" label="组织结构" action={open(1)}>
@@ -156,6 +154,7 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
 
         </div>
       </Card>
+      {!!policy?.posts?.length&&<AbilityBrief signals={s} open={to} report={report}/>}
     </div>
   // The four professional pages have their own lifecycle. Keep every insight chapter on this page.
   return <OrgDashboard title={p.title} unit={p.subtitle} heading={name} count={n} insights={s}
