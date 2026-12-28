@@ -109,6 +109,17 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     ])
     const people=group.directory.filter(p=>p.unit==='飞泰公司')
     assert.equal(new Set(people.map(p=>p.id)).size,165)
+    for(const person of people){
+      const registered=new Set(person.skills.split('、'))
+      const matched=group.catalog.filter(row=>row[1]===person.job&&registered.has(row[2])).map(row=>row[2])
+      assert.ok(matched.length>0)
+      // Several job codes share 部门负责人. Never union unrelated departments by title.
+      assert.ok(person.jobSkills.split('、').every(k=>matched.includes(k)))
+      assert.ok(new Set(person.jobSkills.split('、')).size>=2)
+      if(person.job==='部门负责人'&&person.department==='系统部'){
+        assert.deepEqual(new Set(person.jobSkills.split('、')),new Set(['容灾架构设计','生产变更评审']))
+      }
+    }
     for(const d of group.structure[unit]){
       const selected=people.filter(p=>p.department===d.label)
       assert.equal(selected.length,d.count)

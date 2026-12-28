@@ -187,13 +187,13 @@
   & .rb-branch {margin-top:3px}
   & .rb-subtree {margin:3px 0 6px 17px;border-left:1px solid var(--grid);padding-left:7px}
   & .rb-subtree button {font-size:14px;min-height:36px;padding-block:8px}
-  & .rb-members {min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0}
+  & .rb-members {min-height:0;max-height:100%;align-self:start;overflow:hidden;display:flex;flex-direction:column;padding:0}
   & .rb-members .rb-list {min-height:0;flex:1;display:flex;flex-direction:column}
   & .rb-members .rb-list>.v2-tablehead {flex:none}
   & .rb-members .v2-scroll {flex:1;min-height:0}
   & .rb-members .v2-scroll th {position:sticky;top:0;z-index:1}
-  & .rb-members .v2-scroll :is(th,td) {padding:12px clamp(10px,1.1cqw,20px)}
-  & .rb-members .v2-scroll td:first-child {min-width:9em}
+  & .rb-members[data-professional=true] .v2-scroll :is(th,td) {padding-inline:12px}
+  & .rb-members[data-professional=true] .v2-scroll td:nth-child(7) {min-width:18em;max-width:35em;overflow-wrap:anywhere}
   & .rb-members footer {flex:none;flex-wrap:wrap}
   @container hr (max-width:760px){
     & .rb-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(124px,28%) minmax(0,1fr);gap:10px}

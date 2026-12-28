@@ -44,8 +44,8 @@ function EvidenceTable({table, inspect, role, compact=false}: {table: Evidence;r
   const size = compact ? 4 : table.title==='建设与应用'?13:12
   const [page, to] = useState(0)
   const n = table.rows.length
-  const link = table.columns.findIndex(x=>x==='经办人'||x==='员工')
-  return <section className="v2-evidence">
+  const link = table.columns.findIndex(x=>x==='经办人'||x==='员工'||x==='姓名')
+  return <section className={table.title==='在册人员'?'v2-evidence rb-list':'v2-evidence'}>
     <div className="v2-tablehead"><h3>{table.title}</h3><span>{table.source}</span></div>
     {n ? <div className="v2-scroll"><table aria-label={table.title}>
       <thead><tr>{table.columns.map(c=><th key={c}>{c}</th>)}</tr></thead>
@@ -90,8 +90,22 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
   }
   const ordered=[...units].sort(([a],[b])=>a-b)
   const rows=members.filter(m=>matchPath(m.path,path))
-  const company=units.get(path[0])
-  const label=company?.departments.get(path[1])?.label??company?.label??(title==='集团'?'集团全员':title)
+  const hasBook=rows.some(member=>member.record)
+  const professional=!hasBook&&rows.some(member=>member.specialty)
+  const table:Evidence={
+    title:'在册人员',
+    source:professional?'登记技能包含入职前和历任岗位。':
+      rows.some(m=>m.jobSkills)?'自报技能仅列与现岗匹配的项目。':'近三年首次加入集团为新人',
+    columns:professional?['姓名','部门','岗位','职务','职级','专业方向','登记技能','集团新人']:
+      ['姓名','单位','部门','岗位','自报技能','集团新人'],
+    rows:hasBook?[]:rows.map(m=>{
+      const newcomer=m.fresh==null?'':m.fresh?'是':'否'
+      const skills=(m.jobSkills??m.skills)||'未申报'
+      return {employee:m.id,values:professional?
+        [m.name,m.department,m.job,m.position??'',m.grade??'',m.specialty??'',skills,newcomer]:
+        [m.name,m.unit,m.department,m.job,skills,newcomer]}
+    })
+  }
   const scoped=ordered.length===1
   const root=scoped?ordered[0][1].label:'集团全员'
   const active=(selected:boolean)=>selected?'true' as const:undefined
@@ -121,9 +135,9 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
           </div>
         })}
       </nav>
-      <Card className="rb-members">
-        <LocalRows key={path.join('.')} rows={rows} inspect={inspect} revision={revision}
-          label={path.length===2?company?.label+' / '+label:label}/>
+      <Card className="rb-members" key={path.join('.')} data-professional={professional}>
+        {hasBook?<LocalRows rows={rows} inspect={inspect} revision={revision}/>:
+          <EvidenceTable table={table} inspect={inspect}/>}
       </Card>
     </div>
   </section>
