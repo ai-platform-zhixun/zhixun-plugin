@@ -24,8 +24,9 @@ def run():
         assert group["release"] == reader["INSIGHT_RELEASE"]
         rows = group["facts"]["coverage"]
         assert sum(r["人数"] for r in rows) == group["count"] == 1532
-        assert sum(r["人数"] for r in rows if not r["部门"]) == 23
-        assert len({(r["单位"],r["部门"]) for r in rows if r["部门"]}) == 88
+        assert sum(r["人数"] for r in rows if not r["部门"]) == 13
+        assert len({(r["单位"],r["部门"]) for r in rows if r["部门"]}) == 81
+        assert sum(r["新人"] for r in rows) == 42
         assert all(r["男"]+r["女"]==r["人数"] and 0 <= r["党员"] <= r["人数"]
                    and r["硕士"]+r["博士"]<=r["人数"] for r in rows)
         assert sum(r["党员"] for r in rows) == group["facts"]["summary"][0]["党员含预备"]
@@ -113,7 +114,7 @@ def run():
                 worker.stdin.close()
                 if worker.wait():
                     raise RuntimeError("Profile check failed")
-        print("PASS 88 department identities, complete roster totals, 20 linked contributions, filtered scope and roster extension")
+        print("PASS 81 department identities, complete roster totals, 20 linked contributions, filtered scope and roster extension")
 
 if __name__ == "__main__":
     run()

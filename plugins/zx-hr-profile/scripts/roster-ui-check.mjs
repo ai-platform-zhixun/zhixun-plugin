@@ -6,7 +6,7 @@ export async function checkRosterSamples({page,desk,capture}) {
   await page.getByRole('button',{name:'员工画像',exact:true}).click()
   const items=[
     ['集团本部','商品一部','商品一部总监','农产品研究',3],
-    ['飞创公司','交易产品一部','软件开发工程师','交易系统开发',0],
+    ['飞创公司','交易产品部','软件开发工程师','交易系统开发',0],
   ]
   for(const [unit,dept,post,specialty,groups] of items){
     const accounts=desk.locator('.rg-person')
@@ -18,6 +18,7 @@ export async function checkRosterSamples({page,desk,capture}) {
     await row.locator('.rg-person').click()
     const home=desk.locator('.ix-leader')
     await home.locator('.rd-lead').waitFor()
+    await home.locator('details.rd-lead > summary').click()
     const lead=await home.locator('.rd-lead').innerText()
     assert.equal(await home.locator('.rd-dim').count(),5)
     assert.match(lead,/近期分工/)
@@ -26,8 +27,8 @@ export async function checkRosterSamples({page,desk,capture}) {
     assert.ok(task)
     assert.doesNotMatch(lead,/undefined|NaN|本人|null ·|DCE试用/)
     await capture(unit+'员工洞察')
-    assert.match(lead,/2025 年考核.*2026 年 11 月/)
-    const annual=home.locator('.rd-profile .rd-tags button').filter({hasText:/2025年|三年/}).first()
+    assert.match(lead,unit==='飞创公司'?/2023 年考核.*2026 年 11 月/:/2025 年考核.*2026 年 11 月/)
+    const annual=home.locator('.rd-profile .rd-tags button').filter({hasText:/2023年|2025年|三年/}).first()
     await annual.click()
     const tag=desk.locator('dialog.signal-dialog[open] dl')
     await tag.waitFor()
@@ -58,9 +59,10 @@ export async function checkRosterSamples({page,desk,capture}) {
       await desk.getByLabel('收起洞察对话',{exact:true}).click()
     }
     for(const name of ['基本信息','关键历练','能力素质','成就信息','工作投入']){
-      await desk.locator('.hw-tabs').getByRole('button',{name,exact:true}).click()
+      await desk.locator('.pr-dimensions').getByRole('button',{name,exact:true}).click()
       const panel=desk.locator('.ly[data-dimension="'+name+'"]')
       await panel.locator('.ly-reading').waitFor()
+      await panel.locator('.ly-explanation:not([open]) summary').first().click()
       if(name==='能力素质'){
         const radar=panel.locator('.review360')
         await radar.locator('q').waitFor()
@@ -80,5 +82,7 @@ export async function checkRosterSamples({page,desk,capture}) {
     await accounts.first().waitFor()
     console.log('PASS sampled employee',unit,dept,post,'profile and five dimensions')
   }
-  await desk.getByRole('button',{name:'返回首页',exact:true}).click()
+  await page.getByRole('button',{name:'工作台首页',exact:true}).click()
+  await page.locator('.hp-unit').first().waitFor()
+  assert.equal(await page.locator('.hp-unit').count(),7)
 }

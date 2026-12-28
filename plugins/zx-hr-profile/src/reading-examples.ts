@@ -25,6 +25,11 @@ type Example = Omit<Reading, 'lead' | 'date'> & {
   lead: (Reading['lead'][number] & { alternate: [string, string] })[]
 }
 
+export function unitPlan(label: string) {
+  const name = label === '物业公司' ? '物业管理公司' : label === '行政服务公司' ? '行政服务公司本级' : label
+  return units.find(row => row.name === name)
+}
+
 export const units = [
   {"name":"飞创公司","text":["402 人在册，业务、技术、行政、管理分别为 34、310、30、28 人。","所重点工作 12 项，已验收 9 项。日班平均 18:29 下班。","飞创公司前 11 个月计划上线 16 个项目，已上线 15 个。同类需求平均交付周期由 15 个工作日缩短至 12 个工作日。首次验收通过率从 86% 提高到 92%。"],"done":9,"total":12},
   {"name":"集团本部","text":["372 人在册，业务、技术、行政、管理分别为 180、75、76、41 人。","所重点工作 10 项，已验收 8 项。日班平均 18:23 下班。","本部牵头 10 项所重点工作，8 项已经验收，1 项按期推进，1 项延期。信息科技二部牵头其中 6 项。"],"done":8,"total":10},

@@ -29,6 +29,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
   }
   const require = createRequire(import.meta.url)
   const window = {
+    addEventListener() {}, removeEventListener() {},
     __ModuleLoader__: {
       load({ id, factory }) {
         assert.equal(id, 'zx-hr-profile')
@@ -40,7 +41,7 @@ test('RC2 client factory registers standalone main and optional launcher, releas
       },
     },
   }
-  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document, setTimeout, clearTimeout, navigator: { userAgent: 'Chrome/86.0' } })
+  runInNewContext(readFileSync('dist/client.js', 'utf8'), { window, document, queueMicrotask, setTimeout, clearTimeout, navigator: { userAgent: 'Chrome/86.0' } })
   globalThis.document = document
   try {
     plugin.apply({
@@ -68,7 +69,8 @@ test('RC2 client factory registers standalone main and optional launcher, releas
     assert.equal(entries.get('main')[0].key, 'zx-hr-profile')
     assert.equal(entries.get('sidebar.panellist')[0].label, '人力画像工作台')
     const home = renderToStaticMarkup(createElement(entries.get('main')[1]))
-    assert.match(home, /组织全景画像/)
+    for (const label of ['组织画像', '员工画像', '人力知识库', '选择组织']) assert.match(home, new RegExp(label))
+    assert.doesNotMatch(home, /本月关注|集团趋势|在册人数|AI 分析引擎|团队概况|组织全景画像|两个团队共 24 人/)
     assert.doesNotMatch(home, /设计样稿|合成数据|业务中心 · 运营支持部/)
     assert.ok(style.textContent.includes('.zx-hr'))
     drawer = true
@@ -123,7 +125,7 @@ test('attendance uses valid records, independent recorded hours and no invented 
   assert.equal(matchQuestion('组织', '概览'), '概览')
   assert.equal(matchQuestion('组织', '全部信息'), '全部信息')
 })
-test('Home opens the profile directly with the two-category ribbon', () => {
+test('Profile uses a single dimension ribbon without an intermediate overlay', () => {
   const code = readFileSync('dist/client.js', 'utf8')
   assert.equal(code.includes('hr-mask'), false, 'unexpected object picker between home and profile')
   assert.ok(code.includes('profile-ribbon'))
@@ -149,22 +151,32 @@ function renderModule(entry) {
     write: false,
   }).outputFiles[0].text
   const module = { exports: {} }
-  runInNewContext(code, { module, require: createRequire(import.meta.url) })
+  runInNewContext(code, { module, queueMicrotask, require: createRequire(import.meta.url) })
   return module
 }
 
-test('Profile ribbon shows only the checked actions, at normal brightness without an unavailable tooltip', () => {
+test('Home is a direct organization picker without headcount or analytics', () => {
+  const { OrganizationDesk } = renderModule('src/OrganizationDesk.tsx').exports
+  const x={count:1532,path:[],tags:[],units:[{label:'集团本部',count:372}],structure:[[{label:'信息科技二部',count:52,index:7}]]}
+  const html=renderToStaticMarkup(createElement(OrganizationDesk,{x,enter(){}}))
+  for(const label of ['组织结构图','左侧导航','选择组织','进入画像','查看集团画像','查看集团本部画像','查看信息科技二部画像'])assert.ok(html.includes(label),label)
+  assert.doesNotMatch(html,/1,532|1532|372|>52<|个单位|个部门|本月关注|集团趋势|在册人数|工时饱和度/)
+})
+
+test('Profile ribbon leads directly to insights and the nine working dimensions', () => {
   const { ProfileRibbon } = renderModule('src/ProfileRibbon.tsx').exports
-  const cases = {
-    员工: ['标签找人', '以岗找人', '以人找人', '以事找人', '人才对比', '绩效分析', '人才盘点'],
-    组织: ['人力资源规划', '人员结构优化', '团队智能组建', '工作负荷诊断'],
-  }
-  for (const [initial, expected] of Object.entries(cases)) {
-    const html = renderToStaticMarkup(createElement(ProfileRibbon, { initial }))
-    assert.deepEqual(Array.from(html.matchAll(/role="tab"[^>]*>([^<]+)/g), m => m[1]), Object.keys(cases))
-    assert.deepEqual(Array.from(html.matchAll(/<\/span>([^<]+)<\/button>/g), m => m[1]), expected)
-    assert.doesNotMatch(html, /disabled|暂未开放/)
-    assert.equal((html.match(/type="button" class="rb-big"/g) ?? []).length, expected.length)
+  for (const [kind, labels] of Object.entries({
+    org: ['智询洞察', '组织结构', '人员配置', '组织能力', '工时投入'],
+    person: ['智询洞察', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入'],
+  })) {
+    const html = renderToStaticMarkup(createElement(ProfileRibbon, {kind, active: 2, insights: true, navigate() {},chat:{open:false,toggle(){}}}))
+    assert.ok(html.includes('展开智询') && html.indexOf('展开智询')<html.indexOf('智询洞察'))
+    assert.deepEqual(Array.from(html.matchAll(/<span>([^<]+)<\/span>/g), m => m[1]), labels)
+    assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1)
+    assert.equal((html.match(/<svg/g) ?? []).length, labels.length)
+    assert.doesNotMatch(html,/概览|全部信息|人力资源规划|标签找人/)
+    const filtered = renderToStaticMarkup(createElement(ProfileRibbon, {kind, active: 1, insights:false, navigate() {}}))
+    assert.doesNotMatch(filtered,/智询洞察|概览|全部信息/)
   }
 })
 

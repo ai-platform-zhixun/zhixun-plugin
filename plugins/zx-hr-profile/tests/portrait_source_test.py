@@ -49,8 +49,8 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
     assert counts[0]==root['count'] and dict(zip(keys, counts[1:], strict=True))==snapshot, counts
     assert root['count']==1532 and sum(r['count'] for r in root['units'])==1532
     assert sum(r['count'] for r in root['units'])==db.execute('SELECT count(*) FROM mart.roster').fetchone()[0]
-    assert db.execute('SELECT count(*) FROM portrait_staff WHERE dept IS NULL').fetchone()[0]==23
-    assert db.execute('SELECT count(distinct (unit,dept)) FROM portrait_staff WHERE dept IS NOT NULL').fetchone()[0]==88
+    assert db.execute('SELECT count(*) FROM portrait_staff WHERE dept IS NULL').fetchone()[0]==13
+    assert db.execute('SELECT count(distinct (unit,dept)) FROM portrait_staff WHERE dept IS NOT NULL').fetchone()[0]==81
     assert root['rollups'][0]['count']==512
     assert read(path=[root['rollups'][0]['index']])['count']==512
     assert root['masters']==593 and root['retire']==68
@@ -98,12 +98,13 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source), read_only
         SELECT count(*),count(*) FILTER(WHERE hits=3) FROM results WHERE n=3""").fetchone()==(44,5)
     unit=next(i for i,u in enumerate(root['units']) if u['label']=='飞创公司')
     branch=read(path=[unit])
-    assert len({r['label'] for r in branch['depts'] if '综合部' in (r['label'] or '')})>=2
+    assert len(branch['depts'])==14
     assert sum(r['count'] for r in branch['depts'])==402
-    dep=next(i for i,t in enumerate(branch['depts']) if t['label']=='北京分公司 / 综合部')
+    dep=next(i for i,t in enumerate(branch['depts']) if t['label']=='智能产品部')
     team=read(path=[unit,dep])
     roster=read(path=[unit,dep],roster=True)
-    assert team['count']==len(roster['roster'])==7
+    assert team['count']==len(roster['roster'])==20
+    assert sum(row['新人'] for row in team['facts']['coverage'])==10
     code=roster['roster'][0]['code']
     assert read(find=code)['matches'][0]['code']==code
     employee=read(employee=code)

@@ -21,11 +21,11 @@
   --tint: color-mix(in srgb, var(--blue) 9%, var(--surface));
   --tintBorder: color-mix(in srgb, var(--blue) 24%, var(--grid));
   font:
-    12px/1.55 var(--dsw-font-family, 'Segoe UI', 'Microsoft YaHei UI', sans-serif);
+    16px/1.55 var(--dsw-font-family, 'Segoe UI', 'Microsoft YaHei UI', sans-serif);
   font-variant-numeric: tabular-nums;
   & button,
   & select {
-    font-size: 12px;
+    font-size: 14px;
   }
   & button svg:not(.no-size),
   & .hw-body :is(h3, header, strong) > svg {
@@ -537,65 +537,6 @@
 @media (max-width: 1240px) {
   .zx-hr .hr-container[data-wk] .hw-tabs {
     gap: 10px;
-  }
-}
-.zx-hr .vw-gallery-welcome {
-  max-width: 1120px;
-  gap: clamp(24px, 4vw, 58px);
-  & .vw-welcome-intro h1 {
-    font-size: clamp(24px, 2.2vw, 30px);
-  }
-  & .vw-welcome-intro > p {
-    font-size: 13px;
-    margin: 13px 0 24px;
-  }
-  & .vw-welcome-actions {
-    gap: 10px;
-  }
-  & .vw-welcome-action {
-    padding: 11px 14px;
-    min-height: 66px;
-    border-radius: 10px;
-    gap: 12px;
-  }
-  & .vw-welcome-action-icon {
-    width: 39px;
-    height: 39px;
-  }
-  & .vw-welcome-action strong {
-    font-size: 15px;
-  }
-  & .vw-welcome-action small {
-    font-size: 12px;
-  }
-  & .vw-welcome-dashboard {
-    padding: 17px;
-    gap: 13px;
-    border-radius: 12px;
-  }
-  & .titleRow h2 {
-    font-size: 19px;
-  }
-  & .answer {
-    padding-top: 10px;
-  }
-  & .answer :is(p, .eyebrow),
-  & .ph span,
-  & .datum,
-  & .legend > div {
-    font-size: 12px;
-  }
-  & .part {
-    height: auto;
-    min-height: 140px;
-    padding: 12px;
-    border-radius: 8px;
-  }
-  & .ph h3 {
-    font-size: 13px;
-  }
-  & .legend {
-    gap: 9px;
   }
 }
 

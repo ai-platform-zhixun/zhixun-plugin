@@ -2,7 +2,7 @@
 
 # The personnel identifiers stay in the local database. These positions refer only to
 # the fixed 52-person simulated roster, ordered by its immutable employment numbers.
-INSIGHT_RELEASE = 'SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
+INSIGHT_RELEASE = 'SIM-1.3-ORG-FC14-20261219-01'
 INSIGHT_CAST = (
     (1, '陈岳', '资深运维工程师', '灾备保障组'),
     (2, '林嘉宁', '信息科技二部总监', None),

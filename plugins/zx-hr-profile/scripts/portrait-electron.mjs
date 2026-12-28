@@ -9,7 +9,9 @@ import { pathToFileURL } from 'node:url'
 import { verifyWeKnora } from './weknora-desktop.mjs'
 // Inspect the same local build as the avatar regression without adding photos to ordinary packages.
 const facePreview = process.env.HR_LAYOUT === 'faces' ||
-  (process.env.HR_FACE_PACKAGE && ['inspect','layer-org','layer-person','rotation','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT))
+  (process.env.HR_FACE_PACKAGE && ['inspect','profile-height','leadership','layer-org','layer-person','rotation','scope-coverage','dimension-insights'].includes(process.env.HR_LAYOUT))
+const monthly=process.argv.includes('--monthly')
+if(monthly)process.env.ZHIXUN_HR_DATA_DIR=resolve('data/monthly')
 const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolve('dist')
 const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
@@ -35,7 +37,7 @@ try {
  app.setPath('userData',__dirname)
  let win
  app.whenReady().then(async()=>{
- win=new BrowserWindow({show:false,icon:${JSON.stringify(resolve('src/brand.png'))},title:${JSON.stringify(process.argv.includes('--demo')||process.env.HR_LAYOUT==='tag-demo'?'智询 · AI 分析引擎':'智询 · 人力画像开发预览')},width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
+ win=new BrowserWindow({show:false,icon:${JSON.stringify(resolve('src/brand.png'))},title:${JSON.stringify(process.argv.includes('--demo')||process.argv.includes('--engine')||process.env.HR_LAYOUT==='tag-demo'?'智询 · 人力知识库':'智询 · 人力画像开发预览')},width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
  win.setMenu(null)
  await win.loadFile(__dirname+'/surface.html')
  })
@@ -230,7 +232,8 @@ try {
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
     )
     if (label !== '流式解读') await page.waitForTimeout(350)
-    assert.ok(await desk.locator('main').evaluate((e) => e.scrollWidth <= e.clientWidth + 2), label)
+    const area = await desk.isVisible() ? desk.locator('main') : page.locator('.hp-home:visible')
+    assert.ok(await area.evaluate((e) => e.scrollWidth <= e.clientWidth + 2), label)
     if (out) {
       const payload = await app.evaluate(async ({ BrowserWindow }) =>
         (await BrowserWindow.getAllWindows()[0].webContents.capturePage(undefined, { stayHidden: true }))
@@ -255,11 +258,14 @@ try {
     }
   }
   if (process.env.HR_LAYOUT) {
-    await page.locator('.vw-welcome-dashboard .donut').waitFor()
-    assert.doesNotMatch(await page.locator('.vw-welcome-dashboard').innerText(), /正在读取/)
-    if (out && !compare && !['reading', 'ribbon'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
+    await page.locator('.hp-start nav').waitFor()
+    if (out && !compare && !['reading','ribbon','leadership','portrait-v2'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (compare) {
+  if (process.env.HR_LAYOUT === 'portrait-v2') {
+    await (await import('./portrait-v2-check.mjs')).checkV2({page,app,out})
+  } else if (process.env.HR_LAYOUT === 'leadership') {
+    await (await import('./leadership-check.mjs')).checkLeadership({page,desk,capture,app})
+  } else if (compare) {
     await (await import('./conversation-live.mjs')).checkLive({page, desk, out, trace, live})
   } else if (demo) {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
@@ -280,18 +286,26 @@ try {
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
-    await page.getByRole('button', { name: 'AI 分析引擎' }).click()
-    await page.locator('.dm .ga-tag').first().waitFor({timeout:15000})
-    assert.equal(await page.locator('.dm .ga-tag').count(),117)
+    await page.getByRole('button', { name: '人力知识库' }).click()
+    await page.locator('.dm .ga-tag,.v2-directory table').first().waitFor({timeout:15000})
+    if (!await page.locator('.v2-directory').count()) assert.equal(await page.locator('.dm .ga-tag').count(),36)
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
       await page.waitForEvent('close', { timeout: 0 })
     }
     console.log('PASS interactive analysis preview')
   } else if(interactive){
-    await page.getByRole('button',{name:'组织画像',exact:true}).click()
-    await desk.locator('.ix').waitFor({timeout:45000})
+    await page.locator('.hp-unit').first().waitFor({timeout:45000})
+    if(monthly){
+      await page.getByRole('button',{name:'组织画像',exact:true}).click()
+      await page.locator('.oi-comparison .oi-child').first().waitFor({timeout:30000})
+    } else if (process.argv.includes('--intelligent')) {
+      await page.getByRole('button',{name:'查看智能产品部画像',exact:true}).first().click()
+      await page.locator('.v2-title h1').waitFor({timeout:30000})
+    }
     if(process.argv.includes('--check-utilization-label')){
+      await page.getByRole('button',{name:'组织画像',exact:true}).click()
+      await desk.locator('.ix').waitFor({timeout:45000})
       await desk.locator('.rd-details').click()
       const item=desk.locator('.ix-summary li').filter({hasText:'集团折算工时饱和度为'})
       await item.waitFor()
@@ -318,7 +332,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['portrait-v2','leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'tag-demo') {
     await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})
@@ -431,14 +445,10 @@ try {
         Math.floor((table.getBoundingClientRect().bottom - tr.getBoundingClientRect().top) / tr.getBoundingClientRect().height)]
     })
     console.log('Name size, visible rows', ...size)
-    assert.equal(size[0], '12px')
-    assert.ok(size[1] >= 12)
-    for (const index of [3,4]) {
-      const item = desk.locator('.rg-metrics button').nth(index)
-      assert.equal(await item.isDisabled(), true)
-      assert.match(await item.innerText(), /未登记/)
-    }
-    await shots('计划缺失')
+    assert.equal(size[0], '16px')
+    assert.ok(size[1] >= 5)
+    assert.equal(await desk.locator('.rg-metrics button').count(),3)
+    await shots('已登记指标')
     await desk.locator('.rg-metrics button').first().click()
     await rows.first().waitFor()
     await desk.locator('aside button').filter({hasText:'集团本部'}).click()
@@ -498,7 +508,7 @@ try {
       console.log('PASS model role, scoped intersection, undo')
     }
   } else {
-  await page.getByRole('button', { name: '组织画像', exact: true }).click()
+  await page.getByRole('button', { name:'组织画像', exact: true }).click()
   await click('概览')
   await desk.locator('.px-kpis').waitFor()
   if (process.env.HR_LAYOUT === 'group-note' && live) {
@@ -984,7 +994,7 @@ try {
           return window.originalReader(url, opt)
         }
       })
-      await page.getByRole('button', { name: '组织画像', exact: true }).click()
+      await page.getByRole('button', { name:'组织画像', exact: true }).click()
       await desk.locator('.px-kpis').waitFor()
       assert.equal(await page.evaluate(() => window.throttledReads), 2)
       assert.equal(await btn('重新连接').count(), 0)

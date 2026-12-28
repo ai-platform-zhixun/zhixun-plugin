@@ -32,11 +32,12 @@ const units: Partial<Record<Field, string>> = {
   trips: ' 次',
 }
 type Props = {
+  landing?: ReactNode
   back: () => void
   pool: SnapshotPool<DirectoryPage>
   detail: (emp: string, back: () => void) => ReactNode
 }
-export function Register({ back, pool, detail }: Props) {
+export function Register({ back, pool, detail, landing }: Props) {
   const [plan, change] = useState<ViewPlan>(initial)
   const [prior, remember] = useState<ViewPlan>()
   const [unit, setUnit] = useState(''),
@@ -252,10 +253,11 @@ export function Register({ back, pool, detail }: Props) {
   }
   return (
     <section className="hr-container register" onClick={() => open('')}>
+      {landing}
       <header>
-        <button aria-label="返回首页" onClick={back}>
+        {!landing && <button aria-label="返回首页" onClick={back}>
           <I k="back" s={18} />
-        </button>
+        </button>}
         <h2>员工花名册</h2>
         <span className="rg-divider" />
         <span>
@@ -328,7 +330,7 @@ export function Register({ back, pool, detail }: Props) {
         </aside>
         <main>
           <div className="rg-metrics">
-            {titles.map((title, i) => (
+            {titles.map((title, i) => meta && meta.counts[i]==null && segment!==i ? null : (
               <button
                 key={title}
                 aria-pressed={segment === i}

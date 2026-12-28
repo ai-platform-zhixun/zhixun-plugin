@@ -25,9 +25,9 @@ with tempfile.TemporaryDirectory() as tmp, duckdb.connect(str(source),read_only=
     assert len(fields)==len(set(b['id'] for b in fields.values()))==912
     assert all(b['label'] and b['note'] and b['valid'] for b in fields.values())
     assert all(t['label'] and t['grain'] and t['note'] for t in tables.values())
-    assert report['checks']['missingOrg']==23 and report['datasets']['staff']==[1532,1532]
-    assert tables['mart.org_membership']['populated']['dept_id']==1509
-    assert tables['mart.org_headcount']['rows']==111
+    assert report['checks']['missingOrg']==13 and report['datasets']['staff']==[1532,1532]
+    assert tables['mart.org_membership']['populated']['dept_id']==1519
+    assert tables['mart.org_headcount']['rows']==103
     assert fields['core.work_month','hours']['unit']=='小时'
     assert len(work['units'])==7 and '飞创公司' in work['units']
     assert len(call('pick',subject='department',query='业务创新部')['options'])==2

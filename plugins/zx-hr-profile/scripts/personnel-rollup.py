@@ -38,7 +38,7 @@ def export(db):
 
     pairs = db.execute("""SELECT dept,sum(hours),sum(days) FROM employee_load JOIN members USING(emp)
         WHERE month='2026-11-01' AND ((unit='集团本部' AND dept IN ('信息科技一部','信息科技二部'))
-          OR (unit='飞创公司' AND dept IN ('系统部','交易产品一部','北京分公司 / 开发部'))
+          OR (unit='飞创公司' AND dept IN ('系统部','交易产品部','技术平台部'))
           OR (unit='飞泰公司' AND dept='技术测试部'))
         GROUP BY dept ORDER BY sum(hours)/sum(days) DESC,dept""").fetchall()
     if len(pairs)!=6:
@@ -96,6 +96,11 @@ def export(db):
 
 
 def main():
+    sys.path.insert(0, str(ROOT / "runtime"))
+    from portrait_v2 import v2_approved
+    if v2_approved(ROOT / "data/engine/hr-data.duckdb"):
+        print("V2 confirmed. Personnel rollups are read from DuckDB on demand.")
+        return
     env = {"__name__":"rollup"}
     for name in ("profile_metrics", "roster_cases", "portrait_source", "profile_queries", "standard_semantics",
                  "standard_catalog", "profile_store", "tag_workflow", "field_rules", "read_profile"):

@@ -900,7 +900,7 @@
   }
   & .px-person > .hw-body:first-child {
     position: sticky;
-    top: var(--profile-top);
+    top: 0;
   }
   & .px-person .px-id {
     background: linear-gradient(180deg, var(--tint) 0, var(--surface) 192px);

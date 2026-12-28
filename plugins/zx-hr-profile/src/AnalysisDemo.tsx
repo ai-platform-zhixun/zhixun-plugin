@@ -192,10 +192,10 @@ export function AnalysisDemo({back}:{back?:()=>void}){
   return <div className="ae tg manager dm" data-folded={fold}>
     <header>{back&&<button className="mgr-back" aria-label="工作台首页" onClick={()=>ask(true)}><Mark name="back"/></button>}
       <Brand size={30}/><strong className="da-brand">智询<span>智能人力</span></strong>
-      <i className="da-divider"/><strong className="da-app">AI 分析引擎</strong>
+      <i className="da-divider"/><strong className="da-app">人力知识库</strong>
     </header>
     <div className="mgr-shell">
-      <nav aria-label="分析模块">
+      <nav aria-label="知识库模块">
         {pages.map((v,i)=><div key={v}>
           {(i===0||v==='任务中心')&&<div className="da-section">{i===0?'数据与标签':'任务与洞察'}</div>}
           <button aria-label={v} title={v} disabled={!!editor} aria-current={v===page?'page':undefined} onClick={()=>{highlight(undefined);if(v==='洞察结果')setLibrary(initialLibrary);navigate(v)}}>

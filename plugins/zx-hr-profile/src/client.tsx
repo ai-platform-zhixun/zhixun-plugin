@@ -23,6 +23,10 @@ import { OverviewEntry } from './overview-entry'
 import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
+import leadership from './leadership.css'
+import portraitV2 from './portrait-v2.css'
+import orgStyles from './org-insights.css'
+declare const __HR_UTILITIES__: string
 import engine from './engine.css'
 import galleryStyles from './tag-gallery.css'
 import resultsStyles from './result-library.css'
@@ -65,8 +69,6 @@ export function apply(ctx: Client) {
     const node = document.createElement('style')
     node.dataset.plugin = name
     node.textContent =
-      home +
-      '\n' +
       views +
       '\n' +
       workspace +
@@ -86,6 +88,8 @@ export function apply(ctx: Client) {
       boards + '\n' + register + '\n' + network + '\n' + layered + '\n' + chat + '\n' + insightPage
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + travelStyles + '\n' + reviewStyles + '\n' + rotationStyles
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
+    node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
+    node.textContent += '\n' + portraitV2 + '\n' + orgStyles
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')

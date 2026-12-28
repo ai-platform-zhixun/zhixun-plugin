@@ -192,7 +192,7 @@ try {
       if (
         target.url().startsWith('dsh-app://app/') &&
         (await target
-          .locator('.dsh-wt_publishedDrawer')
+          .locator('.dsh-wt_publishedDrawer,button[aria-label="人力工作台"],button[aria-label="HR workbench"]')
           .count()
           .catch(() => 0))
       )
@@ -223,12 +223,17 @@ try {
     console.log('Desktop pre-open HR responses', await page.evaluate(() =>
       performance.getEntriesByType('resource').filter(r => r.name.endsWith('api/zx-hr-profile/v1')).length))
   }
+  const native = page.getByRole('navigation', { name: /^(全局面板|Global panels)$/i })
   const drawer = page.locator('.dsh-wt_publishedDrawer')
-  const entry = drawer.getByRole('button', { name: /人力画像工作台|People Insights/ })
-  const toggle = drawer.locator('.dsh-wt_publishedToggle[aria-expanded="false"]')
-  if (await toggle.isVisible()) await toggle.click()
-  const more = drawer.getByRole('button', { name: /更多工作台|More workbenches/ })
-  if (!(await entry.isVisible()) && (await more.isVisible())) await more.click()
+  const legacy = await drawer.count() > 0
+  if (legacy) {
+    const toggle = drawer.locator('.dsh-wt_publishedToggle[aria-expanded="false"]')
+    if (await toggle.isVisible()) await toggle.click()
+    const more = drawer.getByRole('button', { name: /更多工作台|More workbenches/ })
+    if (!(await drawer.getByRole('button', { name: /人力画像工作台|People Insights/ }).isVisible()) && await more.isVisible()) await more.click()
+  }
+  const entry = legacy ? drawer.getByRole('button', { name: /人力画像工作台|People Insights/ })
+    : native.getByRole('button', { name: /^(人力工作台|HR workbench)$/i })
   await entry.waitFor()
   assert.equal(await entry.count(), 1)
   await entry.click()
@@ -253,8 +258,13 @@ try {
   })
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
-  console.log('PASS Windows RC2 drawer and main panel', expected)
-  if (process.env.HR_LAYOUT === 'conversation-demo') {
+  console.log('PASS Windows RC2 navigation and main panel', expected)
+  if (process.env.HR_LAYOUT === 'portrait-v2') {
+    await (await import('./portrait-v2-check.mjs')).checkV2({page,out:process.env.HR_EVIDENCE})
+    if (bundledLocal) assert.equal(createHash('sha256').update(await readFile(bundledData)).digest('hex'), bundledDigest)
+  } else if (process.env.HR_LAYOUT === 'leadership') {
+    await (await import('./leadership-check.mjs')).checkLeadership({page,desk:desk.locator('.hr-container:visible'),capture})
+  } else if (process.env.HR_LAYOUT === 'conversation-demo') {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (process.env.HR_LAYOUT === 'roster-sample') {
     await (await import('./roster-ui-check.mjs')).checkRosterSamples({page,desk:desk.locator('.hr-container:visible'),capture})

@@ -1,10 +1,10 @@
 /* Shared frame and visual tokens, independent from the host navigation theme. */
 .zx-hr .manager.dm{
-  --canvas:#f5f6f8;--surface:#fff;--raised:#f7f9fc;--ink:#202735;--body:#394251;--secondary:#626d7d;
+  --canvas:#f3f6fb;--surface:#fff;--raised:#f7f9fc;--ink:#202735;--body:#394251;--secondary:#626d7d;
   --subtle:#737e8f;--grid:#e6eaf1;--control:#d8dee9;--brand:#2466d5;--action:#205dc2;
   --hint:#eaf2ff;--good:#068567;--mint:#e6f7f1;--warn:#bb5a11;--org-ink:#135e87;--org-fill:#e4f3fd;
-  --shadow:0 2px 5px #24386205,0 1px 2px #24386204;
-  font:13px/1.55 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --shadow:0 3px 12px #1e3d6d0c;
+  font:15px/1.55 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
   font-variant-numeric:tabular-nums;color:var(--ink);background:var(--canvas);letter-spacing:0
 }
 .zx-hr[data-dark=true] .manager.dm{
@@ -32,7 +32,7 @@
 .zx-hr .dm h4{font-size:13px;font-weight:600}
 .zx-hr .dm p{color:var(--secondary);line-height:1.75}
 .zx-hr .dm svg{flex:none}
-.zx-hr .manager.dm>header{padding:0 24px;min-height:51px;gap:10px;background:var(--surface);border-bottom:1px solid var(--grid)}
+.zx-hr .manager.dm>header{padding:0 24px;min-height:60px;gap:10px;background:var(--surface);border-bottom:1px solid var(--grid)}
 .zx-hr .dm .da-brand,.zx-hr .dm .da-app{white-space:nowrap;line-height:1.1;color:var(--ink)}
 .zx-hr .dm .da-brand{font-size:16px;font-weight:700}
 .zx-hr .dm .da-brand span{font-size:15px;margin-left:8px;font-weight:500}

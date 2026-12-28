@@ -1,5 +1,4 @@
-import { ModelProvider } from './ModelPicker'
-import { ScopePage, SnapshotProvider, type Entry } from './Scope'
+import { SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
@@ -582,8 +581,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   )
 }
 export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
-  const [board, setBoard] = useState(false)
-  const [active, open] = useState<Kind | 'engine' | null>(null)
+  const [engine, setEngine] = useState(false)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
   const [dark, setDark] = useState(theme)
   useEffect(() => {
@@ -595,21 +593,7 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   return (
     <SnapshotProvider entry={entry}>
       <div className="zx-hr" data-dark={dark}>
-        {active === 'engine' ? (
-          <AnalysisEngine back={() => open(null)} />
-        ) : active ? (
-          <ModelProvider>
-            <ScopePage person={active === '员工'} back={() => open(null)} />
-          </ModelProvider>
-        ) : (
-          <>
-            <button className="hr-exit" aria-label="返回主会话" onClick={exit}>
-              <I k="back" s={17} />
-              返回主会话
-            </button>
-            <Home start={open} dark={dark} engine={() => open('engine')} />
-          </>
-        )}
+        {engine ? <AnalysisEngine back={()=>setEngine(false)} /> : <Home exit={exit} engine={()=>setEngine(true)} />}
       </div>
     </SnapshotProvider>
   )

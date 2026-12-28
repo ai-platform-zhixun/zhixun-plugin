@@ -1,74 +1,45 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import brand from './brand.png'
 import { I } from './Charts'
+import { tabs, type Kind } from './studio'
 
-const categories = ['员工', '组织'] as const
-type Category = (typeof categories)[number]
-const commands = {
-  员工: [
-    ['标签找人', 'tag'],
-    ['以岗找人', 'work'],
-    ['以人找人', 'people'],
-    ['以事找人', 'calendar'],
-    ['人才对比', 'compare'],
-    ['绩效分析', 'trend'],
-    ['人才盘点', 'table'],
-  ],
-  组织: [
-    ['人力资源规划', 'org'],
-    ['人员结构优化', 'tree'],
-    ['团队智能组建', 'people'],
-    ['工作负荷诊断', 'heat'],
-  ],
-} as const
+const icons = {
+  org: ['sparkle', 'tree', 'people', 'medal', 'clock'],
+  person: ['sparkle', 'user', 'work', 'medal', 'degree', 'clock'],
+}
 
-export function ProfileRibbon({ initial, children }: { initial: Category; children: ReactNode }) {
-  const [category, select] = useState(initial)
-  const id = useId()
-  function navigate(event: KeyboardEvent<HTMLDivElement>) {
-    const { key, currentTarget } = event
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(key)) return
-    event.preventDefault()
-    const next = key === 'Home' ? 0 : key === 'End' ? 1 : 1 - categories.indexOf(category)
-    select(categories[next])
-    currentTarget.querySelectorAll('button')[next].focus()
-  }
+interface Props {
+  kind: Kind
+  active: number
+  insights: boolean
+  navigate: (index: number) => void
+  children?: ReactNode
+  chat?: { open: boolean; toggle: () => void }
+  tools?: ReactNode
+  dimensionLabels?: string[]
+}
 
+// Saved plans refer to the original dimension numbers, even after removing the two summary tabs.
+export function ProfileRibbon({ kind, active, insights, navigate, children, chat, tools, dimensionLabels }: Props) {
+  const labels = ['智询洞察', ...(dimensionLabels ?? tabs[kind].slice(1, -1))]
+  const symbols = dimensionLabels && kind === 'person'
+    ? ['sparkle', 'user', 'work', 'medal', 'compare', 'degree', 'clock', 'trend'] : icons[kind]
   return (
-    <header className="hr-ribbon profile-ribbon">
-      <div className="ribbon-tabs">
-        {children}
-        <div role="tablist" aria-label="画像功能" onKeyDown={navigate}>
-          {categories.map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              id={id + name}
-              aria-controls={id}
-              aria-selected={category === name}
-              tabIndex={category === name ? 0 : -1}
-              className={'ribbon-tab' + (category === name ? ' active' : '')}
-              onClick={() => select(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div key={category} id={id} role="tabpanel" aria-labelledby={id + category} className="ribbon-body" tabIndex={0}>
-        <div className="ribbon-group">
-          <div className="ribbon-group-items">
-            {commands[category].map(([label, icon]) => (
-              <button key={label} type="button" className="rb-big">
-                <span className="rb-big-icon">
-                  <I k={icon} s={22} />
-                </span>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+    <header className="profile-ribbon">
+      <div className="pr-controls">{children}</div>
+      <nav aria-label="画像维度" className="pr-dimensions">
+        {chat && <button type="button" aria-label={chat.open ? '收起智询面板' : '展开智询'}
+          aria-expanded={chat.open} onClick={chat.toggle}>
+          <img src={brand} alt="" width={25} height={25}/>智询
+        </button>}
+        {labels.map((label, i) => (insights || i > 0) && (
+          <button type="button" key={label} aria-pressed={active === i} onClick={() => navigate(i)}>
+            <I k={symbols[i]} s={25} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      {tools && <div className="pr-actions">{tools}</div>}
     </header>
   )
 }

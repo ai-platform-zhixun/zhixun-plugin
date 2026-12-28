@@ -197,3 +197,28 @@
   .zx-hr .dm .ga-tag b{font-size:13px}
   .zx-hr .manager.dm .dm-foot .tg-primary,.zx-hr .manager.dm .dm-foot .tg-secondary{padding:6px 8px;font-size:12px}
 }
+
+/* Keep the vocabulary and its meaning legible in both hosts. */
+.zx-hr .manager.dm {
+  & .da-app {font-weight:650;font-size:19px}
+  & .da-section {font-size:14px}
+  & .mgr-shell >nav button {font-size:16px;min-height:44px;border-radius:9px}
+  & .ga-grid {gap:12px}
+  & button.ga-tag {border-radius:12px;padding:12px 14px;min-height:84px;border-color:var(--grid);box-shadow:var(--shadow)}
+  & button.ga-tag b {font-size:16px}
+  & button.ga-tag >span:not(.da-meaning), & .ga-tag .da-meaning, & .ga-tag em {font-size:14px}
+  & button.ga-tag:hover {border-color:var(--brand);background:var(--hint)}
+  & .ga-tools :is(input,button), & .ga-tabs button {font-size:15px}
+}
+@media(min-width:1060px) {
+  .zx-hr .manager.dm .ga-grid {grid-template-columns:repeat(auto-fit,minmax(212px,1fr))}
+}
+@media(max-width:700px){
+  .zx-hr .manager.dm {
+    & .da-app {font-size:16px}
+    & .mgr-shell>nav button {font-size:14px}
+    & button.ga-tag {padding:10px;min-height:74px}
+    & button.ga-tag b {font-size:15px}
+    & button.ga-tag >span:not(.da-meaning), & .ga-tag .da-meaning {font-size:13px;white-space:normal}
+  }
+}

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
+import { compile } from 'tailwindcss'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { guideIds } from '../src/methods.ts'
@@ -15,9 +16,13 @@ const demo = process.argv[2] === '--demo-faces'
   ? await (await import('./demo-faces.mjs')).prepareFaces(process.argv[3], process.argv[4])
   : undefined
 const dist = demo?.dist ?? 'dist'
+// No preflight or global utility classes in the shared host document.
+const utilities = await compile('@tailwind utilities;')
+const tokens = (await readFile('src/ui.tsx', 'utf8')).split(/[\s'"]+/)
+const scopedUtilities = utilities.build(tokens).replace(/^\./gm, '.zx-hr [data-slot].')
 const { name } = JSON.parse(await readFile('package.json', 'utf8'))
 const fileReader = (await Promise.all(
-  ['profile_metrics.py', 'roster_cases.py', 'portrait_source.py', 'profile_queries.py', 'standard_semantics.py', 'standard_catalog.py', 'profile_store.py', 'tag_workflow.py', 'field_rules.py', 'read_profile.py'].map((file) =>
+  ['profile_metrics.py', 'roster_cases.py', 'portrait_source.py', 'profile_queries.py', 'standard_semantics.py', 'standard_catalog.py', 'profile_store.py', 'tag_workflow.py', 'field_rules.py', 'portrait_v2.py', 'read_profile.py'].map((file) =>
     readFile(new URL('../runtime/' + file, import.meta.url), 'utf8'),
   ),
 )).join('\n').replaceAll('\r\n', '\n')
@@ -46,7 +51,7 @@ await build({
 await build({
   entryPoints: ['src/client.tsx'],
   outfile: join(dist, 'client.js'),
-  define: { __HR_DEMO_FACES__: JSON.stringify(demo?.faces ?? {}), __HR_STYLES__: JSON.stringify(demo?.styles ?? {}) },
+  define: { __HR_UTILITIES__: JSON.stringify(scopedUtilities), __HR_DEMO_FACES__: JSON.stringify(demo?.faces ?? {}), __HR_STYLES__: JSON.stringify(demo?.styles ?? {}) },
   bundle: true,
   platform: 'browser',
   format: 'cjs',

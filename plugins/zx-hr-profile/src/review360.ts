@@ -6,7 +6,7 @@ import { rows } from './layered-model.ts'
 
 export { axes }
 
-export const scopeRelease='SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f'
+export const scopeRelease='SIM-1.3-ORG-FC14-20261219-01'
 const actions=[
   '下次遇到不同方案时，请其说清选择依据和各自影响。',
   '下次交付前，先约定完成日期和验收结果。',

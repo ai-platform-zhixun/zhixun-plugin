@@ -60,10 +60,12 @@ const icon=(await readFile('src/brand.png')).toString('base64')
 const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="data:image/png;base64,${icon}"><title>智询 · AI 分析引擎</title><style>${style}\n${styles.join('\n')}</style></head>
+<link rel="icon" href="data:image/png;base64,${icon}"><title>智询 · 人力知识库</title><style>${style}\n${styles.join('\n')}</style></head>
 <body><div class="zx-hr" id="workbench"></div><script>${content}</script></body></html>`
 await mkdir(dest,{recursive:true})
-const path=join(dest,'AI分析引擎.html')
+const path=join(dest,'人力知识库.html')
 await writeFile(path,html,'utf8')
-await writeFile(join(dest,'数据源管理.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 数据源管理</title><meta http-equiv="refresh" content="0; url=AI分析引擎.html#sources"><a href="AI分析引擎.html#sources">打开数据源管理</a></html>','utf8')
+// Old offline bookmarks should follow the new file, including the data-source tab.
+await writeFile(join(dest,'AI分析引擎.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 人力知识库</title><script>location.replace("人力知识库.html"+location.hash)</script><a href="人力知识库.html">打开人力知识库</a></html>','utf8')
+await writeFile(join(dest,'数据源管理.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 数据源管理</title><meta http-equiv="refresh" content="0; url=人力知识库.html#sources"><a href="人力知识库.html#sources">打开数据源管理</a></html>','utf8')
 console.log(path, Buffer.byteLength(html),'bytes')

@@ -60,24 +60,24 @@ legacy.set('performance-2',[origin(zhou,1,'首次牵头交付顺利')])
 legacy.set('performance-3',[dep(2,'骨干带队交付')])
 legacy.set('application-1',[org(2,'调研获奖和应用增加'),dep(2,'成果采纳','成果台账')])
 
-// Preserve the observed count when the label names a headcount, never turn it into a boolean.
-function people(pattern:RegExp,text:string){
+// Preserve the observed value when the label names a headcount, never turn it into a boolean.
+function observed(pattern:RegExp,text:string,unit:'人'|'%'){
   const count=pattern.exec(text)?.[1]
-  return count===undefined?'待核对':count+' 人'
+  return count===undefined?'待核对':count+(unit==='人'?' 人':'%')
 }
 function register(dimension:Dimension){
   const target=dimensions.indexOf(dimension)<4?'组织':'员工'
-  return (name:string,criterion:string,input:Origin|Origin[],meaning:Meaning='事实',theme=themes[dimension],count?:RegExp)=>{
+  return (name:string,criterion:string,input:Origin|Origin[],meaning:Meaning='事实',theme=themes[dimension],count?:RegExp,unit:'人'|'%'='人')=>{
     const key:PortraitKey=`portrait:${name}`
     const rows=Array.isArray(input)?input:[input]
     if(catalog.has(key))throw new Error('重复标签 '+name)
     const stories:Story[]=[...new Set(rows.map(v=>v.subject))].map(subject=>{
       const detail=rows.filter(v=>v.subject===subject).map(v=>v.label+' · '+v.text).join('\n')
-      const value=count?people(count,detail):'命中'
+      const value=count?observed(count,detail,unit):'命中'
       return {subject,values:[value],evidence:[detail],finding:count?subject+' · '+name+' '+value+'。'+detail:detail,advice:''}
     })
     const recipe:Scenario={topic:dimension,title:name,period:'2026 年 11 月画像',question:'哪些记录支持「'+name+'」？',
-      stages:[{name,target,meaning,unit:count?'人':undefined,method:'画像摘录',source:target+'画像 · '+dimension,
+      stages:[{name,target,meaning,unit:count?unit:undefined,method:'画像摘录',source:target+'画像 · '+dimension,
         fields:['画像对象','原文标签','洞察依据'],refs:[],rule:criterion+'。仅列有明确依据的对象，未提及不作判断。'}],stories}
     portraitKeys.push(key)
     catalog.set(key,{dimension,theme,origins:rows,recipe})
@@ -87,13 +87,13 @@ function register(dimension:Dimension){
 const structure=register('组织结构')
 structure('业务技术人员占比近八成','业务与技术主岗合并后约占集团在册八成',org(0,'业务技术近八成'))
 structure('到岗年限','本部现岗未满三年的员工占本部在册人数的 17.7%',org(0,'本部新到岗占近两成'))
-structure('40岁以下人员过半','年龄有效人员中未满 40 岁者过半',[org(0,'40岁以下过半','年龄结构'),dep(0,'40岁以下占比','花名册')])
+structure('40岁以下人员占比','按本组织年龄结构登记的未满 40 岁人员占比取值，不使用集团对照值',[org(0,'40岁以下过半','年龄结构'),dep(0,'40岁以下占比','花名册')],'事实','education',/40\s*岁以下\s*\d+\s*人，\s*占(?:集团)?\s*(\d+(?:\.\d+)?)%/,'%')
 structure('名校经历覆盖','按有院校登记人员统计名校经历，与学历分列',[org(0,'名校经历','教育背景'),dep(0,'名校经历','花名册')])
 structure('一线技术人员占比超八成','直接承担运行和改造的一线员工超过在册八成',dep(0,'一线技术超八成','组织分工'))
 structure('青年骨干牵头','青年骨干已承担项目负责人职责',[dep(0,'年轻骨干带队','next'),dep(0,'年轻骨干带队增多')],'达标')
 structure('跨组协作过半','跨组实施的重点工作超过半数',dep(0,'跨组协作多','组织分工'))
 const allocation=register('人员配置')
-allocation('年内人员净增','年内新增人次大于减少人次，按同范围期初和期末人数核对',org(1,netTag,'在册变化'))
+allocation('年内净增人数','当期末在册人数减年初同范围在册人数，按在册变化记录核对',org(1,netTag,'在册变化'),'事实','handover',/【在册变化】[^。]*净增\s*(\d+)\s*人/)
 allocation('空编集中单位','按同一时点空编数定位数量最多的单位，空编不等同于缺员',org(1,'本部空编最多','单位差异'),'关注')
 allocation('退休岗位接替未定','未来一年预计退休人员尚未全部明确接替人',org(1,'物业3岗待交接','岗位交接'),'关注')
 allocation('轮岗与退休重合','同一人同时进入轮岗与退休名单，注明先后次序',basis(g,1,'轮岗与退休重合','轮岗安排'),'关注')
@@ -260,4 +260,22 @@ alias(zhang,'需要的提示减少','巡检进步')
 alias(zhang,'已有改进建议被采用','建议获采用')
 alias(zhang,'告警上报待实践','告警待练习')
 alias(zhang,'培训模板改进','培训表已更新')
+// Portrait wording is retained for evidence lookups. Only reviewed, reusable
+// concepts join the default catalog. Copies and user-created rules are independent.
+const reusable = [
+  '40岁以下人员占比',
+  '年内净增人数','退休岗位接替未定','轮岗与退休重合','关键岗位临退','接替人待独立验证',
+  '连续优秀人数','连续中低绩效人数',
+  '休假多次推迟','连续加班超30小时',
+  '年度晋升','新任负责人','带教职责','本月入职',
+  '从参与到主持',
+  '应急恢复待验证','带教经实操验证',
+  '值守演练冲突','加班逐月增加','年休假多次推迟','阶段性高负荷',
+] as const
+export const managedPortraitKeys = reusable.map(name=>{
+  const key:PortraitKey=`portrait:${name}`
+  if(!catalog.has(key))throw new Error('未登记的画像标签 '+name)
+  return key
+})
+
 export const originTerms=(p:Plan)=>origins(p).flatMap(v=>[v.label,v.subject,...v.aliases??[]])

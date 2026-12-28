@@ -78,6 +78,6 @@ for await (const line of createInterface({input:process.stdin})) {
     else totals.group++
   }
 }
-assert.deepEqual(totals,{group:1,units:7,departments:88,employees:20,dimensions:484})
+assert.deepEqual(totals,{group:1,units:7,departments:81,employees:20,dimensions:456})
 assert.equal(names.size,20)
 console.log('PASS',JSON.stringify(totals))

@@ -74,7 +74,12 @@ def main():
     config = {"autoinstall_known_extensions": False, "autoload_known_extensions": False,
               "enable_external_access": False, "threads": 2}
     with duckdb.connect(str(file), read_only=True, config=config) as db:
-        output = read_profile(db, body)
+        if db.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema='main' AND table_name='E11'").fetchone()[0]:
+            if not v2_approved(file):
+                raise ValueError("Unapproved simulation payload")
+            output = v2_read(db, body)
+        else:
+            output = read_profile(db, body)
     print(json.dumps(output, ensure_ascii=True, allow_nan=False, default=encode_record))
 
 
