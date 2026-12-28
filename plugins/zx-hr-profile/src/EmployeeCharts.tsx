@@ -33,7 +33,7 @@ export function EmployeeSkills({x}:Props){
   if(!list.length)return <p>尚无本人登记的能力。</p>
   return <div className="ep-skills">
     <div>
-      <div className="ep-choices" role="group" aria-label="按本人自评筛选">
+      <div className="ep-choices" role="group" aria-label="按登记熟练度筛选">
         {['',...employeeLevels].map((k,i)=>{
           const n=i?x.counts[i-1]:x.skills.length
           return <button key={k} disabled={!n} aria-pressed={k===level} onClick={()=>{select(k);setExpanded(false)}}>{k||'全部'} {n}</button>
@@ -98,16 +98,16 @@ export function Radar({x}:Props){
 export function Effort({x,mini=false}:Props&{mini?:boolean}){
   const points=x.hours.slice(-6).map(({month,rate}):[string,number|null]=>[month,rate])
   if(mini)return <Trend points={points} mini/>
-  const now=x.latest
-  if(!now)return <p>暂无已核工时。</p>
+  const w=x.overview.work,rate=w?w.rate:x.latest?.rate
+  if(!w&&!x.latest)return <p>暂无完整考勤周期。</p>
   return <div className="ep-split"><div>
-    <h4>近六个月投入率</h4><Trend points={points}/>
+    <h4>近六个月饱和度</h4><Trend points={points}/>
   </div><div className="ep-field">
-    <h4>{now.month} 工时去向</h4><small>核实 {now.total??'—'} 小时 · 已含加班 {now.overtime??'—'} 小时</small>
-    {!!x.uses.length&&<div className="ep-usage">{x.uses.map(([name,v],i)=><i key={name} title={name+' '+v+' 小时'}
-      style={{flex:v,background:'var(--ring'+i%4+')'}}/>)}</div>}
-    {x.uses.map(([name,v],i)=><div className="ep-pair" key={name}><span><i style={{background:'var(--ring'+i%4+')'}}/>{name}</span><b>{v} 小时</b></div>)}
-    {!x.uses.length&&<p>分类工时尚未核平。</p>}
+    <h4>{w?(w.start===w.end?w.start:w.start+' 至 '+w.end):x.month} 工作投入</h4>
+    <div className="ep-pair"><span>工作饱和度</span><b>{rate==null?'—':rate+'%'}</b></div>
+    <div className="ep-pair"><span>休假</span><b>{w?w.leave+' 天':'—'}</b></div>
+    <div className="ep-pair"><span>出差</span><b>{w?w.trips+' 次，共 '+w.days+' 天':'—'}</b></div>
+    <small>饱和度为核实工时与净应出勤工时之比。休假按工作日统计，出差按自然日统计。</small>
   </div></div>
 }
 

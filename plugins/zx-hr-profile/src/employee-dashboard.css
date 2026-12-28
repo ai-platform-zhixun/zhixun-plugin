@@ -209,3 +209,135 @@
     & .ep-panel h4 small{display:block;margin:0}
   }
 }
+.zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+  container:employee / inline-size;
+  & .ex-leader{
+    --ex-gap:clamp(12px,1.02cqw,18px);--ex-title:clamp(17px,1.36cqw,23px);--ex-size:clamp(14px,1.12cqw,19px);
+    display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ex-gap);color:var(--oi-ink);
+    font-size:var(--ex-size);line-height:1.5;font-variant-numeric:tabular-nums
+  }
+  & .ex-leader .hp-card{padding:clamp(14px,1.15cqw,21px) var(--oi-pad);min-width:0}
+  & .ex-leader :is(h1,h2,p){margin:0}
+  & .ex-leader h2,& .ex-card-title b{font-weight:650;font-size:var(--ex-title)}
+  & .ex-leader :is(small,time),& .ex-muted,& .ex-bench small,& .ex-career time{color:var(--oi-muted);font-size:clamp(13px,.99cqw,17px)}
+  & .ex-profile header,& .ex-identity,& .ex-years,& .ex-insight header,& .ex-insight button,& .ex-card-title,
+  & .ex-route,& .ex-load,& .ex-work-facts,& .ex-bench button{display:flex;align-items:center;gap:10px}
+  & .ex-profile header>svg{color:var(--oi-blue);width:48px;height:48px}
+  & .ex-profile header>img{width:50px;height:50px}
+  & .ex-identity{flex-wrap:wrap;gap:2px 20px;flex:1}
+  & .ex-identity span{color:var(--oi-muted)}
+  & .ex-identity h1{font-size:clamp(25px,2.05cqw,35px);font-weight:680}
+  & .ex-years{gap:clamp(13px,1.65cqw,32px);font-size:.93em;color:var(--oi-muted)}
+  & .ex-years span{display:grid;gap:1px;justify-items:center}
+  & .ex-years span:first-child,& .ex-years b{color:var(--oi-ink);font-weight:600;font-size:1.07em}
+  & .ex-years small{font-weight:400}
+  & .ex-route{margin-top:12px;position:relative;padding-top:12px;border-top:1px solid var(--grid)}
+  & .ex-route button{color:var(--oi-muted);padding:5px}
+  & .ex-route button:after{content:"";position:absolute;inset:0}
+  & .ex-career{list-style:none;margin:0;padding:0;display:grid;flex:1;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+  & .ex-career li{position:relative;min-width:0;display:grid;gap:2px 10px;align-items:baseline;grid-template-columns:max-content 1fr;padding-left:20px}
+  & .ex-career time{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+  & .ex-career li:not(:last-child) time:after{content:"";flex:1;height:1px;background:var(--od-line)}
+  & .ex-career li:before{content:"";position:absolute;left:2px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--oi-blue);box-shadow:0 0 0 3px var(--tint)}
+  & .ex-career li:last-child:before{background:var(--oi-green)}
+  & .ex-career strong{font-weight:610}
+  & .ex-career span{color:var(--oi-muted)}
+  & .ep-section .ex-career{grid-template-columns:1fr;font-size:var(--od-sm)}
+  & .ex-leader .ex-insight{display:flex;flex-direction:row;align-items:center;gap:var(--oi-pad);
+    background:linear-gradient(102deg,color-mix(in srgb,var(--oi-blue) 9%,var(--surface)),var(--surface) 88%)}
+  & .ex-insight header,& .ex-insight button{white-space:nowrap;color:var(--oi-blue);gap:7px}
+  & .ex-insight p{font-size:var(--oi-body);line-height:1.72;flex:1}
+  & .ex-insight button{font-weight:550}
+  & .ex-cards{display:grid;grid-template-columns:1.08fr 1.1fr 1fr;gap:var(--ex-gap)}
+  & .ex-card{--tone:var(--oi-blue);gap:10px}
+  & .ex-card:nth-child(2){--tone:var(--od-violet)}
+  & .ex-card:nth-child(3){--tone:var(--oi-green);gap:5px}
+  & .ex-card-title{width:100%;gap:8px}
+  & .ex-card-title svg:first-child{color:var(--tone)}
+  & :is(.ex-card-title,.ex-bench button) svg:last-child{color:var(--oi-muted);margin-left:auto}
+  & :is(.ex-card-title,.ex-bench button,.ex-link,.ex-years):hover,& .ex-route:has(button:hover) strong{color:var(--oi-blue)}
+  & .ex-skills,& .ex-traits{display:grid;gap:9px;align-content:space-evenly;flex:1}
+  & .ex-skills>div,& .ex-traits>div{display:flex;gap:12px;align-items:baseline}
+  & .ex-skills>div>b{font-size:.92em;color:var(--oi-blue);font-weight:560;white-space:nowrap;background:var(--tint);padding:2px 9px;border-radius:5px}
+  & .ex-skills>div+div>b{background:var(--od-field);color:var(--oi-muted)}
+  & .ex-traits small{width:3em;flex-shrink:0}
+  & .ex-traits>div>div{display:flex;flex-wrap:wrap;gap:5px}
+  & .ex-traits>div{--grade:var(--oi-green)}
+  & .ex-traits>div+div{--grade:var(--od-warn)}
+  & .ex-traits b{color:var(--grade);font-weight:550;font-size:.94em;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--grade) 9%,var(--surface))}
+  & .ex-load{justify-content:space-between;gap:12px;flex:1}
+  & .ex-load span{white-space:nowrap}
+  & .ex-load b{font-size:clamp(22px,1.95cqw,36px);font-weight:650;margin-left:10px;letter-spacing:-.025em}
+  & .ex-load>div{width:43%;height:44px}
+  & .ex-load .oi-trend{height:100%;width:100%;min-height:0;margin:0}
+  & .ex-load .oi-scale,& .ex-load .oi-plot button span{display:none}
+  & .ex-load .oi-plot button{min-width:0}
+  & .ex-load .oi-plot button b{font-weight:500;font-size:13px;margin:0}
+  & .ex-load .oi-plot button i{height:7px;width:7px}
+  & .ex-work-facts{gap:22px;color:var(--oi-muted)}
+  & .ex-work-facts b{color:var(--oi-ink);font-size:1.05em}
+  & .ex-compare{gap:8px}
+  & .ep-analysis .ex-cross{padding:var(--oi-pad)}
+  & .ex-benchmarks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:var(--oi-pad);font-size:var(--od-sm)}
+  & .ex-bench{min-width:0}
+  & .ex-bench button{width:100%;padding:1px 0 9px}
+  & .ex-bench strong{font-size:1.09em;font-weight:600}
+  & .ex-bench table{width:100%;table-layout:fixed;text-align:left;border-collapse:collapse;font-size:inherit}
+  & .ex-bench :is(th,td){text-align:left;font-weight:450;padding:7px 8px;line-height:1.42;overflow-wrap:anywhere}
+  & .ex-bench th:first-child{width:27%}
+  & .ex-bench thead th{background:var(--od-field);color:var(--oi-muted)}
+  & .ex-bench thead th:first-child{border-radius:7px 0 0 7px}
+  & .ex-bench thead th:last-child{border-radius:0 7px 7px 0}
+  & .ex-bench tbody tr+tr{border-top:1px solid var(--grid)}
+  & .ex-bench tbody td:nth-child(2){font-weight:620;color:var(--oi-blue)}
+  & .ex-bench td small{font-size:.87em;white-space:nowrap;margin-left:.7em}
+  & .ex-bench .ex-score{display:inline-grid;grid-template-columns:minmax(0,1fr) 2.1em;align-items:center;gap:8px;width:100%}
+  & .ex-score>span{display:block;height:6px;border-radius:6px;background:var(--oi-blue)}
+  & .ep-section .ex-benchmarks{margin:18px 0}
+  & .ex-scale{width:100%;display:grid;grid-template-columns:5em minmax(0,1fr) 4.3em;align-items:center;gap:9px;text-align:left;padding:6px 8px;border-radius:6px;font-size:var(--od-sm)}
+  & .ex-scale>span:nth-child(2){display:flex;align-items:center;gap:8px}
+  & .ex-scale>span:last-child{text-align:right;color:var(--grade,var(--oi-muted))}
+  & .ex-scale[data-grade="优势"]{--grade:var(--oi-green)}
+  & .ex-scale[data-grade="待发展"]{--grade:var(--od-warn)}
+  & .ex-scale i{height:8px;flex:1;border-radius:3px;background:var(--oi-track)}
+  & .ex-scale i i{display:block;background:var(--grade,var(--oi-blue))}
+  & .ex-scale:hover,& .ex-scale[aria-pressed=true]{background:var(--tint)}
+  & div.ex-scale{color:var(--oi-muted)}
+}
+@container employee (max-width:970px){
+ .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+   & .ex-cards{grid-template-columns:1fr 1fr}
+   & .ex-card:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:7px 16px}
+   & .ex-card:last-child>small{grid-column:1}
+   & .ex-load{grid-area:1/2/3/3}
+   & .ex-work-facts{grid-area:1/3/3/4;justify-content:center;gap:8px;flex-wrap:wrap}
+   & .ex-profile header{flex-wrap:wrap}
+   & .ex-identity{display:grid}
+   & .ex-insight{flex-wrap:wrap}
+   & .ex-insight p{min-width:65%}
+ }
+}
+@container employee (max-width:650px){
+ .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+   & .ex-cards,& .ex-card:last-child,& .ex-career{display:grid;grid-template-columns:1fr}
+   & .ex-card:last-child>*{grid-area:auto}
+   & .ex-work-facts,& .ex-years{justify-content:space-between}
+   & .ex-years{width:100%;gap:6px}
+   & .ex-insight p{flex-basis:100%;order:3}
+   & .ex-insight button{margin-left:auto}
+   & .ex-bench :is(th,td){padding:7px 3px}
+   & .ex-bench td small{display:block;margin:0}
+   & .ex-score>span{display:none}
+   & .ex-bench .ex-score{display:inline;gap:0}
+   & .ex-identity{min-width:68%}
+   & .ex-career li{display:flex;flex-direction:column;gap:1px}
+ }
+}
+@media (max-height:815px) and (min-width:1100px){
+ .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board{
+   & .ex-leader{--ex-gap:10px}
+   & .ex-leader .hp-card{padding-block:11px}
+   & .ex-route{padding-top:8px;margin-top:8px}
+   & .ex-bench :is(th,td){padding-block:5px}
+ }
+}

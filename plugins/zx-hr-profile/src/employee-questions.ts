@@ -3,15 +3,15 @@
 export const questionGroups=[
   {name:'选人授权',items:[
     {key:'scope',title:'专业牵头与跨部门统筹',question:'让这位员工牵头专业专项，还是统筹多个部门？',matches:/跨部门统筹|跨部门负责|统筹|扩大授权|扩大.*牵头/},
-    {key:'select',title:'重点工作的人选与职责',question:'下年度重点工作，哪些责任可以考虑交给这位员工？',matches:/重点工作|人选|选人|用人|适合|擅长|考虑这位|什么工作|胜任|能做什么|专业方向|怎么用|如何用|综合|画像|职责范围/},
+    {key:'select',title:'部门与公司中的相对优势',question:'与部门和公司相比，这位员工的专业优势在哪里，怎样发挥？',matches:/重点工作|人选|选人|用人|适合|擅长|考虑这位|什么工作|胜任|能做什么|专业方向|怎么用|如何用|综合|画像|职责范围/},
     {key:'career',title:'专业发展与管理后备',question:'在专业骨干和管理后备两条路径上，哪条更有依据？',matches:/发展方向|专业.*管理|管理.*专业|管理后备|发展路径|职业|走管理/},
     {key:'team',title:'扩大带队范围的条件',question:'如果扩大带队范围，现有成绩能证明带人成效吗？',matches:/带队|带人|辅导|培养人|管理能力|管理岗|带.*团队|团队规模|下级/},
-    {key:'style',title:'工作偏好与协作实绩',question:'自评和同事反馈有出入，哪些会影响跨部门授权？',matches:/性格|五因素|大五|偏好|测评|自评|风格|雷达/}
+    {key:'style',title:'性格测评与协作评价',question:'性格测评与同事评价有分歧时，判断协作表现应看什么？',matches:/性格|五因素|大五|偏好|测评|自评|风格|雷达/}
   ]},
   {name:'调配取舍',items:[
     {key:'move',title:'留岗支援与整岗调出',question:'其他部门也需要这项能力，留岗支援还是整岗调出？',matches:/调配|调出|调动|借调|支援|外派|调入|调走|共享人|抽调|整岗|外借|能调|调岗/},
     {key:'share',title:'跨部门推广的方式',question:'跨部门推广时，哪些成果可以先推广，哪些还需要本人？',matches:/复用|推广|复制|输出经验|分享经验/},
-    {key:'capacity',title:'编制人数与实际可用力量',question:'按岗位人数配置重点工作，会高估这位员工能投入的力量吗？',matches:/实际分工|余量|人头|人数|产能|人力配置|可用力量|可用人力|编制|工时|投入|加班|负荷|出差/},
+    {key:'capacity',title:'编制人数与实际可用力量',question:'按岗位人数配置重点工作，会高估这位员工能投入的力量吗？',matches:/实际分工|余量|人头|人数|产能|人力配置|可用力量|可用人力|编制|工时|投入|加班|负荷|出差|休假|饱和度/},
     {key:'rotate',title:'跨岗经历与轮岗价值',question:'跨岗经验能否补上两个部门之间的专业衔接？',matches:/轮岗|经历|履历|履历表|学历|基本信息|任职|转岗|跨岗|衔接|历练/},
     {key:'stretch',title:'扩大职责的组织条件',question:'要扩大职责，原岗分工、资源和本人意愿哪个要先解决？',matches:/意愿|资源|扩大|加码|加担|增派|职责|承接更多|增加工作/}
   ]},
@@ -46,7 +46,8 @@ export function resolveQuestion(question:string,previous:Decision['key']|undefin
   const follow=/依据|证据|根据|为什么|凭什么|理由|怎么看出来|展开|详细|换.*图|图表|表格|数据呢|对照表/.test(text)?'evidence':
     /怎么做|怎么办|具体建议|还有什么|怎么安排|下一步|怎么选|怎么决定|风险|代价|要注意|建议呢|怎么取舍/.test(text)?'condition':undefined
   // A named new topic wins over an implicit reference to the last answer.
-  const explicit=/投入|加班|工时|负荷/.test(text)&&/回访|敬业/.test(text)?byKey('sustain'):
+  const explicit=/(部门|公司).*(相较|相比|水平|对比|比一比|比较|优势)|和公司比|在公司|什么水平/.test(text)?byKey('select'):
+    /投入|加班|工时|负荷/.test(text)&&/回访|敬业/.test(text)?byKey('sustain'):
     /有没有人接|原岗.*谁|谁来接|原岗怎么办|怎么补位/.test(text)?byKey('backup'):
     /跨部门|跨单位/.test(text)&&/牵头|负责|担责/.test(text)&&!/调配|调出/.test(text)?byKey('scope'):
     rules.find(p=>p.matches.test(text))

@@ -146,7 +146,7 @@ def main():
             factors=[t for t in result['sections'][3]['tables'] if t['title']=='五因素性格测评']
             assert len(factors)==int(supplement and m['id'] not in data)
             if factors:
-                assert len(factors[0]['rows'])==1 and factors[0]['rows'][0]['values'][2]=='模拟自评'
+                assert len(factors[0]['rows'])==1 and factors[0]['rows'][0]['values'][2]=='性格测评'
                 factor_count+=1
             if m['id'] in data:
                 n,b,d,w,f,q,pic=data[m['id']]

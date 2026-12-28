@@ -9,7 +9,8 @@ import duckdb
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'runtime'))
-from portrait_v2 import v2_read, v2_demo_factors, V2_GRADED_SOURCES, V2_DEMO_FILE
+from portrait_v2 import (v2_read, v2_demo_factors, v2_demo_measurement, V2_GRADED_SOURCES,
+                         V2_DEMO_FILE, V2_TRAIT_FILE, V2_TRAIT_SHA)
 
 
 def digest(file):
@@ -20,6 +21,7 @@ def digest(file):
 def run():
     main = Path(os.environ.get('ZHIXUN_HR_DATA_DIR', root / 'data')) / 'engine/hr-data.duckdb'
     extra = main.with_name(V2_DEMO_FILE)
+    reports = main.with_name(V2_TRAIT_FILE)
     original = digest(main)
     assert original in V2_GRADED_SOURCES
     before = digest(extra)
@@ -33,6 +35,17 @@ def run():
             assert len(data) == len(demo) and {r[0] for r in data} == demo
             assert all(1 <= n <= 5 for r in data for n in r[1:])
             assert len(set(r[1:] for r in data)) > 700
+        if os.environ.get('HR_VERIFY_LEADER') == '1':
+            assert digest(reports) == V2_TRAIT_SHA
+            with duckdb.connect(str(reports), read_only=True, config={'enable_external_access': False}) as details:
+                assert details.execute('SHOW TABLES').fetchall() == [('E45',)]
+                scores = details.execute('SELECT 员工,指标,得分,等级,释义 FROM E45').fetchall()
+                assert {r[0] for r in scores} == demo and len(scores) == 7770
+                assert len({(r[0],r[1]) for r in scores}) == 7770
+                assert all(1 <= r[2] <= 9 and r[3] in ('优势','中等','待发展') and r[4] for r in scores)
+            assert not v2_demo_measurement(main, 'wrong', sorted(demo)[0], traits=True)
+            assert not v2_demo_measurement(main, original[:32], sorted(local)[0], traits=True)
+            print('PASS E45 · 777 reports, 10 items each, 337 protected records excluded')
         for staff in (sorted(demo)[0], sorted(demo)[-1], sorted(local)[0]):
             with db.cursor() as cur:
                 result = v2_read(cur, {'employee': staff})
@@ -43,6 +56,9 @@ def run():
         with tempfile.TemporaryDirectory() as folder:
             fake = Path(folder) / main.name
             assert not v2_demo_factors(fake, original[:32], sorted(demo)[0])
+            assert not v2_demo_measurement(fake, original[:32], sorted(demo)[0], traits=True)
+            fake.with_name(V2_TRAIT_FILE).write_bytes(b'incomplete')
+            assert not v2_demo_measurement(fake, original[:32], sorted(demo)[0], traits=True)
             fake.with_name(V2_DEMO_FILE).write_bytes(b'incomplete')
             assert not v2_demo_factors(fake, original[:32], sorted(demo)[0])
     assert digest(main) == original and digest(extra) == before

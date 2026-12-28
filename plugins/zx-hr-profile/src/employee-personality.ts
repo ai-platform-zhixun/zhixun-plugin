@@ -7,12 +7,38 @@ const definitions=[
   ['开放性','偏好熟悉方法','探索新法','面对新问题时，倾向于先采用熟悉的做法。','愿意接触不同观点，尝试新的解决办法。']
 ] as const
 
-export function readPersonality(rows:Row[],when:string){
+type Trait = {title:string;basis:string;description:string}
+
+const workplaceItems=['责任感','自信','自觉自律','积极主动','坚韧不拔','合作精神','沟通意识','严谨细致','创新精神','内归因']
+const validDay=(day:string,when:string)=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=when&&
+  Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
+
+// The recorded category drives grouping. Never assign a grade by score, peer rating or job.
+function workplaceReport(rows:Row[],when:string){
+  const day=rows[0]?.测评日
+  if(rows.length!==workplaceItems.length||!validDay(day,when)||
+    new Set(rows.map(r=>r.指标)).size!==workplaceItems.length)return
+  if(rows.some(r=>r.版本!=='WORK10-D1'||r.来源!=='性格测评'||r.测评日!==day||
+      !workplaceItems.includes(r.指标)||!/^[1-9]$/.test(r.得分)||
+      !['优势','中等','待发展'].includes(r.等级)||!r.释义?.trim()))return
+  const axes=rows.map(r=>({name:r.指标,value:Number(r.得分),tag:r.等级,description:r.释义}))
+  const byGroup=(level:string):Trait[]=>axes.filter(a=>a.tag===level)
+    .sort((a,b)=>level==='优势'?b.value-a.value:a.value-b.value)
+    .map(a=>({title:a.name,description:a.description,basis:a.tag+' · '+a.value+' 分'}))
+  const positive=byGroup('优势'),cautions=byGroup('待发展')
+  const tags=positive.map(t=>t.title)
+  const brief='性格测评'+(tags.length?'显示，优势为'+tags.join('、'):'未列出突出优势')+
+    (cautions.length?'，待发展项为'+cautions.map(t=>t.title).join('、'):'')+'。'
+  const pick=tags[0]??cautions[0]?.title
+  return {axes,tags,positive,cautions,day,brief,primary:Math.max(0,axes.findIndex(a=>a.name===pick)),report:true}
+}
+
+export function readPersonality(rows:Row[],when:string,report:Row[]=[]){
+  if(report.length)return workplaceReport(report,when)
   const r=rows[0]
-  if(rows.length!==1||r.版本!=='BF5-D1'||r.来源!=='模拟自评')return
+  if(rows.length!==1||r.版本!=='BF5-D1'||!['性格测评','模拟自评'].includes(r.来源))return
   const day=r.测评日
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!when||day>when||!Number.isFinite(Date.parse(day))||
-    new Date(day).toISOString().slice(0,10)!==day)return
+  if(!validDay(day,when))return
   const axes=definitions.map(([name,low,high,lower,higher])=>{
     const value=Number(r[name])
     const distance=Math.abs(Math.round(value*10)-30)
@@ -24,8 +50,9 @@ export function readPersonality(rows:Row[],when:string){
   // Order neutral display tags by distance from the midpoint, never by desirability.
   const prominent=axes.filter(a=>a.tag).sort((a,b)=>b.distance-a.distance).slice(0,3)
   const tags=prominent.map(a=>a.tag)
-  const brief=tags.length?'模拟自评偏向“'+tags.slice(0,2).join('”“')+'”。':'模拟自评中，五项均接近量表中点。'
-  return {axes,tags,day,brief,primary:axes.indexOf(prominent[0]??axes[0])}
+  const positive:Trait[]=[],cautions:Trait[]=[]
+  const brief=tags.length?'性格测评显示偏向“'+tags.slice(0,2).join('”“')+'”。':'性格测评五项均接近量表中点。'
+  return {axes,tags,positive,cautions,day,brief,report:false,primary:axes.indexOf(prominent[0]??axes[0])}
 }
 
 export type Personality=NonNullable<ReturnType<typeof readPersonality>>
@@ -73,7 +100,7 @@ export function collaborationReading({personality,evaluation,observed,lead,contr
   const outreach=personality?.axes.find(a=>a.name==='外向性')?.tag
   const contrast=(outreach==='主动交流'&&behavior==='先独立准备再讨论')||
     (outreach==='先思后说'&&behavior==='主动协调接口人')
-  const preference=personality?(contrast?'模拟自评偏向“'+outreach+'”，主管观察到其习惯“'+behavior+'”。':
+  const preference=personality?(contrast?'性格测评偏向“'+outreach+'”，主管观察到其习惯“'+behavior+'”。':
     personality.brief+(behavior?'主管观察到其习惯“'+behavior+'”。':primary?.tag?primary.description:'')):''
   const rating=gap?'“'+gap.name+'”一项，上级 '+gap.manager.toFixed(1)+' 分，同事 '+gap.peer.toFixed(1)+' 分'+
     (gap.report==null?'':'，下级 '+gap.report.toFixed(1)+' 分')+'。':
@@ -93,7 +120,7 @@ export function collaborationReading({personality,evaluation,observed,lead,contr
     '同类专项已有牵头实绩。若考虑跨部门统筹，仍需核实合作单位是否持续采用其成果。'):
     contribution?'现岗已确认的是参与贡献。若考察跨部门负责人，建议先核实其独立承担最终交付责任的经历。':
     '缺少现岗牵头实绩。跨部门负责人考察应以共同交付结果和合作单位意见为依据。'
-  const note=preference+(!personality&&behavior?'主管观察到其习惯“'+behavior+'”。':'')+rating+shared+decision
+  const note=personality?.report?personality.brief+rating+shared:preference+(!personality&&behavior?'主管观察到其习惯“'+behavior+'”。':'')+rating+shared+decision
   const boundary=topic==='人才辅导'?'各方对人才辅导的评价存在分歧，扩大带队范围前还需考察后备梯队能否接任。':
     concern&&lead?'上级和同事对协作推进的评分均低于中点，跨部门统筹需另看共同交付实绩。':
     gap&&lead?'各方对“'+gap.name+'”的评价有分歧，跨部门统筹能力还需结合共同交付结果判断。':''

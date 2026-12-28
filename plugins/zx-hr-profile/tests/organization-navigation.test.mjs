@@ -39,7 +39,13 @@ test('dashboard orders people, operations and work before a scoped judgment with
     assert.equal(page.match(/class="[^"]*oi-summary"/g)?.length??0,3,'组织画像实际入口应先显示三张卡')
     assert.match(page,/<img class="hr-insight-logo" src="data:image\/png;[^>]+><h2>综合洞察<\/h2>/)
     assert.match(page,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+综合洞察[\s\S]+组织结构[\s\S]+人员配置/)
-    assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+直属单位对比[\s\S]+交付研判/)
+    assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+直属单位对比/)
+    const workSection=page.slice(page.lastIndexOf('直属单位对比'))
+    // The standalone and main hosts also support the earlier, always-expanded work panel.
+    if(workSection.includes('class="wp-proof"')){
+      assert.match(workSection,/重点工作[\s\S]+智询洞察[\s\S]+本月没有到期工作[\s\S]+<details class="wp-proof">[\s\S]+查看证据/)
+      assert.doesNotMatch(workSection,/wp-proof-body/)
+    }else assert.match(workSection,/交付研判/)
     assert.doesNotMatch(page,/精简版|完整版|初步洞察|深度洞察|洞察主题|oi-rail|oi-nav/)
   }
   const initiatives=[{label:'算力扩容',kind:'基础'},{label:'智能会议',kind:'应用'}]
