@@ -23,7 +23,7 @@ const list=(v:string)=>v.split(/\r?\n/).filter(x=>x.trim()&&x.trim()!=='—')
 const count=(v:number|null|undefined,label:string)=>v==null?'':v+' '+label
 
 /** Load only the visible page. Do not retain picture URLs in the shared snapshot pool. */
-export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(id:string)=>void;revision:string}){
+export function LocalRows({rows,inspect,revision,label}:{label:string;rows:LocalMember[];inspect:(id:string)=>void;revision:string}){
   const [page,go]=useState(0)
   const [attempt,retry]=useState(0)
   const [result,show]=useState<{key:string;photos?:Record<string,string>}>()
@@ -43,14 +43,14 @@ export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(i
     return ()=>abort.abort()
   },[ids,revision,attempt])
   const images=result?.key===ids?result.photos:undefined
-  const hasJobs=rows.some(m=>!m.record)
+  const bookOnly=visible.length>0&&visible.every(m=>m.record)
   return <section className="v2-evidence rb-list">
-    <div className="v2-tablehead"><h3>在册人员</h3>
+    <div className="v2-tablehead"><h3>{label}</h3><span>在册 {rows.length.toLocaleString('zh-CN')} 人</span>
       {result?.key===ids&&!images&&<button onClick={()=>retry(x=>x+1)}>照片读取失败，重试</button>}
     </div>
     {rows.length?<div className="v2-scroll"><table aria-label="在册人员">
       <thead><tr><th>姓名</th><th>单位</th><th>部门</th><th>职级</th>
-        <th>教育经历</th><th>工作经历</th>{hasJobs&&<><th>岗位</th><th>登记技能</th></>}</tr></thead>
+        {bookOnly?<><th>教育经历</th><th>工作经历</th></>:<><th>岗位</th><th>职务</th></>}</tr></thead>
       <tbody>{visible.map(m=>{
         const r=m.record
         return <tr key={m.id}>
@@ -60,11 +60,11 @@ export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(i
             {r&&<small>{r.number}{r.review&&<em>同名待核</em>}</small>}</div>
           </div></td>
           <td>{m.unit}</td><td>{m.department}</td><td>{r?.grade??m.grade}</td>
-          <td>{count(r?.education,'段')}</td><td>{count(r?.history,'段')}</td>
-          {hasJobs&&<><td>{m.position&&m.position!=='成员'?m.position+' · ':''}{m.job}</td><td>{m.skills}</td></>}
+          {bookOnly?<><td>{count(r?.education,'段')}</td><td>{count(r?.history,'段')}</td></>:
+            <><td>{m.job}</td><td>{m.position}</td></>}
         </tr>
       })}</tbody>
-    </table></div>:<p className="v2-empty">没有符合条件的人员</p>}
+    </table></div>:<p className="v2-empty">暂无在册人员</p>}
     {rows.length>size&&<footer><span>{start+1} – {Math.min(start+size,rows.length)} / {rows.length}</span>
       <button disabled={!page} onClick={()=>go(page-1)}>上一页</button>
       <button disabled={start+size>=rows.length} onClick={()=>go(page+1)}>下一页</button></footer>}

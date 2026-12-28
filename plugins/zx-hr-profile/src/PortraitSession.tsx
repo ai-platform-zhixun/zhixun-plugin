@@ -73,62 +73,59 @@ function Bars({section}: {section:Dimension}) {
 }
 
 function RegisterV2({members, inspect, back, title, revision}: {members:Member[]; inspect:Inspect; back:()=>void; title:string;revision:string}) {
-  const [value,setValue]=useState('')
-  const [fresh,toggle]=useState(false)
-  const [rotated,setRotated]=useState(false)
-  const [current,setCurrent]=useState(false)
-  const resetFilters=()=>{showReview(false);toggle(false);setRotated(false);setCurrent(false)}
-  const [unit,setUnit]=useState('')
-  const [dept,setDept]=useState('')
-  const [review,showReview]=useState(false)
-  const hasBook=members.some(m=>m.record)
-  const scoped=members.filter(m=>(!unit||m.unit===unit)&&(!dept||m.department===dept))
-  const showRoles=scoped.some(m=>m.specialty)
-  const units=[...new Set(members.map(m=>m.unit))]
-  const departments=[...new Set(members.filter(m=>!unit||m.unit===unit).map(m=>m.department))]
-  const canFilterSkills=scoped.length>0&&scoped.every(m=>m.currentSkills!==undefined)
-  const query=normalize(value)
-  const languages=['C++','Java','Python','TypeScript','JavaScript','Go','SQL','Shell']
-  const language=languages.some(n=>normalize(n)===query)
-  const usage=canFilterSkills?languages.map(name=>({name,count:scoped.filter(m=>
-    (!rotated||m.rotated)&&(!fresh||m.fresh)&&m.currentSkills?.split('、').includes(name)).length
-  })).filter(item=>item.count).sort((a,b)=>b.count-a.count):[]
-  const rows=scoped.filter(m=>{
-    if((review&&!m.record?.review)||(fresh&&!m.fresh)||(rotated&&!m.rotated))return false
-    const skills=current?m.currentSkills:m.skills
-    if(language&&m.currentSkills!==undefined)return skills?.split('、').some(n=>normalize(n)===query)
-    return normalize([m.name,m.id,m.job,m.family,m.department,m.unit,skills,m.grade,m.position,m.specialty,m.initiative,m.record?.number,m.record?.grade].join(' ')).includes(query)
-  })
-  return <section className="v2-directory" data-skills={canFilterSkills}>
+  const [path,select]=useState<number[]>([])
+  const [expanded,expand]=useState<number>()
+  const units=new Map<number,{label:string;count:number;departments:Map<number,{label:string;count:number}>}>()
+  for(const member of members){
+    const [u,d]=member.path
+    let unit=units.get(u)
+    if(!unit){
+      unit={label:member.unit,count:0,departments:new Map()}
+      units.set(u,unit)
+    }
+    unit.count++
+    const dept=unit.departments.get(d)??{label:member.department,count:0}
+    dept.count++
+    unit.departments.set(d,dept)
+  }
+  const ordered=[...units].sort(([a],[b])=>a-b)
+  const rows=members.filter(m=>matchPath(m.path,path))
+  const company=units.get(path[0])
+  const label=company?.departments.get(path[1])?.label??company?.label??(title==='集团'?'集团全员':title)
+  const scoped=ordered.length===1
+  const root=scoped?ordered[0][1].label:'集团全员'
+  const active=(selected:boolean)=>selected?'true' as const:undefined
+  return <section className="v2-directory rb-directory">
     <div className="v2-tablehead"><button onClick={back}><I k="back"/>返回</button>
-      <h2>{title}员工花名册</h2><span>{rows.length} 人</span></div>
-    <div className="v2-filters">
-      <label><I k="search"/><input aria-label="搜索员工" type="search" placeholder={showRoles?'姓名、岗位、职级、专业方向或技能':hasBook?'姓名、编号、职级、岗位或技能':'姓名、岗位或自报技能'}
-        value={value} maxLength={60} onChange={e=>setValue(e.target.value)}/></label>
-      {units.length>1 && <select aria-label="所属单位" value={unit} onChange={e=>{setUnit(e.target.value);setDept('');resetFilters()}}>
-        <option value="">全部单位</option>{units.map(u=><option key={u}>{u}</option>)}</select>}
-      {departments.length>1 && <select aria-label="所属部门" value={dept} onChange={e=>{setDept(e.target.value);resetFilters()}}>
-        <option value="">全部部门</option>{departments.map(d=><option key={d}>{d}</option>)}</select>}
-      {scoped.some(m=>m.record?.review)&&<Button variant="outline" aria-pressed={review}
-        onClick={()=>{showReview(!review);toggle(false)}}>同名待核</Button>}
-      {scoped.some(m=>!m.record)&&<Button variant="outline" aria-pressed={fresh} onClick={()=>{toggle(!fresh);showReview(false)}}>集团新人</Button>}
-      {canFilterSkills&&scoped.some(m=>m.rotated)&&<Button variant="outline" aria-pressed={rotated} onClick={()=>setRotated(!rotated)}>有轮岗经历</Button>}
-      {canFilterSkills&&<Button variant="outline" aria-pressed={current} onClick={()=>setCurrent(!current)}>仅现岗技能</Button>}
+      <h2>{title}员工花名册</h2><span aria-live="polite">{rows.length.toLocaleString('zh-CN')} 人</span></div>
+    <div className="rb-layout">
+      <nav className="rb-nav" aria-label="组织目录">
+        <h3><I k="tree" s={18}/>组织目录</h3>
+        <button className="rb-root" aria-label={root} aria-current={active(!path.length)}
+          onClick={()=>{select([]);expand(undefined)}}><I k="org" s={17}/><span>{root}</span><b>{members.length.toLocaleString('zh-CN')}</b></button>
+        {ordered.map(([u,unit])=>{
+          const open=scoped||expanded===u
+          return <div key={u} className="rb-branch">
+            {!scoped&&<button aria-label={unit.label} aria-current={active(path.length===1&&path[0]===u)}
+              aria-expanded={open} onClick={event=>{
+                select([u]);expand(open&&path.length===1&&path[0]===u?undefined:u)
+                const target=event.currentTarget
+                requestAnimationFrame(()=>target.scrollIntoView({block:'nearest'}))
+              }}>
+              <I k="right" s={15}/><span>{unit.label}</span><b>{unit.count}</b>
+            </button>}
+            {open&&<div className="rb-subtree">{[...unit.departments].sort(([a],[b])=>a-b).map(([d,dept])=>
+              <button key={d} aria-label={dept.label} aria-current={active(path[0]===u&&path[1]===d)} onClick={()=>select([u,d])}>
+                <span>{dept.label}</span><b>{dept.count}</b>
+              </button>)}</div>}
+          </div>
+        })}
+      </nav>
+      <Card className="rb-members">
+        <LocalRows key={path.join('.')} rows={rows} inspect={inspect} revision={revision}
+          label={path.length===2?company?.label+' / '+label:label}/>
+      </Card>
     </div>
-    {usage.length>0&&<div className="v2-filters" role="group" aria-label="现岗技术人数">
-      <span>现岗技术</span>
-      {usage.map(({name,count})=><Button key={name} variant="outline" aria-pressed={current&&normalize(name)===query}
-        onClick={()=>{setValue(current&&normalize(name)===query?'':name);setCurrent(true)}}>
-        {name} {count} 人</Button>)}
-    </div>}
-    <Card>{scoped.some(m=>m.record)?<LocalRows key={JSON.stringify([value,unit,dept,fresh,review])}
-      rows={rows} inspect={inspect} revision={revision}/>:<EvidenceTable inspect={inspect} key={JSON.stringify([value,unit,dept,fresh,rotated,current])} table={{
-      title:'在册人员',source:canFilterSkills?(current?'仅列出现岗使用的技能，按员工申报统计。':'登记技能包含入职前和历任岗位。可按现岗使用情况筛选。'):'E11、E21、E32 · 近三年首次加入集团为新人',
-      columns:showRoles?['员工','部门','岗位','职务','职级','专业方向',current?'现岗技能':'登记技能','集团新人']:['员工','单位','部门','岗位','自报技能','集团新人'],
-      rows:rows.map(m=>({employee:m.id,values:showRoles?
-        [m.name,m.department,m.job,m.position??'',m.grade??'',m.specialty??'',(current?m.currentSkills:m.skills)||'未申报',m.fresh?'是':'否']:
-        [m.name,m.unit,m.department,m.job,m.skills||'未申报',m.fresh?'是':'否']}))
-    }}/>}</Card>
   </section>
 }
 

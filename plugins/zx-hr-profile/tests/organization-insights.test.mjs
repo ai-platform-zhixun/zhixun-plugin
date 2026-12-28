@@ -99,7 +99,24 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.equal(run.change,monthly?2.9:0.04)
   assert.equal(run.yearChange,newlyFormed?null:monthly?6.25:null)
   assert.equal(run.rank,book?1:monthly?4:7)
-  assert.equal(run.peers,focus?35:book?34:exchange?64:62)
+  const reclassified=group.revision==='c05cb4a729db53ff71f1926ccf3f36be'
+  if(reclassified){
+    const unit=group.units.findIndex(u=>u.label==='飞泰公司')
+    assert.equal(group.units[unit].count,165)
+    assert.deepEqual(group.structure[unit].map(d=>[d.label,d.count]),[
+      ['期货测试部',45],['证券基金测试部',38],['技术测试部',32],['系统部',17],
+      ['人力资源部',9],['审计部',6],['质控部',13],['纪检办公室',5],
+    ])
+    const people=group.directory.filter(p=>p.unit==='飞泰公司')
+    assert.equal(new Set(people.map(p=>p.id)).size,165)
+    for(const d of group.structure[unit]){
+      const selected=people.filter(p=>p.department===d.label)
+      assert.equal(selected.length,d.count)
+      assert.equal(selected.filter(p=>p.position==='部门正职').length,1)
+      assert.ok(selected.every(p=>p.path[0]===unit&&p.path[1]===d.index&&p.job&&p.grade))
+    }
+  }
+  assert.equal(run.peers,reclassified?36:focus?35:book?34:exchange?64:62)
   assert.equal(run.leave,88)
   assert.equal(run.travel,monthly?2:0)
   assert.equal(run.lastTravel,1)
@@ -112,7 +129,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     const cleaned=annual||group.directory.length===1081
     if(process.env.HR_VERIFY_CLEAN==='1')assert.ok(cleaned)
     assert.equal(rows.reduce((s,v)=>s+v.count,0),annual?1114:cleaned?1081:1115)
-    assert.equal(rows.reduce((s,v)=>s+v.groups,0),cleaned?56:focus?57:56)
+    assert.equal(rows.reduce((s,v)=>s+v.groups,0),reclassified?57:cleaned?56:focus?57:56)
     assert.ok(!JSON.stringify(group.profile).match(/演示|资料来源|本地资料|本部花名册/))
     const hq=await load(rows.find(r=>r.label==='集团本部').path)
     assert.equal(hq.profile.count,cleaned?337:371)
