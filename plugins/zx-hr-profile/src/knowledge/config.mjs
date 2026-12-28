@@ -25,7 +25,7 @@ export function facts(d,c){
  const quota=sum(c.seats),grade=[0,1,2].map(k=>sum(jobs.map(j=>j.grades[k])))
  const prof=sum(grade),goal=calcGoals(prof,c.ratio)
  const main=jobs[c.target],senior=main.grades[1]+(c.scope?main.grades[2]:0),type=c.scope?'中级及以上':'中级'
- const labor=jobs.filter(j=>j.hours[0]&&Number.isFinite(j.hours[2])).sort((a,b)=>b.hours[2]-a.hours[2])
+ const labor=jobs.filter(j=>(!d.month||!j.month||d.month===j.month)&&j.hours[0]&&Number.isFinite(j.hours[2])).sort((a,b)=>b.hours[2]-a.hours[2])
  const base={smart,d,jobs,trial:jobs.some((j,k)=>j.quota!==d.jobs[k].quota),quota,grade,prof,goal,senior,type,main,labor}
  const topics=evaluate(base,c)
  const ages=d.ages

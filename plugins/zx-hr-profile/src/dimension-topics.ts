@@ -190,7 +190,7 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
     ? topic('持续负荷与轮休',groupLoad+priority,[
       plot('持续高负荷人员',Object.entries(totals.units).map(([name,v])=>[name,v.sustained]),'人','parts')],[
       ['联','商务运营的 3 人既持续高负荷又两次推迟年假，其中洗车场 2 人、运营部主管 1 人。'],
-      ['缺','优先核对两个岗位的替班人选与可休时段。']
+      ['缺','优先为这两个岗位提供人员支持，保障正常休假。']
     ],source('轮休保障','休假安排'))
     : topic('工时去向与人员负荷',workChange+allocation,[
       plot('有效工时分配',[['项目',techMonth.project],['值守及其他',Number((techMonth.hours-techMonth.project).toFixed(2))]],'小时','parts'),
@@ -219,7 +219,7 @@ function organization(id:'group'|'dept', index:number, rows:Row[]):Topic[] {
       plot('11 月假别',absence[id],'人天','parts')],[
       ['比',group?'10 月 803 人天，11 月 864 人天。':'10 月 29 人天，11 月 36 人天，增加 7 人天。'],
       ['拆',group?'9 人长期病假，6 人休丧假。病假人天包括其他短期病假。':'年假 18 人天，占全部休假的一半。'],
-      ['缺',group?'需核实多次延休人员的替班安排。':'灾备演练前需核对日常值守由谁接手。']
+      ['缺',group?'优先保障反复延休人员的休假权益。':'兼任职责有重叠，暂不宜继续增加兼任负担。']
     ],source('休假安排'))
   ]
 }
@@ -333,7 +333,7 @@ function employee(id:string,index:number,r:Reading,rows:Row[]):Topic[] {
       ['拆',allocation.map(([k,v])=>k+' '+v+'%').join('，')+'。'],
       ['联','岗位分工为'+duty+'。按本月有效工时折算，'+biggest[0]+'约 '+fmt(Math.round(last.hours*biggest[1])/100)+' 小时。']
     ],pick(rows,'工作去向','本月对比')),
-    topic(name,id==='staff-gao'?'12 月 6 日值班和演练重叠 2 小时，需在 14—16 时安排替班。':d.proof[2]+'。',[
+    topic(name,id==='staff-gao'?'12 月 6 日值班和演练重叠 2 小时，短时冲突不足以证明长期缺人。':d.proof[2]+'。',[
       matrix('近期安排',id==='staff-gao'?[['值班','13:00—17:00',''],['演练','14:00—16:00',''],['待替班','2 小时','']]:
         [['出差与休假',d.proof[2],''],['后续安排',d.next,'']])],[
       ['联',id==='staff-gao'?'13—17 时值守，14—16 时兼任演练协调。'+d.proof[2]+'。':plain(d.proof[1])],
@@ -364,9 +364,9 @@ const consequences:Record<string,string>={
   '交易保障与交付':'到期的 5 项重点工作已验收 4 项，推迟的灾备演练仍需等通信线路复测。',
   '部门与员工绩效':'3 名连续优秀员工首次牵头所重点工作，其中 2 人的项目已通过验收。',
   '带教与独立操作':'两人各完成 2 次操作，4 次均一次通过，可逐步分担例行变更。',
-  '成果应用':'在其他系统推广前，需观察新规则是否漏报告警、能否减少人工核对时间。',
-  '持续负荷与轮休':'商务运营公司有三人持续高负荷且两次推迟年假，应优先落实替班。',
-  '工时去向与人员负荷':'两人连续三个月加班超过 30 小时，另有一人夜班集中，需分别安排分工和轮班。',
+  '成果应用':'成果评价优先考虑已经验证的业务效果，不能用试用数量代替实际贡献。',
+  '持续负荷与轮休':'商务运营公司有三人持续高负荷且两次推迟年假，优先保障这些岗位的休假和人员支持。',
+  '工时去向与人员负荷':'两人连续三个月加班超过 30 小时，另有一人夜班集中，优先减轻长期兼任负担并保障休息。',
 }
 
 function perspective(t:Topic,r:Reading,id:string,index:number){
@@ -376,8 +376,8 @@ function perspective(t:Topic,r:Reading,id:string,index:number){
   switch(t.name){
     case '年度晋升':return group?'专业技术序列晋升 '+professional+' 人，管理序列 '+totals.promoted+' 人。':'一线三人已晋升，后续可看能否独立承担系统变更或带队交付。'
     case '饱和度与变化':return group?'集团本月饱和度 118.5%，较上月增加 2.4 个百分点。':teamLoad
-    case '出差目的与变化':return group?'有 6 组行程目的地和时间重合，可先确认同一项目能否合并走访。':'本月出差主要用于系统联合测试，要同时留足现场值守人员。'
-    case '休假与替班':return group?'长期病假 9 人，丧假 6 人。先确认岗位替班，再为反复延休的员工确定休假日期。':'长期病假岗位需安排连续替班，两名推迟休假的员工还要重新排期。'
+    case '出差目的与变化':return group?'6 组行程目的地和时间重合，职责可能不同，不能据此认定人员重复投入。':'本月出差主要用于系统联合测试，现场岗位是否需要临时支持取决于实际职责覆盖。'
+    case '休假与替班':return group?'长期病假 9 人，丧假 6 人。人员支持优先覆盖反复延休的岗位。':'长期病假优先考虑临时替补，同时保障两名延休员工的休假权益。'
     case '教育与专业背景':return r.employee?.records.find(row=>row[0]==='当前岗位')?.slice(1).filter(Boolean).join('，')||plain(assessment(id,0).records[1][1])+'。'
     case '主责与协作分工':return plain(assessment(id,0).records[1][2])+'。'
     case '岗位与职责变化':return plain(assessment(id,1).records[0].slice(1).join('，'))

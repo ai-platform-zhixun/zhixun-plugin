@@ -42,7 +42,7 @@ function evidence(x:EmployeeReading){
     x.month+'投入率 '+l.rate+'%'+(x.uses[0]?'，'+x.uses[0][0]+'占 '+x.uses[0][1]+' 小时':''),x.finding)
   const voice=panel(6,x.signal||(!x.pulse.length?'缺少具名回访':x.pulse.some(p=>p.before!=null)?'可比回访项目持平':'仅有一期回访'),x.notes[6])
   const used=x.current.find(r=>Number(r.复用部门)>0)
-  const reuse=panel(1,used?'《'+used.成果+'》已被其他部门采用':'未见现岗成果被其他部门持续采用的记录',
+  const reuse=panel(1,used?'《'+used.成果+'》已被其他部门采用':'未见现岗成果被其他部门采用的记录',
     used?'已有成果可以共享。推广前仍需分清接收部门能独立使用的部分和依赖本人持续支持的部分。':'现岗交付和跨部门采用是两项不同的成绩。缺少后者时，不宜预先估计推广收益。')
   return {job,output,skill,match,rating,mentor,grade,honor,load,voice,reuse,verified}
 }
@@ -59,7 +59,7 @@ function decide(x:EmployeeReading,key:Decision['key']){
   const handover=rare?'优先核实谁能独立承接“'+rare.name+'”，再决定是否释放原岗。':
     '先确认原部门保留哪些职责、谁有独立履职记录，再决定调动范围。'
   const coaching='考察后备人选能否独立接任关键职责，再决定是否扩大其带队范围。'
-  const feedback=x.concern?'两方都对协作推进有保留。建议由本人负责专业结果，跨部门决策权待合作方确认实际协调成效后再定。':
+  const feedback=x.concern?'两方都对协作推进有保留。建议暂不扩大跨部门决策权，后续以实际协作成效作为授权依据。':
     x.gap?'对“'+x.gap.name+'”的评价有分歧，建议结合合作方对共同决策和交付的评价再授权。':
       '如需统筹多方，应先有合作部门认可的共同决策和交付结果。'
   const result=(conclusion:string,advice:string,...panels:Panel[])=>({conclusion,advice,panels})
@@ -72,7 +72,7 @@ function decide(x:EmployeeReading,key:Decision['key']){
     case 'team':return result(x.coaching?.report!=null?'已有被辅导者的评价，尚不能证明已培养出能够接任的骨干。':
       '目前无法确认带人成效，个人交付成绩只能说明本人承担过的责任。',coaching,mentor,output,job)
     case 'style':return result(x.personality?x.personality.brief+'偏好只用于理解协作方式。':'缺少有效的模拟自评，仅看可见协作记录。',feedback,rating,output,job)
-    case 'move':return result(rare?'优先留岗支援。整岗调出会给'+m.department+'留下需要先核实的能力缺口。':
+    case 'move':return result(rare?'优先留岗支援。同岗仅本人登记这项能力，不能据此认定无人可替。整岗调配取决于原岗职责能否由其他人承担。':
       x.reuse?share:high?'目前没有可直接外借的人力余量依据。若需长期支援，原岗职责也要同步调整。':
       '暂不承诺整岗调出。还需原部门的接续安排和接收方的具体职责。',handover+(high?'即使短期支援，也要同步减少原岗任务。':''),skill,load,output)
     case 'share':return result(share,x.reuse?'接收部门能独立使用的成果先共享。确需长期依赖本人时，再评估原部门的接续成本。':
@@ -100,7 +100,7 @@ function decide(x:EmployeeReading,key:Decision['key']){
       '只有关键职责确有缺口、内部培养周期又赶不上业务需要时，再比较外部引进成本。',skill,job,output)
     case 'proof':return result(verified.length?'“'+verified.slice(0,2).join('”“')+'”有现岗贡献佐证，可列作部门盘点线索。':
       '暂时找不到能直接对应现岗验收的登记能力，不能按登记数量确认人才储备。',
-      lead?'把已独立牵头的工作与参与交付的工作分开登记，分别确定可承担范围。':'核清本人在成果中的责任后，再认定可独立承担的能力。',match,output,grade)
+      lead?'牵头与参与的责任范围不同，授权以本人实际负责的成果为限。':'核清本人在成果中的责任后，再认定可独立承担的能力。',match,output,grade)
     case 'succession':return result(x.repeated?'同类工作已有持续独立负责的记录，可以进入关键岗位接任考察。':
       '持续独立负责的证据仍不充分，暂不能按可直接接任安排。','接任前还要对照目标岗位的决策权限、责任跨度和原岗接续条件。',output,job,rating)
     case 'performance':return result(!annual?'缺少已发布的年度考核，现岗贡献可单列评议。':annual.period==='现岗'?

@@ -204,7 +204,7 @@ function department(profile,catalog){
    for(const [name] of register)skills.add(name)
    return {name:shortRole(r.label),fullName:r.label,label:r.label,on:post?.on??0,levels:grades,recent:post?.recent??0,n:r.n,quota:r.slots-r.frozen,critical:r.critical,
      grades,mg:r.n-sum(grades),experts:post?.experts??0,register,skills:[...skills],
-     hours:post?.hours??[0,0,null],absence:post?.absence??[0,0]}
+     month:post?.month,hours:post?.hours??[0,0,null],absence:post?.absence??[0,0]}
  }).sort((a,b)=>b.quota-a.quota)
  if(sum(jobs.map(j=>j.n))!==p.count||sum(jobs.map(j=>j.mg))!==p.heads+p.deputies)
    throw Error('管理与专业人员汇总不一致')

@@ -89,3 +89,13 @@ test('skill trial counts registrations and never reuses headcount or training to
  assert.equal(facts(dept,c).profile.below,null)
  assert.equal(facts(dept,c).topics[3].status,'暂无记录')
 })
+test('persistent individual pressure remains visible when the job average is under a trial threshold',()=>{
+ const d={...dept,jobs:jobs.map((j,i)=>i?j:{...j,hours:[10,1,101]}),review:{pressure:[['应用工程师',1]]}}
+ const c={...preset(d),load:120}
+ const t=facts(d,c).topics[3]
+ assert.equal(t.alerts.length,1)
+ assert.match(t.alerts[0].proof,/连续三个月/)
+ assert.doesNotMatch(t.alerts[0].title,/平均.*超/)
+ const both=facts(d,{...c,load:100}).topics[3]
+ assert.equal(both.alerts.length,1)
+})

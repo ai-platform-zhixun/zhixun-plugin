@@ -111,7 +111,7 @@ export function readEmployee(input:Input){
   const repeated=times>=2&&!!featured?.任务能力
   const reuse=current.some(r=>(numeric(r.复用部门)??0)>0)
   const work=featured?.任务能力||specialty||m.job
-  const area=m.initiative&&specialty?.includes(m.initiative)?m.initiative:specialty||work
+  const area=work
   const {pulse,before,after,signal,message}=readPulse(table(6,'敬业度回访对照'))
   const effort=readEffort(p.sections[5],rows(5,'每月投入'),m.job)
   const style=rows(3,'工作中的表现')
@@ -125,7 +125,7 @@ export function readEmployee(input:Input){
     '目前只能依据'+(outputs.length?'过往经历':'本人登记和任职记录')+'寻找人选，尚不能判断'+p.title+'能否承担现岗同类工作的牵头责任。'
   const proof=featured?(repeated?'转入现岗后，已 '+times+' 次牵头完成“'+work+'”工作并通过验收':'现岗'+(leads.length?'牵头':'参与')+'的《'+featured.成果+'》已通过验收')+'。':''
   const distribution=peer?concentration+'。外部门如需这项经验，优先考虑留岗支援。整岗调出前，需确认原部门有谁能接续。':
-    reuse?'已有成果被其他部门持续采用。可先在采用部门推广已有做法，再决定是否需要人员长期调入。':
+    reuse?'已有现岗成果被其他部门采用。优先共享成果，调人还需考虑原岗职责能否由其他人承担。':
     effort.latest?.rate!=null&&effort.latest.rate>100?'最近一个月核实工时已超过净应出勤，跨部门增派职责需同步调整原岗承担的工作。':
     '现有记录无法说明原部门能否释放这个岗位，跨部门调配还需核实接续安排。'
   const collaboration=collaborationReading({personality,evaluation,observed:style,lead:leads.length>0,contribution:!!featured,reused:reuse})
@@ -136,7 +136,7 @@ export function readEmployee(input:Input){
     '从'+previous.部门+previous.岗位+'转入'+m.department+'后，'+(current.length?'已有新岗位验收记录。需要衔接两类业务时，可作为内部人选考察。':'尚缺现岗验收记录。原岗经历可用于寻找跨岗人选，现岗承责范围仍需另行判断。'):
     '当前主岗为'+m.job+(specialty?'，专业方向为'+specialty:'')+'。'+(m.initiative?'盘点“'+m.initiative+'”的人力时，应按实际承担的职责核定可用力量。':'暂无跨岗历练依据，跨专业任用还需目标岗位的履职记录。')
   const scope=!featured?'暂无可归到现岗的验收贡献，不能从参与名单推定牵头经历。':
-    (repeated?'最近一次牵头的《'+featured.成果+'》通过验收，已在同类工作中多次独立完成交付。':proof)+(leads.length?(reuse?'有成果被持续采用，跨部门推广可把本人列入专业负责人选。':
+    (repeated?'最近一次牵头的《'+featured.成果+'》通过验收，已在同类工作中多次独立完成交付。':proof)+(leads.length?(reuse?'有成果被其他部门采用，是否扩大授权还要看本人在该成果中的职责。':
       '可考察同类专项牵头。尚无持续复用记录，跨部门推广的成效仍待验证。'):
       '已能看清个人贡献。若考虑扩大到整体牵头，还缺承担最终交付责任的记录。')
   const capability=peer?concentration+'。'+(common?'相比之下，“'+common.name+'”同岗均有登记。':'')+

@@ -20,20 +20,20 @@ type GroupQuestion = {
 // V1.1 references stay in the question bank. Only the manager's question is shown on the page.
 export const groupFollowUps: GroupQuestion[] = [
   {
-    dimension: 2, scenario: '组织能力02', question: '两项延期工作卡在哪一步？',
-    answer: '灾备演练要先完成通信线路复测，12 月 4 日前确认能否在 6 日演练。产区调研缺两个产区的样本，12 月 15 日核对补访记录。前者要协调测试时间，后者要落实现场走访。'
+    dimension: 2, scenario: '组织能力02', question: '两项延期是否需要增派人手？',
+    answer: '两项延期暂不支持增员。灾备演练等待线路复测，调研还需补访两个产区，尚无共同岗位持续缺人的证据。'
   },
   {
     dimension: 1, scenario: '配置12、配置15', question: '哪些岗位需要提前交接？',
-    answer: '先安排物业设备维护岗。未来一年物业预计退休 12 人，9 人已有人接替，剩下 3 人中有 1 人明年 3 月轮岗、6 月退休。建议 12 月 25 日前确定接替人，3 月轮岗前安排独立值班。'
+    answer: '先安排物业设备维护岗。未来一年物业预计退休 12 人，9 人已有人接替，剩下 3 人中有 1 人明年 3 月轮岗、6 月退休。接任评估优先覆盖这名员工的现岗职责，交接窗口取决于轮岗时间。'
   },
   {
     dimension: 2, scenario: '组织能力14、组织能力15', question: '连续优秀和优秀新人各有多少？',
     answer: performanceAnswer
   },
   {
-    dimension: 3, scenario: '工时07、工时15', question: '哪些岗位最需要安排替班？',
-    answer: groupLoad+priority+'涉及洗车场 2 人、运营部主管 1 人，先给这 3 人落实替班。'
+    dimension: 3, scenario: '工时07、工时15', question: '哪些岗位应优先获得人员支持？',
+    answer: groupLoad+priority+'涉及洗车场 2 人、运营部主管 1 人，优先保障这两个岗位的正常休假，避免长期依赖少数人。'
   },
   {
     dimension: 0, scenario: '结构01、结构06', question: '跨单位协作的重点工作进展如何？',
@@ -56,7 +56,7 @@ export const groupFollowUps: GroupQuestion[] = [
     answer: '16 项成果已被采纳，用于品种研究 7 项、交割规则评估 5 项、产业服务 4 项。其中 11 项没有获奖。比如，产业链调研提出的库存跟踪建议已用于品种月报。'
   },
   {
-    dimension: 3, scenario: '工时30、工时33', question: '出差增加在哪里，哪些行程可以合并？',
-    answer: '11 月出差 287 人次，环比多 88 人次。联调上线增加 38 人次，市场调研增加 32 人次，两项占增量的 79.5%。有 6 组行程时间和目的地重合，先核对拜访对象与任务，再决定是否合并。'
+    dimension: 3, scenario: '工时30、工时33', question: '出差增加是否说明人力重复投入？',
+    answer: '11 月出差 287 人次，环比多 88 人次。联调上线增加 38 人次，市场调研增加 32 人次，两项占增量的 79.5%。有 6 组行程时间和目的地重合，没有职责重叠的依据，暂不建议压缩人员投入。'
   }
 ]

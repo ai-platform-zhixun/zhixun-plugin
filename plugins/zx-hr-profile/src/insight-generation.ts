@@ -221,7 +221,7 @@ function workChangePlot(months: ReturnType<typeof completeMonths>): InsightPlot 
         number(difference) +
         ' 小时，其中约 ' +
         number((100 * calendar) / difference) +
-        '% 对应累计工作日变化。可先核对排班及工作日安排，再看任务量和日均投入。',
+        '% 对应累计工作日变化。总量增长不能说明人手不足，调整编制还需同一岗位持续承压的证据。',
     }
   }
   return {
@@ -327,7 +327,7 @@ function rotationPlot(x: Data): InsightPlot | undefined {
         rows,
         note:
           rows.map((item) => item.label + ' ' + item.value + ' 人').join('，') +
-          '。建议先为重合人员核对两项计划日期与岗位交接。',
+          (Number(row.轮岗与预计退休交集)>0?'。两份名单有重合，只有离岗时间冲突且职责无人承担时，才需要提前调配。':'。计划人数不能直接相加推算岗位缺口。'),
       }
     : undefined
 }

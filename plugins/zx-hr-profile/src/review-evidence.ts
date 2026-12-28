@@ -1,4 +1,5 @@
 import type { Signals } from './org-reading.ts'
+import { pressureDecision } from './workload-policy.ts'
 import { shortRole } from './structure-review.ts'
 
 export function skillRows(s:Signals){
@@ -26,18 +27,23 @@ export function skillDecision(row?:SkillRow){
   const key=row.job+'的'+row.name
   if(row.below){
     const fact=key+'有 '+row.below+' 人自评低于岗位参考要求。'
-    const priority=row.upper?'其中 '+row.upper+' 人为中级及以上，优先核实该职级的专业要求是否达标。':'自评不足以认定岗位能力缺口。'
+    const priority=row.upper===row.below?'差异均涉及中级及以上人员，值得优先核对相应职级的专业评定。':row.upper?'其中 '+row.upper+' 人为中级及以上，培养资源优先用于已确认的差距。':'自评不足以认定岗位能力缺口。'
     return {analysis:fact+priority,advice:'将'+row.name+'列为'+row.job+'的专业评定重点。确认存在共性差距后再安排专项培养，个别差距纳入个人发展计划。'}
   }
   return row.missing?{analysis:key+'还有 '+row.missing+' 人未登记，当前无法判断整体覆盖。',advice:'先核对现有评审记录，再决定是否追加培训。'}:
     {analysis:key+'的自评均达到岗位参考要求。',advice:'暂不追加普遍培训预算，岗位任用仍以专业评定为准。'}
 }
 export function workloadRows(s:Signals){
-  return (s.team.staffing?.posts??[]).flatMap(p=>p.hours&&p.month?[{
-    job:shortRole(p.label),n:p.hours[0],high:p.hours[1],rate:p.hours[2],month:p.month,
-    leave:p.absence?.[1]?100*p.absence[0]/p.absence[1]:null,
-    lasting:s.review?.pressure?.find(t=>t[0]===p.label)?.[1]
-  }]:[]).sort((a,b)=>(b.lasting??0)-(a.lasting??0)||b.high-a.high)
+  const period=s.review?.months?.at(-1)?.[0]
+  return (s.team.staffing?.posts??[]).flatMap(p=>{
+    if(!p.hours||!p.month||period&&p.month!==period||!p.hours[0]||!Number.isFinite(p.hours[2]))return []
+    const n=p.hours[0],high=p.hours[1],rate=p.hours[2]
+    const found=s.review?.pressure?.find(t=>t[0]===p.label)?.[1]
+    const lasting=found!=null&&Number.isInteger(found)&&found>=0&&found<=n?found:undefined
+    return [{job:shortRole(p.label),n,high,rate,month:p.month,
+      leave:p.absence?.[1]?100*p.absence[0]/p.absence[1]:null,
+      lasting,decision:pressureDecision(rate,lasting)}]
+  }).sort((a,b)=>(b.lasting??0)/b.n-(a.lasting??0)/a.n||b.high/b.n-a.high/a.n)
 }
 export function rollout(s:Signals){
   const e=s.review, project=e?.project, research=e?.allocation?.find(row=>row[0]==='研发')?.[1]

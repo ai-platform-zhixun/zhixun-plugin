@@ -57,7 +57,7 @@ export const fullCount=(levels:number[]|undefined,n:number):levels is number[]=>
   levels?.length===5&&levels.every(validCount)&&levels.reduce((a,b)=>a+b,0)===n
 const knownAges=(ages:number[],count:number)=>ages.length===3&&ages.every(validCount)&&ages.reduce((a,b)=>a+b,0)===count
 const concentratedAges=(ages:number[],count:number)=>count>=8&&ages.length===3&&ages.every(validCount)&&
-  ages.reduce((a,b)=>a+b,0)<=count&&ages[2]/count>=.4&&(count-ages[1]-ages[2])/count<.2
+  ages.reduce((a,b)=>a+b,0)===count&&ages[2]/count>=.4&&(count-ages[1]-ages[2])/count<.2
 
 // Use the same evidence in the first card, personnel detail and scoped answers.
 export function staffingSignal(s:Signals,count:number){
@@ -75,12 +75,12 @@ export function staffingSignal(s:Signals,count:number){
   const ageFlag=concentratedAges(f.ages,count)
   const signal=(topic:'职级'|'年龄',text:string,alert:boolean)=>({topic,text,alert,gradeGap,senior,older,ageFlag})
   const policy=team.staffing
-  if(policy?.reference&&sum(policy.bands)>0&&policy.bands[2]*100>sum(policy.bands)*policy.reference[2])
+  if(policy?.reference&&sum(policy.bands)>0&&policy.bands[2]*100>sum(policy.bands)*(policy.reference[2]+5))
     return signal('职级','初级及以下占专业人员 '+share(policy.bands[2],sum(policy.bands)),true)
   if(gradeGap)return signal('职级',roleName(gradeGap.label)+'暂无中级人员',true)
-  if(senior)return signal('年龄',senior.label+'45 岁及以上占 '+share(senior.facts.ages[2],senior.count),true)
-  if(older)return signal('年龄',roleName(older.label)+'暂无 35 岁以下人员',true)
-  if(ageFlag)return signal('年龄','45 岁及以上占 '+share(f.ages[2],count)+'，关注接续',true)
+  if(senior)return signal('年龄',senior.label+'45 岁及以上占 '+share(senior.facts.ages[2],senior.count),false)
+  if(older)return signal('年龄',roleName(older.label)+'暂无 35 岁以下人员',false)
+  if(ageFlag)return signal('年龄','45 岁及以上占 '+share(f.ages[2],count),false)
   if(!count)return signal('年龄','暂无在岗人员，配置待核',true)
   if(validGrades&&team.levels!.slice(2).every(n=>n>0))return signal('职级','高、中、初级均有人员',false)
   if(!knownAges(f.ages,count))return validGrades?signal('职级','中级人员占 '+share(team.levels![3],count),false):
@@ -113,8 +113,6 @@ export function diagnose(s:Signals,count:number){
   const senior=config.senior??ranked(children.filter(c=>c.count>=8),c=>c.facts.ages[2]/c.count)[0]
   const units=children.length?children.map(c=>({name:c.label,n:c.count,...selectFacts(c.facts)})):
     roles.map(r=>({name:roleName(r.label),n:r.n,...selectFacts(r)}))
-  const sole=roles.find(r=>r.critical&&r.n===1)
-  const thin=roles.find(r=>r.critical&&r.n>=2&&r.verified<2)
   const lacks=ranked(units.filter(r=>r.short>0),r=>r.short)
   const excess=ranked(units.filter(r=>r.over>0),r=>r.over)
   const lack=lacks[0], extra=excess[0]
@@ -136,7 +134,8 @@ export function diagnose(s:Signals,count:number){
   const flow=team.hires!=null&&team.exits!=null&&change===team.hires-team.exits+transfer
     ?'入职 '+team.hires+' 人，离职 '+team.exits+' 人'+(transfer?'，净调'+(transfer>0?'入 ':'出 ')+Math.abs(transfer)+' 人':''):''
   const pressure=ranked(units.filter(r=>r.n>0&&r.high>0&&r.high<=r.n),r=>r.high/r.n)[0]
-  const sustained=ranked(units.filter(r=>r.sustained>0),r=>r.sustained)[0]
+  // Compare the share within each unit. A larger headcount alone is not a stronger case for extra posts.
+  const sustained=ranked(units.filter(r=>r.sustained>0&&r.sustained<=r.n),r=>r.sustained/r.n)[0]
   const highNote=pressure?pressure.name+'高负荷 '+pressure.high+' / '+pressure.n+' 人，占 '+share(pressure.high,pressure.n):
     sustained?sustained.name+'持续高负荷 '+sustained.sustained+' 人':travel?.facts.frequent?travel.label+'频繁出差 '+travel.facts.frequent+' 人':
     f.high?'本月 '+f.high+' 人高负荷':'本月未见高负荷'
@@ -148,7 +147,7 @@ export function diagnose(s:Signals,count:number){
     missed?missed+' 项未按期验收':next?next.label+'下月交付 '+next.upcoming+' 项':
     w.direction||(!w.due?'本月没有到期工作':'本月全部按期验收')
   const workRisk=!!(late||missed)
-  const link=late?.facts.short?late:undefined
+  const link=ranked(children.filter(c=>c.due>c.met&&c.facts.short>0),c=>c.facts.sustained/(c.count||1))[0]
   const evidence=link?link.label+'缺编 '+link.facts.short+' 人，同时有 '+(link.due-link.met)+' 项未按期验收':
     workRisk?workNote:w.due?'本月 '+w.due+' 项工作均按期验收':'本月没有到期工作'
   const d=deriveStructure(s)
@@ -156,12 +155,17 @@ export function diagnose(s:Signals,count:number){
   const ongoing=sustained?sustained.name+'有 '+sustained.sustained+' 人连续三个月高负荷':''
   let reading=(!gap&&mix?'总量平衡，':'')+(link?'':structure+'，')+evidence+'。'+pressureText+'。'
   let action=''
+  const loadDecision=sustained?
+    {analysis:ongoing+'，占该范围的 '+share(sustained.sustained,sustained.n)+'。',advice:'优先评估'+sustained.name+'的同专业调配空间。排除临时离岗影响后仍有长期缺口，再评估编制。'}:
+    f.sustained>0?{analysis:'有 '+f.sustained+' 人连续三个月高负荷，现有汇总不能定位到岗位。',advice:'先按岗位确认压力分布，暂不据此调整部门编制。'}:
+    pressure||f.high?{analysis:pressureText+'。单月高峰不足以证明存在长期缺口。',advice:'优先考虑短期调配，暂不新增常设岗位。'}:
+    {analysis:highNote+'。',advice:units.length?'维持现有人员安排，不能把未达高负荷线的人数当作可外借人力。':'缺少岗位负荷对照，暂不判断人员余量。'}
   if(link){
     reading=evidence+'。'+(ongoing&&sustained?.name!==link.label?ongoing+'。':'')
-    action='优先为'+link.label+'安排同专业支援。若延期环节确实缺少该岗位的人手，再优先补员。'
+    action='缺编与延期同时出现，尚不能确认二者有因果关系。若空缺岗位确实承担受影响的职责，优先使用已有空编调入同专业人员。'
   }else if(d&&(d.gaps.length||d.missing.length||d.managerIssue)){
-    reading=d.summary.analysis+'本月'+delivery+'。'
-    action=d.summary.advice
+    reading=d.structureOnly.analysis+'本月'+delivery+'。'
+    action=d.structureOnly.advice
   }else if(d?.appGap&&d.app){
     const middle=d.app.levels[1]
     const capacity=gap>0?'可用编制尚余 '+gap+' 人':gap<0?'在册人数超出可用编制 '+(-gap)+' 人':'部门已满编'
@@ -173,17 +177,25 @@ export function diagnose(s:Signals,count:number){
   }else if(d?.changes.length){
     reading=d.grades.analysis+'本月'+delivery+'。'
     action=d.grades.advice
+  }else if(config.gradeGap){
+    reading=roleName(config.gradeGap.label)+'已有高级或专家和初级人员，中级职级出现空档。现有记录不能判断是否缺人。'
+    action='对照该岗中级职责与任职标准，优先从内部培养或同专业调配中补足。'
   }else if(mix&&lack&&extra)action='先比较缺编和超编岗位的专业要求，技能匹配时优先内部调配。'
-  else if(lack)action='优先为'+lack.name+'补充能独立承担职责的人员。'
-  else if(extra)action='区分临时支援和长期超编，优先向专业相近的空岗调配。'
-  else if(sustained){
-    reading=delivery+'。'+(pressure&&pressure.name!==sustained.name&&points>0?pressureText+'，':'')+ongoing+'。'
-    action=(pressure&&pressure.name!==sustained.name&&points>0?pressure.name+'先安排短期支援，':'')+sustained.name+'优先调整长期分工，下月观察负荷变化。'
-  }else if(thin||sole)action='为'+roleName((thin??sole)!.label)+'安排第二人参与关键工作，降低人员离岗的影响。'
-  else if(pressure&&points>0)action='先在'+pressure.name+'分担集中任务，避免按单月峰值扩大长期编制。'
-  else if(clustered||ageFlag||older)action='优先为缺少后备力量的岗位培养接替人选。'
-  else if(units.length)action='维持当前配置，下一轮补员优先考虑关键专业的长期接续。'
-  return {change,year,now,difference,gap,missed,travel,misaligned,vacancy,senior,older,ageFlag,clustered,
+  else if(lack)action='先区分'+lack.name+'的长期空缺和阶段性需求。确有常态缺口时优先使用现有空编，内部无合适人选再招聘。'
+  else if(extra)action='区分临时支援和长期超编，只有专业要求匹配才考虑向其他空岗调配。'
+  else if(workRisk){
+    reading=evidence+'。'+(ongoing?ongoing+'。':'')+'仅凭延期无法认定专业能力不足。'
+    action=sustained?loadDecision.advice:'延期不足以支持增编。若同一岗位长期承压，再评估内部调配和专业培养需求。'
+  }else if(sustained){
+    reading=delivery+'。'+(pressure&&pressure.name!==sustained.name&&points>0?pressureText+'，':'')+loadDecision.analysis
+    action=(pressure&&pressure.name!==sustained.name&&points>0?pressure.name+'本月压力较集中。':'')+loadDecision.advice
+  }else if(f.sustained>0||pressure||f.high)action=loadDecision.advice
+  else if(!count||!units.length){
+    reading='当前缺少可比较的岗位人数和工作负荷，无法判断人力是否充足。'
+    action='暂不调整人员配置。'
+  }else if(gap)action='按岗位区分临时占用与常态职责，人员总量差额不能直接作为调整编制的依据。'
+  else action='维持现有人员配置。新增长期职责时，优先评估同专业岗位的承接能力。'
+  return {loadDecision,change,year,now,difference,gap,missed,travel,misaligned,vacancy,senior,older,ageFlag,clustered,
     empty,mix,teamNote,highNote,workRisk,workNote,structure,action,reading,pressure,sustained,units,
     pressureText,roleConcern,config,flow}
 }
