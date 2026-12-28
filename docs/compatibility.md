@@ -6,6 +6,8 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 1.0.45 | Windows RC2 光影入口，独立窗口、综合候选与默认菜单 1 实测，沿用 1.0.44 的组织四维和员工七维 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K198](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 88e14b9、桌面 76c49a947，integrated-vIckoJ |
+| zx-hr-profile | 1.0.44 | Windows RC2 组织三卡和直属一级对比，月度演示库单独只读，菜单 1 实测 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 36e33c4、桌面 165dc8521，integrated-zaBpvW |
 | zx-hr-profile | 1.0.24 | RC2 员工第三维为 360评价，六项雷达、角色对照、标签与九维解读，原有图表保留 | 未验 | 0.3.0-rc.2 | Windows 开发候选，未发布 |
 | zx-hr-profile | 1.0.22 | Windows RC2 组织四维和员工五维用墨蓝强调关键判断和数据，区分个人贡献与团队交付，保留 1.0.21 共享来源与紧凑原图 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |
 | zx-hr-profile | 1.0.20 | Windows RC2 组织四维和员工五维保留原图表，按业务直达，标签同义同色，综合与子维度判断、按需依据 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |
