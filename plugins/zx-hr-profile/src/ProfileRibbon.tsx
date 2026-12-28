@@ -1,4 +1,3 @@
-import { InsightLogo } from './InsightLogo'
 import type { ReactNode } from 'react'
 import brand from './brand.png'
 import { I } from './Charts'
@@ -35,7 +34,7 @@ export function ProfileRibbon({ kind, active, insights, navigate, children, chat
         </button>}
         {labels.map((label, i) => (insights || i > 0) && (
           <button type="button" key={label} aria-pressed={active === i} onClick={() => navigate(i)}>
-            {i === 0 ? <InsightLogo size={25}/> : <I k={symbols[i - 1]} s={25} />}
+            <I k={i === 0 ? 'sparkle' : symbols[i - 1]} s={25} />
             <span>{label}</span>
           </button>
         ))}

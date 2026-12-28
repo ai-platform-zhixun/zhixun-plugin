@@ -174,6 +174,8 @@ test('Home is a direct organization picker without headcount or analytics', () =
 
 test('Profile ribbon leads directly to insights and the nine working dimensions', () => {
   const { ProfileRibbon } = renderModule('src/ProfileRibbon.tsx').exports
+  const { I } = renderModule('src/Charts.tsx').exports
+  const icon = renderToStaticMarkup(createElement(I, { k: 'sparkle', s: 25 }))
   for (const [kind, labels] of Object.entries({
     org: ['智询洞察', '组织结构', '人员配置', '组织能力', '工时投入'],
     person: ['智询洞察', '基本信息', '关键历练', '能力素质', '成就信息', '工作投入'],
@@ -182,8 +184,15 @@ test('Profile ribbon leads directly to insights and the nine working dimensions'
     assert.ok(html.includes('展开智询') && html.indexOf('展开智询')<html.indexOf('智询洞察'))
     assert.deepEqual(Array.from(html.matchAll(/<span>([^<]+)<\/span>/g), m => m[1]), labels)
     assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1)
-    assert.equal((html.match(/<svg/g) ?? []).length, labels.length - 1)
-    assert.match(html, /<img [^>]*class="hr-insight-logo"[^>]*><span>智询洞察<\/span>/)
+    assert.equal((html.match(/<svg/g) ?? []).length, labels.length)
+    assert.ok(html.includes(icon + '<span>智询洞察</span>'))
+    assert.match(html, /<img [^>]*>智询<\/button>/)
+    assert.doesNotMatch(html, /hr-insight-logo/)
+    const report = renderToStaticMarkup(createElement(ProfileRibbon, {
+      kind, active: 0, insights: true, navigate() {}, dimensionLabels: labels.slice(1),
+    }))
+    assert.ok(report.includes(icon + '<span>智询洞察</span>'))
+    assert.doesNotMatch(report, /<img/)
     assert.doesNotMatch(html,/概览|全部信息|人力资源规划|标签找人/)
     const filtered = renderToStaticMarkup(createElement(ProfileRibbon, {kind, active: 1, insights:false, navigate() {}}))
     assert.doesNotMatch(filtered,/智询洞察|概览|全部信息/)
