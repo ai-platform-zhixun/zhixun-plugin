@@ -221,6 +221,10 @@
   & .oi-tree.oi-plan-tree{padding-block:14px}
   & .oi-plan-tree .oi-branches{grid-template-columns:repeat(4,minmax(0,1fr));max-width:1100px}
   & .oi-plan-tree .oi-branches:before{left:12.5%;right:12.5%}
+  & .oi-plan-tree .oi-branches[data-adaptive=true]{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 0;max-width:100%;padding-top:18px}
+  & .oi-plan-tree .oi-branches[data-adaptive=true]>div{flex:1 1 228px;max-width:330px}
+  & .oi-plan-tree .oi-branches[data-adaptive=true]:before,& .oi-plan-tree .oi-branches[data-adaptive=true]>div:before{display:none}
+  & .oi-plan-tree .oi-branches>div>button span{display:block;white-space:nowrap;margin:3px 0 0}
   & .oi-plan-tree .oi-branches>div>button{padding:8px;background:var(--paper,var(--surface));border:1px solid var(--tintBorder);color:var(--oi-ink)}
   & .oi-plan-tree .oi-branches span{margin-left:12px;font-weight:500;color:var(--oi-blue)}
   @container (max-width: 880px) {

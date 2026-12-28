@@ -6,13 +6,14 @@ import hashlib as v2_hash
 V2_SHA = "1da6f1d1ea062ce8dc3947d6f663337857d4f6876cadd7fb136f2e82e49ee7fe"
 V2_MONTHLY_SHA = "dc3251a4ac46c53082b944761cb57ace1c17c17216716f426f9c06ee9875845d"
 V2_PLAN_SHA = "bbcd3128baa76876538a6cc8795ca7952e1fbb88f51e339a94fe68269e0fbe93"
+V2_EXCHANGE_SHA = "6afb36823f03c7921d0f060f0cee5aa86e9b7dcb42517efd82c3a44c97db75cd"
 V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
 
 
 def v2_approved(file):
     with V2Path(file).open("rb") as stream:
-        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA)
+        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA)
 
 
 def v2_table(title, headings, rows, source, links=False):
@@ -47,10 +48,11 @@ def v2_read(db, body):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26')").fetchall()}
     monthly, planned = 'O14' in tables, 'O18' in tables
+    exchange = 'O26' in tables
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
-               revision=(V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
+               revision=(V2_EXCHANGE_SHA if exchange else V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
           a.记录号 AS 任职,a.职务,a.职级,a.起日 AS 现岗起日,
@@ -101,7 +103,7 @@ def v2_read(db, body):
         labels=structure[scope_path[0]] if scope_path else units
         out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
     else:
-        out["profile"]=v2_org(db,name,unit,"部门",monthly,planned)
+        out["profile"]=v2_org(db,name,unit,"部门",monthly,planned,exchange)
     return out
 
 
@@ -569,7 +571,82 @@ def v2_planned_sections(db,count,fresh,checked,outside,work):
     return structure,staffing
 
 
-def v2_org(db,name,unit,level,monthly,planned=False):
+def v2_service_sections(db, count, fresh, positions, previous, people):
+    """Use active responsibilities for the org chart and active assignments for staffing."""
+    duties=db.execute("""SELECT j.名称,h.职责,b.分工,j.核心任务,j.交付物
+        FROM O13 h JOIN O16 b ON h.记录号=b.职责 JOIN O21 a ON b.额度=a.记录号 AND a.部门=h.组织
+        JOIN O12 j ON j.记录号=a.岗位 WHERE h.组织 IN (SELECT 部门号 FROM v2_scope)
+          AND DATE '2026-11-30' BETWEEN b.生效日 AND coalesce(b.止日,DATE '9999-12-31')
+          AND DATE '2026-11-30' BETWEEN h.生效日 AND coalesce(h.止日,DATE '9999-12-31')
+          AND DATE '2026-11-30' BETWEEN a.起日 AND coalesce(a.止日,DATE '9999-12-31')
+        ORDER BY a.记录号,h.记录号""").fetchall()
+    links=db.execute("""SELECT p.名称,q.名称,s.业务范围,s.交接材料,s.独立验证 FROM O26 s
+        JOIN O11 p ON p.记录号=s.送测部门 JOIN O11 q ON q.记录号=s.测试部门
+        WHERE s.生效日<=DATE '2026-11-30' AND (p.记录号 IN (SELECT 部门号 FROM v2_scope)
+             OR q.记录号 IN (SELECT 部门号 FROM v2_scope)) ORDER BY s.记录号""").fetchall()
+    reporting=db.execute("""SELECT s.员工,s.姓名,s.岗位,s.职务,l.姓名,l.职务,l.员工,l.岗位
+        FROM O17 r JOIN v2_scope s ON s.任职=r.下属任职 JOIN v2_scope l ON l.任职=r.上级任职
+        WHERE r.类型='行政' AND r.起日<=DATE '2026-11-30' AND (r.止日 IS NULL OR r.止日>=DATE '2026-11-30')
+        ORDER BY l.职务='部门正职' DESC,l.员工,s.员工""").fetchall()
+    spans=V2Groups(list)
+    leads={}
+    for eid,person,_,_,lead,role,key,job in reporting:
+        spans[key].append((eid,person))
+        leads[key]=(role,lead,job)
+    roots=set(spans)-{r[0] for r in reporting}
+    members=db.execute("""WITH declared AS (
+           SELECT c.员工,string_agg(k.名称,'、' ORDER BY c.记录号) AS 登记技能
+           FROM E32 c JOIN E31 k ON k.记录号=c.能力 JOIN v2_scope v ON v.员工=c.员工 GROUP BY c.员工)
+        SELECT v.员工,v.姓名,v.岗位,v.职级,if(v.新人,'是','否'),d.登记技能 FROM v2_scope v
+        LEFT JOIN declared d ON d.员工=v.员工 ORDER BY v.岗位号,v.员工""").fetchall()
+    validated={r[0]:r[-1] for r in people}
+    seats={p[2]:p for p in positions}
+    jobs=list(dict.fromkeys(p[0] for p in duties))
+    configs=[]
+    for job in jobs:
+        p=seats[job]
+        assigned=[m for m in members if m[2]==job]
+        configs.append((job,p[3]-p[4],p[5],p[6],sum(m[4]=='是' for m in assigned),
+                        sum(m[0] in validated for m in assigned)))
+    topics=len({d[1] for d in duties})
+    desc='按岗位分配任务，直接汇报关系按行政任职核对。'
+    if links:
+        desc=(f"独立承接{'、'.join(s[0] for s in links)}的测试。各部门交付版本基线和自测结果。" if len(links)>1
+              else f"由{links[0][1]}独立验证{links[0][4]}。送测时须提供{links[0][3]}。")
+    tables=[v2_table("职责与岗位","岗位 部门职责 分工 核心工作 交付物",duties,"O13、O16、O21 岗位分工，按有效期核对")]
+    if links:
+        tables.append(v2_table("送测与验收","送测部门 独立测试部门 服务系统 交接材料 独立验证内容",links,
+                               "O26 系统测试分工为模拟。业务协作不改变行政归属。"))
+    tables.extend([
+        v2_table("管理跨度","管理职责 负责人 岗位 直接汇报人数 直接汇报人",
+                 [(*leads[k],len(v),'、'.join(n for _,n in v)) for k,v in spans.items()],"O17 只计直接行政汇报"),
+        v2_table("直属关系","员工 岗位 职务 直属上级 上级职务",[r[:6] for r in reporting],"O17、E21 当期有效任职",True)])
+    org=v2_section("组织结构",f"{len(jobs)} 类岗位承担 {topics} 项职责",desc,tables,
+                   [["岗位类别",len(jobs)],["部门职责",topics],["直属关系",len(reporting)]])
+    if len(roots)==1:
+        root=next(iter(roots))
+        branches=[(leads[e][2]+' · '+n,len(spans[e])) for e,n in spans[root] if e in leads]
+        org["hierarchy"]=dict(label=leads[root][2],span=len(spans[root]),branches=branches,
+                              direct=len(spans[root])-len(branches))
+    org["basis"]="2026 年 11 月末 · 部门职责与行政汇报为演示设定"
+    gaps=sum(max(0,p[-1]) for p in positions)
+    gap=f"可补 {gaps} 人" if gaps else "现有岗位均已配齐"
+    note=f"其中 {fresh} 人近三年首次加入集团，{len(people)} 人有独立完成并通过验收的记录。"
+    scarce=[r[0] for r in configs if r[2]>1 and r[-1]<2]
+    if scarce:note+='、'.join(scarce)+'的独立履职记录不足两人，建议核查接续条件。'
+    staff=v2_section("人员配置",f"在岗 {count} 人，{gap}",note,[
+        v2_table("岗位配置","岗位 可用名额 在岗 差额 集团新人 有独立记录",configs,
+                 "O21 核定扣除冻结。E21 在岗按人去重。独立记录须有本人主办或牵头且验收通过的证据。"),
+        v2_table("在岗人员","员工 岗位 职级 集团新人 登记技能 独立验证",
+                 [(*m,validated.get(m[0],'待核实')) for m in members],
+                 "E32 本人登记，E24、E35、E51 交叉验证。点击姓名查看两次任务与实际贡献。",True)
+    ]+[t for t in previous["tables"] if t["title"]!="岗位与编制" and t["rows"]],
+        [["在岗人数",count],["集团新人",fresh],["可补名额",gaps]])
+    staff["basis"]="2026 年 11 月末 · 岗位编制与员工技能为模拟"
+    return org,staff
+
+
+def v2_org(db,name,unit,level,monthly,planned=False,exchange=False):
     count,fresh= db.execute("SELECT count(*),countif(新人) FROM v2_scope").fetchone()
     if not count: raise ValueError("Empty scope")
     groups=db.execute("SELECT 岗位族,count(*),countif(新人) FROM v2_scope GROUP BY 1 ORDER BY 2 DESC,1").fetchall()
@@ -612,7 +689,7 @@ def v2_org(db,name,unit,level,monthly,planned=False):
     detail=f"核定 {slots} 人，冻结 {frozen} 个名额。"
     if gaps:
         detail+=f"{gaps[0][2]}有 {gaps[0][-1]} 个可补名额。" if len(gaps)==1 else f"涉及 {len(gaps)} 个部门岗位组合。"
-    detail+="补充计划按实际到岗确认，兼岗不重复占编。"
+    detail+="补充计划按实际到岗确认。"
     staffing=v2_section("人员配置",f"{vacant} 个可补名额" if vacant else "暂无可补名额",detail,
         [v2_table("岗位与编制","单位 部门 岗位 核定 冻结 主岗 差额",positions,"O21 岗位额度、E21 任职区间"),
          v2_table("补充计划","部门 岗位 方式 人数 需要日 状态",plans,"O23 岗位补充申请")],
@@ -680,8 +757,12 @@ def v2_org(db,name,unit,level,monthly,planned=False):
         previous=db.execute("SELECT 期初,上年同期 FROM O15 WHERE 月份='2026-11' AND 部门 IN (SELECT 部门号 FROM v2_scope)").fetchone()
     if main and unit:
         work.update(conflicts=len(conflicting),owner=main["姓名"],backup=alt["姓名"] if alt else None,checks=alt["missing"] if alt else [])
+    has_responsibilities=exchange and db.execute("""SELECT EXISTS(SELECT 1 FROM O16 b JOIN O21 a ON a.记录号=b.额度
+                                  WHERE a.部门 IN (SELECT 部门号 FROM v2_scope))""").fetchone()[0]
     if planned and db.execute("SELECT count(*) FROM O18 WHERE 年度=2026 AND 部门 IN (SELECT 部门号 FROM v2_scope)").fetchone()[0]:
         structure,staffing=v2_planned_sections(db,count,fresh,checked,outside,work)
+    elif has_responsibilities:
+        structure,staffing=v2_service_sections(db,count,fresh,positions,staffing,people)
     if work["items"]:
         capability["tables"].append(v2_table("下月交付","任务 启动日 承诺日 责任部门",work["items"],"O31 未完成且未取消的下一月承诺"))
     skill_map=V2Groups(set)
@@ -692,6 +773,16 @@ def v2_org(db,name,unit,level,monthly,planned=False):
                             key=lambda k:(k[0] not in work["specialty"],-k[1],k[0]))
     if work["coverage"]:
         capability["tables"].append(v2_table("能力分布","已验证能力 独立履职人数",work["coverage"],"按履职人和能力去重"))
+    if has_responsibilities:
+        declared=V2Groups(set)
+        for employee,label in db.execute("""SELECT s.员工,k.名称 FROM E32 a
+                JOIN v2_scope s ON s.员工=a.员工 JOIN E31 k ON a.能力=k.记录号""").fetchall():
+            declared[label].add(employee)
+        compare=[(skill,len(declared[skill]),len(skill_map[skill]),len(declared[skill]-skill_map[skill]))
+                 for skill in set(declared)|set(skill_map)]
+        compare.sort(key=lambda r:(-r[3],-r[1],r[0]))
+        capability["tables"].append(v2_table("技能核对","技能 登记人数 有独立记录 已登记待核实",compare,
+            "E32 对照 E24、E35、E51。按人和技能去重。待核实表示还缺这项技能的独立履职证据。"))
     insights=dict(team=v2_recent_team(db,count,outside,len(people),vacant),
                   work=work,
                   run=v2_recent_run(db,level))

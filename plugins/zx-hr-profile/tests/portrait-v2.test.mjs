@@ -25,7 +25,47 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.equal(root.directory.length,1532)
   const unit=root.units.findIndex(v=>v.label==='飞创公司')
   assert.equal(root.units[unit].count,402)
-  assert.equal(root.structure[unit].length,14)
+  const services=root.revision==='6afb36823f03c7921d0f060f0cee5aa8'
+  if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(services)
+  assert.equal(root.structure[unit].length,services?16:14)
+  if(services){
+    const fc=root.directory.filter(m=>m.unit==='飞创公司')
+    assert.equal(new Set(fc.map(m=>m.id)).size,402)
+    assert.ok(fc.every(m=>new Set(m.skills.split('、')).size>=4))
+    for(const [department,counts,subject] of [
+      ['测试一部',[1,12,6,5,2],'日终重跑'],
+      ['测试二部',[1,10,4,5,2],'会员权限'],
+    ]){
+      const rows=fc.filter(m=>m.department===department)
+      const jobs=['测试经理','功能测试工程师','非功能测试工程师','自动化测试工程师','测试环境工程师']
+      assert.deepEqual(jobs.map(j=>rows.filter(m=>m.job===j).length),counts)
+      const {profile}=await get({path:rows[0].path})
+      const [org,staff,ability]=profile.sections
+      assert.equal(org.tables.find(t=>t.title==='职责与岗位').rows.length,5)
+      assert.equal(org.tables.find(t=>t.title==='直属关系').rows.length,rows.length-1)
+      assert.ok(JSON.stringify(org.tables.find(t=>t.title==='送测与验收')).includes(subject))
+      assert.doesNotMatch(JSON.stringify(org),/新人|兼岗/)
+      assert.match(JSON.stringify(ability),/性能测试/)
+      const skills=ability.tables.find(t=>t.title==='技能核对').rows.map(r=>r.values)
+      assert.deepEqual(skills.find(r=>r[0]==='稳定性测试'),department==='测试一部'?
+        ['稳定性测试',6,1,5]:['稳定性测试',4,0,4])
+      assert.equal(staff.tables.find(t=>t.title==='在岗人员').rows.length,rows.length)
+      assert.deepEqual(staff.tables[0].rows.map(t=>t.values[2]),counts)
+      const example=rows.find(m=>m.job==='非功能测试工程师')
+      assert.match(example.skills,/稳定性测试/)
+      const person=(await get({employee:example.id})).profile
+      assert.match(JSON.stringify(person.sections[1]),/响应分位/)
+      assert.match(JSON.stringify(person.sections[2]),/性能测试/)
+      assert.doesNotMatch(JSON.stringify(person),/兼岗|市场推广|产品推广|营销/)
+    }
+    for(const dept of ['交易','结算','业务','数据','金融','办公']){
+      const rows=fc.filter(m=>m.department===dept+'产品部')
+      for(const job of ['产品经理','高级开发工程师','中级开发工程师','初级开发工程师','配置管理员'])assert.ok(rows.some(m=>m.job===job))
+      const [structure,staffing]=(await get({path:rows[0].path})).profile.sections
+      assert.equal(structure.tables.find(t=>t.title==='送测与验收').rows.length,1)
+      assert.ok(staffing.tables[0].rows.every(r=>r.values[1]-r.values[2]===r.values[3]))
+    }
+  }
   const dept=root.structure[unit].find(v=>v.label==='智能产品部')
   const query={path:[unit,dept.index],tags:[]}
   const team=await get(query)

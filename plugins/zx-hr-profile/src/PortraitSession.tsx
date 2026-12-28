@@ -149,9 +149,10 @@ function OrgTree({group,path=[],enter}:{group:GroupV2;path?:number[];enter:(path
 }
 
 function ReportingTree({tree,choose}:{tree:Reporting;choose:(table:string)=>void}) {
+  const columns=tree.branches.length+Number(tree.direct>0)
   return <Card className="oi-tree oi-plan-tree" aria-label="部门行政汇报关系">
     <button onClick={()=>choose('管理跨度')}><I k="org" s={20}/>{tree.label} · 直管 {tree.span} 人</button>
-    <div className="oi-branches">
+    <div className="oi-branches" data-adaptive={columns!==4}>
       {tree.branches.map(([role,span])=><div key={role}>
         <button onClick={()=>choose('管理跨度')}>{role}<span>直管 {span} 人</span></button>
       </div>)}

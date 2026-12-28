@@ -18,6 +18,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   const {profile}=await load(member.path)
   assert.ok(profile.insights,'The organization needs three recent, scoped assessments')
   const {team,work,run}=profile.insights
+  const exchange=group.revision==='6afb36823f03c7921d0f060f0cee5aa8'
   const planned=profile.sections[0].tables.some(t=>t.title==='岗位职责')
   const monthly=planned||group.revision==="dc3251a4ac46c53082b944761cb57ace"
   assert.equal(team.last,20)
@@ -50,7 +51,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.equal(run.change,monthly?2.9:0.04)
   assert.equal(run.yearChange,monthly?6.25:null)
   assert.equal(run.rank,monthly?4:7)
-  assert.equal(run.peers,62)
+  assert.equal(run.peers,exchange?64:62)
   assert.equal(run.leave,88)
   assert.equal(run.travel,monthly?2:0)
   assert.equal(run.lastTravel,1)
@@ -74,7 +75,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.equal(group.profile.insights.children.reduce((n,r)=>n+r.count,0),1532)
   const unit=await load([member.path[0]])
   assert.equal(unit.profile.insights.run.peers,7)
-  assert.equal(unit.profile.insights.children.length,14)
+  assert.equal(unit.profile.insights.children.length,exchange?16:14)
   assert.ok(unit.profile.insights.children.every(r=>r.path.length===2))
   assert.equal(group.profile.insights.children.find(r=>r.label==='飞创公司').count,unit.profile.count)
   for(const p of [group.profile,unit.profile]){

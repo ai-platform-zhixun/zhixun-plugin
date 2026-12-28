@@ -222,12 +222,12 @@ export async function checkV2({page,app,out}) {
   if(current){
     assert.ok(await geometry())
     assert.equal(await shell.locator('.oi-child').count(),7)
+    const groupDelivery=navigation?await board.locator('.oi-donut strong').innerText():null
     if(navigation){
       await checkNav(['单位对比','人员流动','重点工作','运行情况'])
       const rows=review.locator('.oi-rows')
       const first=board.locator('.oi-summary').first()
       if(await first.locator('.oi-flow').count())assert.deepEqual(await first.locator('.oi-flow b').allTextContents(),['16','10'])
-      assert.equal(await board.locator('.oi-donut strong').innerText(),'96%')
       await capture('21-直属单位对比')
       for(const [i,header] of ['净调入','下月交付','本月投入率'].entries()){
         await board.locator('h2 button').nth(i).click()
@@ -244,9 +244,58 @@ export async function checkV2({page,app,out}) {
     assert.doesNotMatch(await shell.innerText(),/杜旭轩|萧晗和|智能产品部|成员名册/)
     await shell.locator('.oi-child').filter({hasText:'飞创公司'}).click()
     await compareTitle('飞创公司')
-    assert.equal(await shell.locator('.oi-child').count(),14)
+    const exchange=!!await shell.locator('.oi-child').filter({hasText:'测试一部'}).count()
+    if(navigation)assert.equal(groupDelivery,exchange?'96.2%':'96%')
+    if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(exchange)
+    assert.equal(await shell.locator('.oi-child').count(),exchange?16:14)
     if(navigation)await checkNav(['部门对比','人员流动','重点工作','运行情况'])
     assert.doesNotMatch(await shell.innerText(),/杜旭轩|萧晗和|成员名册/)
+    if(exchange){
+      const select=name=>shell.getByRole('navigation',{name:'选择明细'}).getByRole('button',{name,exact:true}).click()
+      const table=name=>shell.getByRole('table',{name,exact:true})
+      for(const [department,scope,n] of [['测试一部','日终重跑',5],['测试二部','会员权限',5],['交易产品部','峰值延迟',8]]){
+        await shell.locator('.oi-child').filter({hasText:department}).click()
+        await compareTitle(department)
+        await click('组织结构')
+        assert.equal(await table('职责与岗位').locator('tbody tr').count(),n)
+        if(department==='测试一部')await capture('31-测试一部组织结构')
+        await select('送测与验收')
+        assert.ok((await table('送测与验收').innerText()).includes(scope))
+        await capture('32-'+department+'送测与验收')
+        if(department==='测试二部'){
+          await click('组织能力')
+          await select('技能核对')
+          const stable=table('技能核对').locator('tbody tr').filter({hasText:'稳定性测试'})
+          assert.deepEqual(await stable.locator('td').allTextContents(),['稳定性测试','4','0','4'])
+          await stable.scrollIntoViewIfNeeded()
+          await capture('37-测试二部技能核对')
+        }
+        await click('人员配置')
+        assert.equal(await table('岗位配置').locator('tbody tr').count(),n)
+        await capture('33-'+department+'人员配置')
+        if(department==='测试一部'){
+          await select('在岗人员')
+          await click('下一页')
+          const member=table('在岗人员').locator('tbody tr').filter({hasText:'非功能测试工程师'}).first().getByRole('button')
+          const who=(await member.innerText()).trim()
+          await member.click()
+          await compareTitle(who)
+          await click('能力素质')
+          assert.match(await shell.innerText(),/性能测试/)
+          assert.match(await table('本人申报').innerText(),/稳定性测试/)
+          await table('本人申报').scrollIntoViewIfNeeded()
+          await capture('34-非功能测试技能')
+          await click('关键历练')
+          assert.match(await shell.innerText(),/响应分位|恢复时间/)
+          await capture('35-非功能测试证据')
+          await click(department)
+          await compareTitle(department)
+        }
+        await click('工作台首页')
+        await click('查看飞创公司画像')
+        await compareTitle('飞创公司')
+      }
+    }
     await shell.locator('.oi-child').filter({hasText:'智能产品部'}).click()
     await compareTitle('智能产品部')
     assert.match(await shell.innerText(),/杜旭轩/)
@@ -258,6 +307,14 @@ export async function checkV2({page,app,out}) {
   await click('工作台首页')
   await click('员工画像')
   assert.match(await shell.innerText(),/1532 人/)
+  if(process.env.HR_VERIFY_SERVICES==='1'){
+    await page.getByLabel('所属单位').selectOption({label:'飞创公司'})
+    await page.getByLabel('所属部门').selectOption({label:'测试二部'})
+    await page.getByLabel('搜索员工').fill('稳定性测试')
+    assert.match(await shell.innerText(),/4 人/)
+    assert.equal(await shell.locator('tbody tr').count(),4)
+    await capture('36-花名册技能筛选')
+  }
   await click('返回')
   await click('人力知识库')
   await page.getByLabel('查找岗位要求').fill('绩效')

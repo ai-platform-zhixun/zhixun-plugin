@@ -28,7 +28,7 @@ def main():
     size = path.stat().st_size
     with duckdb.connect(str(path), read_only=True, config={"enable_external_access":False,"threads":2}) as db:
         tables = db.execute("SHOW TABLES").fetchall()
-        assert len(tables) == (53 if ("O18",) in tables else 48 if ("O15",) in tables else 46)
+        assert len(tables) == (54 if ("O26",) in tables else 53 if ("O18",) in tables else 48 if ("O15",) in tables else 46)
         total=0
         for (t,) in tables:
             n,unique = db.execute(f'SELECT count(*),count(DISTINCT 记录号) FROM "{t}"').fetchone()
