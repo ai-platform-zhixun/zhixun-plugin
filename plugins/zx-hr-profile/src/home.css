@@ -110,8 +110,6 @@
   & header {display:flex;align-items:center;gap:16px;padding:0;margin:0;min-height:clamp(56px,4.3cqw,74px);justify-content:space-between;
     border:0;background:none;white-space:nowrap}
   & h1 {display:flex;align-items:center;gap:10px;font-size:24px;line-height:1.4;font-weight:700;letter-spacing:.02em}
-  & h1 span {display:grid;place-items:center;background:linear-gradient(135deg,#398eff,#114dcf);
-    width:34px;height:34px;border-radius:10px;color:white}
   & nav {display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--hp-gap);background:none;padding:0}
 }
 .zx-hr .hr-container.register .hp-start nav {
@@ -120,26 +118,47 @@
     border:0;border-radius:0;border-bottom:3px solid transparent;background:none;color:var(--secondary);width:auto}
   & button:hover, & button[aria-current] {border-color:var(--blueText);color:var(--blueText);font-weight:600;box-shadow:none}
 }
-.zx-hr .hp-home .hp-start nav button {
-  text-align:left;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
-  height:clamp(114px,9cqw,150px);white-space:normal;gap:4px;overflow:hidden;position:relative;
-  padding:14px clamp(18px,2cqw,38px);border-radius:16px;color:#fff;
-  background:radial-gradient(ellipse 64% 120% at 88% 65%,#65b9ff,transparent 90%),linear-gradient(115deg,#0946bb,#2475ff);
-  box-shadow:0 4px 10px #1754b114;--entry-action:white;
-  &:nth-child(2) {color:var(--ink);background:linear-gradient(115deg,#effcfd 10%,#cdf4f2 82%,#bfedf1);
-    --entry-action:#066c79;box-shadow:inset 0 0 0 1px #36b2c433,var(--hp-shadow)}
-  &:nth-child(3) {color:var(--ink);background:linear-gradient(115deg,#f0f3ff 10%,#e2e7ff 80%,#d8e1ff);
-    --entry-action:#454bbd;box-shadow:inset 0 0 0 1px #7689e52b,var(--hp-shadow)}
-  & strong, & span, & b {display:flex;align-items:center;position:relative}
-  & strong {font-size:clamp(23px,1.8cqw,30px);line-height:1.4;letter-spacing:.03em}
-  & b {font-size:clamp(15px,1.14cqw,18px);color:var(--entry-action);gap:8px;margin-top:clamp(6px,.55cqw,12px);font-weight:600}
-  & b svg {transform:rotate(180deg)}
-  & .hp-art {position:absolute;right:0;bottom:0;width:49%;height:100%;pointer-events:none}
-  &:hover:not(:disabled) {box-shadow:0 7px 20px #174db424}
+.zx-hr .hp-home .hp-start {
+  margin-bottom:clamp(16px,1.45cqw,24px);
+  & header {min-height:clamp(62px,5cqw,80px)}
+  & h1 {font-size:clamp(24px,1.95cqw,30px);font-weight:650;letter-spacing:-.025em;line-height:1.22}
+  & .hp-ghost {min-height:44px;padding:7px 5px 7px 10px;font-weight:500}
 }
-.zx-hr[data-dark=true] .hp-home .hp-start nav button {
-  &:nth-child(2) {background:linear-gradient(115deg,#193645,#165661);--entry-action:#8feced}
-  &:nth-child(3) {background:linear-gradient(115deg,#252d50,#394783);--entry-action:#c0caff}
+.zx-hr .hp-home .hp-start .hp-entry {
+  --slice:0%;--screen:#071c36;
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;
+  isolation:isolate;position:relative;overflow:hidden;white-space:nowrap;
+  color:#fff;background:var(--screen);border:0;box-shadow:0 2px 8px #111d3210;
+  border-radius:clamp(13px,1.15cqw,22px);height:clamp(106px,10.42cqw,206px);
+  padding:0 clamp(17px,2.12cqw,40px);gap:clamp(13px,1.26cqw,20px);
+  touch-action:manipulation;
+  &:nth-child(2) {--slice:50%;--screen:#081f21}
+  &:nth-child(3) {--slice:100%;--screen:#301d12}
+  /* One local triptych. A slight overscan keeps adjacent photos outside the card. */
+  &::before, &::after {content:"";pointer-events:none;position:absolute;inset:0;z-index:-1}
+  &::before {background-size:100% 302%;background-position:50% var(--slice);background-repeat:no-repeat}
+  &::after {background:#fff;opacity:0;transition:opacity 150ms ease}
+  & strong {font-size:clamp(21px,2.03cqw,32px);font-weight:600;line-height:1.25;letter-spacing:.015em;text-shadow:0 1px 4px #0003}
+  & b {display:flex;align-items:center;color:#fff;gap:6px;background:#ffffff1c;
+    box-shadow:inset 0 0 0 1px #ffffff40;padding:6px 11px 6px 13px;border-radius:99px;
+    font-size:clamp(15px,1.1cqw,17px);line-height:1.35;font-weight:500;backdrop-filter:blur(10px)}
+  & b svg {width:1em;height:1em;stroke-width:2.1}
+  &:focus-visible {outline:3px solid var(--hp-accent);outline-offset:3px}
+  &:active:not(:disabled)::after {opacity:.085;transition:none}
+}
+.zx-hr[data-dark=true] .hp-home .hp-start .hp-entry {box-shadow:0 0 0 1px #ffffff1a}
+@media (hover:hover) {
+  .zx-hr .hp-home .hp-start .hp-entry:hover:not(:disabled)::after {opacity:.035}
+}
+@media (prefers-reduced-motion:reduce) {
+  .zx-hr .hp-home .hp-start .hp-entry::after {transition:none}
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  .zx-hr .hp-home .hp-start .hp-entry b {backdrop-filter:none;background:var(--screen)}
+}
+@media (max-height:810px) {
+  .zx-hr .hp-home .hp-start {margin-bottom:14px}
+  .zx-hr .hp-home .hp-start header {min-height:clamp(56px,4.4cqw,64px)}
 }
 
 .zx-hr .hp-home .hp-picker {
@@ -212,12 +231,11 @@
   }
   .zx-hr .hp-home .hp-picker .hp-map[data-grouped=true] .hp-root button {width:100%}
 }
-@container hr (max-width:940px) {
-  .zx-hr .hp-home .hp-start nav button {
-    height:98px;padding:12px 14px;
+@container hr (max-width:945px) {
+  .zx-hr .hp-home .hp-start .hp-entry {
+    height:clamp(85px,11cqw,104px);padding-inline:14px;gap:8px;
     & strong {font-size:20px}
-    & b {font-size:14px;margin-top:3px;gap:3px}
-    & .hp-art {right:-6%;width:47%}
+    & b {font-size:14px;padding:4px 10px}
   }
 }
 @container hr (max-width:735px) {
@@ -230,17 +248,25 @@
     & .hp-tree {border:none;padding:0}
     & .hp-tree-list {max-height:none}
   }
-  .zx-hr .hp-home .hp-start nav {gap:6px}
-  .zx-hr .hp-home .hp-start nav button {
-    padding:6px 2px;border-radius:9px;align-items:center;height:60px;
-    & .hp-art, & b {display:none}
-    & strong {font-size:clamp(15px,3.3cqw,19px);letter-spacing:0}
+  .zx-hr .hp-home .hp-start {margin-bottom:12px}
+  .zx-hr .hp-home .hp-start header {min-height:56px}
+  .zx-hr .hp-home .hp-start h1 {font-size:22px}
+  .zx-hr .hp-home .hp-start nav {gap:9px}
+  .zx-hr .hp-home .hp-start .hp-entry {
+    height:clamp(84px,18cqw,112px);justify-content:flex-end;padding:10px 0 11px 10px;border-radius:15px;
+    &::before {background-size:auto 302%;background-position:75% var(--slice);
+      mask-image:linear-gradient(168deg,black 25%,#0002 84%)}
+    & b {display:none}
+    & strong {font-size:clamp(15px,3.7cqw,19px);letter-spacing:0;line-height:1.4}
   }
 }
 @container hr (max-width:460px) {
   .zx-hr .hp-home {--hp-pad:10px}
   .zx-hr .hp-start header {gap:0}
-  .zx-hr .hp-start h1 {font-size:19px;gap:6px}
+  .zx-hr .hp-home .hp-start h1 {font-size:21px}
   .zx-hr .hp-home .hp-picker .hp-modes {width:100%; & button {flex:1;padding:6px 2px}}
   .zx-hr .hp-home .hp-picker .hp-map .hp-root button {padding:9px 6px;gap:6px;width:100%;flex-wrap:nowrap; & b {display:none}}
+}
+@container hr (max-width:360px) {
+  .zx-hr .hp-home .hp-start .hp-entry strong {font-size:14px}
 }

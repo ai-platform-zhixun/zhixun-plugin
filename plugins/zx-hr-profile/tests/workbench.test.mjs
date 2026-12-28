@@ -73,6 +73,12 @@ test('RC2 client factory registers standalone main and optional launcher, releas
     assert.doesNotMatch(home, /本月关注|集团趋势|在册人数|AI 分析引擎|团队概况|组织全景画像|两个团队共 24 人/)
     assert.doesNotMatch(home, /设计样稿|合成数据|业务中心 · 运营支持部/)
     assert.ok(style.textContent.includes('.zx-hr'))
+    // The three entry points share one offline image. Labels remain selectable UI text.
+    assert.equal((home.match(/class="hp-entry"/g) ?? []).length, 3)
+    assert.doesNotMatch(home, /hp-art|<h1><span>/)
+    for (const label of ['查看集团', '打开花名册', '浏览知识库']) assert.ok(home.includes('>' + label + '<'))
+    const image = readFileSync(new URL('../src/entry-light.png', import.meta.url)).toString('base64')
+    assert.equal(style.textContent.split('data:image/png;base64,' + image).length, 2)
     drawer = true
     watch('worktableDrawer')
     assert.equal(entries.size, 1)

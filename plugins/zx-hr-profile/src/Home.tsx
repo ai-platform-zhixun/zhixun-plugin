@@ -7,11 +7,10 @@ import { ScopePage, useSnapshots } from './Scope'
 import { groupScope } from './overview-entry'
 import { OrganizationDesk } from './OrganizationDesk'
 import type { Data } from './analysis'
-import { EntryArt } from './EntryArt'
 import { PortraitSession, type GroupV2 } from './PortraitSession'
 
 const destinations = [
-  ['组织画像','查看集团画像','tree'],
+  ['组织画像','查看集团','tree'],
   ['员工画像','打开花名册','people'],
   ['人力知识库','浏览知识库','layers'],
 ] as const
@@ -42,12 +41,12 @@ export function Home({ exit, engine }: Props) {
   },[pool,people,attempt,path])
   const header = <div className="hp-start">
     <header>
-      <h1><span><I k="chart" s={23}/></span>人力画像</h1>
+      <h1>人力画像</h1>
       <Button variant="ghost" onClick={exit}><I k="back" s={18}/>返回主会话</Button>
     </header>
     <nav aria-label="工作台入口">
       {destinations.map(([title,action,icon],index)=>
-          <motion.button type="button" key={title} disabled={!group} aria-label={people && index===0 ? '工作台首页' : title}
+          <motion.button type="button" key={title} className={people ? undefined : 'hp-entry'} disabled={!group} aria-label={people && index===0 ? '工作台首页' : title}
           aria-current={people && index===1 ? 'page' : undefined}
           whileHover={reduce||people?undefined:{y:-3}} whileTap={reduce?undefined:{scale:.99}}
           transition={{duration:.16}} onClick={()=>{
@@ -57,9 +56,8 @@ export function Home({ exit, engine }: Props) {
             else setPeople(true)
           }}>
           {people ? <><I k={index===0?'overview':icon} s={20}/>{index===0?'工作台首页':title}</> : <>
-            <EntryArt index={index}/>
             <strong>{title}</strong>
-            <b>{action}<I k="back" s={18}/></b>
+            <b>{action}<I k="right" s={18}/></b>
           </>}
         </motion.button>)}
     </nav>

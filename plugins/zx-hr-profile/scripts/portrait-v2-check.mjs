@@ -28,6 +28,48 @@ export async function checkV2({page,app,out}) {
     if(out)await shell.screenshot({path:join(out,name+'.png')})
   }
   await resize(1500,900)
+  if(app || process.env.HR_VERIFY_LIGHT_ENTRY==='1'){
+    const start=page.locator('.hp-home:visible .hp-start')
+    const entries=start.locator('.hp-entry')
+    const dark=await page.evaluate(()=>document.body.hasAttribute('data-ds-dark-theme'))
+    await entries.first().waitFor()
+    assert.deepEqual(await entries.locator('strong').allTextContents(),['组织画像','员工画像','人力知识库'])
+    assert.deepEqual(await entries.locator('b').allTextContents(),['查看集团','打开花名册','浏览知识库'])
+    const states=app?[[1440,900,false],[1366,768,false],[1024,740,true],[735,740,false],[375,812,true],[320,740,false]]:[[1500,900,dark]]
+    try{
+      for(const [w,h,night] of states){
+        await resize(w,h)
+        await page.evaluate(v=>document.body.toggleAttribute('data-ds-dark-theme',v),night)
+        await page.waitForTimeout(220)
+        const result=await entries.evaluateAll(async buttons=>{
+          const first=getComputedStyle(buttons[0],'::before').backgroundImage
+          const asset=new Image()
+          asset.src=first.slice(5,-2)
+          await asset.decode()
+          return {
+            size:[asset.naturalWidth,asset.naturalHeight],
+            offline:first.startsWith('url("data:image/png;base64,'),
+            positions:buttons.map(node=>getComputedStyle(node,'::before').backgroundPositionY),
+            valid:buttons.every(node=>{
+              const r=node.getBoundingClientRect(), title=node.querySelector('strong').getBoundingClientRect()
+              return getComputedStyle(node,'::before').backgroundImage===first &&
+                title.left>=r.left && title.right<=r.right+1 && title.bottom<=r.bottom+1 &&
+                r.height>=80 && node.scrollWidth<=node.clientWidth+1
+            })
+          }
+        })
+        assert.deepEqual(result.size,[1254,1254])
+        assert.deepEqual(result.positions,['0%','50%','100%'])
+        assert.ok(result.offline&&result.valid,'Entry artwork or title overflow at '+w)
+        if(out)await start.screenshot({path:join(out,'光影-'+w+(night?'-深色':'')+'.png'),animations:'disabled'})
+      }
+    }finally{
+      await page.evaluate(v=>document.body.toggleAttribute('data-ds-dark-theme',v),dark)
+      await resize(1500,900)
+      await page.waitForTimeout(180)
+    }
+    console.log('PASS three offline photo entries, labels, actions and bounds',states.length)
+  }
   await click('查看智能产品部画像')
   await compareTitle('智能产品部')
   assert.match(await shell.innerText(),/杜旭轩/)

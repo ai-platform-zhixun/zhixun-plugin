@@ -23,6 +23,7 @@ import { OverviewEntry } from './overview-entry'
 import { request } from './Scope'
 import { Workbench } from './Workbench'
 import home from './home.css'
+import entryPhoto from './entry-light.png'
 import leadership from './leadership.css'
 import portraitV2 from './portrait-v2.css'
 import orgStyles from './org-insights.css'
@@ -90,6 +91,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
     node.textContent += '\n' + portraitV2 + '\n' + orgStyles
+    node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)
     return () => node.remove()
   }, '人力画像样式')
