@@ -1,3 +1,4 @@
+import {SkillSource} from './WorkPriorities'
 import { useState } from 'react'
 import type { Signals } from './org-reading'
 import { Block,Reading } from './StructureReview'
@@ -48,6 +49,7 @@ export function PeopleEvidence({signals:s,data:d}:{signals:Signals;data:Review})
 export function AbilityBrief({signals:s,open,report}:{signals:Signals;open:(i:number)=>void;report:boolean}){
   return <section className="sr-block" data-evidence="capability" tabIndex={-1}>
     <header><h2>组织能力</h2>{!report&&<button aria-label="组织能力维度详情" onClick={()=>open(3)}>维度详情<I k="right" s={16}/></button>}</header>
+    <SkillSource/>
     <Reading>{skillDecision(skillRows(s)[0])}</Reading>
   </section>
 }

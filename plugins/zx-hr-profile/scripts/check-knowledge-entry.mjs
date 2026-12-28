@@ -165,7 +165,7 @@ async function checkOrganizationStandards({root,click,save,page}){
       assert.equal(await config.locator('.kbTiles button').count(),4)
       await click('重点工作')
       assert.doesNotMatch(await dialogUI.innerText(),/未登记重点工作/)
-      if(name==='技术平台部')assert.match(await dialogUI.innerText(),/业务系统上云/)
+      if(name==='技术平台部')assert.equal(await dialogUI.getByLabel('长期目标',{exact:true}).inputValue(),'业务系统上云')
       await click('关闭')
       await config.locator('.chooseBtn').click()
     }

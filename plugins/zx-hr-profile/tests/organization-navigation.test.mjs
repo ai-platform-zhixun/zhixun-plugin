@@ -39,7 +39,7 @@ test('dashboard orders people, operations and work before a scoped judgment with
     assert.equal(page.match(/class="[^"]*oi-summary"/g)?.length??0,3,'组织画像实际入口应先显示三张卡')
     assert.match(page,/<img class="hr-insight-logo" src="data:image\/png;[^>]+><h2>综合洞察<\/h2>/)
     assert.match(page,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+综合洞察[\s\S]+组织结构[\s\S]+人员配置/)
-    assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+交付研判[\s\S]+直属单位对比/)
+    assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+直属单位对比[\s\S]+交付研判/)
     assert.doesNotMatch(page,/精简版|完整版|初步洞察|深度洞察|洞察主题|oi-rail|oi-nav/)
   }
   const initiatives=[{label:'算力扩容',kind:'基础'},{label:'智能会议',kind:'应用'}]
@@ -51,7 +51,7 @@ test('dashboard orders people, operations and work before a scoped judgment with
   assert.doesNotMatch(dept,/洞察主题|待核实|当日待核/)
   const work=dept.split('class="oi-grid"')[1].split('重点工作')[1].split('od-summary')[0]
   assert.doesNotMatch(work,/后备|人才保障/)
-  assert.match(work,/年度重点[\s\S]*基础建设[\s\S]*业务应用/)
+  assert.match(work,/长期方向[\s\S]*近期工作[\s\S]*基础建设[\s\S]*业务应用/)
   assert.match(dept,/当日休假[\s\S]*<strong>0<small>人/)
   assert.doesNotMatch(department(true),/成员名册/)
   const labels=['组织结构','人员配置','组织能力','工时投入']

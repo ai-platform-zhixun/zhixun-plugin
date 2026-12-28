@@ -138,12 +138,13 @@ export function Operations({insights:s,compare,to,a,enter}:Context){
     </div>
   </Chapter>
 }
-export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Context&{openWork:()=>void}){
+export function Deliveries({insights:s,a,compare,enter,openWork,table,to:ctxOpen}:Context&{openWork:()=>void;table:ReactNode}){
   const {work:w,children:rows,facts:f}=s
   const tasks=ranked(rows??[],r=>(r.due-r.met)*1000+r.facts.critical)
     .filter(r=>r.met<r.due||r.facts.critical||r.facts.near)
   return <Chapter index={2} title="重点工作" icon="work" action={rows?{label:'对比各组织交付',run:()=>compare(2)}:
     {label:'交付明细',run:openWork}}>
+    {table??<>
     <Panel title={w.direction?(w.period??'年度')+'重点工作':'交付研判'} graph={
       <div className="od-calendar">
         <div><b>本月</b><span>{w.due?<>到期 {w.due} 项 · 按期验收 {w.met} 项</>:"本月没有到期工作"}</span></div>
@@ -162,6 +163,7 @@ export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Cont
         <I k="right" s={17}/></button>)}
       {!rows&&w.items?.map(([label,,due],i)=><button key={i} onClick={openWork}><b>{day(due)}</b><span>{label}</span><I k="right" s={17}/></button>)}
     </div>
+    </>}
     {!!w.priorities?.length&&<section className="od-priorities" aria-label="部门重点工作">
       <header><h3>部门重点工作</h3><Link label="查看交付明细" run={()=>ctxOpen(3,'部门重点工作')}/></header>
       <div className="od-priority-row" aria-hidden="true">

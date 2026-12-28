@@ -1,3 +1,4 @@
+import {WorkPlanEditor} from './WorkPlanEditor'
 import {OrgSettings,GradeSource,StandardMatrix,SettingsSummary,BandChart} from './StructureSettings.jsx'
 import {AgeRule,AbilityRule,OperationsRule,TrialResults,value} from './TrialResults.jsx'
 import {JD} from './JD.jsx'
@@ -139,12 +140,8 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  <JD initialJob={initialJob} jobs={jobs} c={c} set={set} close={close}/>
  <p>已从岗位库带入本部门 {jobs.length} 类岗位的要求。</p>
  {jobs.map((j,i)=><details key={j.name} open={i===job}><summary onClick={()=>choose(i)}>{j.name} · 编制 {j.quota} 人</summary><p>必需能力　{j.skills.join('、')||'未列出'}</p>{['按方案完成基础工作','独立完成常规工作','处理复杂问题并指导同事'].map((txt,j)=><div className="plainline" key={j}>{groups[j]}<b>{txt}</b></div>)}</details>)}
- </>:modal==='tasks'?<>
- <h3>部门重点工作</h3>
- {d.tasks.length?d.tasks.map((t,i)=><div key={i} className="plainline"><span>{t.group?t.group+' · ':''}{t.label}</span><div><b>{t.current??(t.count!=null?t.count+' 人参与':t.direction)}</b>
-    {t.next&&<p>下一年度　{t.next}</p>}</div></div>):<p>当前部门未登记重点工作。</p>}
- <p>按年度规划和已登记的重点工作展示。</p>
- </>:<>
+ </>:modal==='tasks'?<WorkPlanEditor unit="飞创公司" department={d.name} signals={d.signals}
+   options={jobs.flatMap(j=>j.skills)} close={close}/>:<>
  {modal==='org'&&<OrgSettings test={test} props={props} NumberField={NumberField}/>}
  {modal==='staff'&&<>
  <AgeRule f={test} c={draft}/>
@@ -210,7 +207,7 @@ function department(profile,catalog){
  }).sort((a,b)=>b.quota-a.quota)
  if(sum(jobs.map(j=>j.n))!==p.count||sum(jobs.map(j=>j.mg))!==p.heads+p.deputies)
    throw Error('管理与专业人员汇总不一致')
- return {name:p.label,jobs,n:p.count,on:p.onDuty,new:sum(p.posts.map(a=>a.recent)),
+ return {name:p.label,signals:profile.insights,jobs,n:p.count,on:p.onDuty,new:sum(p.posts.map(a=>a.recent)),
    ages:facts.ages,day:run?.day,review,
    month:review?.months?.at(-1)?.[0]??run?.trend?.at(-1)?.[0]??p.posts.find(a=>a.month)?.month,
    rate:run?.trend?.at(-1)?.[1],
@@ -294,7 +291,7 @@ export function Standards({profile,departments,catalog,session,pick}){
   </div>
   {step===2?<Preview f={f} c={c} previous={applied??preset(d)} back={()=>next(1)}/>:
    <Settings {...{c,f,step,open,pickTemplate}} editJob={(i,key)=>{choose(i);select(key)}}/>}
-  <div className="hint">试算仅在本次知识库会话内按部门保留，退出后清除。正式画像、原始名册与核定编制保持不变。</div>
+  <div className="hint">人员与岗位试算仅在本次知识库会话内按部门保留。重点工作可单独应用到本次工作台，不修改数据库。</div>
   {modal&&<Modal title={titles[modal]} close={close}>
     <DialogContent modal={modal} initialJob={job} c={c} f={f} set={set} close={close} departments={departments} pick={name=>{close();pick(name)}}/>
   </Modal>}

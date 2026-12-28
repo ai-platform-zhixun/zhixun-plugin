@@ -1,3 +1,4 @@
+import {WorkPlanScope} from './WorkPriorities'
 import { SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
@@ -594,7 +595,7 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
     return () => obs.disconnect()
   }, [])
   return (
-    <SnapshotProvider entry={entry}>
+    <SnapshotProvider entry={entry}><WorkPlanScope>
       <div className="zx-hr" data-dark={dark}>
         {engine ? <>
           <AnalysisEngine back={()=>setEngine(undefined)} openCatalog={engine.group ? ()=>showCatalog(true) : undefined}
@@ -602,6 +603,6 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
           {catalogOpen && engine.group && <RoleCatalog catalog={engine.group.catalog} back={()=>showCatalog(false)}/>}
         </> : <Home exit={exit} engine={group=>setEngine({group,session:{standards:new Map()}})}/>}
       </div>
-    </SnapshotProvider>
+    </WorkPlanScope></SnapshotProvider>
   )
 }
