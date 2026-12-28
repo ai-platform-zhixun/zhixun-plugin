@@ -1,4 +1,5 @@
 import {OrgSettings,GradeSource,StandardMatrix,SettingsSummary,BandChart} from './StructureSettings.jsx'
+import {AgeRule,AbilityRule,OperationsRule,TrialResults,value} from './TrialResults.jsx'
 import {JD} from './JD.jsx'
 import {useState,useEffect,useRef} from 'react'
 import {targetFor,levels} from './notices.mjs'
@@ -79,7 +80,7 @@ function Positioning({c,f,open,pickTemplate}){
    <div className="kbTiles">{recs.map(([label,value,why,key])=><button key={label} onClick={()=>open(key)}>
      <span>{label}</span><b>{value}</b><small>{why}</small></button>)}</div>
    <p>建议核对　{[...new Set(c.tags.map(t=>labelFocus[t]))].join('、')}</p>
-   <p>切换模板会更新职级、专家和新入职标准，保留岗位编制、管理计划、技能要求与工时设置。</p>
+   <p>切换模板会更新职级、专家和新入职标准，保留年龄标签、岗位编制、管理计划、技能要求与工时设置。</p>
   </section>
  </>
 }
@@ -102,14 +103,17 @@ function Jobs({f,c,open,editJob}){
 function Settings({c,f,open,pickTemplate,step,editJob}){
  const {jobs,d,a,b,orgWarn,issue,quota}=f
  const rows=[
- ['组织结构','tree',[['岗位编制',jobs.length+' 类岗位 · '+quota+' 个编制'],['管理人员配比',c.firstBand+' 人内最多 '+c.baseManagers+' 人，每增 '+c.band+' 人加 '+c.increment+' 人']],a,orgWarn,'org'],
- ['人员配置','people',[['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员',f.prof+' 人'],['近三年首次入职集团',d.new+' 人 · '+(f.prof?+(100*d.new/f.prof).toFixed(1)+'%':'—')],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff']]
+ ['组织结构','tree',[['必设岗位',c.required.length+' 类'],['岗位编制',jobs.length+' 类 · '+quota+' 人'],['管理职数计划',c.chief+' 正 '+c.deputy+' 副'],['管理人员上限',c.firstBand+' 人内最多 '+c.baseManagers+' 人']],a,orgWarn,'org'],
+ ['人员配置','people',[['年龄结构',f.profile.age],['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员目标',f.goal.join(' / ')+' 人'],['近三年入集团',d.new+' / '+f.prof+' 人'],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff'],
+ ['组织能力','medal',[['自评低于参考',value(f.profile.below,'条')],['未登记',value(f.profile.missing,'条')],['差异涉及人数',value(f.profile.skills?.[1])],['有对应专业评定',value(f.profile.skills?.[5],'条')]],f.topics[2].status,!!f.topics[2].alerts.length,'ability'],
+ ['运行情况','clock',[['岗位饱和度关注线',c.load+'%'],['休假工时占比关注线',c.leave+'%'],['当日实际到岗',value(d.day?.present)],['当日休假 / 出差',value(d.day?.leave)+' / '+value(d.day?.travel)]],
+ '负荷 '+f.topics[3].status+' · '+(f.profile.incomplete?'当日记录不全':'休假 '+f.topics[4].status),!!(f.topics[3].alerts.length||f.topics[4].alerts.length),'hours']]
  return step===0?<Positioning {...{c,f,open,pickTemplate}}/>:<>
- <Jobs {...{c,f,open,editJob}}/>
- <SettingsSummary f={f} c={c} open={open}/>
- <div className="rulespair">{rows.map(([title,icon,values,msg,warning,key])=><section key={key} className="quickrule"><div className="rowhead"><h2><I name={icon}/>{title}</h2><button onClick={()=>open(key)} aria-label={'调整'+title}>调整标准 <I name="arrow" size={14}/></button></div>
+ <div className="rulespair">{rows.map(([title,icon,values,msg,warning,key])=><section key={key} className="quickrule" data-section={key}><div className="rowhead"><h2><I name={icon}/>{title}</h2><button onClick={()=>open(key)} aria-label={'调整'+title}>调整标准 <I name="arrow" size={14}/></button></div>
  {values.map(([label,v])=><div className="plainline" key={label}>{label}<b>{v}</b></div>)}
  <div className={'signal '+(warning?'attn':'')}><i/>{msg}</div></section>)}</div>
+ <Jobs {...{c,f,open,editJob}}/>
+ <SettingsSummary f={f} c={c} open={open}/>
  <div className="links">{[['职级配置','chart','grade'],['组织能力','medal','ability'],['工时投入','clock','hours'],['重点工作','case','tasks']].map(([label,icon,k])=><button key={k} onClick={()=>open(k)}><I name={icon} size={20}/>{label}<I name="arrow" size={14}/></button>)}</div>
  </>
 }
@@ -143,6 +147,8 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  </>:<>
  {modal==='org'&&<OrgSettings test={test} props={props} NumberField={NumberField}/>}
  {modal==='staff'&&<>
+ <AgeRule f={test} c={draft}/>
+ <NumberField {...props} text="年轻型组织占比界线" k="young" unit="%" min={0} max={100}/>
  <h3>新老员工搭配</h3><p>统计近三年首次入职集团的专业人员，不含部门级管理人员。</p>
  <NumberField {...props} text="近三年新入职占比下限" k="fresh" unit="%" min={0} max={100}/>
  <p>{[...test.topics[1].alerts,...test.topics[1].ok].find(a=>a.key==='fresh')?.proof||(draft.fresh?'暂无专业人员记录。':'已关闭占比判断。')}</p>
@@ -166,14 +172,18 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
      <b>{name}</b><span>{values.map(i=>levels[i]).join(' / ')}</span>
    </button>)}</div>
  {groups.map((g,i)=><label className="fieldrow" key={g}>{g}<select value={targetFor(draft,jobs[job])[i]} onChange={e=>{const values=targetFor(draft,jobs[job]).slice();values[i]=+e.target.value;update({...draft,standard:{...draft.standard,[jobs[job].name]:values}})}}>{levels.map((v,l)=><option key={v} value={l}>{v}</option>)}</select></label>)}
+ <AbilityRule f={test}/>
  <div className="signal">部门组织能力　{test.topics[2].status}</div></>}
- {modal==='hours'&&<><NumberField {...props} text="岗位平均工时饱和度关注线" k="load" unit="%" min={80} max={150}/><NumberField {...props} text="岗位休假工时占比关注线" k="leave" unit="%" min={0} max={100}/><p>休假占比用于安排岗位接替，按休假工时占应出勤工时计算。统计月份 {d.month||"暂无记录"}。下列人数为个人工时饱和度超过 110% 的人数。</p>{f.labor.map(j=><div className="plainline" key={j.name}>{j.name}<b>{j.hours[1]||0} / {j.hours[0]} 人</b></div>)}</>}
+ {modal==='hours'&&<><NumberField {...props} text="岗位平均工时饱和度关注线" k="load" unit="%" min={80} max={150}/><NumberField {...props} text="岗位休假工时占比关注线" k="leave" unit="%" min={0} max={100}/><OperationsRule f={test} c={draft}/>
+ <p>统计月份 {d.month||'暂无记录'} · 各岗位超过个人高负荷线的人数</p>
+ {test.labor.map(j=><div className="plainline" key={j.name}>{j.name}<b>{j.hours[1]} 人</b></div>)}
+ {test.topics.slice(3).map(t=><div key={t.name} className={'signal '+(t.alerts.length?'attn':'')}>{t.name}　{t.status}</div>)}</>}
  {outcome&&<div className={'signal '+(outcome.alerts.length?'attn':'')}>调整后　{outcome.name}　{outcome.status}</div>}
  <button className="viewBtn saveIt" onClick={()=>{set(draft);close()}}>应用到本次试算</button>
  </>}</>
 }
 
-const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'人员配置 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'工时投入',tasks:'重点工作'}
+const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'人员配置 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'运行情况 · 工时投入',tasks:'重点工作'}
 
 function Choose({departments,name,pick}){
  const [query,search]=useState('')
@@ -185,7 +195,7 @@ function Choose({departments,name,pick}){
 }
 
 function department(profile,catalog){
- const {team,facts,work}=profile.insights
+ const {team,facts,work,review,run}=profile.insights
  const p=team.staffing
  const jobs=facts.roles.map(r=>{
    const post=p.posts.find(a=>a.label===r.label)
@@ -201,7 +211,9 @@ function department(profile,catalog){
  if(sum(jobs.map(j=>j.n))!==p.count||sum(jobs.map(j=>j.mg))!==p.heads+p.deputies)
    throw Error('管理与专业人员汇总不一致')
  return {name:p.label,jobs,n:p.count,on:p.onDuty,new:sum(p.posts.map(a=>a.recent)),
-   month:p.posts.find(a=>a.month)?.month,
+   ages:facts.ages,day:run?.day,review,
+   month:review?.months?.at(-1)?.[0]??run?.trend?.at(-1)?.[0]??p.posts.find(a=>a.month)?.month,
+   rate:run?.trend?.at(-1)?.[1],
    mgPlan:[p.expected,p.planned],incumbents:[p.heads,p.deputies],
    tasks:work.initiatives?.length?work.initiatives:work.annual?.length?work.annual:work.priorities??[]}
 }
@@ -214,6 +226,7 @@ function Preview({f,c,previous,back}){
   ['职级目标',before.goal.join(' / '),f.goal.join(' / ')],
   ['重点岗位',before.main.name+' '+before.type+' ≥ '+previous.min,f.main.name+' '+f.type+' ≥ '+c.min],
   ['专家配置',previous.expert?before.jobs[previous.expJob].name:'未限定',c.expert?f.jobs[c.expJob].name:'未限定'],
+  ['年轻型组织', '超过 '+previous.young+'%','超过 '+c.young+'%'],
   ['首次入职下限',previous.fresh+'%',c.fresh+'%'],
   ['管理计划',previous.chief+' 正 '+previous.deputy+' 副',c.chief+' 正 '+c.deputy+' 副'],
   ['管理分档',[previous.firstBand,previous.baseManagers,previous.band,previous.increment].join(' / '),[c.firstBand,c.baseManagers,c.band,c.increment].join(' / ')],
@@ -222,24 +235,22 @@ function Preview({f,c,previous,back}){
   ['工时饱和度',previous.load+'%',c.load+'%'],['休假占比',previous.leave+'%',c.leave+'%'],
   ...f.jobs.flatMap((j,i)=>[[j.name+'编制',previous.seats[i],c.seats[i]],[j.name+'能力',... [previous,c].map(a=>targetFor(a,j).map(v=>levels[v]).join(' / '))]])
  ].filter(([,a,b])=>a!==b)
- const [index,choose]=useState(0)
  return <div className="quick">
   <section><div className="rowhead"><h2>组织画像试算</h2><button onClick={back}>返回设置</button></div>
-   <div className="kb-comparison">{f.topics.map((t,i)=><span key={t.name}>{t.name}<b>{before.topics[i].alerts.length} → {t.alerts.length} 项需关注</b></span>)}</div>
+   <div className="kb-comparison">{f.topics.map((t,i)=><span key={t.name}>{t.name}<b>{t.status==='暂无记录'||(i===4&&f.profile.incomplete&&!t.alerts.length)?t.status:before.topics[i].alerts.length+' → '+t.alerts.length+' 项需关注'}</b></span>)}</div>
    {changes.length>0?<details open><summary>调整明细 · {changes.length} 项</summary>{changes.map(([label,a,b])=><div className="plainline" key={label}><span>{label}</span><span>{a} → <b>{b}</b></span></div>)}</details>:<p>与当前方案一致。</p>}
   </section>
-  <div className="results-tabs">{f.topics.map((t,i)=><button key={t.name} aria-pressed={index===i} onClick={()=>choose(i)}>{t.name} · {t.status}</button>)}</div>
-  <section>
+  <TrialResults f={f}>{index=><>
    {index===1&&<div className="hr-container v2-shell" data-wk="v2"><div className="sr-review">
     <GradeChart data={{goal:f.goal,actual:f.grade}}/><Stacks data={f}/>
     <Stacks data={f} tenure={index===1}/>
    </div></div>}
    {index===0?<BandChart d={f.d} c={c}/>:index===1&&<StandardMatrix f={f} c={c}/>}
    {index===1&&<div className="plainline">近三年首次入职集团<b>{f.d.new} / {f.prof} 名专业人员</b></div>}
-   {index===2&&<p>按已登记的岗位必需技能和职级标准核对。缺少登记不等于不具备能力。</p>}
-   {index>=3&&<p>统计月份 {f.d.month||'暂无记录'}</p>}
-   <Breakdown topic={f.topics[index]}/>
-  </section>
+   {index===1&&<AgeRule f={f} c={c}/>}
+   {index===2&&<AbilityRule f={f}/>}
+   {index===3?<><OperationsRule f={f} c={c}/><Breakdown topic={f.topics[3]}/><Breakdown topic={f.topics[4]}/></>:<Breakdown topic={f.topics[index]}/>}
+  </>}</TrialResults>
  </div>
 }
 
@@ -270,7 +281,7 @@ export function Standards({profile,departments,catalog,session,pick}){
   <section className="scopeCard">
    <div><div className="crumb"><I name="home" size={17}/>飞创公司</div>
     <button className="chooseBtn" onClick={()=>open('dept')}>{d.name}<span>切换部门 <I name="arrow" size={14}/></span></button></div>
-   <div className="factsLite">{[[f.trial?'试算编制':'核定编制',f.quota],['在册人数',d.n],['实际在岗',d.on]].map(([label,v])=><div key={label}><span>{label}</span><b>{v} <small>人</small></b></div>)}</div>
+   <div className="factsLite">{[[f.trial?'试算编制':'核定编制',f.quota],['在册人数',d.n],['岗位在岗',d.on]].map(([label,v])=><div key={label}><span>{label}</span><b>{v} <small>人</small></b></div>)}</div>
    {step<2?<button className="viewBtn" onClick={()=>next(step+1)}>{step?'查看组织画像':'核对岗位与人员'} <I name="arrow" size={17}/></button>:
      <button className="viewBtn" disabled={!!applied&&!changed} onClick={()=>change({applied:c})}>{applied&&!changed?'本次已应用':'应用到本次会话'}</button>}
   </section>
@@ -283,7 +294,7 @@ export function Standards({profile,departments,catalog,session,pick}){
   </div>
   {step===2?<Preview f={f} c={c} previous={applied??preset(d)} back={()=>next(1)}/>:
    <Settings {...{c,f,step,open,pickTemplate}} editJob={(i,key)=>{choose(i);select(key)}}/>}
-  <div className="hint">各部门分别保留试算，退出人力知识库后清除。原始名册和核定编制保持不变。</div>
+  <div className="hint">试算仅在本次知识库会话内按部门保留，退出后清除。正式画像、原始名册与核定编制保持不变。</div>
   {modal&&<Modal title={titles[modal]} close={close}>
     <DialogContent modal={modal} initialJob={job} c={c} f={f} set={set} close={close} departments={departments} pick={name=>{close();pick(name)}}/>
   </Modal>}

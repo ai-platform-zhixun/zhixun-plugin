@@ -16,17 +16,28 @@ export function preset(d,t=template(d.name),tags=templates[t][1]){
  const expJob=Math.max(0,d.jobs.findIndex(j=>j.name==='算法工程师'))
  return {t,tags,...orgDefaults(d),min:Math.min(m.needs.app,d.jobs[target].quota),
    ratio:m.ratio,scope:false,expert:m.expert,target,expJob,
-   fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
+   young:50,fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
 }
-export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance}=c;return {...next,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance}}
+export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}=c;return {...next,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}}
 
 export function facts(d,c){
  const smart=d.name==='智能产品部',jobs=d.jobs.map((j,k)=>({...j,quota:c.seats[k]}))
  const quota=sum(c.seats),grade=[0,1,2].map(k=>sum(jobs.map(j=>j.grades[k])))
  const prof=sum(grade),goal=calcGoals(prof,c.ratio)
  const main=jobs[c.target],senior=main.grades[1]+(c.scope?main.grades[2]:0),type=c.scope?'中级及以上':'中级'
- const labor=jobs.filter(j=>j.hours[0]).sort((a,b)=>b.hours[2]-a.hours[2])
+ const labor=jobs.filter(j=>j.hours[0]&&Number.isFinite(j.hours[2])).sort((a,b)=>b.hours[2]-a.hours[2])
  const base={smart,d,jobs,trial:jobs.some((j,k)=>j.quota!==d.jobs[k].quota),quota,grade,prof,goal,senior,type,main,labor}
  const topics=evaluate(base,c)
- return {...base,topics,a:topics[0].status,b:topics[1].status,orgWarn:!!topics[0].alerts.length,issue:!!topics[1].alerts.length}
+ const ages=d.ages
+ const known=d.n>0&&ages?.length===3&&ages.every(v=>Number.isInteger(v)&&v>=0)&&sum(ages)===d.n
+ const age=!known?'年龄资料不全':100*ages[0]>c.young*d.n?'年轻型组织':'未达标签条件'
+ const checks=[...topics[2].alerts,...topics[2].ok]
+ const total=key=>checks.length?sum(checks.map(row=>row[key])):null
+ // The source only provides de-duplicated counts for the approved proficiency levels.
+ const changed=jobs.some(j=>c.standard[j.name]?.some((level,i)=>level!==[1,2,2][i]))
+ const skills=changed||!checks.length?null:d.review?.skills??null
+ const incomplete=!d.day||[d.day.present,d.day.leave,d.day.travel].some(n=>!Number.isInteger(n)||n<0)
+ if(incomplete&&!topics[4].alerts.length)topics[4].status='当日记录不全'
+ const profile={age,young:known?ages[0]:null,below:total('below'),missing:total('missing'),skills,changed,incomplete}
+ return {...base,topics,profile,a:topics[0].status,b:topics[1].status,orgWarn:!!topics[0].alerts.length,issue:!!topics[1].alerts.length}
 }
