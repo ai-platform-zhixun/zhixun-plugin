@@ -10,6 +10,8 @@
 
 **复验**　Node 24.22.2，使用已有本地数据、Python、Electron。依次运行 `npm.cmd run typecheck` 和 `npm.cmd test`。配置 HR_ELECTRON、ZHIXUN_HR_DATA_DIR、ZHIXUN_HR_PYTHON 和 HR_EVIDENCE，HR_LIVE 设 0，分别用 HR_LAYOUT=leadership、profile-height 执行 `node scripts/portrait-electron.mjs`。前者检查三个入口、环比、无横滚、九维、下钻返回及 36 条规则，后者核对对话和汇报恢复、地图、360 分组、短窗深色和传统看板。Windows 综合预览另用同一布局执行 `node scripts/desktop-test.mjs <RC2目录> <候选程序> <SHA256>`。开发验证不代表发布或 Linux 生产验收。
 
+补充验收选项为 HR_LAYOUT=ribbon（1450、1060、760 窗宽与键盘操作）、roster-sample（两单位各抽一人，查任务、绩效、能力、汇报及追问）和 engine（36 条可复用规则、19 个本地来源与两个模拟 MCP 系统，筛选、建标签、运行和退出）。深色截图等待员工三卡显示完成。
+
 ## 既有能力与历史版本
 
 以下关于旧欢迎、概览、全部信息和专项栏的描述以 1.0.38 为准。

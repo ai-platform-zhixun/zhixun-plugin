@@ -18,6 +18,7 @@ export async function checkRosterSamples({page,desk,capture}) {
     await row.locator('.rg-person').click()
     const home=desk.locator('.ix-leader')
     await home.locator('.rd-lead').waitFor()
+    await home.locator('details.rd-lead > summary').click()
     const lead=await home.locator('.rd-lead').innerText()
     assert.equal(await home.locator('.rd-dim').count(),5)
     assert.match(lead,/近期分工/)
@@ -58,9 +59,10 @@ export async function checkRosterSamples({page,desk,capture}) {
       await desk.getByLabel('收起洞察对话',{exact:true}).click()
     }
     for(const name of ['基本信息','关键历练','能力素质','成就信息','工作投入']){
-      await desk.locator('.hw-tabs').getByRole('button',{name,exact:true}).click()
+      await desk.locator('.pr-dimensions').getByRole('button',{name,exact:true}).click()
       const panel=desk.locator('.ly[data-dimension="'+name+'"]')
       await panel.locator('.ly-reading').waitFor()
+      await panel.locator('.ly-explanation:not([open]) summary').first().click()
       if(name==='能力素质'){
         const radar=panel.locator('.review360')
         await radar.locator('q').waitFor()
@@ -80,5 +82,5 @@ export async function checkRosterSamples({page,desk,capture}) {
     await accounts.first().waitFor()
     console.log('PASS sampled employee',unit,dept,post,'profile and five dimensions')
   }
-  await desk.getByRole('button',{name:'返回首页',exact:true}).click()
+  await page.getByRole('button',{name:'组织画像',exact:true}).click()
 }

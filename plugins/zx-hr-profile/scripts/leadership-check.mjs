@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 export async function checkLeadership({page,desk,capture,app}) {
+  page.setDefaultTimeout(25000)
   const button = (name, root=page) => root.getByRole('button',{name,exact:true})
   const click = (name, root) => button(name,root).click()
   const ribbon = desk.locator('.pr-dimensions')
@@ -91,10 +92,12 @@ export async function checkLeadership({page,desk,capture,app}) {
     await snap('员工-'+name)
   }
   await click('智询洞察',ribbon)
+  await checkCards(employee)
   if (app) {
     await page.evaluate(()=>document.body.toggleAttribute('data-ds-dark-theme',true))
     await page.locator('.zx-hr[data-dark="true"]').waitFor()
     await resize(1060,750)
+    await page.locator('.zx-hr[data-dark=true] .dc-open').first().waitFor()
     await snap('08-深色员工')
     await resize(1366,768)
     await page.evaluate(()=>document.body.toggleAttribute('data-ds-dark-theme',false))
