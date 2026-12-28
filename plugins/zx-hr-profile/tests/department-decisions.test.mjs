@@ -71,3 +71,24 @@ test('each department uses its own target and only immediate children are named 
   assert.equal(a.reading.split('甲部').length,2)
   assert.doesNotMatch(a.reading+a.action,/应用岗|导致|造成/)
 })
+
+test('full staffing with an application grade gap prioritizes capability before headcount',()=>{
+  const s=example()
+  s.review={allocation:[['研发',2121,1890]],project:['跨模块代码联调',817]}
+  const p={title:'智能产品部',count:22,insights:s,sections:[]}
+  const {reading,action}=diagnose(s,22)
+  assert.match(reading,/满编.*应用岗.*中级.*1 人.*2 人.*连续三个月高负荷/)
+  assert.match(action,/任职评估.*若.*1 人.*25%.*调配.*长期.*增编/)
+  for(const q of ['推广代码知识工程是否需要增编？','是否需要增编？','综合洞察']){
+    const text=organizationReply(p,q,0).join('')
+    assert.ok(text.includes(reading)&&text.includes(action),q)
+    assert.doesNotMatch(text,/试接|联调|支援人天|试做|接续|排期|按期交付|推广范围/)
+  }
+  s.work.met=7
+  assert.match(diagnose(s,22).reading,/未按期/)
+  s.work.met=8
+  s.team.staffing.reference=null
+  assert.doesNotMatch(diagnose(s,22).action,/25%|达标/)
+  s.facts.roles[0].sustained=0
+  assert.doesNotMatch(diagnose(s,22).reading,/连续三个月/)
+})

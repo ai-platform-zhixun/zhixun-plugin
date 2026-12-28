@@ -29,7 +29,7 @@ export function skillChecks(j,c){
    const upper=data.filter(r=>r.band>0).reduce((n,r)=>n+r.total,0)
    proof='中级及以上 '+upper+' 人中'+(below===upper?'，全部':'有 '+below+' 人')+'登记水平低于“'+levels[rules[1]]+'”'
   }
-  const focus=skill==='模型评测'?'请业务部门提供容易误判的案例，实测哪些情形必须人工复核。':skill==='应用集成'?'用下一条产品线试接，核对原团队需要提供多少额外支援。':'结合最近的'+skill+'成果验证实际水平，再决定是否安排专项训练。'
+  const focus='将'+skill+'列为'+j.name+'的专业评定重点。确认存在共性差距后再安排专项培养，个别差距纳入个人发展计划。'
   const advice=(missing?'先补齐技能登记。':'')+(below?focus:'')
   checks.push({...check('skill/'+j.name+'/'+skill,below+missing>0,title,proof?proof+'。':'各职级登记水平均达到要求。',advice),data,met,total,skill,job:j.name,below,missing})
  }
@@ -107,7 +107,7 @@ export function evaluate(f,c){
  const skills=jobs.flatMap(j=>skillChecks(j,c))
  const workload=labor.map(j=>check('load/'+j.name,j.hours[2]>c.load,j.name+'工时饱和度 '+pct(j.hours[2]),
   '岗位关注线为 '+c.load+'%，'+j.hours[0]+' 人中有 '+j.hours[1]+' 人超过个人高负荷线 110%。',
-  '比较近几个月的人员变化，持续高负荷的岗位优先安排同专业人员分担。'))
+  '对照连续高负荷人数和临时离岗情况。优先评估同专业调配，单月高峰不足以支持增编。'))
  const leave=jobs.filter(j=>Number.isFinite(leaveRate(j))).map(j=>check('leave/'+j.name,leaveRate(j)>c.leave,j.name+'休假工时占比 '+pct(leaveRate(j)),
   '应出勤 '+j.absence[1]+' 小时，休假 '+j.absence[0]+' 小时，关注线为 '+c.leave+'%。','提前安排同岗位人员接替，保障正常休假。'))
  const topics=[topic('组织结构',org),topic('人员配置',staff),topic('组织能力',skills),topic('工作负荷',workload),topic('出勤休假',leave)]

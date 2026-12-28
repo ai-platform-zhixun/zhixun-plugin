@@ -1,4 +1,4 @@
-import { skillDecision,skillRows,rollout } from './review-evidence.ts'
+import { skillDecision,skillRows } from './review-evidence.ts'
 import { deriveStructure } from './structure-review.ts'
 import { bandNames, professionalSummary, share, staffingReply, sum } from './staffing.ts'
 import { diagnose, fullCount, staffingSignal } from './org-reading.ts'
@@ -190,13 +190,15 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
       const row=skillDecision(skillRows(p.insights)[0])
       return [row.analysis,row.advice]
     }
-    const project=rollout(p.insights)
-    if(project&&/产品线|推广|代码知识工程/.test(q))return [project.analysis,project.advice]
+    if(/产品线|推广|代码知识工程|综合洞察/.test(q)||(/增编|招人|招聘|补员/.test(q)&&!/职级|中级|高级|初级/.test(q))){
+      const {reading,action}=diagnose(p.insights,p.count??review.policy.count)
+      return [reading,action].filter(Boolean)
+    }
     if(/(中级|职级|增编|招聘|招人|补员)/.test(q)&&/怎么|如何补|要招|能否|需要|建议|不增编|该不该/.test(q)&&review.scenario){
       const {moves,after,toTarget}=review.scenario
       return [review.grades.analysis,review.grades.advice,
         '按原有 '+review.prof+' 名专业人员测算，三档人数将为 '+after.join('、')+' 人。'+
-        (toTarget&&toTarget>moves?'精确达到目标需调整 '+toTarget+' 人。':'')+'建议以独立交付和解决复杂问题的实际表现评估。若暂无合适人选，先安排同专业人员支持。']
+        (toTarget&&toTarget>moves?'精确达到目标需调整 '+toTarget+' 人。':'')+'职级调整不会增加可用工时。若岗位持续承压，仍需评估同专业人员调配。']
     }
     const finding=/新老搭配/.test(q)?review.staff:/人员配置.*(问题|合理|建议)/.test(q)?(review.staffCount?review.grades:review.staff):
       /组织结构.*(问题|合理|建议)/.test(q)?review.structureOnly:undefined
