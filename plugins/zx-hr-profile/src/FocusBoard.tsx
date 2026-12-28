@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { ManagementEvidence, ProfessionalGrades } from './StaffingEvidence'
 import { Card } from './ui'
 import { I } from './Charts'
 import { BranchMap } from './OrgSections'
@@ -21,7 +22,7 @@ function Options({label,items,value,onPick}:{label:string;items:string[];value:s
   </div>
 }
 function GradeDistribution({items,total}:{items:[string,number][];total:number}){
-  return <div className="pf-grades" role="list" aria-label="在岗职级分布">
+  return <div className="pf-grades" role="list" aria-label="在册职级分布">
     {items.map(([title,n])=><div key={title} role="listitem">
       <span>{title}</span><i aria-hidden><b style={{width:100*n/total+'%'}}/></i>
       <strong>{n} 人</strong><span>{Number((100*n/total).toFixed(1))}%</span>
@@ -88,14 +89,15 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
   if(tab>0)return <DimensionPending tab={tab} back={()=>to(0)}/>
   const a=assess(p,year)
   const s=p.insights!,f=s.facts
-  const {capacity,management}=s.team
+  const {capacity,management,staffing:policy}=s.team
+  const dutyCounts=policy??(capacity&&{leave:capacity.leave,onDuty:capacity.available})
   const n=p.count??0
   const g=a.groups.find(item=>item.label===topic)??a.groups.find(item=>item===a.people)??a.groups[0]
   const people=g??a.people
   const go=(label:string)=>highlight(role===label?'':label)
   const chosen=a.rows.find(row=>row.label===role)
   const duty=p.sections[0].tables.find(t=>t.title==='岗位职责')?.rows.find(r=>r.values[0]===role)
-  const numbers=chosen?'核编 '+chosen.slots+' 人，在岗 '+chosen.n+' 人'+(chosen.target!=null?'，'+a.year+' 年规划 '+chosen.target+' 人':'')+'。':''
+  const numbers=chosen?'核编 '+chosen.slots+' 人，在册 '+chosen.n+' 人'+(capacity?'，实际在岗 '+(capacity.roles.find(r=>r.label===chosen.label)?.available??chosen.n)+' 人':'')+(chosen.target!=null?'，'+a.year+' 年规划 '+chosen.target+' 人':'')+'。':''
   const open=(index:number)=>report?undefined:()=>to(index)
   const panels=<div className="pf-columns">
       <Card className="pf-pane pf-structure" tabIndex={-1} data-evidence="structure" aria-label="组织结构依据">
@@ -115,6 +117,10 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
             <Comparison a={a} go={go} role={role}/>}
         </div>
         <div className="pf-conclusion">
+          {policy&&<ManagementEvidence policy={policy} open={label=>{
+            const row=s.children?.find(child=>child.label===label)
+            if(row)enter(row.path)
+          }}/>}
           {!!management?.length&&<p className="pf-leadership">{management.map(r=>r.title+' '+r.count+' 人').join('　·　')}　<span>计入产品经理序列</span></p>}
           {chosen?<><button className="pf-link" onClick={()=>highlight('')}>查看整体判断<I k="right" s={16}/></button>
             <h3>{chosen.label}</h3><p>{numbers}</p>{duty&&<div className="pf-context"><b>岗位职责</b><p>{duty.values[1]}</p><b>主要交付</b><p>{duty.values[2]}</p></div>}</>:
@@ -128,17 +134,19 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
             <Options label="人员构成" value={g?.label??''} items={a.groups.map(i=>i.label)} onPick={select}/>
           </Heading>
           <div className="pf-metrics">
-            <Metric label="实际在岗" value={n} unit="人"/>
-            {capacity?<><Metric label="休产假" value={capacity.leave} unit="人"/>
-              <Metric label="当前可到岗" value={capacity.available} unit="人"/></>:f.short||f.over?<><Metric label="岗位缺编" value={f.short} unit="人"/><Metric label="岗位超编" value={f.over} unit="人"/></>:
+            <Metric label="在册" value={n} unit="人"/>
+            {dutyCounts?<><Metric label="休产假" value={dutyCounts.leave} unit="人"/>
+              <Metric label="实际在岗" value={dutyCounts.onDuty} unit="人"/></>:f.short||f.over?<><Metric label="岗位缺编" value={f.short} unit="人"/><Metric label="岗位超编" value={f.over} unit="人"/></>:
               <><Difference label="与上月比" current={n} previous={s.team.last}/>
               {!s.team.formed&&<Difference label="与去年同期比" current={n} previous={s.team.year}/>}</>}
           </div>
-          {g?<div className="pf-chart">{g.label==='职级'?<GradeDistribution items={g.values} total={n}/>:
+          {g?<div className="pf-chart">{g.label==='职级'?
+            policy?<ProfessionalGrades policy={policy}/>:<GradeDistribution items={g.values} total={n}/>:
             <Composition label={g.label} items={g.values} total={n}/>}</div>:
             <div className="pf-empty">暂无人员构成记录</div>}
         </div>
         <div className="pf-conclusion">
+          {policy?.leave?<p className="pf-leadership">休产假 {policy.leave} 人　<span>保留编制，不计入实际在岗</span></p>:null}
           {s.team.rotations?.map(row=><p className="pf-leadership" key={row.origin}>从{row.origin}轮入 {row.count} 人</p>)}
           {capacity&&<p className="pf-leadership">12 月入职 {capacity.hires} 人　<span>{capacity.roles.filter(r=>r.hires).map(r=>short(r.label)+' '+r.hires+' 人').join('、')}</span></p>}
           <h3>{people.judgment}</h3><Finding value={people}/>

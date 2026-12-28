@@ -44,6 +44,7 @@ export function OrgDashboard(props:DashboardProps){
   const tier=root?'单位':'部门'
   const topics=[['人员队伍','people'],['运行情况','graph'],['重点工作','work']] as const
   const a=diagnose(s,count)
+  const onDuty=s.team.staffing?.onDuty??s.team.capacity?.available
   const movement=a.flow?'入职 '+s.team.hires+' · 离职 '+s.team.exits+(s.team.transfers?' · 净调'+(s.team.transfers>0?'入 ':'出 ')+Math.abs(s.team.transfers):''):''
   function evidence(topic?:'职级'|'年龄'){
     props.onEvidence?.(topic)
@@ -57,9 +58,9 @@ export function OrgDashboard(props:DashboardProps){
     data-report={props.report} aria-label="组织近期洞察">
     <div className="v2-title oi-title"><GroupTitle title={location}/></div>
     <div className="oi-grid">
-      <Summary icon="people" label="人员队伍" caption="月末在岗"
+      <Summary icon="people" label="人员队伍" caption="在册人数"
         metric={<>{num(count)}<small>人</small></>}
-        comparison={<span className="od-quota">核定 {num(f.slots)} 人{f.slots!==count?' · '+(count<f.slots?'少 ':'多 ')+Math.abs(f.slots-count)+' 人':''}</span>}
+        comparison={<span className="od-quota">核定 {num(f.slots)} 人{onDuty!=null?' · 实际在岗 '+num(onDuty)+' 人':f.slots!==count?' · '+(count<f.slots?'少 ':'多 ')+Math.abs(f.slots-count)+' 人':''}</span>}
         baseline={<div className="od-baselines">
           <span title={a.flow||undefined}>与上月比 <b>{shift(a.change)}{movement&&<small className="od-flow-detail" aria-label={a.flow}>{movement}</small>}</b></span>
           {s.team.formed?<span>{s.team.formed.slice(0,4)} 年新设部门</span>:<span>与去年同期比 <b>{shift(a.year)}</b></span>}

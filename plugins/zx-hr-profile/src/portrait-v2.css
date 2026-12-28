@@ -137,6 +137,10 @@
   & .v2-filters label:focus-within {border-color:var(--blue)}
   & .v2-filters input {flex:1;min-width:0;outline:none}
   & .v2-directory>.v2-tablehead button:last-child {margin-left:auto}
+  & .v2-directory[data-skills=true] .v2-scroll :is(th,td) {padding-inline:12px}
+  & .v2-directory[data-skills=true] .v2-scroll td:nth-child(7) {
+    white-space:normal;min-width:18em;max-width:35em;overflow-wrap:anywhere
+  }
   @container hr (max-width:1230px) {
     & .profile-ribbon {gap:8px}
     & .pr-dimensions, & .pr-actions {padding-left:6px;gap:3px}

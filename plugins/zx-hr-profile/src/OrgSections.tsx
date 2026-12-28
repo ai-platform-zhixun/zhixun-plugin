@@ -86,10 +86,10 @@ export function PeopleSection(ctx:Context){
   const narrow=roles.find(r=>r.critical&&r.n>=2&&r.verified<2)
   const unchecked=skillRows?.find(r=>Number(r[1])>=2&&r[2]===0)
   const bars:[string,number][]=ranked(a.units,r=>r.verified).slice(0,5).map(r=>[r.name,r.verified])
-  const description=rows?rows.length+' 个'+tier+'，'+f.jobs+' 类岗位':f.jobs+' 类岗位，'+count+' 人在岗'
+  const description=rows?rows.length+' 个'+tier+'，'+f.jobs+' 类岗位':f.jobs+' 类岗位，'+count+' 人在册'
   const positions=misaligned?misaligned.label+'按岗核对，缺 '+misaligned.facts.short+' 人、超 '+misaligned.facts.over+' 人。':
       a.mix&&roles.length?a.structure+'。':vacancy?.facts.short?vacancy.label+'有 '+vacancy.facts.short+' 个可补名额。':
-      a.older?a.older.label+'需要核对后备梯队。':'各岗位在岗人数与可用名额相符。'
+      a.older?a.older.label+'需要核对后备梯队。':'各岗位在册人数与可用名额相符。'
   const match=misaligned??(vacancy?.facts.short?vacancy:undefined)
   const focus=rows&&match?{label:'查看'+match.label,run:()=>enter(match.path)}:
     {label:'核对岗位与编制',run:()=>rows?compare(0):to(2,'岗位配置')}
@@ -99,7 +99,7 @@ export function PeopleSection(ctx:Context){
       <h4>{description}</h4>
       <p>{positions}{f.critical>0?(rows?(s.run.level==='集团'?'集团':'公司'):'其中')+'关键岗缺 '+f.critical+' 人。':''}</p>
       <div className="od-pairs">
-        {f.frozen>0&&<span>冻结 <b>{f.frozen} 人</b></span>}<span>可用编制 <b>{num(f.slots-f.frozen)} 人</b></span><span>实际在岗 <b>{num(count)} 人</b></span>
+        {f.frozen>0&&<span>冻结 <b>{f.frozen} 人</b></span>}<span>可用编制 <b>{num(f.slots-f.frozen)} 人</b></span><span>在册 <b>{num(count)} 人</b></span>
         {a.gap!==0&&<span>净差 <b>{a.gap>0?'缺 ':'超 '}{Math.abs(a.gap)} 人</b></span>}
       </div>
     </Panel>

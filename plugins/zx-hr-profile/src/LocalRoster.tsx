@@ -6,6 +6,7 @@ import { Button, Card } from './ui'
 export type LocalMember = {
   id:string; name:string; unit:string; department:string; job:string; skills:string; fresh:boolean|null
   grade?:string;position?:string;specialty?:string;initiative?:string|null
+  rotated?:boolean;currentSkills?:string
   record?:{number:string;grade:string|null;review:boolean;photo:boolean;education:number|null;history:number|null}
 }
 export type BookRecord = {
@@ -44,10 +45,10 @@ export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(i
   const images=result?.key===ids?result.photos:undefined
   const hasJobs=rows.some(m=>!m.record)
   return <section className="v2-evidence rb-list">
-    <div className="v2-tablehead"><h3>在岗人员</h3>
+    <div className="v2-tablehead"><h3>在册人员</h3>
       {result?.key===ids&&!images&&<button onClick={()=>retry(x=>x+1)}>照片读取失败，重试</button>}
     </div>
-    {rows.length?<div className="v2-scroll"><table aria-label="在岗人员">
+    {rows.length?<div className="v2-scroll"><table aria-label="在册人员">
       <thead><tr><th>姓名</th><th>单位</th><th>部门</th><th>职级</th>
         <th>教育经历</th><th>工作经历</th>{hasJobs&&<><th>岗位</th><th>登记技能</th></>}</tr></thead>
       <tbody>{visible.map(m=>{
@@ -108,9 +109,9 @@ export function BookBoard({title,count:n,summary:s,more,enter,to}:{
 }){
   const root=s.level==='集团'
   const items=root?[
-    ['在岗人数',n,'人'],['直属单位',s.children.length,'个'],['部门总数',s.groups,'个']
+    ['在册人数',n,'人'],['直属单位',s.children.length,'个'],['部门总数',s.groups,'个']
   ]:[
-    ['在岗人数',n,'人'],['已登记教育经历',s.education,'人'],['已登记工作经历',s.work,'人']
+    ['在册人数',n,'人'],['已登记教育经历',s.education,'人'],['已登记工作经历',s.work,'人']
   ]
   return <section className="v2-body rb-board" aria-label="组织概览">
     <div className="v2-title"><h1>{title}{root?'画像':''}</h1>
@@ -122,7 +123,7 @@ export function BookBoard({title,count:n,summary:s,more,enter,to}:{
     {s.children.length>0?<Card className="rb-children">
       <div className="v2-tablehead"><h2>{root?'直属单位':'下设部门'}</h2><button onClick={()=>to(1)}>组织结构<I k="right" s={16}/></button></div>
       <div className="rb-rows" data-group={root}>
-        <div className="rb-col">{(root?['单位','部门数','在岗人数','集团占比']:['部门','在岗人数','登记职级','教育经历','工作经历','本部占比']).map(c=><span key={c}>{c}</span>)}</div>
+        <div className="rb-col">{(root?['单位','部门数','在册人数','集团占比']:['部门','在册人数','登记职级','教育经历','工作经历','本部占比']).map(c=><span key={c}>{c}</span>)}</div>
         {s.children.map(c=><button key={c.path.join('.')} className="rb-child" onClick={()=>enter(c.path)}>
           <strong>{c.label}</strong>
           {root&&<span>{c.groups}</span>}<b>{c.count} 人</b>
@@ -132,6 +133,6 @@ export function BookBoard({title,count:n,summary:s,more,enter,to}:{
         </button>)}
       </div>
     </Card>:<Card className="rb-dept"><h2>人员配置</h2>
-      <button onClick={()=>to(2)}>查看职级分布与在岗人员<I k="right" s={16}/></button></Card>}
+      <button onClick={()=>to(2)}>查看职级分布与在册人员<I k="right" s={16}/></button></Card>}
   </section>
 }

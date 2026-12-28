@@ -106,7 +106,7 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
         assert.equal(verified+unverified,registered)
       } else assert.deepEqual(skills.find(r=>r[0]==='稳定性测试'),department==='测试一部'?
         ['稳定性测试',6,1,5]:['稳定性测试',4,0,4])
-      assert.equal(staff.tables.find(t=>t.title==='在岗人员').rows.length,rows.length)
+      assert.equal(staff.tables.find(t=>t.title==='在册人员').rows.length,rows.length)
       assert.deepEqual(staff.tables[0].rows.map(t=>t.values[2]),counts)
       const example=rows.find(m=>m.job==='非功能测试工程师')
       assert.match(example.skills,/稳定性测试/)
@@ -152,7 +152,7 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
     assert.equal(rows(structure,'直属关系').length,annual?21:19)
     assert.equal(rows(structure,'应用分工').length,5)
     assert.equal(rows(staffing,'接续盘点').length,4)
-    assert.equal(rows(staffing,'在岗人员').length,annual?22:20)
+    assert.equal(rows(staffing,'在册人员').length,annual?22:20)
     assert.match(staffing.detail,/萧晗和/)
     assert.match(staffing.detail,/授权评审/)
     if(annual)assert.equal(rows(staffing,'专业分工').length,22)

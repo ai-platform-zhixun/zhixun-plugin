@@ -76,7 +76,16 @@ def main():
                     w=result['insights']['work']
                     team=result['insights']['team']
                     assert sum(team['levels'])==dept['count']==sum(r['count'] for r in team['ladder'])
-                    assert team['levels'][0]==(2 if dept['label']=='智能产品部' else 1) and all(r['count']==sum(r['levels']) for r in team['ladder'])
+                    if 'staffing' in team:
+                        policy=team['staffing']
+                        assert 1==policy['heads'] and 1<=policy['deputies']<=policy['planned']<=policy['limit']==(dept['count']+19)//20
+                        assert team['levels'][0]==1+policy['deputies']
+                        assert sum(policy['bands'])==sum(policy['grades'])==dept['count']-team['levels'][0]
+                        assert policy['onDuty']==dept['count']-int(dept['label']=='智能产品部')
+                        assert policy['reference'] and sum(policy['reference'])==100
+                    else:
+                        assert team['levels'][0]==(2 if dept['label']=='智能产品部' else 1)
+                    assert all(r['count']==sum(r['levels']) for r in team['ladder'])
                     assert not w.get('handoffs') and not w['upcoming']
                     assert w['annual']==[row for row in plans if row['path']==path]
                     actual.add(w['direction'])

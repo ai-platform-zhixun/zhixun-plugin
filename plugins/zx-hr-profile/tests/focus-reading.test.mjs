@@ -80,6 +80,24 @@ test('approved changes, hires and leave stay separate from the action plan',()=>
   assert.match(organizationReply(p,'目前有几人休产假',0).join(''),/产假 1 人.*21 人/)
   assert.match(organizationReply(p,'本月入职',2).join(''),/产品经理.*1 人.*算法工程师.*1 人/)
 })
+test('管理职数、占编、在岗与专业序列分别使用自己的分母',()=>{
+  const p=input()
+  p.count=22
+  p.insights.facts.slots=22
+  p.insights.team.staffing={count:22,onDuty:21,leave:1,activeManagers:2,heads:1,expected:1,planned:1,deputies:1,
+    step:20,limit:2,grades:[1,0,2,1,4,12,0],activeGrades:[1,0,2,1,4,11,0],bands:[4,4,12],activeBands:[4,4,11],reference:[30,50,20],departments:[]}
+  const ask=q=>organizationReply(p,q,0).join('')
+  assert.match(ask('实际在岗多少人？'),/在册 22 人.*在岗 21 人/)
+  assert.match(ask('产假算缺编吗？'),/不产生.*缺编/)
+  assert.match(ask('管理岗比例'),/9.1%/)
+  assert.match(ask('缺几个副职'),/可设 2.*计划 1.*实配 1.*配齐/)
+  assert.match(ask('职级比例'),/高级及以上 4 人.*20%.*中级 4 人.*20%.*初级及以下 12 人.*60%/)
+  assert.match(ask('在岗职级'),/初级及以下 11 人.*57.9%/)
+  assert.doesNotMatch(ask('职级比例'),/18.2%/)
+  p.insights.team.staffing.planned=2
+  assert.match(ask('副职'),/缺 1 名/)
+})
+
 test('empty organization has no artificial denominator or planned posts',()=>{
   const p=input([],[])
   const a=assess(p)

@@ -62,6 +62,14 @@ export async function checkLocalBook({page,app,out}) {
     const departments=at(paused?'.od-tree>div':'.pf-nodes')
     await departments.waitFor()
     assert.equal(await departments.locator('button').count(),17)
+    if(process.env.HR_VERIFY_SKILLS==='1'){
+      const managers=at('.pf-staffing')
+      assert.match(await managers.innerText(),/管理岗 45 人/)
+      assert.match(await managers.innerText(),/业务产品部缺 1 名副职/)
+      assert.match(await managers.innerText(),/测试二部缺 1 名副职/)
+      assert.match(await at('.oi-grid').innerText(),/实际在岗 434 人/)
+      if(out)await managers.screenshot({path:join(out,'飞创公司管理职数.png'),animations:'disabled'})
+    }
     assert.equal(await at('.pr-dimensions button').count(),paused?6:4)
     if(paused){
       assert.deepEqual(await at('.oi-summary h2 button').allTextContents(),['人员队伍','运行情况','重点工作'])
@@ -221,10 +229,45 @@ export async function checkLocalBook({page,app,out}) {
   await page.getByLabel('所属部门',{exact:true}).selectOption({label:'测试一部'})
   await at('.v2-directory tbody tr').first().waitFor()
   assert.match(await at('.v2-directory>.v2-tablehead').innerText(),annual?/44 人/:/26 人/)
+  if(process.env.HR_VERIFY_SKILLS==='1'){
+    await (await import('./check-skills-book.mjs')).checkSkillsBook({page,out})
+  }
   await clean()
   await click('返回')
   await click('查看智能产品部画像')
   await at('.v2-title h1').waitFor()
+  if(process.env.HR_VERIFY_SKILLS==='1'){
+    const cards=at('.oi-grid:visible').first()
+    await cards.waitFor()
+    assert.match(await cards.innerText(),/2026 年新设部门/)
+    assert.doesNotMatch(await cards.innerText(),/与去年同期比|同比/)
+    assert.match(await at('.v2-main:visible').innerText(),/从数据产品部轮入 18 人/)
+    assert.match(await cards.innerText(),/实际在岗 21 人/)
+    assert.match(await cards.innerText(),/初级及以下占专业人员 60%/)
+    if(out)await cards.screenshot({path:join(out,'智能产品部新设口径.png'),animations:'disabled'})
+    await cards.locator('[data-team-row="人员配置"]').click()
+    const grades=at('.pf-professional')
+    await grades.waitFor()
+    assert.match(await at('.pf-staffing').innerText(),/管理岗 2 人.*9.1%/)
+    assert.match(await at('.pf-staffing').innerText(),/可设 2 名、计划 1 名、实配 1 名，按计划配齐/)
+    assert.match(await grades.innerText(),/在册 20 人\s+在岗 19 人/)
+    assert.match(await grades.innerText(),/初级及以下\s+12 人\s*60%\s+11 人\s*57.9%/)
+    assert.match(await grades.innerText(),/专家级 1 人、执行级 2 人、高级 1 人、中级 4 人、初级 12 人/)
+    const section=at('.pf-people')
+    assert.match(await section.innerText(),/休产假 1 人\s*保留编制，不计入实际在岗/)
+    for(const [width,night] of [[1540,false],[1100,true]]){
+      await resize(width,1000)
+      await dark(night)
+      await page.setViewportSize({width,height:1000})
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+      console.log('Staffing evidence viewport',await page.evaluate(()=>[innerWidth,innerHeight]))
+      await section.scrollIntoViewIfNeeded()
+      assert.ok(await grades.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      if(out)await section.screenshot({path:join(out,'专业职级-'+width+'.png'),animations:'disabled'})
+    }
+    await dark(false)
+    console.log('PASS policy, funded vs on-duty posts, split ratios and both themes')
+  }
   await clean()
   console.log('PASS',hqCount,'HQ rows, page photos, 7 dimensions, report, filter and Feichuang team')
 }

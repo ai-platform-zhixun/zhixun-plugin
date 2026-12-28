@@ -55,9 +55,14 @@ function staffing(p:FocusProfile){
     const {bands,reference}=policy
     const total=sum(bands)
     const above=reference&&100*bands[2]>reference[2]*total
+    const middleGap=reference?Number((reference[1]-100*bands[1]/total).toFixed(1)):0
+    const evidence=above&&middleGap>0?
+      '中级人员占 '+share(bands[1],total)+'，比参考比例低 '+middleGap+' 个百分点。'+
+      (bands[1]?'在册专业人员中，中级与初级及以下人数为 '+bands[1]+' 比 '+bands[2]+'。':'目前没有中级人员。'):
+      professionalSummary(policy)
     const title=above?'初级及以下占专业人员 '+share(bands[2],total):'高级及以上占专业人员 '+share(bands[0],total)
     groups.push({label:'职级',values:bandNames.map((label,i)=>[label,bands[i]]),...describe(title,
-      professionalSummary(policy)+(policy.leave?professionalSummary(policy,true):''),
+      evidence,
       above?'核对中级人员能独立承担的工作和带教安排，结合岗位需求判断是否需要调配。':'结合独立履职记录核实各岗位的专业人员配置。')})
   }else if(fullCount(levels,n)){
     const [heads,experts,high,middle,junior]=levels
@@ -176,6 +181,10 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
   const lines=(v:Assessment)=>[v.judgment,v.evidence,'建议'+v.action]
   const {work,team}=p.insights
   if(team.staffing&&(!year||year===2026)){
+    const post=team.capacity?.roles.find(r=>question.includes(family(r.label)))
+    if(post&&/在册|在岗|产假|可到岗/.test(question))
+      return [post.label+'核编 '+amount(post.slots)+'，在册 '+amount(post.count)+'，实际在岗 '+amount(post.available)+'。',
+        post.leave?'休产假 '+amount(post.leave)+'，保留编制。':''].filter(Boolean)
     const answer=staffingReply(team.staffing,question)
     if(answer)return answer
   }

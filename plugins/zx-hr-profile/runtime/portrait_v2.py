@@ -13,6 +13,7 @@ V2_VERSION = "V2.1-20261130"
 V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
 V2_ANNUAL_SHA = "74e6acd5de0b2774c72ea7b7de80cdd1d2576a15b15b5239e848cb2394450276"
+V2_SKILLS_SHA = "c8ecbf9eaac7a576c220f23af22c32a825d681286a9f0cf9e82b80540c916db4"
 V2_CLEAN_BOOK_SHA = "f9de9fc36c0a6b1bcee4be806648d71287cfb8f6ceb9fcba980182c9165bd910"
 
 
@@ -20,7 +21,7 @@ def v2_approved_revision(file, *, allow_roster=True):
     """Identify the approved file even when two releases use the same tables."""
     with V2Path(file).open("rb") as stream:
         digest=v2_hash.file_digest(stream,"sha256").hexdigest()
-    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA):
+    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA):
         return digest[:32] if allow_roster else None
     if digest in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA):
         return digest[:32]
@@ -68,7 +69,7 @@ def v2_read(db, body, *, allow_roster=True):
     revision=v2_approved_revision(file, allow_roster=allow_roster) if file else None
     if not revision:
         raise ValueError("Unapproved local payload")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','R01')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37')").fetchall()}
     book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
@@ -99,6 +100,9 @@ def v2_read(db, body, *, allow_roster=True):
             SELECT * REPLACE (if(职级='部门级' AND 任职 IN (SELECT 任职 FROM O29),'部门管理',职级) AS 职级)
             FROM v2_roster""")
     roster="v2_appointments" if annual else "v2_roster"
+    skills=annual and 'E37' in tables
+    if skills:
+        v2_rotation_view(db)
     if identity:
         db.execute(f"CREATE TEMP TABLE v2_scope AS SELECT * FROM {roster} WHERE 员工=?", [identity])
         who = v2_records(db, "SELECT * FROM v2_scope")
@@ -117,6 +121,8 @@ def v2_read(db, body, *, allow_roster=True):
                 info["detail"]="专业方向为"+focus[0][3]+"。"+info["detail"]
                 info["tables"].insert(0,v2_table('岗位与专业方向','职务 岗位 职级 专业方向 2026年重点工作',
                     focus,'当前主岗和年度工作分工。'))
+                if skills:
+                    v2_skill_history(db,out['profile'])
         return out
     grouped = V2Groups(list)
     for uid, unit, did, name, count in db.execute("""
@@ -144,9 +150,11 @@ def v2_read(db, body, *, allow_roster=True):
             ORDER BY r.员工""").fetchall()]
         if annual:
             specialties=v2_specialties(db)
+            registered=v2_registered_skills(db) if skills else {}
             for row in out["directory"]:
                 if row["id"] in specialties:
                     row.update(specialties[row["id"]])
+                    row.update(registered.get(row['id'],{}))
         out["catalog"] = db.execute("""SELECT j.岗位族,j.名称,a.名称,r.要求,r.最低履职,
           r.准入,j.核心任务,j.验收条件 FROM O22 r JOIN O12 j ON j.记录号=r.岗位
           JOIN E31 a ON a.记录号=r.能力 ORDER BY r.记录号""").fetchall()
@@ -172,10 +180,129 @@ def v2_read(db, body, *, allow_roster=True):
     branches=labels if len(scope_path)<2 else []
     v2_board_facts(db,out["profile"],scope_path,branches,"O27" in tables)
     if annual:
-        v2_annual(db,out['profile'],scope_path,branches)
+        db.execute("""CREATE TEMP VIEW v2_absent AS SELECT DISTINCT 员工 FROM E65 CROSS JOIN v2_asof
+            WHERE 类型='产假' AND 起日<=d AND (止日 IS NULL OR 止日>=d)""")
+        v2_annual(db,out['profile'],scope_path,branches,'O30' in tables)
+        if skills and db.execute('SELECT 1 FROM v2_scope s JOIN O29 p ON p.任职=s.任职 LIMIT 1').fetchone():
+            v2_staff_skills(db,out['profile'])
+            if 'O30' in tables:
+                v2_staffing(db,out['profile'])
     elif "O28" in tables:
         v2_priorities(db,out['profile'],scope_path,branches)
     return out
+
+
+def v2_rotation_view(db):
+    """Include open rotations and completed rotations followed by a return to the original post."""
+    db.execute("""CREATE TEMP VIEW v2_rotations AS
+        SELECT a.员工, u.记录号 原岗, x.记录号 轮岗, y.记录号 返岗, x.起日, x.止日
+        FROM E22 a LEFT JOIN E22 b ON b.员工=a.员工 AND b.原任职=a.新任职 AND b.变动='返岗'
+        JOIN E21 u ON u.记录号=a.原任职 AND u.员工=a.员工
+        JOIN E21 x ON x.记录号=a.新任职 AND x.员工=a.员工
+        LEFT JOIN E21 y ON y.记录号=b.新任职 AND y.员工=a.员工
+        WHERE a.变动='轮岗' AND x.起日=a.生效日 AND x.起日=u.止日+1 AND x.起日<=(SELECT d FROM v2_asof) AND x.岗位额度<>u.岗位额度
+          AND ((x.止日 IS NULL AND b.记录号 IS NULL) OR (y.起日=b.生效日 AND y.起日=x.止日+1
+               AND y.起日<=(SELECT d FROM v2_asof) AND u.岗位额度=y.岗位额度))""")
+
+
+def v2_registered_skills(db):
+    return {eid:dict(rotated=moved,currentSkills=skills) for eid,moved,skills in db.execute("""
+        SELECT s.员工,s.员工 IN (SELECT 员工 FROM v2_rotations),
+               string_agg(DISTINCT k.名称,'、' ORDER BY k.名称)
+        FROM v2_appointments s JOIN O29 p ON p.任职=s.任职
+        JOIN E32 a ON a.员工=s.员工 JOIN E31 k ON k.记录号=a.能力
+        JOIN E37 h ON h.申报=a.记录号 AND h.任职=s.任职 GROUP BY s.员工""").fetchall()}
+
+
+def v2_rotations(db):
+    rows=db.execute("""WITH used AS (
+        SELECT a.员工,h.任职,string_agg(DISTINCT k.名称,'、' ORDER BY k.名称) 名称
+        FROM v2_scope s JOIN E32 a ON a.员工=s.员工 JOIN E37 h ON h.申报=a.记录号
+        JOIN E31 k ON k.记录号=a.能力 WHERE h.任职 IS NOT NULL GROUP BY 1,2)
+        SELECT s.员工,s.姓名,s.部门,r.起日||' 至 '||coalesce(r.止日::VARCHAR,'今'),
+          d.名称||' · '||j.名称,v.名称,e.名称||' · '||k.名称,w.名称,z.名称,s.岗位
+        FROM v2_scope s JOIN v2_rotations r ON s.员工=r.员工
+        JOIN E21 b ON b.记录号=r.原岗 JOIN O21 p ON p.记录号=b.岗位额度
+        JOIN O11 d ON d.记录号=p.部门 JOIN O12 j ON j.记录号=p.岗位
+        JOIN E21 c ON c.记录号=r.轮岗 JOIN O21 q ON q.记录号=c.岗位额度
+        JOIN O11 e ON e.记录号=q.部门 JOIN O12 k ON k.记录号=q.岗位
+        LEFT JOIN used v ON v.任职=r.原岗 AND v.员工=r.员工
+        LEFT JOIN used w ON w.任职=r.轮岗 AND w.员工=r.员工
+        LEFT JOIN used z ON z.任职=r.返岗 AND z.员工=r.员工
+        ORDER BY s.部门号,s.员工,r.起日""").fetchall()
+    return v2_table("轮岗经历","员工 现部门 轮岗日期 原岗位 轮岗前技能 轮岗岗位 轮岗后技能 返岗后技能 现岗位",rows,
+        f"按现部门统计，{len({r[0] for r in rows})} 人有轮岗记录。至今表示仍在轮入岗位。",True)
+
+
+def v2_skill_history(db,profile):
+    basic,experience,skills=profile['sections'][:3]
+    claims=db.execute("""SELECT k.类别,k.领域,k.名称,x.自评,x.使用月数,x.最近使用月,x.应用场景,x.申报日
+        FROM v2_scope s JOIN E32 x ON x.员工=s.员工 JOIN E31 k ON k.记录号=x.能力
+        ORDER BY CASE k.类别 WHEN '专项技能' THEN 0 WHEN '专业' THEN 1 ELSE 2 END,k.类别,k.名称""").fetchall()
+    history=db.execute("""WITH facts AS (
+        SELECT CASE WHEN h.任职=s.任职 THEN '现岗' WHEN h.任职 IS NULL THEN '入职前'
+          WHEN h.任职=r.原岗 THEN '轮岗前' WHEN h.任职=r.轮岗 THEN '轮岗期间'
+          WHEN h.任职=r.返岗 THEN '返岗后' ELSE '历任岗位' END 阶段,
+          coalesce(d.名称||' · '||j.名称,b.行业||' · '||b.岗位族,'在校实践 · '||u.专业) 经历,
+          k.名称,h.当时自评,if(h.起月=h.止月,h.起月,h.起月||' 至 '||h.止月) 使用月份,h.实践说明,h.起月,k.类别
+        FROM v2_scope s JOIN E32 x ON x.员工=s.员工 JOIN E31 k ON k.记录号=x.能力
+        JOIN E37 h ON h.申报=x.记录号
+        LEFT JOIN E12 u ON u.记录号=h.教育 AND u.员工=s.员工
+        LEFT JOIN E14 b ON b.记录号=h.外履 AND b.员工=s.员工
+        LEFT JOIN E21 p ON p.记录号=h.任职 AND p.员工=s.员工
+        LEFT JOIN O21 z ON z.记录号=p.岗位额度 LEFT JOIN O11 d ON d.记录号=z.部门
+        LEFT JOIN O12 j ON j.记录号=z.岗位
+        LEFT JOIN v2_rotations r ON r.员工=s.员工 AND h.任职 IN (r.原岗,r.轮岗,r.返岗))
+        SELECT 阶段,经历,名称,当时自评,使用月份,实践说明 FROM facts
+        ORDER BY CASE 阶段 WHEN '入职前' THEN 1 WHEN '轮岗前' THEN 2 WHEN '轮岗期间' THEN 3
+        WHEN '返岗后' THEN 4 ELSE 5 END,类别<>'专项技能',起月,名称""").fetchall()
+    prior=db.execute("""SELECT e.行业,e.岗位族,e.职责,e.开始日,e.结束日,e.核验
+        FROM E14 e JOIN v2_scope s ON e.员工=s.员工 ORDER BY e.开始日""").fetchall()
+    if prior:
+        basic['tables'].append(v2_table("入职前工作经历","行业 岗位族 职责 开始 结束 核验",prior,"E14 集团外履历"))
+    stages=V2Groups(list)
+    for row in history:
+        stages[row[0]].append(row[2])
+    if '轮岗前' in stages:
+        rotation=v2_rotations(db)
+        experience['tables'].append(rotation)
+        if '轮岗期间' not in stages:
+            row=rotation['rows'][0]['values']
+            experience['detail']=f"从{row[3]}轮入{row[5]}。"+experience['detail']
+        kept=sorted(set(stages['轮岗期间']) & set(stages['返岗后']))
+        if kept:
+            experience['detail']+='轮岗期间使用的'+'、'.join(kept)+'，返岗后仍有使用记录。'
+    claims_table=v2_table("本人申报","类别 领域 技能 自评 使用月数 最近使用 应用场景 申报日",claims,
+        "一人一项技能保留一次登记。月数按各阶段使用月份去重。")
+    timeline=v2_table("技能来源","阶段 对应经历 技能 当时自评 使用月份 实践说明",history,
+        "入职前按集团外履历或在校实践登记。各阶段为个人申报，独立履职与授权另查。")
+    skills['tables']=[claims_table,timeline]+[t for t in skills['tables'] if t['title']!='本人申报']
+    skills['detail']=(f"登记涵盖 {len({r[0] for r in claims})} 类，现岗使用 {len(set(stages['现岗']))} 项，"
+                      f"入职前使用 {len(set(stages['入职前']))} 项。同一技能可跨阶段使用。"+skills['detail'])
+
+
+def v2_staff_skills(db,profile):
+    rows=db.execute("""SELECT k.名称,count(DISTINCT s.员工),
+        count(DISTINCT s.员工) FILTER (x.自评='精通'),count(DISTINCT s.员工) FILTER (x.自评='熟练'),
+        count(DISTINCT s.员工) FILTER (x.自评='熟悉'),count(DISTINCT s.员工) FILTER (x.自评='了解')
+        FROM v2_scope s JOIN E32 x ON s.员工=x.员工 JOIN E31 k ON k.记录号=x.能力
+        JOIN E37 h ON h.申报=x.记录号 AND h.任职=s.任职
+        WHERE k.名称 IN ('C++','Java','Python','TypeScript','JavaScript','Go','SQL','Shell')
+        GROUP BY k.名称 ORDER BY 2 DESC,1""").fetchall()
+    staff=profile['sections'][1]
+    team=profile['insights']['team']
+    if not profile['insights'].get('children'):
+        moving=db.execute("""SELECT d.名称,count(DISTINCT s.员工) FROM v2_scope s
+            JOIN v2_rotations r ON r.轮岗=s.任职
+            JOIN E21 a ON a.记录号=r.原岗 JOIN O21 p ON p.记录号=a.岗位额度
+            JOIN O11 d ON d.记录号=p.部门 GROUP BY 1 ORDER BY 2 DESC,1""").fetchall()
+        team['rotations']=[dict(origin=name,count=n) for name,n in moving]
+    if rows:
+        staff['tables'].append(v2_table('现岗技术使用','语言或脚本 使用人数 精通 熟练 熟悉 了解',rows,
+            '按现岗经历和技术去重，同一人可使用多项。等级来自个人申报，使用人数不等于可调配人数。'))
+    rotation=v2_rotations(db)
+    if rotation['rows']:
+        staff['tables'].append(rotation)
 
 
 def v2_specialties(db):
@@ -185,11 +312,72 @@ def v2_specialties(db):
             LEFT JOIN O19 w ON w.记录号=p.专项 AND w.部门=v.部门号 AND w.年度=2026""").fetchall()}
 
 
+V2_PRO_GRADES = ['专家级','资深级','执行级','高级','中级','初级','助理级']
+
+
+def v2_staffing(db,profile):
+    """Count the occupied post once, including leave. Vacancy and management plans use different denominators."""
+    team=profile['insights']['team']
+    structure,staff=profile['sections'][:2]
+    plans=db.execute("""SELECT s.部门号,s.部门,p.正职计划,p.副职人数档,p.副职计划,p.高级参考,p.中级参考,p.初级参考,
+        count(*) n, countif(s.职务 IN ('部门正职','总监')),countif(s.职务 IN ('部门副职','副总监')),
+        countif(a.员工 IS NOT NULL),countif(s.职级='部门管理' AND a.员工 IS NULL)
+        FROM v2_scope s JOIN O30 p ON p.部门=s.部门号 AND p.基准日=(SELECT d FROM v2_asof)
+        LEFT JOIN v2_absent a ON a.员工=s.员工 GROUP BY ALL ORDER BY 1""").fetchall()
+    by_dept={}
+    for key,label,heads,step,planned,high,mid,low,n,chief,deputies,leave,active in plans:
+        by_dept[key]=dict(label=label,heads=chief,expected=heads,limit=(n+step-1)//step,step=step,
+            planned=planned,deputies=deputies,count=n,leave=leave,onDuty=n-leave,activeManagers=active,
+            reference=[high,mid,low],grades=[0]*len(V2_PRO_GRADES),activeGrades=[0]*len(V2_PRO_GRADES))
+    for key,grade,n,active in db.execute("""SELECT s.部门号,s.职级,count(*),countif(a.员工 IS NULL)
+            FROM v2_scope s LEFT JOIN v2_absent a ON a.员工=s.员工
+            WHERE s.职级<>'部门管理' GROUP BY 1,2""").fetchall():
+        row=by_dept[key]
+        i=V2_PRO_GRADES.index(grade)
+        row['grades'][i]=n
+        row['activeGrades'][i]=active
+    rows=list(by_dept.values())
+    if not rows or sum(r['count'] for r in rows)!=profile['count']:
+        raise ValueError('Incomplete staffing plan')
+    total={k:sum(r[k] for r in rows) for k in
+           ('heads','expected','limit','planned','deputies','count','leave','onDuty','activeManagers')}
+    for k in ('grades','activeGrades'):
+        total[k]=[sum(v) for v in zip(*(r[k] for r in rows))]
+    total.update(label=profile['title'],departments=rows if len(rows)>1 else [],
+                 reference=rows[0]['reference'] if len(rows)==1 else None,step=rows[0]['step'])
+    for r in [*rows,total]:
+        for grades,bands in [('grades','bands'),('activeGrades','activeBands')]:
+            g=r[grades]
+            r[bands]=[sum(g[:4]),g[4],sum(g[5:])]
+        if (sum(r['bands'])+r['heads']+r['deputies']!=r['count'] or
+                sum(r['activeBands'])+r['activeManagers']!=r['onDuty']):
+            raise ValueError('Professional and management totals disagree')
+    if team.get('capacity') and team['capacity']['available']!=total['onDuty']:
+        raise ValueError('Availability differs across roles')
+    team['staffing']=total
+    children=profile['insights'].get('children',[])
+    active={r['label']:r['onDuty'] for r in rows}
+    for child in children:
+        child['onDuty']=active[child['label']]
+    summary=f"在册 {total['count']} 人，实际在岗 {total['onDuty']} 人"
+    staff['heading']=profile['headline']=summary
+    staff['metrics']=[['核定编制',profile['insights']['facts']['slots']],['在册',total['count']],['实际在岗',total['onDuty']]]
+    profile['metrics']=staff['metrics']+profile['metrics'][1:]
+    structure['tables'].append(v2_table('管理职数','部门 在册 实际在岗 正职计划 正职实配 副职上限 副职计划 副职实配 缺副职',
+        [(r['label'],r['count'],r['onDuty'],r['expected'],r['heads'],r['limit'],r['planned'],r['deputies'],
+          max(0,r['planned']-r['deputies'])) for r in rows],
+        'O30 部门计划与 E21 主岗职务。可设上限按部门在册分档，计划与实配比较，职数差额不计入岗位缺编。'))
+    staff['tables'].append(v2_table('专业人员分层','部门 统计口径 专业人数 高级及以上 中级 初级及以下',
+        [(r['label'],scope,sum(r[key]),*(f"{n} 人（{v2_rate(n,sum(r[key]))}）" for n in r[key]))
+         for r in rows for key,scope in [('bands','在册'),('activeBands','实际在岗')]],
+        '剔除正副职。高级及以上含专家级、资深级、执行级、高级。初级及以下含初级、助理级。在岗另扣统计日仍在休产假的人员。'))
+
+
 def v2_current_posts(db,team,staffing,structure):
     """Keep the plan, funded posts, appointments and temporary availability distinct."""
     posts=db.execute("""WITH appointments AS (
         SELECT a.岗位额度 seat,count(*) n,countif(v.首入集团日>=date_trunc('month',d)) added,
-           countif(v.员工 IN (SELECT 员工 FROM E65 WHERE 类型='产假' AND 起日<=d AND (止日 IS NULL OR 止日>=d))) away
+           countif(v.员工 IN (SELECT 员工 FROM v2_absent)) away
         FROM v2_scope v JOIN E21 a ON a.记录号=v.任职 CROSS JOIN v2_asof GROUP BY a.岗位额度)
         SELECT j.名称,p.规划人数,coalesce(h.现核定-h.原核定,0),z.核定人数,a.n,a.added,a.away,a.n-a.away,y.规划人数
         FROM O21 z JOIN appointments a ON a.seat=z.记录号 JOIN O12 j ON z.岗位=j.记录号
@@ -208,16 +396,16 @@ def v2_current_posts(db,team,staffing,structure):
         roles=[dict(label=r[0],slots=r[3],count=r[4],hires=r[5],leave=r[6],available=r[7]) for r in posts])
     structure['tables'].insert(1,v2_table('管理分工','员工 职务 规划岗位 主要职责 直接汇报人数',leads,
         '总监、副总监各占产品经理序列一个名额。按有效主岗统计，每人只计一次。',True))
-    staffing['tables'][0]=v2_table('岗位配置','岗位 2026原规划 12月增编 核编 在岗 12月入职 产假 可到岗 2027规划',
-        [*posts,total],'12 月 28 日在岗含产假人员。可到岗为在岗减去当前休产假人数，未扣除其他短期请假。')
+    staffing['tables'][0]=v2_table('岗位配置','岗位 2026原规划 12月增编 核编 在册 12月入职 产假 实际在岗 2027规划',
+        [*posts,total],'按统计日有效主岗占编。产假保留编制，不计入实际在岗。')
     staffing['tables'].insert(1,v2_table('本月入职','员工 岗位 职级 入职日 专业方向',
         db.execute("""SELECT s.员工,s.姓名,s.岗位,s.职级,s.首入集团日,p.专业方向 FROM v2_scope s
         JOIN O29 p ON p.任职=s.任职 CROSS JOIN v2_asof WHERE s.首入集团日 BETWEEN date_trunc('month',d) AND d
         ORDER BY s.首入集团日,s.员工""").fetchall(),'入职按首次加入集团日期统计。',True))
-    summary=f"11 月末 {team['last']} 人，12 月增编 {added} 人、入职 {hires} 人。核编 {slots} 人，在岗 {n} 人。"
-    staffing.update(heading=f"在岗 {n} 人，当前可到岗 {available} 人",
-        detail=summary+f"其中 {away} 人休产假，保留原岗位。"+staffing['detail'],
-        metrics=[['核定编制',slots],['实际在岗',n],['可到岗',available]])
+    summary=f"11 月末 {team['last']} 人，12 月增编 {added} 人、入职 {hires} 人。核编 {slots} 人，在册 {n} 人。"
+    staffing.update(heading=f"在册 {n} 人，实际在岗 {available} 人",
+        detail=summary+f"其中 {away} 人休产假，仍占编，实际在岗 {available} 人。"+staffing['detail'],
+        metrics=[['核定编制',slots],['在册',n],['实际在岗',available]])
     structure['detail']+=summary
     for table in staffing['tables']:
         if table['title']=='年度规划':
@@ -226,7 +414,7 @@ def v2_current_posts(db,team,staffing,structure):
     return summary
 
 
-def v2_annual(db,profile,path,branches):
+def v2_annual(db,profile,path,branches,extended=False):
     """Use funded posts for structure, active appointments for the grade distribution."""
     directions=db.execute("""SELECT d.记录号,d.名称,p.方向,n.方向
         FROM O14 p JOIN O11 d ON d.记录号=p.责任部门
@@ -260,10 +448,10 @@ def v2_annual(db,profile,path,branches):
             reviews=next(t for t in staffing['tables'] if t['title']=='接续盘点')
             pending=[r['values'][0] for r in reviews['rows'] if r['values'][-2]=='授权评审']
             if pending:
-                staffing['detail']+='、'.join(pending)+'须完成授权评审，接续准备不增加在岗人数。'
-            staffing['basis']='2026 年 12 月 28 日 · 在岗与授权'
+                staffing['detail']+='、'.join(pending)+'须完成授权评审，接续准备不增加在册人数。'
+            staffing['basis']='2026 年 12 月 28 日 · 在册与授权'
     staffing['tables']=[t for t in staffing['tables'] if t['title']!='岗位接续']
-    grades=['部门管理','专家','高级','中级','初级']
+    grades=['部门管理',*V2_PRO_GRADES] if extended else ['部门管理','专家','高级','中级','初级']
     levels=[0]*len(grades)
     ladder={}
     members=[]
@@ -271,7 +459,7 @@ def v2_annual(db,profile,path,branches):
             if(?,s.部门号,s.岗位号),if(?,s.部门,s.岗位),s.员工,s.姓名,s.岗位,s.职级,s.职务,p.专业方向,w.事项
             FROM v2_scope s JOIN O29 p ON p.任职=s.任职
             LEFT JOIN O19 w ON w.记录号=p.专项 AND w.年度=2026 AND w.部门=s.部门号
-            ORDER BY 1,s.职务 IN ('部门正职','总监') DESC,s.职务='副总监' DESC,3""",[company,company]).fetchall():
+            ORDER BY 1,s.职务 IN ('部门正职','总监') DESC,s.职务 IN ('副总监','部门副职') DESC,3""",[company,company]).fetchall():
         row=ladder.setdefault(key,dict(label=label,count=0,levels=[0]*len(grades)))
         if company:
             row['path']=paths[key]
@@ -283,16 +471,23 @@ def v2_annual(db,profile,path,branches):
             members.append((eid,name,title,job,grade,area)+((task,) if work['initiatives'] else ()))
     if sum(levels)!=profile['count']:
         raise ValueError('Incomplete job distribution')
-    team.update(levels=levels,ladder=list(ladder.values()))
     dimension='部门' if company else '岗位'
-    staffing['tables'].insert(1,v2_table(dimension+'职级分布',dimension+' 在岗 '+' '.join(grades),
+    staffing['tables'].insert(1,v2_table(dimension+'职级分布',dimension+' 在册 '+' '.join(grades),
         [(r['label'],r['count'],*r['levels']) for r in ladder.values()]+[('合计',profile['count'],*levels)],
         '按有效主岗统计。部门管理人员单列，职级与加入集团的年限分开。'))
     if members:
         staffing['tables'].insert(2,v2_table('专业分工','员工 职务 岗位 职级 专业方向'+(' 2026年重点工作' if work['initiatives'] else ''),
             members,'按当前岗位查看专业方向，点击员工姓名核对技能和履职依据。',True))
-    heading=f"{profile['count']} 人在岗，{levels[1]} 名专家、{levels[2]} 名高级人员"
-    detail=(f"{len(annual)} 个部门，{levels[0]} 名部门管理人员、{levels[3]} 名中级人员、{levels[4]} 名初级人员。"
+    # Older clients consume five buckets. Keep exact grades in the table and staffing payload.
+    if extended:
+        def buckets(g):
+            return [g[0],g[1],sum(g[2:5]),g[5],g[6]+g[7]]
+        levels=buckets(levels)
+        for r in ladder.values():
+            r['levels']=buckets(r['levels'])
+    team.update(levels=levels,ladder=list(ladder.values()))
+    heading=f"{profile['count']} 人在册，高级及以上 {levels[1]+levels[2]} 人"
+    detail=(f"{len(annual)} 个部门，{levels[0]} 名部门管理人员、{levels[3]} 名中级人员、{levels[4]} 名初级及以下人员。"
             if company else f"2026 年重点为{annual[0]['current']}。2027 年重点为{annual[0]['next']}。")
     if work['initiatives']:
         detail=v2_current_posts(db,team,staffing,structure)+detail
@@ -304,7 +499,7 @@ def v2_annual(db,profile,path,branches):
     capability['tables']=[t for t in capability['tables'] if t['title'] not in
         ('同期任务与候选人','经办要求','本月交付','下月交付','重点工作','履职与交付')]
     if company:
-        capability['tables'].insert(0,v2_table('独立履职','部门 在岗 有独立履职记录',
+        capability['tables'].insert(0,v2_table('独立履职','部门 在册 有独立履职记录',
             [(r['label'],r['count'],r['facts']['verified']) for r in insights['children']],
             '按有效主岗核对已通过验收的独立履职记录。'))
 
@@ -701,24 +896,24 @@ def v2_board_facts(db, profile, path, labels, supplemental):
         if facts['sustained']!=insights['run']['sustained'] or facts['verified']!=insights['team']['independent']:
             raise ValueError('Department evidence mismatch')
         view=[(r['label'],r['n'],r['young'],r['middle_n'],r['senior'],r['fresh']) for r in facts['roles']]
-        profile['sections'][1]['tables'].append(v2_table('年龄与梯队','岗位 在岗 35岁以下 35至44岁 45岁及以上 近三年新入职',
+        profile['sections'][1]['tables'].append(v2_table('年龄与梯队','岗位 在册 35岁以下 35至44岁 45岁及以上 近三年新入职',
             view,'E11 出生年月及首入集团日，E21 有效主岗'))
-        profile['sections'][3]['tables'].append(v2_table('岗位负荷','岗位 在岗 高负荷 持续三月 出差次数 频繁出差人数',
+        profile['sections'][3]['tables'].append(v2_table('岗位负荷','岗位 在册 高负荷 持续三月 出差次数 频繁出差人数',
             [(r['label'],r['n'],r['high'],r['sustained'],r['travel'],r['frequent']) for r in facts['roles']],
             'E61 投入率超过 110%，E63 当月出差至少 3 次'))
     else:
         rows=insights['children']
         tier='部门' if path else '单位'
-        profile['sections'][0]['tables'].append(v2_table('岗位核对',tier+' 岗位种类 核定 冻结 在岗 岗位缺编 岗位超编',
+        profile['sections'][0]['tables'].append(v2_table('岗位核对',tier+' 岗位种类 核定 冻结 在册 岗位缺编 岗位超编',
             [(r['label'],a['jobs'],a['slots'],a['frozen'],r['count'],a['short'],a['over']) for r in rows for a in [r['facts']]],
             'O21 核定扣冻结后逐岗核对 E21，超缺不抵消'))
-        profile['sections'][1]['tables'].append(v2_table('年龄与梯队',tier+' 在岗 35岁以下 35至44岁 45岁及以上 近三年新入职',
+        profile['sections'][1]['tables'].append(v2_table('年龄与梯队',tier+' 在册 35岁以下 35至44岁 45岁及以上 近三年新入职',
             [(r['label'],r['count'],*r['facts']['ages'],r['facts']['fresh']) for r in rows],
             'E11 出生年月，E21 有效主岗'))
         section=profile['sections'][2]
         section['heading']=f"{facts['verified']:,} 人有独立履职记录"
         section['detail']=f"按同一任务的分工、独立完成记录和成果验收核对。{facts['conflicts']} 项下月任务拟派人选存在时间重叠。" if facts['conflicts'] else "按同一任务的分工、独立完成记录和成果验收核对。"
-        section['tables'].insert(0,v2_table('履职与交付',tier+' 在岗 独立履职人数 按期验收 未按期 下月交付 排期重叠',
+        section['tables'].insert(0,v2_table('履职与交付',tier+' 在册 独立履职人数 按期验收 未按期 下月交付 排期重叠',
             [(r['label'],r['count'],r['facts']['verified'],r['met'],r['due']-r['met'],r['upcoming'],r['facts']['conflicts']) for r in rows],
             'E24、E35、E51 按人去重。O32、O33 核对同人重叠拟派'))
         profile['sections'][3]['tables'].append(v2_table('负荷与出差',tier+' 本月高负荷 持续三月 本月出差 上月出差 频繁出差人数',
@@ -772,11 +967,14 @@ def v2_branches(db, path, labels, monthly, name, unit, level):
                round(now_r,2),round(now_r-then_r,2),round(now_r-year_r,2)
         FROM staff LEFT JOIN delivery USING(node) LEFT JOIN rates USING(node) ORDER BY node""",[not path]).fetchall()
     children=[]
+    prior_total=0
     for code,before,count,year,hires,exits,shift,due,met,upcoming,rate,delta,yoy in entries:
+        if year is not None:
+            prior_total+=year
         index,label,current=codes[code]
         if current!=count or (monthly and before+hires-exits+shift!=count):
             raise ValueError("Movement snapshot mismatch")
-        children.append(dict(label=label,path=path+[index],count=count,change=count-before,year=count-year,
+        children.append(dict(label=label,path=path+[index],count=count,change=count-before,year=None if year is None else count-year,
             hires=hires,exits=exits,transfers=shift,due=due,met=met,upcoming=upcoming,rate=rate,delta=delta,yoy=yoy))
     if len(children)!=len(labels):
         raise ValueError("Incomplete unit coverage")
@@ -784,7 +982,7 @@ def v2_branches(db, path, labels, monthly, name, unit, level):
         return sum(row[key] for row in children)
     count=total("count")
     n=total("change")
-    count_text=f"净增 {n} 人" if n>0 else f"净减 {-n} 人" if n<0 else "在岗人数持平"
+    count_text=f"净增 {n} 人" if n>0 else f"净减 {-n} 人" if n<0 else "在册人数持平"
     tier="部门" if path else "单位"
     flow=(f"本月入职 {total('hires')} 人，离职 {total('exits')} 人。"
           if monthly else "未提供单独的入离职流水。")
@@ -798,11 +996,11 @@ def v2_branches(db, path, labels, monthly, name, unit, level):
     peak=max((r for r in children if r['rate'] is not None),key=lambda r:r['rate'],default=None)
     due,met,upcoming=total('due'),total('met'),total('upcoming')
     sections=[
-        v2_section("组织结构",f"{len(children)} 个直属{tier}，{count:,} 人在岗",
-            f"本月{count_text}。{flow}",[v2_table("组织规模",tier+" 月末在岗 环比人数 同比人数",
+        v2_section("组织结构",f"{len(children)} 个直属{tier}，{count:,} 人在册",
+            f"本月{count_text}。{flow}",[v2_table("组织规模",tier+" 月末在册 环比人数 同比人数",
               [(r["label"],r["count"],r["change"],r["year"]) for r in children],"月末有效主岗，同一层级汇总")],[]),
         v2_section("人员配置",f"本月{count_text}",flow,
-            [v2_table("人员流动",tier+" 上月在岗 入职 离职 净调入 净变化 本月在岗",
+            [v2_table("人员流动",tier+" 上月在册 入职 离职 净调入 净变化 本月在册",
                 [(r["label"],r["count"]-r["change"],r["hires"],r["exits"],r["transfers"],r["change"],r["count"]) for r in children],
                 "O15 人员流动月报" if monthly else "E21 月末主岗")],[]),
         v2_section("组织能力",f"{met} 项按期验收，{due-met} 项未按期验收",
@@ -815,13 +1013,13 @@ def v2_branches(db, path, labels, monthly, name, unit, level):
             [v2_table("工时对比",tier+" 投入率 环比（百分点） 同比（百分点）",
                 [(r["label"],None if r["rate"] is None else f"{r['rate']:.1f}%",r["delta"],r["yoy"]) for r in children],
               "E61 核实工时除以扣除休假的应出勤小时")],[])]
-    team=dict(last=count-n,year=count-total("year"),hires=total("hires") if monthly else None,
+    team=dict(last=count-n,year=prior_total,hires=total("hires") if monthly else None,
               exits=total("exits") if monthly else None,transfers=total("transfers"))
     work=dict(due=due,met=met,upcoming=upcoming)
     return dict(title=name,subtitle=unit or ("集团所属单位" if path else "集团汇总"),
         count=count,sections=sections,focus=2,headline=sections[2]["heading"],detail=sections[2]["detail"],
         insights=dict(team=team,work=work,run=hours,children=children),
-        metrics=[["月末在岗",f"{count:,} 人"],["净变化",f"{n:+d} 人"],["按期验收",f"{met}/{due} 项"],
+        metrics=[["月末在册",f"{count:,} 人"],["净变化",f"{n:+d} 人"],["按期验收",f"{met}/{due} 项"],
                  ["工时投入率",f"{current_rate:.1f}%" if current_rate is not None else "待核"]])
 
 
@@ -894,7 +1092,7 @@ def v2_planned_sections(db,count,fresh,checked,outside,work):
     next_year=sum(r[2] for r in years)
     ready=sum(r[6]=='可接手' for r in readiness)
     unfilled=sum(max(0,r[1]-r[2]) for r in staff)
-    headline=(f"{count} 人已达年度规划" if not unfilled and target==count else f"年度目标 {target} 人，在岗 {count} 人")
+    headline=(f"{count} 人已达年度规划" if not unfilled and target==count else f"年度目标 {target} 人，在册 {count} 人")
     detail=f"{fresh} 名集团新人中，{outside} 人有更早的工作记录，其中 {checked} 人的履历已核实。"
     if work['gap'] and work.get('owner'):
         headline+=f"，同期联调仍缺 {work['gap']} 名经办人"
@@ -921,19 +1119,19 @@ def v2_planned_sections(db,count,fresh,checked,outside,work):
         SELECT part,label,count(*),countif(新人),countif(NOT 新人) FROM facts GROUP BY 1,2 ORDER BY 1,3 DESC,2""")
     growth=sorted(years,key=lambda r:-r[3])
     staffing=v2_section("人员配置",headline,detail,[
-        v2_table("岗位配置","岗位 年度规划 在岗 差额 集团新人 其中有入职前经历",staff,
-            f"差额为在岗减规划。{fresh} 名集团新人中，{outside} 人有更早的工作记录，其中 {checked} 人已核实外部履历。"),
+        v2_table("岗位配置","岗位 年度规划 在册 差额 集团新人 其中有入职前经历",staff,
+            f"差额为在册减规划。{fresh} 名集团新人中，{outside} 人有更早的工作记录，其中 {checked} 人已核实外部履历。"),
         v2_table("接续盘点","员工 拟接职责 现主办 接手时限 准备情况 安排 计划日",reviews,
-            f"已盘点 {len(readiness)} 项关键职责，{ready} 项已有可接手人选。授权评审不增加在岗人数，也不代表已获授权。",True),
+            f"已盘点 {len(readiness)} 项关键职责，{ready} 项已有可接手人选。授权评审不增加在册人数，也不代表已获授权。",True),
         v2_table("接手依据","员工 拟接职责 准备情况 盘点依据",[(r[0],r[1],r[2],r[6],r[9]) for r in readiness],
             f"已盘点 {len(readiness)} 项关键职责，其中 {ready} 项已有可接手人选。",True),
         v2_table("年度规划","岗位 2026年 2027年 目标增量 2028年",years,
             f"行动方案第 58 页。2027 年目标 {next_year} 人，增长主要在{growth[0][0]}和{growth[1][0]}。目标增量不等于招聘人数。"),
-        v2_table("人员构成","口径 分类 在岗 集团新人 其他员工",composition,
+        v2_table("人员构成","口径 分类 在册 集团新人 其他员工",composition,
             "按最高已核毕业学历统计，缺记录列为待核。年龄、学历、职级分别统计。"),
-        v2_table("在岗人员","员工 现岗位 职级 加入集团 集团新人 入集团前经历",members,
+        v2_table("在册人员","员工 现岗位 职级 加入集团 集团新人 入集团前经历",members,
             f"{fresh} 名集团新人中 {outside} 人有更早工作记录，{checked} 人的外部履历已核实。",True)
-    ],[["年度规划",target],["实际在岗",count],["集团新人",fresh]])
+    ],[["年度规划",target],["在册",count],["集团新人",fresh]])
     if len(roots)==1:
         root=next(iter(roots))
         branches=[(leaders[k][0],len(spans[k])) for k,_ in spans[root] if k in leaders]
@@ -1016,14 +1214,14 @@ def v2_service_sections(db, count, fresh, positions, previous, people, annual=Fa
     note=f"其中 {fresh} 人近三年首次加入集团，{len(people)} 人有独立完成并通过验收的记录。"
     scarce=[r[0] for r in configs if r[2]>1 and r[-1]<2]
     if scarce:note+='、'.join(scarce)+'的独立履职记录不足两人，建议核查接续条件。'
-    staff=v2_section("人员配置",f"在岗 {count} 人，{gap}",note,[
-        v2_table("岗位配置","岗位 可用名额 在岗 差额 集团新人 有独立记录",configs,
-                 "O21 核定扣除冻结。E21 在岗按人去重。独立记录须有本人主办或牵头且验收通过的证据。"),
-        v2_table("在岗人员","员工 岗位 职级 集团新人 登记技能 独立验证",
+    staff=v2_section("人员配置",f"在册 {count} 人，{gap}",note,[
+        v2_table("岗位配置","岗位 可用名额 在册 差额 集团新人 有独立记录",configs,
+                 "O21 核定扣除冻结。E21 在册按人去重。独立记录须有本人主办或牵头且验收通过的证据。"),
+        v2_table("在册人员","员工 岗位 职级 集团新人 登记技能 独立验证",
                  [(*m,validated.get(m[0],'待核实')) for m in members],
                  "E32 本人登记，E24、E35、E51 交叉验证。点击姓名查看两次任务与实际贡献。",True)
     ]+[t for t in previous["tables"] if t["title"]!="岗位与编制" and t["rows"]],
-        [["在岗人数",count],["集团新人",fresh],["可补名额",gaps]])
+        [["在册人数",count],["集团新人",fresh],["可补名额",gaps]])
     staff["basis"]="岗位编制与员工技能"
     return org,staff
 
@@ -1039,8 +1237,8 @@ def v2_org(db,name,unit,level,monthly,planned=False,exchange=False,annual=False)
     structure=v2_section("组织结构",f"{count:,} 人中有 {fresh} 名集团新人",
         f"近三年首次加入集团占 {v2_rate(fresh,count)}。其中 {outside} 人有更早的工作记录，{checked} 人有已核实的集团外履历。"
         f"当前覆盖 {len(groups)} 个岗位族，{groups[0][0]}人数最多。",
-        [v2_table("专业分布","岗位族 在岗人数 集团新人",groups,"E11、E21、O12、O21 有效主岗"),
-         v2_table("组织归属","单位 部门 在岗人数 集团新人 岗位族数",org_rows,"O11 组织层级与当前主岗")],
+        [v2_table("专业分布","岗位族 在册人数 集团新人",groups,"E11、E21、O12、O21 有效主岗"),
+         v2_table("组织归属","单位 部门 在册人数 集团新人 岗位族数",org_rows,"O11 组织层级与当前主岗")],
         [["主岗人数",count],["集团新人",fresh],["岗位族",len(groups)]],[[f,n] for f,n,_ in groups[:6]])
     duties=db.execute("""SELECT d.名称,a.岗位族,a.职责,a.性质 FROM O13 a JOIN O11 d ON d.记录号=a.组织
        WHERE a.组织 IN (SELECT 部门号 FROM v2_scope) AND a.生效日<=(SELECT d FROM v2_asof)
@@ -1170,6 +1368,12 @@ def v2_org(db,name,unit,level,monthly,planned=False,exchange=False,annual=False)
                   run=v2_recent_run(db,level))
     if monthly:
         insights["team"].update(last=previous[0],year=previous[1])
+        if annual:
+            created=db.execute("""SELECT 生效日 FROM O11 WHERE 记录号 IN (SELECT 部门号 FROM v2_scope)
+                AND 生效日>=(SELECT date_trunc('year',d) FROM v2_asof)""").fetchone()
+            if created:
+                insights["team"].update(year=None,formed=created[0].isoformat())
+                insights["run"]["yearChange"]=None
     insights["team"].update(slots=slots,frozen=frozen,families=len(groups),
         openings=[(d,job,n) for _,d,job,_,_,_,n in gaps])
     if this_month:
@@ -1286,28 +1490,28 @@ def v2_book_organization(db, path, name, unit, units, tree):
     if not path:
         structure=v2_table("单位与部门","单位 部门数 下设部门",
             [(c["label"],c["groups"],"、".join(d["label"] for d in tree[i])) for i,c in enumerate(children)],"组织层级")
-        staffing=v2_table("人员分布","单位 在岗人数 占集团比例",
+        staffing=v2_table("人员分布","单位 在册人数 占集团比例",
             [(c["label"],c["count"],f"{100*c['count']/count:.1f}%") for c in children],"按当前所属部门统计")
         heading=f"{len(units)} 个单位，{len(stats)} 个部门"
         detail="按单位查看下设部门。"
         largest=max(children,key=lambda c:c["count"])
-        staffing_text=f"{largest['label']}在岗人数最多，共 {largest['count']} 人，占集团的 {100*largest['count']/count:.1f}%。"
+        staffing_text=f"{largest['label']}在册人数最多，共 {largest['count']} 人，占集团的 {100*largest['count']/count:.1f}%。"
     else:
         structure=v2_table("部门设置","所属单位 部门",[(name,d["label"]) for d in children]
             if children else [(unit,name)],"组织层级")
         heading=f"下设 {len(stats)} 个部门" if children else name
         detail="暂缺核定岗位与汇报关系。"
-        staffing=v2_table("职级分布","职级 在岗人数",db.execute("""SELECT nullif(职级,'未登记'),count(*) FROM v2_scope
+        staffing=v2_table("职级分布","职级 在册人数",db.execute("""SELECT nullif(职级,'未登记'),count(*) FROM v2_scope
             GROUP BY 1 ORDER BY 2 DESC,1""").fetchall(),"按当前职级统计")
         staffing_text=f"{grades} 人已登记职级。"+(f"{unresolved} 人同名待核。" if unresolved else "")
     staff_tables=[staffing]
-    if members:staff_tables.append(v2_table("在岗人员","员工 职级 编号 核对",members,"点击姓名查看履历",True))
+    if members:staff_tables.append(v2_table("在册人员","员工 职级 编号 核对",members,"点击姓名查看履历",True))
     def gap(label,scope):
         return v2_section(label,"暂缺完整的"+scope,"可进入各单位查看。" if not path else "",[],[])
-    parts=[v2_section("组织结构",heading,detail,[structure],[["部门数",len(stats)],["在岗人数",count]]),
-           v2_section("人员配置",f"{count:,} 人在岗",staffing_text,staff_tables,[["在岗人数",count]]),
+    parts=[v2_section("组织结构",heading,detail,[structure],[["部门数",len(stats)],["在册人数",count]]),
+           v2_section("人员配置",f"{count:,} 人在册",staffing_text,staff_tables,[["在册人数",count]]),
            gap("组织能力","任务和能力验证记录"),gap("工时投入","出勤和工时记录")]
-    return dict(title=name,subtitle=unit or level,count=count,headline=heading,detail=detail,metrics=[["在岗人数",count]],
+    return dict(title=name,subtitle=unit or level,count=count,headline=heading,detail=detail,metrics=[["在册人数",count]],
                 focus=0,sections=parts,bookOverview=overview)
 
 

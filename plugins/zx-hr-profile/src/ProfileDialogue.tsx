@@ -62,6 +62,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year}:{
   const choices=person?p.sections.map(s=>s.title+'怎么样？'):[
     '哪些岗位还没有人员？','哪些岗位缺编或超编？','人员配置有哪些问题？','哪些岗位负荷集中？','重点工作进展如何？',
     ...(p.sections[1].tables.some(t=>t.title==='年度规划')?['2027 年岗位规划有什么变化？']:[]),
+    ...(p.insights?.team.staffing?['各职级比例如何？','管理岗比例和副职配置如何？','在册和实际在岗各多少人？']:[]),
     '年龄梯队有什么特点？',
   ]
   const transcript=pending?[...turns,{...pending.turn,lines:pending.turn.lines.slice(0,pending.index)}]:turns

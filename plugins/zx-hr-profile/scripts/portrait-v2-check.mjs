@@ -330,9 +330,9 @@ export async function checkV2({page,app,out}) {
         assert.equal(await table('岗位配置').locator('tbody tr').count(),n)
         await capture('33-'+department+'人员配置')
         if(department==='测试一部'){
-          await select('在岗人员')
+          await select('在册人员')
           await click('下一页')
-          const member=table('在岗人员').locator('tbody tr').filter({hasText:'非功能测试工程师'}).first().getByRole('button')
+          const member=table('在册人员').locator('tbody tr').filter({hasText:'非功能测试工程师'}).first().getByRole('button')
           const who=(await member.innerText()).trim()
           await member.click()
           await compareTitle(who)

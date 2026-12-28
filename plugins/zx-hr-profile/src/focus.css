@@ -73,6 +73,19 @@
   & .pf-tracks i+i {background:#8ebaff}
   & .pf-chart {display:grid;align-items:center}
   & .pf-chart h3 {display:none}
+  & .pf-staffing {font-size:var(--body);line-height:1.52;margin-bottom:.7em}
+  & .pf-staffing b {color:var(--tone)}
+  & .pf-staffing small,.pf-professional p {color:var(--oi-muted);font-size:.93em}
+  & .pf-staffing button {margin-right:1em}
+  & .pf-professional {font-size:var(--body);font-variant-numeric:tabular-nums;min-width:0}
+  & .pf-professional p span {display:inline-block}
+  & .pf-professional table {font-size:inherit;width:100%;border-collapse:collapse;margin-bottom:.65em}
+  & .pf-professional :is(th,td) {font-size:.95em;background:transparent;padding:.46em .12em;text-align:right;border-bottom:1px solid var(--grid)}
+  & .pf-professional th {font-weight:550}
+  & .pf-professional th:first-child {text-align:left}
+  & .pf-professional thead th {color:var(--oi-muted);font-size:.93em}
+  & .pf-professional td b {color:var(--tone);font-weight:620}
+  & .pf-professional p {line-height:1.58}
   & .pf-grades {display:grid;gap:.72em;font-size:var(--body);font-variant-numeric:tabular-nums}
   & .pf-grades>div {display:grid;align-items:center;grid-template-columns:4.4em minmax(0,1fr) 3.5em 4em;gap:.6em;white-space:nowrap}
   & .pf-grades i {height:.52em;border-radius:1em;background:var(--grid);overflow:hidden}
