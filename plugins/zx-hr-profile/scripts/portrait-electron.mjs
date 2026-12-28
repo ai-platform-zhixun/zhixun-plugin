@@ -257,9 +257,11 @@ try {
   }
   if (process.env.HR_LAYOUT) {
     await page.locator('.hp-start nav').waitFor()
-    if (out && !compare && !['reading','ribbon','leadership'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
+    if (out && !compare && !['reading','ribbon','leadership','portrait-v2'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (process.env.HR_LAYOUT === 'leadership') {
+  if (process.env.HR_LAYOUT === 'portrait-v2') {
+    await (await import('./portrait-v2-check.mjs')).checkV2({page,app,out})
+  } else if (process.env.HR_LAYOUT === 'leadership') {
     await (await import('./leadership-check.mjs')).checkLeadership({page,desk,capture,app})
   } else if (compare) {
     await (await import('./conversation-live.mjs')).checkLive({page, desk, out, trace, live})
@@ -283,8 +285,8 @@ try {
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: '人力知识库' }).click()
-    await page.locator('.dm .ga-tag').first().waitFor({timeout:15000})
-    assert.equal(await page.locator('.dm .ga-tag').count(),36)
+    await page.locator('.dm .ga-tag,.v2-directory table').first().waitFor({timeout:15000})
+    if (!await page.locator('.v2-directory').count()) assert.equal(await page.locator('.dm .ga-tag').count(),36)
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
       await page.waitForEvent('close', { timeout: 0 })
@@ -292,6 +294,10 @@ try {
     console.log('PASS interactive analysis preview')
   } else if(interactive){
     await page.locator('.hp-unit').first().waitFor({timeout:45000})
+    if (process.argv.includes('--intelligent')) {
+      await page.getByRole('button',{name:'查看智能产品部画像',exact:true}).first().click()
+      await page.locator('.v2-title h1').waitFor({timeout:30000})
+    }
     if(process.argv.includes('--check-utilization-label')){
       await page.getByRole('button',{name:'组织画像',exact:true}).click()
       await desk.locator('.ix').waitFor({timeout:45000})
@@ -321,7 +327,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || ['portrait-v2','leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'tag-demo') {
     await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})

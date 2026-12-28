@@ -21,7 +21,9 @@ export async function request(body: unknown, signal: AbortSignal, fresh = false)
   )
   if (!r.ok) throw Error('读取失败')
   const data = await r.json()
-  if (!['simulation', 'local'].includes(data.edition) || data.version !== 'V1.3-20261219' || data.date !== '2026-12-19')
+  const v2 = data.edition === 'simulation' && data.version === 'V2.0-20261130' &&
+    data.date === '2026-11-30' && data.model === '2.0' && data.profile?.sections?.length
+  if (!v2 && (!['simulation', 'local'].includes(data.edition) || data.version !== 'V1.3-20261219' || data.date !== '2026-12-19'))
     throw Error('快照不匹配')
   return data
 }
@@ -45,10 +47,12 @@ export function SnapshotProvider({ children, entry }: { children: ReactNode; ent
     void pool
       .get(groupScope)
       .then((x) => {
-        if (active) warmBranch(pool, x)
+        if (active && x.model !== '2.0') {
+          warmBranch(pool, x)
+          void pool.get(firstPage).catch(() => {})
+        }
       })
       .catch(() => {})
-    void pool.get(firstPage).catch(() => {})
     return () => {
       active = false
       pool.reset()

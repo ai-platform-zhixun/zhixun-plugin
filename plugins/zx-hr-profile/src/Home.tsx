@@ -8,6 +8,7 @@ import { groupScope } from './overview-entry'
 import { OrganizationDesk } from './OrganizationDesk'
 import type { Data } from './analysis'
 import { EntryArt } from './EntryArt'
+import { PortraitSession, type GroupV2 } from './PortraitSession'
 
 const destinations = [
   ['组织画像','查看集团画像','tree'],
@@ -20,6 +21,7 @@ interface Props { exit: () => void; engine: () => void }
 
 export function Home({ exit, engine }: Props) {
   const [people, setPeople] = useState(false)
+  const [catalog, showCatalog] = useState(false)
   const [path, select] = useState<number[]>()
   const pool = useSnapshots()
   const [group, setGroup] = useState<Data | undefined>(()=>pool.peek(groupScope))
@@ -45,11 +47,11 @@ export function Home({ exit, engine }: Props) {
     </header>
     <nav aria-label="工作台入口">
       {destinations.map(([title,action,icon],index)=>
-        <motion.button type="button" key={title} aria-label={people && index===0 ? '工作台首页' : title}
+          <motion.button type="button" key={title} disabled={!group} aria-label={people && index===0 ? '工作台首页' : title}
           aria-current={people && index===1 ? 'page' : undefined}
           whileHover={reduce||people?undefined:{y:-3}} whileTap={reduce?undefined:{scale:.99}}
           transition={{duration:.16}} onClick={()=>{
-            if (index===2) return engine()
+            if (index===2) return group?.model==='2.0' ? showCatalog(true) : engine()
             if (people) setPeople(index===1)
             else if (index===0) select([])
             else setPeople(true)
@@ -62,9 +64,10 @@ export function Home({ exit, engine }: Props) {
         </motion.button>)}
     </nav>
   </div>
-  if (people) return <ModelProvider><ScopePage person back={()=>setPeople(false)} landing={header}/></ModelProvider>
+  const current = group?.model === '2.0'
+  if (people && group && !current) return <ModelProvider><ScopePage person back={()=>setPeople(false)} landing={header}/></ModelProvider>
   return <>
-    <div className="hp-home" hidden={!!path}>
+    <div className="hp-home" hidden={!!group && (!!path || people || catalog)}>
       {header}
       {group ? <OrganizationDesk x={group} enter={select}/> :
         <Card className="hp-directory">
@@ -74,6 +77,9 @@ export function Home({ exit, engine }: Props) {
           </div>
         </Card>}
     </div>
-    {path && <ModelProvider><ScopePage person={false} initial={{path,tags:[]}} back={()=>select(undefined)} /></ModelProvider>}
+    {current && (path || people || catalog) && <PortraitSession group={group as GroupV2} path={path}
+      catalog={catalog} openEngine={engine}
+      back={()=>{showCatalog(false);setPeople(false);select(undefined)}}/>}
+    {path && group && !current && <ModelProvider><ScopePage person={false} initial={{path,tags:[]}} back={()=>select(undefined)} /></ModelProvider>}
   </>
 }

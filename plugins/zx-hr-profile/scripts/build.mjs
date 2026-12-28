@@ -22,7 +22,7 @@ const tokens = (await readFile('src/ui.tsx', 'utf8')).split(/[\s'"]+/)
 const scopedUtilities = utilities.build(tokens).replace(/^\./gm, '.zx-hr [data-slot].')
 const { name } = JSON.parse(await readFile('package.json', 'utf8'))
 const fileReader = (await Promise.all(
-  ['profile_metrics.py', 'roster_cases.py', 'portrait_source.py', 'profile_queries.py', 'standard_semantics.py', 'standard_catalog.py', 'profile_store.py', 'tag_workflow.py', 'field_rules.py', 'read_profile.py'].map((file) =>
+  ['profile_metrics.py', 'roster_cases.py', 'portrait_source.py', 'profile_queries.py', 'standard_semantics.py', 'standard_catalog.py', 'profile_store.py', 'tag_workflow.py', 'field_rules.py', 'portrait_v2.py', 'read_profile.py'].map((file) =>
     readFile(new URL('../runtime/' + file, import.meta.url), 'utf8'),
   ),
 )).join('\n').replaceAll('\r\n', '\n')

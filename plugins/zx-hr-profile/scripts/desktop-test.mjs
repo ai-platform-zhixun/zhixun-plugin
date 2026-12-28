@@ -259,7 +259,10 @@ try {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 navigation and main panel', expected)
-  if (process.env.HR_LAYOUT === 'leadership') {
+  if (process.env.HR_LAYOUT === 'portrait-v2') {
+    await (await import('./portrait-v2-check.mjs')).checkV2({page,out:process.env.HR_EVIDENCE})
+    if (bundledLocal) assert.equal(createHash('sha256').update(await readFile(bundledData)).digest('hex'), bundledDigest)
+  } else if (process.env.HR_LAYOUT === 'leadership') {
     await (await import('./leadership-check.mjs')).checkLeadership({page,desk:desk.locator('.hr-container:visible'),capture})
   } else if (process.env.HR_LAYOUT === 'conversation-demo') {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})

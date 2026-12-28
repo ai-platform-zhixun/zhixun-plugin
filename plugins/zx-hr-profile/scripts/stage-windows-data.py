@@ -11,6 +11,8 @@ import tempfile
 from pathlib import Path
 
 from duckdb_payload import copy_duckdb
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runtime"))
+from portrait_v2 import v2_approved, V2_VERSION
 
 
 def digest(file):
@@ -41,6 +43,7 @@ def stage(source, output):
     if source.name != "hr-data.duckdb" or not source.is_file() or source.is_symlink():
         raise ValueError("Expected the plugin's regular engine/hr-data.duckdb file")
     source_digest = digest(source)
+    current = v2_approved(source)
     with tempfile.TemporaryDirectory(prefix=".hr-payload-", dir=output.parent) as temporary:
         payload = Path(temporary) / "payload"
         data = payload / "data"
@@ -59,7 +62,10 @@ def stage(source, output):
                 raise ValueError("Analysis data changed during packaging")
             with local_duckdb.connect(str(candidate),read_only=True,config={"enable_external_access":False}) as check:
                 if name == "hr-data.duckdb":
-                    if check.execute("SELECT model,mapping,scope FROM ingest.release").fetchall() != [
+                    if current:
+                        if check.execute("SELECT count(*) FROM E11").fetchone()[0] != 1532:
+                            raise ValueError("Unexpected group roster")
+                    elif check.execute("SELECT model,mapping,scope FROM ingest.release").fetchall() != [
                             ('1.3','P1-org-v13-1','SIMULATION_ONLY')]:
                         raise ValueError("Unexpected business release")
                 else:
@@ -78,9 +84,10 @@ def stage(source, output):
             "import duckdb,json,pathlib,sys;"
             "assert pathlib.Path(duckdb.__file__).is_relative_to(pathlib.Path(sys.prefix));"
             "db=duckdb.connect(sys.argv[1],read_only=True,config={'enable_external_access':False});"
-            "meta=db.execute('SELECT model,mapping,CAST(basis AS VARCHAR),id FROM ingest.release').fetchall();"
-            "assert len(meta)==1 and meta[0][:3]==('1.3','P1-org-v13-1','2026-12-19');"
-            "print(json.dumps({'model':meta[0][0],'revision':meta[0][3],"
+            + (f"meta=[('2.0','V2','2026-11-30','{V2_VERSION}')];assert db.execute('SELECT count(*) FROM E11').fetchone()[0]==1532;"
+               if current else "meta=db.execute('SELECT model,mapping,CAST(basis AS VARCHAR),id FROM ingest.release').fetchall();"
+               "assert len(meta)==1 and meta[0][:3]==('1.3','P1-org-v13-1','2026-12-19');")
+            + "print(json.dumps({'model':meta[0][0],'revision':meta[0][3],"
             "'python':sys.version.split()[0],'duckdb':duckdb.__version__}));db.close()"
         )
         manifest = json.loads(subprocess.check_output(

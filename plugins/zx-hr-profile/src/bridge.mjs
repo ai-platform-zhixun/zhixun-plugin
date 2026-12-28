@@ -44,8 +44,9 @@ export async function query(request, signal) {
   const value = JSON.parse(output)
   if (
     !['simulation', 'local'].includes(value.edition) ||
-    value.version !== 'V1.3-20261219' || value.model !== '1.3' ||
-    value.date !== '2026-12-19' ||
+    !((value.version === 'V1.3-20261219' && value.model === '1.3' && value.date === '2026-12-19') ||
+      (value.edition === 'simulation' && value.version === 'V2.0-20261130' && value.model === '2.0' &&
+       value.date === '2026-11-30' && value.revision === '3fe92489a30d92962c4ef049031ddded')) ||
     !/^[0-9a-f]{32}$/.test(value.revision) ||
     JSON.stringify(value.path) !== JSON.stringify(request.path ?? []) ||
     JSON.stringify(value.tags) !== JSON.stringify(request.tags ?? [])

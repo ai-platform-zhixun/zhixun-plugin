@@ -96,6 +96,11 @@ def export(db):
 
 
 def main():
+    sys.path.insert(0, str(ROOT / "runtime"))
+    from portrait_v2 import v2_approved
+    if v2_approved(ROOT / "data/engine/hr-data.duckdb"):
+        print("V2 confirmed. Personnel rollups are read from DuckDB on demand.")
+        return
     env = {"__name__":"rollup"}
     for name in ("profile_metrics", "roster_cases", "portrait_source", "profile_queries", "standard_semantics",
                  "standard_catalog", "profile_store", "tag_workflow", "field_rules", "read_profile"):
