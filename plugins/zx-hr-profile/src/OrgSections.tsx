@@ -106,13 +106,13 @@ export function PeopleSection(ctx:Context){
     <Distribution ctx={ctx}/>
     </>}
     {t.hires!=null&&t.exits!=null&&rows&&<button className="od-flow" onClick={()=>compare(3)}>本月入职 {t.hires} 人，离职 {t.exits} 人{t.transfers?'，净调'+(t.transfers>0?'入 ':'出 ')+Math.abs(t.transfers)+' 人':''}<I k="right" s={17}/></button>}
-    <Panel title="组织能力" graph={bars.length?<><div className="od-chartlabel">{a.units.length>5?'独立履职人数 · 前五':'独立履职人数'}</div><Bars rows={bars}/></>:<p>暂无独立履职记录</p>}
+    {(!s.team.staffing?.posts?.length||!!rows)&&<Panel title="组织能力" graph={bars.length?<><div className="od-chartlabel">{a.units.length>5?'独立履职人数 · 前五':'独立履职人数'}</div><Bars rows={bars}/></>:<p>暂无独立履职记录</p>}
       action={{label:unchecked?'逐项核对技能':'查看履职证据',run:()=>to(3,rows?'履职与交付':unchecked?'技能核对':'独立履职记录')}}>
       <h4>{num(f.verified)} 人有独立履职记录</h4>
       <p>{unchecked?unchecked[0]+'有 '+unchecked[1]+' 人登记，尚无同项独立验收记录。建议调取专项复验材料。':
         narrow?narrow.label+'仅 '+narrow.verified+' 人有独立记录，需核对岗位接续。':
         '还有 '+(count-f.verified)+' 人暂无独立验收记录，可逐项核实任务分工。'}</p>
-    </Panel>
+    </Panel>}
   </Chapter>
 }
 export function Operations({insights:s,compare,to,a,enter}:Context){
@@ -120,14 +120,14 @@ export function Operations({insights:s,compare,to,a,enter}:Context){
   const keys=rows?ranked(rows,x=>x.facts.sustained*100000+x.facts.frequent*1000+x.facts.high).slice(0,3):[]
   const pointText=a.difference==null?'—':Math.abs(a.difference)<.05?'持平':(a.difference>0?'高 ':'低 ')+num(Number(Math.abs(a.difference).toFixed(1)))+' 个百分点'
   return <Chapter index={1} title="运行情况" icon="graph" action={rows?{label:'对比各组织运行',run:()=>compare(1)}:
-    {label:'工时明细',run:()=>to(4,'岗位负荷')}}>
+    {label:'运行情况详情',run:()=>to(4)}}>
     <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工时投入率</div><Trend points={r.trend}/></>}>
       <h4>{f.high} 人高负荷，{f.sustained} 人连续三个月高负荷</h4>
       <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>
       {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，建议核对在岗替补。</p>}
       {a.sustained&&<p><b>建议　</b>{a.pressure&&a.pressure.name!==a.sustained.name?a.pressure.name+'本月高负荷占比最高，'+a.sustained.name+'的压力持续更久。':''}先为{a.sustained.name}安排同专业人员分担工作，下月观察持续高负荷人数是否下降。</p>}
-      <p className="od-rule">本月投入率超过 110% 计为高负荷。</p>
+      <p className="od-rule">个人饱和度超过 110% 计为高负荷。{r.day&&r.day.present==null?r.day.date+' 当日记录不完整，在岗人数不能替代实际到岗。':''}</p>
     </Panel>
     <div className="od-highlights">
       {keys.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>高负荷 {c.facts.high} 人{c.facts.sustained?' · 持续 '+c.facts.sustained+' 人':''}{c.facts.frequent?' · 频繁出差 '+c.facts.frequent+' 人':''}<I k="right" s={17}/></button>)}

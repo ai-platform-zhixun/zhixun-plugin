@@ -1,3 +1,4 @@
+import { ProfessionalReview } from './ProfessionalReview'
 import { StructureReview } from './StructureReview'
 import { deriveStructure } from './structure-review'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -338,7 +339,7 @@ export function PortraitSession(props:Props) {
   const drill=(i:number,name?:string)=>{
     if(!i)return navigate(0)
     if(i<1||i>organizationDimensions.length)return
-    if(!name&&i<=2&&p?.insights&&deriveStructure(p.insights))return navigate(i)
+    if(!name&&p?.insights&&(i>=2||deriveStructure(p.insights)))return navigate(i)
     const source=p?.sections[i-1]
     const table=name?source?.tables.find(t=>t.title===name):source?.tables[0]
     showEvidence({name:name??table?.title??organizationDimensions[i-1],table})
@@ -378,6 +379,8 @@ export function PortraitSession(props:Props) {
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
             {!person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
               <StructureReview signals={p.insights} name={p.subtitle+' - '+p.title} people={tab===2} back={()=>navigate(0)}/>:
+            !person&&tab>=2&&p.insights?.facts?
+              <ProfessionalReview signals={p.insights} name={p.subtitle?p.subtitle+' - '+p.title:p.title} tab={tab} back={()=>navigate(0)}/>:
             !person&&tab>0?<DimensionPending tab={tab} back={()=>navigate(0)}/>:
             person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:

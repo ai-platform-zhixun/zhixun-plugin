@@ -71,7 +71,7 @@ def v2_read(db, body, *, allow_roster=True):
     revision=v2_approved_revision(file, allow_roster=allow_roster) if file else None
     if not revision:
         raise ValueError("Unapproved local payload")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37','E32','E61','O22','E31')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37','E32','E61','O22','E31','E23','E33','E62','E63','E64','O41','O43','O19','O31')").fetchall()}
     book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
@@ -204,6 +204,9 @@ def v2_read(db, body, *, allow_roster=True):
         out["profile"]=v2_org(db,name,unit,"部门",monthly,planned,exchange,annual)
     branches=labels if len(scope_path)<2 else []
     v2_board_facts(db,out["profile"],scope_path,branches,"O27" in tables)
+    v2_attendance_day(db,out["profile"],tables)
+    if len(scope_path)==2:
+        v2_review_facts(db,out["profile"],tables)
     if annual:
         db.execute("""CREATE TEMP VIEW v2_absent AS SELECT DISTINCT 员工 FROM E65 CROSS JOIN v2_asof
             WHERE 类型='产假' AND 起日<=d AND (止日 IS NULL OR 止日>=d)""")
@@ -212,11 +215,108 @@ def v2_read(db, body, *, allow_roster=True):
             v2_staff_skills(db,out['profile'])
             if 'O30' in tables:
                 v2_staffing(db,out['profile'])
-                if len(scope_path)==2 and unit=='飞创公司' and {'E32','E61','O22','E31'}<=set(tables):
+                if len(scope_path)==2 and {'E32','E61','O22','E31','O41'}<=set(tables):
                     v2_knowledge(db,out['profile'])
     elif "O28" in tables:
         v2_priorities(db,out['profile'],scope_path,branches)
     return out
+
+
+def v2_attendance_day(db, profile, tables):
+    """A missing day cannot be reconstructed from staffing or a monthly leave balance."""
+    day = db.execute("select d from v2_asof").fetchone()[0]
+    record = dict(date=day.isoformat(), present=None, leave=None, travel=None)
+    profile['insights']['run']['day'] = record
+    if not {'E64','E61','E63'} <= set(tables):
+        return
+    total, logged, present, leave, travel = db.execute("""
+        WITH clock AS (
+          SELECT e.员工, bool_or(a.类型='现场' AND a.首次到岗 IS NOT NULL) arrived,
+                 bool_or(a.类型='休假') on_leave
+          FROM E64 a JOIN E61 e ON e.记录号=a.出勤 JOIN v2_scope s ON s.员工=e.员工
+          WHERE a.日期=? GROUP BY e.员工
+        ), trip AS (
+          SELECT DISTINCT t.员工 FROM E63 t JOIN v2_scope s USING(员工)
+          WHERE t.结果<>'取消' AND ? BETWEEN t.起日 AND t.止日
+        )
+        SELECT count(*),count(c.员工),countif(arrived),countif(on_leave),count(t.员工)
+        FROM v2_scope s LEFT JOIN clock c USING(员工) LEFT JOIN trip t USING(员工)
+        """,[day,day]).fetchone()
+    if total and logged == total:
+        record.update(present=present, leave=leave, travel=travel)
+    elif travel:
+        record.update(travel=travel)
+
+
+def v2_review_facts(db,profile,tables):
+    """No employee identifiers or individual ratings leave the scoped query."""
+    details = profile['insights']['review'] = {}
+    rows=db.execute("""
+        SELECT s.岗位, countif(出生年月>strftime(d-INTERVAL 35 YEAR,'%Y-%m')),
+          countif(出生年月>strftime(d-INTERVAL 45 YEAR,'%Y-%m') AND 出生年月<=strftime(d-INTERVAL 35 YEAR,'%Y-%m')),
+          countif(出生年月<=strftime(d-INTERVAL 45 YEAR,'%Y-%m')),
+          countif(出生年月>strftime(d-INTERVAL 35 YEAR,'%Y-%m') AND 参加工作日<=d-INTERVAL 5 YEAR),
+          countif(新人),countif(新人 AND 参加工作日<=d-INTERVAL 5 YEAR),
+          countif(新人 AND 参加工作日>d-INTERVAL 3 YEAR),countif(参加工作日<=d-INTERVAL 5 YEAR)
+        FROM v2_scope s JOIN (SELECT 记录号,出生年月 FROM E11) e ON e.记录号=s.员工 CROSS JOIN v2_asof
+        GROUP BY 1 ORDER BY 1""").fetchall()
+    details['ages']=rows
+    if {'E23','E33','O22','E32'}<=set(tables):
+        details['skills']=db.execute("""
+          WITH rated AS (
+            SELECT s.员工,s.岗位,r.能力,s.职级,e.自评,
+              CASE WHEN s.职级 IN ('初级','助理级') THEN 0 WHEN s.职级='中级' THEN 1 ELSE 2 END band
+            FROM v2_scope s JOIN O22 r ON r.岗位=s.岗位号 AND r.要求='必需'
+            LEFT JOIN E32 e ON e.能力=r.能力 AND e.员工=s.员工 AND e.申报日<=(SELECT d FROM v2_asof)
+            WHERE s.职级 NOT IN ('部门级','部门管理')
+            QUALIFY row_number() OVER(PARTITION BY s.员工,r.能力 ORDER BY e.申报日 DESC,e.记录号 DESC)=1
+          ), gaps AS (
+            SELECT *,自评='了解' OR (band>0 AND 自评='熟悉') AS pending FROM rated
+          ), people AS (
+            SELECT 员工,countif(pending) n,countif(自评 IS NULL) missing FROM gaps GROUP BY 1
+          )
+          SELECT count(*),countif(n>0),countif(n>1),countif(missing>0),
+            (SELECT count(*) FROM gaps g WHERE pending AND EXISTS (
+              SELECT 1 FROM E23 t WHERE g.员工=t.员工 AND g.能力=t.目标能力 AND t.开始日<=(SELECT d FROM v2_asof))),
+            (SELECT count(*) FROM gaps g WHERE pending AND EXISTS (
+              SELECT 1 FROM E33 t WHERE g.员工=t.员工 AND g.能力=t.能力 AND t.评定日<=(SELECT d FROM v2_asof)))
+          FROM people""").fetchone()
+    if not {'E61','O41'}<=set(tables):
+        return
+    db.execute("""CREATE TEMP VIEW review_hours AS
+        SELECT e.记录号 id,e.月份 m,e.员工 emp,e.应出勤小时-e.休假小时 available,
+          e.核实工作小时 used,e.批准加班小时 ot,j.名称 job,p.部门 dep
+        FROM E61 e JOIN O41 r ON r.记录号=e.标准
+        JOIN E21 a ON a.员工=e.员工 AND a.关系='主岗'
+        JOIN O21 p ON p.记录号=a.岗位额度 JOIN O12 j ON j.记录号=p.岗位
+        WHERE p.部门 IN (SELECT 部门号 FROM v2_scope) AND e.状态='已核' AND r.确认='已核'
+        AND e.月份<strftime((SELECT d FROM v2_asof),'%Y-%m')
+        AND a.起日<=last_day((e.月份||'-01')::DATE) AND (a.止日 IS NULL OR a.止日>=last_day((e.月份||'-01')::DATE))
+        AND e.应出勤小时>0""")
+    details['months']=db.execute("""SELECT m,count(*),sum(available)::DOUBLE,sum(used)::DOUBLE,sum(ot)::DOUBLE,
+          countif(used*100>110*available AND available>0) FROM review_hours GROUP BY 1 ORDER BY m DESC LIMIT 6""").fetchall()[::-1]
+    if not details['months']:
+        return
+    latest=details['months'][-1][0]
+    details['pressure']=db.execute("""WITH streak AS (
+        SELECT emp FROM review_hours WHERE m>=strftime((?||'-01')::DATE-INTERVAL 2 MONTH,'%Y-%m')
+        AND available>0 AND used*100>110*available GROUP BY emp HAVING count(DISTINCT m)=3
+        ) SELECT job,count(streak.emp) FROM review_hours h LEFT JOIN streak USING(emp) WHERE m=? GROUP BY 1""",
+        [latest,latest]).fetchall()
+    if not {'E62','O43'}<=set(tables):
+        return
+    details['allocation']=db.execute("""WITH actual AS (
+        SELECT a.类型 category,sum(a.占用小时) used FROM E62 a JOIN review_hours h ON h.id=a.出勤 WHERE m=? GROUP BY 1
+        ), plan AS (SELECT 工作分类 category,sum(计划小时) planned FROM O43
+        WHERE 部门 IN (SELECT 部门号 FROM v2_scope) AND 月份=? AND 版本='月初版' GROUP BY 1)
+        SELECT category,coalesce(used,0)::DOUBLE,planned::DOUBLE FROM actual FULL JOIN plan USING(category)
+        WHERE used>0 OR planned>0 ORDER BY 2 DESC,1""",[latest,latest]).fetchall()
+    if {'O31','O19'}<=set(tables):
+        details['project']=db.execute("""SELECT t.名称,sum(x.占用小时)::DOUBLE FROM review_hours h
+          JOIN E62 x ON x.出勤=h.id JOIN O31 t ON x.任务=t.记录号 AND t.责任部门=h.dep
+          WHERE h.m=? AND x.类型='研发' AND EXISTS (SELECT 1 FROM O19 y WHERE y.部门=h.dep AND y.年度=2027
+          AND y.关联职责=t.关联职责 AND y.事项='代码知识工程' AND y.年度目标 LIKE '%产品线%')
+          GROUP BY t.记录号,t.名称 ORDER BY 2 DESC,1 LIMIT 1""",[latest]).fetchone()
 
 
 def v2_knowledge(db, profile):
@@ -247,12 +347,12 @@ def v2_knowledge(db, profile):
     # Compare roles over one completed month, using the appointment at that month end.
     for name, month, n, high, rate, rest, scheduled in db.execute("""
         WITH last_period AS (
-          SELECT max(月份) AS m FROM E61
-          WHERE 月份<strftime((SELECT d FROM v2_asof),'%Y-%m')
+          SELECT max(m) AS m FROM review_hours
         ), attendance AS (
           SELECT j.名称 AS 岗位,e.月份,e.核实工作小时 AS used,e.应出勤小时 AS due,
                  e.休假小时 AS rest,e.应出勤小时-e.休假小时 AS available
           FROM E61 e JOIN last_period p ON e.月份=p.m
+          JOIN O41 b ON b.记录号=e.标准 AND b.确认='已核' AND e.状态='已核'
           JOIN E21 a ON a.员工=e.员工 AND a.关系='主岗'
           JOIN O21 z ON z.记录号=a.岗位额度 JOIN O12 j ON j.记录号=z.岗位
           WHERE z.部门 IN (SELECT 部门号 FROM v2_scope) AND e.应出勤小时>0

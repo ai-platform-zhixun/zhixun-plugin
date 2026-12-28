@@ -1,3 +1,4 @@
+import { skillDecision,skillRows,rollout } from './review-evidence.ts'
 import { deriveStructure } from './structure-review.ts'
 import { bandNames, professionalSummary, share, staffingReply, sum } from './staffing.ts'
 import { diagnose, fullCount, staffingSignal } from './org-reading.ts'
@@ -181,14 +182,24 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
   const review=!year?deriveStructure(p.insights):undefined
   if(review){
     const q=question
+    if(/到岗|实际出勤|今天.*出差|当日.*休假/.test(q)){
+      const day=p.insights.run.day
+      return day?[day.date+' 实际到岗 '+(day.present??'待核')+'、休假 '+(day.leave??'待核')+'、出差 '+(day.travel??'待核')+'（人）。','当天的出勤与编制在岗分开核对。']:['当前缺少当日出勤记录。']
+    }
+    if(/组织能力|模型评测|专业技能|技能差距/.test(q)){
+      const row=skillDecision(skillRows(p.insights)[0])
+      return [row.analysis,row.advice]
+    }
+    const project=rollout(p.insights)
+    if(project&&/产品线|推广|代码知识工程/.test(q))return [project.analysis,project.advice]
     if(/(中级|职级|增编|招聘|招人|补员)/.test(q)&&/怎么|如何补|要招|能否|需要|建议|不增编|该不该/.test(q)&&review.scenario){
       const {moves,after,toTarget}=review.scenario
       return [review.grades.analysis,review.grades.advice,
         '按原有 '+review.prof+' 名专业人员测算，三档人数将为 '+after.join('、')+' 人。'+
         (toTarget&&toTarget>moves?'精确达到目标需调整 '+toTarget+' 人。':'')+'建议以独立交付和解决复杂问题的实际表现评估。若暂无合适人选，先安排同专业人员支持。']
     }
-    const finding=/人员配置.*(问题|合理|建议)|新老搭配/.test(q)?review.staff:
-      /组织结构.*(问题|合理|建议)/.test(q)?review.summary:undefined
+    const finding=/新老搭配/.test(q)?review.staff:/人员配置.*(问题|合理|建议)/.test(q)?(review.staffCount?review.grades:review.staff):
+      /组织结构.*(问题|合理|建议)/.test(q)?review.structureOnly:undefined
     if(finding)return [finding.analysis,'建议'+finding.advice]
   }
   const a=assess(p,year||selectedYear)
