@@ -72,7 +72,7 @@ export async function checkV2({page,app,out}) {
     }
     console.log('PASS three offline photo entries, labels, actions and bounds',states.length)
   }
-  if(await page.locator('.hp-tree button[aria-controls=hp-department-list]').count()){
+  if(await page.locator('.hp-modes').getByRole('button',{name:'左侧导航',exact:true}).count()){
     const {checkFocus}=await import('./profile-focus-check.mjs')
     return checkFocus({page,out,resize})
   }
