@@ -198,7 +198,7 @@
   & .sc-section button,& .sc-facets button {font:inherit;cursor:pointer;border:0;background:none;color:var(--tp-blue);padding:3px 5px}
   & .sc-section button:disabled {cursor:default;color:var(--ink)}
   & .sc-section button:enabled:hover,& .sc-facets button:hover {text-decoration:underline}
-  & .sc-facets {display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:3px 0}
+  & .sc-facets {margin:3px 0}
   & .sc-facets button {background:color-mix(in srgb,var(--sig-fact) 8%,var(--surface));color:var(--sig-fact);font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px;line-height:18px}
   & .sc-facets [data-meaning=达标] {color:var(--sig-ok);background:color-mix(in srgb,#0cac84 12%,var(--surface))}
   & .sc-facets [data-meaning=关注] {color:var(--sig-check);background:color-mix(in srgb,#f4ad21 16%,var(--surface))}

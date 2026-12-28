@@ -100,7 +100,20 @@ export function signalsFor(r:Reading,id?:string,labels?:string[]):InsightSignal[
   for(const s of supplied)if(!unique.has(s.key))unique.set(s.key,s)
   const rank:Record<Meaning,number>={事实:0,达标:1,关注:2,预警:3}
   const all=[...unique.values()]
-  const ordered=labels?all:[...all.filter(s=>s.meaning==='预警'),...all.filter(s=>s.meaning==='关注'),...all.filter(s=>rank[s.meaning]<2)]
-  const limit=labels?ordered.length:Math.max(6,all.filter(s=>s.meaning==='预警').length)
+  const warnings=all.filter(s=>s.meaning==='预警')
+  const attention=all.filter(s=>s.meaning==='关注')
+  const features=all.filter(s=>rank[s.meaning]<2)
+  // Preserve every warning. An employee's profile also needs room for strengths
+  // when several items compete for the same six slots.
+  const review=r.review
+  const reserved=!labels&&review ? [
+    features.find(s=>s.label===review.core[0]?.label),
+    features.find(s=>!s.key.startsWith('360/')),
+    attention.find(s=>!s.key.startsWith('360/')),
+    all.find(s=>s.label===r.employee?.performance.tag),
+    features.find(s=>s.label===review.core[1]?.label),
+  ].filter((s):s is InsightSignal=>!!s) : []
+  const ordered=labels?all:[...new Set([...warnings,...reserved,...attention,...features])]
+  const limit=labels?ordered.length:Math.max(6,warnings.length)
   return ordered.slice(0,limit).sort((a,b)=>rank[a.meaning]-rank[b.meaning])
 }

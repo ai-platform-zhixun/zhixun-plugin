@@ -574,6 +574,7 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
 
   const visibleQuestions = !example&&reading?.coverage&&panorama ? scopeQuestions(reading).slice(0,7) : [
     ...(example==='group'&&reading&&panorama?recommendedQuestions(example,reading).slice(0,4):[]),
+    ...(reading?.review&&panorama?['360评价中，哪些表现得到认可？']:[]),
     ...(x.path.length === 0 && question !== compareQuestion ? [compareQuestion] : []),
     ...suggested.filter(t=>t!==topic&&(!(example==='group'&&panorama)||['工作投入','出差与调配','近期变化'].includes(t))).map(questionFor),
   ]
