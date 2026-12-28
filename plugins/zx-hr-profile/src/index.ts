@@ -69,10 +69,7 @@ export function registerProfile(ctx: Context, scopedChat: boolean, read: typeof 
           return streamResponse((signal, send) => generate(ctx, body, signal, read, send), parent, () => { pending-- })
         }
         if (isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
-        if (body.op === 'selfPreview') {
-          if (Object.keys(body).length !== 2 || typeof body.employee !== 'string' || !/^E11-\d{7}$/.test(body.employee))
-            return json(null, 400)
-        } else if (body.op === 'tag') {
+        if (body.op === 'tag') {
           if (!validTagRequest(body)) return json(null, 400)
         } else if (body.op === 'analysis') {
           if (Object.keys(body).length !== 1) return json(null, 400)

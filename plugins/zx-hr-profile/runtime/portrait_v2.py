@@ -3,9 +3,9 @@ from collections import defaultdict as V2Groups
 from pathlib import Path as V2Path
 import hashlib as v2_hash
 
-V2_SHA = "3fe92489a30d92962c4ef049031ddded2a0f046344e836049925fcbd29dcd9c1"
+V2_SHA = "1da6f1d1ea062ce8dc3947d6f663337857d4f6876cadd7fb136f2e82e49ee7fe"
 V2_DATE = "2026-11-30"
-V2_VERSION = "V2.0-20261130"
+V2_VERSION = "V2.1-20261130"
 
 
 def v2_approved(file):
@@ -40,14 +40,11 @@ def v2_validated(assignment):
 
 
 def v2_read(db, body):
-    if (body.get("op") not in (None, "selfPreview") or body.get("tags")
-            or set(body)-{"path","tags","employee","op"}):
+    if (body.get("op") is not None or body.get("tags")
+            or set(body)-{"path","tags","employee"}):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
-    personal = body.get("op") == "selfPreview"
-    if personal and not identity:
-        raise ValueError("Missing simulation subject")
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
                revision=V2_SHA[:32], path=scope_path, tags=[], file="hr-data.duckdb")
     db.execute("""CREATE TEMP VIEW v2_roster AS
@@ -66,7 +63,7 @@ def v2_read(db, body):
         who = v2_records(db, "SELECT * FROM v2_scope")
         if len(who) != 1:
             raise ValueError("Employee outside snapshot")
-        out["profile"] = v2_person(db, who[0], personal)
+        out["profile"] = v2_person(db, who[0])
         return out
     grouped = V2Groups(list)
     for uid, unit, did, name, count in db.execute("""
@@ -350,47 +347,53 @@ def v2_org(db,name,unit):
         metrics=[["主岗人数",f"{count:,}"],["集团新人",str(fresh)],["独立履职人数",str(len(people))],
                  ["通过验收",f"{passed}/{all_results}"]])
 
-def v2_personal(db, personal):
-    style,engagement=[],[]
-    if personal:
-        # The host permits this branch only for the exact, synthetic V2 payload.
-        db.execute("""CREATE TEMP VIEW v2_consent AS SELECT c.记录号,c.用途,c.开始日,c.到期日
-            FROM E40 c JOIN v2_scope s USING(员工)
-            WHERE c.可见 IN ('仅本人','本人及授权辅导员')
-            AND DATE '2026-11-30' BETWEEN c.开始日 AND c.到期日
-            AND (c.撤回日 IS NULL OR c.撤回日>DATE '2026-11-30')""")
-        styles=db.execute("""SELECT f.情境,f.偏好,f.强度,f.评估日 FROM E41 f
-             JOIN v2_consent c ON c.记录号=f.许可 WHERE c.用途='工作风格反馈'
-             AND f.评估日 BETWEEN c.开始日 AND c.到期日 ORDER BY f.记录号""").fetchall()
-        examples=db.execute("""SELECT f.情境,f.观察日,f.行为描述 FROM E42 f
-             JOIN v2_consent c ON c.记录号=f.许可 WHERE c.用途='工作风格反馈'
-             AND f.本人确认='同意' AND f.观察日 BETWEEN c.开始日 AND c.到期日 ORDER BY f.观察日 DESC""").fetchall()
-        if styles:
-            style=[v2_table("情境偏好","情境 偏好 程度 评估日",styles,"E40 有效许可、E41 自愿偏好")]
-            if examples:style.append(v2_table("本人确认的事例","情境 日期 行为",examples,"E42 已确认反馈"))
-        feedback=db.execute("""SELECT f.日期,f.主题,f.回答,f.希望跟进 FROM E71 f
-             JOIN v2_consent c ON c.记录号=f.许可 WHERE c.用途='个人敬业度回顾'
-             AND f.日期 BETWEEN c.开始日 AND c.到期日 ORDER BY f.日期 DESC,f.记录号""").fetchall()
-        if feedback:
-            engagement=[v2_table("本人体验回顾","日期 主题 回答 希望跟进",feedback,"E40 有效许可、E71 个人自述")]
-            support=db.execute("""SELECT f.提出日,f.类别,f.状态,f.结果 FROM E73 f
-               JOIN v2_consent c ON c.记录号=f.许可 WHERE c.用途='个人敬业度回顾'
-               AND f.提出日 BETWEEN c.开始日 AND c.到期日 ORDER BY f.提出日 DESC""").fetchall()
-            if support:engagement.append(v2_table("支持与跟进","提出日 类型 状态 反馈",support,"E73 支持跟进"))
-    absent="本批次无有效许可或反馈" if personal else "仅本人可查看"
-    style_section=v2_section("性格特点",
-        "沟通时偏好"+next((p for key,p,_,_ in styles if key=="沟通"),"未明确") if style else absent,
-        "按具体情境展示自述与已确认事例，不能据此判定固定性格。" if style else "工作偏好需本人许可，不能从同事评价推断。",
-        style,[])
-    engagement_section=v2_section("敬业度",
-        f"{len(set(x[0] for x in feedback))} 次本人回顾" if engagement else absent,
-        "最近一次希望跟进的主题为"+'、'.join(x[1] for x in feedback if x[0]==feedback[0][0] and x[3]=='是')+"。"
-        if engagement and any(x[0]==feedback[0][0] and x[3]=='是' for x in feedback)
-        else "最近一次没有提出跟进请求。" if engagement else "匿名调查只展示群体结果。工时和绩效不能说明个人敬业度。",engagement,[])
-    return style_section,engagement_section
+def v2_leadership(db):
+    """Only approved management records. Anonymous surveys have no individual join key."""
+    observation=db.execute("""SELECT 观察日,来源,沟通,决策,协作,面对变化,观察事例,管理建议
+        FROM E43 JOIN v2_scope USING(员工) WHERE 发布状态='已核准'
+        AND 观察日<=DATE '2026-11-30' ORDER BY 观察日 DESC LIMIT 1""").fetchone()
+    if observation:
+        day,source,comm,choice,cooperation,change,example,recommendation=observation
+        style=v2_section("性格特点",f"{choice}，偏好{comm}",example+recommendation,
+            [v2_table("工作中的表现","情境 观察结果",list(zip(["沟通","决策","协作","应对变化"],
+                      [comm,choice,cooperation,change])),f"E43 {source} · {day}"),
+             v2_table("协作事例与建议","观察日 具体行为 管理建议",[(day,example,recommendation)],"E43 已核准的工作风格观察")],
+            [["沟通",comm],["决策",choice]])
+    else:
+        style=v2_section("性格特点","尚缺工作风格观察","请结合具体协作事例补充观察。",[],[])
+    pulse=db.execute("""SELECT 回访日,轮次,工作认同,主动担责,专注,工作活力,资源支持,回访纪要,跟进事项
+        FROM E74 JOIN v2_scope USING(员工) WHERE 发布状态='已核准' AND 回访日<=DATE '2026-11-30'
+        ORDER BY 回访日 DESC LIMIT 2""").fetchall()
+    if not pulse:
+        return style,v2_section("敬业度","尚缺管理回访","请核实最近一次回访记录。",[],[])
+    latest=pulse[0]
+    prior=pulse[1] if len(pulse)>1 else None
+    keys=["工作认同","主动担责","专注","工作活力","资源支持"]
+    current=latest[2:7]
+    items=[]
+    for i,label in enumerate(keys):
+        before=prior[2+i] if prior else None
+        diff=current[i]-before if before is not None else None
+        items.append((label,before,current[i],f"{diff:+d}" if diff else "持平" if diff==0 else "无上期"))
+    if prior:
+        shift=[x[2]-x[1] for x in items]
+        k=max(range(5),key=lambda i:(abs(shift[i]),-shift[i],-current[i]))
+        if shift[k]:
+            heading=f"{keys[k]}由 {items[k][1]} 分{'升至' if shift[k]>0 else '降至'} {current[k]} 分"
+        else:
+            heading="五项回访结果与上期持平"
+    else:
+        heading=f"首次回访，主动担责 {current[1]} 分"
+    engagement=v2_section("敬业度",heading,latest[7]+"建议"+latest[8],
+        [v2_table("敬业度回访对照",f"回访主题 {prior[0] if prior else '上期'} {latest[0]} 变化",items,
+                  "E74 具名管理回访 · 1 至 5 分，分数越高越认同"),
+         v2_table("回访纪要与后续安排","日期 回访纪要 跟进事项",[(x[0],x[7],x[8]) for x in pulse],
+                  "E74 主管与员工确认的管理摘要")],
+         [["主动担责",f"{current[1]}/5"],["工作活力",f"{current[3]}/5"],["资源支持",f"{current[4]}/5"]])
+    return style,engagement
 
 
-def v2_person(db, who, personal):
+def v2_person(db, who):
     e=who["员工"]
     def q(sql):
         return db.execute(sql,[e]).fetchall()
@@ -486,11 +489,11 @@ def v2_person(db, who, personal):
     results=v2_section("成就信息",f"参与 {len(accepted)} 项通过验收的成果"+(f"，其中 {len(reused)} 项被复用" if reused else ""),
          contributions[0][3]+"。" if contributions else "尚无已确认贡献，不能从项目署名推定。",output_tables,
          [["通过验收",len(accepted)],["持续复用",len(reused)],["荣誉记录",len(awards)]])
-    style,feedback=v2_personal(db,personal)
+    style,feedback=v2_leadership(db)
     effort=v2_hours(db,False)
     focus=1 if growth or any(x[1]=="接手" for x in actions) else 2 if hidden or not reused else 4
     sections=[basic,experience,skills,style,results,effort,feedback]
     return dict(title=who["姓名"],subtitle=who["单位"]+" / "+who["部门"]+" / "+who["岗位"],
-                headline=sections[focus]["heading"],detail=sections[focus]["detail"],personal=personal,
+                headline=sections[focus]["heading"],detail=sections[focus]["detail"],
                 metrics=[["首入集团",str(who["首入集团日"])[:7]],["任务分工",len(parts)],
                          ["独立验证",len(ok)],["验收成果",len(accepted)]],sections=sections,focus=focus)

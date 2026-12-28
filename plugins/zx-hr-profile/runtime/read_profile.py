@@ -79,8 +79,6 @@ def main():
                 raise ValueError("Unapproved simulation payload")
             output = v2_read(db, body)
         else:
-            if body.get("op") == "selfPreview":
-                raise ValueError("No personal simulation in this release")
             output = read_profile(db, body)
     print(json.dumps(output, ensure_ascii=True, allow_nan=False, default=encode_record))
 

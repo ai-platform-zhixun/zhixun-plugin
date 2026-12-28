@@ -14,7 +14,7 @@ type Member = { id: string; name: string; unit: string; department: string; fami
 type Evidence = {title: string; source: string; columns: string[]; rows: {employee?: string; values: Cell[]}[]}
 type Dimension = {title: string; heading: string; detail: string; metrics: Metric[]; bars: [string, number][];
   tables: Evidence[]}
-type Profile = { title: string; subtitle: string; headline: string; detail: string; personal?: boolean;
+type Profile = { title: string; subtitle: string; headline: string; detail: string;
   count?: number; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
 type Props = {group: GroupV2; path?: number[]; catalog: boolean; back: () => void; openEngine: () => void}
@@ -98,7 +98,7 @@ function Catalog({group,back,openEngine}: Props) {
   const rows=group.catalog.filter(row=>normalize(row.join(' ')).includes(normalize(term)))
   return <section className="v2-directory">
     <div className="v2-tablehead"><button onClick={back}><I k="back"/>返回</button>
-      <h2>人力知识库</h2><span>集团画像 V2.0</span>
+      <h2>人力知识库</h2><span>集团画像 V2.1</span>
       <Button variant="outline" onClick={openEngine}>独立标签演练</Button></div>
     <div className="v2-filters"><label><I k="search"/><input value={term} onChange={e=>search(e.target.value)}
       type="search" placeholder="岗位、能力或业务任务" aria-label="查找岗位要求"/></label></div>
@@ -120,7 +120,7 @@ function Questions({p,navigate,close}: {p:Profile; navigate:(i:number)=>void; cl
   })
   return <div className="v2-query"><div className="v2-tablehead"><h2>智询</h2>
     <span>本地证据查询</span><button aria-label="关闭智询" onClick={close}><I k="x"/></button></div>
-    <input autoFocus type="search" aria-label="查询画像依据" placeholder="查询本人的画像或当前组织" maxLength={80}
+    <input autoFocus type="search" aria-label="查询画像依据" placeholder="查询当前画像依据" maxLength={80}
       value={term} onChange={e=>search(e.target.value)}/>
     {!matches.length && <p>未找到对应依据。请尝试维度名称或相关关键词。</p>}
     {matches.map(({s,i})=><button className="v2-answer" key={s.title} onClick={()=>{navigate(i+1);close()}}>
@@ -128,13 +128,12 @@ function Questions({p,navigate,close}: {p:Profile; navigate:(i:number)=>void; cl
   </div>
 }
 
-function View({p,tab,to,inspect,more,personal,showPrivate,person,report}:
-  {p:Profile;tab:number;to:(i:number)=>void;inspect:Inspect;more:()=>void;personal:boolean;
-   showPrivate:()=>void;person:boolean;report:boolean}) {
+function View({p,tab,to,inspect,more,person,report}:
+  {p:Profile;tab:number;to:(i:number)=>void;inspect:Inspect;more:()=>void;
+   person:boolean;report:boolean}) {
   const current=tab?p.sections[tab-1]:p.sections[p.focus]
   const bars=tab?current:p.sections[person?5:0]
   const icons=person?employeeIds:ids
-  const masked=person && (tab===4||tab===7) && !personal
   const reduce=useReducedMotion()
   return <motion.div className="v2-body" initial={reduce?false:{opacity:.55}} animate={{opacity:1}} transition={{duration:.13}}>
     <section className="v2-title">
@@ -142,14 +141,12 @@ function View({p,tab,to,inspect,more,personal,showPrivate,person,report}:
       <div><small>{p.subtitle}</small><h1>{p.title}</h1></div>
       <Metrics data={p.metrics}/>
       {!person && <Button onClick={more} variant="outline"><I k="people" s={18}/>成员 {p.count}</Button>}
-      {personal && <Button onClick={showPrivate} variant="outline">退出本人演示</Button>}
     </section>
     {!report && <Card className="v2-lead">
       <div className="v2-judgment">
         <h3><img src={brand} alt=""/> {tab?current.title:'智询洞察'}</h3>
         <h2>{tab?current.heading:p.headline}</h2>
         <p>{tab?current.detail:p.detail}</p>
-        {masked && <Button variant="outline" onClick={showPrivate}>查看本人演示</Button>}
         {!tab && <button className="v2-jump" onClick={()=>to(p.focus+1)}>查看{current.title}依据 <I k="right" s={16}/></button>}
       </div>
       {bars.bars.length>0?<Bars section={bars}/>:current.metrics.length>0?<Metrics data={current.metrics}/>:null}
@@ -161,7 +158,7 @@ function View({p,tab,to,inspect,more,personal,showPrivate,person,report}:
           {p.sections.map((s,i)=><button key={s.title} className="v2-tile" onClick={()=>to(i+1)}>
             <span><I k={icons[i]}/>{s.title}<I k="right" s={16}/></span>
             <strong>{s.heading}</strong>
-            {report ? <p>{s.detail}</p> : <small>{s.metrics.map(([k,v])=>k+' '+v).join('　') || s.detail}</small>}
+            {report ? <p>{s.detail}</p> : <small>{(person && (i===3||i===6))?s.detail:s.metrics.map(([k,v])=>k+' '+v).join('　') || s.detail}</small>}
           </button>)}
         </div>
       </>}
@@ -171,7 +168,6 @@ function View({p,tab,to,inspect,more,personal,showPrivate,person,report}:
 export function PortraitSession(props:Props) {
   const {group,path,catalog,back}=props
   const [employee,setEmployee]=useState('')
-  const [personal,setPersonal]=useState(false)
   const [list,setList]=useState(path===undefined)
   const [orgTab,setOrgTab]=useState(0)
   const [personTab,setPersonTab]=useState(0)
@@ -182,30 +178,30 @@ export function PortraitSession(props:Props) {
   const person=!!employee
   const tab=person?personTab:orgTab
   const roster=list&&!person
-  const cacheKey=JSON.stringify([path,employee,personal,attempt])
+  const cacheKey=JSON.stringify([path,employee,attempt])
   const [result,update]=useState<{id:string;p?:Profile}>()
   const p=result?.id===cacheKey ? result.p : undefined
   useEffect(()=>{
     if(roster || catalog) return
     if(!person && !path?.length && !attempt) {update({id:cacheKey,p:group.profile});return}
     const abort=new AbortController()
-    const data=person?(personal?{employee,op:'selfPreview'}:{employee}):{path:path??[],tags:[]}
-    request(data,abort.signal,attempt>0 && !personal).then(r=>{
+    const data=person?{employee}:{path:path??[],tags:[]}
+    request(data,abort.signal,attempt>0).then(r=>{
       if(abort.signal.aborted) return
       if(r.model!=='2.0'||r.revision!==group.revision || r.profile.sections.length!==(person?7:4)
           || (person && employeeLabels.some((label,i)=>label!==r.profile.sections[i].title))
-          || (person && (r.profile.personal!==personal || r.profile.title!==group.directory.find(m=>m.id===employee)?.name)))
+          || (person && (r.profile.title!==group.directory.find(m=>m.id===employee)?.name)))
         throw Error('画像范围已变更')
       update({id:cacheKey,p:r.profile})
     }).catch(()=>{if(!abort.signal.aborted)update({id:cacheKey})})
     return ()=>abort.abort()
-  },[cacheKey,roster,catalog,person,path,employee,personal,group,attempt])
+  },[cacheKey,roster,catalog,person,path,employee,group,attempt])
   useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey])
   const navigate=(i:number)=>{setReport(false);setQuery(false);if(person)setPersonTab(i);else setOrgTab(i)}
   const clearResult=()=>{retry(0);update(undefined)}
-  const inspect=(id:string)=>{setPersonal(false);setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
+  const inspect=(id:string)=>{setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
   const leave=()=>{
-    setQuery(false);setReport(false);setPersonal(false);clearResult()
+    setQuery(false);setReport(false);clearResult()
     if(person)setEmployee('')
     else if(roster && path)setList(false)
     else back()
@@ -227,11 +223,11 @@ export function PortraitSession(props:Props) {
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
               <button aria-pressed={report} onClick={()=>{setReport(!report);setQuery(false)}}><I k="report"/>汇报</button></>}>
             <button className="hr-back" onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
-            <span className="hr-board">{personal?'本人演示':'演示数据'} · 2026.11.30</span>
+            <span className="hr-board">演示数据 · 2026.11.30</span>
           </ProfileRibbon>
           <div className="v2-main" ref={scroll}>
-            <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,personal,inspect}} to={navigate}
-              more={()=>{setQuery(false);setReport(false);setList(true)}} showPrivate={()=>{update(undefined);setQuery(false);setPersonal(!personal)}}/>
+            <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} to={navigate}
+              more={()=>{setQuery(false);setReport(false);setList(true)}}/>
           </div>
           {query && <Questions p={p} navigate={navigate} close={()=>setQuery(false)}/>}
         </>:<div className="v2-state" role="status">

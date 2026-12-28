@@ -28,7 +28,7 @@ def main():
     size = path.stat().st_size
     with duckdb.connect(str(path), read_only=True, config={"enable_external_access":False,"threads":2}) as db:
         tables = db.execute("SHOW TABLES").fetchall()
-        assert len(tables) == 44
+        assert len(tables) == 46
         total=0
         for (t,) in tables:
             n,unique = db.execute(f'SELECT count(*),count(DISTINCT 记录号) FROM "{t}"').fetchone()
@@ -45,20 +45,22 @@ def main():
                 assert p["title"]==dept["label"] and p["count"]==dept["count"]
                 n_org+=1
         print(f"PASS tables={len(tables)}, rows={total}, organizations={n_org}",flush=True)
-        consent=[0,0]
+        dimensions=[0]*7
         for i, r in enumerate(group["directory"]):
             p=check(db, {"employee":r["id"]},7)["profile"]
-            assert p["title"]==r["name"] and not p["personal"]
-            for k in (3,6):
-                assert not p["sections"][k]["tables"]
-            private = check(db, {"employee":r["id"],"op":"selfPreview"},7)["profile"]
-            for k,j in enumerate((3,6)):
-                consent[k]+=bool(private["sections"][j]["tables"])
+            assert p["title"]==r["name"]
+            text=json.dumps(p,ensure_ascii=False,default=str)
+            assert not any(token in text for token in ["仅本人","本人演示","情境自述V1","体验回顾V1"])
+            for k,s in enumerate(p["sections"]):
+                assert s["heading"] and s["detail"] and any(t["rows"] for t in s["tables"]), (r["id"],s["title"])
+                dimensions[k]+=1
+            assert len(p["sections"][6]["tables"][0]["rows"])==5
+            assert len(p["sections"][6]["tables"][1]["rows"])==2
             if (i+1)%500==0:
                 print(f"Verified {i+1} employees",flush=True)
         assert db.execute("SHOW TABLES").fetchall()==tables
     assert size==path.stat().st_size and v2_approved(path) and not Path(str(path)+".wal").exists()
-    print(f"PASS employees={i+1}, consented profiles={consent}, bytes={size}, unchanged SHA-256, no WAL")
+    print(f"PASS employees={i+1}, leadership dimensions={dimensions}, bytes={size}, unchanged SHA-256, no WAL")
 
 
 if __name__=="__main__":
