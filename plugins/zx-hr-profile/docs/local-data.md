@@ -1,5 +1,23 @@
 # P15 · 人力数据部署
 
+## 1.0.69 · 五因素测评演示
+
+使用原 2026-12-28 职级版本 `V2_GRADE_SHA` 的本机开发环境，在插件目录执行。使用本地 Python 和 DuckDB、Node 24 及已有锁定依赖。
+
+```powershell
+data/python/Scripts/python.exe -B -X utf8 scripts/create-personality-demo.py
+data/python/Scripts/python.exe -B -X utf8 tests/verify-personality.py
+$env:ZHIXUN_HR_DATA_DIR=(Resolve-Path data).Path
+data/python/Scripts/python.exe -B -X utf8 tests/verify-local-book.py
+node --test tests/employee-insight.test.mjs
+npm.cmd run typecheck
+npm.cmd test
+```
+
+生成器只读取核准合成范围的标识，排除 R01 的 337 人。固定随机序列与姓名、岗位、绩效、评价、性别无关，777 组示意分写入专用 DuckDB 的 E44 表。仅该版本的已验文件可见，原库和私人 E40–42 不变。生成器不覆盖已有文件，不在启动或查看时生成。硬链接用于在同卷临时目录校验后独占发布新文件，结束时删除临时副本。不同数据版本或文件摘要应停止生成并检查环境。
+
+v2_demo_factors 在单人范围检查后才按员工编号读取。校验主库、补充库版本与摘要，拒绝链接、未关闭的写前日志和不完整文件。出错后保留原协作评价与主管观察。关闭读会话后移开独立补充库即退出模拟测评，原主库和旧版客户端保持可用。升级时需同步核对 E44、测试和展示标识，禁止将演示分导入正式人才台账。安装包和 Git 均不携带数据库。
+
 ## 1.0.55 · 技能与任职
 
 本机快照 62 张表、486 个字段。集团字典 V2.0 的 44 张表、356 个字段均有对应列。O30 只存部门基准日、正职计划、副职分档人数、副职计划和专业三档参考百分比。不缓存员工画像和比例。E21 职务决定管理序列，E65 产假按起止日含首尾去重，保留占编和花名册。人力岗位可登记薪酬核算，不存个人薪酬福利。缺少部门政策的快照不提供推测值。人员分层详见[人员队伍卡](organization-team.md)。

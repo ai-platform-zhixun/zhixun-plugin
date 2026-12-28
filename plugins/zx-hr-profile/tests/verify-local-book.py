@@ -2,7 +2,7 @@
 import os,sys,duckdb,base64,json,hashlib,re
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'runtime'))
-from portrait_v2 import v2_read,v2_approved
+from portrait_v2 import v2_read,v2_approved,V2_GRADE_SHA,V2_DEMO_FILE,V2_DEMO_SHA
 
 def check(db,query):
     with db.cursor() as view:
@@ -136,10 +136,18 @@ def main():
             except ValueError:continue
             raise AssertionError('An invalid image request succeeded')
         print('PASS all page image requests, empty, duplicate, foreign and oversized requests rejected',flush=True)
+        extra=p.with_name(V2_DEMO_FILE)
+        supplement=revision==V2_GRADE_SHA[:32] and extra.is_file() and hashlib.sha256(extra.read_bytes()).hexdigest()==V2_DEMO_SHA
         filled_ratings=0
+        factor_count=0
         for i,m in enumerate(root['directory'],1):
             result=check(db,{'employee':m['id']})['profile']
             assert result['title']==m['name'] and len(result['sections'])==7
+            factors=[t for t in result['sections'][3]['tables'] if t['title']=='五因素性格测评']
+            assert len(factors)==int(supplement and m['id'] not in data)
+            if factors:
+                assert len(factors[0]['rows'])==1 and factors[0]['rows'][0]['values'][2]=='模拟自评'
+                factor_count+=1
             if m['id'] in data:
                 n,b,d,w,f,q,pic=data[m['id']]
                 fields=result['bookRecord']
@@ -159,6 +167,7 @@ def main():
                 assert '云平台' in data_text and all(t not in data_text for t in ('平台质量工程师','质量评审','缺陷复验','研发公共平台','研发效能工程师'))
             if i%400==0:print('checked',i,flush=True)
         assert filled_ratings==1
+        print('PASS individual records',i,'E44',factor_count,'protected',len(data))
         print('PASS',group_count,'profiles, 7 dimensions, source evidence and unavailable fields, no synthetic ratings on local records')
     assert p.stat().st_size==before and v2_approved(p) and not Path(str(p)+'.wal').exists()
     print('PASS read-only digest, size and WAL checks')

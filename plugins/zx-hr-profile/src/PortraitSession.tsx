@@ -368,7 +368,7 @@ export function PortraitSession(props:Props) {
             chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
               <button aria-pressed={report} onClick={()=>{if(!person)setOrgTab(0);setReport(!report)}}><I k="report"/>汇报</button></>}>
-            <button className="hr-back" onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
+            <button className="hr-back" aria-label={prev} title={prev} onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
             {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
