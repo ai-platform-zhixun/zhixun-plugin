@@ -6,6 +6,7 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 1.0.49 | Windows RC2 独立 Electron、55 表合成月报、综合候选及默认菜单 1 通过。人员队伍、运行情况、重点工作与综合洞察，逐级核对岗位错配和排期 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K199、K200、H089、H091](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 b3d99f8、1b33d82，桌面 96e806b54，integrated-FiyeL3。1.0.50 至 1.0.52 的独立预览另计 |
 | zx-hr-profile | 1.0.47 | Windows RC2 独立窗口、综合候选及默认菜单 1 验收。组织三卡和主题导航联动，年度规划样本按直属层级下钻 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K200](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 4e77fe7、回归 3bf1860、桌面 be6a502af，integrated-q6QIdV |
 | zx-hr-profile | 1.0.46 | Windows RC2 综合候选先行验收。智能产品部年度规划、实际经办及接续下钻，未单独切换默认入口 | 未验 | 0.3.0-rc.2 | Windows 开发候选，未发布 | [P15、K199、H091](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 a69fe36、桌面记录 be6a502af，integrated-OzzQWL |
 | zx-hr-profile | 1.0.45 | Windows RC2 光影入口，独立窗口、综合候选与默认菜单 1 实测，沿用 1.0.44 的组织四维和员工七维 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K198](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 88e14b9、桌面 76c49a947，integrated-vIckoJ |
