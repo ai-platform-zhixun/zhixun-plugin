@@ -102,10 +102,11 @@ export function workSummary(groups:Plan,evidence:SkillEvidence[]){
     const shared=directions.length>1
     const paired=name==='模型评测'&&tasks.includes('专项训练')&&tasks.includes('智能监查')
     signal=paired?'训练和应用能否共用评测人员？':shared?name+'能否由现有团队统筹？':job.job+'能否独立承担'+name+'？'
-    analysis=paired?'模型评测既影响专项训练是否值得继续，也影响智能监查能否上线。应优先验证'+job.job+'能否独立判断误报和漏报的影响。':
+    const share=job.below===job.total?'全部':job.below*2===job.total?'半数':job.below*2>job.total?'超过半数':'部分'
+    analysis=paired?'专项训练和智能监查上线都需要模型评测。'+job.job+'中'+share+'人员自评低于岗位参考，两项工作并行时可能争用评测骨干。':
       shared?'“'+directions[0]+'”和“'+directions[1]+'”都依赖'+name+'。如果只有少数人能独立承担，两项工作同时推进时就可能争用人员。':
       '“'+tasks[0]+'”能否由现有团队独立承担，取决于'+job.job+'能否在实际工作中用好'+name+'。仅凭自评还不能确定要补人。'
-    advice=shared?'先用已有成果做专业评定。能独立把关且有余力的可跨组调配，能力有差距的再定向培养。':
+    advice=paired?'用误报、漏报案例对'+job.job+'做专业评定。优先调配能独立把关的人员，再按差距安排培养。':shared?'先用已有成果做专业评定。能独立把关且有余力的可跨组调配，能力有差距的再定向培养。':
       '先用“'+tasks[0]+'”的成果验证独立履职能力。若能力达标仍持续高负荷，再评估人员调配。'
     basis=name+'关联 '+tasks.length+' 项工作。'+job.job+'中有 '+job.below+' 人自评低于对应职级参考。自评不能代替专业评定。'
   }else if(missing){
@@ -138,3 +139,23 @@ export function workSummary(groups:Plan,evidence:SkillEvidence[]){
   return {groups,rows,applications,skills,priority,unlinked,unmatched,missing,analysis,advice,basis,signal}
 }
 export type WorkSummary=ReturnType<typeof workSummary>
+
+// Verified outcomes take precedence over potential staffing risks. Conditional
+// acceptances are recorded outside the unconditional count despite being on time.
+export function workFinding(plan:WorkSummary|undefined,w:Pick<Work,'due'|'met'|'conditions'>,sustained:number){
+  const conditional=w.conditions?.length??0
+  if(w.due-w.met>conditional)return {
+    analysis:'有工作未按期验收。'+(conditional?'另有按时完成但需落实验收条件的工作，两类情况要分开处理。':'仅凭交付偏差还不能断定人手不足。'),
+    advice:'先查影响验收的环节，排除外部依赖后再决定是否安排专业人员支援。'
+  }
+  if(conditional)return {
+    analysis:'工作按时完成，仍有验收条件要落实。当前应优先解决验收问题，暂不据此增加人手。',
+    advice:'核对剩余条件需要的专业能力，优先安排有同类验收经验的人员处理。'
+  }
+  if(plan?.analysis)return plan
+  if(!w.due)return {analysis:'本月没有到期工作，暂时无法从验收结果判断团队余力。',advice:'对照下一项交付所需的技能和可用工时安排人员。'}
+  return sustained?{
+    analysis:'如期交付的同时仍有人持续高负荷，按期完成不能说明团队还有余力。',
+    advice:'优先协调同岗人员分担，再评估是否承接新增工作。'
+  }:{analysis:'本期工作按期交付，暂未发现持续高负荷。',advice:'沿用现有分工，下期交付前再评估人员投入。'}
+}

@@ -126,7 +126,7 @@ export function OrgDashboard(props:DashboardProps){
         <WorkEvidence.Provider value={hasPlan?summary:null}><PeopleSection {...ctx}/></WorkEvidence.Provider>
         <Operations {...ctx}/>
         {children&&<OrgComparison rows={children} enter={enter} tier={tier} mode={mode} select={select}/>}
-        <Deliveries {...ctx} openWork={workMode} table={hasPlan?<WorkTable {...workProps}/>:null}/>
+        <Deliveries {...ctx} openWork={workMode} decision={hasPlan?summary:undefined} table={hasPlan?<WorkTable {...workProps}/>:null}/>
       </div>
     </section>
   </section>

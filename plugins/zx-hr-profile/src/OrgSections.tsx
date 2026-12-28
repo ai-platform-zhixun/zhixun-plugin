@@ -1,3 +1,5 @@
+import { WorkJudgment,WorkProof } from './WorkPriorities'
+import { workFinding,type WorkSummary } from './work-priorities'
 import { DepartmentCard } from './StructureReview'
 import { workloadRows } from './review-evidence'
 import { useState, type ReactNode } from 'react'
@@ -177,42 +179,47 @@ export function Operations({insights:s,compare,to,a,enter,report,teamContent}:Co
     </div>
   </Chapter>
 }
-export function Deliveries({insights:s,a,compare,enter,openWork,table,to:ctxOpen}:Context&{openWork:()=>void;table:ReactNode}){
+export function Deliveries({insights:s,a,compare,enter,openWork,table,decision,to:ctxOpen,report}:Context&{openWork:()=>void;table:ReactNode;decision?:WorkSummary}){
   const {work:w,children:rows,facts:f}=s
   const tasks=ranked(rows??[],r=>(r.due-r.met)*1000+r.facts.critical)
     .filter(r=>r.met<r.due||r.facts.critical||r.facts.near)
-  return <Chapter index={2} title="重点工作" icon="work" action={rows?{label:'对比各组织交付',run:()=>compare(2)}:
-    {label:'交付明细',run:openWork}}>
-    {table??<>
-    <Panel title={w.direction?(w.period??'年度')+'重点工作':'交付研判'} graph={
-      <div className="od-calendar">
-        <div><b>本月</b><span>{w.due?<>到期 {w.due} 项 · 按期验收 {w.met} 项</>:"本月没有到期工作"}</span></div>
-        <div><b>下月</b><span>计划交付 {w.upcoming} 项</span></div>
-      </div>}>
-      <h4>{w.direction||a.workNote}</h4>
-      {w.goal&&<p>{w.goal}</p>}
-      {!rows&&w.due>0&&<p>{w.conditions?.length?'「'+w.conditions.join('」「')+'」已按时完成，验收为有条件通过。先落实验收条件，不据此增编。':a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
-      {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
-      {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
-    </Panel>
-    <div className="od-tasks">
-      {tasks.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>
-        <span>{c.facts.late?.[0]??c.facts.next?.[0]}</span>
-        <strong>{[c.facts.critical?c.facts.critical+' 个关键岗名额待补':'',c.due>c.met?(c.due-c.met)+' 项未按期':'',c.facts.near?c.facts.near+' 项临期':''].filter(Boolean).join(' · ')}</strong>
-        <I k="right" s={17}/></button>)}
-      {!rows&&w.items?.map(([label,,due],i)=><button key={i} onClick={openWork}><b>{day(due)}</b><span>{label}</span><I k="right" s={17}/></button>)}
-    </div>
-    </>}
-    {!!w.priorities?.length&&<section className="od-priorities" aria-label="部门重点工作">
-      <header><h3>部门重点工作</h3><Link label="查看交付明细" run={()=>ctxOpen(3,'部门重点工作')}/></header>
-      <div className="od-priority-row" aria-hidden="true">
-        <span>责任部门</span><span>年度重点工作</span><span>下月交付</span><span>下次交付日</span>
+  const finding=workFinding(decision,w,f.sustained)
+  return <Chapter index={2} title="重点工作" icon="work">
+    <WorkJudgment analysis={finding.analysis} advice={finding.advice}/>
+    <WorkProof key={report?'report':'view'}>
+      {!report&&<div className="od-actions">{rows?<Link label="对比各组织交付" run={()=>compare(2)}/>:<Link label="交付明细" run={openWork}/>}</div>}
+      {table&&!!a.missed&&<p>{a.workNote}{w.conditions?.length?' · '+w.conditions.join('、'):''}</p>}
+      {table??<>
+      <Panel title={w.direction?(w.period??'年度')+'重点工作':'交付研判'} graph={
+        <div className="od-calendar">
+          <div><b>本月</b><span>{w.due?<>到期 {w.due} 项 · 按期验收 {w.met} 项</>:"本月没有到期工作"}</span></div>
+          <div><b>下月</b><span>计划交付 {w.upcoming} 项</span></div>
+        </div>}>
+        <h4>{w.direction||a.workNote}</h4>
+        {w.goal&&<p>{w.goal}</p>}
+        {!rows&&w.due>0&&<p>{w.conditions?.length?'「'+w.conditions.join('」「')+'」已按时完成，验收为有条件通过。先落实验收条件，不据此增编。':a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
+        {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
+        {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
+      </Panel>
+      <div className="od-tasks">
+        {tasks.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>
+          <span>{c.facts.late?.[0]??c.facts.next?.[0]}</span>
+          <strong>{[c.facts.critical?c.facts.critical+' 个关键岗名额待补':'',c.due>c.met?(c.due-c.met)+' 项未按期':'',c.facts.near?c.facts.near+' 项临期':''].filter(Boolean).join(' · ')}</strong>
+          <I k="right" s={17}/></button>)}
+        {!rows&&w.items?.map(([label,,due],i)=><button key={i} onClick={openWork}><b>{day(due)}</b><span>{label}</span><I k="right" s={17}/></button>)}
       </div>
-      {w.priorities.map(plan=><button type="button" key={plan.path.join('.')+plan.direction}
-        className="od-priority-row" onClick={()=>enter(plan.path)}>
-        <b>{plan.label}</b><span>{plan.direction}</span><span>{plan.count} 项</span>
-        <time dateTime={plan.due}>{day(plan.due)}</time><I k="right" s={17}/>
-      </button>)}
-    </section>}
+      </>}
+      {!!w.priorities?.length&&<section className="od-priorities" aria-label="部门重点工作">
+        <header><h3>部门重点工作</h3><Link label="查看交付明细" run={()=>ctxOpen(3,'部门重点工作')}/></header>
+        <div className="od-priority-row" aria-hidden="true">
+          <span>责任部门</span><span>年度重点工作</span><span>下月交付</span><span>下次交付日</span>
+        </div>
+        {w.priorities.map(plan=><button type="button" key={plan.path.join('.')+plan.direction}
+          className="od-priority-row" onClick={()=>enter(plan.path)}>
+          <b>{plan.label}</b><span>{plan.direction}</span><span>{plan.count} 项</span>
+          <time dateTime={plan.due}>{day(plan.due)}</time><I k="right" s={17}/>
+        </button>)}
+      </section>}
+    </WorkProof>
   </Chapter>
 }

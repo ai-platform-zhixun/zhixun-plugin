@@ -1,5 +1,13 @@
 # P15 组织画像 · 人员队伍卡
 
+## P15 · K197 K200 · 重点工作先看判断，按需查看证据
+
+组织画像的智询洞察只调整底部重点工作。保留首排三卡及工作入口、四个专业维度和知识库设置。部门首页突出一项业务影响与建议，先区分未按期和按时有条件通过，再结合长期方向、近期工作共用技能与岗位自评判断可能的人员争用。自评只能提醒风险。无配置时依据验收和持续负荷给出判断。公司及集团只判断直属层级。
+
+src/OrgDashboard.tsx、OrgSections.tsx 与 PeerBoard.tsx 复用 WorkPriorities.tsx 的 WorkProof。展开“查看证据”后显示原清单、交付明细入口及判断依据，按技能筛选仅改证据范围，收起后恢复全部。集团和公司展开显示全部直属组织，可继续下钻。新进入汇报时收起。work-priorities.ts 的 workFinding 选择首页判断。使用原有只读数据及会话计划，无新权限、外部依赖或数据迁移。
+
+Node 24 使用 npm run typecheck、npm run build、node --test tests/work-priorities.test.mjs tests/peer-insights.test.mjs tests/organization-review.test.mjs tests/department-decisions.test.mjs。HR_LAYOUT=structure-review 时分别设置 HR_VERIFY_WORK=1 和 HR_VERIFY_PEERS=1 运行 node scripts/portrait-electron.mjs，检查默认收起、证据筛选及恢复、知识库变更、公司和集团范围、主题和返回路径。此条为开发源码变更，桌面预装以 F305 实际锁定版本为准。
+
 ## P15 · 1.0.78 部门智询洞察首页
 
 保留三卡、综合洞察及末尾重点工作。部门首页四维按图表、智询分析与建议、维度详情阅读。组织结构用部门到岗位的树图，区分核编、在册与在岗。人员配置用分组柱对照部门职级目标和实际，配合岗位构成堆叠条定位梯队缺口。组织能力按岗位技能显示自评达到参考、低于参考与未登记人数，点选技能同步智询判断。工时投入用六个月趋势和同月岗位高负荷分布，持续高负荷单列。缺乏参照不补造目标，缺少工时不填零。汇报保留图和分析，隐藏详情操作。

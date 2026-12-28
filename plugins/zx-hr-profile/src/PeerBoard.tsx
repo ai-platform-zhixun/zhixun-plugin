@@ -1,3 +1,4 @@
+import {WorkProof} from './WorkPriorities'
 import {useState,type ReactNode} from 'react'
 import {InsightLogo} from './InsightLogo'
 import {GroupTitle} from './GroupTitle'
@@ -68,7 +69,7 @@ function Highlights({a,rows,choose,refData:ref}:{a:Stats;rows:Peer[];refData?:Be
 
 function Comparison({a,rows,index,tab,report,enter,navigate}:Props&{a:Stats;index:number}){
   const [expanded,set]=useState(false)
-  const f=a.read[index],all=expanded||!!tab||report
+  const f=a.read[index],all=index===4||expanded||!!tab||report
   const focus=f.focus
   const priority=(r:Peer)=>r===focus?5:[Number(!!deficit(r))+Number(a.manager.includes(r)),Number(weakMiddle(r)),r.unregistered?1:r.assessed?(r.gap??0)/r.assessed:0,Number(!!r.sustained),Number(late(r)>0)*2+Number(!!r.planItems)][index]
   const ordered=[...rows].sort((a,b)=>priority(b)-priority(a))
@@ -98,12 +99,7 @@ function Comparison({a,rows,index,tab,report,enter,navigate}:Props&{a:Stats;inde
       }
     }
   }
-  const range=[a.planned,rows,a.assessed,a.loads,a.delivery][index].length
-  return <section data-topic={index} tabIndex={-1} className="pc-chapter">
-    <Card className="pc-panel">
-      <header><h2><i>0{index+1}</i>{peerTopics[index]}</h2>
-        {range<rows.length&&<span>可比 {range} / {rows.length} {a.tier}</span>}
-        {!report&&!tab&&index<4&&<button onClick={()=>navigate(index+1)}>维度详情<I k="right" s={17}/></button>}</header>
+  const comparison=<>
       <div className="pc-table" data-plans={index===4} data-flow={index===0} data-load={index===3}>
         <div className="pc-head"><span>直属{a.tier}</span>{headers.map(h=><span key={h}>{h}</span>)}</div>
         {visible.map(r=><button key={r.label} data-focus={focus===r} onClick={()=>enter(r.path)}>
@@ -114,11 +110,20 @@ function Comparison({a,rows,index,tab,report,enter,navigate}:Props&{a:Stats;inde
       {index===4&&rows.some(r=>r.planItems?.length)&&<details className="pc-plans"><summary>知识库近期事项</summary>
         {rows.filter(r=>r.planItems?.length).map(r=><p key={r.label}><b>{r.label}　</b>{r.planItems!.join('、')}</p>)}
       </details>}
+  </>
+  const range=[a.planned,rows,a.assessed,a.loads,a.delivery][index].length
+  return <section data-topic={index} tabIndex={-1} className="pc-chapter">
+    <Card className="pc-panel">
+      <header><h2><i>0{index+1}</i>{peerTopics[index]}</h2>
+        {range<rows.length&&<span>可比 {range} / {rows.length} {a.tier}</span>}
+        {!report&&!tab&&index<4&&<button onClick={()=>navigate(index+1)}>维度详情<I k="right" s={17}/></button>}</header>
+      {index!==4&&comparison}
       {tab>0&&<div className="pc-caption">{[
         '编制已扣除冻结名额。人员变动为当月净增减。',grades?'中级占比按专业人员计算，比部门参考值低超过 5 个百分点时提示。':'年龄段按在册人数计算，年龄占比不能替代专业能力评定。',
         '技能自评只作为专业评定的线索，登记不完整时不做比例比较。','持续指连续三个月高负荷，频繁出差指当月出差至少三次。'
       ][index]} 缺少可比记录显示为 —。</div>}
       <div className="pc-finding"><h3><InsightLogo size={24}/>智询洞察</h3><div><strong>{f.title}</strong><p>{f.why}</p><p><b>建议</b>　{f.action}</p>{index===0&&a.manager.length>0&&<p>管理人数与计划不同　{a.manager.map(r=>r.label+signed(r.managers!-r.manager_plan!)+' 人').join('、')}</p>}</div></div>
+      {index===4&&<WorkProof key={report?'report':'view'}>{comparison}</WorkProof>}
     </Card>
   </section>
 }
