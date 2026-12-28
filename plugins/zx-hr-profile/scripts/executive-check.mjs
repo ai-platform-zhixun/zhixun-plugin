@@ -9,7 +9,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   async function checkReadingOrder(person){
     const sheet=await hero.evaluate(el=>{
       const rect=(selector,parent=el)=>parent.querySelector(selector)?.getBoundingClientRect()
-      const heading=rect('.rd-core>.rd-title h3')
+      const heading=rect('.dc-grid')
       const lead=rect('.rd-lead')
       const depth=rect('.rd-core>.rd-depth')
       const dims=[...el.querySelectorAll('.rd-board>.rd-dim')]
@@ -18,9 +18,9 @@ export async function checkExecutive({page,desk,capture,app}) {
       const events=rect('.rd-events'),firstEvent=rect('.rd-events>button')
       const verticalGaps=[...gap(dims),...gap(list)]
       return {
-        title:el.querySelector('.rd-core>.rd-title h3')?.textContent,
+        title:el.closest('.hr-container').querySelector('.pr-dimensions [aria-pressed=true]')?.textContent,
         label:el.querySelector('.rd-depth summary')?.textContent,
-        order:heading&&lead&&depth&&heading.bottom<lead.top&&lead.bottom<depth.top&&depth.bottom<rect('.rd-dim header').top,
+        order:heading&&lead&&heading.bottom<=lead.top&&lead.bottom<=(depth?.top??rect('.rd-dim header').top)&&(!depth||depth.bottom<=rect('.rd-dim header').top),
         tags:dims.every(d=>rect('.rd-tags',d).top>=rect('header',d).bottom+5&&rect('.rd-summary',d).top>=rect('.rd-tags',d).bottom+5),
         flow:dims.every(d=>{
           const last=el.dataset.example==='group'?'.rd-analysis .rd-records':'.rd-next'
@@ -39,7 +39,7 @@ export async function checkExecutive({page,desk,capture,app}) {
       }
     })
     assert.equal(sheet.title,'智询洞察')
-    assert.equal(sheet.label,person?'五维洞察':'四维洞察')
+    assert.equal(sheet.label,person?'五维洞察':undefined)
     assert.ok(sheet.order&&sheet.tags&&sheet.flow,'标题、评价、深度、维度、标签和图文分行 '+JSON.stringify(sheet))
     assert.ok(sheet.rows,'综合评价行距和行内留白 '+JSON.stringify(sheet))
     assert.ok(sheet.vertical,'四维、五维与发现、关注、动态均纵向阅读 '+JSON.stringify(sheet))
@@ -59,11 +59,15 @@ export async function checkExecutive({page,desk,capture,app}) {
     })
     layouts.push({id,...layout})
     console.log('READING',id,JSON.stringify(layout))
+    if(id!=='gao'){
+      assert.equal(await hero.locator('.rd-depth').count(),0)
+      return
+    }
     const jump=hero.getByRole('navigation',{name:'页内直达'})
     const menu=hero.locator('.rd-depth summary')
     await menu.click()
     const labels=await jump.getByRole('button').allTextContents()
-    assert.equal(labels.length,id==='gao'?7:6)
+    assert.equal(labels.length,7)
     await page.keyboard.press('Escape')
     assert.ok(!await jump.isVisible())
     assert.ok(await menu.evaluate(node=>node.ownerDocument.activeElement===node))
@@ -194,17 +198,15 @@ export async function checkExecutive({page,desk,capture,app}) {
   const before=await summaries()
   assert.equal(before.length,4)
   assert.equal(await hero.locator('.rd-proof').count(),4)
-  await click('精简版')
+  await click('收起工时投入')
+  assert.equal(await hero.locator('.rd-proof').count(),3)
   await click('展开工时投入')
-  assert.equal(await hero.locator('.rd-proof').count(),1)
-  await click('完整版')
   assert.equal(await hero.locator('.rd-proof').count(),4)
   assert.deepEqual(await summaries(),before)
   await hero.locator('.rd-lead li button').last().click()
   await desk.locator('.ix-evidence').waitFor()
   await page.keyboard.press('Escape')
-  await click('精简版')
-  await click('只看综合评价')
+  await click('收起分维分析')
   assert.equal(await hero.locator('.rd-summary').count(),0)
   await click('展开分维分析')
   await resize(1366,768)
@@ -240,7 +242,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await hero.locator('.rd-project').click()
   await hero.locator('dialog[open]').getByText(/灾备切换演练/).waitFor()
   await page.keyboard.press('Escape')
-  await click('完整版')
+  assert.equal(await hero.locator('.rd-depth').count(),0)
   assert.deepEqual(await summaries(),dept)
   const people=hero.locator('.rd-dim').nth(1)
   await people.getByRole('button',{name:'6 个月',exact:true}).click()

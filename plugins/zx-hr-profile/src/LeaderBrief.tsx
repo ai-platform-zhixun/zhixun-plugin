@@ -228,7 +228,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       </details>
       </div>
     {!folded&&<>
-      <div className="rd-title rd-depth">
+      {person&&<div className="rd-title rd-depth">
         <details className="rd-jump" onBlur={e=>{
           if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
         }} onKeyDown={e=>{
@@ -237,7 +237,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           e.currentTarget.open=false
           e.currentTarget.querySelector('summary')?.focus()
         }}>
-          <summary title="页内直达">{person?'五维洞察':'四维洞察'}<I k="arrow" s={13}/></summary>
+          <summary title="页内直达">五维洞察<I k="arrow" s={13}/></summary>
           <nav aria-label="页内直达">
             {[...r.dimensions.map(d=>d.name),'发现与关注','追问'].map((item,n)=>
               <button key={item} onClick={e=>{
@@ -251,10 +251,10 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
           {[false,true].map(v=><button key={String(v)} aria-pressed={full===v}
             onClick={()=>chooseDepth(v)}>{v?'完整版':'精简版'}</button>)}
         </div>
-      </div>
-      <div className="rd-board" data-person={person} role="group" aria-label={person?'五维洞察':'四维洞察'}>
+      </div>}
+      <div className="rd-board" data-person={person} role="group" aria-label={person?'五维洞察':'组织分析'}>
       {r.dimensions.map((d,i)=>{
-        const open=changed.includes(i)?!full:full
+        const open=changed.includes(i)!==(!person||full)
         const flip=()=>toggle(items=>items.includes(i)?items.filter(a=>a!==i):[...items,i])
         const radar=i===2?r.review:undefined
         const chart=radar?false:example?true:!!d.bars?.length||i===last&&!!view

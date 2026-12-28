@@ -237,7 +237,6 @@ export function PortraitSession(props:Props) {
   const [list,setList]=useState(path===undefined)
   const [orgTab,setOrgTab]=useState(0)
   const [table,pickTable]=useState<string>()
-  const [deep,setDeep]=useState(false)
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
   const [query,setQuery]=useState(false)
@@ -297,10 +296,10 @@ export function PortraitSession(props:Props) {
           </ProfileRibbon>
           <div className="v2-main" ref={scroll}>
             {!person&&!tab&&!report&&p.insights&&p.count!=null&&'children' in p.insights?
-              <OrgComparison title={p.title} count={p.count} insights={p.insights} enter={props.enter} to={navigate}/>:
+              <OrgComparison key={cacheKey} title={p.title} count={p.count} insights={p.insights} enter={props.enter} to={navigate}/>:
             !person&&!tab&&!report&&p.insights&&!('children' in p.insights)&&p.count!=null&&p.newcomers!=null?
-              <OrgInsights p={{...p,insights:p.insights,count:p.count,newcomers:p.newcomers}} to={navigate}
-                more={()=>{setQuery(false);setList(true)}} inspect={inspect} deep={deep} setDeep={setDeep}/>:
+              <OrgInsights key={cacheKey} p={{...p,insights:p.insights,count:p.count,newcomers:p.newcomers}} to={navigate}
+                more={()=>{setQuery(false);setList(true)}} inspect={inspect}/>:
             !person&&tab>0&&!report&&p.insights?
               <OrgDetail key={cacheKey+'-'+tab+'-'+table} {...{p,group,path,tab,table,inspect}} enter={props.enter}
                 more={()=>{setQuery(false);setList(true)}}/>:

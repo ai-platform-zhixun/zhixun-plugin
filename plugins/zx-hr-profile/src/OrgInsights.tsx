@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import { GroupTitle } from './GroupTitle'
 import { I } from './Charts'
-import { Card, Button } from './ui'
+import { Card } from './ui'
+import { ShareRing, shareText, TopicNav, useInsightTopic } from './OrgTopics'
 
 export type Period = [string, number | null]
 type Team = {
@@ -36,7 +37,7 @@ export function Trend({points,mini=false}:{points:Period[];mini?:boolean}) {
   const min=Math.min(...values),max=Math.max(...values)
   const mid=Math.round((max+min)/2)
   const gap=Math.max(2,Math.ceil(max-mid),Math.ceil(mid-min))
-  const x=(i:number)=>10+i*318/Math.max(points.length-1,1)
+  const x=(i:number)=>points.length===1?169:10+i*318/(points.length-1)
   const y=(n:number)=>58+(mid-n)*46/gap
   const coords=points.map(([,n],i)=>n===null?null:[x(i),y(n)])
   const path=coords.map((point,i)=>{
@@ -68,23 +69,24 @@ export function Trend({points,mini=false}:{points:Period[];mini?:boolean}) {
   </div>
 }
 
-function Roles({t,total}:{t:Team;total:number}){
-  const shown=t.series.slice(0,3)
-  if(t.series.length>3)shown.push(['其他',t.series.slice(3).reduce((s,[,v])=>s+v,0)])
+function Composition({label,items,total}:{label:string;items:[string,number][];total:number}){
+  if(!total||!items.length||items.some(([,n])=>n<0)||items.reduce((sum,[,n])=>sum+n,0)!==total)return <p>{label}待核</p>
+  const shown=items.length<=4?items:items.slice(0,3)
+  if(items.length>4)shown.push(['其他',items.slice(3).reduce((s,[,v])=>s+v,0)])
   const arcs=shown.map(([,v],i)=>{
     const offset=shown.slice(0,i).reduce((s,[,n])=>s+n,0)*100/total
     const length=100*v/total
     return <circle key={i} r="50" cx="60" cy="60" pathLength="100" stroke={'var(--ring'+i+')'}
       strokeDasharray={Math.max(length*.8,length-(shown.length>1?1.1:0))+' 100'} strokeDashoffset={-offset}/>
   })
-  return <div className="oi-roles">
+  return <div><h3>{label}</h3><div className="oi-roles">
     <div className="oi-wheel"><svg viewBox="0 0 120 120" aria-hidden="true">
       <g transform="rotate(-90 60 60)" fill="none" strokeWidth={15}>{arcs}</g></svg>
-      <div><strong>{percent(shown[0]?.[1]||0,total)}</strong><span>{shown[0]?.[0]}</span></div>
+      <div><strong>{shareText(shown[0]?.[1]||0,total)}</strong><span>{shown[0]?.[0]}</span></div>
     </div>
     <div>{shown.map(([name,n],i)=><div key={name}><i style={{background:'var(--ring'+i+')'}}/>
       <span>{name}</span><b>{num(n)} 人</b></div>)}</div>
-  </div>
+  </div></div>
 }
 
 function Heading({icon,label,action,click}:{icon:string;label:string;action:string;click:()=>void}){
@@ -109,23 +111,19 @@ export function Summary({icon,label,caption,metric,comparison,visual,note,go,ope
   </Card>
 }
 
-function Gauge({count,total}:{count:number;total:number}){
-  return <div className="oi-gauge" title={num(count)+' 人有独立完成并通过验收的记录'}>
-    <svg viewBox="0 0 120 70" aria-hidden="true">
-      <path pathLength="100" d="M9 62a51 51 0 0 1 102 0" stroke="var(--oi-track)"/>
-      <path pathLength="100" d="M9 62a51 51 0 0 1 102 0" strokeDasharray={(total?100*count/total:0)+' 100'}/>
-    </svg><b>{percent(count,total)}</b><span>独立履职</span>
-  </div>
-}
-
 function Pair({name,value}:{name:string;value:ReactNode}){
   return <div className="oi-pair"><span>{name}</span><b>{value}</b></div>
 }
 
-export function OrgInsights({p,to,more,inspect,deep,setDeep}:{p:Subject;to:(i:number,table?:string)=>void;more:()=>void;
- inspect:Open;deep:boolean;setDeep:(v:boolean)=>void}){
+export function OrgInsights({p,to,more,inspect}:{p:Subject;to:(i:number,table?:string)=>void;more:()=>void;
+ inspect:Open}){
+  const {review,view,choose}=useInsightTopic()
+  const topics=[['近期交付','work'],['队伍构成','people'],['能力梯队','medal'],['负荷出勤','graph']] as const
   const {team:t,work:w,run:r}=p.insights
   const size=p.count
+  const bands=['35 岁以下','35 至 44 岁','45 岁及以上']
+  const ages:[string,number][]=t.ages.map((count,i)=>[bands[i],count])
+  if(t.ageUnknown)ages.push(['年龄待核',t.ageUnknown])
   const recent=r.trend[r.trend.length-1]?.[1]??null
   const plan=w.items[0],first=r.follow[0]
   const missing=w.due-w.met
@@ -152,27 +150,23 @@ export function OrgInsights({p,to,more,inspect,deep,setDeep}:{p:Subject;to:(i:nu
     <div className="oi-grid">
       <Summary icon="people" label="人员队伍" caption="月末在岗" metric={<>{num(size)}<small>人</small></>}
         comparison={<Deltas month={headcount(t.last)} year={headcount(t.year)}/>}
-        visual={<Gauge count={t.independent} total={size}/>} note={teamNote} go={()=>to(opening?2:1)}/>
+        visual={<div className="oi-independent"><ShareRing value={t.independent} total={size} label="独立履职"/>独立履职</div>}
+        note={teamNote} go={()=>choose(1)} open={()=>to(opening?2:1)}/>
       <Summary icon="work" label="重点工作" caption="本月按期验收" metric={<>{w.due?num(w.met):'—'}<small>{w.due?' / '+num(w.due)+' 项':''}</small></>}
         comparison={<b>下月计划交付 {num(w.upcoming)} 项</b>}
-        visual={w.due?<div className="oi-progress"><b>{percent(w.met,w.due)}</b>
-          <div><i style={{width:Math.min(100,100*w.met/w.due)+'%'}}/></div></div>:null}
-        note={workNote} alert={!!(w.gap||missing)} go={missing?()=>to(3,'本月交付'):nextWork}/>
+        visual={<ShareRing value={w.met} total={w.due} label="按期率"/>}
+        note={workNote} alert={!!(w.gap||missing)} go={()=>choose(0)} open={missing?()=>to(3,'本月交付'):nextWork}/>
       <Summary icon="graph" label="运行情况" caption="11 月工时投入率"
         metric={recent==null?'—':<>{recent.toFixed(1)}<small>%</small></>}
         comparison={<b>环比 {rateChange(r.change)}</b>}
-        visual={<Trend points={r.trend} mini/>} note={hoursNote} alert={!!r.sustained} go={()=>to(4,r.sustained?'持续高负荷':'近期加班')}/>
+        visual={<Trend points={r.trend} mini/>} note={hoursNote} alert={!!r.sustained} go={()=>choose(3)} open={()=>to(4,r.sustained?'持续高负荷':'近期加班')}/>
     </div>
-    <section className="oi-review" aria-label="智询研判">
-      <header><h2><I k="sparkle" s={26}/>智询研判</h2>
-        <div className="oi-controls">
-          <div role="group" aria-label="洞察深度">{['初步洞察','深度洞察'].map((label,i)=>
-            <button key={label} aria-pressed={deep===!!i} onClick={e=>{setDeep(!!i);const top=e.currentTarget.closest('.oi-review');const host=top?.closest('.v2-main');if(top&&host)host.scrollTop+=top.getBoundingClientRect().top-host.getBoundingClientRect().top-12}}>{label}</button>)}</div>
-          <Button variant="outline" onClick={more} aria-label={'成员 '+size}><I k="people" s={19}/>成员名册</Button>
-        </div>
-      </header>
+    <section ref={review} className="oi-review" aria-label="部门分析">
+      <TopicNav items={topics} view={view} choose={choose}>
+        <button type="button" className="oi-members" onClick={more} aria-label={'成员 '+size}><I k="people" s={20}/>成员名册<I k="right" s={17}/></button>
+      </TopicNav>
       <div className="oi-blocks">
-        <Card className="oi-panel oi-delivery">
+        {view===0&&<Card className="oi-panel oi-delivery">
           <Heading icon="work" label={strategy?(w.period??'十五五')+' · '+w.direction:'近期交付'} action="交付明细" click={()=>to(3,plan?'下月交付':'交付与验收')}/>
           <h3>{pending}</h3>
           {w.gap>0&&<p>{w.backup?'备选人'+w.backup+'已独立完成同类任务，仍需核实'+w.checks?.join('、')+'。':
@@ -181,15 +175,15 @@ export function OrgInsights({p,to,more,inspect,deep,setDeep}:{p:Subject;to:(i:nu
             <span><b>{day(plan[1])}</b>{strategy?w.specialty[0]:plan[3]+'启动'}</span>
             <i/><span><b>{day(w.nextDue)}</b>首批交付 {w.items.filter(x=>x[2]===w.nextDue).length} 项</span>
           </div>}
-          {deep&&<div className="oi-extra">
+          <div className="oi-extra">
             {strategy&&w.goal&&<p>{w.goal}</p>}
             {w.items.slice(0,3).map(([name,,due,dept],index)=>
               <Pair key={index} name={name} value={dept+'　'+day(due)}/>)}
             {!plan&&<Pair name="本月未按期验收" value={missing+' 项'}/>}
-          </div>}
+          </div>
           <button className="oi-link" onClick={nextWork}>{w.gap?'查看排期与备选人':'查看交付安排'}<I k="right" s={18}/></button>
-        </Card>
-        <Card className="oi-panel">
+        </Card>}
+        {view===3&&<Card className="oi-panel">
           <Heading icon="graph" label="负荷与出勤" action="工时明细" click={()=>to(4)}/>
           <h3>{load}</h3><p>{effort}</p>
           <div className="oi-two">
@@ -197,32 +191,32 @@ export function OrgInsights({p,to,more,inspect,deep,setDeep}:{p:Subject;to:(i:nu
             <span>休假时长<b>{num(r.leave)} 小时</b></span>
             <span>出差次数<b>{r.travel} 次</b></span>
           </div>
-          {deep&&<div className="oi-extra">
+          <div className="oi-extra">
             <Trend points={r.trend}/>
             <Pair name="核实工作 / 净应出勤" value={num(r.hours)+' / '+num(r.net)+' 小时'}/>
             <Pair name="上月休假 / 出差" value={num(r.lastLeave)+' 小时 / '+r.lastTravel+' 次'}/>
             {r.follow.slice(1).map(([id,name,extra])=><button key={id} onClick={()=>inspect(id)}>{name}　近三月加班 {num(extra)} 小时</button>)}
-          </div>}
+          </div>
           {first&&<button className="oi-link" onClick={()=>inspect(first[0])}>{first[1]}近三月加班 {num(first[2])} 小时<I k="right" s={18}/></button>}
-        </Card>
-        <Card className="oi-panel">
+        </Card>}
+        {view===1&&<Card className="oi-panel">
           <Heading icon="tree" label="队伍构成" action="结构图" click={()=>to(1)}/>
-          <Roles t={t} total={size}/>
+          <div className="oi-composition">
+            <Composition label="岗位序列" items={t.series} total={size}/>
+            <Composition label="年龄分布" items={ages} total={size}/>
+          </div>
           <p>近三年加入集团的 {p.newcomers} 人中，{t.outside} 人有过往工作经历。</p>
-          {deep&&<div className="oi-extra">{t.ages.map((count,i)=>
-            <Pair key={i} name={['35 岁以下','35 至 44 岁','45 岁及以上'][i]} value={count+' 人'}/>)}
-            {!!t.ageUnknown&&<Pair name="年龄待核" value={t.ageUnknown+' 人'}/>}</div>}
           <button className="oi-link" onClick={()=>to(2)}>核对岗位与接续<I k="right" s={18}/></button>
-        </Card>
-        <Card className="oi-panel">
+        </Card>}
+        {view===2&&<Card className="oi-panel">
           <Heading icon="medal" label="能力梯队" action="能力分布" click={()=>to(3,'能力分布')}/>
           <h3>{num(t.independent)} 人有独立履职记录</h3>
           {strategy&&w.coverage?.[0]?.[0]===w.specialty[0]&&
             <p>{w.specialty[0]}有 {w.coverage[0][1]} 人完成过。{w.gap?'当前排期仍缺 '+w.gap+' 人。':''}</p>}
-          {w.coverage?.slice(0,deep?8:3).map(([name,count])=>
+          {w.coverage?.slice(0,8).map(([name,count])=>
             <div key={name} className="oi-skill"><span>{name}</span><i><i style={{width:percent(count,Math.max(1,...(w.coverage||[]).map(x=>x[1])))}}/></i><b>{count} 人</b></div>)}
           <button className="oi-link" onClick={()=>to(3,'独立履职记录')}>查看履职证据<I k="right" s={18}/></button>
-        </Card>
+        </Card>}
       </div>
     </section>
   </section>

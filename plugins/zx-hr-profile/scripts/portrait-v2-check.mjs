@@ -75,6 +75,15 @@ export async function checkV2({page,app,out}) {
   assert.match(await shell.innerText(),/杜旭轩/)
   // The previous integrated installer still uses the 1.0.43 judgment view.
   const board=shell.locator('.oi-grid')
+  const topics=shell.getByRole('navigation',{name:'洞察主题'})
+  const review=shell.locator('.oi-review')
+  const navButton=name=>topics.getByRole('button',{name,exact:true})
+  const checkNav=async labels=>{
+    assert.deepEqual(await topics.getByRole('button').allTextContents(),labels)
+    assert.doesNotMatch(await shell.innerText(),/初步洞察|深度洞察|四维洞察|精简版|完整版/)
+    assert.equal(await topics.locator('[aria-pressed=true]').innerText(),labels[0])
+  }
+  const navigation=!!app||process.env.HR_VERIFY_NAV==='1'||await topics.count()>0
   const current=await board.count()>0
   if(app || process.env.HR_VERIFY_V2==='1')assert.ok(current,'Expected 1.0.44 or newer')
   if(!current)assert.match(await shell.innerText(),/萧晗和/)
@@ -90,10 +99,21 @@ export async function checkV2({page,app,out}) {
   if(current){
     assert.ok(await geometry(),'Title, three small cards and analysis must coexist')
     const brief=await board.innerText()
-    await click('深度洞察')
-    assert.equal(await board.innerText(),brief)
-    assert.match(await shell.locator('.oi-review').innerText(),/萧晗和/)
-    await click('初步洞察')
+    if(navigation){
+      await checkNav(['近期交付','队伍构成','能力梯队','负荷出勤'])
+      assert.match(await review.innerText(),/萧晗和/)
+      await board.locator('h2 button').first().click()
+      assert.equal(await review.locator('.oi-wheel').count(),2)
+      assert.equal(await navButton('队伍构成').getAttribute('aria-pressed'),'true')
+      await capture('20-部门构成')
+      await navButton('能力梯队').focus()
+      await page.keyboard.press('Enter')
+      assert.ok(await review.locator('.oi-skill').count())
+      await board.locator('h2 button').last().click()
+      assert.equal(await review.locator('.oi-plot button').count(),6)
+      await navButton('队伍构成').click()
+      assert.equal(await board.innerText(),brief)
+    }
     await click('结构图')
     await shell.locator('.oi-tree').waitFor()
     assert.doesNotMatch(await shell.locator('.oi-tree').innerText(),/杜旭轩|萧晗和/)
@@ -133,6 +153,7 @@ export async function checkV2({page,app,out}) {
       await resize(1500,900)
     } else assert.notEqual(process.env.HR_VERIFY_PLAN,'1')
     await click('智询洞察')
+    if(navigation)await navButton('近期交付').click()
     await click('交付明细')
     assert.ok(await shell.locator('table[aria-label="下月交付"]').count())
   }
@@ -201,10 +222,30 @@ export async function checkV2({page,app,out}) {
   if(current){
     assert.ok(await geometry())
     assert.equal(await shell.locator('.oi-child').count(),7)
+    if(navigation){
+      await checkNav(['单位对比','人员流动','重点工作','运行情况'])
+      const rows=review.locator('.oi-rows')
+      const first=board.locator('.oi-summary').first()
+      if(await first.locator('.oi-flow').count())assert.deepEqual(await first.locator('.oi-flow b').allTextContents(),['16','10'])
+      assert.equal(await board.locator('.oi-donut strong').innerText(),'96%')
+      await capture('21-直属单位对比')
+      for(const [i,header] of ['净调入','下月交付','本月投入率'].entries()){
+        await board.locator('h2 button').nth(i).click()
+        assert.equal(await rows.getAttribute('data-view'),String(i+1))
+        assert.ok((await rows.locator('.oi-columns').innerText()).includes(header))
+        assert.equal(await topics.getByRole('button').nth(i+1).getAttribute('aria-pressed'),'true')
+        assert.equal(await rows.locator('.oi-child').count(),7)
+      }
+      await navButton('重点工作').click()
+      assert.match(await review.innerText(),/7 项未按期验收/)
+      await capture('22-本月交付')
+      await navButton('单位对比').click()
+    }
     assert.doesNotMatch(await shell.innerText(),/杜旭轩|萧晗和|智能产品部|成员名册/)
     await shell.locator('.oi-child').filter({hasText:'飞创公司'}).click()
     await compareTitle('飞创公司')
     assert.equal(await shell.locator('.oi-child').count(),14)
+    if(navigation)await checkNav(['部门对比','人员流动','重点工作','运行情况'])
     assert.doesNotMatch(await shell.innerText(),/杜旭轩|萧晗和|成员名册/)
     await shell.locator('.oi-child').filter({hasText:'智能产品部'}).click()
     await compareTitle('智能产品部')

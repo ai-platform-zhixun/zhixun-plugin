@@ -25,6 +25,7 @@ export async function checkLeadership({page,desk,capture,app}) {
     assert.equal(await desk.locator('.dc-open').count(),3)
     assert.deepEqual(await ribbon.locator('button').allTextContents(),['智询','智询洞察',...names])
     assert.equal(await desk.locator('details.rd-lead[open]').count(),0)
+    assert.equal(await desk.locator('.ix-leader .rd-depth').count(),names===group?0:1)
   }
   const open = async name => {
     await click(name,ribbon)
