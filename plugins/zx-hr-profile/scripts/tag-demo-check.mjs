@@ -6,12 +6,20 @@ export async function checkTagDemo({page,app,out}){
   const button=name=>root.getByRole('button',{name,exact:typeof name==='string'})
   const click=name=>button(name).first().click()
   const expect=async text=>root.getByText(text).filter({visible:true}).first().waitFor()
+  const enter=async()=>{
+    await page.getByRole('button',{name:'AI 分析引擎',exact:true}).click()
+    await root.locator('.ga-tag').first().waitFor({timeout:5000})
+    assert.equal(await root.locator('.ga-tag').count(),117)
+    assert.equal(await root.locator('nav [aria-current="page"]').getAttribute('aria-label'),'标签总览')
+    assert.equal(await button(/标签设计空间|返回工作区/).count(),0)
+  }
   const fresh=async()=>{
     if(app){
-      await click('返回工作区')
-      await click('确认返回工作区')
-      await click('标签设计空间')
-    }else await page.reload()
+      await click('工作台首页')
+      await click('确认工作台首页')
+      await enter()
+      await click('标签管理')
+    }else {await page.reload();await click('标签管理')}
     await expect('高学历')
   }
   const branding=async()=>{
@@ -46,9 +54,10 @@ export async function checkTagDemo({page,app,out}){
   }
   await resize(1360)
   if(app){
-    await page.getByRole('button',{name:'AI 分析引擎',exact:true}).click()
-    await click('标签设计空间')
+    await enter()
+    await shot('42-引擎默认总览')
   }
+  await click('标签管理')
   await expect('高学历')
   const rows=root.locator('tr.dm-line')
   assert.equal(await rows.count(),10)
@@ -645,11 +654,11 @@ export async function checkTagDemo({page,app,out}){
     await fresh()
   }
   if(!app)return
-  await click('返回工作区')
+  await click('工作台首页')
   await click('取消')
   await expect('标签管理')
-  await click('返回工作区')
-  await click('确认返回工作区')
-  await root.getByRole('table',{name:'字段与语义'}).waitFor({timeout:30000})
-  console.log('PASS return to live workspace')
+  await click('工作台首页')
+  await click('确认工作台首页')
+  await enter()
+  console.log('PASS direct gallery, cancel exit, return home and reenter')
 }

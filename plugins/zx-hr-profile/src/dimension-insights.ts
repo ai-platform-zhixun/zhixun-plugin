@@ -84,7 +84,7 @@ function employeeDimension(x: Data, tab: number): DimensionCopy {
         '', ['任职详情 · 主岗和兼任分别列示', '项目经历及项目角色 · 按员工登记'])
     case 3: {
       const v=review360(x)
-      if(v)return finish(v.title,[v.summary.replaceAll('*','')],v.next,[v.source,v.rule,...v.records.map(row=>row.join(' · '))])
+      if(v)return finish(v.title,[v.summary.replaceAll('*','')],v.next,[v.source,v.rule,...[...v.records,...v.tagRows].map(row=>row.join(' · '))])
       const skills = (x.facts?.skills ?? []).filter(r => value(r.技能))
       const mastered = [...new Set(skills.filter(r => r.等级 === '掌握').map(r => value(r.技能)))]
       const reviewLine = review.map(r => r.role + ' ' + r.count + ' 人反馈' + r.strength + '。').join(' ')
@@ -178,7 +178,7 @@ export function dimensionQuestions(person: boolean, tab: number) {
   const questions = person ? [
     ['现岗职责和专业背景如何衔接？', '最近一次转岗后有什么变化？'],
     ['最近一次转岗后有什么变化？', '这位员工在当前项目中负责哪些环节？'],
-    ['360评价中哪项得分最高？', '360评价里，大家看法一致吗？'],
+    ['360评价中，哪些表现得到认可？', '哪些反馈能看出担当精神？', '360评价里，大家看法一致吗？'],
     ['历年考核表现怎么样？', '这位员工在当前项目中负责哪些环节？'],
     ['这位员工的工时饱和度在部门处于什么水平？', '本期工时变化主要来自哪里？'],
   ] : [

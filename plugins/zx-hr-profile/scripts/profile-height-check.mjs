@@ -68,6 +68,43 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
     await panel.locator('.ly-reading').waitFor()
     return panel
   }
+  async function checkSignalRows(root, label) {
+    const result=await root.locator('.rd-tags,.sc-facets').evaluateAll(list=>list.map(node=>{
+      const rows=[...node.querySelectorAll('.sig-group')]
+      const buttons=[...node.querySelectorAll('button[data-meaning]')]
+      const kinds=new Set(buttons.map(b=>['预警','关注'].includes(b.dataset.meaning)?'关注':'特点'))
+      return {
+        count:kinds.size,
+        valid:rows.length===kinds.size && rows.every((row,i)=>{
+          const group=row.getAttribute('aria-label')
+          const chips=[...row.querySelectorAll('button')]
+          return chips.length>0 && chips.every(b=>group===(['预警','关注'].includes(b.dataset.meaning)?'关注':'特点'))
+            && (i===0 || row.getBoundingClientRect().top>=rows[i-1].getBoundingClientRect().bottom)
+        }) && node.scrollWidth<=node.clientWidth+2,
+      }
+    }))
+    assert.ok(result.length>0 && result.every(r=>r.valid),label+' 特点和关注必须分行且不留空行')
+    assert.ok(result.some(r=>r.count===2),label+' 缺少两类标签')
+  }
+  async function checkEmployeeTraits(){
+    const home=desk.locator('.ix-leader')
+    const header=await home.locator('.rd-profile .sig-items button').allTextContents()
+    for(const tag of ['风险意识强','加班逐月增加','连续高负荷','兼岗时间冲突'])assert.ok(header.includes(tag),tag)
+    assert.ok(header.length<=6)
+    const ability=home.locator('.rd-dim').filter({has:page.locator('.review360')})
+    const labels=await ability.locator('.sig-items button').allTextContents()
+    for(const text of ['风险意识强','有担当精神','判断准确','善查遗漏','沟通协作有分歧'])assert.ok(labels.includes(text),text)
+    await ability.evaluate(el=>el.scrollIntoView({block:'start'}))
+    await settle()
+    await capture('员工特点与关注')
+    await ability.getByRole('button',{name:'有担当精神，达标，查看依据',exact:true}).click()
+    const dialog=desk.locator('dialog.signal-dialog[open]')
+    await dialog.locator('dd').first().waitFor()
+    assert.match(await dialog.innerText(),/主动担当 90\.2 分。上级 92 分、同级 89 分、下级 90 分/)
+    await capture('担当精神依据')
+    await dialog.getByRole('button',{name:'关闭标签依据'}).click()
+    return labels
+  }
   async function checkInsightLauncher(label) {
     const button = name => desk.getByRole('button', { name, exact: true })
     const opener = button('展开智询')
@@ -86,6 +123,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
       }), label + '入口应在对象选择器左侧并使用智询标识')
     }
     await collapsed()
+    await checkSignalRows(desk.locator('.ix-leader'),label)
     await capture(label+'左侧智询')
     await opener.click()
     await panel.getByLabel('输入画像问题').waitFor()
@@ -166,7 +204,13 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   await desk.locator('.ix-leader .rd-lead').waitFor()
   if (app) await resize(1450, 960)
   await checkInsightLauncher('员工洞察')
+  const traits=await checkEmployeeTraits()
   const gaofan=await tab28('能力素质')
+  await checkSignalRows(gaofan,'能力素质')
+  const shown=await gaofan.locator('.ly-reading .sig-items button').allTextContents()
+  assert.ok(traits.every(label=>shown.includes(label)))
+  await capture('能力素质标签')
+  console.log('PASS 360 feedback traits, evidence and grouped labels')
   const radar28=gaofan.locator('.review360')
   await radar28.locator('q').waitFor()
   assert.equal(await radar28.locator('svg').count(),3)

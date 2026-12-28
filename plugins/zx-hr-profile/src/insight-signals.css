@@ -1,15 +1,12 @@
 .zx-hr .hr-container[data-wk] {
   --sig-fact:#47556d;--sig-ok:#087660;--sig-check:#935400;--sig-risk:#b42d38;
   & .rd-profile header {display:flex;flex-wrap:wrap}
-  & :is(.ix,.ly) .rd-tags {
-    display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;max-width:100%;min-width:0;
-    & .sig-group {display:flex;align-items:center;min-width:0;max-width:100%}
-    & .sig-group+.sig-group {border-left:1px solid var(--grid);padding-left:10px}
-    & .sig-items {display:flex;flex-wrap:wrap;gap:5px 6px;min-width:0}
-    & .sig-name {display:none}
-    &[data-stacked] {display:grid;grid-template-columns:minmax(0,1fr);flex:1 0 100%}
-    &[data-stacked] .sig-group {border:0;padding:0;align-items:baseline}
-    &[data-stacked] .sig-name {display:block;color:var(--sig-fact);margin-right:10px;font-size:12px;flex:none}
+  & .rd-profile header .rd-tags {flex:1 1 260px}
+  & :is(.ix,.ly) :is(.rd-tags,.sc-facets) {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-width:100%;min-width:0;
+    & .sig-group {display:flex;align-items:baseline;min-width:0;max-width:100%}
+    & .sig-items {display:flex;flex-wrap:wrap;gap:4px 6px;min-width:0}
+    & .sig-name {color:var(--sig-fact);margin-right:9px;font-size:12px;line-height:20px;flex:none}
     & .sig-items button {display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600;line-height:20px;
       padding:2px 8px;min-height:24px;max-width:100%;overflow-wrap:anywhere;border:none;cursor:pointer;white-space:normal}
     & .sig-items button:hover {box-shadow:inset 0 0 0 1px currentColor}

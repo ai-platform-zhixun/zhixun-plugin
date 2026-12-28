@@ -249,7 +249,7 @@ export function assessment(id:string,index:number,r?:Reading):Basis {
   if(index===2&&r.review){
     const v=r.review
     return {question:'哪些表现得到认可，不同评价人看法有何差异？',source:v.source,limit:v.rule,
-      records:[...v.records,...v.comments,...e.qualifications,...rows]}
+      records:[...v.records,...v.comments,...e.qualifications,...rows,...v.tagRows]}
   }
   if(index===2)return {...base,source:(e.feedback.length?'分角色反馈、':'')+'资格档案、培训登记、'+base.source,records:[...e.qualifications,...rows,...e.feedback]}
   if(index===3)return {...base,question:r.name+'的历年绩效有什么变化，哪些成果已投入使用？',

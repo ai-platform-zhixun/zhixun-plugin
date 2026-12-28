@@ -1,4 +1,3 @@
-.zx-hr .manager header .dm-enter{margin-left:auto;border:1px solid var(--control);color:var(--action);font-weight:600;background:var(--hint);padding:8px 15px}
 /* Shared frame and visual tokens, independent from the host navigation theme. */
 .zx-hr .manager.dm{
   --canvas:#f5f6f8;--surface:#fff;--raised:#f7f9fc;--ink:#202735;--body:#394251;--secondary:#626d7d;
@@ -39,8 +38,6 @@
 .zx-hr .dm .da-brand span{font-size:15px;margin-left:8px;font-weight:500}
 .zx-hr .dm .da-divider{height:21px;width:1px;background:var(--control);margin:0 6px}
 .zx-hr .dm .da-app{font-size:15px;font-weight:600}
-.zx-hr .dm .dm-actions{margin-left:auto;display:flex;align-items:center;gap:7px}
-.zx-hr .dm .dm-actions button{color:var(--body);font-weight:500;white-space:nowrap}
 .zx-hr .manager.dm .mgr-shell{flex-direction:row}
 .zx-hr .manager.dm .mgr-shell>nav{width:clamp(158px,13cqw,190px);display:flex;flex-direction:column;flex:none;overflow:auto;background:var(--surface);border-right:1px solid var(--grid);padding:0 12px 15px;gap:0}
 .zx-hr .dm .da-section{padding:21px 14px 8px;font-size:12px;font-weight:500;color:var(--subtle)}
@@ -289,15 +286,13 @@
   .zx-hr .dm .dm-filter{gap:8px}
   .zx-hr .dm .da-search{flex:1;min-width:160px}
   .zx-hr .dm .da-directory :is(td,th):nth-child(2){display:none}
-  .zx-hr .dm .dm-actions button span,.zx-hr .dm .da-brand span{display:none}
+  .zx-hr .dm .da-brand span{display:none}
   .zx-hr .dm .dm-steps small{display:none}
   .zx-hr .dm .dm-page,.zx-hr .dm .dm-wizard{gap:12px}
 }
 @container hr (max-width:700px){
   .zx-hr .manager.dm>header{height:auto;min-height:54px;gap:7px;padding:8px 10px}
   .zx-hr .dm :is(.da-divider,.da-brand){display:none}
-  .zx-hr .dm .dm-actions{gap:2px}
-  .zx-hr .manager.dm .dm-actions button{padding:6px}
   .zx-hr .dm .da-app{font-size:13px}
   .zx-hr .dm .da-directory :is(td,th):nth-child(4){display:none}
   .zx-hr .dm .dm-filter,.zx-hr .dm .da-pages{padding:10px}

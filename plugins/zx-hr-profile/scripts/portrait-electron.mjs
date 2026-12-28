@@ -281,10 +281,8 @@ try {
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: 'AI 分析引擎' }).click()
-    if(process.argv.includes('--demo')){
-      await page.getByRole('button',{name:'标签设计空间'}).click()
-      await page.locator('.dm-library').waitFor()
-    } else await page.getByRole('table',{name:'字段与语义'}).waitFor({ timeout: 40000 })
+    await page.locator('.dm .ga-tag').first().waitFor({timeout:15000})
+    assert.equal(await page.locator('.dm .ga-tag').count(),117)
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })
       await page.waitForEvent('close', { timeout: 0 })

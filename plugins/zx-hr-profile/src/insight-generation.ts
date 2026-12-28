@@ -335,7 +335,7 @@ function rotationPlot(x: Data): InsightPlot | undefined {
 function reviewPlot(x: Data, complete: boolean): InsightPlot | undefined {
   const review=complete?review360(x):undefined
   if(review)return {title:'360评价 · 六项表现',period:review.source,unit:'分',
-    rows:axes.map((label,i)=>({label,value:review.scores[i],detail:review.records[i][2]})),note:review.strength+review.detail}
+    rows:axes.map((label,i)=>({label,value:review.scores[i],detail:review.records[i][2]})),note:review.summary.replaceAll('*','')}
   const feedback = complete ? scriptedFeedback(x) : []
   if (feedback.length)
     return {

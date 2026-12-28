@@ -33,23 +33,33 @@ const positive=[
   '遇到几种方案都可行时，能讲清各自的影响','能把工作按节点拆开，逐项跟到交付','交接时能把来龙去脉讲清楚',
   '碰到职责交叉的事项会主动接手','能发现重复劳动，愿意试用简化办法','能提前发现容易遗漏的例外情况'
 ]
+// Role-specific language is only used for missing comments in the fixed scenario.
+const peerPraise=[
+  '遇到分歧时会说明方案的利弊','约好的材料能按约定时间交付','交接前会提前协调各方，逐一确认分工',
+  '同事临时缺位时会主动补位','为了简化流程，合并了重复步骤','发现异常会提前提醒相关人员'
+]
+const teamPraise=[
+  '遇到复杂问题能指出问题的关键','每次布置工作都能把任务拆到人','示范后让新人独立操作',
+  '出现问题时先承担责任，再带队解决','把改进做法整理成可复用的清单','关键节点前会逐项核对关键条件'
+]
 const improve=[
   '说明不同方案的取舍依据','在进度可能延误时提前说明影响','任务调整后及时同步分工',
   '跟进跨组问题直至有明确结果','把试过的改进办法整理给团队复用','补全出现异常时的处置步骤'
 ]
 export function commentsFor(key:string,role:string,best:number,weak:number,follow?:string) {
+  const observation=(role==='同级'?peerPraise:role==='下级'?teamPraise:positive)[best]
   if(follow){
     if(role==='上级')return {original:'这次负责“'+key+'”，'+positive[best]+'。下一步请'+follow+'。'}
     const partners=role==='下级'?'带队推进':'与同事一起推进'
-    return {summary:partners+'“'+key+'”时，'+positive[best]+'。'+(role==='下级'?'团队希望今后能':'同事建议今后')+improve[weak]+'。'}
+    return {summary:partners+'“'+key+'”时，'+observation+'。'+(role==='下级'?'团队希望今后能':'同事建议今后')+improve[weak]+'。'}
   }
   if(role==='上级')return {original:opinions[key]??(positive[best]+'。下一次请'+improve[weak]+'。')}
+  if(key==='张晨'&&role==='同级')return {summary:'跟岗时会主动申请实操。交班时还需要把后续负责人说清楚。'}
   const leads:Record<string,string>={
     高帆:'演练前能指出容易漏测的交易场景。任务临时调整时，希望更早知道由谁负责，验证清单也能提前拿到。',
     林沐:'分批更换设备时步骤清楚。希望在切换前明确恢复顺序和每台设备的确认人。',
     周远航:'上线时分工明确，切换步骤便于执行。希望提前讲清出现异常时由谁决定回退。'
   }
   if(role==='下级'&&leads[key])return {summary:leads[key]}
-  const prefix=role==='下级'?'安排工作时，':'共同办事时，'
-  return {summary:prefix+positive[best]+'。建议'+improve[weak]+'。'}
+  return {summary:observation+'。建议'+improve[weak]+'。'}
 }

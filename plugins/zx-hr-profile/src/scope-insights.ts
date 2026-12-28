@@ -518,7 +518,8 @@ export function scopeQuestions(r:Reading) {
   const work=r.employee?'最近承担了什么工作？':'哪些工作需要跟进？'
   const rotation=r.rotation?.label?r.rotation.question:undefined
   const focus=[
-    work,r.employee?'这项工作下一步看什么？':'持续优秀的员工有多少人？',
+    work,r.review?'360评价中，哪些表现得到认可？':undefined,
+    r.employee?'这项工作下一步看什么？':'持续优秀的员工有多少人？',
     r.employee&&r.employee.performance.rows.length?'近三年绩效有什么变化？':undefined,
     rotation,'工作负荷较上月有什么变化？','最近的工作投入如何？'
   ]

@@ -26,34 +26,19 @@ export function SignalDetail({signal:s,close,open}:{signal:InsightSignal;close:(
   </dialog>
 }
 
-// Measure the natural row, including the profile name. Wrapping never hides a warning.
 export function Tags({tags,r,id,open}:{tags?:string[];r:Reading;id?:string;open?:Open}){
-  const ref=useRef<HTMLDivElement>(null)
+  return <SignalGroups items={signalsFor(r,id,tags)} open={open}/>
+}
+
+export function SignalGroups({items,section,open}:{items:InsightSignal[];section?:string;open?:Open}){
   const [active,select]=useState<InsightSignal>()
-  const items=signalsFor(r,id,tags)
+  if(!items.length)return null
   const highlights=items.filter(s=>s.meaning==='事实'||s.meaning==='达标')
   const alerts=items.filter(s=>s.meaning==='关注'||s.meaning==='预警')
-  const both=!!(highlights.length&&alerts.length)
-  useLayoutEffect(()=>{
-    const row=ref.current
-    const head=row?.closest<HTMLElement>('.rd-profile header')
-    if(!head||!row||!both)return
-    const measure=()=>{
-      const buttons=Array.from(row.querySelectorAll<HTMLButtonElement>('.sig-items button'))
-      const width=buttons.reduce((n,b)=>n+b.offsetWidth,0)+Math.max(0,buttons.length-2)*6+21
-      const title=head.querySelector('h3')?.offsetWidth??0
-      row.toggleAttribute('data-stacked',width+title+12>head.clientWidth)
-    }
-    const watch=new ResizeObserver(measure)
-    watch.observe(head)
-    row.querySelectorAll('.sig-items button').forEach(b=>watch.observe(b))
-    measure()
-    return ()=>{watch.disconnect();row.removeAttribute('data-stacked')}
-  },[both,r])
-  if(!items.length)return null
+  const both=highlights.length>0&&alerts.length>0
   const group=(list:InsightSignal[],name:string)=>list.length>0&&
     <div className="sig-group" role="group" aria-label={name}>
-      <span className="sig-name" aria-hidden="true">{name}</span>
+      {both&&<span className="sig-name" aria-hidden="true">{name}</span>}
       <div className="sig-items">{list.map(s=>
         <button key={s.key} type="button" data-meaning={s.meaning} title={s.meaning+' · 查看依据'}
           aria-label={s.label+'，'+s.meaning+'，查看依据'} aria-haspopup="dialog" onClick={()=>select(s)}>
@@ -63,6 +48,8 @@ export function Tags({tags,r,id,open}:{tags?:string[];r:Reading;id?:string;open?
           {s.label}
         </button>)}</div>
     </div>
-  return <><div className="rd-tags" ref={ref}>{group(highlights,'特点')}{group(alerts,'关注')}</div>
+  return <><div className={section?'sc-facets':'rd-tags'} role={section?'group':undefined} aria-label={section&&section+'特点'}>
+    {group(highlights,'特点')}{group(alerts,'关注')}
+  </div>
     {active&&<SignalDetail signal={active} close={()=>select(undefined)} open={open}/>}</>
 }

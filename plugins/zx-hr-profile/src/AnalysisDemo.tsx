@@ -82,8 +82,12 @@ function JobDetail({job,plans,advance,open}:{job:Task;plans:Plan[];advance:()=>v
   </div>
 }
 
-export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
-  const [page,go]=useState<Nav>(()=>!leave&&location.hash==='#sources'?'数据源管理':!leave&&location.hash==='#tasks'?'任务中心':!leave&&location.hash==='#results'?'洞察结果':!leave&&location.hash==='#tags'?'标签总览':'标签管理')
+export function AnalysisDemo({back}:{back?:()=>void}){
+  const [page,go]=useState<Nav>(()=>{
+    if(back)return '标签总览'
+    const routes:Record<string,Nav>={'#sources':'数据源管理','#tasks':'任务中心','#results':'洞察结果'}
+    return routes[location.hash]??'标签总览'
+  })
   const [recent,highlight]=useState<Job>()
   const [directory,setDirectory]=useState<Directory>(()=>({systems:initialSystems(),notes:{}}))
   const [saved,setPlans]=useState(catalogPlans)
@@ -101,7 +105,7 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
   const [originBatch,fromResult]=useState<number>()
   const [drafts,store]=useState<Draft[]>([])
   const [editor,edit]=useState<Draft>()
-  const [confirm,ask]=useState<'返回工作区'|'工作台首页'>()
+  const [confirm,ask]=useState(false)
   const [advisor,assist]=useState<{origin?:Plan}>()
   const [pick,select]=useState<Pick>()
   const [tone,selectTone]=useState<Meaning|''>('')
@@ -186,12 +190,9 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
     select({id:p.id,index})
   }
   return <div className="ae tg manager dm" data-folded={fold}>
-    <header>{back&&<button className="mgr-back" aria-label="工作台首页" onClick={()=>ask('工作台首页')}><Mark name="back"/></button>}
+    <header>{back&&<button className="mgr-back" aria-label="工作台首页" onClick={()=>ask(true)}><Mark name="back"/></button>}
       <Brand size={30}/><strong className="da-brand">智询<span>智能人力</span></strong>
       <i className="da-divider"/><strong className="da-app">AI 分析引擎</strong>
-      {leave&&<div className="dm-actions">
-        <button aria-label="返回工作区" title="返回工作区" onClick={()=>ask('返回工作区')}><Mark name="exit"/><span>返回工作区</span></button>
-      </div>}
     </header>
     <div className="mgr-shell">
       <nav aria-label="分析模块">
@@ -356,8 +357,8 @@ export function AnalysisDemo({leave,back}:{leave?:()=>void;back?:()=>void}){
       <div className="dm-row"><button className="tg-secondary" onClick={()=>removeDraft(undefined)}>取消</button>
         <button className="tg-primary" onClick={()=>{store(drafts.filter(d=>d!==deleting));removeDraft(undefined)}}>确认删除</button></div>
     </Dialog>}
-    {confirm&&<Dialog title={confirm} close={()=>ask(undefined)}><p>离开后将清除本次修改、草稿和任务记录。确定离开吗？</p>
-      <div className="dm-row"><button className="tg-secondary" onClick={()=>ask(undefined)}>取消</button>
-        <button className="tg-primary" onClick={confirm==='返回工作区'?leave:back}>确认{confirm}</button></div></Dialog>}
+    {confirm&&<Dialog title="工作台首页" close={()=>ask(false)}><p>离开后将清除本次修改、草稿和任务记录。确定离开吗？</p>
+      <div className="dm-row"><button className="tg-secondary" onClick={()=>ask(false)}>取消</button>
+        <button className="tg-primary" onClick={back}>确认工作台首页</button></div></Dialog>}
   </div>
 }

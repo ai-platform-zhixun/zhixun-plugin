@@ -4,8 +4,8 @@ import type { Chart } from './layered-model'
 import type { Data } from './analysis'
 import type { Reading } from './executive-reading'
 import type { Row } from './layered-cache'
-import { type Highlight, pct, assignmentProgress, sum } from './scope-insights'
-import { SignalDetail } from './InsightSignals'
+import { pct, assignmentProgress, sum } from './scope-insights'
+import { SignalGroups } from './InsightSignals'
 
 type Navigation={enter:(path:number[])=>void; openEmployee:(code:string)=>void}
 type SectionProps=Navigation & {x:Data; reading:Reading; name:string; index:number; charts:Chart[]}
@@ -124,7 +124,6 @@ function PersonnelRollup({x,enter,openEmployee,load}:{x:Data;load:boolean}&Navig
 }
 
 export function ScopeFacts({reading,x,name,index,enter,openEmployee,charts}:SectionProps) {
-  const [selected,set]=useState<Highlight>()
   const panel=reading.coverage?.panels[index]??[]
   const tags=panel.filter(s=>s.panel===name)
   if(!tags.length)for(const chart of charts){
@@ -142,9 +141,7 @@ export function ScopeFacts({reading,x,name,index,enter,openEmployee,charts}:Sect
   return <div className="sc-section">
     {composition&&<Composition x={x} enter={enter}/>}
     {rollup&&<PersonnelRollup x={x} load={index===3} enter={enter} openEmployee={openEmployee}/>}
-    {!!tags.length&&<div className="sc-facets" role="group" aria-label={name+'特点'}>{tags.map(t=>
-      <button key={t.key} type="button" data-meaning={t.meaning} aria-haspopup="dialog" title="查看标签依据" onClick={()=>set(t)}>{t.label}</button>)}</div>}
+    <SignalGroups items={tags} section={name}/>
     {work&&work.length>0&&<Contributions work={work} openEmployee={openEmployee}/>}
-    {selected&&<SignalDetail signal={selected} close={()=>set(undefined)}/>}
   </div>
 }
