@@ -13,6 +13,7 @@ V2_VERSION = "V2.1-20261130"
 V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
 V2_ANNUAL_SHA = "74e6acd5de0b2774c72ea7b7de80cdd1d2576a15b15b5239e848cb2394450276"
+V2_GRADE_SHA = "ce7cb0ef1b48eb1ed2482dfbee6f53798c47074add7daec4758cd83565b5ef25"
 V2_DIRECTORY_SHA = "c05cb4a729db53ff71f1926ccf3f36be87e1f3d35b5eba90e75c23f01f93884c"
 V2_SKILLS_SHA = "c8ecbf9eaac7a576c220f23af22c32a825d681286a9f0cf9e82b80540c916db4"
 V2_CLEAN_BOOK_SHA = "f9de9fc36c0a6b1bcee4be806648d71287cfb8f6ceb9fcba980182c9165bd910"
@@ -22,7 +23,7 @@ def v2_approved_revision(file, *, allow_roster=True):
     """Identify the approved file even when two releases use the same tables."""
     with V2Path(file).open("rb") as stream:
         digest=v2_hash.file_digest(stream,"sha256").hexdigest()
-    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA, V2_DIRECTORY_SHA):
+    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA, V2_DIRECTORY_SHA, V2_GRADE_SHA):
         return digest[:32] if allow_roster else None
     if digest in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA):
         return digest[:32]
@@ -153,7 +154,7 @@ def v2_read(db, body, *, allow_roster=True):
             titles={eid:(grade,title) for eid,grade,title in db.execute(
                 "SELECT 员工,职级,职务 FROM v2_appointments WHERE 单位号<>'O11-0000002'").fetchall()}
             # Retain historical declarations in profiles. Only show relevant declarations for reassigned staff.
-            if revision==V2_DIRECTORY_SHA[:32]:
+            if revision in (V2_DIRECTORY_SHA[:32],V2_GRADE_SHA[:32]):
                 matched=dict(db.execute("""SELECT v.员工,string_agg(DISTINCT k.名称,'、' ORDER BY k.名称)
                     FROM v2_roster v JOIN E32 x ON x.员工=v.员工
                     JOIN O22 r ON r.岗位=v.岗位号 AND r.能力=x.能力

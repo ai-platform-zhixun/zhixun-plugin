@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { I } from './Charts'
 import type { Signals } from './org-reading'
 import { deriveStructure, labels, type Review } from './structure-review'
@@ -31,7 +31,7 @@ function Stacks({data,tenure=false}:{data:Review;tenure?:boolean}){
 function GradeChart({data:d}:{data:Review}){
   const step=Math.max(1,Math.ceil(Math.max(...d.goal,...d.actual)/4))
   return <div className="sr-chart">
-    <div className="sr-caption"><h3>目标与实际人数</h3><div className="sr-key"><span><i className="sr-target"/>目标</span><span><i className="sr-actual"/>实际 · 人</span></div></div>
+    <div className="sr-caption"><h3>职级人数对比</h3><div className="sr-key"><span><i className="sr-target"/>部门目标</span><span><i className="sr-actual"/>实际 · 人</span></div></div>
     <div className="sr-plot" aria-hidden="true">
       {[0,1,2,3,4].map(n=><div key={n} className="sr-gridline" style={{bottom:n*25+'%'}}><span>{n*step}</span></div>)}
       {labels.map((v,i)=><div className="sr-pair" key={v}>
@@ -42,18 +42,15 @@ function GradeChart({data:d}:{data:Review}){
     </div>
   </div>
 }
-function GradeBlock({data:d,reference,change}:{data:Review;reference:boolean;change:(v:boolean)=>void}){
-  const toggle=d.smart&&d.policy.reference?<div className="sr-picker">
-    {['知识库方案','数据库参考'].map((s,i)=><button key={s} aria-pressed={reference===!!i} onClick={()=>change(!!i)}>{s}</button>)}
-  </div>:null
-  return <Block id="grades" name="职级配置" warning={!!(d.changes.length||d.appGap)} action={toggle}
+function GradeBlock({data:d}:{data:Review}){
+  return <Block id="grades" name="职级配置" warning={!!(d.changes.length||d.appGap)}
     reading={<>{d.gradeText}{d.appGap>0?<p>建议先评估应用岗初级人员能否独立承担中级工作，再考虑内部调配。岗位差额和部门差额不重复相加。</p>:
       d.changes.length>0?<p>结合各岗位的专业要求安排培养或调配，职级差额不直接作为增编人数。</p>:null}</>}>
     <div className="sr-gradegrid">
       {d.goal.length>0&&<div className="sr-panel"><GradeChart data={d}/>
         <h3 className="sr-rule">岗位职级分布</h3><Stacks data={d}/></div>}
       <div className="sr-panel">
-        <div className="sr-caption"><h3>{d.smart&&!reference?'知识库方案':'数据库参考'}</h3><span>允许浮动 ±5 个百分点</span></div>
+        <div className="sr-caption"><h3>部门目标与实际人数</h3><span>允许浮动 ±5 个百分点</span></div>
         <table><thead><tr>{['职级','目标占比','目标','实际','差额'].map(h=><th key={h}>{h}</th>)}</tr></thead>
           <tbody>{labels.map((v,i)=>{
             const delta=d.actual[i]-d.goal[i]
@@ -73,8 +70,7 @@ function GradeBlock({data:d,reference,change}:{data:Review;reference:boolean;cha
 }
 
 export function StructureReview({signals,name,people,back}:{signals:Signals;name:string;people:boolean;back:()=>void}){
-  const [reference,setReference]=useState(false)
-  const d=deriveStructure(signals,reference)
+  const d=deriveStructure(signals)
   if(!d)return null
   const {policy:p,jobs}=d
   const first=Math.max(0,d.cap-3)
@@ -108,7 +104,7 @@ export function StructureReview({signals,name,people,back}:{signals:Signals;name
           </table>
         </div>
       </Block>
-      <GradeBlock data={d} reference={reference} change={setReference}/>
+      <GradeBlock data={d}/>
     </>}
   </div>
 }

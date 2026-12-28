@@ -9,7 +9,7 @@ export function allocate(n:number,ratios:number[]){
   for(const {i} of order.slice(0,n-sum(counts)))counts[i]++
   return counts
 }
-export function deriveStructure(s:Signals,reference=false){
+export function deriveStructure(s:Signals){
   const policy=s.team.staffing,roles=s.facts.roles
   if(!policy?.posts?.length||!roles?.length||!policy.managerCap||policy.departments.length)return
   const jobs=roles.map(r=>{
@@ -25,7 +25,7 @@ export function deriveStructure(s:Signals,reference=false){
   const {heads,deputies,expected,planned,managerCap:cap}=policy
   const conflict=heads+deputies>cap||planned+expected>cap
   const managerIssue=conflict||heads!==expected||planned!==deputies
-  const ratio=smart&&!reference?[50,30,20]:policy.reference?.slice().reverse()
+  const ratio=policy.reference?.slice().reverse()
   const comparable=!!prof&&ratio?.length===3&&sum(ratio)===100
   const goal=comparable?allocate(prof,ratio!):[]
   const changes=goal.flatMap((v,i)=>{

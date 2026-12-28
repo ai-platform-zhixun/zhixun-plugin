@@ -46,7 +46,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     assert.deepEqual(policy.grades,[1,0,2,1,4,12,0])
     assert.deepEqual(policy.bands,[4,4,12])
     assert.deepEqual(policy.activeBands,[4,4,11])
-    assert.deepEqual(policy.reference,[30,50,20])
+    assert.deepEqual(policy.reference,group.revision==='ce7cb0ef1b48eb1ed2482dfbee6f5379'?[20,30,50]:[30,50,20])
     assert.deepEqual(profile.sections[1].metrics,[['核定编制',22],['在册',22],['实际在岗',21]])
     assert.doesNotMatch(JSON.stringify(profile),/在岗 22 人|22 人在岗|在岗含产假|当前可到岗/)
     assert.doesNotMatch(JSON.stringify(company),/在岗 435 人|435 人在岗/)
@@ -101,7 +101,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.equal(run.change,monthly?2.9:0.04)
   assert.equal(run.yearChange,newlyFormed?null:monthly?6.25:null)
   assert.equal(run.rank,book?1:monthly?4:7)
-  const reclassified=group.revision==='c05cb4a729db53ff71f1926ccf3f36be'
+  const reclassified=['c05cb4a729db53ff71f1926ccf3f36be','ce7cb0ef1b48eb1ed2482dfbee6f5379'].includes(group.revision)
   if(reclassified){
     const unit=group.units.findIndex(u=>u.label==='飞泰公司')
     assert.equal(group.units[unit].count,165)
