@@ -78,7 +78,7 @@ export async function checkExecutive({page,desk,capture,app}) {
       const position=await hero.evaluate((el,i)=>{
         const main=el.closest('.hr-content')
         const rect=el.querySelectorAll('.rd-dim,.rd-findings,.rd-foot')[i].getBoundingClientRect()
-        return {visible:rect.top>=main.querySelector('.hw-top').getBoundingClientRect().bottom-2&&rect.top<main.getBoundingClientRect().bottom,scrolled:main.scrollTop>0||main.scrollHeight<=main.clientHeight}
+        return {visible:rect.top>=main.getBoundingClientRect().top-2&&rect.top<main.getBoundingClientRect().bottom,scrolled:main.scrollTop>0||main.scrollHeight<=main.clientHeight}
       },target)
       assert.ok(position.visible&&position.scrolled,'页内直达 '+id+labels[target])
       await hero.getByRole('button',{name:/回到顶部/}).click()
@@ -114,8 +114,8 @@ export async function checkExecutive({page,desk,capture,app}) {
   await click('展开智询')
   await field.waitFor()
   assert.ok(await field.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
-  assert.ok(await desk.locator('.ix-head h2 img').evaluate(logo=>logo.complete&&logo.naturalWidth>0&&
-    logo.src===logo.closest('.ix').querySelector('.ix-chat .ai-panel-title img')?.src))
+  assert.ok(await desk.locator('.pr-dimensions button[aria-expanded=true] img').evaluate(logo=>logo.complete&&logo.naturalWidth>0&&
+    logo.src===logo.closest('.hr-container').querySelector('.ix-chat .ai-panel-title img')?.src))
   await capture('集团洞察对话')
   await click('收起洞察对话')
   if(app){
@@ -135,22 +135,28 @@ export async function checkExecutive({page,desk,capture,app}) {
   async function checkEmphasis(dark) {
     const sample=await hero.evaluate(root=>{
       const rgb=el=>getComputedStyle(el).color.match(/\d+/g).map(Number)
-      const texts=Array.from(root.querySelectorAll('.rd-lead strong,.rd-summary strong,.rd-meta strong'))
+      const texts=Array.from(root.querySelectorAll('.rd-lead strong,.rd-summary strong'))
       const link=root.querySelector('.rd-see')
-      return {ink:texts.map(rgb),link:link&&rgb(link)}
+      const meta=Array.from(root.querySelectorAll('.rd-meta strong'))
+      const metadata=meta.every(el=>parseFloat(getComputedStyle(el).fontWeight)>=600 && getComputedStyle(el).color===getComputedStyle(root).color)
+      return {ink:texts.map(rgb),link:link&&rgb(link),metadata}
     })
+    assert.ok(sample.metadata,'信息栏数字以加粗正文色显示')
     assert.ok(sample.ink.length,'综合评价中应有可扫读的加粗数据')
     const key=dark?[220,239,255]:[16,61,96]
     for(const color of sample.ink)assert.deepEqual(color,key,'数据强调使用独立的明暗配色')
     assert.notDeepEqual(sample.link,key,'交互链接与正文强调分色')
-    assert.deepEqual(sample.link,dark?[142,186,255]:[24,89,187],'使用工作台链接蓝')
+    assert.deepEqual(sample.link,dark?[143,190,255]:[28,96,200],'使用工作台链接蓝')
     await page.mouse.move(1,1)
-    const primary=await desk.locator('.ix-head .ix-regenerate').evaluate(async el=>{
+    const more=desk.getByRole('button',{name:'更多',exact:true})
+    if(await more.getAttribute('aria-expanded')!=='true')await more.click()
+    const menuItem=await desk.locator('.pr-popover .ix-head .ix-regenerate').evaluate(async el=>{
       await new Promise(resolve=>requestAnimationFrame(resolve))
       await Promise.allSettled(el.getAnimations().map(animation=>animation.finished))
       return getComputedStyle(el).backgroundColor
     })
-    assert.equal(primary,'rgb(24, 89, 187)')
+    assert.equal(menuItem,'rgba(0, 0, 0, 0)','菜单中的重新生成沿用菜单项背景')
+    await page.keyboard.press('Escape')
   }
   await checkEmphasis(false)
   const values=hero.locator('.rd-trend b')
@@ -203,8 +209,9 @@ export async function checkExecutive({page,desk,capture,app}) {
   await click('展开工时投入')
   assert.equal(await hero.locator('.rd-proof').count(),4)
   assert.deepEqual(await summaries(),before)
+  await hero.locator('.rd-lead summary').click()
   await hero.locator('.rd-lead li button').last().click()
-  await desk.locator('.ix-evidence').waitFor()
+  await hero.locator('dialog[open]').waitFor()
   await page.keyboard.press('Escape')
   await click('收起分维分析')
   assert.equal(await hero.locator('.rd-summary').count(),0)
@@ -217,29 +224,29 @@ export async function checkExecutive({page,desk,capture,app}) {
   await chat.waitFor({state:'hidden'})
   await capture('集团汇报')
   await page.keyboard.press('Escape')
-  await hero.locator('.rd-project').click()
+  await click('查看重点工作依据')
   await click('查看信息科技二部')
   await ready('dept')
   await org(/^集团整体$/,'group')
   assert.deepEqual(await summaries(),before)
-  await org(/^集团本部\s+\d+ 人$/)
+  await org(/^集团本部$/)
   await fits()
   await capture('机构洞察')
-  await click('追问智询')
+  await click('展开智询')
   await desk.locator('.ix-chat').waitFor()
   await click('收起洞察对话')
-  await click('展开工时投入')
+  assert.equal(await hero.locator('.rd-dim').last().getAttribute('data-open'),'true')
   await hero.locator('.ix-metric-details').click()
   await desk.locator('.ix-evidence').waitFor()
   await page.keyboard.press('Escape')
-  await org(/^信息科技二部\s+52 人$/,'dept')
+  await org(/^信息科技二部$/,'dept')
   await collapsed()
   const dept=await summaries()
   assert.equal(dept.length,4)
   assert.match(await hero.innerText(),/分管领导 周明远/)
   await measure('dept')
   await capture('部门洞察')
-  await hero.locator('.rd-project').click()
+  await click('查看重点工作依据')
   await hero.locator('dialog[open]').getByText(/灾备切换演练/).waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await hero.locator('.rd-depth').count(),0)
@@ -261,8 +268,8 @@ export async function checkExecutive({page,desk,capture,app}) {
   await capture('二部持续高负荷依据')
   await hero.getByRole('button',{name:/陈岳 · 技术交接/}).click()
   await ready('staff-yue')
-  assert.equal((await summaries()).length,5)
   await click('完整版')
+  assert.equal((await summaries()).length,5)
   await click('查看交接进度')
   await hero.getByText('郑莹',{exact:true}).waitFor()
   await page.keyboard.press('Escape')
@@ -290,6 +297,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   await desk.locator('.rg-person').first().click()
   await ready()
   await fits()
+  await click('完整版')
   assert.equal((await summaries()).length,5)
   await capture('其他员工洞察')
   await click('返回花名册')
@@ -302,6 +310,7 @@ export async function checkExecutive({page,desk,capture,app}) {
     assert.equal(await hero.locator('.rd-top h3').innerText(),name)
     assert.equal(await hero.locator('.rd-top .bd-face').count(),1)
     assert.doesNotMatch(await hero.innerText(),/演示|样稿|拟真|本人|我的(?:工时|饱和度|绩效)/)
+    await click('完整版')
     assert.equal((await summaries()).length,5)
     await fits()
     if(id==='gao') break
@@ -311,6 +320,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   }
   await measure('gao')
   await capture('员工洞察')
+  await hero.locator('.rd-lead summary').click()
   await hero.locator('.rd-lead li button').filter({hasText:'值班与演练时间冲突'}).click()
   await click('试排两小时替班')
   await hero.getByText(/仍需确认替班人选/).waitFor()
@@ -358,14 +368,15 @@ export async function checkExecutive({page,desk,capture,app}) {
   assert.match(await hero.locator('pre').innerText(),/高帆[\s\S]*32、35、38 小时/)
   assert.doesNotMatch(await hero.locator('pre').innerText(),/演示|样稿|拟真|本人|我的(?:工时|饱和度|绩效)/)
   await page.keyboard.press('Escape')
-  const text=await hero.locator('.rd-lead').innerText()
+  const text=await hero.locator('.rd-lead ol').textContent()
+  await click('更多')
   await click('重新生成')
   await ready('staff-gao')
-  assert.notEqual(await hero.locator('.rd-lead').innerText(),text)
+  assert.notEqual(await hero.locator('.rd-lead ol').textContent(),text)
   if (!app) return
   // Keep the first chart in sight without compressing the headings or tags.
   for (const x of layouts) {
-    assert.ok(x.ribbon>=100&&x.ribbon<=126,'两行功能栏 '+x.id)
+    assert.ok(x.ribbon>=76&&x.ribbon<=102,'画像信息栏 '+x.id)
     assert.ok(x.visibleChart>=0,'首屏可见第一张图 '+x.id)
   }
   await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''))
