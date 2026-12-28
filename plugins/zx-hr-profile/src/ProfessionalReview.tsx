@@ -62,8 +62,8 @@ function Capability({s}:{s:Signals}){
     <p>暂无可比较的岗位要求和自评记录。</p></Block>
   const diff=sum(all.map(r=>r.below)),missing=sum(all.map(r=>r.missing))
   return <>
-    <Block id="ability" name="专业技能差距" status={pending.length?pending.length+' 项待核实':'登记符合参考'} warning={!!pending.length} reading={skillDecision(item)}
-      action={pending.length>0&&<button onClick={()=>{toggle(!only);pick(0)}}>{only?'全部技能':'只看待核实'}</button>}>
+    <Block id="ability" name="专业技能差距" status={pending.length?pending.length+' 项需关注':'登记符合参考'} warning={!!pending.length} reading={skillDecision(item)}
+      action={pending.length>0&&<button onClick={()=>{toggle(!only);pick(0)}}>{only?'全部技能':'只看需关注'}</button>}>
       <div className="ev-split"><div className="ev-skill"><h3>低于参考或未登记 / 应登记人数</h3>
       {list.map((r,i)=><button key={r.job+r.name} aria-pressed={item===r} onClick={()=>pick(i)}>
         <span>{r.name}<small>{r.job}</small></span><span className="ev-rail"><i style={{width:(r.below+r.missing)*100/r.total+'%'}}/></span><b>{r.below+r.missing} / {r.total}</b>

@@ -125,7 +125,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  const [draft,update]=useState(c)
  const props={c:draft,set:o=>update(v=>({...v,...o,...(o.target!==undefined?{min:Math.min(v.min,jobs[o.target].quota)}:{})})),f}
  const test=facts(d,draft)
- const issue=modal==='org'||modal==='grade'?test.a:modal==='staff'?test.b:null
+ const outcome=modal==='org'?test.topics[0]:modal==='grade'||modal==='staff'?test.topics[1]:null
 
  return <>{modal==='dept'?<Choose departments={departments} name={d.name} pick={pick}/>:modal==='tags'?<>
  {labelGroups.map(([g,...o],i)=><div key={g} className="picktags"><h3>{g} <small>{i%2?'多选':'单选'}</small></h3>{o.map(s=><button key={s} aria-pressed={tags.includes(s)} onClick={()=>setTags(i%2?tags.includes(s)?tags.filter(x=>x!==s):[...tags,s]:[...tags.filter(x=>!o.includes(x)),s])}>{s}</button>)}</div>)}
@@ -168,7 +168,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  {groups.map((g,i)=><label className="fieldrow" key={g}>{g}<select value={targetFor(draft,jobs[job])[i]} onChange={e=>{const values=targetFor(draft,jobs[job]).slice();values[i]=+e.target.value;update({...draft,standard:{...draft.standard,[jobs[job].name]:values}})}}>{levels.map((v,l)=><option key={v} value={l}>{v}</option>)}</select></label>)}
  <div className="signal">部门组织能力　{test.topics[2].status}</div></>}
  {modal==='hours'&&<><NumberField {...props} text="岗位平均工时饱和度关注线" k="load" unit="%" min={80} max={150}/><NumberField {...props} text="岗位休假工时占比关注线" k="leave" unit="%" min={0} max={100}/><p>休假占比用于安排岗位接替，按休假工时占应出勤工时计算。统计月份 {d.month||"暂无记录"}。下列人数为个人工时饱和度超过 110% 的人数。</p>{f.labor.map(j=><div className="plainline" key={j.name}>{j.name}<b>{j.hours[1]||0} / {j.hours[0]} 人</b></div>)}</>}
- {issue&&<div className={'signal '+(issue==='正常'?'':'attn')}>调整后　{issue}</div>}
+ {outcome&&<div className={'signal '+(outcome.alerts.length?'attn':'')}>调整后　{outcome.name}　{outcome.status}</div>}
  <button className="viewBtn saveIt" onClick={()=>{set(draft);close()}}>应用到本次试算</button>
  </>}</>
 }

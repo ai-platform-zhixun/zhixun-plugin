@@ -50,7 +50,8 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   }
   if(!desktop)await page.setViewportSize({width:1440,height:950})
   await board.locator('.oi-summary h2 button').first().click()
-  assert.equal(await board.locator('.oi-nav button[aria-pressed=true]').innerText(),'能力素质')
+  assert.equal(await board.locator('.oi-nav,.oi-rail').count(),0)
+  assert.equal(await board.locator('.ep-section:focus').getAttribute('aria-label'),'能力素质')
   const tabs=at('.pr-dimensions')
   const labels=['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度']
   for(const label of labels){

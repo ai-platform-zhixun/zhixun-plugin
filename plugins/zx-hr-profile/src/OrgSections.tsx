@@ -10,12 +10,12 @@ type Action={label:string;run:()=>void}
 function Link({label,run}:Action){
   return <button type="button" className="oi-link" onClick={run}>{label}<I k="right" s={17}/></button>
 }
-function Chapter({index,title,icon,action,children}:{
-  index:number;title:string;icon:string;action:Action;children:ReactNode
+function Chapter({index,title,icon,action,extra,children}:{
+  index:number;title:string;icon:string;action:Action;extra?:ReactNode;children:ReactNode
 }){
   return <section className="od-group" data-topic={index} tabIndex={-1} aria-label={title+'分析'}>
     <Card className="od-section">
-      <header><h2><I k={icon} s={24}/>{title}</h2><Link {...action}/></header>
+      <header><h2><I k={icon} s={24}/>{title}</h2><div className="od-actions">{extra}<Link {...action}/></div></header>
       {children}
     </Card>
   </section>
@@ -93,7 +93,9 @@ export function PeopleSection(ctx:Context){
   const match=misaligned??(vacancy?.facts.short?vacancy:undefined)
   const focus=rows&&match?{label:'查看'+match.label,run:()=>enter(match.path)}:
     {label:'核对岗位与编制',run:()=>rows?compare(0):to(2,'岗位配置')}
-  return <Chapter index={0} title="人员队伍" icon="people" action={{label:'查看组织结构',run:()=>to(1)}}>
+  return <Chapter index={0} title="人员队伍" icon="people"
+    extra={!rows&&!ctx.report&&<button type="button" className="oi-link" onClick={ctx.more} aria-label={'成员 '+count}><I k="people" s={18}/>成员名册</button>}
+    action={{label:'查看组织结构',run:()=>to(1)}}>
     {ctx.teamContent??<>
     <Panel title="组织结构" graph={<BranchMap {...ctx}/>} action={focus}>
       <h4>{description}</h4>
