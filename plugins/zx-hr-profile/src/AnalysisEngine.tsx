@@ -8,7 +8,6 @@ import { initial, type Result, type Task, type Workspace, type Binding } from '.
 import { Icon, Library } from './TagLibrary'
 import { TagWizard, type Edit } from './TagWizard'
 import { Dialog, Results, type Action } from './TagViews'
-import { AnalysisDemo } from './AnalysisDemo'
 
 const menus = [
   ['标签管理','M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
@@ -44,13 +43,8 @@ function Tasks({tasks,invoke}:{tasks:Task[];invoke:Action}) {
   </>
 }
 
-export function AnalysisEngine({ back }: { back: () => void }) {
-  const [design,setDesign]=useState(false)
-  return design ? <AnalysisDemo back={back} leave={()=>setDesign(false)}/> :
-    <LiveEngine back={back} demo={()=>setDesign(true)}/>
-}
-
-function LiveEngine({back,demo}:{back:()=>void;demo:()=>void}){
+// Retained for isolated legacy rule checks only. No workbench route mounts this workspace.
+export function LegacyTagWorkspace({back}:{back:()=>void}){
   const pool=useSnapshots()
   const [page, go] = useState(1)
   const [workspace,set]=useState<Workspace>()
@@ -143,7 +137,6 @@ function LiveEngine({back,demo}:{back:()=>void;demo:()=>void}){
     <header>
       <button className="mgr-back" title="工作台首页" aria-label="工作台首页" onClick={back} disabled={busy||!!editor}><Icon name="back"/></button>
       <b>AI 分析引擎</b>
-      {!editor&&<button className="dm-enter" disabled={busy&&!!workspace} onClick={demo}>标签设计空间</button>}
     </header>
     <div className="mgr-shell">
     <nav aria-label="分析模块">

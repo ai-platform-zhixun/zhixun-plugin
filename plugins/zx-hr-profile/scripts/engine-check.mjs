@@ -4,13 +4,7 @@ import { join } from 'node:path'
 // Run with the P1 fixture. The host isolates configuration and derived results under its temporary directory.
 export async function checkEngine({page,app,desk,out}) {
   const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
-  const click=async name=>button(name).click()
   const resize=async width=>app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,880),width)
-  const main=page.locator('.ae main')
-  const has=text=>main.getByText(text).filter({visible:true}).first().waitFor()
-  const editName=name=>main.getByRole('row').filter({hasText:name}).getByRole('button',{name:'编辑',exact:true}).click()
-  const groupName=page.getByRole('textbox',{name:'分组名称'})
-  const search=main.getByRole('searchbox',{name:'搜索标签'})
   const selected = page.locator('.vw-welcome-action[data-creation="single"]')
   const activeEntry = async name => {
     await button(name).and(selected).waitFor({timeout:2500})
@@ -62,6 +56,19 @@ export async function checkEngine({page,app,desk,out}) {
     console.log('PASS welcome hover and keyboard',dark?'dark':'light',green)
   }
   await page.evaluate(()=>document.body.removeAttribute('data-ds-dark-theme'))
+  await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})
+}
+
+// The previous workspace has no public entry. Keep its isolated checks separate.
+export async function checkLegacyWorkspace({page,app,desk,out}) {
+  const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+  const click=async name=>button(name).click()
+  const resize=async width=>app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,880),width)
+  const main=page.locator('.ae main')
+  const has=text=>main.getByText(text).filter({visible:true}).first().waitFor()
+  const editName=name=>main.getByRole('row').filter({hasText:name}).getByRole('button',{name:'编辑',exact:true}).click()
+  const groupName=page.getByRole('textbox',{name:'分组名称'})
+  const search=main.getByRole('searchbox',{name:'搜索标签'})
   const shot=async (name,save=true)=>{
     const nav=page.getByRole('navigation',{name:'分析模块'})
     assert.deepEqual(await nav.locator('button').allTextContents(),['数据源管理','标签管理','任务中心'])
