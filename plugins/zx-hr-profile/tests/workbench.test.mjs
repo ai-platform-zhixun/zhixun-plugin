@@ -163,9 +163,12 @@ function renderModule(entry) {
 
 test('Home is a direct organization picker without headcount or analytics', () => {
   const { OrganizationDesk } = renderModule('src/OrganizationDesk.tsx').exports
-  const x={count:1532,path:[],tags:[],units:[{label:'集团本部',count:372}],structure:[[{label:'信息科技二部',count:52,index:7}]]}
+  const x={count:1532,path:[],tags:[],units:[{label:'集团本部',count:372},{label:'飞创公司',count:435}],
+    structure:[[{label:'信息科技二部',count:52,index:7}],[{label:'智能产品部',count:22,index:6}]]}
   const html=renderToStaticMarkup(createElement(OrganizationDesk,{x,enter(){}}))
-  for(const label of ['组织结构图','左侧导航','选择组织','进入画像','查看集团画像','查看集团本部画像','查看信息科技二部画像'])assert.ok(html.includes(label),label)
+  assert.equal((html.match(/class="hp-unit"/g)??[]).length,2)
+  assert.ok(html.includes('data-tree="false"')&&!html.includes('class="hp-tree"'))
+  for(const label of ['组织结构图','左侧导航','选择组织','进入画像','查看集团画像','查看集团本部画像','查看信息科技二部画像','查看智能产品部画像'])assert.ok(html.includes(label),label)
   assert.doesNotMatch(html,/1,532|1532|372|>52<|个单位|个部门|本月关注|集团趋势|在册人数|工时饱和度/)
 })
 

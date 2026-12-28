@@ -54,7 +54,7 @@ function Navigator({branches,active,choose,enter,search}:{
 
 export function OrganizationDesk({x,enter}:Props) {
   const [query,search]=useState('')
-  const [tree,showTree]=useState(true)
+  const [tree,showTree]=useState(false)
   const [active,setActive]=useState<number|undefined>(()=>organizationBranches(x,'')[0]?.index)
   function choose(i:number|undefined){search('');setActive(i)}
   const branches=organizationBranches(x,query)
