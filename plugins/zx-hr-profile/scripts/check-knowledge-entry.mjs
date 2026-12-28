@@ -59,6 +59,7 @@ async function checkOrganizationStandards({root,click,save}){
   await config.locator('.kbTiles button').filter({hasText:'职级配置'}).click()
   await dialogUI.waitFor()
   assert.match(await dialogUI.innerText(),/专业人员 20 人/)
+  assert.match(await dialogUI.locator('.signal').last().innerText(),/人员配置\s*2 项需关注/)
   if(save)await save('职级配置')
   await click('关闭')
   await click('调整人员配置')
