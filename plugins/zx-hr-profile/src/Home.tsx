@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { Loading } from './Loading'
 import { I } from './Charts'
 import { Button, Card } from './ui'
 import { ModelProvider } from './ModelPicker'
@@ -71,7 +72,7 @@ export function Home({ exit, engine }: Props) {
         <Card className="hp-directory">
           <h2>选择组织</h2>
           <div className="hp-state" role="status">
-            {failed ? <>组织目录读取失败<Button onClick={()=>{pool.invalidate(groupScope);retry(a=>a+1)}}>重新读取</Button></> : '正在读取组织目录'}
+            {failed ? <>组织目录读取失败<Button onClick={()=>{pool.invalidate(groupScope);retry(a=>a+1)}}>重新读取</Button></> : <Loading announce={false}/>}
           </div>
         </Card>}
     </div>

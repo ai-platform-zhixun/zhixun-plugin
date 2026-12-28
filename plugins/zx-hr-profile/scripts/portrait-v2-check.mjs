@@ -72,6 +72,10 @@ export async function checkV2({page,app,out}) {
     }
     console.log('PASS three offline photo entries, labels, actions and bounds',states.length)
   }
+  if(await page.locator('.hp-tree button[aria-controls=hp-department-list]').count()){
+    const {checkFocus}=await import('./profile-focus-check.mjs')
+    return checkFocus({page,out,resize})
+  }
   await click('查看智能产品部画像')
   await compareTitle('智能产品部')
   assert.match(await shell.innerText(),/杜旭轩/)

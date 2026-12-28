@@ -148,15 +148,6 @@
  .zx-hr .v2-shell .oi-board button{transition:background-color .15s ease,transform .16s ease-out,filter .15s ease-out}
  .zx-hr .v2-shell .oi-board button:active{transform:scale(.98)}
 }
-@container hr (min-width:1200px){
- .zx-hr .hr-container[data-wk].v2-shell[data-organization=true] {
-   & .profile-ribbon{padding:10px 2.35cqw;gap:1.4cqw}
-   & .pr-dimensions{flex:1;justify-content:space-evenly;padding-left:1.25cqw;gap:.4cqw}
-   & .pr-dimensions button{flex-flow:row;width:auto;padding:0 .92cqw;gap:.5cqw;font-size:clamp(16px,1.24cqw,22px);min-height:48px;border-radius:12px}
-   & .pr-dimensions button svg:not(.no-size){width:1.31em;height:1.31em}
-   & .pr-actions button{min-height:54px;font-size:15px}
- }
-}
 
 @container hr (max-width:1199px){
  .zx-hr .hr-container[data-wk].v2-shell{

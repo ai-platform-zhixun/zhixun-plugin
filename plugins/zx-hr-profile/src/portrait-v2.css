@@ -88,7 +88,7 @@
     background:linear-gradient(108deg,var(--surface) 30%,var(--tint) 140%);border-color:var(--tintBorder);gap:25px}
   & .v2-judgment {flex:1;min-width:0}
   & .v2-judgment h3, & .v2-jump, & .v2-tile>span, & .v2-evidence button,
-  & .v2-tablehead button, & .v2-answer b {display:flex;align-items:center;gap:7px;color:var(--blueText);font-weight:600}
+  & .v2-tablehead button {display:flex;align-items:center;gap:7px;color:var(--blueText);font-weight:600}
   & .v2-judgment h3 {font-size:16px;margin-bottom:8px}
   & .v2-judgment img {width:23px;height:23px}
   & .v2-judgment h2 {font-size:clamp(20px,1.7cqw,27px);margin:0 0 6px}
@@ -131,19 +131,12 @@
   & .v2-tile:hover {border-color:var(--hp-rule);background:var(--tile)}
   & .v2-tile :is(p,small), & .v2-answer span {color:var(--secondary);line-height:1.65}
   & .v2-filters, & .v2-filters label {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  & .v2-filters label, & .v2-filters select, & .v2-query input {background:var(--surface);color:var(--ink);
+  & .v2-filters label, & .v2-filters select {background:var(--surface);color:var(--ink);
     border:1px solid var(--grid);border-radius:9px;padding:8px 14px;font-size:15px;min-height:42px}
   & .v2-filters label {flex-wrap:nowrap;flex:1;min-width:180px;max-width:480px}
   & .v2-filters label:focus-within {border-color:var(--blue)}
   & .v2-filters input {flex:1;min-width:0;outline:none}
   & .v2-directory>.v2-tablehead button:last-child {margin-left:auto}
-  & .v2-query {position:absolute;inset:82px 0 0 auto;background:var(--surface);padding:18px;width:min(100%,430px);
-    box-shadow:-8px 6px 35px #112e581a;border-left:1px solid var(--grid);z-index:6;overflow:auto}
-  & .v2-query .v2-tablehead button {margin-left:auto}
-  & .v2-query input {width:100%;margin:12px 0;background:var(--raised)}
-  & .v2-answer {display:grid;width:100%;text-align:left;padding:12px 4px;gap:5px;border-top:1px solid var(--grid)}
-  & .v2-answer:hover {background:var(--tint)}
-  & .v2-answer span {font-size:14px}
   @container hr (max-width:1230px) {
     & .profile-ribbon {gap:8px}
     & .pr-dimensions, & .pr-actions {padding-left:6px;gap:3px}

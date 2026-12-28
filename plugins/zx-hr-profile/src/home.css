@@ -244,7 +244,6 @@
     & > header label {width:100%}
     & > header input {width:100%}
     & .hp-picker-body[data-tree=true] {display:block}
-    & [data-tree=true] .hp-map {display:none}
     & .hp-tree {border:none;padding:0}
     & .hp-tree-list {max-height:none}
   }

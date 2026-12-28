@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
-import { OrgDashboard } from './OrgDashboard'
+import { FocusBoard } from './FocusBoard'
+import { ProfileDialogue } from './ProfileDialogue'
+import { Loading, Generation } from './Loading'
 import type { Signals } from './org-reading'
 import { ProfileRibbon } from './ProfileRibbon'
 import { BookBoard, BookPerson, LocalRows, type BookOverview, type BookRecord, type LocalMember } from './LocalRoster'
@@ -38,7 +40,7 @@ function Metrics({data}: {data: Metric[]}) {
     <span key={key}><small>{key}</small><strong>{displayCell(val)}</strong></span>)}</div>
 }
 
-function EvidenceTable({table, inspect, compact=false}: {table: Evidence; inspect: Inspect; compact?: boolean}) {
+function EvidenceTable({table, inspect, role, compact=false}: {table: Evidence;role?:string; inspect: Inspect; compact?: boolean}) {
   const size = compact ? 4 : 12
   const [page, to] = useState(0)
   const n = table.rows.length
@@ -48,7 +50,7 @@ function EvidenceTable({table, inspect, compact=false}: {table: Evidence; inspec
     {n ? <div className="v2-scroll"><table aria-label={table.title}>
       <thead><tr>{table.columns.map(c=><th key={c}>{c}</th>)}</tr></thead>
       <tbody>{table.rows.slice(page*size,(page+1)*size).map(({values,employee},i)=>
-        <tr key={i}>{values.map((cell,j)=><td key={j} data-mark={typeof cell==='string' && cell.startsWith('排期冲突') ? 'warn' :
+        <tr key={i} data-selected={!!role&&values[0]===role}>{values.map((cell,j)=><td key={j} data-mark={typeof cell==='string' && cell.startsWith('排期冲突') ? 'warn' :
           cell==='独立完成' || cell==='通过' ? 'pass' : undefined}>
           {employee && j===link?<button onClick={()=>inspect(employee)}>{displayCell(cell)}<I k="right" s={14}/></button>:displayCell(cell)}
         </td>)}</tr>)}</tbody>
@@ -120,26 +122,6 @@ function Catalog({group,back,openEngine}: Props) {
   </section>
 }
 
-function Questions({p,navigate,close}: {p:Profile; navigate:(i:number)=>void; close:()=>void}) {
-  const [term,search]=useState('')
-  const terms=p.sections.length===4?
-    ['分工 岗位职责 主责 复核 上级 汇报 管理跨度 结构','新人 队伍 专业 年龄 学历 职级 接续 梯队 配置 缺人 编制 补岗 招聘 授权评审','项目 排班 依赖 交付 并行 任务','工时 投入 加班 支援']:
-    ['身份 背景 岗位 任职','成长 历练 经历 工作过程','专业 能力 授权 技能 360','性格 偏好','成就 成果 绩效 贡献','工时 投入 加班 出差','敬业 体验']
-  const matches=p.sections.map((s,i)=>({s,i})).filter(({s,i})=>{
-    if(!term.trim()) return true
-    return (terms[i]+' '+s.title+' '+s.heading+' '+s.detail).split(/\s+/)
-      .some(s=>s.length>=2&&(normalize(term).includes(normalize(s))||normalize(s).includes(normalize(term))))
-  })
-  return <div className="v2-query"><div className="v2-tablehead"><h2>智询</h2>
-    <span>查询画像依据</span><button aria-label="关闭智询" onClick={close}><I k="x"/></button></div>
-    <input autoFocus type="search" aria-label="查询画像依据" placeholder="查询当前画像依据" maxLength={80}
-      value={term} onChange={e=>search(e.target.value)}/>
-    {!matches.length && <p>未找到对应依据。请尝试维度名称或相关关键词。</p>}
-    {matches.map(({s,i})=><button className="v2-answer" key={s.title} onClick={()=>{navigate(i+1);close()}}>
-      <b>{s.title}<I k="right" s={16}/></b><strong>{s.heading}</strong><span>{s.detail}</span></button>)}
-  </div>
-}
-
 function OrgTree({group,path=[],enter}:{group:GroupV2;path?:number[];enter:(path:number[])=>void}){
   const branches=organizationBranches(group,'').filter(u=>!path.length||u.index===path[0])
   return <Card className="oi-tree" aria-label="组织结构图">
@@ -168,31 +150,33 @@ function ReportingTree({tree,choose}:{tree:Reporting;choose:(table:string)=>void
   </Card>
 }
 
-function OrgDetail({p,group,path,enter,tab,inspect,more,table}:{
-  p:Profile;group:GroupV2;path?:number[];enter:(path:number[])=>void;tab:number;inspect:Inspect;more:()=>void;table?:string
+function OrgDetail({p,group,path,enter,tab,inspect,more,table,role}:{
+  p:Profile;group:GroupV2;path?:number[];enter:(path:number[])=>void;tab:number;inspect:Inspect;more:()=>void;table?:string;role?:string
 }){
   const s=p.sections[tab-1]
+  const focused=!!p.insights?.facts
   const [selected,choose]=useState(table)
   const current=s.tables.find(t=>t.title===selected)??s.tables.find(t=>t.rows.length)??s.tables[0]
   return <div className="v2-body oi-detail" data-planned={!!s.basis}>
-    <section className="v2-title"><h1>{path?.length===2?p.subtitle+' - '+p.title:p.title}</h1>
+    {!focused&&<section className="v2-title"><h1>{path?.length===2?p.subtitle+' - '+p.title:p.title}</h1>
       {s.basis&&<span className="oi-basis">{s.basis}</span>}
       {path?.length===2&&<Button variant="outline" onClick={more} aria-label={'成员 '+p.count}><I k="people" s={18}/>成员名册</Button>}
-    </section>
-    {tab===1&&(s.hierarchy?<ReportingTree tree={s.hierarchy} choose={choose}/>:<OrgTree {...{group,path,enter}}/>)}
-    <Card className="oi-verdict">
+    </section>}
+    {focused&&path?.length===2&&<div className="pf-detail-head"><h2>{tab===1?'岗位与分工':'人员明细'}</h2><button className="pf-link" onClick={more} aria-label={'成员 '+p.count}>成员名册<I k="right" s={16}/></button></div>}
+    {tab===1&&(!focused||s.hierarchy||path?.length!==2)&&(s.hierarchy?<ReportingTree tree={s.hierarchy} choose={choose}/>:<OrgTree {...{group,path,enter}}/>)}
+    {!focused&&<Card className="oi-verdict">
       <div className="v2-judgment">
         <h3>{s.title}</h3><h2>{s.heading}</h2><p>{s.detail}</p>
       </div>
       {s.bars.length>0?<Bars section={s}/>:<Metrics data={s.metrics}/>}
-    </Card>
+    </Card>}
     {current&&<Card className="oi-sources">
       <nav aria-label="选择明细">{s.tables.map(t=>
         <button aria-pressed={t===current} key={t.title} onClick={()=>choose(t.title)}>{t.title}</button>)}</nav>
-      <EvidenceTable key={current.title} table={current} inspect={inspect}/>
+      <EvidenceTable key={current.title} table={current} inspect={inspect} role={role}/>
       {s.basis&&<p className="oi-source-note">{current.source}</p>}
     </Card>}
-    {s.outlook&&<Card className="oi-outlook">
+    {!focused&&s.outlook&&<Card className="oi-outlook">
       <button onClick={()=>choose('年度规划')}><span>2027 年规划</span>
         <b>{s.outlook.current} → {s.outlook.next} 人</b><I k="right" s={18}/></button>
       {s.outlook.roles.map(([role,now,next])=><div key={role}>
@@ -205,7 +189,8 @@ function OrgDetail({p,group,path,enter,tab,inspect,more,table}:{
 function View({p,tab,to,inspect,more,person,report}:
   {p:Profile;tab:number;to:(i:number)=>void;inspect:Inspect;more:()=>void;
    person:boolean;report:boolean}) {
-  const current=tab?p.sections[tab-1]:p.sections[p.focus]
+  const focus=person?p.focus:Math.min(1,p.focus)
+  const current=tab?p.sections[tab-1]:p.sections[focus]
   const bars=tab?current:p.sections[person?5:0]
   const icons=person?employeeIds:ids
   const reduce=useReducedMotion()
@@ -221,7 +206,7 @@ function View({p,tab,to,inspect,more,person,report}:
         <h3><img src={brand} alt=""/> {tab?current.title:'智询洞察'}</h3>
         <h2>{tab?current.heading:p.headline}</h2>
         <p>{tab?current.detail:p.detail}</p>
-        {!tab && <button className="v2-jump" onClick={()=>to(p.focus+1)}>查看{current.title}依据 <I k="right" s={16}/></button>}
+        {!tab && <button className="v2-jump" onClick={()=>to(focus+1)}>查看{current.title}依据 <I k="right" s={16}/></button>}
       </div>
       {bars.bars.length>0?<Bars section={bars}/>:current.metrics.length>0?<Metrics data={current.metrics}/>:null}
     </Card>}
@@ -229,7 +214,7 @@ function View({p,tab,to,inspect,more,person,report}:
       <>
         {!report && current.tables.length>0 && <Card><EvidenceTable table={current.tables[0]} inspect={inspect} compact/></Card>}
         <div className="v2-dimlist" data-person={person} data-report={report}>
-          {p.sections.map((s,i)=><button key={s.title} className="v2-tile" onClick={()=>to(i+1)}>
+          {(person?p.sections:p.sections.slice(0,2)).map((s,i)=><button key={s.title} className="v2-tile" onClick={()=>to(i+1)}>
             <span><I k={icons[i]}/>{s.title}<I k="right" s={16}/></span>
             <strong>{s.heading}</strong>
             {report ? <p>{s.detail}</p> : <small>{(person && (i===3||i===6))?s.detail:s.metrics.map(([k,v])=>k+' '+v).join('　') || s.detail}</small>}
@@ -244,6 +229,9 @@ export function PortraitSession(props:Props) {
   const [employee,setEmployee]=useState('')
   const [list,setList]=useState(path===undefined)
   const [orgTab,setOrgTab]=useState(0)
+  const [year,plan]=useState<number>()
+  const [topic,select]=useState('')
+  const [role,highlight]=useState('')
   const [table,pickTable]=useState<string>()
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
@@ -272,7 +260,7 @@ export function PortraitSession(props:Props) {
     return ()=>abort.abort()
   },[cacheKey,roster,catalog,person,path,employee,group,attempt])
   useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey,table])
-  const navigate=(i:number,tableName?:string)=>{if(!person)pickTable(tableName);setReport(false);setQuery(false);if(person)setPersonTab(i);else setOrgTab(i)}
+  const navigate=(i:number,tableName?:string)=>{if(!person&&(i<0||i>2))return;if(!person){pickTable(tableName);highlight('')}setReport(false);setQuery(false);if(person)setPersonTab(i);else setOrgTab(i)}
   const clearResult=()=>{retry(0);update(undefined)}
   const inspect=(id:string)=>{setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
   const leave=()=>{
@@ -293,34 +281,39 @@ export function PortraitSession(props:Props) {
       {!roster && (p?
         <>
           <ProfileRibbon kind={person?'person':'org'} active={report?-1:tab} insights
-            navigate={navigate} dimensionLabels={p.sections.map(s=>s.title)}
-            chat={{open:query,toggle:()=>setQuery(!query)}}
+            navigate={navigate} dimensionLabels={(person?p.sections:p.sections.slice(0,2)).map(s=>s.title)}
+            chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
-              <button aria-pressed={report} onClick={()=>{setReport(!report);setQuery(false)}}><I k="report"/>汇报</button></>}>
+              <button aria-pressed={report} onClick={()=>{setReport(!report)}}><I k="report"/>汇报</button></>}>
             <button className="hr-back" onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
             {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
+          <div className="pf-stage" data-chat={query&&!report}>
+          <ProfileDialogue key={cacheKey} p={p} tab={tab} person={person} open={query&&!report} year={year} when={group.date??""}
+            close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
+          <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
             {person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
             !person&&!report&&!tab&&p.bookOverview&&p.count!=null?
               <BookBoard title={p.title} count={p.count} summary={p.bookOverview} enter={props.enter} to={navigate}
                 more={()=>{setQuery(false);setList(true)}}/>:
-            !person&&!tab&&!report&&p.insights?.facts&&p.count!=null?
-              <OrgDashboard key={cacheKey} title={p.title} unit={p.subtitle} count={p.count} insights={p.insights}
-                enter={props.enter} to={navigate} more={()=>{setQuery(false);setList(true)}} inspect={inspect}
-                ask={()=>setQuery(true)} assignment={p.sections[0].heading} skillRows={p.sections[2].tables.find(t=>t.title==='技能核对')?.rows.map(r=>r.values)}/>:
+            !person&&p.insights?.facts&&p.count!=null?
+              <FocusBoard name={path?.length===2?p.subtitle+' - '+p.title:path?.length?p.title:p.title+'画像'}
+                p={p} tab={report?0:tab} {...{year,plan,topic,select,role,highlight}} report={report} enter={props.enter} to={navigate} more={()=>setList(true)}>
+                {tab>0&&!report&&<OrgDetail key={tab+'-'+table} {...{p,group,path,tab,table,inspect,role}} enter={props.enter} more={()=>setList(true)}/>}
+              </FocusBoard>:
             !person&&tab>0&&!report&&(p.insights||p.bookOverview)?
               <OrgDetail key={cacheKey+'-'+tab+'-'+table} {...{p,group,path,tab,table,inspect}} enter={props.enter}
                 more={()=>{setQuery(false);setList(true)}}/>:
             <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} to={navigate}
               more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
-          </div>
-          {query && <Questions p={p} navigate={navigate} close={()=>setQuery(false)}/>}
+          </Generation>
+          </div></div>
         </>:<div className="v2-state" role="status">
-          {result?.id===cacheKey?<><span>未能读取当前人员信息，请重试</span><Button onClick={refresh}>重新读取</Button></>:
-            <span>正在核对任职、任务与履职记录</span>}
+          {result?.id===cacheKey?<><span>未能读取当前画像，请重试</span><Button onClick={refresh}>重新读取</Button></>:
+            <Loading announce={false}/>}
           <Button variant="outline" onClick={leave}>返回{prev}</Button>
         </div>)}
     </>}

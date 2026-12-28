@@ -20,6 +20,8 @@ export async function checkLocalBook({page,app,out}) {
   const dark=async(on)=>page.evaluate(b=>document.body.toggleAttribute('data-ds-dark-theme',b),on)
   page.setDefaultTimeout(16000)
   await at('.hp-unit').first().waitFor()
+  const twoDimensions=!!await at('.hp-tree button[aria-controls=hp-department-list]').count()
+  if(twoDimensions)await click('组织结构图')
   assert.equal(await at('.hp-unit').count(),5)
   const focused=await button('查看质控部画像').isVisible()
   if(process.env.HR_VERIFY_FOCUS==='1')assert.ok(focused)
@@ -51,7 +53,14 @@ export async function checkLocalBook({page,app,out}) {
   await clean()
   await click('工作台首页')
   console.log('PASS welcome, group, 5 units,',departments,'departments,',groups,'HQ departments and staffing')
-  if(focused){
+  if(focused&&twoDimensions){
+    await click('查看飞创公司画像')
+    await at('.pf-nodes').waitFor()
+    assert.equal(await at('.pf-nodes button').count(),17)
+    assert.equal(await at('.pr-dimensions button').count(),4)
+    await clean()
+    await click('工作台首页')
+  }else if(focused){
     const work=at('.od-group[data-topic="2"]')
     const team=at('.od-priorities button.od-priority-row')
     const openWork=async()=>{
