@@ -1,5 +1,6 @@
+import {useDirectPlans} from './WorkPriorities'
 import { PeerBoard } from './PeerBoard'
-import { validatePeers, type Peer } from './peer-insights'
+import { benchmark, validatePeers, type Peer, type Benchmark } from './peer-insights'
 import { ProfessionalReview } from './ProfessionalReview'
 import { StructureReview } from './StructureReview'
 import { deriveStructure } from './structure-review'
@@ -28,7 +29,7 @@ type Reporting = {label:string;span:number;direct:number;branches:[string,number
 type Dimension = {title: string; heading: string; detail: string; metrics: Metric[]; bars: [string, number][];
   basis?:string;hierarchy?:Reporting;outlook?:{current:number;next:number;roles:[string,number,number][]};
   tables: Evidence[]}
-type Profile = { peers?:Peer[]; title: string; subtitle: string; headline: string; detail: string;
+type Profile = { peers?:Peer[];refData?:Benchmark; title: string; subtitle: string; headline: string; detail: string;
   bookRecord?:BookRecord; bookOverview?:BookOverview;
   count?: number; newcomers?: number; insights?: Signals; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
@@ -314,7 +315,9 @@ export function PortraitSession(props:Props) {
   const roster=list&&!person
   const cacheKey=JSON.stringify([path,employee,attempt])
   const [result,update]=useState<{id:string;p?:Profile}>()
-  const p=result?.id===cacheKey ? result.p : undefined
+  const loaded=result?.id===cacheKey ? result.p : undefined
+  const peers=useDirectPlans(loaded?.title??'',loaded?.peers)
+  const p=loaded&&peers?{...loaded,peers,refData:benchmark(group.profile.peers,path)}:loaded
   const reading=useMemo(()=>member&&p&&!p.bookRecord?
     readEmployee({profile:p,member,directory:group.directory,catalog:group.catalog,when:group.date??''}):undefined,[p,member,group])
   useEffect(()=>{
@@ -380,7 +383,7 @@ export function PortraitSession(props:Props) {
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
-            {!person&&p.peers?<PeerBoard rows={p.peers} title={p.title} tab={report?0:tab} report={report} ask={()=>setQuery(true)} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
+            {!person&&p.peers?<PeerBoard rows={p.peers} refData={p.refData} title={p.title} tab={report?0:tab} report={report} ask={()=>setQuery(true)} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
             !person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
               <StructureReview signals={p.insights} name={p.subtitle+' - '+p.title} people={tab===2} back={()=>navigate(0)}/>:
             !person&&tab>=2&&p.insights?.facts?

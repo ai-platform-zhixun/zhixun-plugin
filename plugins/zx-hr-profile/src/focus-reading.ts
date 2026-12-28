@@ -250,6 +250,7 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
     const insight=diagnose(p.insights,p.count??0)
     if(/出差/.test(question))return ['本月出差 '+p.insights.facts.travel+' 次。出差属于工作投入，不能直接折算为缺岗人数。']
     if(/负荷|工时|饱和度|运行情况/.test(question))return [insight.loadDecision.analysis,insight.loadDecision.advice]
+    if(work?.conditions?.length&&/重点工作|交付|验收|延期/.test(question))return [insight.workNote,'「'+work.conditions.join('」「')+'」按时完成。建议先落实验收条件，不据此增编。']
     if(/重点工作/.test(question)&&!work?.annual?.length)return [insight.workNote,work?.goal??''].filter(Boolean)
     if(/缺编|超编|缺岗|满编|岗位不足/.test(question))return [insight.teamNote,...insight.units.filter(r=>r.short||r.over).map(r=>r.name+'在册 '+amount(r.n)+'，缺编 '+amount(r.short)+'、超编 '+amount(r.over)+'。'),insight.action].filter(Boolean)
     if(!work?.annual?.length||!/重点工作/.test(question))return [insight.reading,insight.action].filter(Boolean)

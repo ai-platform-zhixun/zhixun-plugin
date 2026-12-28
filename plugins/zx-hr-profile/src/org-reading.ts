@@ -34,7 +34,7 @@ export type Signals = {
     levels?:number[];ladder?:{label:string;count:number;levels:number[];path?:number[]}[]}
   run:{day?:{date:string;present:number|null;leave:number|null;travel:number|null};level:string;trend:Period[];change:number|null;yearChange:number|null;rank:number|null;peers:number
     leave:number|null;lastLeave:number|null;follow?:[string,string,number,number][];extra:number|null}
-  work:{met:number;due:number;upcoming:number;gap?:number;overlap?:string;until?:string;owner?:string;backup?:string
+  work:{conditions?:string[];met:number;due:number;upcoming:number;gap?:number;overlap?:string;until?:string;owner?:string;backup?:string
     annual?:(YearPair&{path:number[]})[]
     initiatives?:(YearPair&{group:string;kind:'基础'|'应用'})[]
     priorities?:{label:string;direction:string;due:string;count:number;path:number[]}[]
@@ -143,7 +143,8 @@ export function diagnose(s:Signals,count:number){
   const pressureText=pressure&&points>0?pressure.name+'高负荷占比高于'+(children.length?'本组织':'部门')+'平均值 '+points+' 个百分点':highNote
   const late=ranked(children.filter(c=>c.due>c.met),c=>c.due-c.met)[0]
   const next=ranked(children.filter(c=>c.upcoming>0),c=>c.upcoming)[0]
-  const workNote=late?late.label+'有 '+(late.due-late.met)+' 项未按期验收':
+  const conditional=w.conditions?.length??0
+  const workNote=conditional?conditional+' 项有条件通过'+(missed>conditional?'，另有 '+(missed-conditional)+' 项未按期验收':'') :late?late.label+'有 '+(late.due-late.met)+' 项未按期验收':
     missed?missed+' 项未按期验收':next?next.label+'下月交付 '+next.upcoming+' 项':
     w.direction||(!w.due?'本月没有到期工作':'本月全部按期验收')
   const workRisk=!!(late||missed)
@@ -151,7 +152,7 @@ export function diagnose(s:Signals,count:number){
   const evidence=link?link.label+'缺编 '+link.facts.short+' 人，同时有 '+(link.due-link.met)+' 项未按期验收':
     workRisk?workNote:w.due?'本月 '+w.due+' 项工作均按期验收':'本月没有到期工作'
   const d=deriveStructure(s)
-  const delivery=missed?missed+' 项未按期验收':w.due?w.due+' 项全部按期验收':'本月无到期工作'
+  const delivery=conditional?workNote:missed?missed+' 项未按期验收':w.due?w.due+' 项全部按期验收':'本月无到期工作'
   const ongoing=sustained?sustained.name+'有 '+sustained.sustained+' 人连续三个月高负荷':''
   let reading=(!gap&&mix?'总量平衡，':'')+(link?'':structure+'，')+evidence+'。'+pressureText+'。'
   let action=''
@@ -183,7 +184,10 @@ export function diagnose(s:Signals,count:number){
   }else if(mix&&lack&&extra)action='先比较缺编和超编岗位的专业要求，技能匹配时优先内部调配。'
   else if(lack)action='先区分'+lack.name+'的长期空缺和阶段性需求。确有常态缺口时优先使用现有空编，内部无合适人选再招聘。'
   else if(extra)action='区分临时支援和长期超编，只有专业要求匹配才考虑向其他空岗调配。'
-  else if(workRisk){
+  else if(conditional){
+    reading=workNote+'。有条件通过的事项已按时完成，尚不能推断专业能力不足。'
+    action='先落实验收条件，涉及专业难点时再协调技术支持。'
+  }else if(workRisk){
     reading=evidence+'。'+(ongoing?ongoing+'。':'')+'仅凭延期无法认定专业能力不足。'
     action=sustained?loadDecision.advice:'延期不足以支持增编。若同一岗位长期承压，再评估内部调配和专业培养需求。'
   }else if(sustained){
