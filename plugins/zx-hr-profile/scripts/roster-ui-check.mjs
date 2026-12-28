@@ -6,7 +6,7 @@ export async function checkRosterSamples({page,desk,capture}) {
   await page.getByRole('button',{name:'员工画像',exact:true}).click()
   const items=[
     ['集团本部','商品一部','商品一部总监','农产品研究',3],
-    ['飞创公司','交易产品一部','软件开发工程师','交易系统开发',0],
+    ['飞创公司','交易产品部','软件开发工程师','交易系统开发',0],
   ]
   for(const [unit,dept,post,specialty,groups] of items){
     const accounts=desk.locator('.rg-person')

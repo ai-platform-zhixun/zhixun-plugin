@@ -7,7 +7,7 @@ import { signalsFor } from '../src/insight-signals.ts'
 const sample = JSON.parse(readFileSync(0, 'utf8'))
 const team = sample.pop()
 assert.equal(sample.length,11)
-assert.ok(liveReading(team, '交易产品一部').lead.every(p => p.text.length < 190))
+assert.ok(liveReading(team, '交易产品部').lead.every(p => p.text.length < 190))
 for (const x of sample) {
   const b = x.person.基本信息
   const task = x.person.成就信息.个人贡献[0]

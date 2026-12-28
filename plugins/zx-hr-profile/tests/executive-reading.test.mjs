@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { exampleReading, examples, liveReading, readingReport, selectedExample } from '../src/executive-reading.ts'
 
 const empty = { date:'2026-12-19', path:[], tags:[], count:0, units:[], depts:[], facts:{} }
-const sim = { ...empty, edition:'simulation', version:'V1.3-20261219',release:'SIM-1.3-ORG-d9ef64951f0b22488e60f6823ae7b6a7bb35b063acfa58800a3cd58894ebdf2f',count:1532 }
+const sim = { ...empty, edition:'simulation', version:'V1.3-20261219',release:'SIM-1.3-ORG-FC14-20261219-01',count:1532 }
 
 test('集团、部门及七人共用结论，完整版只增补依据',()=>{
   assert.equal(examples.length,9)

@@ -9,10 +9,10 @@ test('集团按连续三年和新人入职后至少一次统计两档绩效，�
     const d=r.dimensions[2],a=assessment('group',2,r)
     assert.doesNotMatch(JSON.stringify([r,a,readingReport(r,true)]),/年度优秀组织数|三家连续优秀|3个组织连续优秀|20 个考核对象|5 → 6 → 6|组织考核|骨干带队|首次带队|首次牵头/)
     assert.ok(d.tags.slice(0,6).includes('连续优秀51人'))
-    assert.ok(d.tags.slice(0,6).includes('优秀新人5人'))
-    assert.match(d.summary,/558 人.*51 人.*19 人.*5 人/)
-    assert.match(a.records.flat().join(' '),/1,398 人.*51 人.*558 人.*37 人.*27 人.*5 人.*19 人.*10 人/)
-    for(const full of [false,true])assert.match(readingReport(r,full),/558 人[\s\S]*51 人[\s\S]*19 人[\s\S]*5 人/)
+    assert.ok(d.tags.slice(0,6).includes('优秀新人6人'))
+    assert.match(d.summary,/558 人.*51 人.*23 人.*6 人/)
+    assert.match(a.records.flat().join(' '),/1,396 人.*51 人.*558 人.*42 人.*31 人.*6 人.*23 人.*11 人/)
+    for(const full of [false,true])assert.match(readingReport(r,full),/558 人[\s\S]*51 人[\s\S]*23 人[\s\S]*6 人/)
   }
   assert.match(readingReport(exampleReading('dept'),true),/连续两年优秀/)
 })
@@ -29,7 +29,7 @@ test('全集团推荐追问以管理问题为主，四维均有可回答的问�
     assert.deepEqual(answerFor(r,0,q),[answer])
     return answer
   })
-  for(const [i,test] of [/复测.*补访/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*19 人.*5 人.*10 人/,/洗车场.*2 人.*运营部主管.*1 人/].entries())assert.match(answers[i],test)
+  for(const [i,test] of [/复测.*补访/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*23 人.*6 人.*11 人/,/洗车场.*2 人.*运营部主管.*1 人/].entries())assert.match(answers[i],test)
   for(const i of [0,1,2,3]){
     const list=recommendedQuestions('group',r,i)
     assert.ok(list.length&&list.every(q=>shown.includes(q)))

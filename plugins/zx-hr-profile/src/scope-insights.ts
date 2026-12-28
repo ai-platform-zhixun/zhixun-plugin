@@ -37,8 +37,10 @@ const scopeName=(x:Data)=>x.path.length===2?x.depts?.[x.path[1]]?.label:x.units?
 // A department's work determines which operational question matters. Numbers always
 // come from the selected cohort and the separate work records below.
 const operations:[RegExp,string,string][]=[
+  [/智能产品部$/,'智能产品研发与应用','产品迭代时需安排需求评审和上线复核'],
+  [/技术平台部$/,'技术平台建设与维护','平台升级前要确认应用兼容性和回退安排'],
   [/交易部$/,'交易运行与会员服务','交易参数调整和盘中处置需要有人分别负责'],
-  [/人力资源|党委组织/,'岗位配置与人才培养','轮岗和接替计划应先覆盖缺少后备的岗位'],
+  [/人力资源|人力部|党委组织/,'岗位配置与人才培养','轮岗和接替计划应先覆盖缺少后备的岗位'],
   [/纪检|审计|合规|法律/,'内控与监督','专项检查和日常监督同时开展时，需保留独立审核人选'],
   [/信息|系统|数据中心|开发|产品|运维|质控/,'系统建设与运行','集中上线前要预留业务验证、应急处置和值守人手'],
   [/测试/,'测试交付与客户验收','交付高峰要为客户复测和验收留出时间'],
@@ -104,6 +106,11 @@ function team(x:Data,r:Reading,c:Coverage,tag:SetTag,curated:boolean) {
   const detail=dept?unit+' · '+name+'，在册 '+n+' 人。':'覆盖 '+branchCount+' 个具名部门，单位在册 '+n+' 人。'
   const criteria='以当前行政归属统计，同一员工只计一次。'
   tag(0,'组织网络',size,detail,overview,criteria)
+  const newcomers=get('新人')
+  const entry='近三年首次加入集团的新人 '+share(newcomers,n)+'。'
+  const focusEntry=dept&&newcomers>0&&newcomers*2>=n
+  const entryTag='新人占'+pct(newcomers,n)
+  if(dept&&newcomers)tag(0,'岗位与资历',entryTag,entry,'入职记录','按首次加入集团的日期计算，集团内调动不重复计入。')
   tag(0,'人员分布','男'+male+'人 · 女'+female+'人',gender,overview,'男女各自占在册人数的比例，仅描述队伍构成。')
   tag(0,'人员分布','党员占'+pct(party,n),partyLine,'组织党群汇总','包含预备党员，按组织汇总，未关联个人身份。')
   tag(0,'教育背景',school,edu,'学历与学位登记','按已取得的最高学位统计，硕士、博士不重复。')
@@ -189,11 +196,16 @@ function team(x:Data,r:Reading,c:Coverage,tag:SetTag,curated:boolean) {
       title=priority
       summary=unitRow.text[2]+summary
     }
+    if(index===0&&focusEntry){
+      title=primary=entryTag
+      summary=entry+summary
+      next='核对新人带教分工和独立承担任务的进度。'
+    }
     const chosen=[...new Set([primary,...c.panels[index].map(a=>a.label)])].filter(v=>!v.startsWith('党员')&&!/^男\d/.test(v)).slice(0,4)
     const d=r.dimensions[index]
     Object.assign(d,{tags:chosen,summary,proof:c.panels[index].map(a=>a.fact),next,bars})
-    const concise=index===0?years+edu:index===1?(unitRow&&where===1?unitRow.text[2]:'')+staffLead:unitRow&&priority&&where===2?unitRow.text[2]:progress?work:valid?perf:study
-    const leadTitle=unitRow&&priority&&index===where?priority:[
+    const concise=index===0?(focusEntry?entry:years)+edu:index===1?(unitRow&&where===1?unitRow.text[2]:'')+staffLead:unitRow&&priority&&where===2?unitRow.text[2]:progress?work:valid?perf:study
+    const leadTitle=index===0&&focusEntry?entryTag:unitRow&&priority&&index===where?priority:[
       Math.abs(ageGap)>=10?(ageGap>0?'40岁以下占比高':'40岁以下占比低'):'年龄与学历',
       unassigned?'轮岗待交接':planned?'轮岗与接续':'岗位变化',
       progress?(progress.pending.length?'分工进展':'分工均已完成'):'人才表现'

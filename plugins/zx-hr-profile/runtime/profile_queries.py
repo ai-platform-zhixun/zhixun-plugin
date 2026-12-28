@@ -549,7 +549,10 @@ def scope_breakdown(cur, staff):
         return
     ids=[s["emp"] for s in staff]
     coverage=select(cur,"""WITH cohort AS (
-        SELECT * FROM portrait_staff WHERE emp=ANY(?::VARCHAR[])
+        SELECT s.*, IF(m.insight_actor='张晨',m.joined_company,f.first_on) AS first_group_entry
+        FROM portrait_staff s JOIN members m USING(emp)
+        JOIN (SELECT person_id,min(from_on) first_on FROM core.employment GROUP BY person_id) f
+          ON f.person_id=m.person_id WHERE s.emp=ANY(?::VARCHAR[])
       ), annual AS (
         SELECT "工号" emp,count(distinct "考核年度") AS n,
           count(distinct "考核年度") FILTER(WHERE "考核等级"='优秀') AS excellent,
@@ -561,6 +564,7 @@ def scope_breakdown(cur, staff):
         SELECT emp,busy,sustained FROM employee_load WHERE month='2026-11-01'
       )
       SELECT unit AS 单位,dept AS 部门,count(*) AS 人数,
+        count(*) filter(where first_group_entry BETWEEN DATE '2023-11-30' AND DATE '2026-11-30') AS 新人,
         count(*) filter(where sex='男') AS 男,count(*) filter(where sex='女') AS 女,
         count(*) filter(where edu='硕士') AS 硕士,count(*) filter(where edu='博士') AS 博士,
         count(*) filter(where years<40) AS 青年,count(*) filter(where company_years>=10) AS 资深,

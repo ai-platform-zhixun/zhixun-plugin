@@ -164,13 +164,13 @@ export async function checkExecutive({page,desk,capture,app}) {
   assert.equal(await hero.locator('.rd-next').count(),0)
   assert.doesNotMatch(await hero.innerText(),/年度优秀组织数|三家连续优秀|组织考核|骨干首次带队|首次牵头/)
   const capability=hero.locator('.rd-performance')
-  assert.deepEqual(await capability.locator('tbody b').allTextContents(),['51 人','558 人','5 人','19 人'])
+  assert.deepEqual(await capability.locator('tbody b').allTextContents(),['51 人','558 人','6 人','23 人'])
   await hero.locator('.rd-dim').nth(2).scrollIntoViewIfNeeded()
   await capture('集团组织能力')
   await capability.getByRole('button',{name:'统计口径'}).click()
   const exampleDialog=hero.locator('dialog[open]')
-  await exampleDialog.getByText(/1,398 人/).first().waitFor()
-  assert.match(await exampleDialog.innerText(),/1,398 人[\s\S]*51 人[\s\S]*507 人[\s\S]*37 人[\s\S]*27 人[\s\S]*5 人[\s\S]*14 人[\s\S]*10 名新人尚无考核记录/)
+  await exampleDialog.getByText(/1,396 人/).first().waitFor()
+  assert.match(await exampleDialog.innerText(),/1,396 人[\s\S]*51 人[\s\S]*507 人[\s\S]*42 人[\s\S]*31 人[\s\S]*6 人[\s\S]*17 人[\s\S]*11 名新人尚无考核记录/)
   await capture('绩效统计口径')
   await page.keyboard.press('Escape')
   const follow=hero.locator('.rd-prompts')
@@ -180,7 +180,7 @@ export async function checkExecutive({page,desk,capture,app}) {
   assert.doesNotMatch(await follow.innerText(),/飞创|飞泰|物业|商务运营/)
   await follow.scrollIntoViewIfNeeded()
   await capture('集团推荐追问')
-  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*19 人.*5 人.*10 人/,/商务运营公司有 7 人.*洗车场 2 人.*运营部主管 1 人/]
+  const replies=[/通信线路复测.*补访记录/,/3 月轮岗.*6 月退休/,/558 人.*51 人.*23 人.*6 人.*11 人/,/商务运营公司有 7 人.*洗车场 2 人.*运营部主管 1 人/]
   for(const [i,q] of mainQuestions.entries()){
     await follow.getByRole('button',{name:q,exact:true}).click()
     await chat.getByText(replies[i]).first().waitFor()

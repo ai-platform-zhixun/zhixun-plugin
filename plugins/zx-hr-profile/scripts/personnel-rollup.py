@@ -38,7 +38,7 @@ def export(db):
 
     pairs = db.execute("""SELECT dept,sum(hours),sum(days) FROM employee_load JOIN members USING(emp)
         WHERE month='2026-11-01' AND ((unit='集团本部' AND dept IN ('信息科技一部','信息科技二部'))
-          OR (unit='飞创公司' AND dept IN ('系统部','交易产品一部','北京分公司 / 开发部'))
+          OR (unit='飞创公司' AND dept IN ('系统部','交易产品部','技术平台部'))
           OR (unit='飞泰公司' AND dept='技术测试部'))
         GROUP BY dept ORDER BY sum(hours)/sum(days) DESC,dept""").fetchall()
     if len(pairs)!=6:
