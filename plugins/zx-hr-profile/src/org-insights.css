@@ -386,7 +386,7 @@
   & .od-summary header{color:var(--oi-blue);gap:10px;white-space:nowrap}
   & .od-summary h2{font-size:1.2em;font-weight:650}
   & .od-summary p{line-height:1.63;flex:1;font-size:1.04em;letter-spacing:.007em}
-  & .od-summary strong{font-weight:600}
+  & .od-summary strong{display:block;margin-top:4px;font-weight:600}
   & .od-summary button,& .od-flow{gap:.3em;color:var(--oi-blue);font-weight:550;min-height:36px;white-space:nowrap}
   & .od-summary button:hover,& .od-flow:hover,& .oi-link:hover{text-decoration:underline;text-underline-offset:4px}
   & .oi-rail{z-index:2}

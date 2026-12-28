@@ -1,3 +1,4 @@
+import { deriveStructure } from './structure-review'
 import { useEffect, useRef, useState } from 'react'
 import { I } from './Charts'
 import { PortraitConversation, PortraitTurn } from './PortraitConversation'
@@ -60,6 +61,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year}:{
     if(open&&follow.current&&log.current)log.current.scrollTop=log.current.scrollHeight
   },[turns,pending,open])
   const choices=person?p.sections.map(s=>s.title+'怎么样？'):[
+    ...(p.insights&&deriveStructure(p.insights)?.scenario?['不增编，如何补强中级力量？']:[]),
     '哪些岗位还没有人员？','哪些岗位缺编或超编？','人员配置有哪些问题？','哪些岗位负荷集中？','重点工作进展如何？',
     ...(p.sections[1].tables.some(t=>t.title==='年度规划')?['2027 年岗位规划有什么变化？']:[]),
     ...(p.insights?.team.staffing?['各职级比例如何？','管理岗比例和副职配置如何？','在册和实际在岗各多少人？']:[]),
