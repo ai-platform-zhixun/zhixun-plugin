@@ -6,12 +6,14 @@ import { appendTurn, chatReply, type Turn } from './portrait-chat'
 import { ChatQuestions } from './ChatQuestions'
 import { Loading } from './Loading'
 import { organizationReply, type FocusProfile } from './focus-reading'
+import { employeeAnswer, leaderQuestions, type EmployeeReading } from './employee-reading'
 import brand from './brand.png'
 
-function answer(p:FocusProfile,person:boolean,question:string,tab:number,year?:number){
+function answer(p:FocusProfile,person:boolean,question:string,tab:number,year?:number,reading?:EmployeeReading){
   const simple=chatReply(question,undefined,true)
   if(simple)return simple
   if(!person)return organizationReply(p,question,tab,year)
+  if(reading)return employeeAnswer(reading,question,tab)
   const terms=[/基本|学历|身份|岗位/,/经历|历练|背景/,/能力|专业|胜任|技能/,/风格|性格|偏好/,/成就|成果|贡献/,/工作投入|工时|出差|加班/,/敬业|体验/]
   const index=terms.findIndex(re=>re.test(question))
   const exact=p.sections.find(s=>question.includes(s.title))
@@ -20,7 +22,8 @@ function answer(p:FocusProfile,person:boolean,question:string,tab:number,year?:n
 }
 
 type Pending={turn:Turn;index:number}
-export function ProfileDialogue({p,tab,person,open,close,when,year}:{
+export function ProfileDialogue({p,tab,person,open,close,when,year,reading}:{
+  reading?:EmployeeReading
   p:FocusProfile;tab:number;person:boolean;open:boolean;close:()=>void;when:string;year?:number
 }){
   const [turns,save]=useState<Turn[]>([])
@@ -36,7 +39,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year}:{
   function ask(text:string){
     const question=text.trim()
     if(!question||pending)return
-    const reply=answer(p,person,question,tab,year)
+    const reply=answer(p,person,question,tab,year,reading)
     const turn={question,lines:reply.length?reply:['当前画像没有足够的记录。'],info:{id:++id.current,started:Date.now()}}
     edit('')
     follow.current=true
@@ -60,7 +63,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year}:{
   useEffect(()=>{
     if(open&&follow.current&&log.current)log.current.scrollTop=log.current.scrollHeight
   },[turns,pending,open])
-  const choices=person?p.sections.map(s=>s.title+'怎么样？'):[
+  const choices=person?[...(reading?leaderQuestions:[]),...p.sections.map(s=>s.title+'怎么样？')]:[
     ...(p.insights&&deriveStructure(p.insights)?.scenario?['不增编，如何补强中级力量？']:[]),
     '哪些岗位还没有人员？','哪些岗位缺编或超编？','人员配置有哪些问题？','哪些岗位负荷集中？','重点工作进展如何？',
     ...(p.sections[1].tables.some(t=>t.title==='年度规划')?['2027 年岗位规划有什么变化？']:[]),

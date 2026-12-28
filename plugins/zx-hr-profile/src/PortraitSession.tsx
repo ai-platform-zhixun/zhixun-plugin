@@ -1,6 +1,8 @@
 import { StructureReview } from './StructureReview'
 import { deriveStructure } from './structure-review'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { EmployeeDashboard } from './EmployeeDashboard'
+import { employeeTopics as employeeLabels, readEmployee } from './employee-reading'
 import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
@@ -33,7 +35,6 @@ type Inspect = (id: string) => void
 const matchPath = (a: number[], b: number[]) => b.every((v, i) => a[i] === v)
 const displayCell = (x: Cell) => x == null ? '—' : x
 const ids = ['tree', 'people', 'medal', 'clock']
-const employeeLabels = ['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度']
 const employeeIds = ['user', 'work', 'medal', 'compare', 'degree', 'clock', 'trend']
 const normalize = (v: string) => v.toLocaleLowerCase().replace(/\s+/g, '')
 
@@ -310,6 +311,8 @@ export function PortraitSession(props:Props) {
   const cacheKey=JSON.stringify([path,employee,attempt])
   const [result,update]=useState<{id:string;p?:Profile}>()
   const p=result?.id===cacheKey ? result.p : undefined
+  const reading=useMemo(()=>member&&p&&!p.bookRecord?
+    readEmployee({profile:p,member,directory:group.directory,catalog:group.catalog,when:group.date??''}):undefined,[p,member,group])
   useEffect(()=>{
     if(roster) return
     if(!person && !path?.length && !attempt) {update({id:cacheKey,p:group.profile});return}
@@ -369,7 +372,7 @@ export function PortraitSession(props:Props) {
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
           <div className="pf-stage" data-chat={query&&!report}>
-          <ProfileDialogue key={cacheKey} p={p} tab={person?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
+          <ProfileDialogue key={cacheKey} p={p} reading={reading} tab={person?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
@@ -378,6 +381,8 @@ export function PortraitSession(props:Props) {
             !person&&tab>0?<DimensionPending tab={tab} back={()=>navigate(0)}/>:
             person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
+            reading?<EmployeeDashboard reading={reading} tab={report?0:tab} report={report} to={navigate} ask={()=>setQuery(true)}
+              evidence={i=>p.sections[i].tables.map(t=><EvidenceTable table={t} inspect={inspect} key={t.title}/>)}/>:
             !person&&!p.insights?.facts&&p.bookOverview&&p.count!=null?
               <BookBoard title={p.title} count={p.count} summary={p.bookOverview} enter={props.enter} to={navigate}
                 more={()=>{setQuery(false);setList(true)}}/>:

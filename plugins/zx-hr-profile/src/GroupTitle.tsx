@@ -11,7 +11,7 @@ function Tower({x,y,scale}:{x:number;y:number;scale:number}) {
   </g>
 }
 
-export function GroupTitle({title}:{title?:string}={}) {
+export function GroupTitle({title,children}:{title?:string;children?:import('react').ReactNode}={}) {
   return <section className="pr-title">
     <svg className="pr-coast" viewBox="0 0 480 120" preserveAspectRatio="none" aria-hidden="true">
       {Array.from({length:12},(_,i)=><path key={i} fill="none" stroke="currentColor" strokeWidth=".8"
@@ -23,6 +23,6 @@ export function GroupTitle({title}:{title?:string}={}) {
       <path d="M92 128v-9l64-18 59 7 51-10 86 15v15" fill="var(--pr-glass)" stroke="currentColor"/>
       {[0,1,2,3].map(i=><path key={i} d={'M92 '+(119+i*5)+'l64-18 59 7 51-10 86 15'} fill="none" stroke="currentColor"/>)}
     </svg>
-    {title?<h1>{title}</h1>:<h2>大连商品交易所集团画像</h2>}
+    {children??(title?<h1>{title}</h1>:<h2>大连商品交易所集团画像</h2>)}
   </section>
 }

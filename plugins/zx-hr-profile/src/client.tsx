@@ -1,4 +1,5 @@
 import leader from './leader.css'
+import employeeStyles from './employee-dashboard.css'
 import insightSignals from './insight-signals.css'
 import rotationStyles from './rotation.css'
 import travelStyles from './travel.css'
@@ -94,6 +95,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
     node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles + '\n' + knowledgeStyles
+    node.textContent += '\n' + employeeStyles
     node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)
     return () => node.remove()
