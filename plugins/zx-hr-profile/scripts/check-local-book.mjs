@@ -80,7 +80,8 @@ export async function checkLocalBook({page,app,out}) {
       assert.match(await managers.innerText(),/管理岗 45 人/)
       assert.match(await managers.innerText(),/业务产品部缺 1 名副职/)
       assert.match(await managers.innerText(),/测试二部缺 1 名副职/)
-      assert.match(await at('.oi-grid').innerText(),/实际在岗 434 人/)
+      assert.match(await at('.pf-people .pf-metrics').innerText(),/实际在岗\s*434\s*人/)
+      assert.match(await at('.oi-grid .ev-grid').innerText(),/当日实际到岗\s*—/)
       if(out)await managers.screenshot({path:join(out,'飞创公司管理职数.png'),animations:'disabled'})
     }
     assert.equal(await at('.pr-dimensions button').count(),paused?6:4)
