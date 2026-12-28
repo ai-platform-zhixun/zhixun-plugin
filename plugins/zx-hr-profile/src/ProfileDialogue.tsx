@@ -1,3 +1,4 @@
+import { peerAnswer, type Peer } from './peer-insights'
 import { deriveStructure } from './structure-review'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { I } from './Charts'
@@ -11,7 +12,8 @@ import { employeeReview, questionGroups, type EmployeeReview } from './employee-
 import { playDemo } from './demo-playback'
 import brand from './brand.png'
 
-function answer(p:FocusProfile,person:boolean,question:string,tab:number,year?:number){
+function answer(p:FocusProfile & {peers?:Peer[]},person:boolean,question:string,tab:number,year?:number){
+  if(!person&&p.peers)return peerAnswer(p.peers,question,tab)
   if(!person)return organizationReply(p,question,tab,year)
   const terms=[/基本|学历|身份|岗位/,/经历|历练|背景/,/能力|专业|胜任|技能/,/风格|性格|偏好/,/成就|成果|贡献/,/工作投入|工时|出差|加班/,/敬业|体验/]
   const index=terms.findIndex(re=>re.test(question))
@@ -41,7 +43,7 @@ function Recommendations({ask,previous}:{ask:(q:string)=>void;previous?:Employee
 export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canvas,display}:{
   reading?:EmployeeReading
   canvas:EmployeeCanvas;display:Dispatch<SetStateAction<EmployeeCanvas>>
-  p:FocusProfile;tab:number;person:boolean;open:boolean;close:()=>void;when:string;year?:number
+  p:FocusProfile & {peers?:Peer[]};tab:number;person:boolean;open:boolean;close:()=>void;when:string;year?:number
 }){
   const [turns,save]=useState<Entry[]>([])
   const [partial,stream]=useState('')
@@ -93,7 +95,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canva
   useEffect(()=>{
     if(open&&follow.current&&log.current)log.current.scrollTop=log.current.scrollHeight
   },[turns,pending,open,partial])
-  const choices=person?p.sections.map(s=>s.title+'怎么样？'):[
+  const choices=person?p.sections.map(s=>s.title+'怎么样？'):p.peers?['哪些组织有编制空缺？','梯队需要怎么调整？','优先在哪做专业评定？','持续高负荷集中在哪？','重点工作进展如何？']:[
     ...(p.insights&&deriveStructure(p.insights)?.scenario?['不增编，如何补强中级力量？']:[]),
     '哪些岗位还没有人员？','哪些岗位缺编或超编？','人员配置有哪些问题？','哪些岗位负荷集中？','重点工作进展如何？',
     ...(p.sections[1].tables.some(t=>t.title==='年度规划')?['2027 年岗位规划有什么变化？']:[]),
