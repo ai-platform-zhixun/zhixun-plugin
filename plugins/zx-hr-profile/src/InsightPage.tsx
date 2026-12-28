@@ -591,9 +591,6 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee,
   return (<>
     {!presenting && toolbar(
         <div className="ix-head">
-          <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(true)}>
-            <I k="grid" s={15}/>汇报模式
-          </button>
           <details className="ix-data">
             <summary>数据说明</summary>
             <div>

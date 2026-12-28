@@ -143,27 +143,20 @@ export function Studio({
   const [reportType, write] = useState('')
   const cancel = useRef<AbortController>()
   const main = useRef<HTMLElement>(null),
-    navigation = useRef<HTMLDivElement>(null),
     chat = useRef<HTMLDivElement>(null)
-  // The host ribbon is outside the scrollport. The tabs inside it can wrap as chat opens.
   useLayoutEffect(() => {
     const view = main.current
-    const tabs = navigation.current
-    if (!emp || insightState.active || !view || !tabs) return
+    if (!emp || insightState.active || !view) return
     const fitProfile = () => {
-      const gap = Math.max(6, parseFloat(getComputedStyle(tabs).marginBottom))
-      const top = tabs.offsetHeight + gap
+      const top = parseFloat(getComputedStyle(view).paddingTop) || 0
       const room = view.clientHeight - top - parseFloat(getComputedStyle(view).paddingBottom)
-      view.style.setProperty('--profile-top', top + 'px')
       view.style.setProperty('--profile-height', Math.max(0, room) + 'px')
     }
     const observer = new ResizeObserver(fitProfile)
     observer.observe(view)
-    observer.observe(tabs, { box: 'border-box' })
     fitProfile()
     return () => {
       observer.disconnect()
-      view.style.removeProperty('--profile-top')
       view.style.removeProperty('--profile-height')
     }
   }, [emp, insightState.active, board])
@@ -292,6 +285,10 @@ export function Studio({
   const analysis = report(x, p, reportType === '员工面谈提纲')
   const a = x.path[0]
   useEffect(() => {
+    const dismiss = (e: PointerEvent) => {
+      if (e.target instanceof Element && !e.target.closest('.pr-popover,.pr-actions')) popup('')
+    }
+    document.addEventListener('pointerdown', dismiss)
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         popup('')
@@ -301,6 +298,7 @@ export function Studio({
     document.addEventListener('keydown', esc)
     return () => {
       cancel.current?.abort()
+      document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('keydown', esc)
     }
   }, [])
@@ -1455,63 +1453,47 @@ export function Studio({
       <span>{insightState.active ? '数据截至　' : '本地数据　'}{dataDate}</span>
     </button>
   )
-  const toolbar = (actions?: React.ReactNode) => (
-    <div className="hw-top" ref={navigation}>
-      {!board && canOpenChat && (
-        <button type="button" aria-label="展开智询" title="展开智询" onClick={insightState.active ? insightChat.focusChat : () => show(true)}>
-          <img src={brand} width={20} alt="" />
-          智询
-        </button>
-      )}
-      <div className="hw-org">
-        <button
-          aria-label={emp ? '切换员工' : '选择组织'}
-          onClick={() => (emp ? select({ path: [], tags: [] }) : toggle('org'))}
-        >
-          <I k={emp ? 'user' : 'org'} />
-          <span>{name}</span>
-          <I k="arrow" />
-        </button>
-      </div>
-      {!emp && (
-        <button
-          aria-label="分析人群"
-          className="wk-filter"
-          onClick={() => {
-            choose(scope.tags)
-            toggle('filter')
-          }}
-        >
-          <I k="people" s={17} />
-          {scope.tags.length ? '已选 ' + scope.tags.length + ' 项' : '人群'}
-        </button>
-      )}
-      <div className="pr-spacer" />
-      {(board || insightState.active) && dateButton}
-      {actions}
-      {!board && !insightState.active && (
-        <div className="hw-topics">
-          <button onClick={undo} disabled={!history.length}>
-            撤销
-          </button>
-          <button onClick={reset}>恢复默认</button>
-          <button onClick={() => toggle('topics')}>
-            <I k="stack" />
-            我的专题
-          </button>
-        </div>
-      )}
-      {menu && (
+  const toggleChat = () => {
+    popup('')
+    if (!insightState.active) show(!rail)
+    else if (insightChat.panel) insightChat.toggle(false)
+    else insightChat.focusChat()
+  }
+  const profileTools = !insightChat.presenting && <>
+    <button type="button" title={name} aria-label={emp ? '切换员工' : '选择组织'}
+      onClick={() => emp ? select({ path: [], tags: [] }) : toggle('org')}>
+      <I k={emp ? 'user' : 'org'} s={24}/>{emp ? '切换员工' : '切换组织'}
+    </button>
+    {!emp && <button type="button" aria-label="分析人群" className="wk-filter"
+      onClick={() => {choose(scope.tags);toggle('filter')}}>
+      <I k="tag" s={24}/>{scope.tags.length ? '已选 ' + scope.tags.length + ' 项' : '分析人群'}
+    </button>}
+    {insightState.active && <button type="button" className="lb-present" onClick={()=>{popup('');insightChat.setPresenting(true)}}>
+      <I k="report" s={24}/>汇报模式
+    </button>}
+    <button type="button" aria-expanded={menu==='more'} onClick={()=>toggle('more')}><I k="dots" s={24}/>更多</button>
+  </>
+  const toolbar = (actions?: React.ReactNode) => !menu ? null : (
+    <div className="pr-popover">
         <div className="wk-pop" data-place={menu}>
           <button className="wk-close" onClick={() => popup('')} aria-label="关闭">
             <I k="x" />
           </button>
-          {menu === 'org' ? (
+          {menu === 'more' ? <>
+            <b>更多操作</b>
+            {dateButton}
+            {actions}
+            {!board && !insightState.active && <>
+              <button onClick={undo} disabled={!history.length}>撤销</button>
+              <button onClick={reset}>恢复默认</button>
+              <button onClick={() => toggle('topics')}><I k="stack" />我的专题</button>
+            </>}
+          </> : menu === 'org' ? (
             <>
               <b>选择组织</b>
               <button onClick={() => selectOrganization([])}>集团整体</button>
               {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>selectOrganization([r.index])}>
-                {r.label}　{r.count} 人
+                {r.label}
               </button>)}
               {x.units.map((u, i) => x.rollups?.some(r=>r.index===i)?null:(
                 <button
@@ -1520,7 +1502,7 @@ export function Studio({
                   aria-pressed={i === a}
                   onClick={() => selectOrganization([i])}
                 >
-                  {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}　{u.count} 人
+                  {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}
                 </button>
               ))}
               {a !== undefined && (
@@ -1533,7 +1515,7 @@ export function Studio({
                       aria-pressed={i === x.path[1]}
                       onClick={() => selectOrganization([a, i])}
                     >
-                      {d.label ?? '未登记'}　{d.count} 人
+                      {d.label ?? '未登记'}
                     </button>
                   ))}
                 </>
@@ -1613,13 +1595,13 @@ export function Studio({
             </>
           )}
         </div>
-      )}
     </div>
   )
   return (
     <section data-hours="" data-wk="" data-board={board} data-reading={!board && insightState.active} className="hr-container">
       <ProfileRibbon kind={kind} active={insightState.active ? 0 : tab}
-        insights={!board && insightState.available} navigate={navigateProfile}>
+        insights={!board && insightState.available} navigate={navigateProfile} tools={profileTools}
+        chat={!board && !insightChat.presenting ? { open: !canOpenChat, toggle: toggleChat } : undefined}>
         {switcher}
       </ProfileRibbon>
       <div className="hr-stage">

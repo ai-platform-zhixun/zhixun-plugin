@@ -291,7 +291,7 @@ try {
     }
     console.log('PASS interactive analysis preview')
   } else if(interactive){
-    await page.locator('.hp-link').first().waitFor({timeout:45000})
+    await page.locator('.hp-unit').first().waitFor({timeout:45000})
     if(process.argv.includes('--check-utilization-label')){
       await page.getByRole('button',{name:'组织画像',exact:true}).click()
       await desk.locator('.ix').waitFor({timeout:45000})

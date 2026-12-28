@@ -16,7 +16,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
       const m = el.closest('main')
       m.scrollTop = down ? m.scrollHeight : 0
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
-      const tab = m.querySelector('.hw-top').getBoundingClientRect()
+      const tab = m.closest('.hr-container').querySelector('.profile-ribbon').getBoundingClientRect()
       const view = m.getBoundingClientRect()
       const style = getComputedStyle(m)
       const outer = el.getBoundingClientRect()
@@ -117,10 +117,9 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
       assert.ok(await opener.evaluate(async el => {
         const logo = el.querySelector('img')
         await logo?.decode()
-        return el === el.closest('.hw-top')?.firstElementChild && logo?.naturalWidth > 0 &&
-          logo.src.startsWith('data:image/png') &&
-          el.getBoundingClientRect().right <= el.closest('.hw-top').querySelector('.hw-org').getBoundingClientRect().left
-      }), label + '入口应在对象选择器左侧并使用智询标识')
+        return el === el.closest('.pr-dimensions')?.firstElementChild && logo?.naturalWidth > 0 &&
+          logo.src.startsWith('data:image/png') && !el.closest('.hr-container').querySelector('.hw-top')
+      }), label + '智询为首个功能键，使用智询标识并移除第二行')
     }
     await collapsed()
     await checkSignalRows(desk.locator('.ix-leader'),label)
@@ -258,7 +257,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   await desk.getByRole('button', { name: '返回花名册', exact: true }).click()
   await desk.locator('.rg-person').first().waitFor()
   await page.getByRole('button', { name: '工作台首页', exact: true }).click()
-  await page.locator('.hp-link').first().waitFor()
-  assert.equal(await page.locator('.hp-link').count(),7)
+  await page.locator('.hp-unit').first().waitFor()
+  assert.equal(await page.locator('.hp-unit').count(),7)
   console.log('PASS employee card bounds', audit.length)
 }

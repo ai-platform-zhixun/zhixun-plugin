@@ -3,7 +3,7 @@ import type { Reading } from './executive-reading'
 import { leaderView, sign } from './leader.ts'
 import { groupMonth, techMonth, totals } from './personnel-rollup.ts'
 import { delivery, fmt, plain, work } from './reading-basis.ts'
-import { unitPlan } from './dashboard.ts'
+import { unitPlan } from './reading-examples.ts'
 import { axes } from './review360.ts'
 import { assignmentProgress, hasCoverage } from './scope-insights.ts'
 

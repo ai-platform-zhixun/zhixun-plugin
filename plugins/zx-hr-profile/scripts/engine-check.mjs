@@ -9,14 +9,14 @@ export async function checkEngine({page,app,desk,out}) {
     await resize(dark ? 1080 : 1360)
     await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
     const entry = page.locator('.hp-start nav')
-    await page.locator('.hp-units .hp-link').first().waitFor()
+    await page.locator('.hp-unit').first().waitFor()
     assert.equal(await entry.locator('button').count(),3)
     await button('组织画像').focus()
     for (const name of ['员工画像','人力知识库']) {
       await page.keyboard.press('Tab')
       assert.ok(await button(name).evaluate(n=>n===document.activeElement))
       await button(name).hover()
-      assert.equal(await page.locator('.hp-link').count(),7)
+      assert.equal(await page.locator('.hp-unit').count(),7)
     }
     assert.ok(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     if (out) await page.screenshot({path:join(out,dark?'工作台入口-深色.png':'工作台入口-浅色.png')})

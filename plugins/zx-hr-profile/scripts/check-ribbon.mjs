@@ -6,7 +6,9 @@ export async function checkRibbon({page, app, desk, out}) {
   const verify = async (kind,names) => {
     const bar = desk.locator('.profile-ribbon')
     await desk.locator('.dc-open').first().waitFor({timeout:45000})
-    const buttons = bar.locator('.pr-dimensions button')
+    const buttons = bar.locator('.pr-dimensions button[aria-pressed]')
+    assert.equal(await bar.locator('.pr-dimensions button').first().innerText(),'智询')
+    assert.equal(await desk.locator('.hw-top').count(),0)
     assert.deepEqual(await buttons.allTextContents(), ['智询洞察',...names])
     assert.doesNotMatch(await bar.innerText(),/概览|全部信息|人力资源规划|以岗找人/)
     for (const width of [1450,1060,760]) {
@@ -16,7 +18,7 @@ export async function checkRibbon({page, app, desk, out}) {
       assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
       assert.ok(await buttons.evaluateAll(nodes=>nodes.every(n=>{
         const icon=n.querySelector('svg')?.getBoundingClientRect()
-        return icon?.width>=20 && n.clientHeight>=44 && n.scrollWidth<=n.clientWidth+1 &&
+        return icon?.bottom<=n.querySelector("span").getBoundingClientRect().top && icon?.width>=20 && n.clientHeight>=44 && n.scrollWidth<=n.clientWidth+1 &&
           parseFloat(getComputedStyle(n).fontSize)>=15
       })),kind+' '+width+'px 的维度按钮需清晰可读')
       if (out) await page.screenshot({path:join(out,kind+width+'.png')})

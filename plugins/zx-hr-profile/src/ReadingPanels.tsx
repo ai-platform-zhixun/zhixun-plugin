@@ -1,5 +1,6 @@
 import { net, latestFlow, groupMonth, techMonth } from './personnel-rollup.ts'
 import { useState } from 'react'
+import { GroupTitle } from './GroupTitle'
 import { Tags } from './InsightSignals'
 export { Tags }
 import { I } from './Charts'
@@ -31,19 +32,22 @@ export function ProfileTop({x,r,id,open,basic}:{x:Data;r:Reading;id?:string;open
   const group=id==='group',division=group||id==='dept'
   const meta=group?[['核定编制','1,556 人'],['年内净增',net+' 人'],['月末在岗','1,430 人'],['在岗率','93.3%']]:
     [['负责人','林嘉宁'],['分管领导','周明远'],['专业组','4 个'],['业务一线','44 人']]
-  return <div className="rd-top" data-person={!!x.person}>
+  return <>
+    {group && <GroupTitle/>}
+    <div className="rd-top" data-group={group} data-person={!!x.person}>
     <div className="rd-profile">
       {x.person ? <button className="rd-open-person" aria-label="查看员工基本资料" onClick={basic}><StaffFace x={x} name={r.name}/></button> :
-        <span className="rd-mark"><I k="org" s={38}/></span>}
+        !group && <span className="rd-mark"><I k="org" s={38}/></span>}
       <div className="rd-identity">
-        <h3>{r.name}</h3>
+        {!group && <h3>{r.name}</h3>}
         <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong></span>):
           profileFields(x,r).map((s,i)=><span key={i}>{s}</span>)}
         </div>
       </div>
       <Tags id={id} r={r} open={open}/>
     </div>
-  </div>
+    </div>
+  </>
 }
 
 export function Cue({r,i,id}:{r:Reading;i:number;id?:string}){

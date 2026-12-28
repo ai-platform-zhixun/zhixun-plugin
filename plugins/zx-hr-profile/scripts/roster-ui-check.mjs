@@ -83,6 +83,6 @@ export async function checkRosterSamples({page,desk,capture}) {
     console.log('PASS sampled employee',unit,dept,post,'profile and five dimensions')
   }
   await page.getByRole('button',{name:'工作台首页',exact:true}).click()
-  await page.locator('.hp-link').first().waitFor()
-  assert.equal(await page.locator('.hp-link').count(),7)
+  await page.locator('.hp-unit').first().waitFor()
+  assert.equal(await page.locator('.hp-unit').count(),7)
 }

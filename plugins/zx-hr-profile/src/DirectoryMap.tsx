@@ -9,12 +9,10 @@ const count = (n: number) => n.toLocaleString('zh-CN')
 type Props = {
   x: Data
   enter: (path: number[]) => void
-  home?: boolean
-  close?: () => void
   children?: ReactNode
 }
 
-export function DirectoryMap({x, enter, home, close, children}: Props) {
+export function DirectoryMap({x, enter, children}: Props) {
   const [search, filter] = useState('')
   const branches = organizationBranches(x, search)
   const unit = x.path[0]
@@ -31,14 +29,13 @@ export function DirectoryMap({x, enter, home, close, children}: Props) {
           <input type="search" aria-label="查找单位或部门" placeholder="查找单位或部门"
             maxLength={80} value={search} onChange={e=>filter(e.target.value)} />
         </label>
-        {close && <Button variant="outline" onClick={close}><I k="table" s={17}/>返回名录</Button>}
         {unit != null && <Button variant="outline" onClick={()=>enter([])}><I k="tree" s={17}/>集团画像</Button>}
       </header>
       <div className="hp-root">
         <button type="button" aria-label={unit == null ? '查看集团画像' : '查看单位画像'} onClick={()=>enter(unit == null ? [] : [unit])}>
           <I k="org" s={22}/><strong>{title}</strong>
           <span>{count(unit == null ? x.count : x.units[unit].count)} 人</span>
-          <b>{home ? '进入画像' : '查看洞察'}<I k="right" s={16}/></b>
+          <b>查看洞察<I k="right" s={16}/></b>
         </button>
       </div>
       {branches.length ? <div className="hp-branches" data-columns={branches.length}>
