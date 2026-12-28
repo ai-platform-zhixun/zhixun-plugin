@@ -35,6 +35,10 @@ function readPlan(p:FocusProfile){
   return plans
 }
 
+const grades=['部门管理','专家','高级','中级','初级']
+const fullCount=(levels:number[]|undefined,n:number):levels is number[]=>
+  levels?.length===grades.length&&levels.every(qualified)&&levels.reduce((a,b)=>a+b,0)===n
+
 function staffing(p:FocusProfile){
   const {facts:f}=p.insights!
   const n=p.count??0
@@ -45,6 +49,21 @@ function staffing(p:FocusProfile){
     if(!known||known>n||values.some(([,k])=>!qualified(k)))return
     if(known<n)values.push(['待核',n-known])
     groups.push({label,values,...reading})
+  }
+  const {levels,ladder}=p.insights!.team
+  if(fullCount(levels,n)){
+    const [heads,experts,high,middle,junior]=levels
+    const gap=top((ladder??[]).filter(r=>fullCount(r.levels,r.count)&&!r.levels[3]&&r.levels[4]&&
+      (r.levels[1]||r.levels[2])&&!/^(初级|中级|高级)/.test(r.label)),r=>r.levels[4])
+    const core=top(ladder??[],r=>r.levels[1]+r.levels[2])
+    add('职级',grades.map((label,i)=>[label,levels[i]]),gap?describe(
+      family(gap.label)+'暂无中级人员',
+      '共 '+amount(gap.count)+'，专家和高级人员合计 '+amount(gap.levels[1]+gap.levels[2])+'，初级 '+amount(gap.levels[4])+'。',
+      '核对能独立承担复核的人选，再确定培养或调配安排。'):describe(
+      '专家和高级人员占 '+pct(experts+high,n),
+      core&&core.levels[1]+core.levels[2]>0?family(core.label)+'有专家 '+amount(core.levels[1])+'、高级 '+amount(core.levels[2])+'。':
+        '部门管理 '+amount(heads)+'，中级 '+amount(middle)+'，初级 '+amount(junior)+'。',
+      '结合专业分工和独立履职记录核对关键岗位后备。'))
   }
   const rows=f.roles??[]
   const lead=top(rows,r=>r.fresh)
@@ -58,11 +77,12 @@ function staffing(p:FocusProfile){
     succession?family(succession.label)+'共 '+amount(succession.n)+'，没有 35 岁以下员工。':
       aging?aging.label+'有 '+amount(aging.facts.ages[2])+'达到 45 岁，占该组织的 '+pct(aging.facts.ages[2],aging.count)+'。':
       '35 岁以下 '+amount(young)+'，45 岁及以上 '+amount(senior)+'。',
-    concentrated||aging?'按岗位核实后备人选及交接安排。':'结合岗位经验核对各年龄段的接续安排。')
+    concentrated||aging?'按岗位核实后备人选和独立履职记录。':'结合岗位经验核对各年龄段的接续安排。')
   const ages=()=>add('年龄',[['35 岁以下',young],['35 至 44 岁',f.ages[1]],['45 岁及以上',senior]],age)
   if(concentrated||aging)ages()
   const fresh=f.fresh
-  const roleHistory=p.sections[1].tables.find(t=>t.title==='岗位配置')?.rows.find(r=>r.values[0]===lead?.label)?.values[5]
+  const positionTable=p.sections[1].tables.find(t=>t.title==='岗位配置')
+  const roleHistory=positionTable?.rows.find(r=>r.values[0]===lead?.label)?.values[positionTable.columns.indexOf('其中有入职前经历')]
   const joiners=lead&&lead.fresh>0
   const period='近三年入职'
   const text=joiners?family(lead.label)+'共 '+amount(lead.n)+'，'+amount(lead.fresh)+'为集团新人'+
@@ -108,11 +128,14 @@ export function assess(p:FocusProfile,requested?:number){
   })
   const target=plan?Array.from(plan.values()).reduce((a,b)=>a+b,0):null
   const absent=rows.find(r=>(current?.get(r.label)??0)>0&&!r.slots)
+  const capacity=p.insights!.team.capacity
+  const adjusted=capacity&&capacity.original+capacity.increase===f.slots&&capacity.increase>0
   const diff=rows.find(r=>current?.has(r.label)&&current.get(r.label)!==r.slots)
   const lacking=top(roles,r=>r.short),extra=top(roles,r=>r.over)
   const both=children?.find(c=>c.facts.short&&c.facts.over)
   const vacancy=top(children??[],c=>c.facts.short)
   const rise=top(rows.filter(r=>r.slots&&r.target!=null&&r.target>r.slots),r=>Number(r.target)/r.slots)
+  const above=top(rows.filter(r=>r.target!=null&&r.n>r.target),r=>r.n-Number(r.target))
   const status='核定 '+amount(f.slots)+'，在岗 '+amount(count)+(f.frozen?'，冻结 '+amount(f.frozen):'')+'。'
   const gap=(r?:Role)=>r&&r.short?family(r.label)+'缺 '+amount(r.short):r&&r.over?family(r.label)+'超 '+amount(r.over):''
   const structure=absent?describe(family(absent.label)+'尚未设岗',years[0]+' 年规划 '+amount(current!.get(absent.label)!)+'，当前核定为 0 人。','先核实职责归属，再决定独立设岗或兼任。'):
@@ -123,6 +146,12 @@ export function assess(p:FocusProfile,requested?:number){
     f.short||f.over?describe(f.short?'可用编制缺 '+amount(f.short):'在岗超出可用编制 '+amount(f.over),
       (gap(lacking)||gap(extra)||(vacancy&&f.short?vacancy.label+'缺 '+amount(vacancy.facts.short):'')||status).replace(/。?$/,'。'),
       f.short?'核实空缺岗位是否承担关键职责，再排补员顺序。':'核对临时借调与岗位归属，再评估设置是否合理。'):
+    adjusted&&target!=null?describe(
+      year===years[0]?'12 月已增编 '+amount(capacity.increase):year+' 年规划 '+amount(target)+'，现有 '+amount(count),
+      year===years[0]?'原规划 '+amount(capacity.original)+'，调整后核编 '+amount(f.slots)+'，新增岗位已到岗。':
+        '距规划还差 '+amount(target-count)+'。'+(rise?family(rise.label)+'由 '+amount(rise.n)+'增至 '+amount(rise.target!)+'。':''),
+      year===years[0]?'结合新员工的专业方向核对培养安排。':above?'先核对'+family(above.label)+'现有 '+amount(above.n)+'、规划 '+amount(above.target!)+'的差异，再定招聘人数。':
+        '按岗位核实培养和引进需求，再定招聘人数。'):
     diff?describe(family(diff.label)+'编制与规划有差异',years[0]+' 年规划 '+amount(current!.get(diff.label)!)+'，已核定 '+amount(diff.slots)+'。','核对岗位职责变化和编制审批范围。'):
     rise&&target!=null?describe('岗位齐备，'+family(rise.label).replace('工程师','岗')+'增幅最大',
       family(rise.label)+'核编 '+amount(rise.slots)+'，'+year+' 年规划增至 '+amount(rise.target!)+'。',
@@ -140,6 +169,34 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
   const year=Number(question.match(/20\d\d/)?.[0])
   const a=assess(p,year||selectedYear)
   const lines=(v:Assessment)=>[v.judgment,v.evidence,'建议'+v.action]
+  const {work,team}=p.insights
+  const staffing=team.capacity
+  if(staffing&&/产假|可到岗|可投入|在岗人数|实际出勤/.test(question)){
+    const onLeave=staffing.roles.filter(r=>r.leave>0)
+    return ['在岗 '+amount(p.count??0)+'，休产假 '+amount(staffing.leave)+'，当前可到岗 '+amount(staffing.available)+'。',
+      ...onLeave.map(r=>family(r.label)+'在岗 '+amount(r.count)+'，可到岗 '+amount(r.available)+'。'),
+      '仅扣除产假人数，实际出勤以考勤为准。']
+  }
+  if(staffing&&/本月入职|12\s*月.*入职|新入职|增编/.test(question)){
+    return ['12 月增编 '+amount(staffing.increase)+'，入职 '+amount(staffing.hires)+'。',
+      staffing.roles.filter(r=>r.hires).map(r=>family(r.label)+' '+amount(r.hires)).join('，')+'。',a.status]
+  }
+  if(team.management?.length&&/总监|管理分工|管理职务/.test(question)){
+    return team.management.map(r=>r.title+' '+amount(r.count)+'，负责'+r.area+'，直接管理 '+amount(r.reports)+'。')
+  }
+  if(work?.annual?.length&&/重点工作|年度工作|年度目标|建设任务|上云|算力建设|模型建设|平台底座建设/.test(question)){
+    if(year&&year!==2026&&year!==2027)return ['当前仅有 2026 年和 2027 年的年度工作目标。']
+    const named=work.annual.filter(r=>question.includes(r.label))
+    const initiatives=work.initiatives?.filter(r=>question.includes(r.group)||question.includes(r.label))??[]
+    const list=initiatives.length?initiatives:named.length?named:work.annual
+    return list.map(r=>r.label+' · '+[year!==2027?'2026 年'+r.current:'',year!==2026?'2027 年'+r.next:''].filter(Boolean).join('。')+'。')
+  }
+  if(!year&&/职级|专家|高级人员|中级人员|初级人员/.test(question)&&fullCount(team.levels,p.count??0)){
+    const row=team.ladder?.find(r=>question.includes(r.label)||question.includes(family(r.label)))
+    const levels=row?.levels??team.levels
+    return [(row?.label??p.title)+'在岗 '+amount(row?.count??p.count??0)+'。',
+      grades.map((label,i)=>label+' '+amount(levels[i])).join('，')+'。']
+  }
   if(year&&!a.years.includes(year))return ['当前画像没有 '+year+' 年的岗位规划。']
   const group=/党员|党籍/.test(question)?'党员分布':/年龄|老龄|年轻/.test(question)?'年龄':/性别|男女|女员工/.test(question)?'性别':/新人|入职|带教/.test(question)?'入职年限':''
   if(group){

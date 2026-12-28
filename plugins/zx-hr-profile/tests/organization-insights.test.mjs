@@ -18,6 +18,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   const {profile}=await load(member.path)
   assert.ok(profile.insights,'The organization needs three recent, scoped assessments')
   const {team,work,run}=profile.insights
+  const annual=!!work.annual
   const book=group.edition==='local'
   const focus=group.directory.some(m=>m.unit==='飞创公司'&&m.department==='质控部')
   if(process.env.HR_VERIFY_FOCUS==='1')assert.ok(focus)
@@ -25,30 +26,49 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   const planned=profile.sections[0].tables.some(t=>t.title==='岗位职责')
   const monthly=planned||group.revision==="dc3251a4ac46c53082b944761cb57ace"
   assert.equal(team.last,20)
-  assert.equal(team.year,monthly?19:20)
+  assert.equal(team.year,annual?20:monthly?19:20)
   assert.equal(team.series[0][0],'技术与数据')
-  assert.equal(team.series[0][1],planned?17:12)
+  assert.equal(team.series[0][1],annual?18:planned?17:12)
   assert.equal(team.independent,15)
-  assert.equal(team.outside,5)
-  assert.equal(team.younger,12)
+  assert.equal(team.outside,annual?7:5)
+  assert.equal(team.younger,annual?13:12)
   assert.equal(team.vacant,planned?0:1)
   assert.equal(team.slots-team.frozen-team.vacant,profile.count)
   if(planned) assert.deepEqual(team.openings,[])
   else assert.equal(team.openings[0][2],1)
   if(monthly)assert.equal(run.sustained,1)
-  assert.equal(work.backup,'萧晗和')
-  assert.deepEqual(work.checks,['授权','档期','原岗交接'])
-  assert.equal(work.coverage[0][1],2)
-  if(planned){
-    assert.equal(work.period,'2026年')
-    assert.match(work.direction,/代码生成/)
-  } else assert.equal(work.direction,monthly?'制度问答跨单位推广':null)
-  assert.equal(work.due,8)
-  assert.equal(work.met,8)
-  assert.equal(work.gap,1)
-  assert.equal(work.overlap,'2026-12-07')
-  assert.equal(work.upcoming,2)
-  assert.equal(work.nextDue,'2026-12-18')
+  if(process.env.HR_VERIFY_ANNUAL==='1')assert.ok(annual)
+  if(annual){
+    assert.equal(work.initiatives.length,13)
+    assert.equal(work.initiatives.filter(r=>r.kind==='基础').length,8)
+    assert.deepEqual([...new Set(work.initiatives.map(r=>r.group))],['算力建设','模型建设','智能平台底座建设','数据建设','应用建设'])
+    assert.deepEqual(team.levels,[2,2,6,7,5])
+    assert.deepEqual(team.management.map(r=>[r.title,r.count]),[['总监',1],['副总监',1]])
+    assert.equal(profile.sections[0].hierarchy.label,'总监')
+    assert.equal(profile.sections[0].hierarchy.span,3)
+    assert.ok(profile.sections[0].hierarchy.branches.some(([role,n])=>role==='副总监'&&n===3))
+    assert.deepEqual(team.ladder.map(r=>r.count),[4,10,6,2])
+    const {capacity}=team
+    assert.deepEqual([capacity.original,capacity.increase,capacity.hires,capacity.leave,capacity.available],[20,2,2,1,21])
+    assert.deepEqual(capacity.roles.map(r=>[r.slots,r.hires,r.available]),[[4,1,4],[10,0,9],[6,1,6],[2,0,2]])
+    assert.equal(work.upcoming,0)
+    assert.equal(work.gap,0)
+    assert.doesNotMatch(JSON.stringify(profile),/交接条件|交接任务|排期冲突|下月交付/)
+  } else {
+    assert.equal(work.backup,'萧晗和')
+    assert.deepEqual(work.checks,['授权','档期','原岗交接'])
+    assert.equal(work.coverage[0][1],2)
+    if(planned){
+      assert.equal(work.period,'2026年')
+      assert.match(work.direction,/代码生成/)
+    } else assert.equal(work.direction,monthly?'制度问答跨单位推广':null)
+    assert.equal(work.due,8)
+    assert.equal(work.met,8)
+    assert.equal(work.gap,1)
+    assert.equal(work.overlap,'2026-12-07')
+    assert.equal(work.upcoming,2)
+    assert.equal(work.nextDue,'2026-12-18')
+  }
   assert.equal(run.trend.length,6)
   assert.equal(run.trend.at(-1)[1],monthly?109.96:105.07)
   assert.equal(run.change,monthly?2.9:0.04)
@@ -64,9 +84,9 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     assert.equal(group.profile.insights,undefined)
     const rows=group.profile.bookOverview.children
     assert.equal(rows.length,5)
-    const cleaned=group.directory.length===1081
+    const cleaned=annual||group.directory.length===1081
     if(process.env.HR_VERIFY_CLEAN==='1')assert.ok(cleaned)
-    assert.equal(rows.reduce((s,v)=>s+v.count,0),cleaned?1081:1115)
+    assert.equal(rows.reduce((s,v)=>s+v.count,0),annual?1114:cleaned?1081:1115)
     assert.equal(rows.reduce((s,v)=>s+v.groups,0),cleaned?56:focus?57:56)
     assert.ok(!JSON.stringify(group.profile).match(/演示|资料来源|本地资料|本部花名册/))
     const hq=await load(rows.find(r=>r.label==='集团本部').path)
@@ -82,7 +102,18 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     assert.ok(hq.profile.sections.slice(2).every(s=>!s.tables.length))
     const unit=await load([member.path[0]])
     assert.equal(unit.profile.insights.children.length,focus?17:16)
-    if(focus){
+    if(annual){
+      const {team,work}=unit.profile.insights
+      assert.equal(work.annual.length,17)
+      assert.equal(work.handoffs,undefined)
+      assert.equal(work.annual.find(r=>r.label==='技术平台部').next,'业务系统上云')
+      assert.equal(work.annual.find(r=>r.label==='质控部').current,'质量效能提升')
+      assert.deepEqual(team.levels,[18,18,138,192,69])
+      assert.equal(team.ladder.length,17)
+      assert.equal(unit.profile.insights.facts.slots,439)
+      assert.equal(unit.profile.insights.facts.short,4)
+      assert.equal(unit.profile.insights.facts.over,0)
+    } else if(focus){
       const {priorities,handoffs}=unit.profile.insights.work
       assert.equal(priorities.length,17)
       assert.equal(handoffs.length,11)
@@ -97,7 +128,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
       assert.equal(group.directory.filter(m=>m.department==='质控部').length,8)
     }
     assert.equal(unit.profile.insights.run.peers,4)
-    assert.equal(unit.profile.insights.children.reduce((s,v)=>s+v.count,0),402)
+    assert.equal(unit.profile.insights.children.reduce((s,v)=>s+v.count,0),annual?435:402)
     return
   }
   assert.equal(group.profile.insights.run.rank,null)

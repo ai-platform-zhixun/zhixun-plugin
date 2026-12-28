@@ -12,12 +12,19 @@ export type Child = {
   label:string;path:number[];count:number;change:number;year:number;hires:number|null;exits:number|null;transfers:number
   due:number;met:number;upcoming:number;rate:number|null;delta:number|null;yoy:number|null;facts:Facts
 }
+type YearPair = {label:string;current:string;next:string}
 export type Signals = {
   facts:Facts;children?:Child[]
-  team:{last:number|null;year:number|null;hires?:number|null;exits?:number|null;transfers?:number;outside?:number}
+  team:{last:number|null;year:number|null;hires?:number|null;exits?:number|null;transfers?:number;outside?:number
+    management?:{title:string;count:number;job:string;area:string;reports:number}[]
+    capacity?:{original:number;increase:number;hires:number;leave:number;available:number
+      roles:{label:string;slots:number;count:number;hires:number;leave:number;available:number}[]}
+    levels?:number[];ladder?:{label:string;count:number;levels:number[];path?:number[]}[]}
   run:{level:string;trend:Period[];change:number|null;yearChange:number|null;rank:number|null;peers:number
     leave:number|null;lastLeave:number|null;follow?:[string,string,number,number][];extra:number|null}
   work:{met:number;due:number;upcoming:number;gap?:number;overlap?:string;until?:string;owner?:string;backup?:string
+    annual?:(YearPair&{path:number[]})[]
+    initiatives?:(YearPair&{group:string;kind:'基础'|'应用'})[]
     priorities?:{label:string;direction:string;due:string;count:number;path:number[]}[]
     handoffs?:{sender:string;receiver:string;due:string;requiredBy:string;condition:string}[]
     checks?:string[];required?:number;direction?:string;goal?:string;period?:string;specialty?:string[];

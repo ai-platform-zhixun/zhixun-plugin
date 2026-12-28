@@ -36,7 +36,9 @@ export async function checkLocalBook({page,app,out}) {
   await click('组织画像')
   await at('.rb-board').waitFor()
   assert.equal(await at('.rb-child').count(),5)
-  assert.match(await at('.rb-measures').innerText(),cleaned?/1,081/:/1,115/)
+  const annual=(await at('.rb-measures').innerText()).includes('1,114')
+  if(process.env.HR_VERIFY_ANNUAL==='1')assert.ok(annual)
+  assert.match(await at('.rb-measures').innerText(),annual?/1,114/:cleaned?/1,081/:/1,115/)
   await clean()
   await save('集团概览')
   await at('.rb-child').filter({hasText:'集团本部'}).click()
@@ -52,6 +54,7 @@ export async function checkLocalBook({page,app,out}) {
   await at('table[aria-label="职级分布"]').waitFor()
   await clean()
   await click('工作台首页')
+  if(annual)await (await import('./check-annual-book.mjs')).checkAnnualBook({page,out})
   console.log('PASS welcome, group, 5 units,',departments,'departments,',groups,'HQ departments and staffing')
   if(focused&&twoDimensions){
     await click('查看飞创公司画像')
@@ -60,7 +63,7 @@ export async function checkLocalBook({page,app,out}) {
     assert.equal(await at('.pr-dimensions button').count(),4)
     await clean()
     await click('工作台首页')
-  }else if(focused){
+  }else if(focused&&!annual){
     const work=at('.od-group[data-topic="2"]')
     const team=at('.od-priorities button.od-priority-row')
     const openWork=async()=>{
@@ -211,7 +214,7 @@ export async function checkLocalBook({page,app,out}) {
   await unit.selectOption({label:'飞创公司'})
   await page.getByLabel('所属部门',{exact:true}).selectOption({label:'测试一部'})
   await at('.v2-directory tbody tr').first().waitFor()
-  assert.match(await at('.v2-directory>.v2-tablehead').innerText(),/26 人/)
+  assert.match(await at('.v2-directory>.v2-tablehead').innerText(),annual?/44 人/:/26 人/)
   await clean()
   await click('返回')
   await click('查看智能产品部画像')

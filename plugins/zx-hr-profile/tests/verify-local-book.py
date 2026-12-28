@@ -25,9 +25,11 @@ def main():
         with p.open('rb') as stream:
             revision=hashlib.file_digest(stream,'sha256').hexdigest()[:32]
         assert root['revision']==revision
-        cleaned=len(root['directory'])==1081
+        annual=('O29',) in db.execute('SHOW TABLES').fetchall()
+        assert os.environ.get('HR_VERIFY_ANNUAL')!='1' or annual
+        cleaned=annual or len(root['directory'])==1081
         assert os.environ.get('HR_VERIFY_CLEAN')!='1' or cleaned
-        group_count,headcount,groups=(1081,337,21) if cleaned else (1115,371,22)
+        group_count,headcount,groups=(1114 if annual else 1081,337,21) if cleaned else (1115,371,22)
         assert root['edition']=='local' and len(root['units'])==5 and len(root['directory'])==group_count
         with db.cursor() as view:
             try:v2_read(view,{},allow_roster=False)
@@ -40,7 +42,7 @@ def main():
         data={e:(n,b,d,w,f,q,pic) for e,n,b,d,w,f,q,pic in db.execute("""
             select a.员工,h.显示名,a.基本信息,a.教育经历,a.工作经历,a.绩效,a.同名待核,r.照片
             from R01 a join E11 h on h.记录号=a.员工 left join R02 r on r.员工=a.员工""").fetchall()}
-        focused=('O28',) in db.execute('SHOW TABLES').fetchall()
+        focused=annual or ('O28',) in db.execute('SHOW TABLES').fetchall()
         assert os.environ.get('HR_VERIFY_FOCUS')!='1' or focused
         totals=0
         actual=set()
@@ -55,8 +57,12 @@ def main():
                     assert not result['bookOverview']['review'] and result['bookOverview']['photos']==headcount
                     assert all(d['count']==d['photos'] and d['count']>0 for d in result['bookOverview']['children'])
             if u['label']=='飞创公司':
-                assert u['count']==402 and len(root['structure'][i])==(17 if focused else 16)
-                if focused:
+                assert u['count']==(435 if annual else 402) and len(root['structure'][i])==(17 if focused else 16)
+                if annual:
+                    plans=result['insights']['work']['annual']
+                    assert len(plans)==len({tuple(w['path']) for w in plans})==17
+                    assert sum(result['insights']['team']['levels'])==435
+                elif focused:
                     plans=result['insights']['work']['priorities']
                     assert len(plans)==len({tuple(w['path']) for w in plans})==17
                     assert sum(w['count'] for w in plans)==18
@@ -66,7 +72,19 @@ def main():
                 path=[i,dept['index']]
                 result=check(db,{'path':path})['profile']
                 assert result['count']==dept['count'] and result['title']==dept['label'] and len(result['sections'])==4
-                if focused and u['label']=='飞创公司':
+                if annual and u['label']=='飞创公司':
+                    w=result['insights']['work']
+                    team=result['insights']['team']
+                    assert sum(team['levels'])==dept['count']==sum(r['count'] for r in team['ladder'])
+                    assert team['levels'][0]==(2 if dept['label']=='智能产品部' else 1) and all(r['count']==sum(r['levels']) for r in team['ladder'])
+                    assert not w.get('handoffs') and not w['upcoming']
+                    assert w['annual']==[row for row in plans if row['path']==path]
+                    actual.add(w['direction'])
+                    if dept['label']=='技术平台部':
+                        assert w['annual'][0]['next']=='业务系统上云' and dept['count']==23
+                    if dept['label']=='智能产品部':
+                        assert len(w['initiatives'])==13 and len(team['ladder'])==4
+                elif focused and u['label']=='飞创公司':
                     w=result['insights']['work']
                     assert w['direction'] and w['goal'] and w['period']=='2026年'
                     row=next(p for p in plans if p['path']==path)
@@ -81,7 +99,7 @@ def main():
                     if dept['label']=='交易产品部':
                         assert w['direction']=='新一代核心交易系统建设'
                 if dept['label']=='智能产品部':
-                    assert result['count']==20 and result['newcomers']==10
+                    assert result['count']==(22 if annual else 20) and result['newcomers']==(12 if annual else 10)
                 if dept['label'] in ('测试一部','测试二部'):
                     assert any(t['title']=='技能核对' for t in result['sections'][2]['tables'])
                 totals+=1
@@ -123,6 +141,8 @@ def main():
                 filled_ratings+=sum(bool(row['values'][1]) for row in ratings)
                 assert all(not result['sections'][k]['tables'] for k in (2,3,5,6))
             else:assert 'bookRecord' not in result
+            if annual and m['department']=='智能产品部':
+                assert '产假' not in json.dumps(result,default=str,ensure_ascii=False)
             if focused and m['department']=='技术平台部':
                 data_text=json.dumps(result,ensure_ascii=False,default=str)
                 assert '云平台' in data_text and all(t not in data_text for t in ('平台质量工程师','质量评审','缺陷复验','研发公共平台','研发效能工程师'))

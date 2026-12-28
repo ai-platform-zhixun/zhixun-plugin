@@ -5,6 +5,7 @@ import { Button, Card } from './ui'
 
 export type LocalMember = {
   id:string; name:string; unit:string; department:string; job:string; skills:string; fresh:boolean|null
+  grade?:string;position?:string;specialty?:string;initiative?:string|null
   record?:{number:string;grade:string|null;review:boolean;photo:boolean;education:number|null;history:number|null}
 }
 export type BookRecord = {
@@ -57,9 +58,9 @@ export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(i
             <div><button type="button" onClick={()=>inspect(m.id)}>{m.name}<I k="right" s={14}/></button>
             {r&&<small>{r.number}{r.review&&<em>同名待核</em>}</small>}</div>
           </div></td>
-          <td>{m.unit}</td><td>{m.department}</td><td>{r?.grade}</td>
+          <td>{m.unit}</td><td>{m.department}</td><td>{r?.grade??m.grade}</td>
           <td>{count(r?.education,'段')}</td><td>{count(r?.history,'段')}</td>
-          {hasJobs&&<><td>{m.job}</td><td>{m.skills}</td></>}
+          {hasJobs&&<><td>{m.position&&m.position!=='成员'?m.position+' · ':''}{m.job}</td><td>{m.skills}</td></>}
         </tr>
       })}</tbody>
     </table></div>:<p className="v2-empty">没有符合条件的人员</p>}

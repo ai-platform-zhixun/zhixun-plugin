@@ -73,6 +73,12 @@
   & .pf-tracks i+i {background:#8ebaff}
   & .pf-chart {display:grid;align-items:center}
   & .pf-chart h3 {display:none}
+  & .pf-grades {display:grid;gap:.72em;font-size:var(--body);font-variant-numeric:tabular-nums}
+  & .pf-grades>div {display:grid;align-items:center;grid-template-columns:4.4em minmax(0,1fr) 3.5em 4em;gap:.6em;white-space:nowrap}
+  & .pf-grades i {height:.52em;border-radius:1em;background:var(--grid);overflow:hidden}
+  & .pf-grades b {display:block;height:100%;border-radius:inherit;background:var(--tone)}
+  & .pf-grades strong {text-align:right;font-weight:640}
+  & .pf-grades span:last-child {color:var(--oi-muted);text-align:right}
   & .pf-chart .oi-roles {display:flex;align-items:center;gap:8%;max-width:90%;margin:auto}
   & .pf-chart .oi-wheel {width:41%;max-width:clamp(177px,14.1cqw,267px)}
   & .pf-chart .oi-wheel strong {font-size:clamp(25px,2.04cqw,40px)}
@@ -82,6 +88,8 @@
   & .pf-chart .oi-roles>div+div>div+div {border-top:1px solid var(--grid)}
   & .pf-conclusion {margin:0 var(--pad);border-top:1px solid var(--grid);padding:clamp(14px,1.25cqw,26px) 0 calc(.88 * var(--pad))}
   & .pf-conclusion h3 {font-size:clamp(20px,1.54cqw,29px);font-weight:650}
+  & .pf-board .pf-conclusion>p.pf-leadership {font-size:var(--body);margin:0 0 .55em;color:var(--tone);font-weight:630}
+  & .pf-leadership span {font-weight:450;color:var(--oi-muted)}
   & .pf-context {border-top:1px solid var(--grid);margin-top:1em;padding-top:1em;display:grid;gap:5px}
   & .pf-context b {font-weight:650}
   & .pf-context b:not(:first-child) {margin-top:6px}

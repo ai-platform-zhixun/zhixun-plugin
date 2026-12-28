@@ -41,7 +41,7 @@ function Metrics({data}: {data: Metric[]}) {
 }
 
 function EvidenceTable({table, inspect, role, compact=false}: {table: Evidence;role?:string; inspect: Inspect; compact?: boolean}) {
-  const size = compact ? 4 : 12
+  const size = compact ? 4 : table.title==='建设与应用'?13:12
   const [page, to] = useState(0)
   const n = table.rows.length
   const link = table.columns.findIndex(x=>x==='经办人'||x==='员工')
@@ -80,15 +80,16 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
   const [review,showReview]=useState(false)
   const hasBook=members.some(m=>m.record)
   const scoped=members.filter(m=>(!unit||m.unit===unit)&&(!dept||m.department===dept))
+  const showRoles=scoped.some(m=>m.specialty)
   const units=[...new Set(members.map(m=>m.unit))]
   const departments=[...new Set(members.filter(m=>!unit||m.unit===unit).map(m=>m.department))]
   const rows=scoped.filter(m=>(!review||m.record?.review)&&(!fresh||m.fresh)
-    && normalize([m.name,m.id,m.job,m.family,m.department,m.unit,m.skills,m.record?.number,m.record?.grade].join(' ')).includes(normalize(value)))
+    && normalize([m.name,m.id,m.job,m.family,m.department,m.unit,m.skills,m.grade,m.position,m.specialty,m.initiative,m.record?.number,m.record?.grade].join(' ')).includes(normalize(value)))
   return <section className="v2-directory">
     <div className="v2-tablehead"><button onClick={back}><I k="back"/>返回</button>
       <h2>{title}员工花名册</h2><span>{rows.length} 人</span></div>
     <div className="v2-filters">
-      <label><I k="search"/><input aria-label="搜索员工" type="search" placeholder={hasBook?'姓名、编号、职级、岗位或技能':'姓名、岗位或自报技能'}
+      <label><I k="search"/><input aria-label="搜索员工" type="search" placeholder={showRoles?'姓名、岗位、职级、专业方向或技能':hasBook?'姓名、编号、职级、岗位或技能':'姓名、岗位或自报技能'}
         value={value} maxLength={60} onChange={e=>setValue(e.target.value)}/></label>
       {units.length>1 && <select aria-label="所属单位" value={unit} onChange={e=>{setUnit(e.target.value);setDept('');showReview(false);toggle(false)}}>
         <option value="">全部单位</option>{units.map(u=><option key={u}>{u}</option>)}</select>}
@@ -101,8 +102,10 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
     <Card>{scoped.some(m=>m.record)?<LocalRows key={JSON.stringify([value,unit,dept,fresh,review])}
       rows={rows} inspect={inspect} revision={revision}/>:<EvidenceTable inspect={inspect} key={JSON.stringify([value,unit,dept,fresh])} table={{
       title:'在岗人员',source:'E11、E21、E32 · 近三年首次加入集团为新人',
-      columns:['员工','单位','部门','岗位','自报技能','集团新人'],
-      rows:rows.map(m=>({employee:m.id,values:[m.name,m.unit,m.department,m.job,m.skills||'未申报',m.fresh?'是':'否']}))
+      columns:showRoles?['员工','部门','岗位','职务','职级','专业方向','登记技能','集团新人']:['员工','单位','部门','岗位','自报技能','集团新人'],
+      rows:rows.map(m=>({employee:m.id,values:showRoles?
+        [m.name,m.department,m.job,m.position??'',m.grade??'',m.specialty??'',m.skills||'未申报',m.fresh?'是':'否']:
+        [m.name,m.unit,m.department,m.job,m.skills||'未申报',m.fresh?'是':'否']}))
     }}/>}</Card>
   </section>
 }

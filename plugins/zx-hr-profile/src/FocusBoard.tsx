@@ -20,6 +20,15 @@ function Options({label,items,value,onPick}:{label:string;items:string[];value:s
     {items.map(item=><button type="button" aria-pressed={item===value} key={item} onClick={()=>onPick(item)}>{item}</button>)}
   </div>
 }
+function GradeDistribution({items,total}:{items:[string,number][];total:number}){
+  return <div className="pf-grades" role="list" aria-label="在岗职级分布">
+    {items.map(([title,n])=><div key={title} role="listitem">
+      <span>{title}</span><i aria-hidden><b style={{width:100*n/total+'%'}}/></i>
+      <strong>{n} 人</strong><span>{Number((100*n/total).toFixed(1))}%</span>
+    </div>)}
+  </div>
+}
+
 function Finding({value}:{value:Assessment}){
   return <div className="pf-finding">
     <p>{value.evidence}</p>
@@ -99,6 +108,7 @@ export function FocusBoard({p,tab,name,enter,to,more,report,children,year,plan,t
   const reduced=useReducedMotion()
   const a=assess(p,year)
   const s=p.insights!,f=s.facts
+  const {capacity,management}=s.team
   const n=p.count??0
   const g=a.groups.find(item=>item.label===topic)??a.groups[0]
   const detailed=tab===1||tab===2
@@ -134,6 +144,7 @@ export function FocusBoard({p,tab,name,enter,to,more,report,children,year,plan,t
             go={go} role={role}/>
         </div>
         <div className="pf-conclusion">
+          {!!management?.length&&<p className="pf-leadership">{management.map(r=>r.title+' '+r.count+' 人').join('　·　')}　<span>计入产品经理序列</span></p>}
           {chosen?<><button className="pf-link" onClick={()=>highlight('')}>查看整体判断<I k="right" s={16}/></button>
             <h3>{chosen.label}</h3><p>{numbers}</p>{duty&&<div className="pf-context"><b>岗位职责</b><p>{duty.values[1]}</p><b>主要交付</b><p>{duty.values[2]}</p></div>}</>:
             <><h3>{a.structure.judgment}</h3><Finding value={a.structure}/>
@@ -151,14 +162,18 @@ export function FocusBoard({p,tab,name,enter,to,more,report,children,year,plan,t
           </Heading>
           <div className="pf-metrics">
             <Metric label="实际在岗" value={n} unit="人"/>
-            {f.short||f.over?<><Metric label="岗位缺编" value={f.short} unit="人"/><Metric label="岗位超编" value={f.over} unit="人"/></>:
+            {capacity?<><Metric label="休产假" value={capacity.leave} unit="人"/>
+              <Metric label="当前可到岗" value={capacity.available} unit="人"/></>:f.short||f.over?<><Metric label="岗位缺编" value={f.short} unit="人"/><Metric label="岗位超编" value={f.over} unit="人"/></>:
               <><Difference label="与上月比" current={n} previous={s.team.last}/>
               <Difference label="与去年同期比" current={n} previous={s.team.year}/></>}
           </div>
-          {g?<div className="pf-chart"><Composition label={g.label} items={g.values} total={n}/></div>:
+          {g?<div className="pf-chart">{g.label==='职级'?<GradeDistribution items={g.values} total={n}/>:
+            <Composition label={g.label} items={g.values} total={n}/>}</div>:
             <div className="pf-empty">暂无人员构成记录</div>}
         </div>
-        <div className="pf-conclusion"><h3>{people.judgment}</h3><Finding value={people}/>
+        <div className="pf-conclusion">
+          {capacity&&<p className="pf-leadership">12 月入职 {capacity.hires} 人　<span>{capacity.roles.filter(r=>r.hires).map(r=>short(r.label)+' '+r.hires+' 人').join('、')}</span></p>}
+          <h3>{people.judgment}</h3><Finding value={people}/>
           {detailed&&g?.label==='入职年限'&&outside!=null&&outside>0&&<div className="pf-context"><b>新人经历</b>
             <p>{f.fresh} 名集团新人中有 {outside} 人在入职前已有工作经历。带教可按已有经验和岗位任务分组。</p></div>}
         </div>

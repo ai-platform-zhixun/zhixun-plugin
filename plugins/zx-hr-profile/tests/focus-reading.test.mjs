@@ -44,6 +44,42 @@ test('a missing planned role takes priority and a sparse cohort stays private',(
   p.insights.facts.ages=[2,7,8]
   assert.match(assess(p).groups.find(g=>g.label==='年龄').judgment,/45 岁/)
 })
+test('grade totals cover one current post per employee and keep the middle band visible',()=>{
+  const p=input()
+  p.insights.team.levels=[1,2,7,5,5]
+  p.insights.team.ladder=[{label:'评测',count:2,levels:[0,0,1,0,1]}]
+  const g=assess(p).groups[0]
+  assert.equal(g.label,'职级')
+  assert.deepEqual(g.values,[['部门管理',1],['专家',2],['高级',7],['中级',5],['初级',5]])
+  assert.match(g.judgment,/评测.*中级/)
+  assert.match(organizationReply(p,'各职级人数',2).join(''),/中级 5 人/)
+  assert.match(organizationReply(p,'评测有多少高级人员',2).join(''),/高级 1 人/)
+  p.insights.team.levels[0]=0
+  assert.ok(!assess(p).groups.some(r=>r.label==='职级'))
+})
+test('annual work uses the named department and remains separate from hiring plans',()=>{
+  const p=input()
+  p.insights.work={annual:[{label:'技术平台部',current:'云平台建设与上线',next:'业务系统上云'},
+    {label:'质控部',current:'质量效能提升',next:'研发质量度量与缺陷预防'}]}
+  const reply=q=>organizationReply(p,q,0).join('')
+  assert.match(reply('技术平台部2027年重点工作'),/业务系统上云/)
+  assert.doesNotMatch(reply('技术平台部2027年重点工作'),/质量效能|招聘|规划.*人/)
+  assert.match(reply('技术平台部2026年重点工作'),/云平台建设与上线/)
+  assert.doesNotMatch(reply('2028年重点工作'),/业务系统上云|50 人/)
+  assert.match(reply('2028 年规划多少人？'),/50 人/)
+})
+test('approved changes, hires and leave stay separate from the action plan',()=>{
+  const p=input([role('产品',4,4,1),role('应用',10,10,6),role('算法',6,6,4),role('评测',2,2,1)])
+  p.insights.team.capacity={original:20,increase:2,hires:2,leave:1,available:21,
+    roles:[{label:'产品经理',hires:1},{label:'应用工程师',count:10,leave:1,available:9},{label:'大模型算法工程师',hires:1}]}
+  const a=assess(p)
+  assert.equal(a.balance,0)
+  assert.match(a.structure.evidence,/18 人/)
+  assert.match(a.structure.action,/算法.*6 人.*5 人/)
+  assert.match(assess(p,2026).structure.judgment,/增编 2 人/)
+  assert.match(organizationReply(p,'目前有几人休产假',0).join(''),/产假 1 人.*21 人/)
+  assert.match(organizationReply(p,'本月入职',2).join(''),/产品经理.*1 人.*算法工程师.*1 人/)
+})
 test('empty organization has no artificial denominator or planned posts',()=>{
   const p=input([],[])
   const a=assess(p)
