@@ -1,48 +1,22 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { I } from './Charts'
 import { Button, Card } from './ui'
 import { ModelProvider } from './ModelPicker'
 import { ScopePage, useSnapshots } from './Scope'
 import { groupScope } from './overview-entry'
-import { DirectoryMap } from './DirectoryMap'
+import { OrganizationDesk } from './OrganizationDesk'
+import { dashboard } from './dashboard'
+import { catalogPlans } from './demo-rules'
 import type { Data } from './analysis'
+import { EntryArt } from './EntryArt'
 
 const destinations = [
-  ['组织画像', '按单位或部门查看', 'tree'],
-  ['员工画像', '从花名册查找员工', 'people'],
-  ['AI 分析引擎', '管理标签与分析任务', 'layers'],
+  ['组织画像','查看集团画像','tree'],
+  ['员工画像','打开花名册','people'],
+  ['人力知识库','浏览知识库','layers'],
 ] as const
-
-function Artwork({ index }: { index: number }) {
-  const id = useId()
-  return <svg className="hp-art" viewBox="0 0 160 104" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id={id} x1="0" y1="0" x2=".7" y2="1">
-        <stop stopColor="currentColor" stopOpacity=".9"/><stop offset="1" stopColor="currentColor" stopOpacity=".25"/>
-      </linearGradient>
-    </defs>
-    <path d="M0 78 70 42l94 44M4 94l80-42 74 37M18 102l73-38 68 32" stroke="currentColor" opacity=".16"/>
-    {index===0 ? [[50,75,35],[111,78,45],[81,96,67]].map(([x,y,h],n)=>
-      <g key={n} transform={'translate('+x+' '+y+')'}>
-        <path d={`M-21 -11V-${h+11}L0 -${h}V0Z`} fill={'url(#'+id+')'}/>
-        <path d={`M21 -11V-${h+11}L0 -${h}V0Z`} fill="currentColor" opacity=".35"/>
-        <path d={`M-21 -${h+11}L0 -${h+22}L21 -${h+11}L0 -${h}Z`} fill="currentColor" opacity=".92"/>
-        {Array.from({length:Math.floor(h/10)},(_,i)=><path key={i} d="M-17 -11l14 7m7 0 14-7"
-          transform={'translate(0 '+(-i*10-4)+')'} stroke="var(--hp-art-cut)" strokeWidth="2" opacity=".8"/>)}
-      </g>) : index===1 ? <>
-      <path d="M20 72q1-27 23-27t23 27M97 72q1-27 23-27t23 27" fill="currentColor" opacity=".29"/>
-      <g fill="currentColor" opacity=".4"><circle cx="43" cy="28" r="13"/><circle cx="120" cy="28" r="13"/></g>
-      <circle cx="82" cy="31" r="20" fill={'url(#'+id+')'}/>
-      <path d="M48 87v-5q0-28 34-28t34 28v5q-34 13-68 0" fill={'url(#'+id+')'}/>
-      <path d="m71 55 11 14 11-14" stroke="var(--hp-art-cut)" strokeWidth="3"/>
-    </> : <>
-      {[22,11,0].map(d=><path key={d} d="m84 8 55 27-55 27-55-27z" transform={'translate(0 '+d+')'}
-        fill={'url(#'+id+')'} stroke="var(--hp-art-cut)" strokeWidth="2"/>)}
-      <path d="M84 15q2 16 24 19-22 4-24 19-3-15-25-19 22-3 25-19Z" fill="var(--hp-art-cut)"/>
-    </>}
-  </svg>
-}
+const tagCount=catalogPlans().length
 
 interface Props { exit: () => void; engine: () => void }
 
@@ -66,33 +40,50 @@ export function Home({ exit, engine }: Props) {
     }).catch(()=>{ if (active) { setGroup(undefined); fail(true) } })
     return ()=>{active=false}
   },[pool,people,attempt,path])
+  const summary=group && dashboard(group)
+  const stats=[
+    summary ? summary.unitCount+' 家单位 · '+summary.departments+' 个部门' : '单位与部门',
+    group ? group.count.toLocaleString('zh-CN')+' 名在册员工' : '员工名录与档案',
+    tagCount+' 项标签 · 9 个维度',
+  ]
   const header = <div className="hp-start">
-    <header><h1>人力画像</h1>
+    <header>
+      <h1><span><I k="chart" s={23}/></span>人力画像</h1>
+      <span className="hp-company">大连商品交易所集团</span>
+      <span className="hp-time"><I k="calendar" s={17}/>{!people && summary?.showTrends?'2026 年 11 月 · ':''}演示数据</span>
       <Button variant="ghost" onClick={exit}><I k="back" s={18}/>返回主会话</Button>
     </header>
     <nav aria-label="工作台入口">
-      {destinations.map(([title, sub, icon], index) => {
-        const active = index === Number(people)
-        return <motion.button key={title} type="button" aria-label={title} aria-pressed={index<2 ? active : undefined}
-          whileHover={reduce ? undefined : {y:-2}} whileTap={reduce ? undefined : {scale:0.99}}
-          transition={{duration:0.14}} onClick={()=>index===2 ? engine() : setPeople(index===1)}>
-          <Artwork index={index}/>
-          <strong><I k={icon} s={24}/>{title}</strong>
-          <span>{sub}<I k="right" s={16}/></span>
-        </motion.button>
-      })}
+      {destinations.map(([title,action,icon],index)=>
+        <motion.button type="button" key={title} aria-label={people && index===0 ? '工作台首页' : title}
+          aria-current={people && index===1 ? 'page' : undefined}
+          whileHover={reduce||people?undefined:{y:-3}} whileTap={reduce?undefined:{scale:.99}}
+          transition={{duration:.16}} onClick={()=>{
+            if (index===2) return engine()
+            if (people) setPeople(index===1)
+            else if (index===0) select([])
+            else setPeople(true)
+          }}>
+          {people ? <><I k={index===0?'overview':icon} s={20}/>{index===0?'工作台首页':title}</> : <>
+            <EntryArt index={index}/>
+            <strong>{title}</strong>
+            <span>{stats[index]}</span>
+            <b>{action}<I k="back" s={18}/></b>
+          </>}
+        </motion.button>)}
     </nav>
   </div>
   if (people) return <ModelProvider><ScopePage person back={()=>setPeople(false)} landing={header}/></ModelProvider>
   return <>
     <div className="hp-home" hidden={!!path}>
       {header}
-      <Card className="hp-directory">
-        {group ? <DirectoryMap x={group} enter={select} home/> :
-          <div className="hp-state" role="status"><h2>组织结构</h2>
+      {group ? <OrganizationDesk x={group} enter={select}/> :
+        <Card className="hp-directory">
+          <h2>组织名录</h2>
+          <div className="hp-state" role="status">
             {failed ? <>组织目录读取失败<Button onClick={()=>{pool.invalidate(groupScope);retry(a=>a+1)}}>重新读取</Button></> : '正在读取组织目录'}
-          </div>}
-      </Card>
+          </div>
+        </Card>}
     </div>
     {path && <ModelProvider><ScopePage person={false} initial={{path,tags:[]}} back={()=>select(undefined)} /></ModelProvider>}
   </>

@@ -9,14 +9,14 @@ export async function checkEngine({page,app,desk,out}) {
     await resize(dark ? 1080 : 1360)
     await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
     const entry = page.locator('.hp-start nav')
-    await page.locator('.hp-map .hp-unit').first().waitFor()
+    await page.locator('.hp-units .hp-link').first().waitFor()
     assert.equal(await entry.locator('button').count(),3)
     await button('组织画像').focus()
-    for (const name of ['员工画像','AI 分析引擎']) {
+    for (const name of ['员工画像','人力知识库']) {
       await page.keyboard.press('Tab')
       assert.ok(await button(name).evaluate(n=>n===document.activeElement))
       await button(name).hover()
-      assert.equal(await button('组织画像').getAttribute('aria-pressed'),'true')
+      assert.equal(await page.locator('.hp-link').count(),7)
     }
     assert.ok(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     if (out) await page.screenshot({path:join(out,dark?'工作台入口-深色.png':'工作台入口-浅色.png')})
@@ -40,7 +40,7 @@ export async function checkLegacyWorkspace({page,app,desk,out}) {
     const nav=page.getByRole('navigation',{name:'分析模块'})
     assert.deepEqual(await nav.locator('button').allTextContents(),['数据源管理','标签管理','任务中心'])
     assert.doesNotMatch(await nav.textContent(),/前台|后台|底座/)
-    assert.equal(await page.locator('.ae header b').innerText(),'AI 分析引擎')
+    assert.equal(await page.locator('.ae header b').innerText(),'人力知识库')
     assert.ok(await nav.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
     assert.equal(await page.locator('.ae small, .ae .ae-note').count(),0)
     assert.doesNotMatch(await page.locator('.ae').innerText(),/只读试算|模拟数据|拟真数据|演示数据|示例数据|仅供演示/)
@@ -55,7 +55,7 @@ export async function checkLegacyWorkspace({page,app,desk,out}) {
   }
   if(process.env.HR_ENGINE_FIELDS==='1') {
     await resize(1440)
-    await click('AI 分析引擎')
+    await click('人力知识库')
     const dictionary = main.getByRole('table',{name:'字段与语义'})
     await dictionary.waitFor()
     await click('标签管理')
@@ -129,7 +129,7 @@ export async function checkLegacyWorkspace({page,app,desk,out}) {
   }
   await resize(1440)
   assert.equal(await page.evaluate(()=>window.profileReads.includes('tag')),false)
-  await click('AI 分析引擎')
+  await click('人力知识库')
   await main.getByRole('table',{name:'字段与语义'}).waitFor()
   await click('标签管理')
   const distribution=main.getByRole('region',{name:'标签分布'})
@@ -280,7 +280,7 @@ export async function checkLegacyWorkspace({page,app,desk,out}) {
   await click('运行')
   await has(/命中 592/)
   await click('工作台首页')
-  await click('AI 分析引擎')
+  await click('人力知识库')
   await click('标签管理')
   await has('待发布规则')
   await click('展开分布')

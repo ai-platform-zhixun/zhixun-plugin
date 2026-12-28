@@ -15,19 +15,6 @@ export function Text({value}:{value:string}){
   return <>{value.split('*').map((s,i)=>i%2?<strong key={i}>{s}</strong>:s)}</>
 }
 
-function Skyline(){
-  return <svg className="rd-skyline" viewBox="0 0 370 130" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth=".9">
-    <path d="M3 121H370M15 104H370M42 87H370M82 70H370M108 53H370M154 36H370" opacity=".25"/>
-    <path d="M0 129Q74 120 115 81T214 42T301 57T370 32" strokeDasharray="3 4" opacity=".6"/>
-    <path d="M87 120V80L134 58V120M160 112V36L218 12L248 33V114M218 12V98M250 106V51L282 37L312 56V104M282 37V104"/>
-    <path d="M160 109V36L218 12V95M250 107V51L282 37V104" fill="currentColor" opacity=".14"/>
-    {Array.from({length:12},(_,i)=><path key={i} opacity=".47" d={'M'+(162+i*5)+' '+(36-i*2)+'V97 M'+(250+i*5)+' '+(52-Math.min(i,12-i)*2)+'V103 M160 '+(40+i*5)+'H248'}/>)}
-    <path d="M18 118L161 82L225 88L278 78L367 104V129H18Z" fill="var(--rd-wash)"/>
-    <path d="M14 123L161 89L210 95L278 85L370 112M48 129L155 105L207 111L278 100L370 122M161 82V129M225 88V129M278 78V129"/>
-    {Array.from({length:18},(_,i)=><path key={i} d={'M'+(52+i*17)+' '+(110-Math.min(i,6,17-i)*3)+'V129'} opacity=".42"/>)}
-  </svg>
-}
-
 export function StaffFace({x,name}:{x:Data;name:string}){
   const b=x.person?.基本信息
   return b?<span className="rd-photo" role="img" aria-label={name+'头像'}>
@@ -42,21 +29,20 @@ export function profileFields(x:Data,r:Reading){
 }
 export function ProfileTop({x,r,id,open,basic}:{x:Data;r:Reading;id?:string;open:(s:string)=>void;basic:()=>void}){
   const group=id==='group',division=group||id==='dept'
-  const meta=group?[['统计范围','7 个单位'],['核定编制','1,556 人'],['在册','1,532 人'],['月末在岗','1,430 人'],['在岗率','93.3%']]:
-    [['负责人','林嘉宁'],['分管领导','周明远'],['专业组','4 个'],['在册','52 人'],['业务一线','44 人']]
+  const meta=group?[['核定编制','1,556 人'],['年内净增',net+' 人'],['月末在岗','1,430 人'],['在岗率','93.3%']]:
+    [['负责人','林嘉宁'],['分管领导','周明远'],['专业组','4 个'],['业务一线','44 人']]
   return <div className="rd-top" data-person={!!x.person}>
-    {division&&<Skyline/>}
     <div className="rd-profile">
-      {x.person&&<button className="rd-open-person" aria-label="查看员工基本资料" onClick={basic}><StaffFace x={x} name={r.name}/></button>}
-      <div>
-        <header><h3>{r.name}</h3><Tags id={id} r={r} open={open}/></header>
-
-        <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong>{k==='在册'&&<small> {group?'年内 +'+net:'本月 +2'}</small>}</span>):
+      {x.person ? <button className="rd-open-person" aria-label="查看员工基本资料" onClick={basic}><StaffFace x={x} name={r.name}/></button> :
+        <span className="rd-mark"><I k="org" s={38}/></span>}
+      <div className="rd-identity">
+        <h3>{r.name}</h3>
+        <div className="rd-meta">{division?meta.map(([k,v])=><span key={k}>{k} <strong>{v}</strong></span>):
           profileFields(x,r).map((s,i)=><span key={i}>{s}</span>)}
         </div>
       </div>
+      <Tags id={id} r={r} open={open}/>
     </div>
-
   </div>
 }
 

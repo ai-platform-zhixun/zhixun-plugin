@@ -3,7 +3,7 @@ import type { Reading } from './executive-reading'
 import { leaderView, sign } from './leader.ts'
 import { groupMonth, techMonth, totals } from './personnel-rollup.ts'
 import { delivery, fmt, plain, work } from './reading-basis.ts'
-import { units } from './reading-examples.ts'
+import { unitPlan } from './dashboard.ts'
 import { axes } from './review360.ts'
 import { assignmentProgress, hasCoverage } from './scope-insights.ts'
 
@@ -72,8 +72,7 @@ function organization(x: Data, r: Reading, id?: string): Summary[] {
     change:monthChange(staff,'人'),basis:staff.length ? ['在册人数　'+comparison(staff,11,' 人'),attention] : [attention],
   }
   const label = x.units?.[x.path[0]]?.label
-  const unit = x.path.length === 1 && hasCoverage(x) ? units.find(u=>u.name===(
-    label==='物业公司' ? '物业管理公司' : label==='行政服务公司' ? '行政服务公司本级' : label)) : undefined
+  const unit = x.path.length === 1 && hasCoverage(x) && label ? unitPlan(label) : undefined
   const track = x.facts?.directoryWork
   const progress = track?.length ? assignmentProgress(track) : undefined
   const plan = key ? delivery[key] : unit ? {total:unit.total,done:unit.done} : undefined

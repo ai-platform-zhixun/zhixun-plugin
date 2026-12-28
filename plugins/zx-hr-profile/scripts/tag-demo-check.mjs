@@ -7,7 +7,7 @@ export async function checkTagDemo({page,app,out}){
   const click=name=>button(name).first().click()
   const expect=async text=>root.getByText(text).filter({visible:true}).first().waitFor()
   const enter=async()=>{
-    await page.getByRole('button',{name:'AI 分析引擎',exact:true}).click()
+    await page.getByRole('button',{name:'人力知识库',exact:true}).click()
     await root.locator('.ga-tag').first().waitFor({timeout:5000})
     assert.equal(await root.locator('.ga-tag').count(),36)
     assert.equal(await root.locator('nav [aria-current="page"]').getAttribute('aria-label'),'标签总览')
@@ -55,7 +55,8 @@ export async function checkTagDemo({page,app,out}){
   await resize(1360)
   if(app){
     await enter()
-    await shot('42-引擎默认总览')
+    assert.equal(await page.locator('.dm .da-app').innerText(),'人力知识库')
+    await shot('42-人力知识库')
   }
   await click('标签管理')
   await expect('高学历')

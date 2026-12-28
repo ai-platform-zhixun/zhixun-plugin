@@ -69,8 +69,8 @@ test('RC2 client factory registers standalone main and optional launcher, releas
     assert.equal(entries.get('main')[0].key, 'zx-hr-profile')
     assert.equal(entries.get('sidebar.panellist')[0].label, '人力画像工作台')
     const home = renderToStaticMarkup(createElement(entries.get('main')[1]))
-    for (const label of ['组织画像', '员工画像', 'AI 分析引擎', '组织结构']) assert.match(home, new RegExp(label))
-    assert.doesNotMatch(home, /团队概况|组织全景画像|两个团队共 24 人/)
+    for (const label of ['组织画像', '员工画像', '人力知识库', '组织名录']) assert.match(home, new RegExp(label))
+    assert.doesNotMatch(home, /AI 分析引擎|团队概况|组织全景画像|两个团队共 24 人/)
     assert.doesNotMatch(home, /设计样稿|合成数据|业务中心 · 运营支持部/)
     assert.ok(style.textContent.includes('.zx-hr'))
     drawer = true

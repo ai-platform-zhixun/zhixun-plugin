@@ -95,7 +95,7 @@ export function LegacyTagWorkspace({back}:{back:()=>void}){
     } catch(e) {
       if(!controller.signal.aborted) {
         if(action==='source') {source(undefined);set(undefined)}
-        fail(action==='source'&&e instanceof Error&&e.message==='读取失败'?'分析引擎连接失败，请核对 data/engine 下的业务库和标签库。':e instanceof Error?e.message:'操作失败，请重试')
+        fail(action==='source'&&e instanceof Error&&e.message==='读取失败'?'人力知识库连接失败，请核对 data/engine 下的业务库和标签库。':e instanceof Error?e.message:'操作失败，请重试')
       }
     } finally {
       if(active.current===controller) { active.current=null; wait(false) }
@@ -136,7 +136,7 @@ export function LegacyTagWorkspace({back}:{back:()=>void}){
   return <div className="ae tg manager" aria-busy={busy}>
     <header>
       <button className="mgr-back" title="工作台首页" aria-label="工作台首页" onClick={back} disabled={busy||!!editor}><Icon name="back"/></button>
-      <b>AI 分析引擎</b>
+      <b>人力知识库</b>
     </header>
     <div className="mgr-shell">
     <nav aria-label="分析模块">

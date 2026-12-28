@@ -9,15 +9,22 @@ function Sparkline({ series }: { series: number[] }) {
   const id = useId()
   const low = Math.min(...series)
   const span = Math.max(...series) - low
-  const points = series.map((n,i)=>[5+i*130/(series.length-1), span ? 42-(n-low)*34/span : 24])
-  const path = 'M'+points.map(p=>p.join(' ')).join('L')
+  const points = series.map((n,i)=>[7+i*126/(series.length-1), span ? 42-(n-low)*31/span : 24])
+  const [cx,cy] = points[points.length-1]
+  const path = points.map(([x,y],i)=>{
+    if (!i) return 'M'+x+' '+y
+    const [px,py] = points[i-1]
+    const mid = (x+px)/2
+    return 'C'+mid+' '+py+' '+mid+' '+y+' '+x+' '+y
+  }).join(' ')
   return <svg viewBox="0 0 140 52" className="dc-spark" role="img" aria-label={'按月排列 '+series.join('、')}>
     <defs><linearGradient id={id} x2="0" y2="1">
       <stop stopColor="currentColor" stopOpacity=".25"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
     </linearGradient></defs>
-    <path d={path+'V52H5Z'} fill={'url(#'+id+')'}/>
+    <path d={path+'V52H7Z'} fill={'url(#'+id+')'}/>
     <path d={path} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-    {points.map(([cx,cy],i)=><circle key={i} cx={cx} cy={cy} r={i===points.length-1?3.6:2.4} fill="var(--surface)" stroke="currentColor" strokeWidth="2"/>)}
+    <circle cx={cx} cy={cy} r="7" fill="currentColor" opacity=".17"/>
+    <circle cx={cx} cy={cy} r="4.5" fill="currentColor" stroke="var(--surface)" strokeWidth="1.6"/>
   </svg>
 }
 
@@ -35,7 +42,7 @@ export function DecisionCards({x,reading,example,open}:Props) {
       <Card key={title} className="dc-item">
         <button type="button" className="dc-open" aria-label={'查看'+title+'依据'}
           onClick={()=>open(title,basis,tab,!!projects)}>
-          <span className="dc-heading"><I k={i===0 ? x.person?'medal':'people' : i===1?'work':'graph'} s={23}/>
+          <span className="dc-heading"><i><I k={i===0 ? x.person?'medal':'people' : i===1?'work':'graph'} s={22}/></i>
             {title}<I k="right" s={18}/></span>
           <span className="dc-metric">
             <span className="dc-stat">
@@ -53,6 +60,7 @@ export function DecisionCards({x,reading,example,open}:Props) {
           </span>
           {change && <span className="dc-change">{change}</span>}
           <span className="dc-footer" data-warning={warning}>
+            <i/>
             {progress?.late ? <b>{progress.late} 项延期</b> : null}
             {detail}
           </span>

@@ -35,7 +35,7 @@ try {
  app.setPath('userData',__dirname)
  let win
  app.whenReady().then(async()=>{
- win=new BrowserWindow({show:false,icon:${JSON.stringify(resolve('src/brand.png'))},title:${JSON.stringify(process.argv.includes('--demo')||process.env.HR_LAYOUT==='tag-demo'?'智询 · AI 分析引擎':'智询 · 人力画像开发预览')},width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
+ win=new BrowserWindow({show:false,icon:${JSON.stringify(resolve('src/brand.png'))},title:${JSON.stringify(process.argv.includes('--demo')||process.argv.includes('--engine')||process.env.HR_LAYOUT==='tag-demo'?'智询 · 人力知识库':'智询 · 人力画像开发预览')},width:${interactive?1500:1720},height:${interactive?900:1080},useContentSize:true,webPreferences:{offscreen:${!interactive},backgroundThrottling:false}})
  win.setMenu(null)
  await win.loadFile(__dirname+'/surface.html')
  })
@@ -282,7 +282,7 @@ try {
   } else if(process.env.HR_LAYOUT === 'insight'){
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
-    await page.getByRole('button', { name: 'AI 分析引擎' }).click()
+    await page.getByRole('button', { name: '人力知识库' }).click()
     await page.locator('.dm .ga-tag').first().waitFor({timeout:15000})
     assert.equal(await page.locator('.dm .ga-tag').count(),36)
     if (!smoke) {
@@ -291,9 +291,9 @@ try {
     }
     console.log('PASS interactive analysis preview')
   } else if(interactive){
-    await page.locator('.hp-unit').first().waitFor({timeout:45000})
+    await page.locator('.hp-link').first().waitFor({timeout:45000})
     if(process.argv.includes('--check-utilization-label')){
-      await page.getByRole('button',{name:'查看集团画像',exact:true}).click()
+      await page.getByRole('button',{name:'组织画像',exact:true}).click()
       await desk.locator('.ix').waitFor({timeout:45000})
       await desk.locator('.rd-details').click()
       const item=desk.locator('.ix-summary li').filter({hasText:'集团折算工时饱和度为'})
@@ -331,7 +331,7 @@ try {
     await (await import('./check-ribbon.mjs')).checkRibbon({ page, app, desk, out })
   } else if (entryMode) {
     page.setDefaultTimeout(40000)
-    const open = async () => page.getByRole('button', { name:'查看集团画像', exact:true }).click()
+    const open = async () => page.getByRole('button', { name:'组织画像', exact:true }).click()
     const start = performance.now()
     await open()
     const pending = page.locator('.hr-loading-page:visible .hr-loading')
@@ -434,14 +434,10 @@ try {
         Math.floor((table.getBoundingClientRect().bottom - tr.getBoundingClientRect().top) / tr.getBoundingClientRect().height)]
     })
     console.log('Name size, visible rows', ...size)
-    assert.equal(size[0], '12px')
-    assert.ok(size[1] >= 12)
-    for (const index of [3,4]) {
-      const item = desk.locator('.rg-metrics button').nth(index)
-      assert.equal(await item.isDisabled(), true)
-      assert.match(await item.innerText(), /未登记/)
-    }
-    await shots('计划缺失')
+    assert.equal(size[0], '16px')
+    assert.ok(size[1] >= 5)
+    assert.equal(await desk.locator('.rg-metrics button').count(),3)
+    await shots('已登记指标')
     await desk.locator('.rg-metrics button').first().click()
     await rows.first().waitFor()
     await desk.locator('aside button').filter({hasText:'集团本部'}).click()
@@ -501,7 +497,7 @@ try {
       console.log('PASS model role, scoped intersection, undo')
     }
   } else {
-  await page.getByRole('button', { name:'查看集团画像', exact: true }).click()
+  await page.getByRole('button', { name:'组织画像', exact: true }).click()
   await click('概览')
   await desk.locator('.px-kpis').waitFor()
   if (process.env.HR_LAYOUT === 'group-note' && live) {
@@ -987,7 +983,7 @@ try {
           return window.originalReader(url, opt)
         }
       })
-      await page.getByRole('button', { name:'查看集团画像', exact: true }).click()
+      await page.getByRole('button', { name:'组织画像', exact: true }).click()
       await desk.locator('.px-kpis').waitFor()
       assert.equal(await page.evaluate(() => window.throttledReads), 2)
       assert.equal(await btn('重新连接').count(), 0)

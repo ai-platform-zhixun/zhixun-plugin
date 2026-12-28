@@ -153,7 +153,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
     await toggle.click()
     await desk.locator('.ix-leader .rd-lead').waitFor()
   }
-  await page.getByRole('button',{name:'查看集团画像',exact:true}).click()
+  await page.getByRole('button',{name:'组织画像',exact:true}).click()
   await desk.locator('.ix-leader .rd-lead').waitFor()
   await checkInsightLauncher('组织洞察')
   await checkQuestionToggle(desk,true,capture)
@@ -257,6 +257,8 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   }
   await desk.getByRole('button', { name: '返回花名册', exact: true }).click()
   await desk.locator('.rg-person').first().waitFor()
-  await page.getByRole('button', { name: '组织画像', exact: true }).click()
+  await page.getByRole('button', { name: '工作台首页', exact: true }).click()
+  await page.locator('.hp-link').first().waitFor()
+  assert.equal(await page.locator('.hp-link').count(),7)
   console.log('PASS employee card bounds', audit.length)
 }

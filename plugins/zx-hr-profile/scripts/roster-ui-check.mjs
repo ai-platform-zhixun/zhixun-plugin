@@ -82,5 +82,7 @@ export async function checkRosterSamples({page,desk,capture}) {
     await accounts.first().waitFor()
     console.log('PASS sampled employee',unit,dept,post,'profile and five dimensions')
   }
-  await page.getByRole('button',{name:'组织画像',exact:true}).click()
+  await page.getByRole('button',{name:'工作台首页',exact:true}).click()
+  await page.locator('.hp-link').first().waitFor()
+  assert.equal(await page.locator('.hp-link').count(),7)
 }

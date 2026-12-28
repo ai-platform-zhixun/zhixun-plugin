@@ -34,7 +34,7 @@ export async function checkRibbon({page, app, desk, out}) {
     await desk.locator('.dc-open').first().waitFor()
     console.log('PASS',kind,'ribbon, keyboard, traditional dashboard and return')
   }
-  await button('查看集团画像').click()
+  await button('组织画像').click()
   await verify('组织',['组织结构','人员配置','组织能力','工时投入'])
   await button('返回首页').click()
   await button('员工画像').click()

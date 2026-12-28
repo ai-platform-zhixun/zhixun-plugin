@@ -330,7 +330,7 @@ export function Register({ back, pool, detail, landing }: Props) {
         </aside>
         <main>
           <div className="rg-metrics">
-            {titles.map((title, i) => (
+            {titles.map((title, i) => meta && meta.counts[i]==null && segment!==i ? null : (
               <button
                 key={title}
                 aria-pressed={segment === i}
