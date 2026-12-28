@@ -152,6 +152,16 @@ def v2_read(db, body, *, allow_roster=True):
         if annual:
             titles={eid:(grade,title) for eid,grade,title in db.execute(
                 "SELECT 员工,职级,职务 FROM v2_appointments WHERE 单位号<>'O11-0000002'").fetchall()}
+            # Retain historical declarations in profiles. Only show relevant declarations for reassigned staff.
+            if revision==V2_DIRECTORY_SHA[:32]:
+                matched=dict(db.execute("""SELECT v.员工,string_agg(DISTINCT k.名称,'、' ORDER BY k.名称)
+                    FROM v2_roster v JOIN E32 x ON x.员工=v.员工
+                    JOIN O22 r ON r.岗位=v.岗位号 AND r.能力=x.能力
+                    JOIN E31 k ON k.记录号=x.能力
+                    WHERE v.单位号='O11-0000035' GROUP BY v.员工""").fetchall())
+                for member in out["directory"]:
+                    if member["id"] in matched:
+                        member["jobSkills"]=matched[member["id"]]
             specialties=v2_specialties(db)
             registered=v2_registered_skills(db) if skills else {}
             for row in out["directory"]:

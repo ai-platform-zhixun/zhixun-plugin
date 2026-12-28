@@ -6,7 +6,7 @@ import { Button, Card } from './ui'
 export type LocalMember = {
   id:string; name:string; unit:string; department:string; job:string; skills:string; fresh:boolean|null
   grade?:string;position?:string;specialty?:string;initiative?:string|null
-  rotated?:boolean;currentSkills?:string
+  rotated?:boolean;currentSkills?:string;jobSkills?:string
   record?:{number:string;grade:string|null;review:boolean;photo:boolean;education:number|null;history:number|null}
 }
 export type BookRecord = {
@@ -23,7 +23,7 @@ const list=(v:string)=>v.split(/\r?\n/).filter(x=>x.trim()&&x.trim()!=='—')
 const count=(v:number|null|undefined,label:string)=>v==null?'':v+' '+label
 
 /** Load only the visible page. Do not retain picture URLs in the shared snapshot pool. */
-export function LocalRows({rows,inspect,revision,label}:{label:string;rows:LocalMember[];inspect:(id:string)=>void;revision:string}){
+export function LocalRows({rows,inspect,revision}:{rows:LocalMember[];inspect:(id:string)=>void;revision:string}){
   const [page,go]=useState(0)
   const [attempt,retry]=useState(0)
   const [result,show]=useState<{key:string;photos?:Record<string,string>}>()
@@ -43,14 +43,14 @@ export function LocalRows({rows,inspect,revision,label}:{label:string;rows:Local
     return ()=>abort.abort()
   },[ids,revision,attempt])
   const images=result?.key===ids?result.photos:undefined
-  const bookOnly=visible.length>0&&visible.every(m=>m.record)
+  const mixed=rows.some(m=>!m.record)
   return <section className="v2-evidence rb-list">
-    <div className="v2-tablehead"><h3>{label}</h3><span>在册 {rows.length.toLocaleString('zh-CN')} 人</span>
+    <div className="v2-tablehead"><h3>在册人员</h3>
       {result?.key===ids&&!images&&<button onClick={()=>retry(x=>x+1)}>照片读取失败，重试</button>}
     </div>
     {rows.length?<div className="v2-scroll"><table aria-label="在册人员">
       <thead><tr><th>姓名</th><th>单位</th><th>部门</th><th>职级</th>
-        {bookOnly?<><th>教育经历</th><th>工作经历</th></>:<><th>岗位</th><th>职务</th></>}</tr></thead>
+        <th>教育经历</th><th>工作经历</th>{mixed&&<><th>岗位</th><th>登记技能</th></>}</tr></thead>
       <tbody>{visible.map(m=>{
         const r=m.record
         return <tr key={m.id}>
@@ -60,8 +60,8 @@ export function LocalRows({rows,inspect,revision,label}:{label:string;rows:Local
             {r&&<small>{r.number}{r.review&&<em>同名待核</em>}</small>}</div>
           </div></td>
           <td>{m.unit}</td><td>{m.department}</td><td>{r?.grade??m.grade}</td>
-          {bookOnly?<><td>{count(r?.education,'段')}</td><td>{count(r?.history,'段')}</td></>:
-            <><td>{m.job}</td><td>{m.position}</td></>}
+          <td>{count(r?.education,'段')}</td><td>{count(r?.history,'段')}</td>
+          {mixed&&<><td>{[m.position==='成员'?'':m.position,m.job].filter(Boolean).join(' · ')}</td><td>{m.jobSkills??m.skills}</td></>}
         </tr>
       })}</tbody>
     </table></div>:<p className="v2-empty">暂无在册人员</p>}

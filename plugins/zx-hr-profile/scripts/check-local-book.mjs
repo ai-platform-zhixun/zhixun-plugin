@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-// Never persist names, pictures, search terms, or personal details in test evidence.
+// Mask the local book. The synthetic Feitai sample has no imported identities or photos.
 export async function checkLocalBook({page,app,out}) {
   const at=s=>page.locator(s)
   const button=name=>page.getByRole('button',{name,exact:true}).first()
@@ -152,7 +152,13 @@ export async function checkLocalBook({page,app,out}) {
       assert.ok((await rows.locator('td:nth-child(3)').allTextContents()).every(x=>x===d))
     }
     await choose('期货测试部')
-    await save('飞泰花名册',[at('.rb-list tbody td:first-child')])
+    assert.equal(await at('.rb-list h3').innerText(),'在册人员')
+    assert.deepEqual(await at('.rb-list th').allTextContents(),['姓名','单位','部门','岗位','自报技能','集团新人'])
+    assert.ok(await rows.locator('td:first-child button').evaluateAll(buttons=>buttons.length===12&&buttons.every(b=>b.innerText.trim()&&b.offsetWidth&&b.offsetHeight)))
+    assert.ok((await rows.locator('td:nth-child(2)').allTextContents()).every(v=>v==='飞泰公司'))
+    assert.equal(await rows.locator('.rb-photo').count(),0)
+    assert.doesNotMatch(await rows.first().innerText(),/推广组织|服务回访/)
+    await save('飞泰花名册')
     await choose('研究中心')
     assert.equal(await nav.locator('.rb-subtree button').count(),5)
     await choose('行政服务公司')
@@ -162,7 +168,7 @@ export async function checkLocalBook({page,app,out}) {
   await at('.rb-photo img').first().waitFor()
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.rb-photo img')).every(i=>i.complete&&i.naturalWidth))
   assert.ok((await at('.v2-directory>.v2-tablehead').innerText()).includes(hqCount+' 人'))
-  assert.equal(await at('.rb-list th').count(),6)
+  assert.deepEqual(await at('.rb-list th').allTextContents(),['姓名','单位','部门','职级','教育经历','工作经历'])
   await clean()
   await save('花名册-已遮挡',[at('.rb-list tbody td:first-child')])
   const first=await at('.rb-identity small').first().innerText()
