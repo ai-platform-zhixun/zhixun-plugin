@@ -450,6 +450,29 @@
   & .od-tasks strong{font-weight:550;color:var(--od-warn)}
   & .od-highlights button:hover,& .od-tasks button:hover{background:var(--tint)}
   & .od-tasks svg{flex:none;color:var(--oi-blue)}
+  & :is(.od-priorities,.od-handoffs){margin-top:20px}
+  & :is(.od-priorities,.od-handoffs) h3{font-size:1.07em}
+  & :is(.od-tasks,.od-priorities,.od-handoffs) button:not(.oi-link){font-size:.94em}
+  & .od-priorities header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  & .od-priorities .od-priority-row,& .od-handoffs button{display:grid;align-items:center;width:100%;gap:12px;
+    padding:12px 14px;text-align:left;border-top:1px solid var(--grid);line-height:1.5;font-variant-numeric:tabular-nums}
+  & .od-priority-row{grid-template-columns:1fr 2.2fr .8fr 1fr 18px}
+  & .od-priorities .od-priority-row[aria-hidden]{background:var(--raised);color:var(--oi-muted);font-size:.94em}
+  & :is(.od-priorities,.od-handoffs) button:hover{background:var(--tint)}
+  & :is(.od-priorities,.od-handoffs) b{font-weight:600}
+  & :is(.od-priorities,.od-handoffs) svg{color:var(--oi-blue)}
+  & .od-handoffs h3{margin-bottom:10px}
+  & .od-handoffs button{grid-template-columns:7em 13em 1fr;padding-inline:4px}
+  & .od-handoffs b{display:flex;gap:5px;align-items:center}
+  & .od-handoffs span{color:var(--oi-muted)}
+  & .od-handoffs button:hover{background:var(--tint)}
+  @container (max-width: 940px){
+    & .od-priorities .od-priority-row[aria-hidden]{display:none}
+    & .od-priorities .od-priority-row{grid-template-columns:1fr auto auto 18px;gap:6px 10px;padding-inline:6px}
+    & .od-priority-row span:first-of-type{grid-column:1/-1;grid-row:2;color:var(--oi-muted)}
+    & .od-handoffs button{grid-template-columns:auto 1fr;gap:6px 10px}
+    & .od-handoffs span{grid-column:1/-1}
+  }
   & .oi-rows[data-view] :is(.oi-child,.oi-columns){grid-template-columns:1.12fr repeat(5,1fr) 18px;gap:12px}
   & .oi-rows[data-view="1"] :is(.oi-child,.oi-columns){grid-template-columns:1.3fr .7fr 1.15fr 1.15fr 1fr 1fr 18px}
   & .oi-columns{padding-block:10px}

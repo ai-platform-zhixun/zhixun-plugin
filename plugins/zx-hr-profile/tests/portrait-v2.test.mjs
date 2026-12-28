@@ -51,7 +51,8 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.equal(root.units[unit].count,402)
   const services=book||['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(root.revision)
   if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(services)
-  assert.equal(root.structure[unit].length,services?16:14)
+  const focused=root.structure[unit].some(d=>d.label==='质控部')
+  assert.equal(root.structure[unit].length,focused?17:services?16:14)
   if(services){
     const fc=root.directory.filter(m=>m.unit==='飞创公司')
     assert.equal(new Set(fc.map(m=>m.id)).size,402)

@@ -139,21 +139,25 @@ export function Operations({insights:s,compare,to,a,enter,inspect}:Context){
 }
 export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Context&{openWork:()=>void}){
   const {work:w,facts:f,children:rows}=s
+  const focus=w.direction&&!a.workRisk?w.direction:undefined
+  const status=focus?(w.period??'年度')+'重点工作':w.direction?(w.period??'年度任务')+' · '+w.direction:'交付研判'
   const tasks=rows?ranked(rows,r=>r.facts.conflicts*1000+r.due-r.met).filter(r=>r.facts.conflicts||r.met<r.due||r.facts.near):[]
   return <Chapter index={2} title="重点工作" icon="work" action={rows?{label:'对比各组织交付',run:()=>compare(2)}:
       {label:w.gap?'查看排期与备选人':'交付明细',run:openWork}}>
-    <Panel title={w.direction?(w.period??'年度任务')+' · '+w.direction:'交付研判'} graph={
+    <Panel title={status} graph={
       <div className="od-calendar">
         <div><b>11 月</b><span>到期 {w.due} 项 · 按期验收 {w.met} 项</span></div>
         {w.overlap&&w.until&&<div><b>{day(w.overlap)}</b><span>同期经办 · 至 {day(w.until)}</span></div>}
         <div><b>{f.next?day(f.next[1]):'12 月'}</b><span>{f.next?'首批到期 · ':''}全月计划交付 {w.upcoming} 项</span></div>
       </div>}>
-      <h4>{w.gap&&w.owner?f.conflicts+' 项任务均拟由'+w.owner+'经办':a.missed?a.missed+' 项未按期验收':a.workNote}</h4>
+      <h4>{focus||(w.gap&&w.owner?f.conflicts+' 项任务均拟由'+w.owner+'经办':a.missed?a.missed+' 项未按期验收':a.workNote)}</h4>
       {w.backup&&<p>备选人{w.backup}已独立完成同类任务，仍需核实{w.checks?.join('、')}。</p>}
       {w.goal&&<p>{w.goal}</p>}
+      {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
+      {!!w.handoffs?.length&&<Link label={'查看交接条件（'+w.handoffs.length+'）'} run={()=>ctxOpen(3,'交接条件')}/>}
       {w.gap&&w.upcoming?<Link label="交付明细" run={()=>ctxOpen(3,'下月交付')}/>:null}
       {f.conflicts>0&&rows&&<p>{a.pinch?.label}有 {a.pinch?.facts.conflicts??f.conflicts} 项工作拟派冲突，请核对经办与授权。</p>}
-      {!a.workRisk&&f.next&&!f.near&&<p>下一项交付为{f.next[0]}。</p>}
+      {!w.items?.length&&!a.workRisk&&f.next&&!f.near&&<p>下一项交付为{f.next[0]}。</p>}
     </Panel>
     <div className="od-tasks">
       {tasks.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>
@@ -162,5 +166,23 @@ export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Cont
         <I k="right" s={17}/></button>)}
       {w.items?.map(([label,,due],i)=><button key={i} onClick={openWork}><b>{day(due)}</b><span>{label}</span><I k="right" s={17}/></button>)}
     </div>
+    {!!w.priorities?.length&&<section className="od-priorities" aria-label="部门重点工作">
+      <header><h3>部门重点工作</h3><Link label="查看交付明细" run={()=>ctxOpen(3,'部门重点工作')}/></header>
+      <div className="od-priority-row" aria-hidden="true">
+        <span>责任部门</span><span>年度重点工作</span><span>下月交付</span><span>下次交付日</span>
+      </div>
+      {w.priorities.map(plan=><button type="button" key={plan.path.join('.')+plan.direction}
+        className="od-priority-row" onClick={()=>enter(plan.path)}>
+        <b>{plan.label}</b><span>{plan.direction}</span><span>{plan.count} 项</span>
+        <time dateTime={plan.due}>{day(plan.due)}</time><I k="right" s={17}/>
+      </button>)}
+    </section>}
+    {!rows&&!!w.handoffs?.length&&<section className="od-handoffs" aria-label="交接计划">
+      <h3>交接计划</h3>
+      {w.handoffs.map((h,i)=><button key={i} onClick={()=>ctxOpen(3,'交接条件')}>
+        <time dateTime={h.due}>{day(h.due)}</time>
+        <b>{h.sender}<I k="right" s={14}/>{h.receiver}</b><span>{h.condition}</span>
+      </button>)}
+    </section>}
   </Chapter>
 }

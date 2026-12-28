@@ -19,6 +19,8 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.ok(profile.insights,'The organization needs three recent, scoped assessments')
   const {team,work,run}=profile.insights
   const book=group.edition==='local'
+  const focus=group.directory.some(m=>m.unit==='飞创公司'&&m.department==='质控部')
+  if(process.env.HR_VERIFY_FOCUS==='1')assert.ok(focus)
   const exchange=book||['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(group.revision)
   const planned=profile.sections[0].tables.some(t=>t.title==='岗位职责')
   const monthly=planned||group.revision==="dc3251a4ac46c53082b944761cb57ace"
@@ -52,7 +54,7 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.equal(run.change,monthly?2.9:0.04)
   assert.equal(run.yearChange,monthly?6.25:null)
   assert.equal(run.rank,book?1:monthly?4:7)
-  assert.equal(run.peers,book?34:exchange?64:62)
+  assert.equal(run.peers,focus?35:book?34:exchange?64:62)
   assert.equal(run.leave,88)
   assert.equal(run.travel,monthly?2:0)
   assert.equal(run.lastTravel,1)
@@ -63,14 +65,28 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     const rows=group.profile.bookOverview.children
     assert.equal(rows.length,5)
     assert.equal(rows.reduce((s,v)=>s+v.count,0),1115)
-    assert.equal(rows.reduce((s,v)=>s+v.groups,0),56)
+    assert.equal(rows.reduce((s,v)=>s+v.groups,0),focus?57:56)
     assert.ok(!JSON.stringify(group.profile).match(/演示|资料来源|本地资料|本部花名册/))
     const hq=await load(rows.find(r=>r.label==='集团本部').path)
     assert.equal(hq.profile.count,371)
     assert.equal(hq.profile.bookOverview.children.length,22)
     assert.ok(hq.profile.sections.slice(2).every(s=>!s.tables.length))
     const unit=await load([member.path[0]])
-    assert.equal(unit.profile.insights.children.length,16)
+    assert.equal(unit.profile.insights.children.length,focus?17:16)
+    if(focus){
+      const {priorities,handoffs}=unit.profile.insights.work
+      assert.equal(priorities.length,17)
+      assert.equal(handoffs.length,11)
+      const cloud=priorities.find(p=>p.label==='技术平台部')
+      const qc=priorities.find(p=>p.label==='质控部')
+      assert.equal(cloud.direction,'云平台建设与上线')
+      assert.equal(qc.direction,'质量效能提升')
+      assert.ok(cloud.due>qc.due)
+      const roles=group.directory.filter(m=>m.department==='技术平台部')
+      assert.equal(roles.length,36)
+      assert.ok(roles.every(m=>!/(质量|质控|缺陷|评审|测试)/.test(m.job+m.skills)))
+      assert.equal(group.directory.filter(m=>m.department==='质控部').length,8)
+    }
     assert.equal(unit.profile.insights.run.peers,4)
     assert.equal(unit.profile.insights.children.reduce((s,v)=>s+v.count,0),402)
     return

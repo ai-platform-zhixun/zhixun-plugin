@@ -10,7 +10,7 @@ def check(db,query):
     json.dumps(result,default=str,ensure_ascii=True,allow_nan=False)
     if 'profile' in result:
         visible=json.dumps(result['profile'],default=str,ensure_ascii=False)
-        assert not any(t in visible for t in ('演示','模拟数据','模拟汇总','本地资料','人员来源','资料来源','本部花名册','原表'))
+        assert not any(t in visible for t in ('演示','为模拟','模拟分工','模拟数据','模拟汇总','本地资料','人员来源','资料来源','本部花名册','原表'))
         for s in result['profile']['sections']:
             for t in s['tables']:
                 assert all(len(r['values'])==len(t['columns']) for r in t['rows'])
@@ -30,7 +30,10 @@ def main():
         data={e:(n,b,d,w,f,q,pic) for e,n,b,d,w,f,q,pic in db.execute("""
             select a.员工,h.显示名,a.基本信息,a.教育经历,a.工作经历,a.绩效,a.同名待核,r.照片
             from R01 a join E11 h on h.记录号=a.员工 left join R02 r on r.员工=a.员工""").fetchall()}
+        focused=('O28',) in db.execute('SHOW TABLES').fetchall()
+        assert os.environ.get('HR_VERIFY_FOCUS')!='1' or focused
         totals=0
+        actual=set()
         for i,u in enumerate(root['units']):
             result=check(db,{'path':[i]})['profile']
             assert result['count']==u['count'] and len(result['sections'])==4
@@ -39,18 +42,39 @@ def main():
                 assert u['count']==371 and len(root['structure'][i])==22
                 assert len(result['bookOverview']['children'])==22
             if u['label']=='飞创公司':
-                assert u['count']==402 and len(root['structure'][i])==16
+                assert u['count']==402 and len(root['structure'][i])==(17 if focused else 16)
+                if focused:
+                    plans=result['insights']['work']['priorities']
+                    assert len(plans)==len({tuple(w['path']) for w in plans})==17
+                    assert sum(w['count'] for w in plans)==18
+                    assert len(result['insights']['work']['handoffs'])==11
+                    assert result['insights']['work']['met']==61 and result['insights']['work']['due']==62
             for dept in root['structure'][i]:
                 path=[i,dept['index']]
                 result=check(db,{'path':path})['profile']
                 assert result['count']==dept['count'] and result['title']==dept['label'] and len(result['sections'])==4
+                if focused and u['label']=='飞创公司':
+                    w=result['insights']['work']
+                    assert w['direction'] and w['goal'] and w['period']=='2026年'
+                    row=next(p for p in plans if p['path']==path)
+                    assert row['direction']==w['direction'] and row['due']==w['nextDue']
+                    actual.add(w['direction'])
+                    if dept['label']=='技术平台部':
+                        assert result['count']==36 and w['direction']=='云平台建设与上线'
+                        assert len(w['handoffs'])==1
+                    if dept['label']=='质控部':
+                        assert result['count']==8 and w['direction']=='质量效能提升'
+                        assert len(w['handoffs'])==4 and w['gap']==0
+                    if dept['label']=='交易产品部':
+                        assert w['direction']=='新一代核心交易系统建设'
                 if dept['label']=='智能产品部':
                     assert result['count']==20 and result['newcomers']==10
                 if dept['label'] in ('测试一部','测试二部'):
                     assert any(t['title']=='技能核对' for t in result['sections'][2]['tables'])
                 totals+=1
         print('PASS five units,' ,totals+1,'organization profiles, 4 dimensions, head office 22 groups, retained exchange service teams',flush=True)
-        assert totals+1==62
+        assert totals+1==(63 if focused else 62)
+        if focused:assert len(actual)==17
         members=[m for m in root['directory'] if m.get('record')]
         assert len(members)==371 and sum(m['record']['review'] for m in members)==3
         assert sum(m['record']['photo'] for m in members)==346
@@ -80,6 +104,9 @@ def main():
                 filled_ratings+=sum(bool(row['values'][1]) for row in ratings)
                 assert all(not result['sections'][k]['tables'] for k in (2,3,5,6))
             else:assert 'bookRecord' not in result
+            if focused and m['department']=='技术平台部':
+                data_text=json.dumps(result,ensure_ascii=False,default=str)
+                assert '云平台' in data_text and all(t not in data_text for t in ('平台质量工程师','质量评审','缺陷复验','研发公共平台','研发效能工程师'))
             if i%400==0:print('checked',i,flush=True)
         assert filled_ratings==1
         print('PASS 1115 profiles, 7 dimensions, source evidence and unavailable fields, no synthetic ratings on local records')

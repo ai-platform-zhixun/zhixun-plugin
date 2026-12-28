@@ -18,6 +18,8 @@ export type Signals = {
   run:{level:string;trend:Period[];change:number|null;yearChange:number|null;rank:number|null;peers:number
     leave:number|null;lastLeave:number|null;follow?:[string,string,number,number][];extra:number|null}
   work:{met:number;due:number;upcoming:number;gap?:number;overlap?:string;until?:string;owner?:string;backup?:string
+    priorities?:{label:string;direction:string;due:string;count:number;path:number[]}[]
+    handoffs?:{sender:string;receiver:string;due:string;requiredBy:string;condition:string}[]
     checks?:string[];required?:number;direction?:string;goal?:string;period?:string;specialty?:string[];
     items?:[string,string,string,string][];coverage?:[string,number][]}
 }

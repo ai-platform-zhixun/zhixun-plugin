@@ -11,12 +11,13 @@ V2_BOARD_SHA = "00e8ea128e21159cac813b9c0386ed2f9f87d6fb8f8785a53a40c9f7123c68bb
 V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
 V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
+V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
 
 
 def v2_approved(file, *, allow_roster=True):
     with V2Path(file).open("rb") as stream:
         digest=v2_hash.file_digest(stream,"sha256").hexdigest()
-    return (allow_roster and digest==V2_BOOK_SHA) or digest in (
+    return (allow_roster and digest in (V2_BOOK_SHA,V2_FOCUS_SHA)) or digest in (
         V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA)
 
 
@@ -53,14 +54,14 @@ def v2_read(db, body):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','R01')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','R01')").fetchall()}
     book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
                revision=(V2_BOARD_SHA if "O27" in tables else V2_EXCHANGE_SHA if exchange else V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
     if book:
-        out.update(edition="local",revision=V2_BOOK_SHA[:32])
+        out.update(edition="local",revision=(V2_FOCUS_SHA if 'O28' in tables else V2_BOOK_SHA)[:32])
     if photos:
         if not book:
             raise ValueError("No local roster")
@@ -131,8 +132,49 @@ def v2_read(db, body):
         out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
     else:
         out["profile"]=v2_org(db,name,unit,"部门",monthly,planned,exchange)
-    v2_board_facts(db, out["profile"], scope_path, labels if len(scope_path)<2 else [], "O27" in tables)
+    branches=labels if len(scope_path)<2 else []
+    v2_board_facts(db,out["profile"],scope_path,branches,"O27" in tables)
+    if "O28" in tables:
+        v2_priorities(db,out['profile'],scope_path,branches)
     return out
+
+
+def v2_priorities(db,profile,path,branches):
+    """Keep a department's direction separate from its individual delivery dates."""
+    milestones=db.execute("""SELECT d.记录号,d.名称,p.方向,p.阶段目标,t.名称,t.承诺日
+        FROM O14 p JOIN O31 t ON p.任务=t.记录号 AND p.责任部门=t.责任部门 AND p.关联职责=t.关联职责
+        JOIN O13 h ON p.关联职责=h.记录号 AND p.责任部门=h.组织 JOIN O11 d ON d.记录号=p.责任部门
+        WHERE p.责任部门 IN (SELECT 部门号 FROM v2_scope) AND p.规划期='2026年'
+          AND DATE '2026-11-30' BETWEEN p.起日 AND p.止日 AND t.实际完成日 IS NULL
+          AND t.状态='计划' AND t.承诺日 BETWEEN DATE '2026-12-01' AND DATE '2026-12-31'
+        ORDER BY t.承诺日,d.记录号,t.记录号""").fetchall()
+    if not milestones:return
+    work=profile['insights']['work']
+    tables=profile['sections'][2]['tables']
+    if len(path)==1:
+        targets={d['id']:path+[d['index']] for d in branches}
+        agenda={}
+        for key,dept,direction,goal,task,due in milestones:
+            item=agenda.setdefault((key,direction),dict(label=dept,direction=direction,
+                                  path=targets[key],due=due,count=0))
+            item['count']+=1
+        work['priorities']=list(agenda.values())
+        tables.append(v2_table('部门重点工作','责任部门 重点工作 阶段目标 计划交付 承诺日',
+            [row[1:] for row in milestones],'O14、O31 按部门和职责核对，按承诺日排序'))
+    else:
+        tables.append(v2_table('重点工作计划','重点工作 阶段目标 计划交付 承诺日',
+            [row[2:] for row in milestones],'O14、O31 计划事项，完成后按成果核验'))
+    transfers=db.execute("""SELECT p.名称,t.名称,t.承诺日,q.名称,u.名称,u.承诺日,h.交接条件
+        FROM O28 h JOIN O31 t ON t.记录号=h.前置任务 JOIN O31 u ON u.记录号=h.接收任务
+        JOIN O11 p ON p.记录号=t.责任部门 JOIN O11 q ON q.记录号=u.责任部门
+        WHERE (p.记录号 IN (SELECT 部门号 FROM v2_scope) OR q.记录号 IN (SELECT 部门号 FROM v2_scope))
+          AND t.状态='计划' AND u.状态='计划' AND t.实际完成日 IS NULL AND u.实际完成日 IS NULL
+        ORDER BY t.承诺日,u.承诺日,h.记录号""").fetchall()
+    if transfers:
+        work['handoffs']=[dict(sender=a,receiver=b,due=due,requiredBy=end,condition=note)
+            for a,_,due,b,_,end,note in transfers]
+        tables.append(v2_table('交接条件','交付部门 前置事项 交付日 接收部门 后续事项 承诺日 交接材料',
+            transfers,'O28 交接计划，日期为交付承诺，实际结果以验收记录为准'))
 
 
 def v2_records(db, sql, args=()):
@@ -662,8 +704,8 @@ def v2_planned_sections(db,count,fresh,checked,outside,work):
     detail=(f"其中主责 {first[3]} 项，配合或复核 {first[4]} 项。"
             f"{reviewer[0]}承担 {reviews_by_role} 项复核，建议错开联调与验收高峰。")
     structure=v2_section("组织结构",heading,detail,[
-        v2_table("岗位职责","岗位 主要职责 交付物 主责应用 其他参与",duties,"岗位依据行动方案，应用分工为模拟。数量按应用去重。"),
-        v2_table("应用分工","年度应用 2026年目标 主责岗位 配合岗位 复核岗位",apps,"公司年度目标与部门模拟分工，按应用逐项核对。"),
+        v2_table("岗位职责","岗位 主要职责 交付物 主责应用 其他参与",duties,"按年度行动方案核对岗位职责，数量按应用去重。"),
+        v2_table("应用分工","年度应用 2026年目标 主责岗位 配合岗位 复核岗位",apps,"公司年度目标与部门分工，按应用逐项核对。"),
         v2_table("基础建设","建设事项 公司年度目标 部门协作内容",bases,"公司八项基础建设仅列本部门的协作范围。"),
         v2_table("权责明细","部门职责 岗位 分工 交付责任",[r[1:] for r in assignments],"按部门职责查岗位分工，项目关系不改变行政归属。"),
         v2_table("管理跨度","管理职责 负责人 直接汇报人数 直接汇报人",coverage,"只计直接行政汇报，未重复计入下一级人员。"),
@@ -726,8 +768,8 @@ def v2_planned_sections(db,count,fresh,checked,outside,work):
         branches=[(leaders[k][0],len(spans[k])) for k,_ in spans[root] if k in leaders]
         structure["hierarchy"]=dict(label=leaders[root][0],span=len(spans[root]),branches=branches,
                                     direct=len(spans[root])-len(branches))
-    structure["basis"]="2026 年度方案 · 岗位分工与汇报关系为模拟"
-    staffing["basis"]="2026 年 11 月末 · 人员、授权与排期为模拟"
+    structure["basis"]="2026 年度方案 · 岗位分工与汇报关系"
+    staffing["basis"]="2026 年 11 月末 · 人员、授权与排期"
     staffing["outlook"]=dict(current=target,next=next_year,roles=[(r[0],r[1],r[2]) for r in years])
     return structure,staffing
 
@@ -777,7 +819,7 @@ def v2_service_sections(db, count, fresh, positions, previous, people):
     tables=[v2_table("职责与岗位","岗位 部门职责 分工 核心工作 交付物",duties,"O13、O16、O21 岗位分工，按有效期核对")]
     if links:
         tables.append(v2_table("送测与验收","送测部门 独立测试部门 服务系统 交接材料 独立验证内容",links,
-                               "O26 系统测试分工为模拟。业务协作不改变行政归属。"))
+                               "O26 系统测试分工。业务协作不改变行政归属。"))
     tables.extend([
         v2_table("管理跨度","管理职责 负责人 岗位 直接汇报人数 直接汇报人",
                  [(*leads[k],len(v),'、'.join(n for _,n in v)) for k,v in spans.items()],"O17 只计直接行政汇报"),
@@ -806,7 +848,7 @@ def v2_service_sections(db, count, fresh, positions, previous, people):
                  "E32 本人登记，E24、E35、E51 交叉验证。点击姓名查看两次任务与实际贡献。",True)
     ]+[t for t in previous["tables"] if t["title"]!="岗位与编制" and t["rows"]],
         [["在岗人数",count],["集团新人",fresh],["可补名额",gaps]])
-    staff["basis"]="2026 年 11 月末 · 岗位编制与员工技能为模拟"
+    staff["basis"]="2026 年 11 月末 · 岗位编制与员工技能"
     return org,staff
 
 
