@@ -1,3 +1,4 @@
+import {lacksAdvancedSkill} from '../skill-coverage.ts'
 import {pressureDecision} from '../workload-policy.ts'
 // A row represents one decision. All summaries and drill-downs consume the same rows.
 export function topic(name, rows) {
@@ -24,22 +25,26 @@ export function skillChecks(j,c){
   if(!data.length)continue
   const sum=key=>data.reduce((n,r)=>n+r[key],0)
   const below=sum('below'),missing=sum('missing'),met=sum('met'),total=sum('total')
+  const senior=data.filter(r=>r.band===2)
+  const n=senior.reduce((v,r)=>v+r.total,0)
+  const advanced=lacksAdvancedSkill(j.name,skill,n,n-senior.reduce((v,r)=>v+r.missing,0),senior.reduce((v,r)=>v+r.bins[3],0))
   const title=j.name+' · '+skill
   let proof=data.filter(r=>r.below||r.missing).map(r=>gradeNames[r.band]+(r.below?' '+r.below+' 人低于“'+levels[r.target]+'”':'')+(r.missing?' '+r.missing+' 人未登记':'')).join('，')
   if(!missing&&below&&data.some(r=>r.band===1&&r.below)&&data.some(r=>r.band===2&&r.below)&&!data.some(r=>r.band===0&&r.below)&&rules[1]===rules[2]){
    const upper=data.filter(r=>r.band>0).reduce((n,r)=>n+r.total,0)
    proof='中级及以上 '+upper+' 人中'+(below===upper?'，全部':'有 '+below+' 人')+'登记水平低于“'+levels[rules[1]]+'”'
   }
+  if(advanced)proof=[proof,'高级及以上人员中无人登记为精通，至少需要 1 人'].filter(Boolean).join('，')
   const focus='将'+skill+'列为'+j.name+'的专业评定重点。确认存在共性差距后再安排专项培养，个别差距纳入个人发展计划。'
-  const advice=(missing?'先补齐技能登记。':'')+(below?focus:'')
-  checks.push({...check('skill/'+j.name+'/'+skill,below+missing>0,title,proof?proof+'。':'各职级登记水平均达到要求。',advice),data,met,total,skill,job:j.name,below,missing})
+  const advice=(missing?'先补齐技能登记。':'')+(advanced?'补充或培养能独立负责复杂智能应用开发的核心骨干。':below?focus:'')
+  checks.push({...check('skill/'+j.name+'/'+skill,advanced||below+missing>0,title,proof?proof+'。':'各职级登记水平均达到要求。',advice),data,met,total,skill,job:j.name,below,missing})
  }
  return checks
 }
 // A size band defines permission, while the approved plan defines a vacancy.
 export function orgDefaults(d){
  return {firstBand:30,band:15,baseManagers:2,increment:1,chief:d.mgPlan[0],deputy:d.mgPlan[1],
-  required:d.name==='智能产品部'?['产品经理','应用工程师','算法工程师','评测工程师']:d.jobs.map(j=>j.name),seats:d.jobs.map(j=>j.quota)}
+  required:d.name==='智能产品部'?['产品经理','智能应用岗','算法工程师','评测工程师']:d.jobs.map(j=>j.name),seats:d.jobs.map(j=>j.quota)}
 }
 export function bandRange(c,k){
  const start=k===0?1:c.firstBand+(k-1)*c.band+1
@@ -84,8 +89,8 @@ export function evaluate(f,c){
  const org=orgChecks(f,c),staff=[]
  const expert=jobs[c.expJob]
  const role=main.n&&c.min?check('level/'+main.name,senior<c.min,main.name.replace('工程师','岗')+type+'人员'+(senior<c.min?'少 '+(c.min-senior)+' 人':'已达标'),
-  main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min?'初级及以下有 '+main.grades[0]+' 人，职级差额不能直接换算为招聘人数。':''),
-  smart&&main.name==='应用工程师'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先复核现有人员的职责和任职条件，确有岗位缺口再考虑调入。':'先按岗位任职标准评估内部培养和同专业调配的可行性。'):null
+  main.name+'共 '+main.n+' 人，'+type+' '+senior+' 人，标准至少 '+c.min+' 人。'+(smart&&main.name==='智能应用岗'&&!c.scope&&senior<c.min?'初级及以下有 '+main.grades[0]+' 人，职级差额不能直接换算为招聘人数。':''),
+  smart&&main.name==='智能应用岗'&&!c.scope&&senior<c.min&&grade[1]<f.goal[1]?'先复核现有人员的职责和任职条件，确有岗位缺口再考虑调入。':'先按岗位任职标准评估内部培养和同专业调配的可行性。'):null
  const lead=c.expert&&expert.n?check('expert/'+expert.name,!expert.experts,expert.name+(expert.experts?'已配备专家':'暂无专家级人员'),
   '该岗要求至少 1 名专家，现有 '+expert.experts+' 名。','先明确谁能牵头专业工作，再决定内部调配或外部引进。'):null
  if(prof){
@@ -97,10 +102,10 @@ export function evaluate(f,c){
   const advice=role?.warn&&!c.scope&&roleGap<=-diff[1]
    ?'中级人员差额中，优先解决'+main.name.replace('工程师','岗')+'的 '+roleGap+' 人缺口。先评估内部培养和调配，避免重复增员。'
    :'结合岗位要求评估内部培养和调配，职级差额不直接作为增编人数。'
-  staff.push(check('mix',!!outside.length,outside.length?'职级配置 · '+outside.join('、'):'部门职级比例符合目标',
+  org.push(check('mix',!!outside.length,outside.length?'职级配置 · '+outside.join('、'):'部门职级比例符合目标',
    deltas.length?prof+' 名专业人员中，与目标相比，'+deltas.join('，')+'。':'各档人数与目标一致。',advice))
  }
- staff.push(...(c.staffFirst?[role,lead]:[lead,role]).filter(Boolean))
+ org.push(...(c.staffFirst?[role,lead]:[lead,role]).filter(Boolean))
  if(prof&&c.fresh>0&&Number.isInteger(d.new)&&d.new>=0&&d.new<=prof){
   const low=100*d.new/prof<c.fresh
   staff.push(check('fresh',low,low?'近三年新入职人员占比偏低':'新入职占比达标',prof+' 名专业人员中，'+d.new+' 人近三年首次入职集团，占 '+pct(100*d.new/prof)+'，'+(low?'低于':100*d.new/prof===c.fresh?'达到':'高于')+'部门设定的 '+c.fresh+'% 下限。','先核对未来工作需要和已有经验，再决定是否调整培养安排。'))

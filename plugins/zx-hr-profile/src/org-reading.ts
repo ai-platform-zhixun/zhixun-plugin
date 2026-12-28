@@ -51,7 +51,7 @@ export const day=(date:string)=>Number(date.slice(5,7))+' 月 '+Number(date.slic
 export function ranked<T>(list:T[],score:(x:T)=>number){
   return [...list].sort((a,b)=>score(b)-score(a))
 }
-export const roleName=(label:string)=>label.replace(/^人工智能(?=产品经理|应用工程师|评测工程师)/,'').replace(/工程师$/,'岗')
+export const roleName=(label:string)=>label==='人工智能应用工程师'?'智能应用岗':label.replace(/^人工智能(?=产品经理|应用工程师|评测工程师)/,'').replace(/工程师$/,'岗')
 const validCount=(n:number)=>Number.isSafeInteger(n)&&n>=0
 export const fullCount=(levels:number[]|undefined,n:number):levels is number[]=>
   levels?.length===5&&levels.every(validCount)&&levels.reduce((a,b)=>a+b,0)===n
@@ -171,9 +171,9 @@ export function diagnose(s:Signals,count:number){
     const middle=d.app.levels[1]
     const capacity=gap>0?'可用编制尚余 '+gap+' 人':gap<0?'在册人数超出可用编制 '+(-gap)+' 人':'部门已满编'
     const pressureNote=d.app.sustained?'，该岗有 '+d.app.sustained+' 人连续三个月高负荷':''
-    reading=(missed?'本月'+delivery+'。':'')+capacity+'，应优先补强应用岗的中级力量。该岗中级 '+middle+' 人，最低要求 '+(middle+d.appGap)+' 人'+pressureNote+'。'
+    reading=(missed?'本月'+delivery+'。':'')+capacity+'，应优先补强智能应用岗的中级力量。该岗中级 '+middle+' 人，最低要求 '+(middle+d.appGap)+' 人'+pressureNote+'。'
     const option=d.scenario
-    const evaluate=option?'先开展任职评估。若有 '+option.moves+' 人符合条件并转为中级，部门中级占比可从 '+share(d.actual[1],d.prof)+' 升至 '+share(option.after[1],d.prof)+'，岗位和部门均可达标。':'优先通过内部培养或同专业调配补足应用岗中级人员。'
+    const evaluate=option?'先开展任职评估。若有 '+option.moves+' 人符合条件并转为中级，部门中级占比可从 '+share(d.actual[1],d.prof)+' 升至 '+share(option.after[1],d.prof)+'，岗位和部门均可达标。':'优先通过内部培养或同专业调配补足智能应用岗中级人员。'
     action=evaluate+(gap>0?'优先使用现有空编。':'内部调配后仍有长期缺口，再考虑增编。')
   }else if(d?.changes.length){
     reading=d.grades.analysis+'本月'+delivery+'。'

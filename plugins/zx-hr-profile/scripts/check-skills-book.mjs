@@ -40,7 +40,7 @@ export async function checkSkillsBook({page,out}) {
     await table.waitFor()
   }
   await openEvidence(rotation)
-  assert.match(await rotation.innerText(),/数据产品部[\s\S]+数据分析岗[\s\S]+SQL[\s\S]+人工智能应用工程师/)
+  assert.match(await rotation.innerText(),/数据产品部[\s\S]+数据分析岗[\s\S]+SQL[\s\S]+(?:人工智能应用工程师|智能应用岗)/)
   await save('员工轮岗经历',rotation.locator('xpath=ancestor::section[1]'))
   await dimension('能力素质')
   const provenance=desk.locator('table[aria-label="技能来源"]').first()

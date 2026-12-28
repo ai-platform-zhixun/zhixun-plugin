@@ -12,7 +12,7 @@ function template(name){
 }
 export function preset(d,t=template(d.name),tags=templates[t][1]){
  const m=proposed(tags)
- const target=Math.max(0,d.jobs.findIndex(j=>j.name==='应用工程师'))
+ const target=Math.max(0,d.jobs.findIndex(j=>j.name==='智能应用岗'))
  const expJob=Math.max(0,d.jobs.findIndex(j=>j.name==='算法工程师'))
  return {t,tags,...orgDefaults(d),min:Math.min(m.needs.app,d.jobs[target].quota),
    ratio:m.ratio,scope:false,expert:m.expert,target,expJob,

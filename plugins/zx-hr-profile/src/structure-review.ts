@@ -3,7 +3,7 @@ import { decisions } from './department-decisions.ts'
 import { sum } from './staffing.ts'
 
 export const labels=['初级及以下','中级','高级及以上']
-export const shortRole=(name:string)=>name.replace('人工智能','').replace('大模型算法工程师','算法工程师')
+export const shortRole=(name:string)=>name==='人工智能应用工程师'?'智能应用岗':name.replace('人工智能','').replace('大模型算法工程师','算法工程师')
 export function allocate(n:number,ratios:number[]){
   const exact=ratios.map(v=>v*n/100),counts=exact.map(Math.floor)
   const order=counts.map((v,i)=>({i,f:exact[i]-v})).sort((a,b)=>b.f-a.f)
@@ -21,7 +21,7 @@ function structureFacts(s:Signals){
   const actual=[...policy.bands].reverse(),prof=sum(actual),fresh=sum(jobs.map(j=>j.recent))
   if(sum(jobs.map(j=>j.on))!==policy.onDuty||actual.some((v,i)=>v!==sum(jobs.map(j=>j.levels[i]))))return
   const smart=policy.label==='智能产品部'
-  const required=smart?['应用工程师','算法工程师','产品经理','评测工程师']:[]
+  const required=smart?['智能应用岗','算法工程师','产品经理','评测工程师']:[]
   const missing=required.filter(name=>!jobs.some(j=>j.name===name))
   const gaps=jobs.filter(j=>j.short||j.over)
   const {heads,deputies,expected,planned,managerCap:cap}=policy
@@ -35,11 +35,11 @@ function structureFacts(s:Signals){
     return Math.abs(actual[i]*100/prof-ratio![i])>5&&diff?
       [labels[i]+(diff>0?'多 ':'少 ')+Math.abs(diff)+' 人']:[]
   })
-  const app=smart?jobs.find(j=>j.name==='应用工程师'):undefined
+  const app=smart?jobs.find(j=>j.name==='智能应用岗'):undefined
   const appGap=app&&app.n>0?Math.max(0,2-app.levels[1]):0
-  const count=missing.length+gaps.length+Number(managerIssue)
+  const count=missing.length+gaps.length+Number(managerIssue)+Number(!!changes.length)+Number(!!appGap)
   const staffAlert=smart&&prof>0&&fresh*100<prof*25
-  const staffCount=Number(!!changes.length)+Number(!!appGap)+Number(staffAlert)
+  const staffCount=Number(staffAlert)
   return {staffCount,policy,jobs,smart,missing,gaps,cap,managerIssue,actual,prof,fresh,ratio,goal,app,appGap,changes,count,staffAlert}
 }
 export type StructureFacts=NonNullable<ReturnType<typeof structureFacts>>

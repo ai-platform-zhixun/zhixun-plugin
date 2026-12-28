@@ -1,7 +1,6 @@
 import { WorkJudgment,WorkProof } from './WorkPriorities'
 import { workFinding,type WorkSummary } from './work-priorities'
 import { DepartmentCard } from './StructureReview'
-import { workloadRows } from './review-evidence'
 import { useState, type ReactNode } from 'react'
 import { Card } from './ui'
 import { I } from './Charts'
@@ -127,36 +126,40 @@ export function PeopleSection(ctx:Context){
     </Panel>}
   </Chapter>
 }
-export function Operations({insights:s,compare,to,a,enter,report,teamContent}:Context){
+export function Operations({insights:s,compare,to,a,enter,report,teamContent,careNames}:Context){
   const {run:r,facts:f,children:rows}=s
   const keys=rows?ranked(rows,x=>x.count?x.facts.sustained/x.count:0).slice(0,3):[]
   const pointText=a.difference==null?'—':Math.abs(a.difference)<.05?'持平':(a.difference>0?'高 ':'低 ')+num(Number(Math.abs(a.difference).toFixed(1)))+' 个百分点'
   if(!rows&&teamContent){
-    const pressure=workloadRows(s)
+    const comparable=r.rank!=null&&r.peers>0
+    const month=r.trend.at(-1)?.[0]
+    const label=month?Number(month.slice(-2))+' 月':'本月'
+    const rankedText=comparable?'集团同班制 '+r.peers+' 个部门中排第 '+r.rank+' 位':'暂无同班制部门排名'
+    const care=f.sustained>0&&careNames?.length===f.sustained
+    const position={title:comparable?'工时饱和度在'+rankedText:'工时负荷变化',
+      analysis:label+'与上月比'+point(r.change)+'，'+(s.team.formed?'新设部门暂无去年同期数据。':'与去年同期比'+point(r.yearChange)+'。')+
+        (a.difference!=null?'与集团平均水平相比'+pointText+'。':''),
+      advice:f.sustained?'新增工作优先由负荷较低的同专业人员分担，避免压力继续集中。':a.loadDecision.advice}
+    const careNote={title:f.sustained+' 人连续三个月高负荷',
+      analysis:label+'有 '+f.high+' 人工时饱和度超过 110%，其中 '+f.sustained+' 人已连续三个月超过该线，应关注休息与恢复。',
+      advice:'与持续高负荷员工单独沟通，协调任务分担和休息安排，次月跟进负荷变化。'}
     return <Chapter index={1} title="运行情况" icon="graph">
       <div className="di-runtime">
-        <DepartmentCard name="工时投入" evidence="effort" open={()=>to(4)} report={report} reading={a.loadDecision}>
-          <div className="di-split ev-split">
-            <div className="sr-panel"><h3>近六个月工时饱和度</h3><Trend points={r.trend}/>
-              <div className="di-note">与上月比{point(r.change)} · {s.team.formed?'新设部门暂无同期数据':'与去年同期比'+point(r.yearChange)}</div>
-            </div>
-            <div className="sr-panel di-pressure"><h3>岗位高负荷分布</h3>
-              <div><span>岗位</span><span>高负荷 / 总人数</span><span>连续三个月</span></div>
-              {pressure.slice(0,5).map(row=><button key={row.job} onClick={()=>to(4,'岗位负荷')} disabled={report}>
-                <strong>{row.job}</strong><span><i><i style={{width:share(row.high,row.n)}}/></i>{row.high} / {row.n}</span>
-                <b data-lower={!!row.lasting}>{row.lasting==null?'—':row.lasting+' 人'}</b>
-              </button>)}
-              {!pressure.length&&<p>暂无同期岗位工时明细</p>}
-              <div className="di-note">个人饱和度超过 110% 计为高负荷</div>
+        <DepartmentCard name="工时投入" evidence="effort" open={()=>to(4)} report={report}
+          reading={f.sustained?[position,careNote]:position}
+          extra={!report&&care?<details className="di-care">
+            <summary>查看关怀名单 · {f.sustained} 人</summary>
+            <p>{careNames.join('、')}</p>
+          </details>:null}>
+          <div className="di-trend ev-split">
+            <div className="sr-caption"><h3>近六个月工时饱和度</h3><b>{label} {rate(a.now)}</b></div>
+            <Trend points={r.trend} reference={f.groupRate}/>
+            <div className="di-comparison">
+              <span>{f.groupRate!=null&&<i aria-hidden="true"/>}当月集团平均 <b>{rate(f.groupRate??null)}</b></span>
+              <span>高负荷 <b>{f.high} 人</b></span>
+              <span data-warn={!!f.sustained}>连续三个月 <b>{f.sustained} 人</b></span>
             </div>
           </div>
-          <div className="di-meta">
-            {f.groupRate!=null&&<span>与集团平均值 {rate(f.groupRate)} 比{pointText}{r.rank!=null&&' · 同班制第 '+r.rank+' / '+r.peers+' 名'}</span>}
-            <span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span>
-            <span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span>
-          </div>
-          {f.frequent>0&&<div className="di-note">{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，出差计入工作投入。</div>}
-          {r.day&&r.day.present==null&&<div className="di-note">{r.day.date} 当日记录不完整，在岗人数不能替代实际到岗。</div>}
         </DepartmentCard>
       </div>
     </Chapter>

@@ -20,14 +20,14 @@ function appScenario(d:StructureFacts){
 
 function gradeDecision(d:StructureFacts,scenario:ReturnType<typeof appScenario>){
   const {appGap,app,actual,goal,changes}=d
-  const local=app&&appGap?'应用岗只有 '+app.levels[1]+' 名中级人员，低于岗位最低要求。':''
+  const local=app&&appGap?'智能应用岗只有 '+app.levels[1]+' 名中级人员，低于岗位最低要求。':''
   if(!goal.length)return decision(local||'当前数据不足以判断职级梯队是否适合部门职责。','先明确各岗位独立承担工作的要求，再制定职级比例。')
   if(scenario&&app){
     const {moves,after}=scenario
     const gap=goal[1]-actual[1]
     const difference=gap>0?'部门中级少 '+gap+' 人。':''
-    return decision(difference+'应用岗有 '+app.levels[0]+' 名初级及以下人员，只有 '+app.levels[1]+' 名中级人员，应先核实实际分工是否与职级匹配。',
-      '若应用岗有 '+moves+' 人达到中级任职标准并完成转级，中级占比将升至 '+share(after[1],d.prof)+'。若暂无符合条件的人选，优先评估同专业中级人员调配。')
+    return decision(difference+'智能应用岗有 '+app.levels[0]+' 名初级及以下人员，只有 '+app.levels[1]+' 名中级人员，应先核实实际分工是否与职级匹配。',
+      '若智能应用岗有 '+moves+' 人达到中级任职标准并完成转级，中级占比将升至 '+share(after[1],d.prof)+'。若暂无符合条件的人选，优先评估同专业中级人员调配。')
   }
   if(local)return decision(local+(changes.length?'部门整体也有职级偏差。':'部门总体比例掩盖了岗位差异。'),
     '先评估现有人员与中级任职标准的差距，再比较内部培养和同专业调配的可行性。')
@@ -75,13 +75,13 @@ export function decisions(d:StructureFacts){
   const staff=!prof?decision('暂无专业序列人员，无法判断新老搭配。','先明确专业岗位范围。'):
     staffAlert?decision(intake+'低于部门设定的 25% 下限。','优先开放适合新人承担的岗位，并安排资深人员指导独立履职。'):
     smart&&recent&&appGap&&recent===app?decision(intake+'入职时间不能反映此前的专业经验。',
-      '应用岗的 '+recent.recent+' 名近三年入职人员，应结合已有项目经历分别安排业务熟悉和实践指导。'):
+      '智能应用岗的 '+recent.recent+' 名近三年入职人员，应结合已有项目经历分别安排业务熟悉和实践指导。'):
     recent&&fresh>0?decision(intake+(smart?'新人储备达到创新研发团队要求。':'')+recent.name+'中有 '+recent.recent+' 人近三年入职。',
       '优先在'+recent.name+'岗位安排新老人员共同承担复杂工作，逐步让新人独立负责。'):
     decision(intake+'目前以入职时间较长的人员为主。','结合后续岗位空缺，提前安排专业经验传承。')
   const summary=missing.length?roles:gaps.length?seats:total>cap?managers:scenario?
-    decision('应用岗中级力量偏薄。'+(d.goal[1]>d.actual[1]?'部门中级少 '+(d.goal[1]-d.actual[1])+' 人，优先补强应用岗可同时改善整个部门的职级结构。':'部门比例掩盖了岗位差异。'),
-      '先评估内部人选。若应用岗有 '+scenario.moves+' 人符合条件并转为中级，岗位和部门可同时达标。'):
+    decision('智能应用岗中级力量偏薄。'+(d.goal[1]>d.actual[1]?'部门中级少 '+(d.goal[1]-d.actual[1])+' 人，优先补强智能应用岗可同时改善整个部门的职级结构。':'部门比例掩盖了岗位差异。'),
+      '先评估内部人选。若智能应用岗有 '+scenario.moves+' 人符合条件并转为中级，岗位和部门可同时达标。'):
     d.changes.length||appGap?grades:managerIssue?managers:
     decision('岗位与编制匹配，管理人数符合计划。'+(d.goal.length?'专业梯队在目标范围内。':''),
       p.leave?seats.advice:'保持现有岗位结构，人员流动时优先保障关键专业有人接任。')

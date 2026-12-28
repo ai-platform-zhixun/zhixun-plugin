@@ -104,8 +104,8 @@ function Jobs({f,c,open,editJob}){
 function Settings({c,f,open,pickTemplate,step,editJob}){
  const {jobs,d,a,b,orgWarn,issue,quota}=f
  const rows=[
- ['组织结构','tree',[['必设岗位',c.required.length+' 类'],['岗位编制',jobs.length+' 类 · '+quota+' 人'],['管理职数计划',c.chief+' 正 '+c.deputy+' 副'],['管理人员上限',c.firstBand+' 人内最多 '+c.baseManagers+' 人']],a,orgWarn,'org'],
- ['人员配置','people',[['年龄结构',f.profile.age],['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员目标',f.goal.join(' / ')+' 人'],['近三年入集团',d.new+' / '+f.prof+' 人'],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff'],
+ ['组织结构','tree',[['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员目标',f.goal.join(' / ')+' 人'],['必设岗位',c.required.length+' 类'],['岗位编制',jobs.length+' 类 · '+quota+' 人'],['管理职数计划',c.chief+' 正 '+c.deputy+' 副'],['管理人员上限',c.firstBand+' 人内最多 '+c.baseManagers+' 人']],a,orgWarn,'org'],
+ ['人员配置','people',[['年龄结构',f.profile.age],['近三年入集团',d.new+' / '+f.prof+' 人'],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff'],
  ['组织能力','medal',[['自评低于参考',value(f.profile.below,'条')],['未登记',value(f.profile.missing,'条')],['差异涉及人数',value(f.profile.skills?.[1])],['有对应专业评定',value(f.profile.skills?.[5],'条')]],f.topics[2].status,!!f.topics[2].alerts.length,'ability'],
  ['运行情况','clock',[['岗位饱和度关注线',c.load+'%'],['休假工时占比关注线',c.leave+'%'],['当日实际到岗',value(d.day?.present)],['当日休假 / 出差',value(d.day?.leave)+' / '+value(d.day?.travel)]],
  '负荷 '+f.topics[3].status+' · '+(f.profile.incomplete?'当日记录不全':'休假 '+f.topics[4].status),!!(f.topics[3].alerts.length||f.topics[4].alerts.length),'hours']]
@@ -130,7 +130,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  const [draft,update]=useState(c)
  const props={c:draft,set:o=>update(v=>({...v,...o,...(o.target!==undefined?{min:Math.min(v.min,jobs[o.target].quota)}:{})})),f}
  const test=facts(d,draft)
- const outcome=modal==='org'?test.topics[0]:modal==='grade'||modal==='staff'?test.topics[1]:null
+ const outcome=modal==='org'||modal==='grade'?test.topics[0]:modal==='staff'?test.topics[1]:null
 
  return <>{modal==='dept'?<Choose departments={departments} name={d.name} pick={pick}/>:modal==='tags'?<>
  {labelGroups.map(([g,...o],i)=><div key={g} className="picktags"><h3>{g} <small>{i%2?'多选':'单选'}</small></h3>{o.map(s=><button key={s} aria-pressed={tags.includes(s)} onClick={()=>setTags(i%2?tags.includes(s)?tags.filter(x=>x!==s):[...tags,s]:[...tags.filter(x=>!o.includes(x)),s])}>{s}</button>)}</div>)}
@@ -159,7 +159,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
    set={({percent})=>{const ratio=draft.ratio.slice();ratio[1]+=ratio[i]-percent;ratio[i]=percent;props.set({ratio})}}/>)}
  <p>中级占比按剩余比例计算，三档合计 100%。</p><NumberField {...props} text="允许上下浮动" k="tolerance" unit="个百分点" max={30}/><p>只计算 {f.prof} 名专业人员。岗位和部门差距不重复相加。</p>
  </>}
- {modal==='ability'&&<><h3>岗位必需技能 · 自评参考标准</h3><p>按职级设置登记水平。未登记的技能单独标注。</p>
+ {modal==='ability'&&<><h3>岗位必需技能 · 自评参考标准</h3>{d.name==='智能产品部'&&<p>智能应用开发的高级能力参考为高级及以上人员中至少 1 人登记为精通。此项用于画像研判，单独区别于个人职级达标。</p>}<p>按职级设置登记水平。未登记的技能单独标注。</p>
  <label className="fieldrow">选择岗位<select value={job} onChange={e=>choose(+e.target.value)}>{jobs.map((j,i)=><option key={j.name} value={i}>{j.name}</option>)}</select></label>
  <p>{jobs[job].skills.join('、')||'尚未配置必需技能'}</p>
  <WorkSkillLinks department={d.name} signals={d.signals} roleSkills={jobs[job].skills} allSkills={jobs.flatMap(j=>j.skills)}/>
@@ -181,7 +181,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  </>}</>
 }
 
-const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'人员配置 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'运行情况 · 工时投入',tasks:'重点工作'}
+const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'组织结构 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'运行情况 · 工时投入',tasks:'重点工作'}
 
 function Choose({departments,name,pick}){
  const [query,search]=useState('')
@@ -239,11 +239,10 @@ function Preview({f,c,previous,back}){
    {changes.length>0?<details open><summary>调整明细 · {changes.length} 项</summary>{changes.map(([label,a,b])=><div className="plainline" key={label}><span>{label}</span><span>{a} → <b>{b}</b></span></div>)}</details>:<p>与当前方案一致。</p>}
   </section>
   <TrialResults f={f}>{index=><>
-   {index===1&&<div className="hr-container v2-shell" data-wk="v2"><div className="sr-review">
-    <GradeChart data={{goal:f.goal,actual:f.grade}}/><Stacks data={f}/>
-    <Stacks data={f} tenure={index===1}/>
+   {index<2&&<div className="hr-container v2-shell" data-wk="v2"><div className="sr-review">
+    {index===0?<><GradeChart data={{goal:f.goal,actual:f.grade}}/><Stacks data={f}/></>:<Stacks data={f} tenure/>}
    </div></div>}
-   {index===0?<BandChart d={f.d} c={c}/>:index===1&&<StandardMatrix f={f} c={c}/>}
+   {index===0&&<><BandChart d={f.d} c={c}/><StandardMatrix f={f} c={c}/></>}
    {index===1&&<div className="plainline">近三年首次入职集团<b>{f.d.new} / {f.prof} 名专业人员</b></div>}
    {index===1&&<AgeRule f={f} c={c}/>}
    {index===2&&<AbilityRule f={f}/>}

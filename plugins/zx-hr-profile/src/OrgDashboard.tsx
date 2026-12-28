@@ -18,7 +18,7 @@ export type DashboardProps={
   title:string;unit?:string;count:number;insights:Signals
   enter:(path:number[])=>void;to:OpenDetail;more:()=>void;inspect:(id:string)=>void;ask:()=>void
   onEvidence?:(topic?:'职级'|'年龄')=>void
-  teamContent?: ReactNode; heading?:string; report?:boolean
+  careNames?:string[];teamContent?: ReactNode; heading?:string; report?:boolean
   assignment?:string;skillRows?:(string|number|null)[][]
 }
 
@@ -48,7 +48,7 @@ export function OrgDashboard(props:DashboardProps){
   const tier=root?'单位':'部门'
   const a=diagnose(s,count)
   const data=focused?deriveStructure(s):undefined
-  const skills=skillRows(s), tasks=skills.filter(v=>v.below||v.missing).length
+  const skills=skillRows(s), tasks=skills.filter(v=>v.below||v.missing||v.advancedGap).length
   const jobs=workloadRows(s)
   const pressure=jobs.filter(v=>v.decision.warn).length
   const leave=jobs.filter(v=>(v.leave??0)>20).length
@@ -101,7 +101,8 @@ export function OrgDashboard(props:DashboardProps){
           </span>)}
         </button>
         <div className="ev-links">
-          <button onClick={runDetail} data-alert={jobs.length?!!pressure:!!(f.high||f.sustained)}>工作负荷<b>{jobs.length?alertCount(pressure):f.sustained?f.sustained+' 人持续高负荷':f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
+          {r.rank!=null&&r.peers>0&&<button className="di-rank" onClick={()=>choose(1)}>集团同班制<b>第 {r.rank} / {r.peers} 名</b><I k="right" s={16}/></button>}
+          <button onClick={runDetail} data-alert={jobs.length?!!pressure:!!(f.high||f.sustained)}>工作负荷<b>{f.sustained?f.sustained+' 人持续高负荷':jobs.length?alertCount(pressure):f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
           <button onClick={()=>choose(1)} data-alert={!!leave} data-missing={attendanceMissing&&!leave}>出勤休假<b>{leave?alertCount(leave):attendanceMissing?'当日记录不全':jobs.length?'正常':'查看月度记录'}</b><I k="right" s={16}/></button>
         </div>
       </Card>

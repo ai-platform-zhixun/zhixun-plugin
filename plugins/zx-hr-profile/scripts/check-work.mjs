@@ -168,7 +168,7 @@ export async function checkWork(page,out,desktop=false){
   await open()
   console.log('PASS one-click add and apply, job skill evidence, department isolation, cancel and delete')
   const skill=at('.we-item input[aria-label="事项所需技能"]').first()
-  await skill.fill('应用集成、代码检索')
+  await skill.fill('智能应用开发、代码检索')
   await at('.we-item input[aria-label="阶段目标"]').first().fill('验证两个试点系统的代码检索')
   await click('应用到组织画像')
   await back()

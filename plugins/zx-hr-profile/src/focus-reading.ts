@@ -203,7 +203,7 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
       const pool=(named.length?named:skills).filter(row=>!job||row.job===job)
       if(unknownJob||!pool.length||!named.length&&/模型评测/.test(intent))return ['暂无对应岗位和技能的评定依据，暂不建议追加专项培养预算。']
       const selected=named.length?pool:pool.slice(0,1)
-      return selected.flatMap(item=>{const row=skillDecision(item);return [row.analysis,row.advice]})
+      return selected.flatMap(item=>{const row=skillDecision(item);return [row.title?row.title+'。'+row.analysis:row.analysis,row.advice]})
     }
     if(unknownJob&&/工时|负荷|饱和度/.test(q))return ['缺少该岗位的工时资料，不能用部门平均值代替。']
     if(job&&/工时|负荷|饱和度/.test(q)){
@@ -224,8 +224,8 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
         '按原有 '+review.prof+' 名专业人员测算，三档人数将为 '+after.join('、')+' 人。'+
         (toTarget&&toTarget>moves?'精确达到目标需调整 '+toTarget+' 人。':'')+'职级调整不会增加可用工时。若岗位持续承压，仍需评估同专业人员调配。']
     }
-    const finding=/新老搭配/.test(q)?review.staff:/人员配置.*(问题|合理|建议)/.test(q)?(review.staffCount?review.grades:review.staff):
-      /组织结构.*(问题|合理|建议)/.test(q)?review.structureOnly:undefined
+    const finding=/新老搭配/.test(q)?review.staff:/人员配置.*(问题|合理|建议)/.test(q)?review.staff:
+      /组织结构.*(问题|合理|建议)/.test(q)?review.summary:undefined
     if(finding)return [finding.analysis,'建议'+finding.advice]
   }
   const a=assess(p,year||selectedYear)

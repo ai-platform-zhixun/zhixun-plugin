@@ -47,25 +47,27 @@ export function PeopleEvidence({signals:s,data:d}:{signals:Signals;data:Review})
 }
 
 export function AbilityBrief({signals:s,open,report}:{signals:Signals;open:(i:number)=>void;report:boolean}){
-  const rows=skillRows(s).slice(0,5)
-  const [choice,choose]=useState('')
-  const current=rows.find(row=>row.job+'-'+row.name===choice)??rows[0]
-  const bands=['自评达标','低于参考','未登记']
-  return <DepartmentCard name="组织能力" evidence="capability" open={()=>open(3)} report={report} reading={skillDecision(current)}>
-    <div className="sr-panel di-skills">
-      <div className="sr-caption"><h3>岗位技能与参考要求</h3>
-        <div className="sr-key">{bands.map((v,i)=><span key={v}><i data-band={i}/>{v}</span>)}</div>
-      </div>
-      {rows.map(row=>{
-        const key=row.job+'-'+row.name
-        return <button key={key} type="button" aria-pressed={row===current} onClick={()=>choose(key)}>
-          <strong>{row.name}</strong><span>{row.job}</span>
-          <span className="di-bands">{[row.met,row.below,row.missing].map((n,i)=>n>0&&
-            <b key={i} style={{flex:n}} data-band={i} aria-label={bands[i]+n+' 人'} title={bands[i]+n+' 人'}>{n/row.total>=.07?n:''}</b>)}</span>
-          <span>{row.total} 人</span>
-        </button>
+  const all=skillRows(s)
+  const pending=all.filter(r=>r.below||r.missing||r.advancedGap)
+  const rows=(pending.length?pending:all).slice(0,2)
+  return <DepartmentCard name="组织能力" evidence="capability" open={()=>open(3)} report={report}
+    count={all.length?pending.length:undefined} reading={rows.length?rows.map(skillDecision):skillDecision()}>
+    <div className="di-skills">
+      <div className="sr-caption"><h3>核心技能覆盖</h3><span>按岗位自评</span></div>
+      {rows.map(r=>{
+        const advanced=r.advancedGap
+        const n=advanced?r.senior:r.total
+        const met=advanced?r.expert:r.met
+        const below=advanced?n-met:r.below
+        const missing=n-met-below
+        return <div className="di-skill" data-warn={below>0} key={r.job+r.name}>
+          <div className="sr-caption"><b>{r.name}</b><span>{r.job}</span></div>
+          <div className="di-bands">{[met,below,missing].map((v,i)=>v>0&&<b key={i} data-band={i} style={{flex:v}}>{v/n>.12?v:''}</b>)}</div>
+          <div className="sr-caption"><span>{advanced?'高级及以上 · 精通':'达到职级参考'}</span>
+            <strong>{met} / {n} 人</strong></div>
+        </div>
       })}
-      {!rows.length&&<p>暂无可对照的岗位技能记录</p>}
+      {rows.length?<div className="sr-key">{['达到参考','低于参考','未登记'].map((v,i)=><span key={v}><i data-band={i}/>{v}</span>)}</div>:<p>暂无岗位技能记录</p>}
     </div>
     <SkillSource/>
   </DepartmentCard>
@@ -73,7 +75,7 @@ export function AbilityBrief({signals:s,open,report}:{signals:Signals;open:(i:nu
 
 function Capability({s}:{s:Signals}){
   const all=skillRows(s),[index,pick]=useState(0),[only,toggle]=useState(true)
-  const pending=all.filter(r=>r.below||r.missing)
+  const pending=all.filter(r=>r.below||r.missing||r.advancedGap)
   const list=only&&pending.length?pending:all
   const item=list[index]??list[0]
   const skills=s.review?.skills

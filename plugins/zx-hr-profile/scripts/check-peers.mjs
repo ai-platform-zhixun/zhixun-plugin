@@ -42,8 +42,8 @@ export async function checkPeers(page,out,desktop=false){
   }
   await at('.hp-unit').first().waitFor()
   await click('组织画像')
-  const scope=/交易产品部|智能产品部|数据产品部|应用工程师/
-  const roles=/应用工程师|评测工程师|算法工程师/
+  const scope=/交易产品部|智能产品部|数据产品部|智能应用岗/
+  const roles=/智能应用岗|评测工程师|算法工程师/
   await check(5,scope)
   assert.match(await board.innerText(),/1,114/)
   assert.deepEqual(await units.locator('strong').allTextContents(),['集团本部','飞创公司','飞泰公司','研究中心','行政服务公司'])
@@ -99,7 +99,7 @@ export async function checkPeers(page,out,desktop=false){
     await page.setViewportSize({width,height:930})
   }
   await ask('智能产品部负荷情况','存在持续高负荷')
-  await ask('应用工程师负荷高吗','当前画像只比较直属部门')
+  await ask('智能应用岗负荷高吗','当前画像只比较直属部门')
   await tabs(17,roles)
   await at('.oi-summary h2 button').last().click()
   await at('.pc-chapter[data-topic="4"]:focus').waitFor()

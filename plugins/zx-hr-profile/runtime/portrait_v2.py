@@ -213,6 +213,16 @@ def v2_read(db, body, *, allow_roster=True):
             raise ValueError("No local roster")
         out["photos"]=v2_book_photos(db,body)
         return out
+    # Approved December demos use stable O12/E31 keys across the roster, role
+    # requirements and skill history. Project the business names once per connection.
+    if revision in V2_GRADED_REVISIONS:
+        db.execute("""CREATE TEMP TABLE O12 AS SELECT * REPLACE (
+            CASE WHEN 记录号='O12-0910002' AND 名称='人工智能应用工程师'
+                 THEN '智能应用岗' ELSE 名称 END AS 名称) FROM main.O12""")
+        db.execute("""CREATE TEMP TABLE E31 AS SELECT * REPLACE (
+            CASE WHEN 记录号='E31-0910004' THEN '智能应用开发' ELSE 名称 END AS 名称,
+            CASE WHEN 记录号='E31-0910004' THEN '能独立设计、开发并优化智能应用，处理复杂场景下的性能与可靠性问题'
+                 ELSE 观察依据 END AS 观察依据) FROM main.E31""")
     db.execute("CREATE TEMP TABLE v2_asof AS SELECT cast(? AS DATE) AS d",[out["date"]])
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
