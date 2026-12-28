@@ -1,6 +1,6 @@
 {
   "name": "zx-hr-profile",
-  "version": "1.0.60",
+  "version": "1.0.62",
   "description": "人力画像工作台 · 组织画像与员工画像",
   "type": "module",
   "license": "UNLICENSED",
@@ -20,6 +20,7 @@
     "skills",
     "data/README.md",
     "docs/install.md",
+    "docs/fflate-LICENSE.txt",
     "docs/local-data.md",
     "docs/portrait-v2.md",
     "docs/analysis-engine.md",
@@ -52,6 +53,7 @@
     "class-variance-authority": "0.7.1",
     "echarts": "6.1.0",
     "esbuild": "0.25.12",
+    "fflate": "0.8.2",
     "framer-motion": "12.23.24",
     "motion-dom": "12.23.23",
     "motion-utils": "12.23.6",

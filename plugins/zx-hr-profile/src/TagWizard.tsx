@@ -312,7 +312,7 @@ export function TagWizard({bindings,tags,edit,busy,units,groups,invoke,error,cle
   const addable=options.filter(o=>!targets.some(t=>t.key===o.key))
   return <fieldset className="tg-wizard" disabled={busy}>
     <div className="ae-tools">
-      <button className="tg-secondary" onClick={()=>dirty?confirm(true):close()}>← 标签管理</button>
+      <button className="tg-secondary" onClick={()=>dirty?confirm(true):close()}>← 知识管理</button>
       <h2>{edit.row?'编辑':'新增'}{noun}标签</h2>{step>0&&<span className="wizard-name">{c.name}</span>}
       <div className="version-tools">
         {row?.live&&<button onClick={()=>compare(row.version)}>查看版本</button>}

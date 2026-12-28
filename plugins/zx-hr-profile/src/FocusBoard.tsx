@@ -1,3 +1,5 @@
+import { ReviewBriefs } from './StructureReview'
+import { deriveStructure } from './structure-review'
 import { type ReactNode } from 'react'
 import { ManagementEvidence, ProfessionalGrades } from './StaffingEvidence'
 import { Card } from './ui'
@@ -99,7 +101,8 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
   const duty=p.sections[0].tables.find(t=>t.title==='岗位职责')?.rows.find(r=>r.values[0]===role)
   const numbers=chosen?'核编 '+chosen.slots+' 人，在册 '+chosen.n+' 人'+(capacity?'，实际在岗 '+(capacity.roles.find(r=>r.label===chosen.label)?.available??chosen.n)+' 人':'')+(chosen.target!=null?'，'+a.year+' 年规划 '+chosen.target+' 人':'')+'。':''
   const open=(index:number)=>report?undefined:()=>to(index)
-  const panels=<div className="pf-columns">
+  const data=deriveStructure(s)
+  const panels=data?<ReviewBriefs data={data} rotations={s.team.rotations} open={to} report={report}/>:<div className="pf-columns">
       <Card className="pf-pane pf-structure" tabIndex={-1} data-evidence="structure" aria-label="组织结构依据">
         <div className="pf-visual">
           <Heading icon="tree" label="组织结构" action={open(1)}>

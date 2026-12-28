@@ -269,7 +269,9 @@ try {
     if (out && !compare && !['reading','ribbon','leadership','portrait-v2'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
   if (process.env.HR_LAYOUT==='portrait-v2') await page.locator('.hp-unit').first().waitFor({timeout:30000})
-  if (rosterCheck || (privateRoster && process.env.HR_LAYOUT==='portrait-v2')) {
+  if (process.env.HR_LAYOUT==='structure-review') {
+    await (await import('./check-structure.mjs')).checkStructure(page,out)
+  } else if (rosterCheck || (privateRoster && process.env.HR_LAYOUT==='portrait-v2')) {
     await (await import('./check-local-book.mjs')).checkLocalBook({page,app,out:process.env.HR_BOOK_EVIDENCE||out})
   } else if (process.env.HR_LAYOUT === 'portrait-v2') {
     await (await import('./portrait-v2-check.mjs')).checkV2({page,app,out})
@@ -344,7 +346,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || rosterCheck || ['portrait-v2','leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || rosterCheck || ['structure-review','portrait-v2','leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'tag-demo') {
     await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})

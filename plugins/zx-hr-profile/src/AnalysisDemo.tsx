@@ -17,8 +17,8 @@ import {dimensionOf,originTerms,origins,themeOf,type Dimension} from './portrait
 import {topics,scenario,meanings,type Meaning,type Topic,type Story} from './demo-catalog'
 import {actions,blockers,catalogPlans,completedFor,displayRule,flow,focusPlan,fork,phaseLabels,promptFor,recipeOf,refreshText,resolvePlan,sameTag,scopeRows,signalFor,signalRule,type Job,type Plan} from './demo-rules'
 
-type Nav='标签总览'|'语料管理'|'标签管理'|'任务中心'|'洞察结果'
-const pages:Nav[]=['语料管理','标签总览','标签管理','任务中心','洞察结果']
+type Nav='标签总览'|'语料管理'|'知识管理'|'任务中心'|'洞察结果'
+const pages:Nav[]=['语料管理','标签总览','知识管理','任务中心','洞察结果']
 const glyphs=[
   'M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 1 0 18 0V6M3 12a9 3 0 1 0 18 0',
   'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -82,7 +82,8 @@ function JobDetail({job,plans,advance,open}:{job:Task;plans:Plan[];advance:()=>v
   </div>
 }
 
-export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=>void}){
+export function AnalysisDemo({back,openCatalog,organization}:{back?:()=>void;openCatalog?:()=>void;organization?:React.ReactNode}){
+  const [standards,showStandards]=useState(false)
   const [page,go]=useState<Nav>(()=>{
     if(back)return '标签总览'
     const routes:Record<string,Nav>={'#sources':'语料管理','#tasks':'任务中心','#results':'洞察结果'}
@@ -136,7 +137,7 @@ export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=
   const selectedJob=jobs.find(job=>job.id===jobId)
   const complete=jobs.filter(job=>job.phase===3)
   const top=()=>main.current?.scrollTo({top:0})
-  const navigate=(v:Nav,id?:number)=>{if(v==='任务中心')activate(true);choose(id);select(undefined);go(v);edit(undefined);fromResult(undefined);top()}
+  const navigate=(v:Nav,id?:number,config=false)=>{showStandards(config);if(v==='任务中心')activate(true);choose(id);select(undefined);go(v);edit(undefined);fromResult(undefined);top()}
   function resume(draft:Draft){
     const {plan:p}=draft
     const live=plans.find(v=>sameTag(v,p))
@@ -186,7 +187,7 @@ export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=
     setLibrary({...initialLibrary,batch:String(job.id),selected:entryKey(job.id,row.subject)});navigate('洞察结果')
   }
   function locate(p:Plan,index:number){
-    if(page!=='标签管理'&&page!=='标签总览')navigate('标签管理')
+    if(page!=='知识管理'&&page!=='标签总览')navigate('知识管理')
     select({id:p.id,index})
   }
   return <div className="ae tg manager dm" data-folded={fold}>
@@ -198,22 +199,28 @@ export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=
       <nav aria-label="知识库模块">
         {pages.map((v,i)=><div key={v}>
           {(i===0||v==='任务中心')&&<div className="da-section">{i===0?'数据与标签':'任务与洞察'}</div>}
-          <button aria-label={v} title={v} disabled={!!editor} aria-current={v===page?'page':undefined} onClick={()=>{highlight(undefined);if(v==='洞察结果')setLibrary(initialLibrary);navigate(v)}}>
+          <button aria-label={v} title={v} disabled={!!editor} aria-current={v===page?'page':undefined} onClick={()=>{highlight(undefined);if(v==='洞察结果')setLibrary(initialLibrary);navigate(v,undefined,v==='知识管理'&&!!organization)}}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={glyphs[i]}/></svg><span>{v}</span>
             {v==='任务中心'&&jobs.length>complete.length&&<em>{jobs.length-complete.length}</em>}
           </button>
         </div>)}
         <button className="da-collapse" aria-label={fold?'展开侧栏':'收起侧栏'} title={fold?'展开侧栏':'收起侧栏'} onClick={()=>collapse(!fold)}><Mark name="fold"/><span>收起侧栏</span></button>
       </nav>
-      <main ref={main} data-results={page==='洞察结果'} data-console={page==='任务中心'&&!selectedJob} data-library={page==='标签管理'&&!editor}>
-        {editor?<DemoWizard directory={directory} draft={editor} plans={plans} gallery={page==='标签总览'} cancel={()=>navigate(page==='标签总览'?'标签总览':'标签管理')} publish={publish}
-          save={d=>{store([d,...drafts.filter(v=>!sameTag(v.plan,d.plan))]);navigate('标签管理')}}/>:
+      <main ref={main} data-results={page==='洞察结果'} data-console={page==='任务中心'&&!selectedJob} data-library={page==='知识管理'&&!editor&&!standards}>
+        {editor?<DemoWizard directory={directory} draft={editor} plans={plans} gallery={page==='标签总览'} cancel={()=>navigate(page==='标签总览'?'标签总览':'知识管理')} publish={publish}
+          save={d=>{store([d,...drafts.filter(v=>!sameTag(v.plan,d.plan))]);navigate('知识管理')}}/>:
         <div className="dm-page" key={page}>
           {page==='标签总览'&&<TagGallery plans={plans} recent={recent} create={createFromGallery}
             inspect={p=>locate(p,p.focus)} assist={()=>assist({})}
             result={job=>navigate('任务中心',job.id)}/>}
-          {page==='标签管理'&&<>
-            <div className="dm-head da-library-head"><h2>标签管理</h2>
+          {page==='知识管理'&&organization&&<div className="kb-nav">
+            <h2>知识管理</h2>
+            <button aria-pressed={standards} onClick={()=>{showStandards(true);select(undefined);top()}}>组织洞察标准</button>
+            <button aria-pressed={!standards} onClick={()=>{showStandards(false);top()}}>标签规则</button>
+          </div>}
+          {page==='知识管理'&&standards&&organization}
+          {page==='知识管理'&&!standards&&<>
+            <div className="dm-head da-library-head">{!organization&&<h2>知识管理</h2>}
               <div className="da-legend" role="group" aria-label="按业务含义筛选">
                 {meanings.map(kind=><button key={kind} aria-label={kind} aria-pressed={tone===kind} data-tone={kind}
                   onClick={()=>{selectTone(tone===kind?'':kind);turn(0)}}>
@@ -333,7 +340,7 @@ export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=
             backToResult={originBatch&&originBatch===jobId?()=>navigate('洞察结果'):undefined}
             inspect={id=>{choose(id);top()}} view={view}
             run={(ids,action)=>{const now=Date.now();setJobs(list=>control(list,saved,ids,action,now))}}
-            plan={p=>{clearFilters();navigate('标签管理');if(p)locate(p,p.focus)}}>
+            plan={p=>{clearFilters();navigate('知识管理');if(p)locate(p,p.focus)}}>
             {selectedJob&&<JobDetail key={selectedJob.id} job={selectedJob} plans={plans}
               advance={()=>{const now=Date.now();setJobs(list=>control(list,saved,[selectedJob.id],'step',now))}}
               open={row=>view(selectedJob,row)}/>}
@@ -348,7 +355,7 @@ export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=
         inspect={plan=>{assist(undefined);locate(plan,plan.focus)}}
         adopt={plan=>{
           assist(undefined)
-          navigate(page==='标签总览'?'标签总览':'标签管理')
+          navigate(page==='标签总览'?'标签总览':'知识管理')
           edit({fresh:true,plan:{...plan,id:'copy-'+(++serial.current)}})
         }}/>
     </Drawer>}
@@ -357,7 +364,7 @@ export function AnalysisDemo({back,openCatalog}:{back?:()=>void;openCatalog?:()=
       <div className="dm-row"><button className="tg-secondary" onClick={()=>removeDraft(undefined)}>取消</button>
         <button className="tg-primary" onClick={()=>{store(drafts.filter(d=>d!==deleting));removeDraft(undefined)}}>确认删除</button></div>
     </Dialog>}
-    {confirm&&<Dialog title="工作台首页" close={()=>ask(false)}><p>离开后将清除本次修改、草稿和任务记录。确定离开吗？</p>
+    {confirm&&<Dialog title="工作台首页" close={()=>ask(false)}><p>离开后将清除本次设置、草稿和任务记录。确定离开吗？</p>
       <div className="dm-row"><button className="tg-secondary" onClick={()=>ask(false)}>取消</button>
         <button className="tg-primary" onClick={back}>确认工作台首页</button></div></Dialog>}
   </div>

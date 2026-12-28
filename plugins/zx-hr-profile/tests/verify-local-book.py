@@ -78,7 +78,8 @@ def main():
                     assert sum(team['levels'])==dept['count']==sum(r['count'] for r in team['ladder'])
                     if 'staffing' in team:
                         policy=team['staffing']
-                        assert 1==policy['heads'] and 1<=policy['deputies']<=policy['planned']<=policy['limit']==(dept['count']+19)//20
+                        assert 1==policy['heads'] and 1<=policy['deputies']<=policy['planned']
+                        assert policy['limit']+policy['expected']==policy['managerCap']==2+(max(0,dept['count']-30)+14)//15
                         assert team['levels'][0]==1+policy['deputies']
                         assert sum(policy['bands'])==sum(policy['grades'])==dept['count']-team['levels'][0]
                         assert policy['onDuty']==dept['count']-int(dept['label']=='智能产品部')
@@ -113,7 +114,7 @@ def main():
                     assert any(t['title']=='技能核对' for t in result['sections'][2]['tables'])
                 totals+=1
         print('PASS five units,' ,totals+1,'organization profiles, 4 dimensions, head office',groups,'groups, retained exchange service teams',flush=True)
-        revised=revision=='c05cb4a729db53ff71f1926ccf3f36be'
+        revised=revision in ('c05cb4a729db53ff71f1926ccf3f36be','ce7cb0ef1b48eb1ed2482dfbee6f5379')
         assert totals+1==(63 if focused else 62)-(22-groups)+int(revised)
         if focused:assert len(actual)==17
         members=[m for m in root['directory'] if m.get('record')]

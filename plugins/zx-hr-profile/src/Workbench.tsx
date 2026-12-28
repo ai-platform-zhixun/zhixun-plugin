@@ -2,7 +2,8 @@ import { SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
-import { RoleCatalog } from './PortraitSession'
+import { RoleCatalog, type GroupV2 } from './PortraitSession'
+import { OrganizationKnowledge, type Session } from './knowledge/OrganizationKnowledge'
 import { AnalysisDemo as AnalysisEngine } from './AnalysisDemo'
 import { I } from './Charts'
 import { ChatQuestions } from './ChatQuestions'
@@ -582,7 +583,7 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   )
 }
 export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
-  const [engine, setEngine] = useState<{catalog?: string[][]}>()
+  const [engine, setEngine] = useState<{group?: GroupV2;session:Session}>()
   const [catalogOpen, showCatalog] = useState(false)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
   const [dark, setDark] = useState(theme)
@@ -596,9 +597,10 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
     <SnapshotProvider entry={entry}>
       <div className="zx-hr" data-dark={dark}>
         {engine ? <>
-          <AnalysisEngine back={()=>setEngine(undefined)} openCatalog={engine.catalog ? ()=>showCatalog(true) : undefined}/>
-          {catalogOpen && engine.catalog && <RoleCatalog catalog={engine.catalog} back={()=>showCatalog(false)}/>}
-        </> : <Home exit={exit} engine={catalog=>setEngine({catalog})}/>}
+          <AnalysisEngine back={()=>setEngine(undefined)} openCatalog={engine.group ? ()=>showCatalog(true) : undefined}
+            organization={engine.group && <OrganizationKnowledge group={engine.group} session={engine.session}/>}/>
+          {catalogOpen && engine.group && <RoleCatalog catalog={engine.group.catalog} back={()=>showCatalog(false)}/>}
+        </> : <Home exit={exit} engine={group=>setEngine({group,session:{standards:new Map()}})}/>}
       </div>
     </SnapshotProvider>
   )

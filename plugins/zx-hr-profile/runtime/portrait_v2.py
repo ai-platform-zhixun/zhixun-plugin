@@ -13,6 +13,7 @@ V2_VERSION = "V2.1-20261130"
 V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
 V2_ANNUAL_SHA = "74e6acd5de0b2774c72ea7b7de80cdd1d2576a15b15b5239e848cb2394450276"
+V2_GRADE_SHA = "ce7cb0ef1b48eb1ed2482dfbee6f53798c47074add7daec4758cd83565b5ef25"
 V2_DIRECTORY_SHA = "c05cb4a729db53ff71f1926ccf3f36be87e1f3d35b5eba90e75c23f01f93884c"
 V2_SKILLS_SHA = "c8ecbf9eaac7a576c220f23af22c32a825d681286a9f0cf9e82b80540c916db4"
 V2_CLEAN_BOOK_SHA = "f9de9fc36c0a6b1bcee4be806648d71287cfb8f6ceb9fcba980182c9165bd910"
@@ -22,7 +23,7 @@ def v2_approved_revision(file, *, allow_roster=True):
     """Identify the approved file even when two releases use the same tables."""
     with V2Path(file).open("rb") as stream:
         digest=v2_hash.file_digest(stream,"sha256").hexdigest()
-    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA, V2_DIRECTORY_SHA):
+    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA, V2_ANNUAL_SHA, V2_SKILLS_SHA, V2_DIRECTORY_SHA, V2_GRADE_SHA):
         return digest[:32] if allow_roster else None
     if digest in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA):
         return digest[:32]
@@ -70,7 +71,7 @@ def v2_read(db, body, *, allow_roster=True):
     revision=v2_approved_revision(file, allow_roster=allow_roster) if file else None
     if not revision:
         raise ValueError("Unapproved local payload")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37','E32','E61','O22','E31')").fetchall()}
     book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
@@ -153,7 +154,7 @@ def v2_read(db, body, *, allow_roster=True):
             titles={eid:(grade,title) for eid,grade,title in db.execute(
                 "SELECT 员工,职级,职务 FROM v2_appointments WHERE 单位号<>'O11-0000002'").fetchall()}
             # Retain historical declarations in profiles. Only show relevant declarations for reassigned staff.
-            if revision==V2_DIRECTORY_SHA[:32]:
+            if revision in (V2_DIRECTORY_SHA[:32],V2_GRADE_SHA[:32]):
                 matched=dict(db.execute("""SELECT v.员工,string_agg(DISTINCT k.名称,'、' ORDER BY k.名称)
                     FROM v2_roster v JOIN E32 x ON x.员工=v.员工
                     JOIN O22 r ON r.岗位=v.岗位号 AND r.能力=x.能力
@@ -211,9 +212,58 @@ def v2_read(db, body, *, allow_roster=True):
             v2_staff_skills(db,out['profile'])
             if 'O30' in tables:
                 v2_staffing(db,out['profile'])
+                if len(scope_path)==2 and unit=='飞创公司' and {'E32','E61','O22','E31'}<=set(tables):
+                    v2_knowledge(db,out['profile'])
     elif "O28" in tables:
         v2_priorities(db,out['profile'],scope_path,branches)
     return out
+
+
+def v2_knowledge(db, profile):
+    """Return role aggregates in the already authorized single-department scope."""
+    team = profile['insights']['team'].get('staffing', {})
+    if not team.get('posts'):
+        return
+    evidence = {p['label']: p for p in team['posts']}
+    for name, experts in db.execute("""
+        SELECT 岗位, countif(职级='专家级') FROM v2_scope GROUP BY 岗位""").fetchall():
+        evidence[name].update(experts=experts, register=[])
+    # Count all professional staff, including those missing a registration.
+    for name, *row in db.execute("""
+        WITH current_skill AS (
+           SELECT e.员工,e.能力,e.自评 FROM E32 e JOIN v2_scope s ON e.员工=s.员工
+           WHERE e.申报日<=(SELECT d FROM v2_asof)
+           QUALIFY row_number() OVER(PARTITION BY e.员工,e.能力 ORDER BY e.申报日 DESC,e.记录号 DESC)=1
+        )
+        SELECT s.岗位,k.名称,
+          CASE WHEN s.职级 IN ('助理级','初级') THEN 0 WHEN s.职级='中级' THEN 1 ELSE 2 END,
+          count(*),countif(e.自评='了解'),countif(e.自评='熟悉'),countif(e.自评='熟练'),countif(e.自评='精通')
+        FROM v2_scope s JOIN O22 r ON r.岗位=s.岗位号 AND r.要求='必需'
+        JOIN E31 k ON k.记录号=r.能力
+        LEFT JOIN current_skill e ON e.员工=s.员工 AND e.能力=r.能力
+        WHERE s.职级 NOT IN ('部门管理','部门级')
+        GROUP BY 1,2,3 ORDER BY 1,2,3""").fetchall():
+        evidence[name]['register'].append(row)
+    # Compare roles over one completed month, using the appointment at that month end.
+    for name, month, n, high, rate, rest, scheduled in db.execute("""
+        WITH last_period AS (
+          SELECT max(月份) AS m FROM E61
+          WHERE 月份<strftime((SELECT d FROM v2_asof),'%Y-%m')
+        ), attendance AS (
+          SELECT j.名称 AS 岗位,e.月份,e.核实工作小时 AS used,e.应出勤小时 AS due,
+                 e.休假小时 AS rest,e.应出勤小时-e.休假小时 AS available
+          FROM E61 e JOIN last_period p ON e.月份=p.m
+          JOIN E21 a ON a.员工=e.员工 AND a.关系='主岗'
+          JOIN O21 z ON z.记录号=a.岗位额度 JOIN O12 j ON j.记录号=z.岗位
+          WHERE z.部门 IN (SELECT 部门号 FROM v2_scope) AND e.应出勤小时>0
+            AND a.起日<=last_day((e.月份||'-01')::DATE)
+            AND (a.止日 IS NULL OR a.止日>=last_day((e.月份||'-01')::DATE))
+        )
+        SELECT 岗位,月份,countif(available>0),countif(available>0 AND used*100>110*available),
+          round(100*sum(used) FILTER(WHERE available>0)/nullif(sum(available) FILTER(WHERE available>0),0),1),
+          sum(rest),sum(due) FROM attendance GROUP BY 1,2""").fetchall():
+        if name in evidence:
+            evidence[name].update(month=month,hours=[n,high,rate],absence=[float(rest),float(scheduled)])
 
 
 def v2_rotation_view(db):
@@ -343,14 +393,15 @@ def v2_staffing(db,profile):
     """Count the occupied post once, including leave. Vacancy and management plans use different denominators."""
     team=profile['insights']['team']
     structure,staff=profile['sections'][:2]
-    plans=db.execute("""SELECT s.部门号,s.部门,p.正职计划,p.副职人数档,p.副职计划,p.高级参考,p.中级参考,p.初级参考,
+    plans=db.execute("""SELECT s.部门号,s.部门,p.正职计划,p.副职计划,p.高级参考,p.中级参考,p.初级参考,
         count(*) n, countif(s.职务 IN ('部门正职','总监')),countif(s.职务 IN ('部门副职','副总监')),
         countif(a.员工 IS NOT NULL),countif(s.职级='部门管理' AND a.员工 IS NULL)
         FROM v2_scope s JOIN O30 p ON p.部门=s.部门号 AND p.基准日=(SELECT d FROM v2_asof)
         LEFT JOIN v2_absent a ON a.员工=s.员工 GROUP BY ALL ORDER BY 1""").fetchall()
     by_dept={}
-    for key,label,heads,step,planned,high,mid,low,n,chief,deputies,leave,active in plans:
-        by_dept[key]=dict(label=label,heads=chief,expected=heads,limit=(n+step-1)//step,step=step,
+    for key,label,heads,planned,high,mid,low,n,chief,deputies,leave,active in plans:
+        cap=2+(max(0,n-30)+14)//15
+        by_dept[key]=dict(label=label,heads=chief,expected=heads,limit=max(0,cap-heads),managerCap=cap,step=15,
             planned=planned,deputies=deputies,count=n,leave=leave,onDuty=n-leave,activeManagers=active,
             reference=[high,mid,low],grades=[0]*len(V2_PRO_GRADES),activeGrades=[0]*len(V2_PRO_GRADES))
     for key,grade,n,active in db.execute("""SELECT s.部门号,s.职级,count(*),countif(a.员工 IS NULL)
@@ -364,7 +415,7 @@ def v2_staffing(db,profile):
     if not rows or sum(r['count'] for r in rows)!=profile['count']:
         raise ValueError('Incomplete staffing plan')
     total={k:sum(r[k] for r in rows) for k in
-           ('heads','expected','limit','planned','deputies','count','leave','onDuty','activeManagers')}
+           ('heads','expected','limit','managerCap','planned','deputies','count','leave','onDuty','activeManagers')}
     for k in ('grades','activeGrades'):
         total[k]=[sum(v) for v in zip(*(r[k] for r in rows))]
     total.update(label=profile['title'],departments=rows if len(rows)>1 else [],
@@ -378,6 +429,15 @@ def v2_staffing(db,profile):
             raise ValueError('Professional and management totals disagree')
     if team.get('capacity') and team['capacity']['available']!=total['onDuty']:
         raise ValueError('Availability differs across roles')
+    # Only aggregate the current drill scope. No employee names or IDs leave the query.
+    if len(rows)==1 and profile['insights']['facts'].get('roles'):
+        posts=db.execute("""SELECT s.岗位,countif(a.员工 IS NULL),
+             countif(s.职级 IN ('助理级','初级')),countif(s.职级='中级'),
+             countif(s.职级 IN ('高级','执行级','资深级','专家级')),
+             countif(s.新人 AND s.职级<>'部门管理'),max(s.核心任务)
+             FROM v2_scope s LEFT JOIN v2_absent a ON a.员工=s.员工
+             GROUP BY 1 ORDER BY 1""").fetchall()
+        total['posts']=[dict(label=p[0],on=p[1],levels=list(p[2:5]),recent=p[5],task=p[6] or '') for p in posts]
     team['staffing']=total
     children=profile['insights'].get('children',[])
     active={r['label']:r['onDuty'] for r in rows}
@@ -390,7 +450,7 @@ def v2_staffing(db,profile):
     structure['tables'].append(v2_table('管理职数','部门 在册 实际在岗 正职计划 正职实配 副职上限 副职计划 副职实配 缺副职',
         [(r['label'],r['count'],r['onDuty'],r['expected'],r['heads'],r['limit'],r['planned'],r['deputies'],
           max(0,r['planned']-r['deputies'])) for r in rows],
-        'O30 部门计划与 E21 主岗职务。可设上限按部门在册分档，计划与实配比较，职数差额不计入岗位缺编。'))
+        '按 O30 正副职计划与 E21 实配核对。管理人员上限为前 30 人 2 名，其后每 15 人加 1 名，扣除正职计划为副职上限，计划与实配比较，职数差额不计入岗位缺编。'))
     staff['tables'].append(v2_table('专业人员分层','部门 统计口径 专业人数 高级及以上 中级 初级及以下',
         [(r['label'],scope,sum(r[key]),*(f"{n} 人（{v2_rate(n,sum(r[key]))}）" for n in r[key]))
          for r in rows for key,scope in [('bands','在册'),('activeBands','实际在岗')]],
