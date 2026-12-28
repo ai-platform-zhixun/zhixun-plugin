@@ -1,3 +1,4 @@
+import { executiveOverview } from './employee-brief.ts'
 import type { FocusProfile } from './focus-reading'
 import type { LocalMember } from './LocalRoster'
 import { collaborationReading, compareFeedback, readPersonality } from './employee-personality.ts'
@@ -9,6 +10,16 @@ type Row=Record<string,string>
 export const employeeLevels=['精通','熟练','熟悉','了解']
 export const employeeTopics=['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度']
 export {employeeAnswer} from './employee-review.ts'
+
+export function employeeEvidence<T extends Table>(p:{sections:{tables:T[]}[]},index:number){
+  const original=p.sections[index].tables
+  const ability=p.sections[2].tables
+  if(index===2)return ability.filter(t=>['本人申报','技能来源'].includes(t.title))
+  if(index===1)return [...original,...ability.filter(t=>['履职验证','专业评审','授权边界'].includes(t.title))]
+  if(index===3)return [...original.filter(t=>t.title!=='五因素性格测评'||!original.some(r=>r.title==='性格测评')),
+    ...ability.filter(t=>t.title==='360 评价')]
+  return original
+}
 
 const text=(v:unknown)=>v==null||v==='—'?'':String(v).trim()
 const numeric=(v:unknown)=>{
@@ -95,9 +106,9 @@ export function readEmployee(input:Input){
   const coverage=home?peerUsage(input,skills):undefined
   const evaluation=compareFeedback(rows(2,'360 评价'))
   const {feedback,radar}=evaluation
-  const personality=m.record?undefined:readPersonality(rows(3,'五因素性格测评'),when)
+  const personality=m.record?undefined:readPersonality(rows(3,'五因素性格测评'),when,rows(3,'性格测评'))
   const annual=rows(4,'年度考核').filter(r=>r.结果&&/^\d{4}$/.test(r.年度)&&(!r.发布日||!when||r.发布日<=when)).map(r=>({
-    year:r.年度,result:r.结果,period:!home?'任期待核':r.年度+'-12-31'<home.生效日?'原岗':r.年度+'-01-01'<home.生效日?'跨岗年度':'现岗'
+    year:r.年度,result:r.结果,period:!home?'未分岗位':r.年度+'-12-31'<home.生效日?'原岗':r.年度+'-01-01'<home.生效日?'跨岗年度':'现岗'
   })).sort((a,b)=>b.year.localeCompare(a.year))
   const awards=rows(4,'荣誉与创新').filter(r=>['表彰','奖励','嘉奖'].includes(r.类型))
   const outputs=rows(4,'已确认的贡献').filter(r=>r.验收==='通过'&&r.成果&&r.验收日&&(!when||r.验收日<=when))
@@ -148,10 +159,22 @@ export function readEmployee(input:Input){
   const last=annual[0]
   const achievement=last?last.year+' 年考核为“'+last.result+'”。'+(last.period==='原岗'?'这次考核早于现岗任职。'+(current.length?'评议现岗表现时，应另看转岗后通过验收的工作，避免用原岗等级遮蔽新岗位贡献。':'新岗位绩效仍待确认。'):
     last.period==='跨岗年度'?'该年度跨越岗位变动，不能把全年等级归于当前岗位。':
-    last.period==='现岗'?'可作为本岗位选人的参考。扩大任用范围还需看拟任职责与本人已承担责任是否一致。':'任职期间尚待核实，不能据此评定现岗表现。'):
+    last.period==='现岗'?'可作为本岗位选人的参考。扩大任用范围还需看拟任职责与本人已承担责任是否一致。':'缺少对应的任职起止时间，不能据此评定现岗表现。'):
     '当前没有可用的年度考核结果，专项验收和奖项不能代替年度绩效。'
-  const notes=[placement,scope,capability,styleNote,achievement,effort.finding,message]
-  return {member:m,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
+  const overview=executiveOverview({context:m.record?undefined:p.employeeContext,job:m.job,family:m.family,
+    skills,education:rows(0,'教育经历'),jobs,home,when,specialty,personality,feedback})
+  const workStats=overview.work
+  const workNote=workStats?'本年截至 '+Number(workStats.end.slice(5))+' 月，'+
+    (workStats.rate===null?'净应出勤为零，饱和度不计算':'饱和度 '+workStats.rate+'%')+
+    '，休假 '+workStats.leave+' 天，出差 '+workStats.trips+' 次、共 '+workStats.days+' 天。'+
+    (workStats.rate!=null&&workStats.rate>100?'核实工时超过净应出勤，需结合持续时间判断负荷。':'') : effort.finding
+  const registered=overview.top.filter(t=>t.level===overview.top[0]?.level).slice(0,3)
+  const strengths=registered.map(t=>t.name).join('、')
+  const skillsNote=registered.length?'本人登记为“'+registered[0].level+'”的技能包括'+strengths+'。'+
+    (overview.comparisons.some(t=>t.team.value&&t.company.value)?
+      '部门和公司中位档按同一技能的登记者计算，未登记者不参与比较。':'同一技能的登记者较少，暂不作跨组织水平判断。'):capability
+  const notes=[placement,scope,p.employeeContext?skillsNote:capability,styleNote,achievement,workNote,message]
+  return {member:m,overview,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
     repeated,times,reuse,rating:collaboration.rating,concern:evaluation.concern,coaching:evaluation.pairs.find(p=>p.name==='人才辅导'),
     specialty,pulse,before,after,signal,style,example,summary,notes,remit,distribution,...effort,
     education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}

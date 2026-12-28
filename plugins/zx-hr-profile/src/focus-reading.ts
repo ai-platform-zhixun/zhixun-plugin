@@ -5,6 +5,7 @@ import { diagnose, fullCount, staffingSignal } from './org-reading.ts'
 import type { Role, Signals } from './org-reading'
 
 export type FocusProfile = {
+  employeeContext?:import('./employee-brief').EmployeeContext
   title:string
   count?:number
   sections:{title:string;heading?:string;detail?:string;tables:{title:string;columns:string[];rows:{values:(string|number|null)[]}[]}[]}[]

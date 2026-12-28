@@ -1,6 +1,25 @@
 # P15 · 人力数据部署
 
-## 1.0.79 · 智能产品部场景数据
+## 1.0.80 · 员工综合洞察与个性特质
+
+演示环境沿用核准主库及独立五因素库。E45 独立结果库 hr-personality-report.duckdb 仅含虚构员工编号、日期、版本、发布范围、十项指标及各自分数、等级与释义。777 名合成员工与 337 名受保护名册人员隔离。报告等级为演示输入，未使用任何真实个人报告、招聘结论或敏感心理信息。不得将演示结果用于实际选拔。
+
+在具有配套数据和依赖的源码目录运行下列 PowerShell 命令。使用 Node.js 24.22.2 和既有离线依赖。干净环境从锁文件离线安装可用 npm.cmd ci --offline。运行库不随插件归档分发。
+
+```powershell
+$env:ZHIXUN_HR_DATA_DIR=(Resolve-Path data).Path
+$env:ZHIXUN_HR_PYTHON=(Resolve-Path data/python/Scripts/python.exe).Path
+$env:HR_VERIFY_LEADER='1'
+& $env:ZHIXUN_HR_PYTHON -B -X utf8 scripts/create-trait-reports.py
+& $env:ZHIXUN_HR_PYTHON -B -X utf8 tests/verify-personality.py
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run pack:release
+```
+
+重复生成时先校验摘要，不覆盖不同版本。启动时按授权员工只读一份 E45，文件缺失、校验失败或存在未提交事务时跳过。旧版 E44 仅提供五因素的中性描述，二者都没有时只保留可见的其他评价。教育登记沿用 E12 时间、学校、专业、学历和学位，演示页不展示内部核验状态。E32、E34、E61、E63 分别负责技能、同事评价、月度考勤与出差。只返本人数据及匿名参照，使用原有权限、进程释放和重试路径。升级保留主库和旧版测评库，未切换 Windows 默认预装。
+
+## 1.0.79 · 智能产品部场景数据（历史候选）
 
 本机 V2.1-20261228 在原职级版之外核准快照 `V2_PRODUCT_SHA`，SHA-256 为 `79464dda8c9ab20aa9c7c30b6e8c4821d45ef34f8b837194aefe9b2d4d6458eb`。适用 22 名合成人员。按 16 项工作分别记录交付物、验收条件及用途，区分 40 条责任与贡献、45 条过程事实、263 条能力应用和 298 段历练。评价保留原来源和评分。旧经历中的技术按实际时间对应当时的技能。既有绩效结果、工时、证据关联、组织归属和 E44 未变。R01、R02 与其余部门保持隔离。
 

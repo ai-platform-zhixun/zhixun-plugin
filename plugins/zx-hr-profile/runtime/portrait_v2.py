@@ -18,6 +18,8 @@ V2_PRODUCT_SHA = "79464dda8c9ab20aa9c7c30b6e8c4821d45ef34f8b837194aefe9b2d4d6458
 V2_GRADED_SOURCES = (V2_GRADE_SHA, V2_PRODUCT_SHA)
 V2_GRADED_REVISIONS = tuple(sha[:32] for sha in V2_GRADED_SOURCES)
 V2_DEMO_FILE = "hr-personality-demo.duckdb"
+V2_TRAIT_FILE = "hr-personality-report.duckdb"
+V2_TRAIT_SHA = "9c53ab59819ad9e8020607095d98548e4d8d58c87f52750afb0019fedae5f1b6"
 V2_DEMO_SHA = "e2f31eaf286f20403fccfbcb985a5e9a4643d48b3628491d37d1b6dfc48d0038"
 V2_DIRECTORY_SHA = "c05cb4a729db53ff71f1926ccf3f36be87e1f3d35b5eba90e75c23f01f93884c"
 V2_SKILLS_SHA = "c8ecbf9eaac7a576c220f23af22c32a825d681286a9f0cf9e82b80540c916db4"
@@ -65,21 +67,29 @@ def v2_validated(assignment):
             and assignment["角色"] in ("主办", "牵头"))
 
 
-def v2_demo_factors(file, revision, employee):
+def v2_demo_measurement(file, revision, employee, *, traits=False):
     """Read one authorized synthetic record. The supplement is optional and local only."""
     if revision not in V2_GRADED_REVISIONS:
         return None
     import duckdb
-    source = V2Path(file).with_name(V2_DEMO_FILE)
+    source = V2Path(file).with_name(V2_TRAIT_FILE if traits else V2_DEMO_FILE)
     try:
         if source.is_symlink() or not source.is_file() or V2Path(str(source)+'.wal').exists():
             return None
         with source.open('rb') as stream:
-            if v2_hash.file_digest(stream, 'sha256').hexdigest() != V2_DEMO_SHA:
+            if v2_hash.file_digest(stream, 'sha256').hexdigest() != (V2_TRAIT_SHA if traits else V2_DEMO_SHA):
                 return None
         config = {'enable_external_access': False, 'autoinstall_known_extensions': False,
                   'autoload_known_extensions': False, 'threads': 1}
         with duckdb.connect(str(source), read_only=True, config=config) as demo:
+            if traits:
+                report = demo.execute("""SELECT 测评日,版本,'性格测评',指标,得分,等级,释义
+                    FROM E45 WHERE 员工=? AND 发布状态='演示可见' AND 版本='WORK10-D1'
+                    AND 测评日<=DATE '2026-12-28' ORDER BY 顺序 LIMIT 11""",[employee]).fetchall()
+                if len(report) != 10 or len({i[3] for i in report}) != 10:
+                    return None
+                return v2_table('性格测评','测评日 版本 来源 指标 得分 等级 释义',report,
+                                'E45 · 个性特质。独立演示数据，按报告原有等级展示。')
             rows = demo.execute("""SELECT 测评日,版本,来源,外向性,宜人性,尽责性,情绪稳定性,开放性
                 FROM E44 WHERE 员工=? AND 发布状态='演示可见' AND 来源='模拟自评'
                 AND 版本='BF5-D1' AND 测评日<=DATE '2026-12-28' LIMIT 2""", [employee]).fetchall()
@@ -88,7 +98,94 @@ def v2_demo_factors(file, revision, employee):
     if len(rows) != 1 or any(n is None or not 1 <= n <= 5 for n in rows[0][3:]):
         return None
     return v2_table('五因素性格测评', '测评日 版本 来源 外向性 宜人性 尽责性 情绪稳定性 开放性',
-                    rows, 'E44 · 五因素模拟自评，1 至 5 分。仅供展示偏好，未经实际作答或常模换算。')
+                    [(*row[:2], '性格测评', *row[3:]) for row in rows],
+                    'E44 · 五因素性格测评，1 至 5 分。演示数据，未经实际作答或常模换算。')
+
+
+def v2_demo_factors(file, revision, employee):
+    return v2_demo_measurement(file, revision, employee)
+
+
+def v2_employee_context(db, who, as_of):
+    """Return the subject's history and non-identifying, same-company summaries."""
+    from datetime import date, timedelta
+
+    employee, department = who['员工'], who['部门号']
+    end = date.fromisoformat(as_of)
+    db.execute("""CREATE TEMP TABLE v2_reference AS
+        SELECT v.员工,v.部门号=? AS 本部门 FROM v2_roster v
+        ANTI JOIN R01 r ON v.员工=r.员工 WHERE v.单位号=?
+        QUALIFY count(*) OVER (PARTITION BY v.员工)=1""", [department,who['单位号']])
+    if not db.execute("SELECT 1 FROM v2_reference WHERE 员工=?", [employee]).fetchone():
+        return None
+    education = db.execute("""SELECT 入学月,结束月,学校,专业,学历,学位 FROM E12
+        WHERE 员工=? AND 入学月<=? ORDER BY 入学月""", [employee,as_of[:7]]).fetchall()
+    external = db.execute("""SELECT 开始日,结束日,行业,岗位族 FROM E14
+        WHERE 员工=? AND 开始日<=? AND 核验 IN ('已核','本人陈述') ORDER BY 开始日""", [employee,end]).fetchall()
+
+    def summarize(values, ordinal=False):
+        count = len(values)
+        value = None
+        if count >= 5:
+            values.sort()
+            low, high = values[(count-1)//2], values[count//2]
+            if ordinal:
+                labels = ('了解','熟悉','熟练','精通')
+                value = labels[low] if low == high else labels[low]+'至'+labels[high]
+            else:
+                value = round((low+high)/2, 2)
+        return dict(count=count, value=value)
+
+    def references(data, ordinal=False):
+        return [dict(name=name, team=summarize([v for local,v in rows if local], ordinal),
+                     company=summarize([v for _,v in rows], ordinal)) for name,rows in sorted(data.items())]
+
+    skills = V2Groups(list)
+    for name, local, grade in db.execute("""
+        SELECT n.名称,r.本部门,any_value(s.自评) FROM E32 s JOIN v2_reference r USING(员工)
+        JOIN E31 n ON n.记录号=s.能力 WHERE s.申报日<=?
+        AND s.能力 IN (SELECT 能力 FROM E32 WHERE 员工=? AND 申报日<=?)
+        GROUP BY n.名称,r.员工,r.本部门 HAVING count(*)=1""",[end,employee,end]).fetchall():
+        if grade in ('了解','熟悉','熟练','精通'):
+            skills[name].append((local,('了解','熟悉','熟练','精通').index(grade)))
+    ratings = V2Groups(list)
+    rounds = db.execute("""SELECT DISTINCT 轮次 FROM E34 WHERE 员工=? AND 来源组='同事'
+        AND 反馈人数>=3 AND 评价日<=?""",[employee,end]).fetchall()
+    cycle = rounds[0][0] if len(rounds)==1 else None
+    if cycle:
+        for name,local,score in db.execute("""
+            SELECT n.名称,r.本部门,any_value(k.组均值) FROM E34 k JOIN v2_reference r USING(员工)
+            JOIN E31 n ON n.记录号=k.能力 WHERE k.轮次=? AND k.评价日<=?
+            AND k.来源组='同事' AND k.反馈人数>=3 AND k.组均值 BETWEEN 1 AND 5
+            GROUP BY r.员工,r.本部门,n.名称 HAVING count(*)=1""",[cycle,end]).fetchall():
+            ratings[name].append((local,float(score)))
+
+    # Compare only complete, matching months. Leave is in workdays, travel in calendar days.
+    months = db.execute("""SELECT a.月份,a.应出勤小时,a.休假小时,a.核实工作小时,s.日标准小时
+        FROM E61 a JOIN O41 s ON a.标准=s.记录号 AND a.月份=s.月份
+        WHERE a.员工=? AND a.状态='已核' AND s.确认='已核' AND s.日标准小时>0
+        AND a.月份 BETWEEN ? AND ? AND a.应出勤小时>=a.休假小时 AND a.休假小时>=0
+        ORDER BY a.月份""",[employee,as_of[:4]+'-01',as_of[:7]]).fetchall()
+    work = None
+    if months:
+        first = date.fromisoformat(months[0][0]+'-01')
+        last = date.fromisoformat(months[-1][0]+'-01')
+        last = min(end, (last.replace(day=28)+timedelta(days=4)).replace(day=1)-timedelta(days=1))
+        covered = {m[0] for m in months}
+        if len(months)==len(covered)==last.month-first.month+1:
+            days = set()
+            trips = db.execute("""SELECT 起日,止日 FROM E63 WHERE 员工=? AND 起日<=? AND 止日>=?
+                AND 止日>=起日""",[employee,last,first]).fetchall()
+            for start,stop in trips:
+                start,stop=max(first,start),min(last,stop)
+                days.update(start+timedelta(days=i) for i in range((stop-start).days+1))
+            base = sum(m[1]-m[2] for m in months)
+            total = sum(m[3] for m in months)
+            work = dict(start=months[0][0], end=months[-1][0], trips=len(trips), days=len(days),
+                        leave=float(round(sum(m[2]/m[4] for m in months),2)),
+                        rate=float(round(100*total/base,1)) if base>0 else None)
+    return dict(education=education, external=external, started=who['参加工作日'],
+                skills=references(skills,True), ratings=references(ratings), cycle=cycle, work=work)
 
 
 def v2_read(db, body, *, allow_roster=True):
@@ -154,6 +251,18 @@ def v2_read(db, body, *, allow_roster=True):
                 if focus[0][0] in ('总监','副总监'):
                     out['profile']['subtitle']=who[0]['单位']+' / '+who[0]['部门']+' / '+focus[0][0]
                 info=out["profile"]["sections"][0]
+            if revision in V2_GRADED_REVISIONS:
+                context = v2_employee_context(db, who[0], out['date'])
+                if context:
+                    out['profile']['employeeContext'] = context
+                    # Show registered education from the fictional cohort. Do not alter verification states.
+                    basics = out['profile']['sections'][0]
+                    education = v2_table('教育经历','入学月 结束月 学校 专业 学历 学位',
+                                         context['education'],'E12 · 教育经历登记')
+                    basics['tables'] = [education if t['title']=='教育经历' else t for t in basics['tables']]
+            report = v2_demo_measurement(file, revision, identity, traits=True)
+            if report:
+                out["profile"]["sections"][3]["tables"].append(report)
                 info["detail"]="专业方向为"+focus[0][3]+"。"+info["detail"]
                 info["tables"].insert(0,v2_table('岗位与专业方向','职务 岗位 职级 专业方向 2026年重点工作',
                     focus,'当前主岗和年度工作分工。'))
@@ -781,7 +890,8 @@ def v2_hours(db, org):
         FROM E61 m JOIN O41 s ON m.标准=s.记录号
         {cohort} AND s.月份=m.月份 AND m.状态='已核' AND s.确认='已核' GROUP BY 1 ORDER BY 1""").fetchall()
     if not series:
-        return v2_section("工时投入" if org else "工作投入", "本期暂无核实工时", "待核对出勤与班制。", [], [])
+        return v2_section("工时投入" if org else "工作投入", "本期暂无核实工时",
+                          "待核对出勤与班制。" if org else "本期无完整出勤周期。", [], [])
     month, total, base, overtime, coverage = series[-1]
     uses = db.execute("""SELECT a.类型,sum(a.占用小时) h FROM E62 a JOIN E61 m ON a.出勤=m.记录号
         JOIN v2_scope v ON v.员工=m.员工 WHERE m.月份=? AND m.状态='已核'

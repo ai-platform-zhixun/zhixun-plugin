@@ -3,9 +3,23 @@ import type { Personality } from './employee-personality'
 import type { EmployeeReading } from './employee-reading'
 
 export function PreferenceLabels({result}:{result:Personality}){
-  return <span className="ep-labels"><small>模拟自评</small>
+  return <span className="ep-labels"><small>性格测评</small>
     {result.tags.length?result.tags.map(tag=><b key={tag}>{tag}</b>):<small>未呈现明显偏好</small>}
   </span>
+}
+
+function Workplace({result}:{result:Personality}){
+  const [current,select]=useState(result.primary)
+  const axis=result.axes[current]
+  return <div className="ep-field ex-measure">
+    <h4>性格测评<small>{result.day} · 演示数据</small></h4>
+    <div className="ex-scale"><span>个性特质</span><span>1 — 9 分</span><span>报告等级</span></div>
+    {result.axes.map((a,i)=><button type="button" key={a.name} className="ex-scale" data-grade={a.tag}
+      aria-pressed={i===current} onFocus={()=>select(i)} onClick={()=>select(i)} title={a.description}>
+      <span>{a.name}</span><span><i><i style={{width:a.value*100/9+'%'}}/></i><b>{a.value}</b></span><span>{a.tag}</span>
+    </button>)}
+    <div className="ep-explain" aria-live="polite"><b>{axis.name}</b>{axis.description}</div>
+  </div>
 }
 
 function Factors({result}:{result:Personality}){
@@ -18,9 +32,9 @@ function Factors({result}:{result:Personality}){
   }
   const shape=(level?:number)=>axes.map((a,i)=>point(i,17*(level??a.value)).join(',')).join(' ')
   return <div className="ep-field ep-five">
-    <h4>五因素性格测评<small>模拟自评 · {result.day}</small></h4>
+    <h4>五因素性格测评<small>{result.day}</small></h4>
     <div className="ep-axes">
-      <svg role="img" aria-label={'模拟自评，满分 5 分。'+axes.map(a=>a.name+' '+a.value.toFixed(1)).join('，')} viewBox="0 0 290 240">
+      <svg role="img" aria-label={'性格测评，满分 5 分。'+axes.map(a=>a.name+' '+a.value.toFixed(1)).join('，')} viewBox="0 0 290 240">
         {[1,2,3,4,5].map(n=><polygon key={n} points={shape(n)} stroke={n===3?'var(--oi-muted)':'var(--od-line)'} strokeDasharray={n===3?'3 3':undefined} fill="none"/>)}
         {axes.map((a,i)=>{
           const [x,y]=point(i,85),[tx,ty]=point(i,109)
@@ -78,8 +92,8 @@ function Ratings({x}:{x:EmployeeReading}){
 
 export function PersonalityPanel({x,result}:{x:EmployeeReading;result:Personality}){
   return <div className="ep-personality">
-    <div className="ep-split"><Factors result={result}/><Ratings x={x}/></div>
-    {x.style.length>0&&<div className="ep-observation"><h4>主管工作观察<small>{x.example?.观察日}</small></h4>
+    <div className="ep-split">{result.report?<Workplace result={result}/>:<Factors result={result}/>}<Ratings x={x}/></div>
+    {!result.report&&x.style.length>0&&<div className="ep-observation"><h4>主管工作观察<small>{x.example?.观察日}</small></h4>
       <div>{x.style.map(r=><span key={r.情境}><small>{r.情境}</small><b>{r.观察结果}</b></span>)}</div>
       {x.example?.具体行为&&<p>{x.example.具体行为}</p>}
     </div>}

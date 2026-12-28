@@ -6,7 +6,7 @@ import { StructureReview } from './StructureReview'
 import { deriveStructure } from './structure-review'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmployeeDashboard } from './EmployeeDashboard'
-import { employeeTopics as employeeLabels, readEmployee } from './employee-reading'
+import { employeeTopics as employeeLabels, employeeEvidence, readEmployee } from './employee-reading'
 import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
@@ -393,7 +393,7 @@ export function PortraitSession(props:Props) {
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
             reading?<EmployeeDashboard reading={reading} tab={report?0:tab} report={report} to={navigate} ask={()=>setQuery(true)}
               canvas={report?undefined:canvas} reset={()=>display({})}
-              evidence={i=>p.sections[i].tables.map(t=><EvidenceTable table={t} inspect={inspect} key={t.title}/>)}/>:
+              evidence={i=>employeeEvidence(p,i).map(t=><EvidenceTable table={t} inspect={inspect} key={t.title}/>)}/>:
             !person&&!p.insights?.facts&&p.bookOverview&&p.count!=null?
               <BookBoard title={p.title} count={p.count} summary={p.bookOverview} enter={props.enter} to={navigate}
                 more={()=>{setQuery(false);setList(true)}}/>:
