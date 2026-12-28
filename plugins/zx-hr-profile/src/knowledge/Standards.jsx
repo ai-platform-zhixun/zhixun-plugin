@@ -1,4 +1,4 @@
-import {WorkPlanEditor} from './WorkPlanEditor'
+import {WorkPlanEditor,WorkSkillLinks} from './WorkPlanEditor'
 import {OrgSettings,GradeSource,StandardMatrix,SettingsSummary,BandChart} from './StructureSettings.jsx'
 import {AgeRule,AbilityRule,OperationsRule,TrialResults,value} from './TrialResults.jsx'
 import {JD} from './JD.jsx'
@@ -162,6 +162,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  {modal==='ability'&&<><h3>岗位必需技能 · 自评参考标准</h3><p>按职级设置登记水平。未登记的技能单独标注。</p>
  <label className="fieldrow">选择岗位<select value={job} onChange={e=>choose(+e.target.value)}>{jobs.map((j,i)=><option key={j.name} value={i}>{j.name}</option>)}</select></label>
  <p>{jobs[job].skills.join('、')||'尚未配置必需技能'}</p>
+ <WorkSkillLinks department={d.name} signals={d.signals} roleSkills={jobs[job].skills} allSkills={jobs.flatMap(j=>j.skills)}/>
  <h3>岗位快捷标签</h3><p>仅调整当前岗位。以下按初级、中级、高级及以上依次设置。</p>
  <div className="role-presets">{proficiencyTemplates.map(([name,values])=>
    <button key={name} aria-label={name} aria-pressed={String(targetFor(draft,jobs[job]))===String(values)}
