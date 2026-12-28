@@ -101,8 +101,8 @@ export function EmployeeLeadership({x,open,ask,report}:Props){
         <div className="ex-identity"><h1>{m.name}</h1>
           <span>{[m.unit,m.department,duties,m.grade,b.tenure].filter(Boolean).join('　·　')}</span>
         </div>
-        <button type="button" onClick={()=>open(5)} className="ex-years" aria-label="查看年度绩效与奖惩">
-          <span>年度绩效{years.length>0&&years.every(r=>r.period==='原岗')&&<small>原岗</small>}</span>
+        <button type="button" onClick={()=>open(5)} className="ex-years" aria-label="查看年度绩效与奖惩" title="查看绩效盘点与九宫格">
+          <span>年度绩效{years.length>0&&years.every(r=>r.period==='原岗')&&' · 原岗'}<small className="ex-performance-tag">{x.performance.tag}</small></span>
           {years.length?years.map(r=><span key={r.year} title={r.period}>{r.year}<b>{r.result}</b>{!years.every(a=>a.period===years[0].period)&&<small>{r.period}</small>}</span>):<span>暂无结果</span>}
           <I k="right" s={15}/>
         </button>

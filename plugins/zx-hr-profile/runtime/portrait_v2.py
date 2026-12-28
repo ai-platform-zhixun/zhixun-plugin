@@ -106,6 +106,101 @@ def v2_demo_factors(file, revision, employee):
     return v2_demo_measurement(file, revision, employee)
 
 
+V2_TALENT_FILE = "hr-talent-review.duckdb"
+V2_TALENT_SHA = "0514626c5959adc1271da1e4aa1f58ddb49724d73a828d87b4996403b678d1e5"
+
+
+def v2_talent_review(file, employee, year, as_of):
+    """Optional individual calibration. Never estimate potential from other employee data."""
+    import duckdb
+    source = V2Path(file).with_name(V2_TALENT_FILE)
+    try:
+        if source.is_symlink() or not source.is_file() or V2Path(str(source)+'.wal').exists():
+            return None
+        with source.open('rb') as stream:
+            if v2_hash.file_digest(stream, 'sha256').hexdigest() != V2_TALENT_SHA:
+                return None
+        cfg = dict(enable_external_access=False, autoinstall_known_extensions=False,
+                   autoload_known_extensions=False, threads=1)
+        with duckdb.connect(str(source), read_only=True, config=cfg) as db:
+            rows = db.execute("""SELECT 盘点日,发展潜力,培养意见 FROM E56
+                WHERE 员工=? AND 年度=? AND 发布范围='合成演示' AND 盘点日<=? LIMIT 2""",
+                [employee,year,as_of]).fetchall()
+    except (OSError, duckdb.Error):
+        return None
+    if len(rows) != 1 or rows[0][1] not in ('低','中','高'):
+        return None
+    day, potential, note = rows[0]
+    return dict(year=year, date=day.isoformat(), potential=potential, note=note)
+
+
+def v2_performance_reference(db, file, employee, as_of):
+    """Use one completed review year and one scheme for both current-roster cohorts."""
+    year = db.execute("""SELECT max(e.年度) FROM E53 e JOIN v2_reference r USING(员工)
+        WHERE e.发布日<=? AND e.年度<? AND e.适用标准='年度考核V1'""",
+        [as_of, int(as_of[:4])]).fetchone()[0]
+    if not year:
+        return None
+    levels = ('优秀','良好','合格','待改进')
+    rows = db.execute("""SELECT r.本部门, min(e.等级), r.员工=? FROM E53 e
+        JOIN v2_reference r USING(员工) WHERE e.年度=? AND e.发布日<=?
+        GROUP BY r.员工,r.本部门 HAVING count(DISTINCT e.等级)=1
+        AND bool_and(e.适用标准='年度考核V1')""", [employee, year, as_of]).fetchall()
+
+    def summarize(local):
+        values = [grade for team,grade,_ in rows if (team or not local) and grade in levels]
+        return dict(count=len(values), grades=[values.count(g) for g in levels] if len(values)>=5 else None)
+
+    eligible = any(own and grade in levels for _,grade,own in rows)
+    return dict(year=year, team=summarize(True), company=summarize(False),
+                review=v2_talent_review(file,employee,year,as_of) if eligible else None)
+
+
+def v2_leader_employee(db, file, profile, employee, as_of):
+    """Project people, not individual tickets, process narratives or deliverable labels."""
+    context = profile['employeeContext']
+    perf = v2_performance_reference(db, file, employee, as_of)
+    context['performance'] = perf
+    basic, career, skill, style, result, effort, pulse = profile['sections']
+
+    def visible(section, names):
+        return [t for t in section['tables'] if t['title'] in names]
+
+    def without(table, hidden):
+        indices = [i for i,c in enumerate(table['columns']) if c not in hidden]
+        return v2_table(table['title'], ' '.join(table['columns'][i] for i in indices),
+                        ([r['values'][i] for i in indices] for r in table['rows']), table['source'])
+
+    basic['tables'] = visible(basic, ('岗位与专业方向','岗位与职责','教育经历','任职变动','资格与证照','集团外经历','入职前工作经历'))
+    basic['tables'] = [without(t, ('职责',)) if t['title']=='入职前工作经历' else t for t in basic['tables']]
+    roles = visible(basic, ('岗位与职责',))
+    history = [(v[3],v[4],v[1],v[0]) for t in roles for row in t['rows']
+               if (v:=row['values'])[2]=='主岗']
+    direction = next((row['values'][3] for t in visible(basic, ('岗位与专业方向',))
+                      for row in t['rows']), basic['heading'])
+    basic.update(detail='专业方向为'+direction+'。')
+    profile['sections'][1] = v2_section('关键历练',direction,'主要任职与专业经历',
+        [v2_table('任职历程','起始日 结束日 部门 岗位',history,'E21 · 主要任职')]
+        + [without(t, ('员工','现部门','轮岗前技能','轮岗后技能','返岗后技能','现岗位'))
+           for t in visible(career, ('轮岗经历',))], [])
+    # Only retain the registered skill, level, dates and origin. Scenario fields may contain ticket text.
+    skill['tables'] = [without(t, ('应用场景','实践说明')) for t in visible(skill, ('本人申报','技能来源','360 评价'))]
+    # The legacy import attributed a modern technique to earlier employment.
+    for t in visible(skill, ('本人申报','技能来源')):
+        t['rows'] = [r for r in t['rows'] if r['values'][2] != 'RAG知识库构建'
+                     or str(r['values'][4 if t['title']=='技能来源' else 5])[:4] >= '2020']
+    shown = {r['values'][2] for t in visible(skill, ('本人申报',)) for r in t['rows']}
+    context['skills'] = [s for s in context['skills'] if s['name'] in shown]
+    skill.update(heading='本人登记技能', detail='按登记的熟练程度展示。', metrics=[], bars=[])
+    style['tables'] = [t for t in style['tables'] if t['title'] != '协作事例与建议']
+    result['tables'] = visible(result, ('年度考核','荣誉与创新'))
+    result.update(heading='年度绩效与人才盘点', detail='按年度区分任职阶段。', metrics=[], bars=[])
+    effort.update(heading='工作饱和度、休假与出差', detail='按同一考勤周期统计。',metrics=[],bars=[])
+    pulse['tables'] = [without(t, ('跟进事项',)) for t in pulse['tables']]
+    profile.update(headline=direction, detail=basic['detail'], focus=0,
+                   metrics=[m for m in profile['metrics'] if m[0]=='首入集团'])
+
+
 def v2_employee_context(db, who, as_of):
     """Return the subject's history and non-identifying, same-company summaries."""
     from datetime import date, timedelta
@@ -144,6 +239,7 @@ def v2_employee_context(db, who, as_of):
     for name, local, grade in db.execute("""
         SELECT n.名称,r.本部门,any_value(s.自评) FROM E32 s JOIN v2_reference r USING(员工)
         JOIN E31 n ON n.记录号=s.能力 WHERE s.申报日<=?
+        AND (n.名称<>'RAG知识库构建' OR s.最近使用月>='2020-01')
         AND s.能力 IN (SELECT 能力 FROM E32 WHERE 员工=? AND 申报日<=?)
         GROUP BY n.名称,r.员工,r.本部门 HAVING count(*)=1""",[end,employee,end]).fetchall():
         if grade in ('了解','熟悉','熟练','精通'):
@@ -241,16 +337,6 @@ def v2_read(db, body, *, allow_roster=True):
         local = v2_book_person(db,who[0]) if book else None
         out["profile"] = local if local is not None else v2_person(db, who[0], planned, as_of=out["date"])
         if annual and local is None:
-            factors = v2_demo_factors(file, revision, identity)
-            if factors:
-                out["profile"]["sections"][3]["tables"].append(factors)
-            focus=db.execute("""SELECT s.职务,s.岗位,s.职级,p.专业方向,coalesce(w.事项,y.方向) FROM v2_scope s
-                JOIN O29 p ON p.任职=s.任职 JOIN O14 y ON y.责任部门=s.部门号 AND y.年度=2026
-                LEFT JOIN O19 w ON w.记录号=p.专项 AND w.部门=s.部门号 AND w.年度=y.年度""").fetchall()
-            if focus:
-                if focus[0][0] in ('总监','副总监'):
-                    out['profile']['subtitle']=who[0]['单位']+' / '+who[0]['部门']+' / '+focus[0][0]
-                info=out["profile"]["sections"][0]
             if revision in V2_GRADED_REVISIONS:
                 context = v2_employee_context(db, who[0], out['date'])
                 if context:
@@ -263,11 +349,23 @@ def v2_read(db, body, *, allow_roster=True):
             report = v2_demo_measurement(file, revision, identity, traits=True)
             if report:
                 out["profile"]["sections"][3]["tables"].append(report)
+            factors = v2_demo_factors(file, revision, identity)
+            if factors:
+                out["profile"]["sections"][3]["tables"].append(factors)
+            focus=db.execute("""SELECT s.职务,s.岗位,s.职级,p.专业方向,coalesce(w.事项,y.方向) FROM v2_scope s
+                JOIN O29 p ON p.任职=s.任职 JOIN O14 y ON y.责任部门=s.部门号 AND y.年度=2026
+                LEFT JOIN O19 w ON w.记录号=p.专项 AND w.部门=s.部门号 AND w.年度=y.年度""").fetchall()
+            if focus:
+                if focus[0][0] in ('总监','副总监'):
+                    out['profile']['subtitle']=who[0]['单位']+' / '+who[0]['部门']+' / '+focus[0][0]
+                info=out["profile"]["sections"][0]
                 info["detail"]="专业方向为"+focus[0][3]+"。"+info["detail"]
                 info["tables"].insert(0,v2_table('岗位与专业方向','职务 岗位 职级 专业方向 2026年重点工作',
                     focus,'当前主岗和年度工作分工。'))
                 if skills:
                     v2_skill_history(db,out['profile'])
+            if out["profile"].get("employeeContext"):
+                v2_leader_employee(db,file,out["profile"],identity,out["date"])
         return out
     grouped = V2Groups(list)
     for uid, unit, did, name, count in db.execute("""

@@ -16,16 +16,6 @@ export function RegistrationRing({x}:Props){
   </div>
 }
 
-export function YearTrack({x,mini=false}:Props&{mini?:boolean}){
-  const list=x.annual.slice(0,mini?3:6).reverse()
-  if(!list.length)return <small>暂无年度考核</small>
-  return <div className="ep-years" data-mini={mini} aria-label="年度绩效">
-    {list.map(r=><span key={r.year} title={r.year+' 年 · '+r.period+' · '+r.result}>
-      <b>{r.result}</b><i/>{r.year}{!mini&&<small>{r.period}</small>}
-    </span>)}
-  </div>
-}
-
 export function EmployeeSkills({x}:Props){
   const [level,select]=useState('')
   const [expanded,setExpanded]=useState(false)

@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readEmployee } from '../src/employee-reading.ts'
+import { employeeReview, questionGroups } from '../src/employee-review.ts'
 import { apply } from '../dist/index.js'
 
-test('智能产品部合成快照按人区分职责、交付、反馈和经历，新入职人员不补写在岗成果', {
+test('智能产品部逐人核对专业经历、绩效与独立潜力，全部推荐问题均不得展示事务性工作', {
   skip: process.env.HR_VERIFY_PRODUCT_STAFF !== '1',
 }, async () => {
   let api
@@ -19,7 +21,8 @@ test('智能产品部合成快照按人区分职责、交付、反馈和经历�
   const group = await read()
   const team = group.directory.filter(m => m.unit === '飞创公司' && m.department === '智能产品部')
   assert.equal(team.length, 22)
-  const roles = new Set(), products = new Set(), details = new Set(), feedback = new Set()
+  const forbidden = /会后议题|会后决议|会后跟踪|会议流程[试使]用记录|（首轮）|（复验）|待办整理|成果贡献|已确认的贡献|实际处理过程|分工与角色|履职验证|模拟评价机构/
+  let rated = 0, placed = 0, sustained = 0, twoYears = 0
   let joinedThisMonth = 0
   for (const m of team) {
     assert.ok(!m.record)
@@ -29,39 +32,43 @@ test('智能产品部合成快照按人区分职责、交付、反馈和经历�
     assert.equal(profile.sections.length, 7)
     const tables = profile.sections.flatMap(s => s.tables)
     const values = name => (tables.find(t => t.title === name)?.rows ?? []).map(r => r.values)
-    assert.ok(!/（首轮）|（复验）|会议流程[试使]用记录|年度考核V1|模拟评价机构/.test(JSON.stringify(tables)))
-    assert.equal(values('五因素性格测评').length, 1)
-    assert.ok(!values('实际处理过程').some(r => r[1] === '亲自处理'))
-    if (values('职责接续').some(r => r[3] < group.date)) {
-      assert.doesNotMatch(profile.sections[0].detail, /计划于/)
-    }
-    const claims = values('本人申报')
-    assert.ok(claims.length)
-    assert.ok(claims.every(r => r[6]?.length >= 9 && !r[6].endsWith(' · ' + r[2])))
+    assert.doesNotMatch(JSON.stringify(tables),forbidden)
+    assert.ok(values('性格测评').length)
+    assert.ok(values('本人申报').length)
+    assert.ok(values('任职历程').length)
     for (const row of values('技能来源')) {
       assert.ok(row[2] !== 'RAG知识库构建' || row[4].slice(0, 4) >= '2020')
     }
-    const contributions = values('已确认的贡献')
-    const duties = values('分工与角色')
-    assert.equal(duties.length, contributions.length)
-    const start = values('岗位与职责').find(r => r[1] === m.department && r[2] === '主岗' && !r[4])?.[3]
-    assert.match(start, /^\d{4}-\d{2}-\d{2}/)
-    if (start.slice(0, 7) === group.date.slice(0, 7)) {
+    const x = readEmployee({profile,member:m,directory:group.directory,catalog:group.catalog,when:group.date})
+    assert.ok(x.isExecutive)
+    const p=x.performance
+    assert.equal(p.year,2025)
+    assert.deepEqual(p.team,{count:17,grades:[3,2,11,1]})
+    assert.deepEqual(p.company,{count:394,grades:[70,122,171,31]})
+    assert.equal(x.outputs.length,0)
+    if(p.series[0] && p.series[0].level>=0) rated++
+    if(p.grid) placed++
+    if(p.streak>=3) sustained++
+    if(p.streak===2){
+      twoYears++
+      assert.match(p.summary,/原岗/)
+      assert.equal(p.tag,'连续两年优秀')
+    }
+    if (x.home.生效日.slice(0,7)===group.date.slice(0,7)) {
       joinedThisMonth++
-      assert.equal(contributions.length, 0)
+      assert.equal(p.grid,undefined)
     }
-    for (const row of duties) roles.add(row[4])
-    for (const row of contributions) {
-      if (row[7] === '现岗') assert.ok(row[0] >= start)
-      products.add(row[1])
-      details.add(row[3])
-      assert.ok(!duties.some(r => r[4] === row[3]))
+    for(const item of questionGroups.flatMap(g=>g.items)){
+      const reply=employeeReview(x,item.question)
+      assert.equal(reply.key,item.key)
+      assert.equal(new Set(reply.panels.map(panel=>panel.index)).size,3)
+      assert.doesNotMatch(JSON.stringify(reply),forbidden)
     }
-    for (const row of values('360 评价')) feedback.add(row.at(-1))
-    if (m.specialty === '智能会议应用') {
-      assert.ok(contributions.some(r => /议题.*材料/.test(r[1])))
-      assert.ok(contributions.some(r => /会后.*跟踪/.test(r[1])))
-    }
+    const box=employeeReview(x,'绩效九宫格怎么判断？')
+    assert.equal(box.panels[0].index,4)
+    assert.ok(box.conclusion.includes(p.grid?'潜力'+p.grid.potential:'暂不定位'))
   }
-  assert.deepEqual([joinedThisMonth, roles.size, products.size, details.size, feedback.size], [2, 40, 16, 40, 164])
+  assert.deepEqual([joinedThisMonth,rated,sustained,twoYears],[2,17,0,1])
+  // The independent local example is optional and must be absent on hosts without the sidecar.
+  assert.equal(placed,process.env.HR_VERIFY_TALENT==='1'?16:0)
 })
