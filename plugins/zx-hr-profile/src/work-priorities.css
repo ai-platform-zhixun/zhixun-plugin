@@ -51,6 +51,11 @@
   & .wp-reading strong{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--wp-sky)}
   & .wp-reading p{margin:0;color:var(--oi-ink);font-size:var(--oi-body)}
   & .wp-reading p b{color:var(--wp-sky);margin-right:10px}
+  & .wp-reading > div{min-width:0;overflow-wrap:anywhere}
+  & .wp-basis{margin-top:6px;color:var(--oi-muted);font-size:var(--oi-body)}
+  & .wp-basis summary{display:list-item;width:fit-content;color:var(--wp-sky);cursor:pointer;font-weight:550;list-style-position:inside}
+  & .wp-basis[open] summary{margin-bottom:4px}
+  & .wp-link span{min-width:0;overflow-wrap:anywhere}
   & .wp-empty{padding:18px;color:var(--oi-muted)}
   & .wp-source{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 15px;color:var(--oi-muted);margin-bottom:12px}
   & .wp-source strong{color:var(--oi-ink)}

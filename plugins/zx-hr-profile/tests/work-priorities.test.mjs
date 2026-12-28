@@ -25,7 +25,7 @@ test('合并方向和事项的技能要求，按事项去重，区分自评差�
   assert.equal(a.priority?.name,'模型评测')
   assert.ok(a.priority.tasks.includes('专项训练'))
   assert.ok(a.priority.tasks.includes('智能监查'))
-  assert.match(a.advice,/验证/)
+  assert.match(a.advice,/专业评定/)
   assert.doesNotMatch(a.analysis,/不胜任|不能胜任|后备|延期/)
   const b=workSummary(plan,[])
   assert.ok(!b.priority)
@@ -37,4 +37,36 @@ test('合并方向和事项的技能要求，按事项去重，区分自评差�
   assert.deepEqual(workSummary([group],[]).rows[0].skills,['模型评测'])
   group.items.push(group.items[0])
   assert.match(validatePlan(plan),/重复/)
+})
+
+test('同一技能跨方向时解释业务影响和用人取舍，数量留在依据，随方案收窄判断',()=>{
+  const plan=seed()
+  const skill={name:'模型评测',job:'算法工程师',total:6,below:3,missing:0,met:3}
+  const r=workSummary(plan,[skill])
+  assert.match(r.analysis,/专项训练.*智能监查.*上线/)
+  assert.match(r.advice,/专业评定.*调配.*培养/)
+  assert.doesNotMatch(r.analysis,/\d+ 人|\d+ 项|已造成|无法胜任|缺编/)
+  assert.match(r.basis,/4 项工作.*3 人自评/)
+  const local=workSummary([{...plan[1],items:[plan[1].items[0]]}],[skill])
+  assert.doesNotMatch(local.analysis,/智能监查|专项训练|跨方向/)
+  assert.match(local.analysis,/模型部署/)
+  assert.notEqual(r.signal,local.signal)
+  const full=workSummary([{...plan[1],items:plan[1].items.map(x=>({...x,skills:['模型评测']}))}],[{...skill,below:0,met:6}])
+  assert.match(full.analysis,/沿用|维持/)
+  assert.match(full.advice,/再/)
+})
+test('未登记、未匹配与无近期工作各有不同管理建议，不推断人员不足',()=>{
+  const item={name:'智能监查',target:'监查试点',skills:['模型评测']}
+  const group={name:'业务应用',kind:'应用',goal:'提升效能',skills:[],items:[item]}
+  const ref={name:'模型评测',job:'算法岗',total:3,below:0,missing:1,met:2}
+  const noRecord=workSummary([group],[])
+  assert.match(noRecord.analysis,/岗位.*招聘|招聘.*岗位/)
+  assert.match(noRecord.basis,/同名记录/)
+  const incomplete=workSummary([group],[ref])
+  assert.match(incomplete.advice,/登记/)
+  const noSkill=workSummary([{...group,items:[{...item,skills:[]}]}],[])
+  assert.match(noSkill.analysis,/智能监查.*岗位/)
+  const future=workSummary([{...group,items:[]}],[])
+  assert.match(future.advice,/本期|后续/)
+  assert.equal(workSummary([],[]).analysis,'')
 })

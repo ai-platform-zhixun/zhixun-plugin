@@ -89,28 +89,52 @@ export function workSummary(groups:Plan,evidence:SkillEvidence[]){
   const unlinked=groups.filter(g=>g.goal&&!g.items.length).length
   const missing=rows.filter(row=>!row.skills.length).length
   const applications=rows.filter(x=>x.kind==='应用').length
-  let analysis='',advice=''
+  let analysis='',advice='',basis='',signal='查看工作安排'
   if(unlinked){
     const group=groups.find(g=>g.goal&&!g.items.length)!
-    analysis=group.name+'已有长期目标，尚未关联近期事项。'
-    advice='明确下一阶段要交付的成果，再确定所需技能。'
+    signal='先明确人才投入时点'
+    analysis='“'+group.name+'”的用人需求取决于启动时间。仅凭长期目标就提前配人，可能挤占现有工作的力量。'
+    advice='本期启动就先明确第一项成果和所需技能。后续再启动，可先做人才储备。'
+    basis='长期目标为“'+group.goal+'”，本期尚未关联具体工作。'
   }else if(priority){
     const {name,tasks,job}=priority
-    analysis=tasks.slice(0,2).join('、')+(tasks.length>2?'等 '+tasks.length+' 项工作':'')+'需要'+name+'。'+job.job+'有 '+job.below+' 人自评低于对应职级参考。'
-    advice=name==='模型评测'&&tasks.includes('智能监查')?'用智能监查样本验证评测能力，形成专项训练和应用验收共用的评测方法。':
-      '先用“'+tasks[0]+'”的实际成果验证'+name+'能力，再决定是否安排专项培养。'
+    const directions=[...new Set(rows.filter(row=>row.skills.includes(name)).map(row=>row.group))]
+    const shared=directions.length>1
+    const paired=name==='模型评测'&&tasks.includes('专项训练')&&tasks.includes('智能监查')
+    signal=paired?'训练和应用能否共用评测人员？':shared?name+'能否由现有团队统筹？':job.job+'能否独立承担'+name+'？'
+    analysis=paired?'模型评测既影响专项训练是否值得继续，也影响智能监查能否上线。应优先验证'+job.job+'能否独立判断误报和漏报的影响。':
+      shared?'“'+directions[0]+'”和“'+directions[1]+'”都依赖'+name+'。如果只有少数人能独立承担，两项工作同时推进时就可能争用人员。':
+      '“'+tasks[0]+'”能否由现有团队独立承担，取决于'+job.job+'能否在实际工作中用好'+name+'。仅凭自评还不能确定要补人。'
+    advice=shared?'先用已有成果做专业评定。能独立把关且有余力的可跨组调配，能力有差距的再定向培养。':
+      '先用“'+tasks[0]+'”的成果验证独立履职能力。若能力达标仍持续高负荷，再评估人员调配。'
+    basis=name+'关联 '+tasks.length+' 项工作。'+job.job+'中有 '+job.below+' 人自评低于对应职级参考。自评不能代替专业评定。'
   }else if(missing){
-    analysis='有 '+missing+' 项近期工作还没有对应的技能要求。'
-    advice='从“'+rows.find(r=>!r.skills.length)!.name+'”的交付目标提炼所需技能。'
+    const first=rows.find(r=>!r.skills.length)!
+    signal='先明确工作需要哪类人才'
+    analysis='“'+first.name+'”需要哪个岗位承担还不明确，现阶段难以判断现有团队能否胜任。'
+    advice='从预期成果中找出必须独立完成的环节，再对照岗位标准确定人选。'
+    basis=missing+' 项近期工作未配置技能。'+(first.target?'“'+first.name+'”的目标为“'+first.target+'”。':'')
   }else if(unmatched.length){
-    analysis=unmatched.slice(0,2).map(x=>x.name).join('、')+'在当前岗位技能汇总中没有同名记录。'
-    advice='先确认岗位标准中的技能名称与分工，再决定是否补充技能要求。'
+    const skill=unmatched.slice().sort((a,b)=>b.tasks.length-a.tasks.length)[0]
+    signal='先核对'+skill.name+'的岗位要求'
+    analysis=skill.name+'的岗位要求可能用了不同名称。仅凭名称差异就提出招聘需求，容易忽略团队已有的能力。'
+    advice='用“'+skill.tasks[0]+'”的能力要求核对现有岗位和员工成果。确认内部能力确有缺口后，再评估培养或引进。'
+    basis=skill.name+'关联 '+skill.tasks.length+' 项工作，当前岗位技能汇总中没有同名记录。'
   }else if(rows.length){
     const common=skills.slice().sort((a,b)=>b.tasks.length-a.tasks.length)[0]
     const incomplete=skills.find(x=>x.jobs.some(j=>j.missing))
-    analysis=incomplete?incomplete.name+'的登记不完整，暂不能判断覆盖情况。':common.name+'用于 '+common.tasks.length+' 项近期工作，现有登记未显示职级差异。'
-    advice=incomplete?'补充登记后，结合实际成果判断。':common.tasks.length>1?'统一相关工作的验收标准，复用已验证的经验。':'在交付验收时保留可复用的能力证据。'
+    if(incomplete){
+      signal='先确认现有人员的能力覆盖'
+      analysis='只看已登记的人员，可能低估团队承担“'+incomplete.tasks[0]+'”的能力。目前还不足以判断是否需要增设岗位。'
+      advice='补齐'+incomplete.name+'登记，并用同类成果验证能否独立承担，再确定内部调配范围。'
+      basis=incomplete.name+'的技能登记不完整，未登记不代表不具备。'
+    }else{
+      signal='可先沿用现有岗位安排'
+      analysis='从已登记的技能看，可先沿用现有岗位安排。'+(common.tasks.length>1?'多项工作都需要'+common.name+'，不必按事项数量分别配人。':'目前没有因'+common.name+'单独补人的依据。')
+      advice='若相关岗位持续高负荷，再区分是短期工作集中，还是长期人手不足。'
+      basis='所需技能均有同名岗位记录，已登记的自评均达到职级参考。未核算可用工时。'
+    }
   }
-  return {groups,rows,applications,skills,priority,unlinked,unmatched,missing,analysis,advice}
+  return {groups,rows,applications,skills,priority,unlinked,unmatched,missing,analysis,advice,basis,signal}
 }
 export type WorkSummary=ReturnType<typeof workSummary>
