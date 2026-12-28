@@ -1,3 +1,4 @@
+import { checkKnowledgeEntry } from './check-knowledge-entry.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -24,6 +25,7 @@ export async function checkLocalBook({page,app,out}) {
   assert.equal(await button('左侧导航').getAttribute('aria-pressed'),'false')
   assert.equal(await at('.hp-tree').count(),0)
   await save('欢迎页组织结构图')
+  await checkKnowledgeEntry({page,save})
   await click('左侧导航')
   const treePicker=await at('.hp-tree button[aria-controls=hp-department-list]').count()>0
   assert.ok(treePicker)

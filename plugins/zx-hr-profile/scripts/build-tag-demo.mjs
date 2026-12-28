@@ -67,5 +67,6 @@ const path=join(dest,'人力知识库.html')
 await writeFile(path,html,'utf8')
 // Old offline bookmarks should follow the new file, including the data-source tab.
 await writeFile(join(dest,'AI分析引擎.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 人力知识库</title><script>location.replace("人力知识库.html"+location.hash)</script><a href="人力知识库.html">打开人力知识库</a></html>','utf8')
-await writeFile(join(dest,'数据源管理.html'),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 数据源管理</title><meta http-equiv="refresh" content="0; url=人力知识库.html#sources"><a href="人力知识库.html#sources">打开数据源管理</a></html>','utf8')
+for(const file of ['语料管理.html','数据源管理.html'])
+  await writeFile(join(dest,file),'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>智询 · 语料管理</title><meta http-equiv="refresh" content="0; url=人力知识库.html#sources"><a href="人力知识库.html#sources">打开语料管理</a></html>','utf8')
 console.log(path, Buffer.byteLength(html),'bytes')

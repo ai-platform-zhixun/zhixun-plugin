@@ -297,7 +297,7 @@ try {
     await (await import('./insight-check.mjs')).checkInsights({page,desk,capture,app})
   } else if (interactive && process.argv.includes('--engine')) {
     await page.getByRole('button', { name: '人力知识库' }).click()
-    await page.locator('.dm .ga-tag,.v2-directory table').first().waitFor({timeout:15000})
+    await page.locator('.dm .ga-tag').first().waitFor({timeout:15000})
     if (!await page.locator('.v2-directory').count()) assert.equal(await page.locator('.dm .ga-tag').count(),36)
     if (!smoke) {
       await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.center(); win.show() })

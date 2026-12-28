@@ -2,6 +2,7 @@ import { SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
 import { useState, useEffect, useRef } from 'react'
 import { Home } from './Home'
+import { RoleCatalog } from './PortraitSession'
 import { AnalysisDemo as AnalysisEngine } from './AnalysisDemo'
 import { I } from './Charts'
 import { ChatQuestions } from './ChatQuestions'
@@ -581,7 +582,8 @@ export function Portrait({ kind, board, setBoard, back }: PortraitProps) {
   )
 }
 export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
-  const [engine, setEngine] = useState(false)
+  const [engine, setEngine] = useState<{catalog?: string[][]}>()
+  const [catalogOpen, showCatalog] = useState(false)
   const theme = () => document.body.hasAttribute('data-ds-dark-theme')
   const [dark, setDark] = useState(theme)
   useEffect(() => {
@@ -593,7 +595,10 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   return (
     <SnapshotProvider entry={entry}>
       <div className="zx-hr" data-dark={dark}>
-        {engine ? <AnalysisEngine back={()=>setEngine(false)} /> : <Home exit={exit} engine={()=>setEngine(true)} />}
+        {engine ? <>
+          <AnalysisEngine back={()=>setEngine(undefined)} openCatalog={engine.catalog ? ()=>showCatalog(true) : undefined}/>
+          {catalogOpen && engine.catalog && <RoleCatalog catalog={engine.catalog} back={()=>showCatalog(false)}/>}
+        </> : <Home exit={exit} engine={catalog=>setEngine({catalog})}/>}
       </div>
     </SnapshotProvider>
   )

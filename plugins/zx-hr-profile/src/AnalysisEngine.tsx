@@ -11,7 +11,7 @@ import { Dialog, Results, type Action } from './TagViews'
 
 const menus = [
   ['标签管理','M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
-  ['数据源管理','M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
+  ['语料管理','M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
   ['任务中心','M9 4H4v17h16V4h-5M9 3h6v4H9zM8 14l3 3 5-6'],
 ]
 const blank:Workspace={bindings:[],tags:[],tasks:[],units:[],groups:[]}
@@ -153,7 +153,7 @@ export function LegacyTagWorkspace({back}:{back:()=>void}){
       {editor?<TagWizard bindings={workspace?.bindings||[]} tags={workspace?.tags||[]} edit={editor} busy={busy} units={workspace?.units||[]} groups={workspace?.groups||[]} invoke={invoke}
           error={error} clear={()=>fail('')} close={()=>{edit(undefined);fail('')}}/>:
         page===1?<section key="sources" className="source-page">
-          <div className="ae-tools"><h2>数据源管理</h2>
+          <div className="ae-tools"><h2>语料管理</h2>
             {data&&<span className="source-file">业务库　{data.file}　V{data.model}　·　标签库　{data.profileFile}　·　{data.date}</span>}
             <button className="tg-secondary" disabled={busy} onClick={()=>void invoke('source')}>重新读取</button>
           </div>

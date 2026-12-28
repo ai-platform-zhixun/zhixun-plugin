@@ -36,7 +36,7 @@ export function McpFields({preferred,target,subjects,systems,links,update}:Props
       <button className="dm-link" onClick={()=>update(links.filter(b=>b!==link))}>移除旧版</button>
     </div>)}
     <input type="search" aria-label="搜索外部字段" placeholder="搜索系统、字段或语义" value={query} onChange={e=>search(e.target.value)}/>
-    {!choices.length&&<p>{term?'未找到匹配字段':'请先在数据源管理中配置'+target+'字段'}</p>}
+    {!choices.length&&<p>{term?'未找到匹配字段':'请先在语料管理中配置'+target+'字段'}</p>}
     {choices.map(({s,b,fields})=>{
       const current=links.find(l=>l.sourceId===s.id)
       const picked=current?.fields.map(f=>f.key)??[]

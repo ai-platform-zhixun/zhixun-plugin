@@ -25,7 +25,7 @@ type Profile = { title: string; subtitle: string; headline: string; detail: stri
   bookRecord?:BookRecord; bookOverview?:BookOverview;
   count?: number; newcomers?: number; insights?: Signals; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
-type Props = {group: GroupV2; enter: (path:number[])=>void; path?: number[]; catalog: boolean; back: () => void; openEngine: () => void}
+type Props = {group: GroupV2; enter: (path:number[])=>void; path?: number[]; back: () => void}
 type Inspect = (id: string) => void
 
 const matchPath = (a: number[], b: number[]) => b.every((v, i) => a[i] === v)
@@ -145,19 +145,26 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
   </section>
 }
 
-function Catalog({group,back,openEngine}: Props) {
+export function RoleCatalog({catalog,back}:{catalog:string[][];back:()=>void}) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const el=dialog.current!
+    el.showModal()
+    return ()=>el.close()
+  },[])
   const [term,search]=useState('')
-  const rows=group.catalog.filter(row=>normalize(row.join(' ')).includes(normalize(term)))
-  return <section className="v2-directory">
-    <div className="v2-tablehead"><button onClick={back}><I k="back"/>返回</button>
-      <h2>人力知识库</h2><span>集团画像 V2.1</span>
-      <Button variant="outline" onClick={openEngine}>独立标签演练</Button></div>
+  const rows=catalog.filter(row=>normalize(row.join(' ')).includes(normalize(term)))
+  return <dialog ref={dialog} className="hr-role-catalog" aria-label="岗位与能力要求" onCancel={back}>
+    <div className="hr-container v2-shell" data-wk="v2"><div className="v2-main"><section className="v2-directory">
+    <div className="v2-tablehead"><h2>岗位与能力要求</h2>
+      <Button variant="outline" onClick={back}>关闭</Button></div>
     <div className="v2-filters"><label><I k="search"/><input value={term} onChange={e=>search(e.target.value)}
       type="search" placeholder="岗位、能力或业务任务" aria-label="查找岗位要求"/></label></div>
     <Card><EvidenceTable inspect={()=>{}} key={term} table={{title:'岗位与能力要求',source:'O12、O22、E31',
       columns:['岗位族','岗位','能力','要求','最低履职','准入','核心任务','验收条件'],
       rows:rows.map(values=>({values}))}}/></Card>
-  </section>
+    </section></div></div>
+  </dialog>
 }
 
 function OrgTree({group,path=[],enter}:{group:GroupV2;path?:number[];enter:(path:number[])=>void}){
@@ -281,7 +288,7 @@ function InsightEvidence({item,close,inspect}:{item:{name:string;table?:Evidence
 }
 
 export function PortraitSession(props:Props) {
-  const {group,path,catalog,back}=props
+  const {group,path,back}=props
   const [employee,setEmployee]=useState('')
   const [list,setList]=useState(path===undefined)
   const [orgTab,setOrgTab]=useState(0)
@@ -302,7 +309,7 @@ export function PortraitSession(props:Props) {
   const [result,update]=useState<{id:string;p?:Profile}>()
   const p=result?.id===cacheKey ? result.p : undefined
   useEffect(()=>{
-    if(roster || catalog) return
+    if(roster) return
     if(!person && !path?.length && !attempt) {update({id:cacheKey,p:group.profile});return}
     const abort=new AbortController()
     const data=person?{employee}:{path:path??[],tags:[]}
@@ -315,7 +322,7 @@ export function PortraitSession(props:Props) {
       update({id:cacheKey,p:r.profile})
     }).catch(()=>{if(!abort.signal.aborted)update({id:cacheKey})})
     return ()=>abort.abort()
-  },[cacheKey,roster,catalog,person,path,employee,group,attempt])
+  },[cacheKey,roster,person,path,employee,group,attempt])
   useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey])
   const navigate=(i:number)=>{
     if(!person&&(i<0||i>organizationDimensions.length))return
@@ -344,7 +351,6 @@ export function PortraitSession(props:Props) {
   const prev=person?(list?'花名册':title):'工作台首页'
   return <div className="hr-container v2-shell" data-wk="v2" data-organization={!person}>
     {evidence&&<InsightEvidence item={evidence} inspect={inspect} close={()=>showEvidence(undefined)}/>}
-    {catalog?<div className="v2-main"><Catalog {...props}/></div>:<>
       {list && <div className="v2-main" hidden={person}>
         <RegisterV2 members={members} title={title} inspect={inspect} back={leave} revision={group.revision??''}/>
       </div>}
@@ -382,6 +388,5 @@ export function PortraitSession(props:Props) {
             <Loading announce={false}/>}
           <Button variant="outline" onClick={leave}>返回{prev}</Button>
         </div>)}
-    </>}
   </div>
 }

@@ -1,3 +1,8 @@
+.zx-hr dialog.hr-role-catalog {
+  width:min(1320px,94vw);height:min(800px,86vh);padding:0;margin:auto;
+  border:1px solid var(--grid);border-radius:14px;overflow:hidden;
+}
+.zx-hr dialog.hr-role-catalog::backdrop {background:#08142857}
 .zx-hr .hr-container[data-wk].v2-shell {
   height:100%;min-width:0;position:relative;color:var(--ink);background:var(--hp-paper);
   & .v2-main {flex:1;min-height:0;overflow:auto;scrollbar-width:thin}

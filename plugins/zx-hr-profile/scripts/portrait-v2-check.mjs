@@ -1,3 +1,4 @@
+import { checkKnowledgeEntry } from './check-knowledge-entry.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
@@ -372,10 +373,7 @@ export async function checkV2({page,app,out}) {
     await capture('36-花名册技能筛选')
   }
   await click('返回')
-  await click('人力知识库')
-  await page.getByLabel('查找岗位要求').fill('绩效')
-  assert.ok(await shell.locator('tbody tr').count())
-  await click('返回')
+  await checkKnowledgeEntry({page})
   await page.locator('.hp-unit').first().waitFor()
   console.log('PASS V2 · 4 org + 7 leadership dimensions, observed style and two engagement periods, navigation, refresh, roster, catalog, dark mode')
 }
