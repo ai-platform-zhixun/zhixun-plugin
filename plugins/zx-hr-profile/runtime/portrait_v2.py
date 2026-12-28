@@ -12,13 +12,22 @@ V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
 V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 V2_FOCUS_SHA = "9d51800983a440345caafc0808aa2d200d7d49dd14ac3066afa19e8c0fcc7512"
+V2_CLEAN_BOOK_SHA = "f9de9fc36c0a6b1bcee4be806648d71287cfb8f6ceb9fcba980182c9165bd910"
+
+
+def v2_approved_revision(file, *, allow_roster=True):
+    """Identify the approved file even when two releases use the same tables."""
+    with V2Path(file).open("rb") as stream:
+        digest=v2_hash.file_digest(stream,"sha256").hexdigest()
+    if digest in (V2_BOOK_SHA, V2_FOCUS_SHA, V2_CLEAN_BOOK_SHA):
+        return digest[:32] if allow_roster else None
+    if digest in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA):
+        return digest[:32]
+    return None
 
 
 def v2_approved(file, *, allow_roster=True):
-    with V2Path(file).open("rb") as stream:
-        digest=v2_hash.file_digest(stream,"sha256").hexdigest()
-    return (allow_roster and digest in (V2_BOOK_SHA,V2_FOCUS_SHA)) or digest in (
-        V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA)
+    return v2_approved_revision(file, allow_roster=allow_roster) is not None
 
 
 def v2_table(title, headings, rows, source, links=False):
@@ -47,21 +56,23 @@ def v2_validated(assignment):
             and assignment["角色"] in ("主办", "牵头"))
 
 
-def v2_read(db, body):
+def v2_read(db, body, *, allow_roster=True):
     photos=body.get("op")=="rosterPhotos"
     if not photos and (body.get("op") is not None or body.get("tags")
             or set(body)-{"path","tags","employee"}):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
+    file=db.execute("SELECT path FROM duckdb_databases() WHERE database_name=current_database()").fetchone()[0]
+    revision=v2_approved_revision(file, allow_roster=allow_roster) if file else None
+    if not revision:
+        raise ValueError("Unapproved local payload")
     tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','R01')").fetchall()}
     book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
-    out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
-               revision=(V2_BOARD_SHA if "O27" in tables else V2_EXCHANGE_SHA if exchange else V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
-    if book:
-        out.update(edition="local",revision=(V2_FOCUS_SHA if 'O28' in tables else V2_BOOK_SHA)[:32])
+    out = dict(edition="local" if book else "simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
+               revision=revision, path=scope_path, tags=[], file="hr-data.duckdb")
     if photos:
         if not book:
             raise ValueError("No local roster")

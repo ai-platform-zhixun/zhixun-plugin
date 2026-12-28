@@ -1,5 +1,5 @@
 """End-to-end checks for the local head-office edition. Never log workbook data."""
-import os,sys,duckdb,base64,json
+import os,sys,duckdb,base64,json,hashlib,re
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'runtime'))
 from portrait_v2 import v2_read,v2_approved
@@ -22,11 +22,21 @@ def main():
     before=p.stat().st_size
     with duckdb.connect(str(p),read_only=True,config={'enable_external_access':False,'threads':2}) as db:
         root=check(db,{})
-        assert root['edition']=='local' and len(root['units'])==5 and len(root['directory'])==1115
+        with p.open('rb') as stream:
+            revision=hashlib.file_digest(stream,'sha256').hexdigest()[:32]
+        assert root['revision']==revision
+        cleaned=len(root['directory'])==1081
+        assert os.environ.get('HR_VERIFY_CLEAN')!='1' or cleaned
+        group_count,headcount,groups=(1081,337,21) if cleaned else (1115,371,22)
+        assert root['edition']=='local' and len(root['units'])==5 and len(root['directory'])==group_count
+        with db.cursor() as view:
+            try:v2_read(view,{},allow_roster=False)
+            except ValueError as error:assert str(error)=='Unapproved local payload'
+            else:raise AssertionError('A bundled reader accepted the local roster')
         assert all(o['label'] not in ('物业公司','市场服务公司') for o in root['units'])
-        assert root['profile']['count']==1115 and len(root['profile']['bookOverview']['children'])==5
+        assert root['profile']['count']==group_count and len(root['profile']['bookOverview']['children'])==5
         assert 'data:image' not in json.dumps(root)
-        assert len({r['id'] for r in root['directory']})==1115
+        assert len({r['id'] for r in root['directory']})==group_count
         data={e:(n,b,d,w,f,q,pic) for e,n,b,d,w,f,q,pic in db.execute("""
             select a.员工,h.显示名,a.基本信息,a.教育经历,a.工作经历,a.绩效,a.同名待核,r.照片
             from R01 a join E11 h on h.记录号=a.员工 left join R02 r on r.员工=a.员工""").fetchall()}
@@ -39,8 +49,11 @@ def main():
             assert result['count']==u['count'] and len(result['sections'])==4
             totals+=1
             if u['label']=='集团本部':
-                assert u['count']==371 and len(root['structure'][i])==22
-                assert len(result['bookOverview']['children'])==22
+                assert u['count']==headcount and len(root['structure'][i])==groups
+                assert len(result['bookOverview']['children'])==groups
+                if cleaned:
+                    assert not result['bookOverview']['review'] and result['bookOverview']['photos']==headcount
+                    assert all(d['count']==d['photos'] and d['count']>0 for d in result['bookOverview']['children'])
             if u['label']=='飞创公司':
                 assert u['count']==402 and len(root['structure'][i])==(17 if focused else 16)
                 if focused:
@@ -72,15 +85,21 @@ def main():
                 if dept['label'] in ('测试一部','测试二部'):
                     assert any(t['title']=='技能核对' for t in result['sections'][2]['tables'])
                 totals+=1
-        print('PASS five units,' ,totals+1,'organization profiles, 4 dimensions, head office 22 groups, retained exchange service teams',flush=True)
-        assert totals+1==(63 if focused else 62)
+        print('PASS five units,' ,totals+1,'organization profiles, 4 dimensions, head office',groups,'groups, retained exchange service teams',flush=True)
+        assert totals+1==(63 if focused else 62)-(22-groups)
         if focused:assert len(actual)==17
         members=[m for m in root['directory'] if m.get('record')]
-        assert len(members)==371 and sum(m['record']['review'] for m in members)==3
-        assert sum(m['record']['photo'] for m in members)==346
+        assert len(members)==len(data)==headcount
+        assert sum(m['record']['review'] for m in members)==(0 if cleaned else 3)
+        assert sum(m['record']['photo'] for m in members)==(headcount if cleaned else 346)
+        if cleaned:
+            assert len({m['name'].strip().casefold().split('_')[0] for m in members})==headcount
+            assert all(not re.search(r'^test\d+$|^ttt$|_',m['name'],re.I) for m in members)
         for i in range(0,len(members),12):
             ids=[r['id'] for r in members[i:i+12]]
-            pictures=check(db,{'op':'rosterPhotos','ids':ids})['photos']
+            page=check(db,{'op':'rosterPhotos','ids':ids})
+            assert page['revision']==revision
+            pictures=page['photos']
             assert set(pictures)=={e for e in ids if data[e][-1]}
             assert all(base64.b64decode(v.split(',')[1])==data[e][-1] for e,v in pictures.items())
         for bad in [[],[members[0]['id']]*2,['E11-0000001'],[r['id'] for r in members[:13]]]:
@@ -109,7 +128,7 @@ def main():
                 assert '云平台' in data_text and all(t not in data_text for t in ('平台质量工程师','质量评审','缺陷复验','研发公共平台','研发效能工程师'))
             if i%400==0:print('checked',i,flush=True)
         assert filled_ratings==1
-        print('PASS 1115 profiles, 7 dimensions, source evidence and unavailable fields, no synthetic ratings on local records')
+        print('PASS',group_count,'profiles, 7 dimensions, source evidence and unavailable fields, no synthetic ratings on local records')
     assert p.stat().st_size==before and v2_approved(p) and not Path(str(p)+'.wal').exists()
     print('PASS read-only digest, size and WAL checks')
 if __name__=='__main__':main()

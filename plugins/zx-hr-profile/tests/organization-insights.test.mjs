@@ -64,12 +64,21 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
     assert.equal(group.profile.insights,undefined)
     const rows=group.profile.bookOverview.children
     assert.equal(rows.length,5)
-    assert.equal(rows.reduce((s,v)=>s+v.count,0),1115)
-    assert.equal(rows.reduce((s,v)=>s+v.groups,0),focus?57:56)
+    const cleaned=group.directory.length===1081
+    if(process.env.HR_VERIFY_CLEAN==='1')assert.ok(cleaned)
+    assert.equal(rows.reduce((s,v)=>s+v.count,0),cleaned?1081:1115)
+    assert.equal(rows.reduce((s,v)=>s+v.groups,0),cleaned?56:focus?57:56)
     assert.ok(!JSON.stringify(group.profile).match(/演示|资料来源|本地资料|本部花名册/))
     const hq=await load(rows.find(r=>r.label==='集团本部').path)
-    assert.equal(hq.profile.count,371)
-    assert.equal(hq.profile.bookOverview.children.length,22)
+    assert.equal(hq.profile.count,cleaned?337:371)
+    const overview=hq.profile.bookOverview
+    assert.equal(overview.children.length,cleaned?21:22)
+    if(cleaned){
+      assert.equal(overview.photos,337)
+      assert.equal(overview.review,0)
+      assert.ok(overview.children.every(d=>d.count>0 && d.photos===d.count && !d.review))
+      assert.doesNotMatch(JSON.stringify(hq.profile),/同名待核/)
+    }
     assert.ok(hq.profile.sections.slice(2).every(s=>!s.tables.length))
     const unit=await load([member.path[0]])
     assert.equal(unit.profile.insights.children.length,focus?17:16)

@@ -76,9 +76,7 @@ def main():
               "enable_external_access": False, "threads": 2}
     with duckdb.connect(str(file), read_only=True, config=config) as db:
         if db.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema='main' AND table_name='E11'").fetchone()[0]:
-            if not v2_approved(file,allow_roster=os.environ.get('ZHIXUN_HR_BUNDLED')!='1'):
-                raise ValueError("Unapproved local payload")
-            output = v2_read(db, body)
+            output = v2_read(db, body, allow_roster=os.environ.get('ZHIXUN_HR_BUNDLED')!='1')
         else:
             output = read_profile(db, body)
     print(json.dumps(output, ensure_ascii=True, allow_nan=False, default=encode_record))

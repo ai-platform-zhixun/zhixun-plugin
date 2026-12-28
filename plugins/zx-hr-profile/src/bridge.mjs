@@ -46,7 +46,8 @@ export async function query(request, signal) {
     !['simulation', 'local'].includes(value.edition) ||
     !((value.version === 'V1.3-20261219' && value.model === '1.3' && value.date === '2026-12-19') ||
       (value.edition === 'local' && value.version === 'V2.1-20261130' && value.model === '2.0' &&
-       value.date === '2026-11-30' && ['a231078f3b91bc5bb38b34405f5daf76','9d51800983a440345caafc0808aa2d20'].includes(value.revision)) ||
+       value.date === '2026-11-30' && ['a231078f3b91bc5bb38b34405f5daf76','9d51800983a440345caafc0808aa2d20',
+         'f9de9fc36c0a6b1bcee4be806648d712'].includes(value.revision)) ||
       (value.edition === 'simulation' && value.version === 'V2.1-20261130' && value.model === '2.0' &&
        value.date === '2026-11-30' && ['1da6f1d1ea062ce8dc3947d6f6633378','dc3251a4ac46c53082b944761cb57ace',
          'bbcd3128baa76876538a6cc8795ca795','6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(value.revision))) ||

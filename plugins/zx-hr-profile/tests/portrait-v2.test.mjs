@@ -23,15 +23,24 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   const root=await get({path:[],tags:[]})
   assert.equal(root.model,'2.0')
   const book=root.edition==='local'
-  assert.equal(root.directory.length,book?1115:1532)
+  const cleaned=book && root.directory.length===1081
+  if(process.env.HR_VERIFY_CLEAN==='1')assert.ok(cleaned)
+  assert.equal(root.directory.length,cleaned?1081:book?1115:1532)
+  if(book)assert.equal(root.revision,before.slice(0,32))
   if (process.env.HR_VERIFY_LOCAL_BOOK==='1') assert.ok(book)
   if (book) {
     const hq=root.directory.filter(m=>m.unit==='集团本部')
-    assert.equal(hq.length,371)
-    assert.equal(new Set(hq.map(m=>m.record.number)).size,371)
+    assert.equal(hq.length,cleaned?337:371)
+    assert.equal(new Set(hq.map(m=>m.record.number)).size,hq.length)
     assert.ok(hq.every(m=>!m.job&&!m.skills&&m.fresh==null))
-    assert.equal(hq.filter(m=>m.record.review).length,3)
-    assert.equal(hq.filter(m=>m.record.photo).length,346)
+    assert.equal(hq.filter(m=>m.record.review).length,cleaned?0:3)
+    assert.equal(hq.filter(m=>m.record.photo).length,cleaned?337:346)
+    if(cleaned){
+      assert.equal(new Set(hq.map(m=>m.name.normalize('NFKC').trim().split('_')[0])).size,hq.length)
+      assert.ok(hq.every(m=>!/^ttt$|^test\d+$|_/i.test(m.name)))
+      assert.equal(new Set(hq.map(m=>m.department)).size,21)
+      assert.ok(hq.every(m=>m.record.photo && !m.record.review))
+    }
     assert.ok(!JSON.stringify(root).includes('data:image/'))
     const ids=hq.slice(0,12).map(m=>m.id)
     const response=await post({op:'rosterPhotos',ids})
