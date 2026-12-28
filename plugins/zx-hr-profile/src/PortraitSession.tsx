@@ -8,7 +8,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
 import { FocusBoard, DimensionPending, organizationDimensions } from './FocusBoard'
-import { ProfileDialogue } from './ProfileDialogue'
+import { ProfileDialogue, type EmployeeCanvas } from './ProfileDialogue'
 import { Loading, Generation } from './Loading'
 import type { Signals } from './org-reading'
 import { ProfileRibbon } from './ProfileRibbon'
@@ -302,6 +302,7 @@ export function PortraitSession(props:Props) {
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
   const [query,setQuery]=useState(false)
+  const [canvas,display]=useState<EmployeeCanvas>({})
   const [evidence,showEvidence]=useState<{name:string;table?:Evidence}>()
   const [attempt,retry]=useState(0)
   const scroll=useRef<HTMLDivElement>(null)
@@ -329,11 +330,11 @@ export function PortraitSession(props:Props) {
     }).catch(()=>{if(!abort.signal.aborted)update({id:cacheKey})})
     return ()=>abort.abort()
   },[cacheKey,roster,person,path,employee,group,attempt])
-  useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey])
+  useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey,canvas])
   const navigate=(i:number)=>{
     if(!person&&(i<0||i>organizationDimensions.length))return
     setReport(false);setQuery(false)
-    if(person)setPersonTab(i)
+    if(person){display({});setPersonTab(i)}
     else {highlight('');setOrgTab(i)}
   }
   const drill=(i:number,name?:string)=>{
@@ -344,7 +345,7 @@ export function PortraitSession(props:Props) {
     const table=name?source?.tables.find(t=>t.title===name):source?.tables[0]
     showEvidence({name:name??table?.title??organizationDimensions[i-1],table})
   }
-  const clearResult=()=>{retry(0);update(undefined)}
+  const clearResult=()=>{retry(0);update(undefined);display({})}
   const inspect=(id:string)=>{setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
   const leave=()=>{
     setQuery(false);setReport(false);clearResult()
@@ -354,7 +355,7 @@ export function PortraitSession(props:Props) {
   }
   const members=group.directory.filter(m=>matchPath(m.path,path??[]))
   const title=path?.length===2?members[0]?.department:path?.length?members[0]?.unit:'集团'
-  const refresh=()=>{setQuery(false);retry(n=>n+1)}
+  const refresh=()=>{setQuery(false);display({});retry(n=>n+1)}
   const prev=person?(list?'花名册':title):'工作台首页'
   return <div className="hr-container v2-shell" data-wk="v2" data-organization={!person}>
     {evidence&&<InsightEvidence item={evidence} inspect={inspect} close={()=>showEvidence(undefined)}/>}
@@ -363,7 +364,7 @@ export function PortraitSession(props:Props) {
       </div>}
       {!roster && (p?
         <>
-          <ProfileRibbon kind={person?'person':'org'} active={report?-1:tab} insights
+          <ProfileRibbon kind={person?'person':'org'} active={report||canvas.pending||canvas.complete?-1:tab} insights
             navigate={navigate} dimensionLabels={person?p.sections.map(s=>s.title):organizationDimensions}
             chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
@@ -373,7 +374,7 @@ export function PortraitSession(props:Props) {
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
           <div className="pf-stage" data-chat={query&&!report}>
-          <ProfileDialogue key={cacheKey} p={p} reading={reading} tab={person?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
+          <ProfileDialogue key={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
@@ -385,6 +386,7 @@ export function PortraitSession(props:Props) {
             person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
             reading?<EmployeeDashboard reading={reading} tab={report?0:tab} report={report} to={navigate} ask={()=>setQuery(true)}
+              canvas={report?undefined:canvas} reset={()=>display({})}
               evidence={i=>p.sections[i].tables.map(t=><EvidenceTable table={t} inspect={inspect} key={t.title}/>)}/>:
             !person&&!p.insights?.facts&&p.bookOverview&&p.count!=null?
               <BookBoard title={p.title} count={p.count} summary={p.bookOverview} enter={props.enter} to={navigate}

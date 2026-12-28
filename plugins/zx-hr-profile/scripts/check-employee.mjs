@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
+import {checkEmployeeDialogue} from './check-employee-dialogue.mjs'
 
 // Limit this check and any local screenshots to the synthetic department.
 export async function checkEmployee(page,out,{desktop=false}={}){
@@ -90,16 +91,19 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   }
   await click(tabs,'智询洞察')
   await click(board,'追问智询')
+  if(process.env.HR_VERIFY_DIALOGUE==='1')await checkEmployeeDialogue(page,shell,out)
   const input=at('.pf-chat textarea:visible,.pf-chat [contenteditable=true]:visible').first()
   if(hasResult){
     await input.fill('性格测评和他人评价怎么看？')
     await input.press('Enter')
     await at('.pf-chat .hr-transcript').getByText(/模拟自评/).last().waitFor({timeout:10000})
+    await board.locator('[data-decision="style"]').waitFor({timeout:9000})
   }
   await input.fill('跨部门调配要考虑什么？')
   await input.press('Enter')
   await at('.pf-chat .hr-transcript').getByText(/调配|支援|调入|调出/).last().waitFor()
   if(desired)await at('.pf-chat .hr-transcript').getByText(/会议语音处理/).last().waitFor()
+  await board.locator('[data-decision="move"]').waitFor({timeout:9000})
   await click(at('.pf-chat'),'收起智询')
   await click(shell,'汇报')
   await board.locator('.v2-tile').first().waitFor()

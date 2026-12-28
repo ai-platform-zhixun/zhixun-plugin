@@ -8,7 +8,7 @@ type Table=FocusProfile['sections'][number]['tables'][number]
 type Row=Record<string,string>
 export const employeeLevels=['精通','熟练','熟悉','了解']
 export const employeeTopics=['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度']
-export const leaderQuestions=['哪些工作可以考虑这位员工？','跨部门调配要考虑什么？','性格测评和他人评价怎么看？','当前绩效能说明什么？','能否扩大牵头范围？']
+export {employeeAnswer} from './employee-review.ts'
 
 const text=(v:unknown)=>v==null||v==='—'?'':String(v).trim()
 const numeric=(v:unknown)=>{
@@ -152,18 +152,9 @@ export function readEmployee(input:Input){
     '当前没有可用的年度考核结果，专项验收和奖项不能代替年度绩效。'
   const notes=[placement,scope,capability,styleNote,achievement,effort.finding,message]
   return {member:m,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
+    repeated,times,reuse,rating:collaboration.rating,concern:evaluation.concern,coaching:evaluation.pairs.find(p=>p.name==='人才辅导'),
     specialty,pulse,before,after,signal,style,example,summary,notes,remit,distribution,...effort,
     education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}
 }
 
 export type EmployeeReading=ReturnType<typeof readEmployee>
-export function employeeAnswer(x:EmployeeReading,question:string,tab:number){
-  if(/性格|五因素|大五|自评偏好|他人评价|同事评价|上级评价|360|测评结果/.test(question)){
-    return [x.notes[3],x.personality?'五因素分值为模拟自评，仅说明工作偏好，不作为任用依据。':'暂无可展示的五因素测评结果。']
-  }
-  if(/调配|借调|调出|跨部门支援/.test(question))return [x.distribution,x.finding]
-  if(/扩大|带队|统筹|牵头/.test(question))return [x.notes[1],x.notes[3]]
-  if(/选人|人选|考虑这位|适合|用人/.test(question))return [x.summary]
-  const i=[/基本|学历|身份|岗位/,/经历|历练|背景/,/能力|专业|技能/,/风格|性格|偏好/,/成就|成果|绩效|奖惩|贡献/,/工作投入|工时|出差|加班/,/敬业|体验|意愿/].findIndex(re=>re.test(question))
-  return [x.notes[i>=0?i:tab-1]??x.summary]
-}

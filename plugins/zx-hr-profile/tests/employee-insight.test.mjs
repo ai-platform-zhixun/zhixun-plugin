@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readEmployee, employeeAnswer } from '../src/employee-reading.ts'
+import { employeeReview, questionGroups } from '../src/employee-review.ts'
 
 const table=(title,cols,values)=>({title,columns:cols.split(' '),rows:values.map(values=>({values}))})
 function sample(){
@@ -25,6 +26,62 @@ function withFactors(scores=[2.1,3.3,4.2,3.5,3.8]){
     [['2026-11-25','BF5-D1','模拟自评',...scores]]))
   return s
 }
+
+test('leader prompts produce distinct evidence-led canvases, including sparse files',()=>{
+  const prompts=questionGroups.flatMap(g=>g.items)
+  assert.ok(prompts.length>=16)
+  assert.equal(new Set(prompts.map(p=>p.question)).size,prompts.length)
+  const poor=sample()
+  poor.profile.sections.forEach(s=>s.tables=[])
+  for(const x of [readEmployee(withFactors()),readEmployee(poor)]){
+    const views=prompts.map(p=>employeeReview(x,p.question))
+    assert.equal(new Set(views.map(v=>v.title)).size,prompts.length)
+    for(const [i,view] of views.entries()){
+      assert.equal(view.key,prompts[i].key)
+      const topics=view.panels.map(p=>p.index)
+      assert.ok(topics.length>=2&&new Set(topics).size===topics.length)
+      assert.ok(view.panels.every(p=>p.reason&&p.fact&&p.index>=0&&p.index<7))
+      assert.ok(view.lines.includes(view.conclusion)&&view.lines.includes(view.advice))
+      assert.doesNotMatch(JSON.stringify(view),/undefined|NaN|Infinity|案例[1-4]|离职概率|可以直接晋升/)
+    }
+    assert.deepEqual([...new Set(views.flatMap(v=>v.panels.map(p=>p.index)))].sort(),[0,1,2,3,4,5,6])
+  }
+})
+
+test('follow-up keeps the person, reorders evidence and respects source boundaries',()=>{
+  const x=readEmployee(withFactors())
+  const move=employeeReview(x,'跨部门调配要考虑什么？')
+  assert.match(move.lines.join(''),/合约设计/)
+  assert.equal(move.key,'move')
+  assert.deepEqual(move.panels.map(p=>p.index),[2,5,1])
+  const proof=employeeReview(x,'这个判断的依据呢？',move)
+  assert.match(proof.title,/依据/)
+  assert.notEqual(move.conclusion,proof.conclusion)
+  assert.match(proof.lines.join(''),/合约设计/)
+  const fallback=employeeReview(x,'那原部门怎么办？',move)
+  assert.equal(fallback.key,'backup')
+  assert.notEqual(fallback.advice,move.advice)
+  assert.match(employeeReview(x,'绩效能支持扩大任用吗？').lines.join(''),/跨岗|跨越/)
+  const combined=employeeReview(x,'把工作投入和敬业度放在一起看')
+  assert.deepEqual(combined.panels.slice(0,2).map(p=>p.index),[5,6])
+  assert.match(combined.lines.join(''),/回访/)
+  for(const [q,topics] of [['投入和绩效怎么综合判断',[5,4]],['结合能力和绩效选人',[2,4,1]],['对照协作评价和绩效',[3,4]],['历练和技能一起看',[1,2]]]){
+    const view=employeeReview(x,q)
+    assert.deepEqual(view.panels.slice(0,topics.length).map(p=>p.index),topics)
+  }
+  assert.equal(employeeReview(x,'换成对照表',combined).comparison,true)
+  assert.equal(employeeReview({...x,member:{...x.member,id:'different'}},'依据呢',combined).key,'select')
+  for(const q of ['算一下离职概率','给我部门里所有人的绩效排名','天气怎么样','能帮我报销吗','工资多少']){
+    assert.equal(employeeReview(x,q,move),undefined)
+  }
+  const changed=readEmployee(withFactors([4.8,1.7,1.8,4.8,2.3]))
+  assert.deepEqual(employeeReview(changed,move.question),move)
+  const sparse=sample()
+  sparse.profile.sections.forEach(s=>s.tables=[])
+  const y=readEmployee(sparse)
+  assert.equal(employeeReview(y,move.question,move).key,'move')
+  assert.doesNotMatch(employeeReview(y,move.question,move).lines.join(''),/合约设计|无人接替/)
+})
 
 test('five factors describe preferences without changing selection or transferring a score to a new employee',()=>{
   const a=readEmployee(withFactors()), b=readEmployee(withFactors([4.6,2.8,2.2,3.2,3]))

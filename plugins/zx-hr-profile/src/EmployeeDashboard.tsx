@@ -9,9 +9,13 @@ import { Card } from './ui'
 import { Effort, EmployeeSkills, Pulse, Radar, RegistrationRing, YearTrack } from './EmployeeCharts'
 import { employeeTopics, type EmployeeReading } from './employee-reading'
 import { PersonalityPanel, PreferenceLabels } from './EmployeePersonality'
+import { Loading } from './Loading'
+import type { EmployeeCanvas } from './ProfileDialogue'
+import type { EmployeeReview } from './employee-review'
 
 const topics=employeeTopics.map((name,i)=>[name,['user','work','medal','compare','degree','clock','trend'][i]] as const)
-type Props={reading:EmployeeReading;tab:number;report:boolean;to:(i:number)=>void;ask:()=>void;evidence:(i:number)=>ReactNode}
+type Props={reading:EmployeeReading;tab:number;report:boolean;to:(i:number)=>void;ask:()=>void;evidence:(i:number)=>ReactNode
+  canvas?:EmployeeCanvas;reset?:()=>void}
 type Detail={x:EmployeeReading}
 
 function Basics({x}:Detail){
@@ -87,8 +91,35 @@ function Highlights({x,go}:{x:EmployeeReading;go:(i:number)=>void}){
 
 const charts=[Basics,Contributions,EmployeeSkills,Style,Performance,Effort,Pulse]
 
-export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
+function ReviewHeader({view,reset,choose,ask}:{
+  view:EmployeeReview;reset?:()=>void;choose:(i:number)=>void;ask:()=>void
+}){
+  return <Card className="ep-decision" data-decision={view.key}>
+    <header>
+      <h2><InsightLogo size={26}/>{view.title}</h2>
+      <button className="ep-link" type="button" onClick={reset}><I k="restore" s={15}/>返回原画像</button>
+    </header>
+    <p className="ep-question">{view.question}</p>
+    <div className="ep-judgement"><p><b>洞察结论</b>{view.conclusion}</p><p><b>用人建议</b>{view.advice}</p></div>
+    {view.comparison?<div className="v2-scroll"><table className="ep-compare" aria-label="跨维度依据对照">
+      <thead><tr><th>维度</th><th>本人记录</th><th>对用人的影响</th></tr></thead>
+      <tbody>{view.panels.map(({index,fact,reason})=><tr key={index}>
+        <th><button type="button" className="ep-link" onClick={()=>choose(index)}>{employeeTopics[index]}</button></th>
+        <td>{fact}</td><td>{reason}</td></tr>)}</tbody>
+    </table></div>:<nav className="ep-proof" aria-label="查看本轮图表">
+      {view.panels.map(({index,fact})=><button key={index} type="button" onClick={()=>choose(index)}>
+        <span><I k={topics[index][1]} s={17}/>{employeeTopics[index]}<I k="right" s={14}/></span>
+        <strong>{fact}</strong>
+      </button>)}
+    </nav>}
+    <button className="ep-link" type="button" onClick={ask}>追问智询<I k="right" s={15}/></button>
+  </Card>
+}
+
+export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,canvas,reset}:Props){
   const {member:m}=x
+  const view=canvas?.complete,waiting=canvas?.pending
+  const tab=view||waiting?0:target
   const {review,choose}=useInsightTopic()
   function chapter(i:number){
     const Chart=charts[i]
@@ -101,7 +132,7 @@ export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
         </header>
         <Chart x={x}/>
         <div className={tab?'ep-note v2-judgment':'ep-note'}>
-          <h3><InsightLogo size={22}/>{tab?title:'智询洞察'}</h3><p>{x.notes[i]}</p>
+          <h3><InsightLogo size={22}/>{tab?title:'智询洞察'}</h3><p>{view?.panels.find(p=>p.index===i)?.reason??x.notes[i]}</p>
           {tab>0&&<button className="ep-link" onClick={ask}>追问智询<I k="right" s={16}/></button>}
         </div>
         <details><summary>查看{title}依据</summary>{evidence(i)}</details>
@@ -112,12 +143,20 @@ export function EmployeeDashboard({reading:x,tab,to,ask,report,evidence}:Props){
     <div className="v2-title oi-title"><GroupTitle>
       <div className="ep-id">{m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={38}/>}
         <div><h1>{m.name}</h1><small>{[m.unit,m.department,m.job,m.grade].filter(Boolean).join('　/　')}</small></div>
-        {x.personality&&tab!==4&&<button className="ep-preferences" onClick={()=>to(4)} aria-label="查看性格测评和协作评价">
+        {x.personality&&tab!==4&&!waiting&&(!view||view.panels.some(p=>p.index===3))&&<button className="ep-preferences" onClick={()=>to(4)} aria-label="查看性格测评和协作评价">
           <PreferenceLabels result={x.personality}/><I k="right" s={16}/>
         </button>}
       </div>
     </GroupTitle></div>
-    {tab?chapter(tab-1):<>
+    {waiting?<Card className="ep-wait" aria-busy="true">
+      <Loading inline/>
+      <h2>{waiting.title}</h2>
+      <p>{waiting.panels.map(p=>employeeTopics[p.index]).join('　·　')}</p>
+      <div aria-hidden="true"/>
+    </Card>:view?<section ref={review} className="oi-review ep-analysis" aria-label="本轮用人洞察">
+      <ReviewHeader view={view} choose={choose} reset={reset} ask={ask}/>
+      <div className="od-stack">{view.panels.map(p=>chapter(p.index))}</div>
+    </section>:tab?chapter(tab-1):<>
       <Highlights x={x} go={report?i=>to(i+1):choose}/>
       <Card className="od-summary">
         <header><InsightLogo size={30}/><h2>综合洞察</h2></header>
