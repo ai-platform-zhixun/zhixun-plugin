@@ -14,7 +14,7 @@ function Block({id,name,warning,action,children,reading}:{id:string;name:string;
     <Reading>{reading}</Reading>
   </section>
 }
-function Stacks({data,tenure=false}:{data:Review;tenure?:boolean}){
+export function Stacks({data,tenure=false}:{data:Pick<Review,"jobs">;tenure?:boolean}){
   const legend=tenure?['近三年入职','入职超三年']:labels
   return <div className="sr-stacks">
     {data.jobs.map(job=>{
@@ -28,7 +28,7 @@ function Stacks({data,tenure=false}:{data:Review;tenure?:boolean}){
     <div className="sr-key">{legend.map((v,i)=><span key={v}><i data-level={i}/>{v}</span>)}</div>
   </div>
 }
-function GradeChart({data:d}:{data:Review}){
+export function GradeChart({data:d}:{data:Pick<Review,"goal"|"actual">}){
   const step=Math.max(1,Math.ceil(Math.max(...d.goal,...d.actual)/4))
   return <div className="sr-chart">
     <div className="sr-caption"><h3>职级人数对比</h3><div className="sr-key"><span><i className="sr-target"/>部门目标</span><span><i className="sr-actual"/>实际 · 人</span></div></div>

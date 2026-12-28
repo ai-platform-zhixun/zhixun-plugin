@@ -75,7 +75,7 @@ export function TagAtlas({tags,groups,sorted,selected,pick,collapsed,toggle,temp
   const mask=active?columns[active[0]].keys.map(key=>key===active[1]):null
   const unit=Math.min(...columns.flatMap(c=>c.nodes.filter(n=>n.count).map(n=>.76*100/(c.nodes.length*n.count))))
   return <section className="tag-atlas" aria-label="标签分布">
-    <div className="flow-head"><h2>标签管理</h2>
+    <div className="flow-head"><h2>知识管理</h2>
       <span>标签总数 <strong>{tags.length}</strong></span>
       <span>业务分组 <strong>{groups.length}</strong></span>
       <span>未分组 <strong>{tags.filter(t=>!t.group).length}</strong></span>

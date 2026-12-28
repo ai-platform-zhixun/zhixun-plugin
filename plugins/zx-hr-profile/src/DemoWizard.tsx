@@ -110,7 +110,7 @@ export function DemoWizard({directory,draft,plans,gallery,cancel,save,publish}:P
     else {go(step+1);wizard.current?.closest('main')?.scrollTo({top:0})}
   }
   return <div className="dm-wizard" ref={wizard}>
-    <div className="dm-head da-breadcrumb"><button className="tg-secondary" aria-label={gallery?'← 标签总览':'← 标签管理'} onClick={()=>p===draft.plan?cancel():leave(true)}><Mark name="back"/>{gallery?'标签总览':'标签管理'}</button><Mark name="right"/>
+    <div className="dm-head da-breadcrumb"><button className="tg-secondary" aria-label={gallery?'← 标签总览':'← 知识管理'} onClick={()=>p===draft.plan?cancel():leave(true)}><Mark name="back"/>{gallery?'标签总览':'知识管理'}</button><Mark name="right"/>
       <h2>{draft.fresh?'新建标签':'编辑标签'}</h2><span>v{p.version} · 草稿</span></div>
     <div className="dm-steps">{steps.map((s,i)=><button key={s} disabled={i>step} aria-current={i===step?'step':undefined}
       data-done={i<step} onClick={()=>{go(i);fail('')}}><b>{i<step?<Mark name="check" size={21}/>:i+1}</b><span>{s}<small>{descriptions[i]}</small></span></button>)}</div>

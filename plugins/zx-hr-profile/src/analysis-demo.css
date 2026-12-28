@@ -483,3 +483,8 @@
 .zx-hr .manager.dm .ae-tools h2 .dm-logo{margin-right:7px}
 .zx-hr .manager.dm .da-advisor summary{list-style-position:inside}
 .zx-hr .manager.dm .da-advisor summary .dm-logo{margin-right:5px}
+
+.zx-hr .dm .kb-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zx-hr .dm .kb-nav h2{font-size:18px;margin-right:16px}
+.zx-hr .dm .kb-nav button{padding:7px 14px;font-weight:550;border-radius:8px;color:var(--secondary)}
+.zx-hr .dm .kb-nav button[aria-pressed=true]{color:var(--action);background:var(--surface);box-shadow:0 1px 4px #13244512}

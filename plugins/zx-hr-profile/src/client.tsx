@@ -35,6 +35,7 @@ import galleryStyles from './tag-gallery.css'
 import resultsStyles from './result-library.css'
 import queueStyles from './task-console.css'
 import demoStyles from './analysis-demo.css'
+import knowledgeStyles from './knowledge/knowledge.css'
 import tags from './tags.css'
 import management from './tag-library.css'
 import sourceFields from './source-fields.css'
@@ -92,7 +93,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + engine + '\n' + tags + '\n' + management + '\n' + atlas + '\n' + sourceFields + '\n' + leader + '\n' + readingDensity + '\n' + topicBoard + '\n' + insightSignals + '\n' + travelStyles + '\n' + reviewStyles + '\n' + rotationStyles
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
-    node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles
+    node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles + '\n' + knowledgeStyles
     node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)
     return () => node.remove()

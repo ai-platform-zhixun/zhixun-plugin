@@ -1,0 +1,32 @@
+import {orgDefaults,evaluate} from './notices.mjs'
+import {defaultTags,proposed,calcGoals} from './rules.mjs'
+const sum=values=>values.reduce((n,x)=>n+x,0)
+export const templates=[['创新研发型',defaultTags],['专家型组织',['技术研发型','专业密集型','成熟稳定期','专家引领']],['稳定运行型',['业务运营型','执行型','成熟稳定期','内部培养为主']],['风险控制型',['风险控制型','专业密集型','成熟稳定期','梯队建设']],['职能管理型',['职能管理型','协同型','成熟稳定期','内部培养为主']]]
+
+function template(name){
+ if(name==='智能产品部')return 0
+ if(/技术平台|系统部/.test(name))return 1
+ if(/质控|测试|纪检|审计/.test(name))return 3
+ if(/办公室|人力资源|财务/.test(name))return 4
+ return 2
+}
+export function preset(d,t=template(d.name),tags=templates[t][1]){
+ const m=proposed(tags)
+ const target=Math.max(0,d.jobs.findIndex(j=>j.name==='应用工程师'))
+ const expJob=Math.max(0,d.jobs.findIndex(j=>j.name==='算法工程师'))
+ return {t,tags,...orgDefaults(d),min:Math.min(m.needs.app,d.jobs[target].quota),
+   ratio:m.ratio,scope:false,expert:m.expert,target,expJob,
+   fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
+}
+export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance}=c;return {...next,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance}}
+
+export function facts(d,c){
+ const smart=d.name==='智能产品部',jobs=d.jobs.map((j,k)=>({...j,quota:c.seats[k]}))
+ const quota=sum(c.seats),grade=[0,1,2].map(k=>sum(jobs.map(j=>j.grades[k])))
+ const prof=sum(grade),goal=calcGoals(prof,c.ratio)
+ const main=jobs[c.target],senior=main.grades[1]+(c.scope?main.grades[2]:0),type=c.scope?'中级及以上':'中级'
+ const labor=jobs.filter(j=>j.hours[0]).sort((a,b)=>b.hours[2]-a.hours[2])
+ const base={smart,d,jobs,trial:jobs.some((j,k)=>j.quota!==d.jobs[k].quota),quota,grade,prof,goal,senior,type,main,labor}
+ const topics=evaluate(base,c)
+ return {...base,topics,a:topics[0].status,b:topics[1].status,orgWarn:!!topics[0].alerts.length,issue:!!topics[1].alerts.length}
+}

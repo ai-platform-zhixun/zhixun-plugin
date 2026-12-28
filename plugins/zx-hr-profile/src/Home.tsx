@@ -17,7 +17,7 @@ const destinations = [
 ] as const
 
 
-interface Props { exit: () => void; engine: (catalog?: string[][]) => void }
+interface Props { exit: () => void; engine: (group?: GroupV2) => void }
 
 export function Home({ exit, engine }: Props) {
   const [people, setPeople] = useState(false)
@@ -50,7 +50,7 @@ export function Home({ exit, engine }: Props) {
           aria-current={people && index===1 ? 'page' : undefined}
           whileHover={reduce||people?undefined:{y:-3}} whileTap={reduce?undefined:{scale:.99}}
           transition={{duration:.16}} onClick={()=>{
-            if (index===2) return engine(group?.model==='2.0' ? (group as GroupV2).catalog : undefined)
+            if (index===2) return engine(group?.model==='2.0' ? group as GroupV2 : undefined)
             if (people) setPeople(index===1)
             else if (index===0) select([])
             else setPeople(true)

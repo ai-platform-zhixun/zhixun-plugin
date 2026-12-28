@@ -10,7 +10,7 @@ import { TagWizard, type Edit } from './TagWizard'
 import { Dialog, Results, type Action } from './TagViews'
 
 const menus = [
-  ['标签管理','M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
+  ['知识管理','M3 4h9l9 9-8 8-10-10ZM8 8h.1'],
   ['语料管理','M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0'],
   ['任务中心','M9 4H4v17h16V4h-5M9 3h6v4H9zM8 14l3 3 5-6'],
 ]

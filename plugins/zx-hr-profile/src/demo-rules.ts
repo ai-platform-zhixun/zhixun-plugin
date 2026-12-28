@@ -162,7 +162,7 @@ export function completedFor(p:Plan,jobs:Job[]){
 export function blockers(snapshot:Plan,plans:Plan[]){
   const saved=plans.find(p=>sameTag(p,snapshot))
   const current=saved&&resolvePlan(saved,plans)
-  if(!current||current.version!==snapshot.version||!sameChain(snapshot,current))return '标签版本已更新，请从标签管理重新创建任务。'
+  if(!current||current.version!==snapshot.version||!sameChain(snapshot,current))return '标签版本已更新，请从知识管理重新创建任务。'
   if(current.condition){
     const {base}=current.condition
     const savedBase=plans.find(v=>sameTag(v,base))
