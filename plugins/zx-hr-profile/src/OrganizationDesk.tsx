@@ -28,18 +28,20 @@ function Departments({branch,enter}:{branch:Branch;enter:Enter}) {
 function Navigator({branches,active,choose,enter,search}:{
   branches:Branch[];active?:number;choose:(i:number|undefined)=>void;enter:Enter;search:boolean
 }) {
+  const [expanded,expand]=useState<number>()
   return <aside className="hp-tree" aria-label="组织导航">
     <button className="hp-tree-root" onClick={()=>enter([])} aria-label="从导航查看集团画像">
       <I k="org"/>大连商品交易所集团<I k="right" s={17}/>
     </button>
     {branches.map(branch=>{
       const {index,label}=branch
-      const open=active===index||search
+      const selected=active===index&&!search
+      const open=expanded===index&&selected
       return <div className="hp-tree-group" key={index}>
-        <div data-open={open}>
-          {!search && <button className="hp-tree-toggle" aria-expanded={open} aria-label={(open?'收起':'展开')+label+'部门'}
-            onClick={()=>choose(open?undefined:index)}><I k={open?'arrow':'right'} s={19}/></button>}
-          <button onClick={()=>enter([index])} aria-label={'从导航查看'+label+'画像'}>{label}<I k="right" s={16}/></button>
+        <div data-open={selected}>
+          {!search && <button type="button" className="hp-tree-toggle" aria-expanded={open} aria-label={(open?'收起':'展开')+label+'部门'}
+            onClick={()=>{choose(index);expand(open?undefined:index)}}><I k={open?'arrow':'right'} s={19}/></button>}
+          <button onClick={()=>{expand(undefined);choose(index)}} aria-pressed={selected} aria-label={label} aria-controls="hp-department-list">{label}<I k="right" s={16}/></button>
         </div>
         {open && <div className="hp-tree-list">{branch.departments.map(d=><button className="hp-tree-dept" key={d.index}
           onClick={()=>enter([index,d.index])} aria-label={'从导航查看'+d.label+'画像'}>
@@ -52,8 +54,9 @@ function Navigator({branches,active,choose,enter,search}:{
 
 export function OrganizationDesk({x,enter}:Props) {
   const [query,search]=useState('')
-  const [tree,showTree]=useState(false)
-  const [active,choose]=useState<number>()
+  const [tree,showTree]=useState(true)
+  const [active,setActive]=useState<number|undefined>(()=>organizationBranches(x,'')[0]?.index)
+  function choose(i:number|undefined){search('');setActive(i)}
   const branches=organizationBranches(x,query)
   const searching=!!query.trim()
   const selected=tree && !searching ? branches.find(b=>b.index===active) : undefined
@@ -78,7 +81,7 @@ export function OrganizationDesk({x,enter}:Props) {
     </div> :
       <div className="hp-picker-body" data-tree={tree}>
         {tree && <Navigator {...{branches,active,choose,enter}} search={searching}/>}
-        <section className="hp-map" aria-label={selected?'部门选择':'组织架构'} data-grouped={grouped}>
+        <section className="hp-map" id="hp-department-list" aria-label={selected?'部门选择':'组织架构'} data-grouped={grouped}>
           {!searching && <div className="hp-root">
             <ProfileLink name={selected?.label??'大连商品交易所集团'} root path={selected?[selected.index]:[]} enter={enter}/>
           </div>}

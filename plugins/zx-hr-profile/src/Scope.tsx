@@ -21,8 +21,10 @@ export async function request(body: unknown, signal: AbortSignal, fresh = false)
   )
   if (!r.ok) throw Error('读取失败')
   const data = await r.json()
-  const v2 = data.edition === 'simulation' && data.version === 'V2.1-20261130' &&
-    data.date === '2026-11-30' && data.model === '2.0' && data.profile?.sections?.length
+  const validPeriod = (['local','simulation'].includes(data.edition) && data.version === 'V2.1-20261130' && data.date === '2026-11-30') ||
+    (data.edition === 'local' && data.version === 'V2.1-20261228' && data.date === '2026-12-28')
+  const v2 = validPeriod && data.model === '2.0' && (data.profile?.sections?.length ||
+      (data.edition==='local' && (body as {op?:string})?.op==='rosterPhotos' && data.photos))
   if (!v2 && (!['simulation', 'local'].includes(data.edition) || data.version !== 'V1.3-20261219' || data.date !== '2026-12-19'))
     throw Error('快照不匹配')
   return data

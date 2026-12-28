@@ -6,6 +6,12 @@
 
 | 插件 | 版本 | 桌面版 | Web 版 | DSH | 支持宿主 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
+| zx-hr-profile | 1.0.53 | Windows RC2 独立 Electron、合成月报、综合候选及菜单 1 通过。左选飞创公司，右侧进入智能产品部。组织结构与人员配置双卡，原大图标、画像对话和智能生成中组件 | 未验 | 0.3.0-rc.2 | Windows 默认开发预览，未发布。1.0.54 仍为独立入口 | [P15、K197、K199、K200、H089、H091](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 57249d6，桌面 5068a02bd，integrated-ppN5Kk，SHA-256 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8 |
+| zx-hr-profile | 1.0.49 | Windows RC2 独立 Electron、55 表合成月报、综合候选及默认菜单 1 通过。人员队伍、运行情况、重点工作与综合洞察，逐级核对岗位错配和排期 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K199、K200、H089、H091](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 b3d99f8、1b33d82，桌面 96e806b54，integrated-FiyeL3。1.0.50 至 1.0.52 的独立预览另计 |
+| zx-hr-profile | 1.0.47 | Windows RC2 独立窗口、综合候选及默认菜单 1 验收。组织三卡和主题导航联动，年度规划样本按直属层级下钻 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K200](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 4e77fe7、回归 3bf1860、桌面 be6a502af，integrated-q6QIdV |
+| zx-hr-profile | 1.0.46 | Windows RC2 综合候选先行验收。智能产品部年度规划、实际经办及接续下钻，未单独切换默认入口 | 未验 | 0.3.0-rc.2 | Windows 开发候选，未发布 | [P15、K199、H091](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 a69fe36、桌面记录 be6a502af，integrated-OzzQWL |
+| zx-hr-profile | 1.0.45 | Windows RC2 光影入口，独立窗口、综合候选与默认菜单 1 实测，沿用 1.0.44 的组织四维和员工七维 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K197、K198](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 88e14b9、桌面 76c49a947，integrated-vIckoJ |
+| zx-hr-profile | 1.0.44 | Windows RC2 组织三卡和直属一级对比，月度演示库单独只读，菜单 1 实测 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 | [P15、K200](../plugins/zx-hr-profile/docs/portrait-v2.md) · 插件 36e33c4、桌面 165dc8521，integrated-zaBpvW |
 | zx-hr-profile | 1.0.24 | RC2 员工第三维为 360评价，六项雷达、角色对照、标签与九维解读，原有图表保留 | 未验 | 0.3.0-rc.2 | Windows 开发候选，未发布 |
 | zx-hr-profile | 1.0.22 | Windows RC2 组织四维和员工五维用墨蓝强调关键判断和数据，区分个人贡献与团队交付，保留 1.0.21 共享来源与紧凑原图 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |
 | zx-hr-profile | 1.0.20 | Windows RC2 组织四维和员工五维保留原图表，按业务直达，标签同义同色，综合与子维度判断、按需依据 | 未验 | 0.3.0-rc.2 | Windows 开发预览，未发布 |

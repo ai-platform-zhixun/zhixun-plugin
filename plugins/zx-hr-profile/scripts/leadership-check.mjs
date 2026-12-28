@@ -25,6 +25,7 @@ export async function checkLeadership({page,desk,capture,app}) {
     assert.equal(await desk.locator('.dc-open').count(),3)
     assert.deepEqual(await ribbon.locator('button').allTextContents(),['智询','智询洞察',...names])
     assert.equal(await desk.locator('details.rd-lead[open]').count(),0)
+    assert.equal(await desk.locator('.ix-leader .rd-depth').count(),names===group?0:1)
   }
   const open = async name => {
     await click(name,ribbon)
@@ -105,7 +106,7 @@ export async function checkLeadership({page,desk,capture,app}) {
   await snap('02-集团洞察')
   await click('查看重点工作依据',desk)
   const dialog = desk.locator('.rd-dialog[open]')
-  await dialog.getByText(/10 月为演示补值/).first().waitFor()
+  await dialog.getByText(/10 月为补录值/).first().waitFor()
   assert.match(await dialog.innerText(),/灾备演练/)
   await snap('03-工作依据')
   await page.keyboard.press('Escape')

@@ -25,10 +25,17 @@ def check(db, query, expected):
 def main():
     path = Path(os.environ.get("ZHIXUN_HR_DATA_DIR", ROOT / "data")) / "engine/hr-data.duckdb"
     assert v2_approved(path)
+    with duckdb.connect(str(path),read_only=True,config={"enable_external_access":False,"threads":2}) as probe:
+        local=("R01",) in probe.execute("SHOW TABLES").fetchall()
+    if local:
+        import runpy
+        os.environ['ZHIXUN_HR_DATA_DIR']=str(path.parents[1])
+        runpy.run_path(str(ROOT/'tests/verify-local-book.py'),run_name='__main__')
+        return
     size = path.stat().st_size
     with duckdb.connect(str(path), read_only=True, config={"enable_external_access":False,"threads":2}) as db:
         tables = db.execute("SHOW TABLES").fetchall()
-        assert len(tables) == (48 if ("O15",) in tables else 46)
+        assert len(tables) == (55 if ("O27",) in tables else 54 if ("O26",) in tables else 53 if ("O18",) in tables else 48 if ("O15",) in tables else 46)
         total=0
         for (t,) in tables:
             n,unique = db.execute(f'SELECT count(*),count(DISTINCT 记录号) FROM "{t}"').fetchone()
