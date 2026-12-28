@@ -32,13 +32,13 @@ function Bars({rows}:{rows:[string,number][]}){
     <div key={label} className="oi-skill"><span>{label}</span>
       <i><i style={{width:share(n,max)}}/></i><b>{n} 人</b></div>)}</div>
 }
-function BranchMap({title,insights:s,enter,to}:Context){
+export function BranchMap({title,insights:s,enter,to,onRole}:Pick<DashboardProps,'title'|'insights'|'enter'|'to'>&{onRole?:(label:string)=>void}){
   const roles=s.facts.roles??[]
   const nodes=s.children?.map(c=>({label:c.label,show:()=>enter(c.path),marked:c.facts.short>0||c.facts.over>0}))??
-    roles.map(r=>({label:r.label,show:()=>to(2,'岗位配置'),marked:r.over>0||r.short>0}))
+    roles.map(r=>({label:r.label,show:()=>onRole?onRole(r.label):to(2,'岗位配置'),marked:r.over>0||r.short>0}))
   return <div className="od-tree">
     <button onClick={()=>to(1)}><I k="org" s={18}/>{title}</button>
-    <div data-many={nodes.length>8}>{nodes.map(({label,show,marked},i)=>
+    <div data-many={nodes.length>8} data-org={!!s.children}>{nodes.map(({label,show,marked},i)=>
       <div key={i}><button onClick={show} data-gap={marked} title={marked?'有岗位超缺，查看'+label:'查看'+label}>{label}<I k="right" s={15}/></button></div>)}</div>
   </div>
 }
@@ -96,6 +96,7 @@ export function PeopleSection(ctx:Context){
   const focus=rows&&match?{label:'查看'+match.label,run:()=>enter(match.path)}:
     {label:'核对岗位与编制',run:()=>rows?compare(0):to(2,'岗位配置')}
   return <Chapter index={0} title="人员队伍" icon="people" action={{label:'查看组织结构',run:()=>to(1)}}>
+    {ctx.teamContent??<>
     <Panel title="组织结构" graph={<BranchMap {...ctx}/>} action={focus}>
       <h4>{description}</h4>
       <p>{assignment&&!rows&&f.conflicts>0?assignment+'。':''}{positions}{f.critical>0?(rows?(s.run.level==='集团'?'集团':'公司'):'其中')+'关键岗缺 '+f.critical+' 人。':''}</p>
@@ -103,9 +104,10 @@ export function PeopleSection(ctx:Context){
         {f.frozen>0&&<span>冻结 <b>{f.frozen} 人</b></span>}<span>可用编制 <b>{num(f.slots-f.frozen)} 人</b></span><span>实际在岗 <b>{num(count)} 人</b></span>
         {a.gap!==0&&<span>净差 <b>{a.gap>0?'缺 ':'超 '}{Math.abs(a.gap)} 人</b></span>}
       </div>
-      {t.hires!=null&&t.exits!=null&&<button className="od-flow" onClick={()=>compare(3)}>本月入职 {t.hires} 人，离职 {t.exits} 人{t.transfers?'，净调'+(t.transfers>0?'入 ':'出 ')+Math.abs(t.transfers)+' 人':''}<I k="right" s={16}/></button>}
     </Panel>
     <Distribution ctx={ctx}/>
+    </>}
+    {t.hires!=null&&t.exits!=null&&rows&&<button className="od-flow" onClick={()=>compare(3)}>本月入职 {t.hires} 人，离职 {t.exits} 人{t.transfers?'，净调'+(t.transfers>0?'入 ':'出 ')+Math.abs(t.transfers)+' 人':''}<I k="right" s={17}/></button>}
     <Panel title="组织能力" graph={bars.length?<><div className="od-chartlabel">{rows?'独立履职人数 · 前五':'同项独立履职人数'}</div><Bars rows={bars}/></>:<p>暂无独立履职记录</p>}
       action={{label:unchecked?'逐项核对技能':'查看履职证据',run:()=>to(3,rows?'履职与交付':unchecked?'技能核对':'独立履职记录')}}>
       <h4>{num(f.verified)} 人有独立履职记录</h4>
@@ -118,7 +120,7 @@ export function PeopleSection(ctx:Context){
     </Panel>
   </Chapter>
 }
-export function Operations({insights:s,compare,to,a,enter,inspect}:Context){
+export function Operations({insights:s,compare,to,a,enter,inspect,report}:Context){
   const {run:r,facts:f,children:rows}=s
   const keys=rows?ranked(rows,x=>x.facts.sustained*100000+x.facts.frequent*1000+x.facts.high).slice(0,3):[]
   const pointText=a.difference==null?'—':Math.abs(a.difference)<.05?'持平':(a.difference>0?'高 ':'低 ')+num(Number(Math.abs(a.difference).toFixed(1)))+' 个百分点'
@@ -133,7 +135,7 @@ export function Operations({insights:s,compare,to,a,enter,inspect}:Context){
     </Panel>
     <div className="od-highlights">
       {keys.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>高负荷 {c.facts.high} 人{c.facts.sustained?' · 持续 '+c.facts.sustained+' 人':''}{c.facts.frequent?' · 频繁出差 '+c.facts.frequent+' 人':''}<I k="right" s={17}/></button>)}
-      {!rows&&r.follow?.map(([id,n,h])=><button key={id} onClick={()=>inspect(id)}><b>{n}</b>近三月加班 {num(h)} 小时<I k="right" s={17}/></button>)}
+      {!rows&&!report&&r.follow?.map(([id,n,h])=><button key={id} onClick={()=>inspect(id)}><b>{n}</b>近三月加班 {num(h)} 小时<I k="right" s={17}/></button>)}
     </div>
   </Chapter>
 }
@@ -146,9 +148,9 @@ export function Deliveries({insights:s,a,compare,enter,openWork,to:ctxOpen}:Cont
       {label:w.gap?'查看排期与备选人':'交付明细',run:openWork}}>
     <Panel title={status} graph={
       <div className="od-calendar">
-        <div><b>11 月</b><span>到期 {w.due} 项 · 按期验收 {w.met} 项</span></div>
+        <div><b>本月</b><span>到期 {w.due} 项 · 按期验收 {w.met} 项</span></div>
         {w.overlap&&w.until&&<div><b>{day(w.overlap)}</b><span>同期经办 · 至 {day(w.until)}</span></div>}
-        <div><b>{f.next?day(f.next[1]):'12 月'}</b><span>{f.next?'首批到期 · ':''}全月计划交付 {w.upcoming} 项</span></div>
+        <div><b>{f.next?day(f.next[1]):'下月'}</b><span>{f.next?'首批到期 · ':''}全月计划交付 {w.upcoming} 项</span></div>
       </div>}>
       <h4>{focus||(w.gap&&w.owner?f.conflicts+' 项任务均拟由'+w.owner+'经办':a.missed?a.missed+' 项未按期验收':a.workNote)}</h4>
       {w.backup&&<p>备选人{w.backup}已独立完成同类任务，仍需核实{w.checks?.join('、')}。</p>}

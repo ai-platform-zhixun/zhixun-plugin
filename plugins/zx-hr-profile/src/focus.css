@@ -109,6 +109,30 @@
   & .pf-nodes button svg {color:var(--oi-blue)}
   & .pf-nodes button span {grid-column:1/-1;color:var(--oi-muted);font-size:.95em}
   & .pf-footer {display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:15px;color:var(--oi-muted)}
+  & .pf-board.od-board .pf-columns {grid-template-columns:minmax(0,1fr);margin-bottom:14px;gap:14px}
+  & .pf-board.od-board .pf-pane {display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,.93fr);grid-template-rows:auto;
+    align-items:center;gap:clamp(18px,1.7cqw,36px);padding:clamp(14px,1.28cqw,24px);border:1px solid var(--grid);box-shadow:none}
+  & .pf-board.od-board .pf-visual {padding:clamp(13px,1.15cqw,24px);border-radius:12px;background:var(--od-field)}
+  & .pf-board.od-board .pf-conclusion {margin:0;padding:0;border:0;min-width:0}
+  & .pf-board.od-board .pf-heading {gap:8px}
+  & .pf-board.od-board .pf-options {max-width:100%;flex-wrap:wrap}
+  & .pf-board.od-board .pf-heading h2 {font-size:1.14em}
+  & .pf-board.od-board .pf-options button {font-size:clamp(14px,.99cqw,17px);padding:5px 8px}
+  & .pf-board.od-board .pf-footer {margin:0 0 12px}
+  & .pf-board.od-board .od-tree {padding-top:12px}
+  & .pf-board.od-board .pf-conclusion h3 {font-size:clamp(19px,1.47cqw,26px)}
+  & .pf-board.od-board .pf-compare>:is(button,div) {grid-template-columns:minmax(6.6em,1fr) minmax(42px,1.08fr) 3em 3em;gap:7px}
+  @container portrait (max-width:940px) {
+    & .pf-board.od-board .oi-grid .oi-summary .od-baselines {grid-template-columns:minmax(0,1fr);gap:2px}
+    & .pf-board.od-board .oi-grid .oi-summary .od-baselines span {display:flex;justify-content:space-between;white-space:normal;flex-wrap:wrap}
+    & .pf-board.od-board .oi-summary .oi-key {grid-template-columns:minmax(0,1.5fr) minmax(62px,1fr)}
+    & .pf-board.od-board .oi-independent {margin:0}
+    & .pf-board.od-board .oi-key .oi-independent .oi-donut {width:64px}
+  }
+  @container portrait (max-width:1050px) {
+    & .pf-board.od-board .pf-pane {grid-template-columns:minmax(0,1fr)}
+    & .pf-board.od-board .pf-conclusion {padding:0 5px 2px}
+  }
   & .pf-board[data-detail=true] .pf-columns {grid-template-columns:minmax(0,1fr)}
   & .pf-board[data-detail=true] .pf-pane {grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);grid-template-rows:auto;align-items:center}
   & .pf-board[data-detail=true] .pf-conclusion {border-top:0;border-left:1px solid var(--grid);padding:var(--pad);margin:0;line-height:1.75}
@@ -163,6 +187,9 @@
       box-shadow:10px 0 38px #0c264926}
   }
   @container hr (max-width:650px){
+    &[data-organization=true] .pr-dimensions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+    &[data-organization=true] .pr-dimensions button {width:100%;min-height:46px;flex-flow:row;gap:5px;padding:3px}
+    &[data-organization=true] .pr-dimensions button :is(svg:not(.no-size),img){width:21px;height:21px;margin:0}
     &[data-organization=false] .pr-dimensions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
     & .pr-controls .hr-board {overflow:hidden;max-width:26cqw;text-overflow:ellipsis}
     & .pr-controls .hr-back span {display:none}
@@ -218,4 +245,21 @@
 }
 @media (prefers-reduced-motion:no-preference){
   .zx-hr .v2-shell .pf-board :is(button,.pf-tracks i) {transition:background-color .15s ease,color .15s ease,width .23s ease-out}
+}
+
+.zx-hr .v2-shell dialog.pf-evidence {
+  color:var(--oi-ink);background:var(--surface);padding:0;border:none;border-radius:18px;
+  max-width:94vw;width:1040px;max-height:82vh;margin:auto;box-shadow:0 18px 72px #03173d32;
+  &::backdrop {background:#08142857}
+  & article {padding:clamp(14px,2.1vw,30px)}
+  & header {display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  & h2 {font-size:clamp(20px,1.7vw,28px)}
+}
+
+.zx-hr .v2-shell .pf-pending {
+  min-height:68%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;color:var(--oi-blue);
+  & h2 {font-size:26px;color:var(--oi-ink);font-weight:660}
+  & p {font-size:17px;color:var(--oi-muted)}
+  & button {display:flex;align-items:center;gap:6px;margin-top:8px;background:var(--surface);border:1px solid var(--grid);padding:10px 18px;border-radius:12px;font-size:16px}
+  & button:hover {background:var(--tint)}
 }

@@ -308,7 +308,7 @@ try {
     await page.locator('.hp-unit').first().waitFor({timeout:45000})
     if(monthly){
       await page.getByRole('button',{name:'组织画像',exact:true}).click()
-      await page.locator('.pf-board .pf-nodes button,.oi-comparison .oi-child').first().waitFor({timeout:30000})
+      await page.locator('.pf-board .od-tree>div button,.oi-comparison .oi-child').first().waitFor({timeout:30000})
     } else if (process.argv.includes('--intelligent')) {
       const company=page.locator('.hp-tree button[aria-label=飞创公司]')
       if(await company.isVisible())await company.click()

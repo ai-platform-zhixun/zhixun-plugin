@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { organizationBranches } from './directory-tree'
 import { request } from './Scope'
-import { FocusBoard } from './FocusBoard'
+import { FocusBoard, DimensionPending, organizationDimensions } from './FocusBoard'
 import { ProfileDialogue } from './ProfileDialogue'
 import { Loading, Generation } from './Loading'
 import type { Signals } from './org-reading'
@@ -227,6 +227,24 @@ function View({p,tab,to,inspect,more,person,report}:
   </motion.div>
 }
 
+// Scope a drill-down to one piece of evidence without mounting an old professional page.
+function InsightEvidence({item,close,inspect}:{item:{name:string;table?:Evidence};close:()=>void;inspect:Inspect}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const el=dialog.current!
+    el.showModal()
+    return ()=>el.close()
+  },[])
+  return <dialog ref={dialog} className="pf-evidence" aria-label={item.name} onCancel={close}
+    onClick={e=>{if(e.target===e.currentTarget)close()}}>
+    <article>
+      <header><h2>{item.name}</h2><Button variant="outline" onClick={close}>关闭</Button></header>
+      {item.table?<EvidenceTable table={item.table} inspect={id=>{close();inspect(id)}}/>:
+        <p className="v2-empty">当前范围暂无这项明细</p>}
+    </article>
+  </dialog>
+}
+
 export function PortraitSession(props:Props) {
   const {group,path,catalog,back}=props
   const [employee,setEmployee]=useState('')
@@ -235,10 +253,10 @@ export function PortraitSession(props:Props) {
   const [year,plan]=useState<number>()
   const [topic,select]=useState('')
   const [role,highlight]=useState('')
-  const [table,pickTable]=useState<string>()
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
   const [query,setQuery]=useState(false)
+  const [evidence,showEvidence]=useState<{name:string;table?:Evidence}>()
   const [attempt,retry]=useState(0)
   const scroll=useRef<HTMLDivElement>(null)
   const person=!!employee
@@ -262,8 +280,20 @@ export function PortraitSession(props:Props) {
     }).catch(()=>{if(!abort.signal.aborted)update({id:cacheKey})})
     return ()=>abort.abort()
   },[cacheKey,roster,catalog,person,path,employee,group,attempt])
-  useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey,table])
-  const navigate=(i:number,tableName?:string)=>{if(!person&&(i<0||i>2))return;if(!person){pickTable(tableName);highlight('')}setReport(false);setQuery(false);if(person)setPersonTab(i);else setOrgTab(i)}
+  useEffect(()=>{scroll.current?.scrollTo(0,0)},[tab,report,cacheKey])
+  const navigate=(i:number)=>{
+    if(!person&&(i<0||i>organizationDimensions.length))return
+    setReport(false);setQuery(false)
+    if(person)setPersonTab(i)
+    else {highlight('');setOrgTab(i)}
+  }
+  const drill=(i:number,name?:string)=>{
+    if(!i)return navigate(0)
+    if(i<1||i>organizationDimensions.length)return
+    const source=p?.sections[i-1]
+    const table=name?source?.tables.find(t=>t.title===name):source?.tables[0]
+    showEvidence({name:name??table?.title??organizationDimensions[i-1],table})
+  }
   const clearResult=()=>{retry(0);update(undefined)}
   const inspect=(id:string)=>{setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
   const leave=()=>{
@@ -277,6 +307,7 @@ export function PortraitSession(props:Props) {
   const refresh=()=>{setQuery(false);retry(n=>n+1)}
   const prev=person?(list?'花名册':title):'工作台首页'
   return <div className="hr-container v2-shell" data-wk="v2" data-organization={!person}>
+    {evidence&&<InsightEvidence item={evidence} inspect={inspect} close={()=>showEvidence(undefined)}/>}
     {catalog?<div className="v2-main"><Catalog {...props}/></div>:<>
       {list && <div className="v2-main" hidden={person}>
         <RegisterV2 members={members} title={title} inspect={inspect} back={leave} revision={group.revision??''}/>
@@ -284,32 +315,28 @@ export function PortraitSession(props:Props) {
       {!roster && (p?
         <>
           <ProfileRibbon kind={person?'person':'org'} active={report?-1:tab} insights
-            navigate={navigate} dimensionLabels={(person?p.sections:p.sections.slice(0,2)).map(s=>s.title)}
+            navigate={navigate} dimensionLabels={person?p.sections.map(s=>s.title):organizationDimensions}
             chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
-              <button aria-pressed={report} onClick={()=>{setReport(!report)}}><I k="report"/>汇报</button></>}>
+              <button aria-pressed={report} onClick={()=>{if(!person)setOrgTab(0);setReport(!report)}}><I k="report"/>汇报</button></>}>
             <button className="hr-back" onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
             {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
           <div className="pf-stage" data-chat={query&&!report}>
-          <ProfileDialogue key={cacheKey} p={p} tab={tab} person={person} open={query&&!report} year={year} when={group.date??""}
+          <ProfileDialogue key={cacheKey} p={p} tab={person?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
-            {person&&!report&&!tab&&p.bookRecord?
+            {!person&&tab>0?<DimensionPending tab={tab} back={()=>navigate(0)}/>:
+            person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
-            !person&&!report&&!tab&&p.bookOverview&&p.count!=null?
+            !person&&!p.insights?.facts&&p.bookOverview&&p.count!=null?
               <BookBoard title={p.title} count={p.count} summary={p.bookOverview} enter={props.enter} to={navigate}
                 more={()=>{setQuery(false);setList(true)}}/>:
             !person&&p.insights?.facts&&p.count!=null?
               <FocusBoard name={path?.length===2?p.subtitle+' - '+p.title:path?.length?p.title:p.title+'画像'}
-                p={p} tab={report?0:tab} {...{year,plan,topic,select,role,highlight}} report={report} enter={props.enter} to={navigate} more={()=>setList(true)}>
-                {tab>0&&!report&&<OrgDetail key={tab+'-'+table} {...{p,group,path,tab,table,inspect,role}} enter={props.enter} more={()=>setList(true)}/>}
-              </FocusBoard>:
-            !person&&tab>0&&!report&&(p.insights||p.bookOverview)?
-              <OrgDetail key={cacheKey+'-'+tab+'-'+table} {...{p,group,path,tab,table,inspect}} enter={props.enter}
-                more={()=>{setQuery(false);setList(true)}}/>:
+                p={p} tab={report?0:tab} ask={()=>setQuery(true)} {...{year,plan,topic,select,role,highlight,inspect}} report={report} enter={props.enter} to={drill} more={()=>setList(true)}/>:
             <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} to={navigate}
               more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
           </Generation>

@@ -1,6 +1,6 @@
 // Keep the three executive measures visible together. The short synthesis and evidence on the right
 // are explicit requirements. Each statement is constructed from the currently loaded scope.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { Card } from './ui'
 import { GroupTitle } from './GroupTitle'
@@ -13,6 +13,7 @@ import { diagnose, num, point, shift, share, type OpenDetail, type Signals } fro
 export type DashboardProps={
   title:string;unit?:string;count:number;insights:Signals
   enter:(path:number[])=>void;to:OpenDetail;more:()=>void;inspect:(id:string)=>void;ask:()=>void
+  teamContent?: ReactNode; heading?:string; report?:boolean
   assignment?:string;skillRows?:(string|number|null)[][]
 }
 
@@ -26,17 +27,19 @@ function Usage({slots,count}:{slots:number;count:number}){
 export function OrgDashboard(props:DashboardProps){
   const {title,unit,count,insights:s,enter,to,more,ask}=props
   const {facts:f,run:r,work:w,children}=s
+  const focused=props.teamContent!=null
   const {review,view,choose}=useInsightTopic()
   const [mode,select]=useState(0)
   const root=r.level==='集团'
   const tier=root?'单位':'部门'
   const topics=[['人员队伍','people'],['运行情况','graph'],['重点工作','work']] as const
   const a=diagnose(s,count)
-  const location=root?title+'画像':children?title:unit+' - '+title
+  const location=props.heading??(root?title+'画像':children?title:unit+' - '+title)
   const compare=(i:number)=>{select(i);choose(3)}
   const ctx={...props,a,compare}
   const workMode=()=>w.gap?to(3,'同期任务与候选人'):to(3,a.missed?'本月交付':w.upcoming?'下月交付':'交付与验收')
-  return <section className="oi-board od-board" aria-label="组织近期洞察">
+  return <section className={focused?'oi-board od-board pf-board':'oi-board od-board'} data-detail={focused?false:undefined}
+    data-report={props.report} aria-label="组织近期洞察">
     <div className="v2-title oi-title"><GroupTitle title={location}/></div>
     <div className="oi-grid">
       <Summary icon="people" label="人员队伍" caption="月末在岗"
@@ -48,7 +51,7 @@ export function OrgDashboard(props:DashboardProps){
         </div>}
         visual={<Usage slots={f.slots} count={count}/>}
         note={a.teamNote} alert={!!a.mix} go={()=>choose(0)} open={()=>choose(0)}/>
-      <Summary icon="graph" label="运行情况" caption="11 月工时投入率"
+      <Summary icon="graph" label="运行情况" caption="本月工时投入率"
         metric={a.now==null?'—':<>{a.now.toFixed(1)}<small>%</small></>}
         comparison={<span className="od-quota">高负荷 <b>{f.high}</b> 人</span>}
         baseline={<div className="od-baselines">
@@ -70,11 +73,11 @@ export function OrgDashboard(props:DashboardProps){
     <Card className="od-summary">
       <header><I k="sparkle" s={26}/><h2>综合洞察</h2></header>
       <p>{a.reading}{a.action&&<strong>{a.action}</strong>}</p>
-      <button onClick={ask}>追问智询<I k="right" s={17}/></button>
+      {!props.report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}
     </Card>
     <section ref={review} className="oi-review" aria-label="组织分析">
       <TopicNav items={children?[...topics,[tier+'对比','table']]:topics} view={view} choose={choose}>
-        {!children&&<button type="button" className="oi-members" onClick={more} aria-label={'成员 '+count}><I k="people" s={20}/>成员名册<I k="right" s={17}/></button>}
+        {!children&&!props.report&&<button type="button" className="oi-members" onClick={more} aria-label={'成员 '+count}><I k="people" s={20}/>成员名册<I k="right" s={17}/></button>}
       </TopicNav>
       <div className="od-stack">
         <PeopleSection {...ctx}/>

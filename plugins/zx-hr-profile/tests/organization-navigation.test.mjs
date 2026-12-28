@@ -6,12 +6,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { build } from 'esbuild'
 
 const code = await build({
-  stdin: { contents: "export * from './src/OrgTopics'; export * from './src/OrgDashboard'", resolveDir:process.cwd() },
+  stdin: { contents: "export * from './src/OrgTopics'; export * from './src/OrgDashboard'; export * from './src/FocusBoard'", resolveDir:process.cwd() },
   platform:'node', format:'cjs', bundle:true, write:false, jsx:'automatic', external:['react','react/jsx-runtime'],
 })
 const mod = { exports:{} }
 new Function('module','require',code.outputFiles[0].text)(mod,createRequire(import.meta.url))
-const { ShareRing, OrgDashboard } = mod.exports
+const { ShareRing, OrgDashboard, FocusBoard } = mod.exports
 const ring = (value,total)=>renderToStaticMarkup(createElement(ShareRing,{value,total,label:'按期率'}))
 
 test('only valid shares get a ring and rounded text never implies false completion',()=>{
@@ -30,6 +30,22 @@ test('dashboard orders people, operations and work before a scoped judgment with
     children:[child], team:{last:8,year:6,hires:null,exits:null,transfers:0},
     work:{due:0,met:0,upcoming:2},
     run:{level:'集团',trend:[['2026-10',105],['2026-11',106]],change:1,yearChange:null},
+  }
+  const p={title:'样例集团',count:8,insights,sections:[{title:'组织结构',tables:[]},{title:'人员配置',tables:[]}]}
+  for(const report of [false,true]){
+    const page=renderToStaticMarkup(createElement(FocusBoard,{name:'样例集团画像',p,tab:0,report}))
+    assert.equal(page.match(/class="[^"]*oi-summary"/g)?.length??0,3,'组织画像实际入口应先显示三张卡')
+    assert.match(page,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+综合洞察[\s\S]+组织结构[\s\S]+人员配置/)
+    assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+交付研判[\s\S]+直属单位对比/)
+    assert.doesNotMatch(page,/精简版|完整版|初步洞察|深度洞察/)
+  }
+  const labels=['组织结构','人员配置','组织能力','工时投入']
+  for(const tab of [1,2,3,4]){
+    const page=renderToStaticMarkup(createElement(FocusBoard,{name:'样例集团画像',p,tab,report:false},'旧版维度内容'))
+    assert.doesNotMatch(page,/oi-summary|综合洞察/)
+    assert.ok(page.includes(labels[tab-1]))
+    assert.match(page,/内容待更新/)
+    assert.doesNotMatch(page,/旧版维度内容|pf-pane|pf-chart|v2-evidence|oi-sources/)
   }
   const html=renderToStaticMarkup(createElement(OrgDashboard,{title:'样例集团',count:8,insights}))
   assert.equal(html.match(/class="[^"]*oi-summary"/g)?.length,3)
