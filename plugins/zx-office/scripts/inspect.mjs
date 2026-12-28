@@ -14,7 +14,7 @@ try {
   for (let i=0;i<80&&!page;i++) {
     for (const p of browser.contexts().flatMap(c=>c.pages())) {
       if(mode==='start' && await p.locator('#preview-skip,#skip-key').first().isVisible().catch(()=>false)) await p.locator('#preview-skip,#skip-key').first().click().catch(()=>{})
-      if (await p.locator('.dsh-wt_publishedDrawer,.zx-office').first().count().catch(()=>0)) page=p
+      if (await p.locator('.dsh-wt_publishedDrawer,.zx-office,button[aria-label="文档工作台"],button[aria-label="Document workbench"]').first().count().catch(()=>0)) page=p
     }
     if(!page) await sleep(350)
   }
@@ -24,10 +24,13 @@ try {
   }
   page.setDefaultTimeout(8000)
   const office=page.locator('.zx-office')
-  const drawer=page.locator('.dsh-wt_publishedDrawer')
+  const legacy=page.locator('.dsh-wt_publishedDrawer')
+  const drawer=await legacy.count() ? legacy : page.getByRole('navigation',{name:/^(全局面板|Global panels)$/i})
   const enter=async()=>{
     const entry=drawer.getByRole('button',{name:/文档工作台|Document workbench/})
-    if (!await entry.isVisible()) await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    const expand=page.getByRole('button',{name:/^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i}).first()
+    if(await expand.isVisible())await expand.click()
+    if(await legacy.count() && !await entry.isVisible()) await legacy.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
     await entry.waitFor()
     await drawer.screenshot({path:join(out,'drawer.png')})
     await entry.click()

@@ -223,7 +223,7 @@ try {
     for (const p of browser.contexts().flatMap(c=>c.pages())) {
       const skip=p.locator('#preview-skip,#skip-key').first()
       if (!skipKey&&await skip.isVisible().catch(()=>false)) await skip.click().catch(()=>{})
-      if (await p.locator('.dsh-wt_publishedDrawer').count().catch(()=>0)) page=p
+      if (await p.locator('.dsh-wt_publishedDrawer,button[aria-label="文档工作台"],button[aria-label="Document workbench"]').count().catch(()=>0)) page=p
     }
     if (runner.exitCode!==null)throw Error('preview was closed before worktable mounted')
     if (!page) await wait(400)
@@ -273,13 +273,24 @@ try {
     await page.getByRole('button',{name:/^(Back to chat|Back to session|返回对话|返回会话)$/iu}).first().click()
     console.log('PASS Mnemon Lite running and disposable personal preference saved')
   }
-  if (integrated) {
+  const legacyDrawer=page.locator('.dsh-wt_publishedDrawer')
+  const nativePanels=await legacyDrawer.count()===0
+  if (integrated && !nativePanels) {
     const { verifyOfficeScenes } = await import('./office-scenes-test.mjs')
     await verifyOfficeScenes(page,resolve(import.meta.dirname,'../.evidence'))
   }
-  const drawer=page.locator('.dsh-wt_publishedDrawer')
+  const drawer=nativePanels ? page.getByRole('navigation',{name:/^(全局面板|Global panels)$/i}) : legacyDrawer
   const entry=drawer.getByRole('button',{name:/文档工作台|Document workbench/})
   const expandSidebar=page.getByRole('button',{name:/^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i}).first()
+  const revealOffice=async()=>{
+    if(await expandSidebar.isVisible())await expandSidebar.click()
+    if(!nativePanels&&!await entry.isVisible())await legacyDrawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    await entry.waitFor()
+  }
+  if(nativePanels){
+    assert.equal(await page.getByRole('group',{name:'办公场景'}).count(),0)
+    assert.equal(await drawer.getByRole('button',{name:/^(自动化任务|插件 · 技能|个人工作台|代码知识工作台)$/}).count(),0)
+  }
   const sidebarWidth=()=>page.locator('[style*="--dsh-windows-sidebar-width"]:not([data-animating])')
     .evaluate(frame=>parseFloat(getComputedStyle(frame).gridTemplateColumns))
   const expectCollapsed=async()=>{
@@ -309,8 +320,8 @@ try {
       await firstWidth.dispose()
     }
   }
-  if (!await entry.isVisible()) await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-  const icon=entry.locator('.dsh-wt_publishedIcon')
+  await revealOffice()
+  const icon=nativePanels ? entry.locator('svg').locator('..') : entry.locator('.dsh-wt_publishedIcon')
   const captureIcon=async (label,locator)=>{
     await icon.locator('svg').waitFor()
     assert.equal(await icon.locator('img').count(),0)
@@ -321,11 +332,27 @@ try {
       return {width:inner.width,height:inner.height,fits:inner.width<=outer.width&&inner.height<=outer.height,
         lines:svg.querySelectorAll('path[stroke]').length}
     })
-    assert.deepEqual(dimensions,{width:20,height:20,fits:true,lines:1})
+    if(nativePanels){
+      assert.ok(dimensions.fits&&dimensions.width===dimensions.height&&[16,18].includes(dimensions.width))
+    }else assert.deepEqual(dimensions,{width:20,height:20,fits:true,lines:1})
     await locator.screenshot({path:join(import.meta.dirname,'../.evidence/drawer-'+version+'-'+label+'.png')})
   }
   await entry.waitFor()
-  if (crossWorkbench) {
+  if (crossWorkbench && nativePanels) {
+    const original=await sidebarWidth()
+    for(const [name,selector] of [['数图工作台','.vw-gallery-sidebar'],['人力工作台','.zx-hr']]){
+      const button=drawer.getByRole('button',{name,exact:true})
+      assert.equal(await button.count(),1)
+      await enterWorkbench(button)
+      await page.locator(selector).first().waitFor()
+      await revealOffice()
+      assert.equal(await sidebarWidth(),original)
+    }
+    await page.getByRole('button',{name:'返回主会话',exact:true}).click()
+    await entry.waitFor()
+    assert.equal(await sidebarWidth(),original)
+    console.log('PASS native document, visual and HR navigation, collapse and return')
+  } else if (crossWorkbench) {
     for(const name of ['个人工作台','数图工作台','代码知识工作台','文档工作台']){
       const button=drawer.getByRole('button',{name:new RegExp(name)})
       await button.first().waitFor()
@@ -395,7 +422,7 @@ try {
   })
   const select=async product=>{
     if(!await page.locator('.zx-office').isVisible()){
-      if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+      await revealOffice()
       await enterWorkbench(entry)
       await page.locator('.zx-office').waitFor()
     }
@@ -480,26 +507,34 @@ try {
     }
     assert.equal(await page.getByTitle('固定到工作台抽屉',{exact:true}).count(),0)
     await expandSidebar.click()
-    await manage.click()
-    const names=dialog.locator('.dsh-wt_itemName')
-    assert.equal((await names.allTextContents()).filter(text=>text==='文档工作台').length,1)
-    assert.doesNotMatch(await dialog.innerText(),/＋|模板中心|文字|表格|演示/)
-    if(await first.innerText()!=='文档工作台')await dialog.getByTitle('置顶文档工作台').click()
-    await dialog.getByTitle('下移文档工作台').click()
-    assert.notEqual(await first.innerText(),'文档工作台')
-    await dialog.getByTitle('置顶文档工作台').click()
-    assert.equal(await first.innerText(),'文档工作台')
-    await capture('order')
-    await finish()
-    await entry.click()
-    await active('办公首页')
-    await manage.click()
-    await dialog.getByRole('button',{name:'恢复默认'}).click()
-    await finish()
+    if(nativePanels){
+      await entry.waitFor()
+      assert.equal(await entry.count(),1)
+      assert.equal(await manage.count(),0)
+      assert.equal(await dialog.count(),0)
+      await enterWorkbench(entry)
+    }else{
+      await manage.click()
+      const names=dialog.locator('.dsh-wt_itemName')
+      assert.equal((await names.allTextContents()).filter(text=>text==='文档工作台').length,1)
+      assert.doesNotMatch(await dialog.innerText(),/＋|模板中心|文字|表格|演示/)
+      if(await first.innerText()!=='文档工作台')await dialog.getByTitle('置顶文档工作台').click()
+      await dialog.getByTitle('下移文档工作台').click()
+      assert.notEqual(await first.innerText(),'文档工作台')
+      await dialog.getByTitle('置顶文档工作台').click()
+      assert.equal(await first.innerText(),'文档工作台')
+      await capture('order')
+      await finish()
+      await entry.click()
+      await active('办公首页')
+      await manage.click()
+      await dialog.getByRole('button',{name:'恢复默认'}).click()
+      await finish()
+    }
     await page.getByRole('button',{name:'返回智询',exact:true}).click()
     await entry.waitFor()
     assert.equal(await sidebarWidth(),originalWidth)
-    console.log('PASS single document workbench entry, four home tabs, sort, move to top, reset and return')
+    console.log('PASS single document workbench entry, four home tabs, navigation and return')
   }
   if(process.argv.includes('--office-authority')){
     await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
@@ -613,12 +648,12 @@ try {
     const back=page.getByRole('button',{name:'返回智询',exact:true})
     await back.click()
     await page.locator('.zx-slides-frame').waitFor({state:'hidden'})
-    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    await revealOffice()
     await select('PPT')
     await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
     await goHome(page)
     await back.click()
-    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    await revealOffice()
     console.log('PASS desktop PPT, retained deck and page on return')
   }
   if(process.argv.includes('--sheets')){
@@ -806,7 +841,7 @@ try {
       const {verifyChatCache}=await import('./sheets-authority-test.mjs')
       await verifyChatCache(page,desktopCacheSource,profile)
     }
-    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    await revealOffice()
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }
   await select('Word')
