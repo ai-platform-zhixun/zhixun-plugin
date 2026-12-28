@@ -1,3 +1,4 @@
+import {PriorityCard,WorkEvidence,WorkTable,useDepartmentWork} from './WorkPriorities'
 import { InsightLogo } from './InsightLogo'
 import { deriveStructure } from './structure-review'
 // Keep the three executive measures visible together. The short synthesis and evidence on the right
@@ -65,7 +66,10 @@ export function OrgDashboard(props:DashboardProps){
   const location=props.heading??(root?title+'画像':children?title:unit+' - '+title)
   const compare=(i:number)=>{select(i);choose(3)}
   const ctx={...props,a,compare}
-  const plans=w.initiatives
+  const {summary,changed}=useDepartmentWork(unit??'',title,s)
+  const hasPlan=!children&&(summary.groups.length>0||changed)
+  const workProps={summary,changed,period:w.period??'近期',smart:unit==='飞创公司'&&title==='智能产品部'&&w.period==='2026年'}
+  const annual=!changed&&w.initiatives?.length&&!props.report?()=>to(1,'建设与应用'):undefined
   const attendanceMissing=!day||day.present==null||day.leave==null||day.travel==null
   const workMode=()=>to(3,a.missed?'本月交付':w.upcoming?'下月交付':'交付与验收')
   return <section className={focused?'oi-board od-board pf-board':'oi-board od-board'} data-detail={focused?false:undefined}
@@ -102,21 +106,7 @@ export function OrgDashboard(props:DashboardProps){
           <button onClick={()=>choose(1)} data-alert={!!leave} data-missing={attendanceMissing&&!leave}>出勤休假<b>{leave?alertCount(leave):attendanceMissing?'当日记录不全':jobs.length?'正常':'查看月度记录'}</b><I k="right" s={16}/></button>
         </div>
       </Card>
-      {plans?.length?<Summary icon="work" label="重点工作" caption="年度重点事项"
-        metric={<>{num(plans.length)}<small>项</small></>}
-        comparison={<button className="od-work-detail" onClick={()=>props.report?choose(2):to(1,'建设与应用')}>年度明细<I k="right" s={16}/></button>}
-        visual={<div className="od-work-groups">
-          {(['基础','应用'] as const).map(kind=>{
-            const n=plans.filter(p=>p.kind===kind).length
-            return <div key={kind}><span>{kind==='基础'?'基础建设':'业务应用'}<b>{n} 项</b></span>
-              <i><i style={{width:n/plans.length*100+'%'}}/></i></div>
-          })}
-        </div>}
-        baseline={<div className="od-baselines">
-          <span>{changeMonth}按期验收 <b>{w.due?num(w.met)+' / '+num(w.due)+' 项':'无到期工作'}</b></span>
-          <span>下月交付 <b>{num(w.upcoming)} 项</b></span>
-        </div>}
-        note={a.workRisk&&f.late?f.late[0]+' · '+a.workNote:a.workNote} alert={a.workRisk} go={()=>choose(2)}/>:
+      {hasPlan?<PriorityCard {...workProps} go={()=>choose(2)} annual={annual}/>:
       <Summary icon="work" label="重点工作" caption={s.review?.months?.length?changeMonth+'按期验收':'本月按期验收'}
         metric={w.due?<>{num(w.met)}<small> / {num(w.due)} 项</small></>:'—'}
         comparison={<span className="od-quota">下月交付 {num(w.upcoming)} 项</span>}
@@ -134,10 +124,10 @@ export function OrgDashboard(props:DashboardProps){
     </Card>
     <section ref={review} className="oi-review" aria-label="组织分析">
       <div className="od-stack">
-        <PeopleSection {...ctx}/>
+        <WorkEvidence.Provider value={hasPlan?summary:null}><PeopleSection {...ctx}/></WorkEvidence.Provider>
         <Operations {...ctx}/>
-        <Deliveries {...ctx} openWork={workMode}/>
         {children&&<OrgComparison rows={children} enter={enter} tier={tier} mode={mode} select={select}/>}
+        <Deliveries {...ctx} openWork={workMode} table={hasPlan?<WorkTable {...workProps}/>:null}/>
       </div>
     </section>
   </section>

@@ -11,7 +11,7 @@ import { num } from './org-reading'
 import { assess, type Assessment, type FocusProfile } from './focus-reading'
 
 type Props={
-  p:FocusProfile;name:string;tab:number;report:boolean;year?:number;plan:(y:number)=>void;topic:string;select:Pick;role:string;highlight:Pick
+  p:FocusProfile&{subtitle?:string};name:string;tab:number;report:boolean;year?:number;plan:(y:number)=>void;topic:string;select:Pick;role:string;highlight:Pick
   enter:(path:number[])=>void;to:(tab:number,table?:string)=>void;more:()=>void
   ask:()=>void;inspect:(id:string)=>void
 }
@@ -158,7 +158,7 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
       </Card>
     </div>
   // The four professional pages have their own lifecycle. Keep every insight chapter on this page.
-  return <OrgDashboard title={p.title} heading={name} count={n} insights={s}
+  return <OrgDashboard title={p.title} unit={p.subtitle} heading={name} count={n} insights={s}
     {...{enter,to,more,ask,inspect,report}} onEvidence={key=>{
       if(key)select(key)
       else highlight(a.roles.find(r=>!r.n&&r.slots>(r.frozen??0))?.label??'')

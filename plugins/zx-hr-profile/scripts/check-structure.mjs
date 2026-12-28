@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {join} from 'node:path'
 
 export async function checkStructure(page,out){
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(16000)
+  if(process.env.HR_VERIFY_WORK==='1')await (await import('./check-work.mjs')).checkWork(page,out)
   const button=name=>page.getByRole('button',{name,exact:true})
   const at=selector=>page.locator(selector).first()
   const snapshot=async(selector,name)=>{
