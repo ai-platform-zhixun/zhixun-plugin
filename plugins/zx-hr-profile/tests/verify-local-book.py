@@ -113,7 +113,8 @@ def main():
                     assert any(t['title']=='技能核对' for t in result['sections'][2]['tables'])
                 totals+=1
         print('PASS five units,' ,totals+1,'organization profiles, 4 dimensions, head office',groups,'groups, retained exchange service teams',flush=True)
-        assert totals+1==(63 if focused else 62)-(22-groups)
+        revised=revision=='c05cb4a729db53ff71f1926ccf3f36be'
+        assert totals+1==(63 if focused else 62)-(22-groups)+int(revised)
         if focused:assert len(actual)==17
         members=[m for m in root['directory'] if m.get('record')]
         assert len(members)==len(data)==headcount

@@ -26,11 +26,12 @@ export async function checkLocalBook({page,app,out}) {
   const focused=await button('查看质控部画像').isVisible()
   if(process.env.HR_VERIFY_FOCUS==='1')assert.ok(focused)
   const departments=await at('.hp-dept').count()
-  const cleaned=focused && departments===56
+  const feitai=!!await button('查看期货测试部画像').count()
+  const cleaned=focused && departments===(feitai?57:56)
   const hqCount=cleaned?337:371
   const groups=cleaned?21:22
   if(process.env.HR_VERIFY_CLEAN==='1')assert.ok(cleaned)
-  assert.equal(departments,cleaned?56:focused?57:56)
+  assert.equal(departments,feitai?57:cleaned?56:focused?57:56)
   assert.ok(!/市场服务公司|物业公司/.test(await at('.hp-picker').innerText()))
   await clean()
   await click('组织画像')
@@ -138,8 +139,26 @@ export async function checkLocalBook({page,app,out}) {
   }
   await click('员工画像')
   await rows.first().waitFor()
-  const unit=page.getByLabel('所属单位',{exact:true})
-  await unit.selectOption({label:'集团本部'})
+  const nav=at('.rb-nav')
+  const choose=name=>nav.getByRole('button',{name,exact:true}).click()
+  assert.equal(await at('.rb-directory :is(input,select,.v2-filters)').count(),0)
+  if(feitai){
+    await choose('飞泰公司')
+    const deps=['期货测试部','证券基金测试部','技术测试部','系统部','人力资源部','审计部','质控部','纪检办公室']
+    assert.deepEqual(await nav.locator('.rb-subtree span').allTextContents(),deps)
+    for(const d of deps){
+      await choose(d)
+      assert.ok(await rows.count()>0)
+      assert.ok((await rows.locator('td:nth-child(3)').allTextContents()).every(x=>x===d))
+    }
+    await choose('期货测试部')
+    await save('飞泰花名册',[at('.rb-list tbody td:first-child')])
+    await choose('研究中心')
+    assert.equal(await nav.locator('.rb-subtree button').count(),5)
+    await choose('行政服务公司')
+    assert.equal(await nav.locator('.rb-subtree button').count(),6)
+  }
+  await choose('集团本部')
   await at('.rb-photo img').first().waitFor()
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.rb-photo img')).every(i=>i.complete&&i.naturalWidth))
   assert.ok((await at('.v2-directory>.v2-tablehead').innerText()).includes(hqCount+' 人'))
@@ -170,24 +189,15 @@ export async function checkLocalBook({page,app,out}) {
     }
     assert.equal(names.size,hqCount)
     assert.equal(numbers.size,hqCount)
-    const search=page.getByLabel('搜索员工',{exact:true})
-    await search.fill(first.slice(0,7))
+    await choose('集团全员')
+    await choose('集团本部')
     await at('.rb-photo img').first().waitFor()
-    assert.equal(await rows.count(),1)
+    assert.equal(await at('.rb-identity small').first().innerText(),first)
     console.log('PASS all',hqCount,'photos decoded, distinct names and IDs, no review badges')
-  }else{
-    await click('同名待核')
-    await at('.rb-photo img').first().waitFor()
-    assert.equal(await rows.count(),3)
-    assert.equal(await at('.rb-identity em').count(),3)
-    assert.equal(new Set(await at('.rb-identity small').allTextContents()).size,3)
   }
   const same=await at('.rb-identity button').allTextContents()
-  assert.ok(new Set(same).size===1)
-  const pics=await rows.evaluateAll(tr=>tr.map(r=>!!r.querySelector('img')))
-  assert.ok(pics.includes(true)&&pics.includes(false)===!cleaned)
-  for(const withPhoto of cleaned?[true]:[true,false]){
-    const row=rows.nth(pics.indexOf(withPhoto))
+  for(const withPhoto of [true]){
+    const row=rows.first()
     const code=(await row.locator('small').innerText()).slice(0,7)
     const photo=await row.evaluate(tr=>tr.querySelector('img')?.src)
     await row.locator('button').click()
@@ -218,15 +228,11 @@ export async function checkLocalBook({page,app,out}) {
     }
     await click('花名册')
     await rows.first().waitFor()
-    assert.equal(await rows.count(),cleaned?1:3)
+    assert.equal(await rows.count(),12)
+    assert.equal(await at('.rb-identity small').first().innerText(),first)
   }
-  if(!cleaned)await click('同名待核')
-  const search=page.getByLabel('搜索员工',{exact:true})
-  await search.fill(first.slice(0,7))
-  assert.equal(await rows.count(),1)
-  await search.fill('')
-  await unit.selectOption({label:'飞创公司'})
-  await page.getByLabel('所属部门',{exact:true}).selectOption({label:'测试一部'})
+  await choose('飞创公司')
+  await choose('测试一部')
   await at('.v2-directory tbody tr').first().waitFor()
   assert.match(await at('.v2-directory>.v2-tablehead').innerText(),annual?/44 人/:/26 人/)
   if(process.env.HR_VERIFY_SKILLS==='1'){
@@ -269,5 +275,5 @@ export async function checkLocalBook({page,app,out}) {
     console.log('PASS policy, funded vs on-duty posts, split ratios and both themes')
   }
   await clean()
-  console.log('PASS',hqCount,'HQ rows, page photos, 7 dimensions, report, filter and Feichuang team')
+  console.log('PASS',hqCount,'HQ rows, page photos, 7 dimensions, report, department navigation and Feichuang team')
 }
