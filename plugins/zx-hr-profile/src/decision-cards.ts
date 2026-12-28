@@ -84,7 +84,7 @@ function organization(x: Data, r: Reading, id?: string): Summary[] {
     priorities = {
       title:'重点工作',tab:3,label:'已验收 / 全年计划',value:String(plan.done),unit:'/ '+plan.total+' 项',
       progress:plan,change:monthChange(series,'项'),detail:issue,warning:!!key,projects:!!key,
-      basis:key ? ['累计验收　'+comparison(series,11,' 项')+'（10 月为演示补值）',issue] : unit!.text,
+      basis:key ? ['累计验收　'+comparison(series,11,' 项')+'（10 月为补录值）',issue] : unit!.text,
     }
   } else if (progress) {
     const done = progress.people.length - progress.pending.length

@@ -16,10 +16,12 @@ const dist = facePreview ? resolve(process.env.HR_FACE_PACKAGE, 'dist') : resolv
 const { apply, registerProfile } = await import(pathToFileURL(join(dist, 'index.js')).href)
 
 const folder = await mkdtemp(join(tmpdir(), 'portrait-electron-'))
-const out = process.env.HR_EVIDENCE
+const rosterCheck=process.env.HR_LAYOUT==='roster-local'
+const out = rosterCheck ? undefined : process.env.HR_EVIDENCE
 const interactive=process.env.HR_LAYOUT==='inspect'
 const smoke=interactive && process.argv.includes('--smoke')
 let app, release, page, api, live
+let privateRoster=false
 if (process.env.HR_LAYOUT === 'engine' || process.env.HR_LAYOUT === 'tag-demo' || process.argv.includes('--demo') || (interactive && smoke)) process.env.ZHIXUN_HR_TAG_HOME = folder
 try {
   if (out) await mkdir(out, { recursive: true })
@@ -148,7 +150,12 @@ try {
         body,
       }),
     )
-    return { text: await r.text(), status: r.status }
+    const text=await r.text()
+    if(r.ok && !privateRoster && JSON.parse(body).path?.length===0) {
+      const value=JSON.parse(text)
+      privateRoster=value?.model==='2.0' && value.edition==='local'
+    }
+    return { text, status: r.status }
   })
   const streams = new Map()
   let rejectedOnce = false
@@ -261,7 +268,10 @@ try {
     await page.locator('.hp-start nav').waitFor()
     if (out && !compare && !['reading','ribbon','leadership','portrait-v2'].includes(process.env.HR_LAYOUT)) await page.screenshot({ path: join(out, '首页.png') })
   }
-  if (process.env.HR_LAYOUT === 'portrait-v2') {
+  if (process.env.HR_LAYOUT==='portrait-v2') await page.locator('.hp-unit').first().waitFor({timeout:30000})
+  if (rosterCheck || (privateRoster && process.env.HR_LAYOUT==='portrait-v2')) {
+    await (await import('./check-local-book.mjs')).checkLocalBook({page,app,out:process.env.HR_BOOK_EVIDENCE||out})
+  } else if (process.env.HR_LAYOUT === 'portrait-v2') {
     await (await import('./portrait-v2-check.mjs')).checkV2({page,app,out})
   } else if (process.env.HR_LAYOUT === 'leadership') {
     await (await import('./leadership-check.mjs')).checkLeadership({page,desk,capture,app})
@@ -332,7 +342,7 @@ try {
       if (out) await page.screenshot({path:join(out,'画像首页-'+theme+'.png')})
     }
   }
-  if (interactive || demo || ['portrait-v2','leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
+  if (interactive || demo || rosterCheck || ['portrait-v2','leadership','profile-height','rotation','basis','executive','insight','conversation','layer-person','layer-org','reading-roles','scope-coverage','roster-sample','dimension-insights'].includes(process.env.HR_LAYOUT)) {
     console.log('PASS layered pages')
   } else if (process.env.HR_LAYOUT === 'tag-demo') {
     await (await import('./tag-demo-check.mjs')).checkTagDemo({page,app,out})
@@ -1279,7 +1289,7 @@ try {
   }
   }
 } catch (e) {
-  if (out && page && process.env.HR_LAYOUT !== 'engine') await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
+  if (out && page && !privateRoster && process.env.HR_LAYOUT !== 'engine') await page.screenshot({ path: join(out, 'diagnostic.png') }).catch(() => {})
   throw e
 } finally {
   try {

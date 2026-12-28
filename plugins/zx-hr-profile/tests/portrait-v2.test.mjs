@@ -22,10 +22,34 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   const before=await digest()
   const root=await get({path:[],tags:[]})
   assert.equal(root.model,'2.0')
-  assert.equal(root.directory.length,1532)
+  const book=root.edition==='local'
+  assert.equal(root.directory.length,book?1115:1532)
+  if (process.env.HR_VERIFY_LOCAL_BOOK==='1') assert.ok(book)
+  if (book) {
+    const hq=root.directory.filter(m=>m.unit==='集团本部')
+    assert.equal(hq.length,371)
+    assert.equal(new Set(hq.map(m=>m.record.number)).size,371)
+    assert.ok(hq.every(m=>!m.job&&!m.skills&&m.fresh==null))
+    assert.equal(hq.filter(m=>m.record.review).length,3)
+    assert.equal(hq.filter(m=>m.record.photo).length,346)
+    assert.ok(!JSON.stringify(root).includes('data:image/'))
+    const ids=hq.slice(0,12).map(m=>m.id)
+    const response=await post({op:'rosterPhotos',ids})
+    assert.equal(response.status,200)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+    const {photos,revision}=await response.json()
+    assert.equal(revision,root.revision)
+    assert.ok(hq.slice(0,12).every(m=>!!photos[m.id]===m.record.photo))
+    assert.ok(Object.keys(photos).every(k=>ids.includes(k)))
+    for(const bad of [[],[ids[0],ids[0]],['?'],hq.slice(0,13).map(m=>m.id)]){
+      assert.equal((await post({op:'rosterPhotos',ids:bad})).status,400)
+    }
+    assert.equal((await post({op:'rosterPhotos',ids,path:[]})).status,400)
+    assert.equal((await post({op:'rosterPhotos',ids:[root.directory.find(m=>m.unit==='飞创公司').id]})).status,503)
+  }
   const unit=root.units.findIndex(v=>v.label==='飞创公司')
   assert.equal(root.units[unit].count,402)
-  const services=['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(root.revision)
+  const services=book||['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(root.revision)
   if(process.env.HR_VERIFY_SERVICES==='1')assert.ok(services)
   assert.equal(root.structure[unit].length,services?16:14)
   if(services){
@@ -96,7 +120,7 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.equal(team.profile.sections[2].tables[0].rows.filter(r=>r.values.at(-1).startsWith('排期冲突')).length,2)
   assert.match(JSON.stringify(team.profile),/萧晗和/)
   assert.deepEqual((await get({...query,refresh:true})).profile,team.profile)
-  const employee=root.directory.find(v=>v.name==='萧晗和').id
+  const employee=root.directory.find(v=>v.unit==='飞创公司'&&v.name==='萧晗和').id
   const person=await get({employee})
   assert.deepEqual(person.profile.sections.map(x=>x.title),['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度'])
   assert.match(JSON.stringify(person.profile),/专家接手/)
@@ -117,7 +141,7 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.match(feedback.tables[0].source,/E74/)
   assert.doesNotMatch(JSON.stringify(feedback),/匿名|工时|绩效/)
   assert.equal((await post({employee,op:'selfPreview'})).status,400)
-  const expert=await get({employee:root.directory.find(v=>v.name==='杜旭轩').id})
+  const expert=await get({employee:root.directory.find(v=>v.unit==='飞创公司'&&v.name==='杜旭轩').id})
   assert.match(expert.profile.sections[6].heading,/工作活力/)
   assert.equal((await post({employee:'E11-9999999'})).status,503)
   assert.equal((await post({path:[999]})).status,400)

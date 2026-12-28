@@ -18,7 +18,8 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   const {profile}=await load(member.path)
   assert.ok(profile.insights,'The organization needs three recent, scoped assessments')
   const {team,work,run}=profile.insights
-  const exchange=['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(group.revision)
+  const book=group.edition==='local'
+  const exchange=book||['6afb36823f03c7921d0f060f0cee5aa8','00e8ea128e21159cac813b9c0386ed2f'].includes(group.revision)
   const planned=profile.sections[0].tables.some(t=>t.title==='岗位职责')
   const monthly=planned||group.revision==="dc3251a4ac46c53082b944761cb57ace"
   assert.equal(team.last,20)
@@ -50,13 +51,30 @@ test('V2 leadership cards keep periods, roles and concurrent assignments separat
   assert.equal(run.trend.at(-1)[1],monthly?109.96:105.07)
   assert.equal(run.change,monthly?2.9:0.04)
   assert.equal(run.yearChange,monthly?6.25:null)
-  assert.equal(run.rank,monthly?4:7)
-  assert.equal(run.peers,exchange?64:62)
+  assert.equal(run.rank,book?1:monthly?4:7)
+  assert.equal(run.peers,book?34:exchange?64:62)
   assert.equal(run.leave,88)
   assert.equal(run.travel,monthly?2:0)
   assert.equal(run.lastTravel,1)
   assert.equal(run.lastLeave,80)
   assert.equal(run.follow[0][2],monthly?71:57.5)
+  if(book){
+    assert.equal(group.profile.insights,undefined)
+    const rows=group.profile.bookOverview.children
+    assert.equal(rows.length,5)
+    assert.equal(rows.reduce((s,v)=>s+v.count,0),1115)
+    assert.equal(rows.reduce((s,v)=>s+v.groups,0),56)
+    assert.ok(!JSON.stringify(group.profile).match(/演示|资料来源|本地资料|本部花名册/))
+    const hq=await load(rows.find(r=>r.label==='集团本部').path)
+    assert.equal(hq.profile.count,371)
+    assert.equal(hq.profile.bookOverview.children.length,22)
+    assert.ok(hq.profile.sections.slice(2).every(s=>!s.tables.length))
+    const unit=await load([member.path[0]])
+    assert.equal(unit.profile.insights.children.length,16)
+    assert.equal(unit.profile.insights.run.peers,4)
+    assert.equal(unit.profile.insights.children.reduce((s,v)=>s+v.count,0),402)
+    return
+  }
   assert.equal(group.profile.insights.run.rank,null)
   const rows=group.profile.insights.children
   assert.equal(rows.length,7)

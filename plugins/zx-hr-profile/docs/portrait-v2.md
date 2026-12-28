@@ -1,4 +1,35 @@
-# 人力工作台 1.0.49　集团画像 V2.1
+# 人力工作台 1.0.50　集团画像 V2.1
+
+## 1.0.50 本部员工花名册
+
+P15 · K197 K199 K200 H089 H091。领导从工作台首页进入员工画像，在集团花名册选择集团本部。按部门、姓名、档案编号或职级筛选，点姓名查看本人资料。返回后保留筛选和页码。同名的人各有独立编号，保留数字后缀，只提示同名待核。原始姓名、履历、照片仅在授权本机显示。详情缺字段留空，缺少维度证据时说明缺项。首页、列表、个人、组织和汇报都按业务内容展示，不按批次来源加角标、列或分组。
+
+组织结构按单位与下设部门展示。人员配置展示在岗人数、占比或职级分布。集团、本部及其下设部门缺少可比的岗位、考勤或验证结果时，不把局部指标推成整体，不推测编制或性格。本部职级不能替代岗位。本部成员沿用七个维度，基本信息、关键历练、成就信息可查登记内容。其他单位沿用 1.0.49 的分层洞察和四维证据。历史履历不建立当前组织关系。
+
+### 本机验证
+
+Windows，Node 24.22.2，使用已安装的离线依赖、本地 Python 和 Electron。按[数据部署](local-data.md)核对版本和授权目录。以下命令在插件目录运行。
+
+```powershell
+$env:ZHIXUN_HR_DATA_DIR = (Resolve-Path -LiteralPath data).Path
+$env:ZHIXUN_HR_PYTHON = (Resolve-Path -LiteralPath data/python/Scripts/python.exe).Path
+$env:ZHIXUN_HR_PREVIEW_FALLBACK = '0'
+$env:HR_VERIFY_V2 = '1'
+$env:HR_VERIFY_LOCAL_BOOK = '1'
+$env:HR_VERIFY_PLAN = '1'
+$env:HR_VERIFY_SERVICES = '1'
+$env:HR_ELECTRON = (Resolve-Path -LiteralPath ../../../zhixun-desktop/apps/desktop/node_modules/electron/dist/electron.exe).Path
+$env:HR_LIVE = '0'
+$env:HR_LAYOUT = 'roster-local'
+$env:npm_config_offline = 'true'
+npm.cmd run typecheck
+npm.cmd test
+& $env:ZHIXUN_HR_PYTHON -B tests/verify-portrait-v2.py
+node scripts/portrait-electron.mjs
+.\preview-portrait.cmd --smoke
+```
+
+实际核查五个单位、56 个部门、1,115 份个人画像与 62 份组织画像。本部 371 人，22 个部门，346 张照片，三条同名分别核对。验证无图、翻页、姓名下钻、返回、职级分布、七个维度、汇报与飞创测试部门。专用窗口检查只保存组织概览和遮挡姓名照片后的列表。不要在共享环境开启员工调试截图。独立预览通过不能代替综合桌面签收、浏览器或 Linux 后端验收。
 
 ## 1.0.49 组织队伍、运行和交付
 

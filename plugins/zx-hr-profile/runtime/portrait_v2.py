@@ -1,4 +1,4 @@
-"""Live projections for the approved, synthetic 2026-11-30 DuckDB. No persistent writes."""
+"""Read-only projections for approved simulations and the local head-office roster."""
 from collections import defaultdict as V2Groups
 from pathlib import Path as V2Path
 import hashlib as v2_hash
@@ -10,11 +10,14 @@ V2_EXCHANGE_SHA = "6afb36823f03c7921d0f060f0cee5aa86e9b7dcb42517efd82c3a44c97db7
 V2_BOARD_SHA = "00e8ea128e21159cac813b9c0386ed2f9f87d6fb8f8785a53a40c9f7123c68bb"
 V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
+V2_BOOK_SHA = "a231078f3b91bc5bb38b34405f5daf76ff1a81a25f909c291aaa1d4fcaffac0f"
 
 
-def v2_approved(file):
+def v2_approved(file, *, allow_roster=True):
     with V2Path(file).open("rb") as stream:
-        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA)
+        digest=v2_hash.file_digest(stream,"sha256").hexdigest()
+    return (allow_roster and digest==V2_BOOK_SHA) or digest in (
+        V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA, V2_EXCHANGE_SHA, V2_BOARD_SHA)
 
 
 def v2_table(title, headings, rows, source, links=False):
@@ -44,16 +47,25 @@ def v2_validated(assignment):
 
 
 def v2_read(db, body):
-    if (body.get("op") is not None or body.get("tags")
+    photos=body.get("op")=="rosterPhotos"
+    if not photos and (body.get("op") is not None or body.get("tags")
             or set(body)-{"path","tags","employee"}):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','R01')").fetchall()}
+    book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
                revision=(V2_BOARD_SHA if "O27" in tables else V2_EXCHANGE_SHA if exchange else V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
+    if book:
+        out.update(edition="local",revision=V2_BOOK_SHA[:32])
+    if photos:
+        if not book:
+            raise ValueError("No local roster")
+        out["photos"]=v2_book_photos(db,body)
+        return out
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
           a.记录号 AS 任职,a.职务,a.职级,a.起日 AS 现岗起日,
@@ -63,14 +75,15 @@ def v2_read(db, body):
         FROM E11 e JOIN E21 a ON e.记录号=a.员工 JOIN O21 z ON z.记录号=a.岗位额度
         JOIN O12 j ON z.岗位=j.记录号 JOIN O11 d ON z.部门=d.记录号
         JOIN O11 u ON u.记录号=d.上级
-        WHERE a.关系='主岗' AND e.在册状态='在册' AND a.起日<=DATE '2026-11-30'
+        WHERE a.关系='主岗' AND e.在册状态='在册' AND (a.起日 IS NULL OR a.起日<=DATE '2026-11-30')
           AND (a.止日 IS NULL OR a.止日>=DATE '2026-11-30')""")
     if identity:
         db.execute("CREATE TEMP TABLE v2_scope AS SELECT * FROM v2_roster WHERE 员工=?", [identity])
         who = v2_records(db, "SELECT * FROM v2_scope")
         if len(who) != 1:
             raise ValueError("Employee outside snapshot")
-        out["profile"] = v2_person(db, who[0], planned)
+        local = v2_book_person(db,who[0]) if book else None
+        out["profile"] = local if local is not None else v2_person(db, who[0], planned)
         return out
     grouped = V2Groups(list)
     for uid, unit, did, name, count in db.execute("""
@@ -99,7 +112,20 @@ def v2_read(db, body):
         out["catalog"] = db.execute("""SELECT j.岗位族,j.名称,a.名称,r.要求,r.最低履职,
           r.准入,j.核心任务,j.验收条件 FROM O22 r JOIN O12 j ON j.记录号=r.岗位
           JOIN E31 a ON a.记录号=r.能力 ORDER BY r.记录号""").fetchall()
+        if book:
+            records={e:dict(number=f"HB-{n:04d}",grade=g if g not in ("未登记","—") else None,
+                            review=flag,photo=pic,education=edu,history=exp)
+                     for e,n,g,flag,pic,edu,exp in db.execute("""SELECT b.员工,b.原表行,s.职级,b.同名待核,p.员工 is not null,
+                         len(string_split(b.教育经历,chr(10))),len(string_split(b.工作经历,chr(10))) FROM R01 b
+                         JOIN v2_roster s ON s.员工=b.员工 LEFT JOIN R02 p ON p.员工=b.员工""").fetchall()}
+            for row in out["directory"]:
+                if row["id"] in records:
+                    row.update(record=records[row["id"]],job="",family="")
+            out["directory"].sort(key=lambda row:("record" not in row,row["path"],row["id"]))
     db.execute("CREATE TEMP TABLE v2_scope AS SELECT * FROM v2_roster WHERE "+where, args)
+    if book and (not scope_path or units[scope_path[0]]["id"]=="O11-0000002"):
+        out["profile"]=v2_book_organization(db,scope_path,name,unit,units,structure)
+        return out
     if len(scope_path)<2:
         labels=structure[scope_path[0]] if scope_path else units
         out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
@@ -641,7 +667,7 @@ def v2_planned_sections(db,count,fresh,checked,outside,work):
         v2_table("基础建设","建设事项 公司年度目标 部门协作内容",bases,"公司八项基础建设仅列本部门的协作范围。"),
         v2_table("权责明细","部门职责 岗位 分工 交付责任",[r[1:] for r in assignments],"按部门职责查岗位分工，项目关系不改变行政归属。"),
         v2_table("管理跨度","管理职责 负责人 直接汇报人数 直接汇报人",coverage,"只计直接行政汇报，未重复计入下一级人员。"),
-        v2_table("直属关系","员工 岗位 职务 直属上级 上级职务",[r[:-1] for r in reporting],"演示任职与行政汇报关系，点击员工姓名查看履历。",True)
+        v2_table("直属关系","员工 岗位 职务 直属上级 上级职务",[r[:-1] for r in reporting],"点击姓名查看员工履历。",True)
     ],[["岗位类别",len(positions)],["年度应用",len(apps)],["基础建设",len(bases)]])
     readiness=fetch("""SELECT c.员工,c.姓名,p.关键职责,m.姓名,p.应备人数,p.接手时限,
         p.准备状态,b.安排,b.计划日,p.复核依据
@@ -763,7 +789,7 @@ def v2_service_sections(db, count, fresh, positions, previous, people):
         branches=[(leads[e][2]+' · '+n,len(spans[e])) for e,n in spans[root] if e in leads]
         org["hierarchy"]=dict(label=leads[root][2],span=len(spans[root]),branches=branches,
                               direct=len(spans[root])-len(branches))
-    org["basis"]="2026 年 11 月末 · 部门职责与行政汇报为演示设定"
+    org["basis"]="2026 年 11 月末 · 部门职责与行政汇报"
     gaps=sum(max(0,p[-1]) for p in positions)
     gap=f"可补 {gaps} 人" if gaps else "现有岗位均已配齐"
     excess=sum(max(0,-p[-1]) for p in positions)
@@ -796,7 +822,7 @@ def v2_org(db,name,unit,level,monthly,planned=False,exchange=False):
         f"近三年首次加入集团占 {v2_rate(fresh,count)}。其中 {outside} 人有更早的工作记录，{checked} 人有已核实的集团外履历。"
         f"当前覆盖 {len(groups)} 个岗位族，{groups[0][0]}人数最多。",
         [v2_table("专业分布","岗位族 在岗人数 集团新人",groups,"E11、E21、O12、O21 有效主岗"),
-         v2_table("组织归属","单位 部门 在岗人数 集团新人 岗位族数",org_rows,"O11 组织层级，物业与行政服务本级分列")],
+         v2_table("组织归属","单位 部门 在岗人数 集团新人 岗位族数",org_rows,"O11 组织层级与当前主岗")],
         [["主岗人数",count],["集团新人",fresh],["岗位族",len(groups)]],[[f,n] for f,n,_ in groups[:6]])
     duties=db.execute("""SELECT d.名称,a.岗位族,a.职责,a.性质 FROM O13 a JOIN O11 d ON d.记录号=a.组织
        WHERE a.组织 IN (SELECT 部门号 FROM v2_scope) AND a.生效日<=DATE '2026-11-30'
@@ -942,7 +968,7 @@ def v2_org(db,name,unit,level,monthly,planned=False,exchange=False):
     if sustained:
         workload["tables"].append(v2_table("持续高负荷","员工 部门 9月投入率 10月投入率 11月投入率",
            [(e,n,d,*(f"{x:.1f}%" for x in rates)) for e,n,d,*rates in sustained],
-           "连续三个月投入率超过 110%，仅用于本次排班演示",True))
+           "连续三个月投入率超过 110%，供排班参考",True))
     if insights["run"]["follow"]:
         workload["tables"].append(v2_table("近期加班","员工 近三月合计 本月小时",
                   insights["run"]["follow"],"E61 连续三个月已核，按批准加班小时排序，最多列三名",True))
@@ -951,6 +977,121 @@ def v2_org(db,name,unit,level,monthly,planned=False,exchange=False):
         sections=[structure,staffing,capability,workload],focus=2,
         metrics=[["主岗人数",f"{count:,}"],["集团新人",str(fresh)],["独立履职人数",str(len(people))],
                  ["通过验收",f"{passed}/{all_results}"]])
+
+def v2_book_image(mime, photo):
+    import base64
+    if photo is None:
+        return None
+    if mime not in ("image/jpeg", "image/png") or len(photo)>2*1024*1024:
+        raise ValueError("Unsupported portrait")
+    return "data:"+mime+";base64,"+base64.b64encode(photo).decode("ascii")
+
+
+def v2_book_photos(db, body):
+    ids=body.get("ids")
+    if (set(body)!={"op","ids"} or not isinstance(ids,list) or not 1<=len(ids)<=12
+            or any(not isinstance(key,str) or len(key)!=11 for key in ids)
+            or len(set(ids))!=len(ids)):
+        raise ValueError("Invalid roster page")
+    rows=db.execute("""SELECT r.员工,p.媒体类型,p.照片 FROM R01 r
+           LEFT JOIN R02 p ON p.员工=r.员工 WHERE r.员工 IN (SELECT unnest(?))""",[ids]).fetchall()
+    if len(rows)!=len(ids):
+        raise ValueError("Outside the local roster")
+    return {key:v2_book_image(mime,data) for key,mime,data in rows if data is not None}
+
+
+def v2_book_person(db, who):
+    """Keep original lines. A job history and a grade cannot establish personal evaluations."""
+    row=db.execute("""SELECT b.原表行,b.基本信息,b.教育经历,b.工作经历,b.绩效,b.同名待核,p.媒体类型,p.照片
+        FROM R01 b LEFT JOIN R02 p ON p.员工=b.员工 WHERE b.员工=?""",[who["员工"]]).fetchone()
+    if row is None:
+        return None
+    number,basic,edu,history,perf,review,mime,image=row
+    code=f"HB-{number:04d}"
+    grade=who["职级"] if who["职级"] not in ("未登记","—") else None
+    def lines(text):
+        return [(str(i),s) for i,s in enumerate((text or '').splitlines(),1) if s.strip() and s.strip()!='—']
+    education,work=lines(edu),lines(history)
+    ratings=[]
+    for line in (perf or '').splitlines():
+        year,_,value=line.partition(" ")
+        ratings.append((year,"" if value.strip() in ("","—") else value.strip()))
+    facts=dict(number=code,grade=grade,basic=basic or "",education=edu or "",history=history or "",
+               performance=perf or "",review=review,picture=v2_book_image(mime,image))
+    ref="编号 "+code
+    note="同名待核，按独立编号保留。" if review else ""
+    basic_section=v2_section("基本信息",who["部门"]+(" · "+grade if grade else ""),
+        note,[
+            v2_table("任职信息","编号 所属部门 职级 同名核对",[(code,who["部门"],grade,"待核" if review else "")],ref),
+            v2_table("基本资料","序号 内容",lines(basic),ref+" · 基本信息"),
+            v2_table("教育经历","序号 经历",education,ref+" · 教育经历")],
+        [["编号",code],["职级",grade],["教育经历",len(education) if education else None]])
+    timeline=v2_section("关键历练",f"{len(work)} 段工作经历" if work else "未提供工作经历",
+        "",
+        [v2_table("工作经历","序号 日期与工作经历",work,ref+" · 工作经历")],[["经历条数",len(work) or None]])
+    def missing(title,source):
+        return v2_section(title,"暂无"+title+"记录","需有"+source+"才能判断。",[],[])
+    achievement=v2_section("成就信息","年度绩效" if any(v for _,v in ratings) else "未登记绩效结果",
+        "",[v2_table("绩效记录","年度 登记结果",ratings,ref+" · 绩效")],[])
+    parts=[basic_section,timeline,missing("能力素质","技能申报、专业评审或履职验证记录"),
+           missing("性格特点","经核实的行为记录"),achievement,missing("工作投入","出勤与工时记录"),
+           missing("敬业度","已授权的回访资料")]
+    return dict(title=who["姓名"],subtitle=who["单位"]+" / "+who["部门"],headline=basic_section["heading"],
+        detail=note,metrics=[["编号",code],["职级",grade]],sections=parts,focus=0,bookRecord=facts)
+
+
+def v2_book_organization(db, path, name, unit, units, tree):
+    """The current book has no prior snapshots, staffing targets or time records."""
+    level="集团" if not path else "本部" if len(path)==1 else "分组"
+    stats=db.execute("""SELECT a.部门号,count(*),count(p.员工),
+             count(b.教育经历),count(b.工作经历),count(*) FILTER (WHERE b.同名待核),
+             countif(b.员工 is not null and a.职级 not in ('未登记','—'))
+             FROM v2_scope a LEFT JOIN R01 b ON a.员工=b.员工 LEFT JOIN R02 p ON a.员工=p.员工 GROUP BY 1""").fetchall()
+    by_id={row[0]:row[1:] for row in stats}
+    count,photos,educations,work,unresolved,grades=[sum(col) for col in zip(*by_id.values())]
+    children=[]
+    if not path:
+        for i,node in enumerate(units):
+            children.append(dict(label=node['label'],count=node['count'],groups=len(tree[i]),path=[i]))
+    elif len(path)==1:
+        for d in tree[path[0]]:
+            n,pics,ed,exp,pending,levels=by_id[d["id"]]
+            children.append(dict(label=d['label'],count=n,photos=pics,education=ed,work=exp,review=pending,grades=levels,
+                                 path=path+[d["index"]]))
+    members=[]
+    if len(path)==2:
+        members=db.execute("""SELECT v.员工,v.姓名,v.职级,printf('HB-%04d',r.原表行),
+                    if(r.同名待核,'同名待核','') FROM v2_scope v JOIN R01 r ON r.员工=v.员工
+                    ORDER BY r.原表行""").fetchall()
+    overview=dict(level=level,photos=photos,education=educations,work=work,review=unresolved,grades=grades,
+                  groups=len(stats),children=children)
+    if not path:
+        structure=v2_table("单位与部门","单位 部门数 下设部门",
+            [(c["label"],c["groups"],"、".join(d["label"] for d in tree[i])) for i,c in enumerate(children)],"组织层级")
+        staffing=v2_table("人员分布","单位 在岗人数 占集团比例",
+            [(c["label"],c["count"],f"{100*c['count']/count:.1f}%") for c in children],"按当前所属部门统计")
+        heading=f"{len(units)} 个单位，{len(stats)} 个部门"
+        detail="按单位查看下设部门。"
+        largest=max(children,key=lambda c:c["count"])
+        staffing_text=f"{largest['label']}在岗人数最多，共 {largest['count']} 人，占集团的 {100*largest['count']/count:.1f}%。"
+    else:
+        structure=v2_table("部门设置","所属单位 部门",[(name,d["label"]) for d in children]
+            if children else [(unit,name)],"组织层级")
+        heading=f"下设 {len(stats)} 个部门" if children else name
+        detail="暂缺核定岗位与汇报关系。"
+        staffing=v2_table("职级分布","职级 在岗人数",db.execute("""SELECT nullif(职级,'未登记'),count(*) FROM v2_scope
+            GROUP BY 1 ORDER BY 2 DESC,1""").fetchall(),"按当前职级统计")
+        staffing_text=f"{grades} 人已登记职级。"+(f"{unresolved} 人同名待核。" if unresolved else "")
+    staff_tables=[staffing]
+    if members:staff_tables.append(v2_table("在岗人员","员工 职级 编号 核对",members,"点击姓名查看履历",True))
+    def gap(label,scope):
+        return v2_section(label,"暂缺完整的"+scope,"可进入各单位查看。" if not path else "",[],[])
+    parts=[v2_section("组织结构",heading,detail,[structure],[["部门数",len(stats)],["在岗人数",count]]),
+           v2_section("人员配置",f"{count:,} 人在岗",staffing_text,staff_tables,[["在岗人数",count]]),
+           gap("组织能力","任务和能力验证记录"),gap("工时投入","出勤和工时记录")]
+    return dict(title=name,subtitle=unit or level,count=count,headline=heading,detail=detail,metrics=[["在岗人数",count]],
+                focus=0,sections=parts,bookOverview=overview)
+
 
 def v2_leadership(db):
     """Only approved management records. Anonymous surveys have no individual join key."""
@@ -1006,7 +1147,7 @@ def v2_person(db, who, planned=False):
     jobs=q("""SELECT j.名称,d.名称,t.关系,t.起日,t.止日,t.投入份额 FROM E21 t JOIN O21 o ON o.记录号=t.岗位额度
               JOIN O12 j ON j.记录号=o.岗位 JOIN O11 d ON d.记录号=o.部门 WHERE t.员工=? ORDER BY t.起日 DESC""")
     history=q("SELECT 行业,岗位族,开始日,结束日,核验 FROM E14 WHERE 员工=? ORDER BY 开始日 DESC")
-    certs=q("SELECT 名称,等级,取得日,截止日,核验 FROM E13 WHERE 员工=? ORDER BY 取得日 DESC")
+    certs=q("SELECT replace(名称,'（演示）',''),等级,取得日,截止日,核验 FROM E13 WHERE 员工=? ORDER BY 取得日 DESC")
     titles=[v2_table("岗位与职责","岗位 部门 关系 生效日 止日 份额（%）",jobs,"E21 任职、O21 额度、O12 岗位"),
             v2_table("教育经历","专业 学历 学位 结果 核验",edu,"E12 教育经历")]
     transfers=q("SELECT 生效日,变动,原岗交接 FROM E22 WHERE 员工=? ORDER BY 生效日 DESC,记录号")

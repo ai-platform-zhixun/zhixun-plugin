@@ -69,7 +69,12 @@ export function registerProfile(ctx: Context, scopedChat: boolean, read: typeof 
           return streamResponse((signal, send) => generate(ctx, body, signal, read, send), parent, () => { pending-- })
         }
         if (isRosterTask(body) || isPrompt(body)) return json({ error: 'model' }, 403)
-        if (body.op === 'tag') {
+        if (body.op === 'rosterPhotos') {
+          const ids=body.ids
+          if (Object.keys(body).length!==2 || !Array.isArray(ids) || !ids.length || ids.length>12 ||
+              ids.some(id=>typeof id!=='string'||!/^E11-\d{7}$/.test(id)) || new Set(ids).size!==ids.length)
+            return json(null,400)
+        } else if (body.op === 'tag') {
           if (!validTagRequest(body)) return json(null, 400)
         } else if (body.op === 'analysis') {
           if (Object.keys(body).length !== 1) return json(null, 400)

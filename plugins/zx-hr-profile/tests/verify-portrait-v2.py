@@ -25,6 +25,13 @@ def check(db, query, expected):
 def main():
     path = Path(os.environ.get("ZHIXUN_HR_DATA_DIR", ROOT / "data")) / "engine/hr-data.duckdb"
     assert v2_approved(path)
+    with duckdb.connect(str(path),read_only=True,config={"enable_external_access":False,"threads":2}) as probe:
+        local=("R01",) in probe.execute("SHOW TABLES").fetchall()
+    if local:
+        import runpy
+        os.environ['ZHIXUN_HR_DATA_DIR']=str(path.parents[1])
+        runpy.run_path(str(ROOT/'tests/verify-local-book.py'),run_name='__main__')
+        return
     size = path.stat().st_size
     with duckdb.connect(str(path), read_only=True, config={"enable_external_access":False,"threads":2}) as db:
         tables = db.execute("SHOW TABLES").fetchall()

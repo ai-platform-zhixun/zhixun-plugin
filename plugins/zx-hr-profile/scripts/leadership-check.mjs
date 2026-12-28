@@ -106,7 +106,7 @@ export async function checkLeadership({page,desk,capture,app}) {
   await snap('02-集团洞察')
   await click('查看重点工作依据',desk)
   const dialog = desk.locator('.rd-dialog[open]')
-  await dialog.getByText(/10 月为演示补值/).first().waitFor()
+  await dialog.getByText(/10 月为补录值/).first().waitFor()
   assert.match(await dialog.innerText(),/灾备演练/)
   await snap('03-工作依据')
   await page.keyboard.press('Escape')
