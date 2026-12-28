@@ -15,7 +15,9 @@ type Metric = [string, Cell]
 type Member = { id: string; name: string; unit: string; department: string; family: string; job: string;
   fresh: boolean; path: number[]; skills: string }
 type Evidence = {title: string; source: string; columns: string[]; rows: {employee?: string; values: Cell[]}[]}
+type Reporting = {label:string;span:number;direct:number;branches:[string,number][]}
 type Dimension = {title: string; heading: string; detail: string; metrics: Metric[]; bars: [string, number][];
+  basis?:string;hierarchy?:Reporting;outlook?:{current:number;next:number;roles:[string,number,number][]};
   tables: Evidence[]}
 type Profile = { title: string; subtitle: string; headline: string; detail: string;
   count?: number; newcomers?: number; insights?: OrgSignals|Rollup; metrics: Metric[]; sections: Dimension[]; focus: number }
@@ -114,7 +116,7 @@ function Catalog({group,back,openEngine}: Props) {
 function Questions({p,navigate,close}: {p:Profile; navigate:(i:number)=>void; close:()=>void}) {
   const [term,search]=useState('')
   const terms=p.sections.length===4?
-    ['新人 队伍 专业 结构','配置 缺人 编制 补岗 招聘','项目 排班 依赖 交付 并行 任务','工时 投入 加班 支援']:
+    ['分工 岗位职责 主责 复核 上级 汇报 管理跨度 结构','新人 队伍 专业 年龄 学历 职级 接续 梯队 配置 缺人 编制 补岗 招聘 授权评审','项目 排班 依赖 交付 并行 任务','工时 投入 加班 支援']:
     ['身份 背景 岗位 任职','成长 历练 经历 工作过程','专业 能力 授权 技能 360','性格 偏好','成就 成果 绩效 贡献','工时 投入 加班 出差','敬业 体验']
   const matches=p.sections.map((s,i)=>({s,i})).filter(({s,i})=>{
     if(!term.trim()) return true
@@ -146,17 +148,30 @@ function OrgTree({group,path=[],enter}:{group:GroupV2;path?:number[];enter:(path
   </Card>
 }
 
+function ReportingTree({tree,choose}:{tree:Reporting;choose:(table:string)=>void}) {
+  return <Card className="oi-tree oi-plan-tree" aria-label="部门行政汇报关系">
+    <button onClick={()=>choose('管理跨度')}><I k="org" s={20}/>{tree.label} · 直管 {tree.span} 人</button>
+    <div className="oi-branches">
+      {tree.branches.map(([role,span])=><div key={role}>
+        <button onClick={()=>choose('管理跨度')}>{role}<span>直管 {span} 人</span></button>
+      </div>)}
+      {tree.direct>0&&<div><button onClick={()=>choose('直属关系')}>直属成员<span>{tree.direct} 人</span></button></div>}
+    </div>
+  </Card>
+}
+
 function OrgDetail({p,group,path,enter,tab,inspect,more,table}:{
   p:Profile;group:GroupV2;path?:number[];enter:(path:number[])=>void;tab:number;inspect:Inspect;more:()=>void;table?:string
 }){
   const s=p.sections[tab-1]
   const [selected,choose]=useState(table)
   const current=s.tables.find(t=>t.title===selected)??s.tables.find(t=>t.rows.length)??s.tables[0]
-  return <div className="v2-body oi-detail">
+  return <div className="v2-body oi-detail" data-planned={!!s.basis}>
     <section className="v2-title"><h1>{p.title}</h1>
+      {s.basis&&<span className="oi-basis">{s.basis}</span>}
       {path?.length===2&&<Button variant="outline" onClick={more} aria-label={'成员 '+p.count}><I k="people" s={18}/>成员名册</Button>}
     </section>
-    {tab===1&&<OrgTree {...{group,path,enter}}/>}
+    {tab===1&&(s.hierarchy?<ReportingTree tree={s.hierarchy} choose={choose}/>:<OrgTree {...{group,path,enter}}/>)}
     <Card className="oi-verdict">
       <div className="v2-judgment">
         <h3>{s.title}</h3><h2>{s.heading}</h2><p>{s.detail}</p>
@@ -167,6 +182,14 @@ function OrgDetail({p,group,path,enter,tab,inspect,more,table}:{
       <nav aria-label="选择明细">{s.tables.map(t=>
         <button aria-pressed={t===current} key={t.title} onClick={()=>choose(t.title)}>{t.title}</button>)}</nav>
       <EvidenceTable key={current.title} table={current} inspect={inspect}/>
+      {s.basis&&<p className="oi-source-note">{current.source}</p>}
+    </Card>}
+    {s.outlook&&<Card className="oi-outlook">
+      <button onClick={()=>choose('年度规划')}><span>2027 年规划</span>
+        <b>{s.outlook.current} → {s.outlook.next} 人</b><I k="right" s={18}/></button>
+      {s.outlook.roles.map(([role,now,next])=><div key={role}>
+        <span>{role}</span><b>{now} → {next} 人</b>
+      </div>)}
     </Card>}
   </div>
 }

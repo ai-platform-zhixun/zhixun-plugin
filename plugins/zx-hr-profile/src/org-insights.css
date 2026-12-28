@@ -195,6 +195,31 @@
   & .oi-sources nav button{font-size:var(--oi-body);min-height:44px;color:var(--oi-muted);font-weight:550;border-bottom:3px solid transparent;padding:0 4px 10px}
   & .oi-sources nav button:is(:hover,[aria-pressed=true]){color:var(--oi-blue);border-color:var(--oi-blue)}
   & .oi-sources .v2-tablehead{display:none}
+  & .oi-basis{color:var(--oi-muted);font-size:clamp(14px,1.07cqw,18px);flex:1}
+  & .oi-source-note{color:var(--oi-muted);font-size:clamp(14px,1.03cqw,18px);line-height:1.55;margin:14px 0 0}
+  & .oi-detail[data-planned=true]{padding-top:18px;gap:15px}
+  & .oi-detail[data-planned=true] .oi-verdict .v2-judgment{flex:1}
+  & .oi-detail[data-planned=true] .oi-sources table :is(th,td){padding:12px 14px}
+  & .oi-detail>.oi-outlook{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:17px 20px}
+  & .oi-outlook :is(div,button){display:grid;gap:4px;align-content:center;padding-left:1.4cqw;color:var(--oi-muted);font-size:clamp(14px,1.1cqw,19px);text-align:left}
+  & .oi-outlook div{border-left:1px solid var(--grid)}
+  & .oi-outlook button{grid-template-columns:auto 1fr;align-items:center}
+  & .oi-outlook button span{grid-column:span 2}
+  & .oi-outlook b{color:var(--oi-ink);font:650 clamp(18px,1.38cqw,24px)/1.4 var(--oi-number)}
+  & .oi-outlook button :is(b,svg){color:var(--oi-blue)}
+  & .oi-outlook button:hover b{text-decoration:underline}
+  & .oi-tree.oi-plan-tree{padding-block:14px}
+  & .oi-plan-tree .oi-branches{grid-template-columns:repeat(4,minmax(0,1fr));max-width:1100px}
+  & .oi-plan-tree .oi-branches:before{left:12.5%;right:12.5%}
+  & .oi-plan-tree .oi-branches>div>button{padding:8px;background:var(--paper,var(--surface));border:1px solid var(--tintBorder);color:var(--oi-ink)}
+  & .oi-plan-tree .oi-branches span{margin-left:12px;font-weight:500;color:var(--oi-blue)}
+  @container (max-width: 880px) {
+    & .oi-detail>.oi-outlook{grid-template-columns:1fr 1fr}
+    & .oi-outlook button{grid-column:span 2}
+    & .oi-plan-tree .oi-branches span{display:block;margin:3px 0 0}
+    & .oi-basis{order:3;flex:0 0 100%}
+    & .oi-detail[data-planned=true] .v2-title{flex-wrap:wrap}
+  }
   & .oi-sources table :is(th,td){font-size:clamp(15px,1.13cqw,20px);padding:14px}
   & .oi-tree{--rule:color-mix(in srgb,var(--oi-blue) 36%,var(--surface));position:relative;align-items:center}
   & .oi-tree button{font-size:clamp(15px,1.1cqw,19px);min-height:44px;font-weight:550;color:var(--oi-ink);position:relative}

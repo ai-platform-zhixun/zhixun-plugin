@@ -11,7 +11,7 @@ type Team = {
 type Work = {
   due: number; met: number; upcoming: number; nextDue: string | null; items: [string,string,string,string][]
   gap: number; overlap: string | null; until: string | null; required: number; specialty: string[]
-  direction?: string; goal?: string; backup?: string; owner?: string; conflicts?:number; checks?: string[]; coverage?: [string,number][]
+  direction?: string; goal?: string; period?: string; backup?: string; owner?: string; conflicts?:number; checks?: string[]; coverage?: [string,number][]
 }
 type Run = {
   level: string; sustained:number; trend: Period[]; change: number | null; yearChange: number | null; peers: number; rank: number | null
@@ -173,7 +173,7 @@ export function OrgInsights({p,to,more,inspect,deep,setDeep}:{p:Subject;to:(i:nu
       </header>
       <div className="oi-blocks">
         <Card className="oi-panel oi-delivery">
-          <Heading icon="work" label={strategy?'十五五 · '+w.direction:'近期交付'} action="交付明细" click={()=>to(3,plan?'下月交付':'交付与验收')}/>
+          <Heading icon="work" label={strategy?(w.period??'十五五')+' · '+w.direction:'近期交付'} action="交付明细" click={()=>to(3,plan?'下月交付':'交付与验收')}/>
           <h3>{pending}</h3>
           {w.gap>0&&<p>{w.backup?'备选人'+w.backup+'已独立完成同类任务，仍需核实'+w.checks?.join('、')+'。':
              '可同时到岗 '+(w.required-w.gap)+' 人。先核对人选和授权，再决定是否错峰。'}</p>}

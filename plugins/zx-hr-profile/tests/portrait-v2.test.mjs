@@ -33,7 +33,25 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.equal(team.profile.newcomers,10)
   assert.deepEqual(team.profile.sections.map(x=>x.title),['组织结构','人员配置','组织能力','工时投入'])
   assert.match(team.profile.headline,/杜旭轩/)
-  assert.match(team.profile.detail,/试岗计划在 12 月 15 日/)
+  if (process.env.HR_VERIFY_PLAN==='1'||team.profile.sections[0].tables.some(t=>t.title==='岗位职责')) {
+    const [structure,staffing]=team.profile.sections
+    const rows=(s,title)=>s.tables.find(t=>t.title===title).rows
+    assert.equal(team.profile.insights.team.slots,20)
+    assert.equal(team.profile.insights.team.vacant,0)
+    assert.deepEqual(rows(staffing,'岗位配置').map(r=>r.values.slice(1,3)),[[3,3],[10,10],[5,5],[2,2]])
+    assert.equal(rows(structure,'岗位职责').length,4)
+    assert.equal(rows(structure,'直属关系').length,19)
+    assert.equal(rows(structure,'应用分工').length,5)
+    assert.equal(rows(staffing,'接续盘点').length,4)
+    assert.equal(rows(staffing,'在岗人员').length,20)
+    assert.match(staffing.detail,/萧晗和/)
+    assert.match(staffing.detail,/授权评审/)
+    assert.match(team.profile.detail,/授权评审计划在 12 月 15 日/)
+    assert.doesNotMatch(JSON.stringify(team.profile),/推广|试岗|寻访|制度问答/)
+    assert.doesNotMatch(JSON.stringify(structure),/集团新人|新人分布/)
+  } else {
+    assert.match(team.profile.detail,/试岗计划在 12 月 15 日/)
+  }
   assert.match(team.profile.detail,/授权、档期、原岗交接/)
   assert.equal(team.profile.sections[2].tables[0].rows.filter(r=>r.values.at(-1).startsWith('排期冲突')).length,2)
   assert.match(JSON.stringify(team.profile),/萧晗和/)
@@ -47,7 +65,11 @@ test('V2 fixed DuckDB, directory, employee evidence, privacy and idempotent read
   assert.match(JSON.stringify(person.profile.sections[1].tables[1]),/杜旭轩/)
   assert.doesNotMatch(JSON.stringify(person),/仅本人|本人演示|体验回顾V1|情境自述V1/)
   assert.match(person.profile.sections[3].heading,/审慎求证/)
-  assert.match(person.profile.sections[3].detail,/归口部门/)
+  assert.match(person.profile.sections[3].detail,/归口部门|依赖关系/)
+  if (team.profile.sections[0].tables.some(t=>t.title==='岗位职责')) {
+    assert.doesNotMatch(JSON.stringify(person.profile),/制度归口|推广|试岗|单位混用|历史费用/)
+    assert.match(JSON.stringify(person.profile),/授权评审/)
+  }
   const feedback=person.profile.sections[6]
   assert.match(feedback.heading,/主动担责/)
   assert.match(feedback.detail,/授权范围/)

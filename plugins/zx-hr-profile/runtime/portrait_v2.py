@@ -5,13 +5,14 @@ import hashlib as v2_hash
 
 V2_SHA = "1da6f1d1ea062ce8dc3947d6f663337857d4f6876cadd7fb136f2e82e49ee7fe"
 V2_MONTHLY_SHA = "dc3251a4ac46c53082b944761cb57ace1c17c17216716f426f9c06ee9875845d"
+V2_PLAN_SHA = "bbcd3128baa76876538a6cc8795ca7952e1fbb88f51e339a94fe68269e0fbe93"
 V2_DATE = "2026-11-30"
 V2_VERSION = "V2.1-20261130"
 
 
 def v2_approved(file):
     with V2Path(file).open("rb") as stream:
-        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA)
+        return v2_hash.file_digest(stream, "sha256").hexdigest() in (V2_SHA, V2_MONTHLY_SHA, V2_PLAN_SHA)
 
 
 def v2_table(title, headings, rows, source, links=False):
@@ -46,9 +47,10 @@ def v2_read(db, body):
         raise ValueError("Unsupported V2 operation")
     scope_path = body.get("path", [])
     identity = body.get("employee")
-    monthly = db.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema='main' AND table_name='O14'").fetchone()[0]
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18')").fetchall()}
+    monthly, planned = 'O14' in tables, 'O18' in tables
     out = dict(edition="simulation", version=V2_VERSION, date=V2_DATE, model="2.0",
-               revision=(V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
+               revision=(V2_PLAN_SHA if planned else V2_MONTHLY_SHA if monthly else V2_SHA)[:32], path=scope_path, tags=[], file="hr-data.duckdb")
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
           a.记录号 AS 任职,a.职务,a.职级,a.起日 AS 现岗起日,
@@ -65,7 +67,7 @@ def v2_read(db, body):
         who = v2_records(db, "SELECT * FROM v2_scope")
         if len(who) != 1:
             raise ValueError("Employee outside snapshot")
-        out["profile"] = v2_person(db, who[0])
+        out["profile"] = v2_person(db, who[0], planned)
         return out
     grouped = V2Groups(list)
     for uid, unit, did, name, count in db.execute("""
@@ -99,7 +101,7 @@ def v2_read(db, body):
         labels=structure[scope_path[0]] if scope_path else units
         out["profile"]=v2_branches(db,scope_path,labels,monthly,name,unit,"单位" if scope_path else "集团")
     else:
-        out["profile"]=v2_org(db,name,unit,"部门",monthly)
+        out["profile"]=v2_org(db,name,unit,"部门",monthly,planned)
     return out
 
 
@@ -284,14 +286,14 @@ def v2_recent_work(db, requirements, gap, peak, monthly):
     focus=[r for r in requirements if peak and r["起日"]<=peak<=r["止日"]]
     strategy=[]
     if monthly:
-        strategy=db.execute("""SELECT DISTINCT p.方向,p.阶段目标
+        strategy=db.execute("""SELECT DISTINCT p.方向,p.阶段目标,p.规划期
             FROM O14 p JOIN O31 t ON t.责任部门=p.责任部门 AND t.记录号=p.任务 AND t.关联职责=p.关联职责
             JOIN O13 h ON h.记录号=t.关联职责 AND h.组织=p.责任部门
-            WHERE p.责任部门 IN (SELECT 部门号 FROM v2_scope) AND p.规划期='十五五'
+            WHERE p.责任部门 IN (SELECT 部门号 FROM v2_scope) AND p.规划期 IN ('十五五','2026年')
             AND DATE '2026-11-30' BETWEEN p.起日 AND p.止日
             AND t.实际完成日 IS NULL AND t.状态<>'取消' AND t.承诺日=?""",[next_due]).fetchall()
-    direction,goal=strategy[0] if len(strategy)==1 else (None,None)
-    return this_month, dict(direction=direction,goal=goal,due=due,met=met,upcoming=upcoming,nextDue=next_due,items=upcoming_rows,
+    direction,goal,period=strategy[0] if len(strategy)==1 else (None,None,None)
+    return this_month, dict(direction=direction,goal=goal,period=period,due=due,met=met,upcoming=upcoming,nextDue=next_due,items=upcoming_rows,
                 gap=gap,overlap=peak,required=sum(r["最少人数"] for r in focus),
                 until=min((r["止日"] for r in focus),default=None),
                 specialty=list(dict.fromkeys(r["专长"] for r in focus)))
@@ -447,7 +449,127 @@ def v2_branches(db, path, labels, monthly, name, unit, level):
                  ["工时投入率",f"{current_rate:.1f}%" if current_rate is not None else "待核"]])
 
 
-def v2_org(db,name,unit,level,monthly):
+def v2_planned_sections(db,count,fresh,checked,outside,work):
+    """Use the department's plan, not a title match. Never treat a review as headcount."""
+    def fetch(query):
+        return db.execute(query).fetchall()
+    assignments=fetch("""SELECT h.记录号,h.职责,j.名称,b.分工,b.交付责任
+        FROM O13 h JOIN O16 b ON b.职责=h.记录号
+        JOIN O21 a ON a.记录号=b.额度 AND a.部门=h.组织 JOIN O12 j ON j.记录号=a.岗位
+        WHERE h.组织 IN (SELECT 部门号 FROM v2_scope) AND b.生效日<=DATE '2026-11-30'
+        AND (b.止日 IS NULL OR b.止日>=DATE '2026-11-30') ORDER BY b.记录号""")
+    mapping=V2Groups(dict)
+    for key,_,post,part,_ in assignments:
+        mapping[key][part]=post
+    tasks=fetch("""SELECT 类别,事项,年度目标,关联职责,部门分工 FROM O19
+        WHERE 部门 IN (SELECT 部门号 FROM v2_scope) AND 年度=2026 ORDER BY 记录号""")
+    apps=[(item,goal,*(mapping[key].get(k,'待核') for k in ('主责','配合','复核')))
+          for kind,item,goal,key,_ in tasks if kind=='应用']
+    bases=[(item,goal,scope) for kind,item,goal,_,scope in tasks if kind=='基础']
+    positions=fetch("""WITH occupied AS (
+          SELECT 岗位号,count(*) n,countif(新人) new_count,
+          countif(新人 AND 参加工作日<首入集团日) experienced_count FROM v2_scope GROUP BY 1),
+        targets AS (SELECT 岗位,max(规划人数) FILTER(WHERE 年度=2026) current_target,
+          max(规划人数) FILTER(WHERE 年度=2027) next_target,max(规划人数) FILTER(WHERE 年度=2028) future_target
+          FROM O18 WHERE 部门 IN (SELECT 部门号 FROM v2_scope) GROUP BY 1)
+        SELECT j.名称,j.核心任务,j.交付物,t.current_target,coalesce(o.n,0),
+          coalesce(o.new_count,0),coalesce(o.experienced_count,0),t.next_target,t.future_target
+        FROM targets t JOIN O12 j ON j.记录号=t.岗位 LEFT JOIN occupied o ON o.岗位号=t.岗位
+        ORDER BY t.岗位""")
+    duties=[]
+    for job,task,result,*_ in positions:
+        primary=sum(row[2]==job for row in apps)
+        assist=sum(job in row[3:] for row in apps)
+        duties.append((job,task,result,primary,assist))
+    first=max(duties,key=lambda r:r[3]+r[4])
+    reviewer=max(duties,key=lambda r:sum(a[4]==r[0] for a in apps))
+    reviews_by_role=sum(a[4]==reviewer[0] for a in apps)
+    reporting=fetch("""SELECT s.员工,s.姓名,s.岗位,s.职务,l.姓名,l.职务,l.员工
+        FROM O17 r JOIN v2_scope s ON s.任职=r.下属任职 JOIN v2_scope l ON l.任职=r.上级任职
+        WHERE r.类型='行政' AND r.起日<=DATE '2026-11-30' AND (r.止日 IS NULL OR r.止日>=DATE '2026-11-30')
+        ORDER BY l.员工,s.员工""")
+    spans=V2Groups(list)
+    leaders={}
+    for employee,name,_,_,lead,role,key in reporting:
+        spans[key].append((employee,name))
+        leaders[key]=(role,lead)
+    coverage=[(*leaders[key],len(team),'、'.join(name for _,name in team)) for key,team in spans.items()]
+    roots=set(spans)-{r[0] for r in reporting}
+    heading=f"{first[0]}参与 {first[3]+first[4]} 项应用"
+    detail=(f"其中主责 {first[3]} 项，配合或复核 {first[4]} 项。"
+            f"{reviewer[0]}承担 {reviews_by_role} 项复核，建议错开联调与验收高峰。")
+    structure=v2_section("组织结构",heading,detail,[
+        v2_table("岗位职责","岗位 主要职责 交付物 主责应用 其他参与",duties,"岗位依据行动方案，应用分工为模拟。数量按应用去重。"),
+        v2_table("应用分工","年度应用 2026年目标 主责岗位 配合岗位 复核岗位",apps,"公司年度目标与部门模拟分工，按应用逐项核对。"),
+        v2_table("基础建设","建设事项 公司年度目标 部门协作内容",bases,"公司八项基础建设仅列本部门的协作范围。"),
+        v2_table("权责明细","部门职责 岗位 分工 交付责任",[r[1:] for r in assignments],"按部门职责查岗位分工，项目关系不改变行政归属。"),
+        v2_table("管理跨度","管理职责 负责人 直接汇报人数 直接汇报人",coverage,"只计直接行政汇报，未重复计入下一级人员。"),
+        v2_table("直属关系","员工 岗位 职务 直属上级 上级职务",[r[:-1] for r in reporting],"演示任职与行政汇报关系，点击员工姓名查看履历。",True)
+    ],[["岗位类别",len(positions)],["年度应用",len(apps)],["基础建设",len(bases)]])
+    readiness=fetch("""SELECT c.员工,c.姓名,p.关键职责,m.姓名,p.应备人数,p.接手时限,
+        p.准备状态,b.安排,b.计划日,p.复核依据
+        FROM O25 p JOIN O24 b ON b.记录号=p.接续安排 AND p.额度=b.额度
+        JOIN v2_scope m ON m.任职=p.主办任职 JOIN v2_scope c ON c.员工=b.接续人
+        WHERE p.盘点日<=DATE '2026-11-30' AND c.员工<>m.员工 ORDER BY p.记录号""")
+    reviews=[(r[0],r[1],r[2],r[3],r[5],r[6],r[7],r[8]) for r in readiness]
+    staff=[(j,plan,n,n-plan,new,experienced) for j,_,_,plan,n,new,experienced,_,_ in positions]
+    years=[(j,now,nxt,nxt-now,later) for j,_,_,now,_,_,_,nxt,later in positions]
+    target=sum(r[1] for r in staff)
+    next_year=sum(r[2] for r in years)
+    ready=sum(r[6]=='可接手' for r in readiness)
+    unfilled=sum(max(0,r[1]-r[2]) for r in staff)
+    headline=(f"{count} 人已达年度规划" if not unfilled and target==count else f"年度目标 {target} 人，在岗 {count} 人")
+    detail=f"{fresh} 名集团新人中，{outside} 人有更早的工作记录，其中 {checked} 人的履历已核实。"
+    if work['gap'] and work.get('owner'):
+        headline+=f"，同期联调仍缺 {work['gap']} 名经办人"
+        start,finish=work["overlap"],work["until"]
+        period=f"{start.month} 月 {start.day} 日至 "+(f"{finish.month} 月 " if finish.month!=start.month else "")+f"{finish.day} 日"
+        detail=f"{period}，{work['conflicts']} 项联调都拟派{work['owner']}。"
+        review=next((r for r in readiness if r[1]==work.get('backup') and r[7]=='授权评审'),None)
+        if review:
+            day=review[8]
+            detail+=f"{review[1]}的{review[7]}在 {day.month} 月 {day.day} 日，建议另派已授权人员或错峰。"
+    members=fetch("""SELECT 员工,姓名,岗位,职级,strftime(首入集团日,'%Y-%m'),CASE WHEN 新人 THEN '是' ELSE '否' END,
+        CASE WHEN EXISTS (SELECT 1 FROM E14 e WHERE e.员工=s.员工 AND e.核验='已核') THEN '已核实'
+        WHEN 参加工作日<首入集团日 THEN '待核实' ELSE '无更早记录' END FROM v2_scope s ORDER BY 岗位号,员工""")
+    composition=fetch("""WITH edu AS (
+        SELECT 员工,学历 FROM E12 WHERE 核验='已核' AND 结果='毕业' AND 结束月<='2026-11'
+        QUALIFY row_number() OVER(PARTITION BY 员工 ORDER BY CASE 学历 WHEN '博士研究生' THEN 1
+        WHEN '硕士研究生' THEN 2 WHEN '本科' THEN 3 WHEN '大专' THEN 4 ELSE 5 END,结束月 DESC)=1),
+        base AS (SELECT s.*,coalesce(学历,'待核') degree,
+          floor(date_diff('month',try_cast(e.出生年月||'-01' AS DATE),DATE '2026-11-30')/12) age_years
+          FROM v2_scope s JOIN E11 e ON e.记录号=s.员工 LEFT JOIN edu ON edu.员工=s.员工),
+        facts AS (SELECT '年龄' AS part,CASE WHEN age_years<35 THEN '35 岁以下' WHEN age_years<45 THEN '35 至 44 岁'
+          WHEN age_years>=45 THEN '45 岁及以上' ELSE '待核' END AS label,新人 FROM base
+          UNION ALL SELECT '学历',degree,新人 FROM base UNION ALL SELECT '职级',职级,新人 FROM base)
+        SELECT part,label,count(*),countif(新人),countif(NOT 新人) FROM facts GROUP BY 1,2 ORDER BY 1,3 DESC,2""")
+    growth=sorted(years,key=lambda r:-r[3])
+    staffing=v2_section("人员配置",headline,detail,[
+        v2_table("岗位配置","岗位 年度规划 在岗 差额 集团新人 其中有入职前经历",staff,
+            f"差额为在岗减规划。{fresh} 名集团新人中，{outside} 人有更早的工作记录，其中 {checked} 人已核实外部履历。"),
+        v2_table("接续盘点","员工 拟接职责 现主办 接手时限 准备情况 安排 计划日",reviews,
+            f"已盘点 {len(readiness)} 项关键职责，{ready} 项已有可接手人选。授权评审不增加在岗人数，也不代表已获授权。",True),
+        v2_table("接手依据","员工 拟接职责 准备情况 盘点依据",[(r[0],r[1],r[2],r[6],r[9]) for r in readiness],
+            f"已盘点 {len(readiness)} 项关键职责，其中 {ready} 项已有可接手人选。",True),
+        v2_table("年度规划","岗位 2026年 2027年 目标增量 2028年",years,
+            f"行动方案第 58 页。2027 年目标 {next_year} 人，增长主要在{growth[0][0]}和{growth[1][0]}。目标增量不等于招聘人数。"),
+        v2_table("人员构成","口径 分类 在岗 集团新人 其他员工",composition,
+            "按最高已核毕业学历统计，缺记录列为待核。年龄、学历、职级分别统计。"),
+        v2_table("在岗人员","员工 现岗位 职级 加入集团 集团新人 入集团前经历",members,
+            f"{fresh} 名集团新人中 {outside} 人有更早工作记录，{checked} 人的外部履历已核实。",True)
+    ],[["年度规划",target],["实际在岗",count],["集团新人",fresh]])
+    if len(roots)==1:
+        root=next(iter(roots))
+        branches=[(leaders[k][0],len(spans[k])) for k,_ in spans[root] if k in leaders]
+        structure["hierarchy"]=dict(label=leaders[root][0],span=len(spans[root]),branches=branches,
+                                    direct=len(spans[root])-len(branches))
+    structure["basis"]="2026 年度方案 · 岗位分工与汇报关系为模拟"
+    staffing["basis"]="2026 年 11 月末 · 人员、授权与排期为模拟"
+    staffing["outlook"]=dict(current=target,next=next_year,roles=[(r[0],r[1],r[2]) for r in years])
+    return structure,staffing
+
+
+def v2_org(db,name,unit,level,monthly,planned=False):
     count,fresh= db.execute("SELECT count(*),countif(新人) FROM v2_scope").fetchone()
     if not count: raise ValueError("Empty scope")
     groups=db.execute("SELECT 岗位族,count(*),countif(新人) FROM v2_scope GROUP BY 1 ORDER BY 2 DESC,1").fetchall()
@@ -558,6 +680,8 @@ def v2_org(db,name,unit,level,monthly):
         previous=db.execute("SELECT 期初,上年同期 FROM O15 WHERE 月份='2026-11' AND 部门 IN (SELECT 部门号 FROM v2_scope)").fetchone()
     if main and unit:
         work.update(conflicts=len(conflicting),owner=main["姓名"],backup=alt["姓名"] if alt else None,checks=alt["missing"] if alt else [])
+    if planned and db.execute("SELECT count(*) FROM O18 WHERE 年度=2026 AND 部门 IN (SELECT 部门号 FROM v2_scope)").fetchone()[0]:
+        structure,staffing=v2_planned_sections(db,count,fresh,checked,outside,work)
     if work["items"]:
         capability["tables"].append(v2_table("下月交付","任务 启动日 承诺日 责任部门",work["items"],"O31 未完成且未取消的下一月承诺"))
     skill_map=V2Groups(set)
@@ -645,7 +769,7 @@ def v2_leadership(db):
     return style,engagement
 
 
-def v2_person(db, who):
+def v2_person(db, who, planned=False):
     e=who["员工"]
     def q(sql):
         return db.execute(sql,[e]).fetchall()
@@ -658,12 +782,20 @@ def v2_person(db, who):
             v2_table("教育经历","专业 学历 学位 结果 核验",edu,"E12 教育经历")]
     transfers=q("SELECT 生效日,变动,原岗交接 FROM E22 WHERE 员工=? ORDER BY 生效日 DESC,记录号")
     if transfers:titles.append(v2_table("任职变动","生效日 变动 原岗交接",transfers,"E22 变动记录"))
+    if planned:
+        plans=q("""SELECT p.关键职责,p.准备状态,b.安排,b.计划日,p.复核依据 FROM O25 p
+            JOIN O24 b ON b.记录号=p.接续安排 AND p.额度=b.额度
+            WHERE b.接续人=? AND p.盘点日<=DATE '2026-11-30' ORDER BY p.盘点日 DESC""")
+        if plans:
+            titles.append(v2_table("职责接续","职责 当前条件 下一步 计划日 依据",plans,"O25、O24 · 当前岗位内的接续准备，不计入新到岗"))
     if history:titles.append(v2_table("集团外经历","行业 岗位族 开始 结束 依据",history,"E14 外部履历"))
     if certs:titles.append(v2_table("资格与证照","名称 等级 取得日 截止日 核验",certs,"E13 资格不代表业务授权"))
     basic=v2_section("基本信息",who["岗位"]+"，"+who["职级"],
         f"{who['首入集团日']} 加入集团，当前核心任务为{who['核心任务']}。"+
         (f"曾有{history[0][0]}行业记录（{history[0][-1]}）。" if history else "尚无已登记的集团外经历。"),
         titles,[["岗位族",who["岗位族"]],["职务",who["职务"]],["开始工作",str(who["参加工作日"])[:7]]])
+    if planned and plans:
+        basic["detail"]+=f" 计划于 {plans[0][3].month} 月 {plans[0][3].day} 日进行{plans[0][2]}，当前{plans[0][1]}。"
     parts=q("""SELECT t.名称,a.角色,a.环节,k.名称,a.责任 FROM E24 a JOIN E21 r ON r.记录号=a.任职
        JOIN O31 t ON t.记录号=a.任务 JOIN E31 k ON k.记录号=a.能力
        WHERE r.员工=? ORDER BY a.起日 DESC,a.记录号""")
