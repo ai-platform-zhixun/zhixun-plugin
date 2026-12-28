@@ -186,15 +186,21 @@ export function organizationReply(p:FocusProfile,question:string,tab:number,sele
       const day=p.insights.run.day
       return day?[day.date+' 实际到岗 '+(day.present??'待核')+'、休假 '+(day.leave??'待核')+'、出差 '+(day.travel??'待核')+'（人）。','当天的出勤与编制在岗分开核对。']:['当前缺少当日出勤记录。']
     }
-    const jobs=(p.insights.team.staffing?.posts??[]).map(post=>shortRole(post.label))
-    const job=jobs.find(name=>q.includes(name)||q.includes(name.replace(/工程师$/,'岗')))
+    // Resolve the longest title first, then classify only the remaining question.
+    const jobs=(p.insights.team.staffing?.posts??[]).flatMap(post=>{
+      const job=shortRole(post.label)
+      return [post.label,job,job.replace(/工程师$/,'岗')].map(alias=>({job,alias}))
+    })
+    const matched=jobs.filter(x=>x.alias&&q.includes(x.alias)).sort((a,b)=>b.alias.length-a.alias.length)[0]
+    const job=matched?.job
+    const intent=matched?q.replace(matched.alias,''):q
     const unknownJob=!job&&/[一-龥]{2}(?:岗的|岗是否|岗需|工程师的)/.test(q)
     const skills=skillRows(p.insights)
-    const named=skills.filter(row=>q.includes(row.name))
-    if(named.length||/组织能力|模型评测|专业技能|技能差距|培训|培养预算/.test(q)){
+    const named=skills.filter(row=>intent.includes(row.name))
+    if(named.length||/组织能力|模型评测|专业技能|技能差距|培训|培养预算/.test(intent)){
       if(p.insights.children?.length)return ['汇总人数无法判断各岗位的技能差距，培养预算应依据各部门同岗位的专业评定。']
       const pool=(named.length?named:skills).filter(row=>!job||row.job===job)
-      if(unknownJob||!pool.length||!named.length&&/模型评测/.test(q))return ['暂无对应岗位和技能的评定依据，暂不建议追加专项培养预算。']
+      if(unknownJob||!pool.length||!named.length&&/模型评测/.test(intent))return ['暂无对应岗位和技能的评定依据，暂不建议追加专项培养预算。']
       const selected=named.length?pool:pool.slice(0,1)
       return selected.flatMap(item=>{const row=skillDecision(item);return [row.analysis,row.advice]})
     }
