@@ -147,7 +147,10 @@ async function checkOrganizationStandards({root,click,save,page}){
   await click('工时投入')
   assert.match(await dialogUI.innerText(),/工作负荷\s*2 项需关注/)
   await click('增加岗位平均工时饱和度关注线')
-  assert.match(await dialogUI.innerText(),/工作负荷\s*正常/)
+  // A higher post threshold removes the average-only warning. One person still has three high months.
+  assert.match(await dialogUI.innerText(),/工作负荷\s*1 项需关注/)
+  assert.match(await dialogUI.innerText(),/连续三个月个人饱和度超过 110% 的人数为 1 人。岗位平均值超过 111%/)
+  console.log('PASS one sustained workload warning survives the 111% job threshold')
   assert.match(await dialogUI.innerText(),/出勤休假\s*当日记录不全/)
   assert.match(await dialogUI.innerText(),/统计月份 20\d\d-\d\d/)
   await click('关闭')
