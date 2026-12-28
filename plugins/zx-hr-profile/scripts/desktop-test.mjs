@@ -254,7 +254,9 @@ try {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   console.log('PASS Windows RC2 drawer and main panel', expected)
-  if (process.env.HR_LAYOUT === 'conversation-demo') {
+  if (process.env.HR_LAYOUT === 'leadership') {
+    await (await import('./leadership-check.mjs')).checkLeadership({page,desk:desk.locator('.hr-container:visible'),capture})
+  } else if (process.env.HR_LAYOUT === 'conversation-demo') {
     await (await import('./conversation-demo.mjs')).checkDemo({page, desk})
   } else if (process.env.HR_LAYOUT === 'roster-sample') {
     await (await import('./roster-ui-check.mjs')).checkRosterSamples({page,desk:desk.locator('.hr-container:visible'),capture})

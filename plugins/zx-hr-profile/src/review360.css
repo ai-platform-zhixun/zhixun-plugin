@@ -2,7 +2,7 @@
   --rv-main:var(--blueText);
   --rv-soft:color-mix(in srgb,var(--rv-main) 4%,var(--surface));
   width:100%;min-width:0;container-type:inline-size;color:var(--ink);text-align:left;
-  & .rv-top,& .rv-heading {display:flex;align-items:center;gap:10px;flex-wrap:wrap;line-height:22px;font-size:13px}
+  & .rv-top,& .rv-heading {display:flex;align-items:center;gap:10px;flex-wrap:wrap;line-height:22px;font-size:15px}
   & .rv-top {padding:6px 0 8px}
   & strong {font-weight:650;font-size:15px}
   & .rv-guide {margin-left:auto}
@@ -14,12 +14,12 @@
   & .rv-peer {stroke:var(--rv-main);stroke-width:2;fill:color-mix(in srgb,var(--rv-main) 11%,transparent)}
   & .rv-total {stroke:color-mix(in srgb,var(--ink) 68%,transparent);stroke-dasharray:4 3;stroke-width:1.4;fill:none}
   & .rv-dot {stroke:var(--surface);stroke-width:1.8;fill:var(--rv-main)}
-  & svg text {fill:var(--ink);font-size:13px;font-weight:500}
+  & svg text {fill:var(--ink);font-size:14px;font-weight:500}
   & .rv-score {fill:var(--rv-main);font-weight:700;font-variant-numeric:tabular-nums}
-  & .rv-opinion {border-top:1px solid var(--grid);padding-top:6px;font-size:13px;line-height:1.65}
-  & .rv-opinion small {font-size:12px;color:var(--rv-main);font-weight:600;margin-right:7px}
-  & .rv-empty {display:grid;place-items:center;min-height:170px;color:var(--ink);font-size:13px}
-  & .rv-values {display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:7px 0;text-align:center;font-size:13px}
+  & .rv-opinion {border-top:1px solid var(--grid);padding-top:6px;font-size:15px;line-height:1.65}
+  & .rv-opinion small {font-size:14px;color:var(--rv-main);font-weight:600;margin-right:7px}
+  & .rv-empty {display:grid;place-items:center;min-height:170px;color:var(--ink);font-size:15px}
+  & .rv-values {display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:7px 0;text-align:center;font-size:15px}
   & .rv-line strong {font-size:14px}
   & .rv-line[data-alert=true] strong {color:var(--sig-check)}
   @container (max-width:760px) {

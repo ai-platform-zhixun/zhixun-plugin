@@ -61,10 +61,12 @@ export function ScopePage({
   back,
   initial,
   origin,
+  landing,
   traditional = false,
 }: {
   person: boolean
   back: () => void
+  landing?: ReactNode
   traditional?: boolean
   initial?: Scope
   origin?: string
@@ -91,7 +93,8 @@ export function ScopePage({
   const select = (value: Scope) => {
     prime(undefined)
     if (person && !value.employee && origin === '花名册') return back()
-    if (person || board) nav(0)
+    if (board || person) nav(0)
+    else if (value.tags.length && !tab) nav(1)
     set(cached(value))
     fail(false)
     change(value)
@@ -173,6 +176,7 @@ export function ScopePage({
   if (searching)
     return (
       <Register
+        landing={landing}
         back={back}
         pool={pool}
         detail={(employee, close) => (

@@ -684,6 +684,17 @@ def company_scope(cur):
     if n and not tags:insight_benchmarks(cur)
     compare(cur,unit,depts if unit else units)
     out.update(units=units,depts=depts,count=n)
+    if not path:
+        # Stable department offsets must match groups(cur, unit), including null labels.
+        # Count the selected cohort without changing navigation indices.
+        org_chart=[[] for _ in units]
+        offsets={row["label"]:i for i,row in enumerate(units)}
+        cur.execute("""SELECT unit,dept,count(*) FILTER (WHERE tags @> ?::text[]) AS size,
+            row_number() OVER (PARTITION BY unit ORDER BY count(*) DESC,dept)-1 AS idx
+            FROM portrait_staff GROUP BY unit,dept ORDER BY unit,idx""",(tags,))
+        for label,department,size,index in cur.fetchall():
+            org_chart[offsets[label]].append(dict(label=department,count=size,index=index))
+        out["structure"]=org_chart
     if not n:return
     if not tags and n!=(depts[path[1]]["count"] if dept else units[path[0]]["count"] if unit else sum(g["count"] for g in units)):
         raise ValueError("cohort")

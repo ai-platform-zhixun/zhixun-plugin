@@ -243,7 +243,7 @@ export function Studio({
               name + ' · ' + x.count + ' 人',
               department
                 ? '按姓名或岗位查找员工，查看履历、成果与工作投入。'
-                : '按在册人数查看组织分布。点击名称进入画像，展开下级查看部门。',
+                : '按在册人数查看组织分布，点击单位或部门进入画像。',
             ]
           : inHours && department && roster.list
             ? [medianText + '，' + load.high.length + ' 人高于中位数，' + load.low.length + ' 人低于中位数', loadNote]
@@ -258,8 +258,9 @@ export function Studio({
     enter(path)
   }
   function enter(path: number[]) {
-    if (path.join() === x.path.join()) return goto(0)
-    nav(0)
+    if (path.join() === x.path.join()) return navigateProfile(0)
+    nav(!board && scope.tags.length ? 1 : 0)
+    if (!board && !scope.tags.length) insightState.setInsights(true)
     select({ ...scope, path })
   }
   function workQuestion(text: string, action: ReturnType<typeof loadIntent>) {
@@ -722,6 +723,14 @@ export function Studio({
     focus(undefined)
     mention('')
   }
+  function navigateProfile(t: number) {
+    if (t || board) return goto(t)
+    if (!insightState.available) return goto(1)
+    clear()
+    popup('')
+    insightState.setInsights(true)
+    main.current?.scrollTo(0, 0)
+  }
   function goto(t: number, showEvidence = false) {
     clear()
     showEvidenceTab(showEvidence ? t : undefined)
@@ -1109,7 +1118,7 @@ export function Studio({
     if (/建议|核查事项/.test(text)) return toolAction('AI 建议')
     if (/归纳/.test(text)) return toolAction('AI 归纳')
     if (!emp && /上下班|作息分析/.test(text)) return clocks(text)
-    if (/概览|组织概况|员工概况/.test(text)) return goto(0)
+    if (/概览|组织概况|员工概况/.test(text)) return navigateProfile(0)
     if (!emp && /部门.*工时差异|工时.*部门.*差异/.test(text) && !/热力|箱线|表格|明细|柱状|条形/.test(text)) {
       const next = topic(x, p, 'compare')
       return replace({ ...next, order: ['compare', 'hours', 'start', 'end', 'status', 'travel'] }, text)
@@ -1330,7 +1339,7 @@ export function Studio({
       }}
     />
   )
-  const orgTree = !emp && (home || structure) ? <Tree key={x.scope} {...{x,enter,roster}} employee={openEmployee}/> : null
+  const orgTree = !emp && (home || structure) ? <Tree key={x.scope} {...{x,roster}} enter={enterProfile} employee={openEmployee}/> : null
   const layered = !board && !p.topic && tab<list.length-1 && (tab!==0||home)
   const actionsForPanels={
     links:panels,modes:panelModes,toggle:togglePanel,change:changePanel,
@@ -1407,7 +1416,7 @@ export function Studio({
     <>
       <button className="hr-back" aria-label={origin ? '返回' + origin : '返回首页'} onClick={back}>
         <I k="back" />
-        {origin && <span>返回{origin}</span>}
+        <span>{origin ? "返回"+origin : "首页"}</span>
       </button>
       <button
         className="hr-board"
@@ -1418,7 +1427,7 @@ export function Studio({
           main.current?.scrollTo(0, 0)
           link([])
           setPanels([])
-          nav(0)
+          nav(board && !insightState.available ? 1 : 0)
           setBoardPage(0)
           setBoardParts({})
           showEvidenceTab(undefined)
@@ -1432,6 +1441,7 @@ export function Studio({
         传统看板
         <span />
       </button>
+      {board && tab !== 0 && <button type="button" className="hr-back" onClick={()=>goto(0)}>返回看板</button>}
     </>
   )
   const dateButton = (
@@ -1445,9 +1455,173 @@ export function Studio({
       <span>{insightState.active ? '数据截至　' : '本地数据　'}{dataDate}</span>
     </button>
   )
+  const toolbar = (actions?: React.ReactNode) => (
+    <div className="hw-top" ref={navigation}>
+      {!board && canOpenChat && (
+        <button type="button" aria-label="展开智询" title="展开智询" onClick={insightState.active ? insightChat.focusChat : () => show(true)}>
+          <img src={brand} width={20} alt="" />
+          智询
+        </button>
+      )}
+      <div className="hw-org">
+        <button
+          aria-label={emp ? '切换员工' : '选择组织'}
+          onClick={() => (emp ? select({ path: [], tags: [] }) : toggle('org'))}
+        >
+          <I k={emp ? 'user' : 'org'} />
+          <span>{name}</span>
+          <I k="arrow" />
+        </button>
+      </div>
+      {!emp && (
+        <button
+          aria-label="分析人群"
+          className="wk-filter"
+          onClick={() => {
+            choose(scope.tags)
+            toggle('filter')
+          }}
+        >
+          <I k="people" s={17} />
+          {scope.tags.length ? '已选 ' + scope.tags.length + ' 项' : '人群'}
+        </button>
+      )}
+      <div className="pr-spacer" />
+      {(board || insightState.active) && dateButton}
+      {actions}
+      {!board && !insightState.active && (
+        <div className="hw-topics">
+          <button onClick={undo} disabled={!history.length}>
+            撤销
+          </button>
+          <button onClick={reset}>恢复默认</button>
+          <button onClick={() => toggle('topics')}>
+            <I k="stack" />
+            我的专题
+          </button>
+        </div>
+      )}
+      {menu && (
+        <div className="wk-pop" data-place={menu}>
+          <button className="wk-close" onClick={() => popup('')} aria-label="关闭">
+            <I k="x" />
+          </button>
+          {menu === 'org' ? (
+            <>
+              <b>选择组织</b>
+              <button onClick={() => selectOrganization([])}>集团整体</button>
+              {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>selectOrganization([r.index])}>
+                {r.label}　{r.count} 人
+              </button>)}
+              {x.units.map((u, i) => x.rollups?.some(r=>r.index===i)?null:(
+                <button
+                  key={i}
+                  disabled={!u.label}
+                  aria-pressed={i === a}
+                  onClick={() => selectOrganization([i])}
+                >
+                  {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}　{u.count} 人
+                </button>
+              ))}
+              {a !== undefined && (
+                <>
+                  <b>{x.units[a].label} · 统计部门</b>
+                  {x.depts.map((d, i) => (
+                    <button
+                      key={i}
+                      disabled={!d.label}
+                      aria-pressed={i === x.path[1]}
+                      onClick={() => selectOrganization([a, i])}
+                    >
+                      {d.label ?? '未登记'}　{d.count} 人
+                    </button>
+                  ))}
+                </>
+              )}
+            </>
+          ) : menu === 'filter' ? (
+            <>
+              <b>同时满足</b>
+              <div className="wk-tags">
+                {tags.map((tag, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={filter.includes(i)}
+                    onClick={() => choose(filter.includes(i) ? filter.filter((j) => j !== i) : filter.concat(i))}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+              {menuButton('应用筛选', () => select({ ...scope, tags: [...filter].sort((a, b) => a - b) }))}
+              {menuButton('清除筛选', () => select({ ...scope, tags: [] }))}
+            </>
+          ) : menu === 'topics' || menu === 'methods' ? (
+            <>
+              <b>{menu === 'methods' ? '分析方法' : '我的专题'}</b>
+              {menuButton(menu === 'methods' ? '返回我的专题' : '分析方法', () =>
+                popup(menu === 'methods' ? 'topics' : 'methods'),
+              )}
+              {saved.filter((s) => s.method === (menu === 'methods')).length === 0
+                ? menu === 'methods'
+                  ? '还没有保存的分析方法'
+                  : '当前范围还没有专题'
+                : saved
+                    .filter((s) => s.method === (menu === 'methods'))
+                    .sort((a, b) => Number(b.star) - Number(a.star))
+                    .map((s, i) => (
+                      <div key={i} className="wk-saved">
+                        <button className="hw-topic" onClick={() => replay(s)}>
+                          {s.method ? '重新执行 · ' : ''}
+                          {describe(s.plan)}
+                          <span>{new Date(s.date).toLocaleString()}</span>
+                        </button>
+                        <button
+                          aria-label={s.star ? '取消收藏' : '收藏'}
+                          onClick={() => save(saved.map((t) => (t === s ? { ...s, star: !s.star } : t)))}
+                        >
+                          {s.star ? '★' : '☆'}
+                        </button>
+                        <button aria-label="删除专题" onClick={() => save(saved.filter((t) => t !== s))}>
+                          <I k="x" />
+                        </button>
+                      </div>
+                    ))}
+            </>
+          ) : menu === 'add' ? (
+            <>
+              <b>增加分析内容</b>
+              {all.filter((k) => !p.order.includes(k)).map((k) =>
+                menuButton(catalog[k].title, () => route(k, catalog[k].ask, undefined, { append: true })),
+              )}
+            </>
+          ) : menu === 'visual' ? (
+            <>
+              <b>{def.title}</b>
+              {choices.map((m) => menuButton(styles[m], () => chart(target, m)))}
+              {menuButton('导出当前图表', () => main.current && exportChart(x, target, p, main.current))}
+            </>
+          ) : (
+            <>
+              <b>{def.title}</b>
+              {menuButton('增加图表', () => popup('add'))}
+              {menuButton('更换展示方式', () => popup('visual'))}
+              {menuButton('置顶', () => modify('置顶'))}
+              {menuButton('移除', () => modify('移除'))}
+              {menuButton(p.single ? '双列布局' : '单列布局', () => update({ ...p, single: !p.single }))}
+              {menuButton('导出当前图表', () => main.current && exportChart(x, target, p, main.current))}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
   return (
     <section data-hours="" data-wk="" data-board={board} data-reading={!board && insightState.active} className="hr-container">
-      {!board && <ProfileRibbon initial={emp ? '员工' : '组织'}>{switcher}</ProfileRibbon>}
+      <ProfileRibbon kind={kind} active={insightState.active ? 0 : tab}
+        insights={!board && insightState.available} navigate={navigateProfile}>
+        {switcher}
+      </ProfileRibbon>
       <div className="hr-stage">
         {!board && !insightState.active && rail && (
           <aside className="ai-panel hr-rail">
@@ -1601,177 +1775,7 @@ export function Studio({
           </aside>
         )}
         <main className="hr-content" ref={main} aria-label={heading}>
-          <div className="hw-top" ref={navigation}>
-            {board && <div className="ribbon-tabs">{switcher}</div>}
-            {!board && canOpenChat && (
-              <button type="button" aria-label="展开智询" title="展开智询" onClick={insightState.active ? insightChat.focusChat : () => show(true)}>
-                <img src={brand} width={20} alt="" />
-                智询
-              </button>
-            )}
-            <div className="hw-org">
-              <button
-                aria-label={emp ? '切换员工' : '选择组织'}
-                onClick={() => (emp ? select({ path: [], tags: [] }) : toggle('org'))}
-              >
-                <I k={emp ? 'user' : 'org'} />
-                <span>{name}</span>
-                <I k="arrow" />
-              </button>
-            </div>
-            {!emp && (
-              <button
-                aria-label="分析人群"
-                className="wk-filter"
-                onClick={() => {
-                  choose(scope.tags)
-                  toggle('filter')
-                }}
-              >
-                <I k="people" s={17} />
-                {scope.tags.length ? '已选 ' + scope.tags.length + ' 项' : '人群'}
-              </button>
-            )}
-            <nav className="hw-tabs">
-              {!board && insightState.available && <button aria-pressed={insightState.active} onClick={() => {
-                clear()
-                popup('')
-                insightState.setInsights(true)
-                main.current?.scrollTo(0, 0)
-              }}>智询洞察</button>}
-              {list.map((v, i) => (
-                <button key={i} aria-pressed={!insightState.active && tab === i} onClick={() => goto(i)}>
-                  {v}
-                </button>
-              ))}
-            </nav>
-            {(board || insightState.active) && dateButton}
-            {!board && !insightState.active && (
-              <div className="hw-topics">
-                <button onClick={undo} disabled={!history.length}>
-                  撤销
-                </button>
-                <button onClick={reset}>恢复默认</button>
-                <button onClick={() => toggle('topics')}>
-                  <I k="stack" />
-                  我的专题
-                </button>
-              </div>
-            )}
-            {menu && (
-              <div className="wk-pop" data-place={menu}>
-                <button className="wk-close" onClick={() => popup('')} aria-label="关闭">
-                  <I k="x" />
-                </button>
-                {menu === 'org' ? (
-                  <>
-                    <b>选择组织</b>
-                    <button onClick={() => selectOrganization([])}>集团整体</button>
-                    {x.rollups?.map(r=><button key={r.label} aria-pressed={a===r.index} onClick={()=>selectOrganization([r.index])}>
-                      {r.label}　{r.count} 人
-                    </button>)}
-                    {x.units.map((u, i) => x.rollups?.some(r=>r.index===i)?null:(
-                      <button
-                        key={i}
-                        disabled={!u.label}
-                        aria-pressed={i === a}
-                        onClick={() => selectOrganization([i])}
-                      >
-                        {u.label}{x.rollups?.some(r=>r.label===u.label+'（含下属）')?'（直属）':''}　{u.count} 人
-                      </button>
-                    ))}
-                    {a !== undefined && (
-                      <>
-                        <b>{x.units[a].label} · 统计部门</b>
-                        {x.depts.map((d, i) => (
-                          <button
-                            key={i}
-                            disabled={!d.label}
-                            aria-pressed={i === x.path[1]}
-                            onClick={() => selectOrganization([a, i])}
-                          >
-                            {d.label ?? '未登记'}　{d.count} 人
-                          </button>
-                        ))}
-                      </>
-                    )}
-                  </>
-                ) : menu === 'filter' ? (
-                  <>
-                    <b>同时满足</b>
-                    <div className="wk-tags">
-                      {tags.map((tag, i) => (
-                        <button
-                          key={i}
-                          aria-pressed={filter.includes(i)}
-                          onClick={() => choose(filter.includes(i) ? filter.filter((j) => j !== i) : filter.concat(i))}
-                        >
-                          {tag}
-                        </button>
-                      ))}
-                    </div>
-                    {menuButton('应用筛选', () => select({ ...scope, tags: [...filter].sort((a, b) => a - b) }))}
-                    {menuButton('清除筛选', () => select({ ...scope, tags: [] }))}
-                  </>
-                ) : menu === 'topics' || menu === 'methods' ? (
-                  <>
-                    <b>{menu === 'methods' ? '分析方法' : '我的专题'}</b>
-                    {menuButton(menu === 'methods' ? '返回我的专题' : '分析方法', () =>
-                      popup(menu === 'methods' ? 'topics' : 'methods'),
-                    )}
-                    {saved.filter((s) => s.method === (menu === 'methods')).length === 0
-                      ? menu === 'methods'
-                        ? '还没有保存的分析方法'
-                        : '当前范围还没有专题'
-                      : saved
-                          .filter((s) => s.method === (menu === 'methods'))
-                          .sort((a, b) => Number(b.star) - Number(a.star))
-                          .map((s, i) => (
-                            <div key={i} className="wk-saved">
-                              <button className="hw-topic" onClick={() => replay(s)}>
-                                {s.method ? '重新执行 · ' : ''}
-                                {describe(s.plan)}
-                                <span>{new Date(s.date).toLocaleString()}</span>
-                              </button>
-                              <button
-                                aria-label={s.star ? '取消收藏' : '收藏'}
-                                onClick={() => save(saved.map((t) => (t === s ? { ...s, star: !s.star } : t)))}
-                              >
-                                {s.star ? '★' : '☆'}
-                              </button>
-                              <button aria-label="删除专题" onClick={() => save(saved.filter((t) => t !== s))}>
-                                <I k="x" />
-                              </button>
-                            </div>
-                          ))}
-                  </>
-                ) : menu === 'add' ? (
-                  <>
-                    <b>增加分析内容</b>
-                    {all.filter((k) => !p.order.includes(k)).map((k) =>
-                      menuButton(catalog[k].title, () => route(k, catalog[k].ask, undefined, { append: true })),
-                    )}
-                  </>
-                ) : menu === 'visual' ? (
-                  <>
-                    <b>{def.title}</b>
-                    {choices.map((m) => menuButton(styles[m], () => chart(target, m)))}
-                    {menuButton('导出当前图表', () => main.current && exportChart(x, target, p, main.current))}
-                  </>
-                ) : (
-                  <>
-                    <b>{def.title}</b>
-                    {menuButton('增加图表', () => popup('add'))}
-                    {menuButton('更换展示方式', () => popup('visual'))}
-                    {menuButton('置顶', () => modify('置顶'))}
-                    {menuButton('移除', () => modify('移除'))}
-                    {menuButton(p.single ? '双列布局' : '单列布局', () => update({ ...p, single: !p.single }))}
-                    {menuButton('导出当前图表', () => main.current && exportChart(x, target, p, main.current))}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+          {!insightState.active && toolbar()}
           {groupText && (
             <div className="wk-scope">
               {groupText}　·　{x.count} 人
@@ -1832,7 +1836,7 @@ export function Studio({
             />
           )}
           {insightState.active ? (
-            <InsightPage {...{x, name, insight: insightState, goto, openEmployee}} chat={insightChat} enter={enter} />
+            <InsightPage {...{x, name, toolbar, insight: insightState, goto, openEmployee}} chat={insightChat} enter={enter} />
           ) : !(board && home) && (
             <div className={emp ? 'px-person' : 'px-page'}>
               {emp && (

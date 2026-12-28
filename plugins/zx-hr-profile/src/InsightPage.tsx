@@ -34,6 +34,7 @@ export type InsightState = {
 }
 
 type Props = {
+  toolbar: (actions: React.ReactNode) => React.ReactNode
   openEmployee: (code: string) => void
   x: Data
   name: string
@@ -376,7 +377,7 @@ export function useInsightChat(active: boolean) {
   return { top, panel, presenting, setPresenting, toggle, focusChat }
 }
 
-export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee }: Props) {
+export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee, toolbar }: Props) {
   const person = !!x.person
   const full = canComplete(x)
   const topics = insightTopics(person)
@@ -392,7 +393,7 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
   const [item, open] = useState<Indicator>()
   const { top, panel, presenting, setPresenting, toggle, focusChat } = chat
   const example = selectedExample(x)
-  const [expandedReading, depth] = useState(!!example)
+  const [expandedReading, depth] = useState(false)
   const [folded, fold] = useState(false)
   const [library, setLibrary] = useState(false)
   const [alternate, rephrase] = useState(false)
@@ -587,7 +588,41 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
       ))}
     </div>
   )
-  return (
+  return (<>
+    {!presenting && toolbar(
+        <div className="ix-head">
+          <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(true)}>
+            <I k="grid" s={15}/>汇报模式
+          </button>
+          <details className="ix-data">
+            <summary>数据说明</summary>
+            <div>
+              <strong>
+                {name} · {date}
+              </strong>
+              {example?<p>统计至 11 月末。折算饱和度按有效工时除以有效人日与 7 小时的乘积计算，核准加班单列。未来任务以计划日期标注，试排不改动排班记录。</p>:<>
+                <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
+                {r.notice && <p>{r.notice}</p>}
+              </>}
+            </div>
+          </details>
+          {current && (
+            <button
+              className="ix-regenerate"
+              disabled={!!pending}
+              onClick={() => run(current.view, 'regenerate', panel && !!current.view.question)}
+            >
+              <I k="restore" s={15} /> 重新生成
+            </button>
+          )}
+          {topic !== '全景' && (
+            <button onClick={home}>
+              <I k="back" />
+              返回全景
+            </button>
+          )}
+        </div>
+    )}
     <div
       className="ix"
       data-presenting={presenting}
@@ -596,6 +631,10 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
       data-generating={pending?.reason}
       data-generation={current?.generation}
     >
+      {presenting && <div className="ix-report-bar">
+        <strong>{name}</strong><span>{date}</span>
+        <button type="button" onClick={()=>setPresenting(false)}><I k="x" s={18}/>退出汇报</button>
+      </div>}
       {panel && (
         <aside className="hr-rail ai-panel ix-chat" aria-label="洞察对话">
           <div className="ai-panel-header">
@@ -662,42 +701,6 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
         </aside>
       )}
       <div className="ix-main">
-        <div className="ix-head">
-          <h2><img src={brand} width={24} height={24} alt=""/>智询洞察</h2>
-          <span>
-            {panorama?person?'员工画像':'组织画像':name}
-          </span>
-          <button type="button" className="lb-present" aria-pressed={presenting} onClick={()=>setPresenting(!presenting)}>
-            <I k="grid" s={15}/>{presenting?'退出汇报':'汇报模式'}
-          </button>
-          <details className="ix-data">
-            <summary>数据说明</summary>
-            <div>
-              <strong>
-                {name} · {date}
-              </strong>
-              {example?<p>统计至 11 月末。折算饱和度按有效工时除以有效人日与 7 小时的乘积计算，核准加班单列。未来任务以计划日期标注，试排不改动排班记录。</p>:<>
-                <p>工时变化使用有记录的完整月。轮岗与退休按各自计划期间统计。各项可查看口径和记录。</p>
-                {r.notice && <p>{r.notice}</p>}
-              </>}
-            </div>
-          </details>
-          {current && (
-            <button
-              className="ix-regenerate"
-              disabled={!!pending}
-              onClick={() => run(current.view, 'regenerate', panel && !!current.view.question)}
-            >
-              <I k="restore" s={15} /> 重新生成
-            </button>
-          )}
-          {topic !== '全景' && (
-            <button onClick={home}>
-              <I k="back" />
-              返回全景
-            </button>
-          )}
-        </div>
         {pending?.response===undefined && ((pending && pending.reason !== 'entry') || stack.length > 0 || current?.view.question) && (
           <div className="ix-state">
             <span>
@@ -938,5 +941,5 @@ export function InsightPage({ x, name, insight, chat, goto, enter, openEmployee 
         />
       )}
     </div>
-  )
+  </>)
 }

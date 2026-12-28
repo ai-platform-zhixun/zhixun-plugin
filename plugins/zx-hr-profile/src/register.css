@@ -6,9 +6,9 @@
   padding: 0 15px 12px;
   background: var(--canvas);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 15px;
   overflow: auto;
-  & :is(header, nav, form, footer, .rg-tools, .rg-examples, .rg-tags, .rg-pop > div) {
+  & :is(header, nav:not(.hp-start nav), form, footer, .rg-tools, .rg-examples, .rg-tags, .rg-pop > div) {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -27,7 +27,7 @@
     background: var(--raised);
     color: var(--blueText);
   }
-  & header {
+  & > header {
     min-height: 52px;
     gap: 9px;
   }
@@ -36,13 +36,13 @@
     letter-spacing: 0.4px;
     margin-right: 8px;
   }
-  & nav {
+  & .rg-tools nav {
     gap: 2px;
     background: var(--raised);
     border-radius: 8px;
     padding: 3px;
   }
-  & nav button[aria-pressed='true'] {
+  & .rg-tools nav button[aria-pressed='true'] {
     color: var(--blueText);
     background: var(--surface);
     box-shadow: 0 1px 3px #172a4b20;
@@ -88,7 +88,7 @@
     border: 1px solid var(--grid);
   }
   & .px-model {
-    font-size: 12px;
+    font-size: 15px;
     color: var(--secondary);
     background: var(--surface);
     padding: 5px;
@@ -114,7 +114,7 @@
   & .rg-examples button,
   & .rg-tags button {
     border-radius: 14px;
-    font-size: 12px;
+    font-size: 15px;
     padding: 3px 11px;
     border: 1px solid var(--grid);
     background: var(--surface);
@@ -198,7 +198,7 @@
     border-collapse: separate;
     border-spacing: 0;
     color: inherit;
-    font-size: 12px;
+    font-size: 15px;
   }
   & tr {
     background: var(--surface);
@@ -263,7 +263,7 @@
     font-weight: 600;
   }
   & .rg-person small {
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 400;
     color: var(--secondary);
     padding-left: 6px;
@@ -301,7 +301,7 @@
 .zx-hr .hr-container.register {
   gap: 9px;
   padding: 0 14px 14px;
-  & header {
+  & > header {
     min-height: 40px;
     gap: 9px;
     background: var(--surface);
@@ -360,7 +360,7 @@
   & aside button span {
     margin-left: auto;
     color: var(--secondary);
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 400;
   }
   & aside button[aria-pressed='true'],
@@ -379,7 +379,7 @@
     background: var(--raised);
     width: 100%;
     padding: 6px 9px;
-    font-size: 12px;
+    font-size: 15px;
     border-radius: 6px;
   }
   & aside section button {
@@ -501,16 +501,16 @@
     text-align: left;
     display: flex;
     flex-direction: column;
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 500;
     line-height: 1.35;
   }
   & .rg-person small {
     padding-left: 0;
-    font-size: 11px;
+    font-size: 14px;
   }
   & td {
-    height: 40px;
+    height: 50px;
   }
   & th,
   & td {
@@ -520,7 +520,7 @@
   & th {
     background: color-mix(in srgb, var(--raised) 83%, var(--surface));
     color: var(--secondary);
-    font-size: 12px;
+    font-size: 15px;
   }
   & th button {
     gap: 3px;
@@ -534,7 +534,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: 15px;
     border-radius: 5px;
     background: color-mix(in srgb, currentColor 8%, transparent);
     padding: 2px 8px;
@@ -599,7 +599,7 @@
 .zx-hr .hr-loading[data-inline='true'] {
   flex-direction: row;
   padding: 0;
-  font-size: 12px;
+  font-size: 15px;
   gap: 7px;
 }
 .zx-hr .hr-loading[data-inline='true'] img {

@@ -214,12 +214,12 @@ export function organizationPage(x: Data, tab: number, full: boolean, hr: boolea
         lead: '知悉',
         note:
           structureNote +
-          (hr ? '正副职取当前部门登记关系，工作组按直属上级划分。' : '先看部门分布，再点选人员查看任职背景。'),
+          (hr ? '正副职取当前部门登记关系，工作组按直属上级划分。' : '先看部门分布，进入部门后可查看成员。'),
         action: hr ? '可以按所在部门和工作组安排协作。' : '跨部门协作可由牵头部门指定负责人。',
         sections: [
           s(
             '组织网络',
-            '按单位和部门识别同名组织。点选人员可打开个人画像。',
+            '按单位区分同名部门，进入部门后可查看成员。',
             tree,
             ...(x.path.length === 2 ? [chain] : []),
           ),

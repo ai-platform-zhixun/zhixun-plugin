@@ -1,10 +1,10 @@
-import { branches, workloadNote } from './management'
+import { workloadNote } from './management'
 import { Loading } from './Loading'
 import { Face } from './Face'
-import { Pager } from './ClassicBoard'
-import { layers, splitRows } from './leadership'
+import { DirectoryMap } from './DirectoryMap'
+import { layers } from './leadership'
 import type { Key } from './studio'
-import { GroupBoard, short } from './GroupBoard'
+import { GroupBoard } from './GroupBoard'
 import { Trend } from './Trend'
 import { useState, useEffect, type ReactNode } from 'react'
 import { I } from './Charts'
@@ -258,157 +258,20 @@ export function Tree({
   employee: Visit
   roster: ReturnType<typeof useRoster>
 }) {
-  const unit = x.path[0],
-    dept = x.path[1]
-  const [branch, expand] = useState(() => {
-    const head = x.units.findIndex((g) => g.label === '集团本部' && g.count > 0)
-    return unit ?? (head >= 0 ? head : x.units.findIndex((g) => !!g.label && g.count > 0))
-  })
-  const pool = useSnapshots()
-  const [result, put] = useState<Data | undefined>(() => pool.peek({ path: [branch], tags: x.tags })),
-    [failed, fail] = useState(false),
-    [retry, again] = useState(0)
+  const dept = x.path[1]
   const [search, filter] = useState('')
-  useEffect(() => {
-    if (unit != null || branch < 0) return
-    const c = new AbortController()
-    fail(false)
-    pool
-      .get({ path: [branch], tags: x.tags })
-      .then((y) => {
-        if (c.signal.aborted) return
-        if (
-          y.path.length !== 1 ||
-          y.path[0] !== branch ||
-          JSON.stringify(y.tags) !== JSON.stringify(x.tags) ||
-          y.units[branch].label !== x.units[branch].label
-        )
-          throw Error('scope')
-        put(y)
-      })
-      .catch(() => {
-        if (!c.signal.aborted) fail(true)
-      })
-    return () => c.abort()
-  }, [branch, unit, retry, x])
-  const child = unit != null ? x : result?.path[0] === branch ? result : undefined
-  const match = (v: string) => v.toLowerCase().includes(search.trim().toLowerCase())
-  const depts = child?.depts.map((v, i) => ({ ...v, i })).filter((v) => match(v.label ?? '未登记') && v.count > 0)
-  const [page, setPage] = useState(0)
-  const visible = dept == null ? splitRows(depts ?? [], page, 3) : [{ ...x.depts[dept], i: dept, count: x.count }]
-  const units = x.units
-    .map((u, i) => ({ ...u, i }))
-    .filter((u) => (unit == null ? u.count && u.label : u.i === unit))
-    .sort((a, b) => Number(b.label === '集团本部') - Number(a.label === '集团本部'))
   const [compact, toggle] = useState(false)
-  return (
-    <section className="org-network" aria-label="组织架构">
-      <header className="org-tools">
-        <h3>
-          <I k="tree" s={16} />
-          组织架构
-        </h3>
-        <button aria-pressed={!compact} onClick={() => toggle(false)}>
-          全体成员
-        </button>
-        <button aria-pressed={compact} onClick={() => toggle(true)}>
-          只看正副职
-        </button>
-        <input
-          aria-label="搜索当前分支"
-          value={search}
-          onChange={(e) => {
-            filter(e.target.value)
-            setPage(0)
-          }}
-          placeholder={dept == null ? '查找下属部门' : '姓名或岗位'}
-        />
-        {dept == null && <Pager page={page} set={setPage} size={3} n={depts?.length ?? 0} />}
-      </header>
-      <div className="org-network-body">
-        <button className="org-parent" onClick={() => enter([])}>
-          <I k="org" s={15} />
-          大连商品交易所集团{unit == null && ' · ' + x.count + ' 人'}
-        </button>
-        <div className="org-units">
-          {units.map((u, i) => (
-            <div key={u.i} data-chosen={u.i === branch}>
-              <button title={u.label ?? undefined} onClick={() => enter([u.i])}>
-                {short(u.label)} {unit == null && <b>{u.count}</b>}
-              </button>
-              {unit == null && (
-                <button
-                  aria-label={'展开' + short(u.label)}
-                  aria-expanded={branch === u.i}
-                  onClick={() => {
-                    expand(u.i)
-                    setPage(0)
-                    filter('')
-                  }}
-                >
-                  <I k={branch === u.i ? 'arrow' : 'right'} s={14} />
-                </button>
-              )}
-              {branch === u.i && (
-                <i
-                  aria-hidden="true"
-                  style={
-                    {
-                      left: Math.min(50, (units.length / 2 - i) * 100) + '%',
-                      width: Math.abs((units.length - 1) / 2 - i) * 100 + '%',
-                      '--end': i < units.length / 2 ? '0%' : '100%',
-                    } as React.CSSProperties
-                  }
-                />
-              )}
-            </div>
-          ))}
-        </div>
-        {failed ? (
-          <button onClick={() => again((v) => v + 1)}>重新读取部门</button>
-        ) : !child ? (
-          <Loading />
-        ) : !visible.length ? (
-          <p>未找到匹配部门</p>
-        ) : (
-          <div className="org-groups">
-            {branches(visible).map(({ leader, items }) => (
-              <div className="org-supervision" key={leader?.code ?? 'unknown'} style={{ flex: items.length }}>
-                <div className="org-boss">
-                  <strong>{short(child.units[branch].label)}</strong>
-                  {leader ? (
-                    <button onClick={() => employee(leader.code)}>
-                      <Face {...leader} />
-                      分管领导 · {leader.name}
-                    </button>
-                  ) : (
-                    <span>分管领导未登记</span>
-                  )}
-                </div>
-                <div className="org-branches">
-                  {items.map((d) => (
-                    <DepartmentBranch
-                      key={branch + '-' + d.i}
-                      child={child}
-                      index={d.i}
-                      fixed={dept == null ? undefined : roster}
-                      compact={compact}
-                      search={dept == null ? '' : search}
-                      enter={enter}
-                      employee={employee}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+  return <DirectoryMap x={x} enter={enter}>
+    {dept != null && <details className="hp-members">
+      <summary>查看{x.depts[dept].label}成员 · {x.count} 人</summary>
+      <div className="org-tools">
+        <button aria-pressed={!compact} onClick={()=>toggle(false)}>全体成员</button>
+        <button aria-pressed={compact} onClick={()=>toggle(true)}>只看正副职</button>
+        <input aria-label="搜索当前分支" placeholder="姓名或岗位" value={search} onChange={e=>filter(e.target.value)}/>
       </div>
-      <footer>
-        按登记关系分层{x.tags.length ? ' · 仅显示筛选范围内的人员' : ''} · 点击部门查看画像，点击姓名查看个人
-      </footer>
-    </section>
-  )
+      <DepartmentBranch child={x} index={dept} fixed={roster} {...{ compact,search,enter,employee }}/>
+    </details>}
+  </DirectoryMap>
 }
 
 function DepartmentBranch({

@@ -14,7 +14,7 @@
     position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px;
     padding:5px 0;margin:0 0 4px;background:var(--canvas);border-bottom:1px solid var(--grid);
     & > div {display:flex;flex-wrap:wrap;gap:3px 5px;min-width:0}
-    & button {background:var(--surface);color:var(--tp-dim);cursor:pointer;min-height:25px;font-size:12px;
+    & button {background:var(--surface);color:var(--tp-dim);cursor:pointer;min-height:25px;font-size:14px;
       padding:2px 8px;line-height:19px;border-radius:5px;border:1px solid var(--grid);font-weight:500}
     & button:hover {color:var(--tp-blue);border-color:currentColor}
     & button[aria-current] {color:var(--tp-blue);background:color-mix(in srgb,var(--tp-blue) 9%,var(--surface));
@@ -26,11 +26,11 @@
   & .canvas-reading {margin-bottom:2px}
   & .ly-reading .rd-tags {margin-bottom:4px}
   & .ly-reading .ly-cap {display:flex;align-items:center;gap:8px}
-  & .ly-cap time {font-weight:400;font-size:12px;color:var(--tp-dim)}
+  & .ly-cap time {font-weight:400;font-size:14px;color:var(--tp-dim)}
   & .ly-section .ly-group-copy details>summary {display:inline-block}
   & .ly-reading .ly-actions button:hover {text-decoration:underline}
   & .ly-group-copy details>summary,& .ly-reading .ly-actions .ly-source-link {
-    cursor:pointer;color:var(--tp-blue);border:0;box-shadow:none;background:none;font-size:12px;padding:0;list-style:none;
+    cursor:pointer;color:var(--tp-blue);border:0;box-shadow:none;background:none;font-size:14px;padding:0;list-style:none;
     &:hover {text-decoration:underline}
   }
   & .ly-group-copy details>summary::marker {content:''}
@@ -42,35 +42,35 @@
     & > :is(.vp-composition,.vp-columns,.bd-chart,.wk-pad) {padding:2px 0}
     & > :is(.ly-scroll,.vp-list) {max-height:217px;overflow:auto;scrollbar-width:thin}
     & .ly-scroll thead {position:sticky;top:0;background:var(--surface);z-index:1}
-    & > header h3 {font-size:13px;line-height:19px}
-    & .bd-plot {height:130px;min-height:124px}
+    & > header h3 {font-size:15px;line-height:19px}
+    & .bd-plot {height:175px;min-height:158px}
     & .vp-composition {min-height:106px;gap:10px}
     & .vp-disc {width:96px}
-    & .vp-columns {height:130px;min-height:124px}
+    & .vp-columns {height:175px;min-height:158px}
     & .vp-list>div {min-height:21px;line-height:17px;padding-block:2px}
   }
   & .hw-stats { margin: 0 0 8px; gap: 7px }
   & .ly-reading[data-specialist=true] {
     padding: 8px 12px; border-radius: 8px; margin: 0;
     & .ly-cap { margin: 0 0 4px }
-    & .hr-reading-body p { font-size: 13px; line-height: 1.55; margin: 3px 0 }
+    & .hr-reading-body p { font-size:15px; line-height: 1.55; margin: 3px 0 }
     & .hr-reading-body p:first-child { font-size: 15px; line-height: 1.45 }
     & .ly-actions { margin-top: 6px; padding-top: 5px; gap: 4px 16px }
-    & .ly-actions button { font-size: 12px }
+    & .ly-actions button { font-size:14px }
   }
   & .ly-section .ly-group-insight { border-radius: 8px; padding: 9px 13px }
-  & .ly-section .ly-group-insight .ly-group-copy p { font-size: 13px; line-height: 1.55 }
+  & .ly-section .ly-group-insight .ly-group-copy p { font-size:15px; line-height: 1.55 }
   & .tp-insight {
     display: grid; position: relative; grid-template-columns: auto minmax(0,1fr) 23px;
     align-items: start; gap: 0 10px; color: var(--ink); padding: 7px 10px; margin-top: 5px;
-    background: var(--tp-wash); border-radius: 6px; line-height: 21px; font-size: 13px;
-    & h4 { display: flex; gap: 5px; align-items: center; font-size: 13px; color: var(--tp-blue); margin: 0; line-height: inherit; font-weight: 600 }
+    background: var(--tp-wash); border-radius: 6px; line-height: 21px; font-size:15px;
+    & h4 { display: flex; gap: 5px; align-items: center; font-size:15px; color: var(--tp-blue); margin: 0; line-height: inherit; font-weight: 600 }
     & .ly-group-copy { padding-right: 62px; min-width: 0; overflow-wrap: anywhere }
     & .ly-group-copy p { line-height: inherit; margin: 0; font-size: inherit }
-    & .ly-group-copy .tp-context { color: var(--hr-reading-text); font-size: 12px; line-height: 19px }
+    & .ly-group-copy .tp-context { color: var(--hr-reading-text); font-size:14px; line-height: 19px }
     & .tp-result strong { color: var(--hr-reading-key); font-weight: 700 }
     & button, & summary {
-      font-size: 12px; line-height: 21px; color: var(--tp-blue); padding: 0; background: transparent; border: 0; cursor: pointer;
+      font-size:14px; line-height: 21px; color: var(--tp-blue); padding: 0; background: transparent; border: 0; cursor: pointer;
     }
     & button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 21px }
     & button:hover, & summary:hover { text-decoration: underline }
@@ -84,26 +84,26 @@
   & .tp-evidence {
     display: grid; gap: 8px; grid-template-columns: minmax(0,1fr); margin-top: 6px; padding: 8px 12px;
     background: var(--surface); color: var(--tp-dim); border: 1px solid var(--grid); border-radius: 6px;
-    & .tp-tools { display: flex; justify-content: space-between; align-items: start; gap: 6px; font-size: 12px }
+    & .tp-tools { display: flex; justify-content: space-between; align-items: start; gap: 6px; font-size:14px }
     & .tp-tools button { flex-shrink: 0 }
-    & ul { margin: 0; padding: 5px 0 0 17px; border-top: 1px solid var(--grid); font-size: 12px }
+    & ul { margin: 0; padding: 5px 0 0 17px; border-top: 1px solid var(--grid); font-size:14px }
   }
   & .tp-methods {
-    font-size: 13px; margin: 0; display: grid; gap: 4px; line-height: 1.5; color: var(--tp-dim);
+    font-size:15px; margin: 0; display: grid; gap: 4px; line-height: 1.5; color: var(--tp-dim);
     & > div { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 8px }
-    & dt { font-size: 12px; padding: 1px 5px; background: var(--tp-wash); color: var(--tp-blue); border-radius: 4px; font-weight: 550 }
+    & dt { font-size:14px; padding: 1px 5px; background: var(--tp-wash); color: var(--tp-blue); border-radius: 4px; font-weight: 550 }
     & dd { margin: 0; text-align: left; color: var(--tp-dim) }
   }
   & .tp-plots { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit,minmax(min(100%,184px),1fr)); align-self: center }
   & .tp-plot {
     text-align: left; cursor: pointer; border-radius: 7px; padding: 10px 13px; min-width: 0;
     background: var(--tp-wash); color: var(--ink); border: 1px solid transparent;
-    font: inherit; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums;
+    font: inherit; font-size:14px; line-height: 1.5; font-variant-numeric: tabular-nums;
     display: flex; flex-direction: column; gap: 8px; white-space: normal; justify-content: center;
     &:hover, &:focus-visible { border-color: color-mix(in srgb,var(--tp-blue) 36%,var(--surface)) }
     & b { color: var(--ink); font-weight: 650 }
     & > span { display: block; width: 100%; min-width: 0 }
-    & .tp-plot-title { color: var(--ink); font-size: 13px; font-weight: 650 }
+    & .tp-plot-title { color: var(--ink); font-size:15px; font-weight: 650 }
     & .tp-meter { display: flex; gap: 2px; height: 8px; border-radius: 3px; overflow: hidden }
     & .tp-legend { display: flex; flex-wrap: wrap; gap: 6px 15px; margin-top: 9px }
     & .tp-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px }
@@ -115,7 +115,7 @@
     & .tp-compare { grid-template-columns: fit-content(36%) minmax(26px,1fr) auto auto; gap: 4px 6px }
     & .tp-compare > span > i { position: relative; background: var(--grid) }
     & .tp-compare > span > i:before { content: ""; position: absolute; left: 50%; top: -7px; height: 20px; border-left: 1px dashed var(--tp-dim); opacity: .7 }
-    & .tp-compare small { font-size: 12px; color: var(--tp-dim); text-align: right }
+    & .tp-compare small { font-size:14px; color: var(--tp-dim); text-align: right }
     & .tp-compare > small { grid-column: 1/-1; text-align: left; margin-top: 4px }
     & .tp-months > span > i { height: 11px; background: none }
     & .tp-months > span > i > i { height: 5px }
@@ -124,7 +124,7 @@
     & .tp-trend svg { width: 100%; height: 100%; position: absolute; inset: 0 }
     & .tp-trend > span { position: absolute; top: 0; height: 100% }
     & .tp-trend i { position: absolute; width: 8px; height: 8px; margin: -4px; background: currentColor; border: 1px solid var(--surface); border-radius: 50% }
-    & .tp-trend :is(b,small) { font-size: 12px; font-style: normal; white-space: nowrap; position: absolute; transform: translateX(-50%) }
+    & .tp-trend :is(b,small) { font-size:14px; font-style: normal; white-space: nowrap; position: absolute; transform: translateX(-50%) }
     & .tp-trend b { bottom: 6px; left: 50%; color: var(--tp-blue) }
     & .tp-trend small { bottom: 0; color: var(--tp-dim) }
     & .tp-matrix { display: grid; gap: 5px; overflow-wrap: anywhere }
@@ -138,12 +138,12 @@
     & .tp-level i { height: 7px; border-radius: 2px; background: var(--grid); width: 18px }
     & .tp-level i[data-on=true] { background: var(--tp-teal) }
   }
-  & .tp-table { font-size: 13px; overflow: auto; max-height: 260px; padding: 0 9px 5px; background: var(--tp-wash); border-radius: 6px }
+  & .tp-table { font-size:15px; overflow: auto; max-height: 260px; padding: 0 9px 5px; background: var(--tp-wash); border-radius: 6px }
   & .tp-table table { border-collapse: collapse; width: 100% }
   & .tp-table caption { text-align: left; font-weight: 650; padding: 6px 4px }
   & .tp-table :is(th,td) { padding: 4px; border-top: 1px solid var(--grid); text-align: right }
   & .tp-table th { text-align: left; font-weight: 500 }
-  & .ly-top .tp-depth-label { color: var(--tp-dim); font-size: 12px; padding-inline: 5px }
+  & .ly-top .tp-depth-label { color: var(--tp-dim); font-size:14px; padding-inline: 5px }
   & .tp-original { min-width: 0; margin-bottom: 10px }
   & .tp-original .ly-section { margin: 0 }
   & .tp-original .ly-section .wk-grid:not(.single) {
@@ -158,7 +158,7 @@
   & .tp-original .ly-section .wk-grid { gap: 9px }
   & .tp-original .ly-section .wk-region .wk-tile { padding: 8px 9px }
   & .tp-original .ly-section .wk-region .wk-tile>header { margin-bottom: 2px }
-  & .tp-original .ly-section .wk-tile :is(table,.vp-list) { font-size: 12px }
+  & .tp-original .ly-section .wk-tile :is(table,.vp-list) { font-size:14px }
   & .tp-original .ly-section .wk-tile table :is(th,td) { padding-block: 4px }
 }
 .zx-hr[data-dark=true] .hr-container[data-wk] .hw-body .ly .tp-original .ly-section .wk-region {
@@ -194,18 +194,18 @@
 }
 
 .zx-hr .hr-container[data-wk] .hw-body .ly .tp-board {
-  & .sc-section {margin:4px 0 5px;color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
+  & .sc-section {margin:4px 0 5px;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
   & .sc-section button,& .sc-facets button {font:inherit;cursor:pointer;border:0;background:none;color:var(--tp-blue);padding:3px 5px}
   & .sc-section button:disabled {cursor:default;color:var(--ink)}
   & .sc-section button:enabled:hover,& .sc-facets button:hover {text-decoration:underline}
   & .sc-facets {margin:3px 0}
-  & .sc-facets button {background:color-mix(in srgb,var(--sig-fact) 8%,var(--surface));color:var(--sig-fact);font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px;line-height:18px}
+  & .sc-facets button {background:color-mix(in srgb,var(--sig-fact) 8%,var(--surface));color:var(--sig-fact);font-size:14px;font-weight:600;border-radius:4px;padding:2px 7px;line-height:18px}
   & .sc-facets [data-meaning=达标] {color:var(--sig-ok);background:color-mix(in srgb,#0cac84 12%,var(--surface))}
   & .sc-facets [data-meaning=关注] {color:var(--sig-check);background:color-mix(in srgb,#f4ad21 16%,var(--surface))}
   & .sc-facets [data-meaning=预警] {color:var(--sig-risk);background:color-mix(in srgb,#e24351 10%,var(--surface))}
   & .sc-composition {background:var(--surface);padding:7px 11px;border:1px solid var(--grid);border-radius:7px}
   & .sc-composition header,& .sc-caption {display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--tp-dim)}
-  & .sc-composition b {color:var(--ink);font-size:13px}
+  & .sc-composition b {color:var(--ink);font-size:15px}
   & .sc-composition header button {margin-left:auto}
   & .sc-switch {margin:4px 0 6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
   & .sc-switch button {display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:5px 9px;border:1px solid var(--grid);border-radius:5px;color:var(--tp-dim)}
@@ -224,13 +224,13 @@
   & .sc-work .sc-assignment {display:grid;grid-template-columns:minmax(110px,1fr) 55px minmax(160px,2.4fr) minmax(105px,1fr);gap:6px;width:100%;text-align:left;color:var(--ink);border-top:1px solid var(--grid);line-height:1.6;padding:5px 0}
   & .sc-assignment > span:last-child {text-align:right;color:var(--tp-blue)}
   & .sc-rollup .sc-month-head,& .sc-rollup .sc-month-row {grid-template-columns:90px 60px minmax(280px,1.8fr) minmax(110px,1fr);gap:6px}
-  & .sc-month-head {display:grid;font-size:12px;background:var(--soft);padding:4px 0}
+  & .sc-month-head {display:grid;font-size:14px;background:var(--soft);padding:4px 0}
   & .sc-month-head b {grid-column:1/3}
   & .sc-month-head,& .sc-month-values {text-align:center}
   & .sc-month-head span,& .sc-month-values span {min-width:0}
   & .sc-month-values {display:grid;grid-template-columns:repeat(4,1fr)}
   & .sc-month-row > span:nth-child(2) {color:var(--sig-check)}
-  & .sc-rollup small {font-size:12px;color:var(--muted)}
+  & .sc-rollup small {font-size:14px;color:var(--muted)}
 }
 @container hr-analysis (max-width: 580px) {
   .zx-hr .hr-container[data-wk] .hw-body .ly .tp-board .sc-rollup .sc-month-head {grid-template-columns:1fr}

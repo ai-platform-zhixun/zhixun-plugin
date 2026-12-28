@@ -15,6 +15,7 @@ import { exampleReading, examples, liveReading, readingReport, recommendedQuesti
 import { groupEvents, projects, units } from './reading-examples'
 import { ratings, unrated } from './group-insights'
 import { Comparison, SupportingChart, Trace } from './ReadingVisuals'
+import { DecisionCards } from './DecisionCards'
 import { Cue, ProfileTop, Tags, Text, Visual, Records, AnnualReview } from './ReadingPanels'
 import { assessment, plain, work } from './reading-basis'
 
@@ -174,7 +175,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     const index=x.units.findIndex(u=>u.label===unit)
     show({title:name,basis:2,lines:units[i].text,path:index<0?undefined:[index]})
   }
-  const projectList=()=>show({title:'所重点工作进度',basis:group?2:0,mode:'projects'})
+  const projectList=(lines?:string[])=>show({title:'所重点工作进度',basis:group?2:0,mode:'projects',lines})
   const training=()=>show({title:'灾备交接进度',basis:dept?1:2,mode:'training'})
   const plan=()=>show({title:'演练替班试排',basis:4,mode:'plan'})
   function explain(i:number,lead?:number) {
@@ -204,20 +205,27 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
   const related=r.actions.map(([title,...lines],i)=><button key={title} onClick={()=>show({title,lines,people:dept&&i===3?['staff-yue']:undefined})}>
     <span>{title}</span><I k="right" s={13}/></button>)
   return <section ref={page} tabIndex={-1} className="ix-leader" data-example={example} aria-label="管理速览">
-    <ProfileTop x={x} r={r} id={example} project={projectList} open={openTag} basic={()=>navigate(1)}/>
+    <ProfileTop x={x} r={r} id={example} open={openTag} basic={()=>navigate(1)}/>
+    <DecisionCards x={x} reading={r} example={example} open={(title, lines, tab, projects)=>{
+      if(projects)return projectList(lines)
+      if(example)return show({title:title+' · 分析依据',basis:tab-1,lines})
+      const d=r.dimensions[tab-1]
+      evidence({title:title+' · 分析依据',value:'',unit:'',caption:r.date,tab,
+        details:[...new Set([...lines,d.summary,...d.proof,d.next].filter(Boolean).map(plain))]})
+    }}/>
     <div className="rd-core">
+      <div className="rd-evaluation">
       <div className="rd-title rd-heading">
-        <h3>智询洞察</h3>
+        <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'收起分维分析'} <I k="arrow" s={15}/></button>
         <button className="rd-topic" onClick={example?()=>show({title:'管理专题',mode:'focus'}):topics}>{group?'查看各单位':dept?'查看相关人员':'查看专题'} <I k="right" s={13}/></button>
       </div>
-      <div className="rd-lead">
-        <div className="rd-title"><h3><I k="spark" s={17}/>综合评价</h3>
-          <button aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'展开分维分析':'只看综合评价'} <I k="arrow" s={13}/></button>
-        </div>
+      <details className="rd-lead">
+        <summary><I k="spark" s={18}/>综合评价 <span>{r.lead.length} 条解读</span><I k="arrow" s={16}/></summary>
         <ol>{r.lead.map((point,i)=><li key={i}><button onClick={()=>explain(point.index,i)}>
           <em>{String(i+1).padStart(2,'0')}</em><b>{point.title}</b><span><Text value={point.text}/></span>
           <Cue r={r} i={i} id={example}/>
         </button></li>)}</ol>
+      </details>
       </div>
     {!folded&&<>
       <div className="rd-title rd-depth">
@@ -268,7 +276,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
             <button onClick={flip} aria-expanded={open} aria-label={(open?'收起':'展开')+d.name}>{open?'收起':'展开'} <I k="arrow" s={13}/></button>
           </header>
           <Tags tags={d.tags} id={example} r={r} open={tag=>tag===rotation?.label?openRotation():explain(i)}/>
-          <p className="rd-summary"><Text value={d.summary}/></p>
+          {open && <p className="rd-summary"><Text value={d.summary}/></p>}
+          {!open && <button className="dc-expand" onClick={flip}>查看{d.name}解读与图表 <I k="right" s={15}/></button>}
           {radar&&<div className="rd-graphic"><ReviewRadar key={String(x.person?.基本信息?.工号??r.name)} review={radar}/></div>}
           {open&&<div className="rd-proof" data-chart={chart}>
             {chart&&<div className="rd-graphic">
@@ -283,7 +292,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
               <div className="rd-links">
                 <button onClick={()=>navigate(i+1)}>进入{d.name}分析 <I k="right" s={13}/></button>
                 {dept&&i===3&&<button onClick={()=>show({title:'持续高负荷的 '+high.length+' 人',people:high,lines:d.proof.filter(line=>line.startsWith('【连续记录】'))})}>查看 {high.length} 人</button>}
-                {dept&&i===0&&<button onClick={projectList}>查看六项进度</button>}
+                {dept&&i===0&&<button onClick={()=>projectList()}>查看六项进度</button>}
                 {(dept&&i===1||example==='staff-yue'&&i===2)&&<button onClick={training}>查看交接进度</button>}
                 {example==='staff-gao'&&i===4&&<button onClick={plan}>替班试排</button>}
               </div>
@@ -357,6 +366,8 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
       </>}
       {(detail.mode==='events'||detail.mode==='projects')&&(group?<>
         <p>全年 48 项，到期 38 项，已验收 36 项。延期 2 项，另有 10 项尚未到期。</p>
+        <p><strong>灾备切换演练</strong>　集团本部信息科技二部牵头，12 月 4 日前确认通信线路复测结果，计划 12 月 6 日演练。</p>
+        <p><strong>重点产区调研</strong>　研究中心牵头，12 月 15 日核对两地补访记录。</p>
         {detail.mode==='projects'&&units.map(u=><p key={u.name}>{u.name}　已验收 {u.done} / {u.total} 项</p>)}
         {groupEvents.map(([date,title,state,text])=><p key={title}><strong>{date} · {title}　{state}</strong><br/>{text}</p>)}
         <DepartmentLink x={x} enter={enter}/>

@@ -44,7 +44,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
     return state
   }
   async function open(name) {
-    await desk.locator('.hw-tabs').getByRole('button', { name, exact: true }).click()
+    await desk.locator('.pr-dimensions').getByRole('button', { name, exact: true }).click()
     await card.waitFor()
     if (name !== '概览') {
       const layer = desk.locator('.ly[data-dimension="' + name + '"]')
@@ -63,7 +63,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
     await settle()
   }
   const tab28 = async name => {
-    await desk.locator('.hw-tabs').getByRole('button', {name,exact:true}).click()
+    await desk.locator('.pr-dimensions').getByRole('button', {name,exact:true}).click()
     const panel = desk.locator('.ly[data-dimension="'+name+'"]')
     await panel.locator('.ly-reading').waitFor()
     return panel
@@ -118,7 +118,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
         const logo = el.querySelector('img')
         await logo?.decode()
         return el === el.closest('.hw-top')?.firstElementChild && logo?.naturalWidth > 0 &&
-          logo.src === el.closest('main').querySelector('.ix-head h2 img')?.src &&
+          logo.src.startsWith('data:image/png') &&
           el.getBoundingClientRect().right <= el.closest('.hw-top').querySelector('.hw-org').getBoundingClientRect().left
       }), label + '入口应在对象选择器左侧并使用智询标识')
     }
@@ -153,11 +153,12 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
     await toggle.click()
     await desk.locator('.ix-leader .rd-lead').waitFor()
   }
-  await page.getByRole('button',{name:'组织画像',exact:true}).click()
+  await page.getByRole('button',{name:'查看集团画像',exact:true}).click()
   await desk.locator('.ix-leader .rd-lead').waitFor()
   await checkInsightLauncher('组织洞察')
   await checkQuestionToggle(desk,true,capture)
   const structure28=await tab28('组织结构')
+  await structure28.locator('.ly-explanation summary').first().click()
   await structure28.getByText(/35 人/).first().waitFor()
   assert.doesNotMatch(await structure28.locator('.ly-reading').innerText(),/过半在飞创|技术支援/)
   await capture('组织结构研判')
@@ -236,7 +237,7 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   await inspect('打开对话')
   await desk.getByRole('button', { name: '收起智询', exact: true }).click()
   await inspect('关闭对话')
-  for (const name of ['关键历练', '能力素质', '成就信息', '工作投入', '概览']) await open(name)
+  for (const name of ['关键历练', '能力素质', '成就信息', '工作投入']) await open(name)
   await card.getByRole('button', { name: '查看完整基本信息' }).click()
   await desk.locator('.ly[data-dimension="基本信息"]').waitFor()
   if (app) {
@@ -256,6 +257,6 @@ export async function checkProfileHeight({ page, desk, capture, app }) {
   }
   await desk.getByRole('button', { name: '返回花名册', exact: true }).click()
   await desk.locator('.rg-person').first().waitFor()
-  await desk.getByRole('button', { name: '返回首页', exact: true }).click()
+  await page.getByRole('button', { name: '组织画像', exact: true }).click()
   console.log('PASS employee card bounds', audit.length)
 }

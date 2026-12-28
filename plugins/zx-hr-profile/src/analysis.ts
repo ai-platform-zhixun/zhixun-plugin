@@ -16,6 +16,7 @@ export type Peer = Snapshot['units'][number] & {
   present: number
 }
 export type Data = Snapshot & import("./layered-cache").Extension & {
+  structure?: import('./directory-tree').Department[][]
   rollups?: {label:string;count:number;index:number}[]
   board?: import('./leadership').BoardFacts
   months?: RecordRow[]

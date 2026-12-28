@@ -395,7 +395,14 @@ function Reading({
       </div>
       {profile && dimension && <Tags r={profile} id={subject} tags={dimension.tags} open={() => set('proof')} />}
       {pending ? <Loading inline /> : result ? <ReadingBody result={result} /> :
-        <BriefBody result={briefing} emphasizeAttention={demo} />}
+        tab && !session.hr && !session.full ? (
+          <details className="ly-explanation">
+            <summary><strong>{briefing.title}</strong><span>解读与建议 <I k="arrow" s={16}/></span></summary>
+            <div className="hr-reading-body"><p>{briefing.analysis}</p>
+              {briefing.advice && <p className="hr-insight-attention">{briefing.advice}</p>}
+            </div>
+          </details>
+        ) : <BriefBody result={briefing} emphasizeAttention={demo} />}
       <div className="ly-actions">
         <button disabled={pending} onClick={() => void generate()}>
           {demo ? '重新生成' : result ? '重新解读' : '智询专业解读'}
@@ -572,6 +579,7 @@ export function Layered({
     历次教育: 'school',
     历年考核等级: 'grades',
   }
+  const chartFirst = !emp && tab === 1 && !!tree
   const orgHome = !!overview && !emp
   const homeCharts = emp ? ['专业资格'] : ['未来三年预计退休']
   const cardsForSection = page.sections.map((g, i) => {
@@ -579,7 +587,7 @@ export function Layered({
     const cards = g.cards.flatMap((c, j) => {
       const ref = [tab, Number(ready), i, j].join('.')
       const item = { ref, title: c.title }
-      if (c.kind === 'tree') return tree ? [{ c, item }] : []
+      if (c.kind === 'tree') return tree && !chartFirst ? [{ c, item }] : []
       if ((overview && homeCharts.includes(c.title)) || originals.has(equivalent[c.title])) return []
       const signature = JSON.stringify([c.title, c.cols, c.rows])
       if (placed.has(signature)) return []
@@ -593,6 +601,7 @@ export function Layered({
   const metrics=tab===3&&profile?.review?profile.review.metrics:focused?.metrics.length?focused.metrics:profile?.coverage?.measures[tab-1]
   const native: LinkedSection[] = []
   const sections = cardsForSection.map(({ cards, group, g }) => {
+    if (chartFirst && !cards.length && !group.length && g.name === '组织网络') return null
     const selected = cards.filter(({ c }) => panelFacts(c)).map(({ item }) => item)
     const more = detailArea === g.name
     const detail = ready && g.name === '部门能力与考核' && grades
@@ -711,7 +720,7 @@ export function Layered({
       data-mode={full ? '全面' : '精简'}
     >
       <div className="ly-top">
-        <h2>智询分析画布</h2>
+        <h2>{dashboard ? title : '智询分析画布'}</h2>
         {!dashboard && <span title={title + ' · 固定快照 ' + x.date}>可修改图表、选择联动或继续追问</span>}
         <button
           className="vp-ask"
@@ -756,6 +765,7 @@ export function Layered({
           ))}
         </div>
       </div>
+      {chartFirst && <div className="ly-tree hp-chart-first">{tree}</div>}
       {!orgHome && <Stats items={metrics?.length ? metrics.map(([name,value]) => [name,value,'']) : Object.entries(page.metrics).map(([k, v]) => [k, show(v), ''])} />}
       {!orgHome && <Generation delay={dashboard&&demo?830:0}>{reading}</Generation>}
       {dashboard&&tab===2&&profile?.rotation&&<RotationPanel rotation={profile.rotation} x={x} enter={enter} visit={openEmployee}/>}
