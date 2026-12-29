@@ -114,9 +114,9 @@ function ReportProfile({x,result}:{x:EmployeeReading;result:Personality}){
     </div>
     <div className="ep-split"><Workplace result={result}/>
       <section className="ec-trait-list"><h4>典型特征</h4>
-        {([['优势',result.positive],['待发展',result.cautions]] as const).map(([label,items])=>
+        {([['优势',result.positive],['不足',result.cautions]] as const).map(([label,items])=>
           <div key={label}><h4>{label}</h4>
-            {items.length?items.map(t=><p key={t.title}><b>{t.title}</b>　{t.description}</p>):<small>报告未列出此类特征</small>}
+            {items.length?items.map(t=><p key={t.title}><b>{t.label}</b>　{t.description}</p>):<small>报告未列出此类特征</small>}
           </div>)}
       </section>
     </div>

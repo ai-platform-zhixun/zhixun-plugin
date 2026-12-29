@@ -102,8 +102,8 @@ export function executiveOverview({context:c,skills,education,jobs,home,when,spe
   const relative=high&&gap?'同事对其'+high.name+'的评价高于部门和公司中位数，'+gap.name+'则低于两者。':
     high?'同事对其'+high.name+'的评价高于部门和公司中位数。':
     gap?'同事对其'+gap.name+'的评价低于部门和公司中位数。':''
-  const traits=personality?.report?personality.positive.slice(0,2).map(t=>t.title).join('、'):''
-  const style=traits?'测评优势为'+traits+'。':''
+  const traits=personality?.report?personality.positive.slice(0,2).map(t=>t.label).join('、'):''
+  const style=traits?'测评显示，'+traits+'。':''
   const allocation=gap?.name==='协作推进'&&direct?'建议优先考虑专业骨干方向，跨部门统筹仍需考察协作表现。':
     work?.rate!=null&&work.rate>100?'本年饱和度 '+work.rate+'%，增加职责时宜同步调整现有分工。':
     !work&&home&&c?'现岗尚无完整考勤周期。':''

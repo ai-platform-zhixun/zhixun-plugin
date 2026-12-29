@@ -146,9 +146,9 @@ function Personality({x}:Detail){
       <div><strong>{score.toFixed(1)}<small> / 9</small></strong><small>特质均分</small></div>
     </div>
     <div className="ec-pairs">
-      {([['优势',p.positive],['待发展',p.cautions]] as const).map(([label,traits])=>
+      {([['优势',p.positive],['不足',p.cautions]] as const).map(([label,traits])=>
         <div key={label}><small>{label}</small><div>{traits.length?traits.slice(0,4).map(t=>
-          <span key={t.title} title={t.description}>{t.title}</span>):<small>报告未列出</small>}
+          <span key={t.title} title={t.title+' · '+t.description}>{t.label}</span>):<small>报告未列出</small>}
           {traits.length>4&&<small>+{traits.length-4}</small>}</div>
         </div>)}
     </div>

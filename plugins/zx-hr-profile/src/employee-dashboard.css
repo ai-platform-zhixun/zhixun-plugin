@@ -606,6 +606,7 @@
   & [data-grade]{--accent:var(--oi-blue)}
   & [data-grade="优势"]{--accent:var(--oi-green)}
   & [data-grade="待发展"]{--accent:var(--od-warn)}
+  & .ar-plot button:not([data-grade]){--accent:var(--ec-purple)}
   & .ar-plot button:hover strong,& .ar-plot button:focus-visible strong{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 15%,transparent)}
   & .ar-findings,& .ar-features,& .ar-top{display:grid;gap:var(--ar-gap);grid-template-columns:repeat(2,minmax(0,1fr))}
   & .ar-findings>div{gap:14px}
@@ -631,6 +632,11 @@
   & .ar-table-head span:nth-child(2){text-align:right}
   & .ar-indicator{border-bottom:1px solid var(--ec-rule)}
   & .ar-indicator[data-selected=true]{background:var(--tint);border-radius:7px}
+  & .ar-health-score{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:1px 8px}
+  & .ar-health-score small{display:block;color:var(--oi-muted);font-size:var(--ec-label);margin-top:3px}
+  & .ar-health-score>div:last-child{font:500 1em var(--oi-number);color:var(--oi-muted);white-space:nowrap}
+  & .ar-health-score>div:last-child b{color:var(--ec-purple);font-size:1.3em}
+  & .ar-health p+p{margin-top:6px}
   & .ar-indicator .ex-scale{font-size:inherit;color:inherit;grid-template-columns:4.5em minmax(0,1fr) 3.6em}
   & .ar-indicator .ex-scale>span:last-child{color:var(--accent);font-size:var(--ec-label)}
   & .ar-indicator .ec-report-bar{margin:0;padding-inline:8px;grid-template-columns:4.5em minmax(0,1fr) 2.3em}
