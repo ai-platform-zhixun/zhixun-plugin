@@ -2,7 +2,7 @@ export const topicOrder=[0,1,2,5,6,3,4,7] as const
 type Rank={count:number;position:number;tied?:boolean}
 export type CardFacts={
   load?:Rank|null;traits?:Rank|null;checkout?:string;days?:number;vacation?:number
-  report?:{overall:number;aptitude:number[];values:number[]}
+  report?:{overall:number;aptitude:number[];values:number[];detail?:unknown}
   engagement?:{leader:number;peer:number;score:number;rank:Rank|null}
 }
 export function comparison(r?:Rank|null){

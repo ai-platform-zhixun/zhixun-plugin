@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { AssessmentReport } from './AssessmentReport'
+import { assessment } from './assessment-report'
 import type { Personality } from './employee-personality'
 import type { EmployeeReading } from './employee-reading'
 
@@ -97,6 +99,10 @@ const motivations=[
 ]
 function ReportProfile({x,result}:{x:EmployeeReading;result:Personality}){
   const report=x.cards.report
+  const full=report&&assessment(report.detail,result,report)
+  if(full)return <AssessmentReport report={full} subject={{
+    name:x.member.name,unit:x.member.unit,gender:x.archive.file?.gender
+  }}/>
   const avg=result.axes.reduce((n,a)=>n+a.value,0)/result.axes.length
   const values=report?.values.map((score,i)=>({score,label:motivations[i][0],note:motivations[i][1]})).sort((a,b)=>b.score-a.score)??[]
   return <>
