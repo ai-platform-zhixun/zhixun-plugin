@@ -1,6 +1,6 @@
 # P15 组织画像 · 人员队伍卡
 
-## 重点工作卡 · 1.0.86
+## 重点工作卡 · 1.0.87
 
 组织画像首排仅人员队伍、运行情况展示提醒。src/WorkPriorities.tsx 的 PriorityCard 保留长期方向、近期工作、分类占比及年度明细，移除底部问题。src/OrgDashboard.tsx 的无规划分支和 src/PeerBoard.tsx 的集团、公司卡也仅保留指标与标题跳转。下方重点工作分析、建议、证据和问答保持原有口径。scripts/check-structure.mjs、scripts/check-peers.mjs 与 tests/work-priorities.test.mjs 核对入口与提醒范围。
 
