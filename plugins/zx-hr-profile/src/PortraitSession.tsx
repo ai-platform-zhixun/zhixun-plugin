@@ -1,3 +1,5 @@
+import { OrganizationCanvas } from './OrganizationCanvas'
+import { OrganizationQuestions,useOrganizationReviews } from './ProfileQuestions'
 import {useDirectPlans} from './WorkPriorities'
 import { PeerBoard } from './PeerBoard'
 import { benchmark, validatePeers, type Peer, type Benchmark } from './peer-insights'
@@ -314,14 +316,16 @@ export function PortraitSession(props:Props) {
   const tab=person?personTab:orgTab
   const roster=list&&!person
   const cacheKey=JSON.stringify([path,employee,attempt])
-  const askOrganization=(question:string,lines?:string[])=>{
-    display({request:{owner:cacheKey,question,lines}})
+  const askOrganization=(question:string)=>{
+    display({request:{owner:cacheKey,question}})
     setQuery(true)
   }
   const [result,update]=useState<{id:string;p?:Profile}>()
   const loaded=result?.id===cacheKey ? result.p : undefined
   const peers=useDirectPlans(loaded?.title??'',loaded?.peers)
   const p=loaded&&peers?{...loaded,peers,refData:benchmark(group.profile.peers,path)}:loaded
+  const reviews=useOrganizationReviews(person?undefined:p)
+  const topicView=canvas.preparing??canvas.org
   const reading=useMemo(()=>member&&p&&!p.bookRecord?
     readEmployee({profile:p,member,directory:group.directory,catalog:group.catalog,when:group.date??''}):undefined,[p,member,group])
   useEffect(()=>{
@@ -344,7 +348,7 @@ export function PortraitSession(props:Props) {
     if(!person&&(i<0||i>organizationDimensions.length))return
     setReport(false);setQuery(false)
     if(person){display({});setPersonTab(i)}
-    else {highlight('');setOrgTab(i)}
+    else {display({});highlight('');setOrgTab(i)}
   }
   const drill=(i:number,name?:string)=>{
     if(!i)return navigate(0)
@@ -373,7 +377,7 @@ export function PortraitSession(props:Props) {
       </div>}
       {!roster && (p?
         <>
-          <ProfileRibbon kind={person?'person':'org'} active={report||canvas.pending||canvas.complete?-1:tab} insights
+          <ProfileRibbon kind={person?'person':'org'} active={report||topicView||canvas.pending||canvas.complete?-1:tab} insights
             navigate={navigate} dimensionLabels={person?p.sections.map(s=>s.title):organizationDimensions}
             chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
             tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
@@ -382,12 +386,16 @@ export function PortraitSession(props:Props) {
             {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
+          <OrganizationQuestions.Provider value={reviews}>
           <div className="pf-stage" data-chat={query&&!report}>
           <ProfileDialogue key={cacheKey} scope={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person||p.peers?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
-            {!person&&p.peers?<PeerBoard rows={p.peers} refData={p.refData} title={p.title} tab={report?0:tab} report={report} ask={askOrganization} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
+            {!person&&!report&&topicView&&canvas.scope===cacheKey?<OrganizationCanvas
+              key={topicView.question+String(!!canvas.preparing)} view={topicView} pending={!!canvas.preparing} others={reviews}
+              name={p.subtitle&&!p.peers?p.subtitle+' · '+p.title:p.title} signals={p.insights} ask={askOrganization} reset={()=>navigate(0)}/>:
+            !person&&p.peers?<PeerBoard rows={p.peers} refData={p.refData} title={p.title} tab={report?0:tab} report={report} ask={askOrganization} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
             !person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
               <StructureReview signals={p.insights} name={p.subtitle+' - '+p.title} people={tab===2} back={()=>navigate(0)}/>:
             !person&&tab>=2&&p.insights?.facts?
@@ -410,7 +418,7 @@ export function PortraitSession(props:Props) {
             <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} portrait={member?.record?undefined:member?.defaultPortrait} to={navigate}
               more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
           </Generation>
-          </div></div>
+          </div></div></OrganizationQuestions.Provider>
         </>:<div className="v2-state" role="status">
           {result?.id===cacheKey?<><span>未能读取当前画像，请重试</span><Button onClick={refresh}>重新读取</Button></>:
             <Loading announce={false}/>}
