@@ -35,13 +35,17 @@ export function layoutSkills(source:Skill[],width:number,height:number,measure:M
   if(!source.length||width<1||height<1)return []
   const rank=(a:Skill)=>levels.includes(a.level)?levels.indexOf(a.level):levels.length
   const words=source.filter(s=>s.name.trim()).sort((a,b)=>rank(a)-rank(b)||Number(b.active)-Number(a.active))
+  if(!words.length)return []
+  // Keep the central skill legible when a dense cloud needs smaller surrounding words.
+  const first=words[0]
+  const focusSize=measure(first.name,22,weight(first.level))+9<=width&&height>=33?22:14
   let best:Word[]=[]
   const unit=Math.min(46,Math.max(29,Math.sqrt(width*height/Math.max(7,words.length))*.36))
   for(const scale of [1,.91,.82,.74,.66,.58,.5]){
     const placed:Word[]=[]
     const gap=scale<.8?4:7
     for(const [i,s] of words.entries()){
-      const size=Math.max(14,Math.round(unit*scale*([1,.77,.57,.45][rank(s)]??.45)*(i===0?1.12:1)))
+      const size=Math.max(i===0?focusSize:14,Math.round(unit*scale*([1,.77,.57,.45][rank(s)]??.45)*(i===0?1.12:1)))
       const w=Math.ceil(measure(s.name,size,weight(s.level)))+gap+2,h=Math.ceil(size*1.16)+gap
       const upright=i>=3&&i%4===0&&w<height*.63&&s.name.length<=7
       let selected:Word|undefined

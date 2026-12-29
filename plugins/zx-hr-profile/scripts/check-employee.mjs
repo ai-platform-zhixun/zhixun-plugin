@@ -20,6 +20,22 @@ export async function checkEmployeeGrid(board){
   const expected=width>=1160?[3,2]:width<=850?[1,6]:[2,3]
   assert.deepEqual(await shape(),expected)
   assert.equal(await summary.getAttribute('data-layout'),'three')
+  if(width>900){
+    const viewport=await board.evaluate(el=>{
+      const main=el.closest('.v2-main'),rail=el.querySelector('.ed-side'),cards=el.querySelector('.ex-cards')
+      if(!main||!rail||!cards)return null
+      const side=rail.getBoundingClientRect(),grid=cards.getBoundingClientRect(),scale=side.height/rail.clientHeight
+      const sizes=selector=>Array.from(cards.querySelectorAll(selector),n=>parseFloat(getComputedStyle(n).fontSize))
+      return {height:main.clientHeight,rail:rail.clientHeight,separate:side.right<grid.left,
+        bottom:(grid.bottom-side.bottom)/scale,titles:sizes('.ec-head b'),judgments:sizes('.ec-foot b'),
+        overflow:Array.from(cards.children).some(c=>c.scrollWidth>c.clientWidth+1||c.scrollHeight>c.clientHeight+1)}
+    })
+    assert.ok(viewport,'employee overview requires a left identity rail')
+    assert.equal(viewport.rail,viewport.height)
+    assert.ok(viewport.separate&&!viewport.overflow)
+    assert.ok(viewport.titles.every(n=>n>=18)&&viewport.judgments.every(n=>n>=16))
+    if(width>=1160&&viewport.height>=620)assert.ok(viewport.bottom<=1,JSON.stringify(viewport))
+  }
   const choice=board.locator('.ec-layout')
   if(await choice.isVisible()){
     assert.equal(await choice.locator('[data-columns=three]').getAttribute('aria-pressed'),'true')
@@ -63,7 +79,7 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     assert.ok(await pairs.locator('span').evaluateAll(items=>items.every(el=>el.textContent!==el.title.split(' · ')[0])))
   }
   assert.equal(await board.locator('.ec-questions>div button').count(),6)
-  assert.match(await board.locator('.ec-id').innerText(),/最高学历/)
+  assert.match(await board.locator('.ed-profile').innerText(),/最高学历/)
   assert.ok(note.length>=25)
   assert.equal(await board.locator('.ec-tile').count(),6)
   assert.equal(await board.locator('.ec-foot>:not(b)').count(),0)
@@ -90,7 +106,10 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     assert.equal(await history.locator('.ec-observation b').count(),6)
     assert.ok(await history.evaluate(el=>el.clientWidth>=el.parentElement.clientWidth*.9))
     const cloud=board.locator('.ec-cloud')
-    assert.ok(await cloud.evaluate(el=>el.clientHeight>=230&&el.querySelectorAll('text').length>5))
+    assert.ok(await cloud.evaluate(el=>{
+      const sizes=Array.from(el.querySelectorAll('text'),n=>parseFloat(getComputedStyle(n).fontSize))
+      return el.clientHeight>=134&&sizes.length>5&&Math.max(...sizes)>=22&&Math.min(...sizes)>=14
+    }))
     const legend=board.locator('.ec-cloud-key button').first()
     await legend.click()
     assert.ok(await cloud.locator('text[opacity="0.2"]').count())

@@ -21,7 +21,7 @@ type Props={reading:EmployeeReading;tab:number;report:boolean;to:(i:number)=>voi
   canvas?:EmployeeCanvas;reset?:()=>void}
 type Detail={x:EmployeeReading}
 
-function DetailLayout({children}:{children:ReactNode}){
+function EmployeeLayout({children}:{children:ReactNode}){
   const ref=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>{
     const layout=ref.current
@@ -140,8 +140,8 @@ export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,c
       </Card>
     </section>
   }
-  const side=!!(tab||view||waiting)
-  const identity=<EmployeeIdentity x={x} open={to} tab={tab} layout={layout} switchLayout={setLayout} side={side} showLayout={!side&&!report}/>
+  const overview=!(tab||view||waiting)
+  const identity=<EmployeeIdentity x={x} open={to} tab={tab} layout={layout} switchLayout={setLayout} showLayout={overview&&!report}/>
   const content=waiting?<Card className="ep-wait" aria-busy="true">
       <Loading inline/>
       <h2>{waiting.title}</h2>
@@ -152,7 +152,7 @@ export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,c
       {view.key==='select'&&<Card className="ex-cross"><Benchmarks x={x} open={to}/></Card>}
       <div className="od-stack">{view.panels.map(p=>chapter(p.index))}</div>
     </section>:tab?chapter(tab-1):<EmployeeLeadership x={x} layout={layout} open={to} ask={ask} report={report}/>
-  return <section className="oi-board od-board ep-board" data-reading={side} data-report={report} aria-label="员工画像">
-    {side?<DetailLayout>{identity}<div className="ed-body">{content}</div></DetailLayout>:<>{identity}{content}</>}
+  return <section className="oi-board od-board ep-board" data-overview={overview} data-report={report} aria-label="员工画像">
+    <EmployeeLayout>{identity}<div className="ed-body">{content}</div></EmployeeLayout>
   </section>
 }
