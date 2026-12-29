@@ -193,7 +193,7 @@ export function Engagement({x,cycle}:Detail&{cycle?:string|null}){
 const suggestions=['rotate','performance','sustain','proof','style','repeat'].map(key=>questionGroups.flatMap(g=>[...g.items]).find(t=>t.key===key)!)
 export function EmployeeLeadership({x,open,ask,report,layout}:Props&{layout:Layout}){
   const tenure=text(x.overview.tenure,x.archive.groupYears?'司龄 '+x.archive.groupYears:null)
-  return <div className="ex-leader" data-layout={report?'two':layout} aria-label="员工综合洞察">
+  return <div className="ex-leader" data-layout={layout} aria-label="员工综合洞察">
     <div className="ex-cards">
       <Tile index={0} open={open}>
         <Experience x={x}/>

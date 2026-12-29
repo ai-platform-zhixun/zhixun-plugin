@@ -111,7 +111,7 @@ function ReviewHeader({view,reset,choose,ask}:{
 }
 
 export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,canvas,reset}:Props){
-  const [layout,setLayout]=useState<'two'|'three'>('two')
+  const [layout,setLayout]=useState<'two'|'three'>('three')
   const view=canvas?.complete,waiting=canvas?.pending
   const tab=view||waiting?0:target
   const {review,choose}=useInsightTopic()
