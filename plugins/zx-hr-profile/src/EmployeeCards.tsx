@@ -80,14 +80,14 @@ const navigation=[
   ['关键历练','work',2],['成就信息','trend',5],['工作投入','clock',6],
   ['能力素质','medal',3],['性格特点','compare',4],['敬业度','people',7]
 ] as const
-function Tile({index,open,sub,children}:{index:number;open:Props['open'];sub?:string;children:ReactNode}){
+function Tile({index,open,children}:{index:number;open:Props['open'];children:ReactNode}){
   const [label,icon,id]=navigation[index]
   return <Card className={'ex-card ec-tile ec-tile-'+id} onClick={event=>{
     if(!(event.target as Element).closest('button')&&!window.getSelection()?.toString())open(id)
   }}>
     <button className="ec-head" type="button" aria-label={label} onClick={()=>open(id)}>
       <span className="ec-symbol"><I k={icon} s={21}/></span><b>{label}</b>
-      {sub&&<small>{sub}</small>}<I k="right" s={16}/>
+      <I k="right" s={16}/>
     </button>
     {children}
   </Card>
@@ -155,11 +155,14 @@ function Personality({x}:Detail){
           {traits.length>4&&<small>+{traits.length-4}</small>}</div>
         </div>)}
     </div>
-    <div className="ec-foot"><small>个性特质 · 同版测评</small>{rank&&<b>部门{rank}</b>}</div>
+    <div className="ec-foot">
+      {rank&&<b data-tone="normal">部门{rank}</b>}
+      <small>{text('同版测评',p.day)}</small>
+    </div>
   </div>
 }
 
-export function Engagement({x}:Detail){
+export function Engagement({x,cycle}:Detail&{cycle?:string|null}){
   const e=x.cards.engagement
   if(!e)return <div className="ec-empty">暂无同轮双来源评价</div>
   const rank=comparison(e.rank)
@@ -172,13 +175,12 @@ export function Engagement({x}:Detail){
     </div>
     <div className="ec-foot"><b data-tone={Math.abs(diff)>=.8?'caution':'normal'}>
       {diff===0?'两方评价一致':(diff>0?'领导评价高出 ':'领导评价低于 360° 评价 ')+Math.abs(diff).toFixed(2)+' 分'}
-    </b><small>两方各占 50%</small></div>
+    </b><small>{text(cycle,'两方各占 50%')}</small></div>
   </div>
 }
 
 const suggestions=['rotate','performance','sustain','proof','style','repeat'].map(key=>questionGroups.flatMap(g=>[...g.items]).find(t=>t.key===key)!)
 export function EmployeeLeadership({x,open,ask,report,layout}:Props&{layout:Layout}){
-  const w=x.overview.work
   const tenure=text(x.overview.tenure,x.archive.groupYears?'司龄 '+x.archive.groupYears:null)
   return <div className="ex-leader" data-layout={layout} aria-label="员工综合洞察">
     <div className="ex-cards">
@@ -186,11 +188,11 @@ export function EmployeeLeadership({x,open,ask,report,layout}:Props&{layout:Layo
         <Experience x={x}/>
         {tenure&&<div className="ec-foot"><b data-tone="normal">{tenure}</b></div>}
       </Tile>
-      <Tile index={1} open={open} sub="近三年绩效"><GradeChart x={x}/></Tile>
-      <Tile index={2} open={open} sub={w?w.start.slice(0,4)+' 年 '+Number(w.start.slice(5))+'–'+Number(w.end.slice(5))+' 月':''}><Work x={x}/></Tile>
-      <Tile index={3} open={open} sub={'本人登记 · '+x.overview.skills.length+' 项'}><SkillCloud x={x}/></Tile>
-      <Tile index={4} open={open} sub={x.personality?.day}><Personality x={x}/></Tile>
-      <Tile index={5} open={open} sub={x.overview.cycle||''}><Engagement x={x}/></Tile>
+      <Tile index={1} open={open}><GradeChart x={x}/></Tile>
+      <Tile index={2} open={open}><Work x={x}/></Tile>
+      <Tile index={3} open={open}><SkillCloud x={x}/></Tile>
+      <Tile index={4} open={open}><Personality x={x}/></Tile>
+      <Tile index={5} open={open}><Engagement x={x} cycle={x.overview.cycle}/></Tile>
     </div>
     {!report&&<Card className="ec-questions">
       <header><InsightLogo size={24}/><h2>智询洞察</h2><button className="ep-link" type="button" onClick={()=>ask()}>追问智询<I k="right" s={15}/></button></header>

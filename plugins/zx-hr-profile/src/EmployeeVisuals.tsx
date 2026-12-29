@@ -39,12 +39,14 @@ export function Work({x}:Detail){
   const {cards:c,loadSignal:s,overview:{work:w}}=x
   if(!w)return <div className="ec-empty ex-load">暂无完整考勤周期</div>
   const rank=comparison(c.load)
+  const startMonth=Number(w.start.slice(5)),endMonth=Number(w.end.slice(5))
+  const period=w.start.slice(0,4)+' 年 '+(w.start===w.end?endMonth:startMonth+'–'+endMonth)+' 月'
   const notes=[s.high?'连续三个月饱和度超过 105%':'',w.leave===0?'本年尚未休假':c.vacation===0?'本年尚未休年假':'',
-    w.trips>=6&&w.trips>=(Number(w.end.slice(5))-Number(w.start.slice(5))+1)/2?'出差较频繁':''].filter(Boolean)
+    w.trips>=6&&w.trips>=(endMonth-startMonth+1)/2?'出差较频繁':''].filter(Boolean)
   return <div className="ec-work ex-load">
     <div className="ec-usage">
       <div><small>平均饱和度</small><strong>{w.rate==null?'—':w.rate+'%'}</strong></div>
-      <div><small>{Number(w.end.slice(5))} 月环比</small><strong>{s.delta==null?'—':<>{s.delta>0?'+':''}{s.delta}<span> 个百分点</span></>}</strong></div>
+      <div><small>{endMonth} 月环比</small><strong>{s.delta==null?'—':<>{s.delta>0?'+':''}{s.delta}<span> 个百分点</span></>}</strong></div>
       <div><small>部门排名</small><strong title={rank??undefined}>{rank&&c.load?<>{c.load.tied&&<span>并列 </span>}{c.load.position}<span> / {c.load.count}</span></>:'—'}</strong></div>
     </div>
     <History x={x} end={w.end}/>
@@ -53,7 +55,10 @@ export function Work({x}:Detail){
       <div><small>已休年假</small><strong>{c.vacation==null?'—':<>{c.vacation}<span> 天</span></>}</strong></div>
       <div><small>出差</small><strong>{w.trips}<span> 次 / </span>{w.days}<span> 天</span></strong></div>
     </div>
-    <div className="ec-foot">{notes.length?<b data-tone="caution">{notes.join(' · ')}</b>:<small>累计休假 {w.leave} 天，含年假</small>}</div>
+    <div className="ec-foot">
+      <b data-tone={notes.length?'caution':'normal'}>{notes.length?notes.join(' · '):'累计休假 '+w.leave+' 天，含年假'}</b>
+      <small>{period}</small>
+    </div>
   </div>
 }
 
