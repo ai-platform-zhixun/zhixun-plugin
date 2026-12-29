@@ -1,4 +1,4 @@
-import {Extracts,useDepartmentReport} from './DepartmentReview'
+import {BriefCard,Extracts,useDepartmentReport} from './DepartmentReview'
 import {PriorityCard,SkillSource,WorkEvidence,WorkTable,useDepartmentWork} from './WorkPriorities'
 import { InsightLogo } from './InsightLogo'
 import { deriveStructure } from './structure-review'
@@ -77,6 +77,7 @@ export function OrgDashboard(props:DashboardProps){
   return <section className={focused?'oi-board od-board pf-board':'oi-board od-board'} data-detail={focused?false:undefined}
     data-report={props.report} aria-label="组织近期洞察">
     <div className="v2-title oi-title"><GroupTitle title={location}/></div>
+    {model&&<BriefCard model={model}/>}
     <div className="oi-grid">
       <Summary icon="people" label="人员队伍" caption="在册人数"
         metric={<>{num(count)}<small>人</small></>}

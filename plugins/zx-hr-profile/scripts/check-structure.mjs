@@ -11,6 +11,11 @@ export async function checkStructure(page,out){
   }
   await button('查看智能产品部画像').click()
   await at('.oi-grid').waitFor()
+  const intro=at('.oi-title + .dm-brief')
+  assert.match(await intro.innerText(),/技术研发.*创新[\s\S]*人工智能[\s\S]*12\s*项需关注/)
+  assert.equal(await page.locator('.dm-brief + .oi-grid').count(),1)
+  assert.equal(await page.locator('.dm-brief').count(),1)
+  await snapshot('.dm-brief','部门摘要')
   await (await import('./check-department-charts.mjs')).checkDepartmentCharts(page,out)
   const cards=page.locator('.oi-grid .oi-summary')
   assert.deepEqual(await cards.locator('h2').allTextContents(),['人员队伍','运行情况','重点工作'])
@@ -76,13 +81,15 @@ export async function checkStructure(page,out){
   await at('.sr-review').waitFor()
   const text=()=>at('.sr-review').innerText()
   assert.match(await text(),/职级配置/)
+  assert.match(await at('.sr-top + .dm-brief').innerText(),/职级配置[\s\S]*2\s*项需关注/)
+  assert.equal(await page.locator('.sr-block[data-problem=false] .sr-reading').count(),0)
   assert.match(await text(),/最多 2 名/)
   assert.equal(await page.locator('.sr-block').count(),4)
   for(const id of ['roles','seats','managers'])await snapshot('.sr-'+id,id+'-1440')
   await at('.sr-grades').waitFor()
   assert.match(await text(),/初级.*中级/s)
   assert.match(await text(),/中级少 2 人/)
-  assert.equal(await page.locator('.sr-reading').count(),4)
+  assert.equal(await page.locator('.sr-reading').count(),1)
   for(const [width,dark] of [[1440,false],[1240,true],[940,false],[768,true]]){
     await page.setViewportSize({width,height:960})
     await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
@@ -99,7 +106,7 @@ export async function checkStructure(page,out){
           centered:Math.abs(mid(label)-mid(row))<=1&&!!logo&&Math.abs(mid(logo)-mid(label))<=1}
       })
     })
-    assert.deepEqual(alignment,Array(4).fill({logo:true,centered:true}))
+    assert.deepEqual(alignment,Array(1).fill({logo:true,centered:true}))
     console.log('PASS insight logo and vertical center',width,dark)
     if(width===1440)await snapshot('.sr-grades .sr-reading','智询洞察')
 
@@ -122,6 +129,8 @@ export async function checkStructure(page,out){
   await at('.sr-ages').waitFor()
   assert.match(await text(),/年龄结构.*新老人员搭配/s)
   assert.doesNotMatch(await text(),/职级配置/)
+  assert.match(await at('.sr-top + .dm-brief').innerText(),/本期无提醒/)
+  assert.equal(await page.locator('.di-finding').count(),0)
   await button('返回智询洞察').click()
   assert.match(await at('.oi-grid').innerText(),/2 项需关注/)
   for(const [name,first,parts] of [['组织能力','ability',['ability','register','additional']],['工作投入','load',['load','pressure','allocation']]]){

@@ -39,8 +39,11 @@ export async function checkKnowledgeEntry({page,save}) {
     await root.locator('.dm-section').first().waitFor()
     assert.equal(await root.locator('.dm-section .sr-pressure').count(),0)
     assert.equal(await root.locator('.dm-section .sr-care').count(),1)
+    assert.match(await root.locator('.dm-brief').innerText(),/10\s*项需关注/)
     await click('工作投入')
-    assert.match(await root.locator('.sr-pressure').innerText(),/均值在关注线内[\s\S]*111%/)
+    assert.equal(await root.locator('.sr-pressure .di-finding').count(),0)
+    assert.match(await root.locator('.sr-pressure').innerText(),/正常/)
+    assert.match(await root.locator('.dm-brief').innerText(),/2\s*项需关注/)
     console.log('PASS session rule changes both home and detail, care remains visible')
   }
   console.log('PASS 人力知识库 → 标签总览 → 语料管理 → 岗位与能力要求 → 保留搜索 → 首页')

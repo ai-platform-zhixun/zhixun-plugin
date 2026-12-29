@@ -1,4 +1,4 @@
-import {DepartmentDetails,useDepartmentReport} from './DepartmentReview'
+import {BriefCard,DepartmentDetails,useDepartmentReport} from './DepartmentReview'
 import { AbilityBrief, PeopleEvidence } from './ProfessionalReview'
 import { InsightLogo } from './InsightLogo'
 import { type ReactNode } from 'react'
@@ -15,7 +15,7 @@ export function Block({id,name,warning,action,children,reading,status}:{status?:
   return <section data-problem={warning} className={'sr-block sr-'+id} tabIndex={-1}>
     <header><h2>{name}</h2><span data-alert={warning}>{status??(warning?'需关注':'正常')}</span>{action}</header>
     <div className="sr-body">{children}</div>
-    <Reading>{reading}</Reading>
+    {warning&&<Reading>{reading}</Reading>}
   </section>
 }
 export function Stacks({data,tenure=false}:{data:Pick<Review,"jobs">;tenure?:boolean}){
@@ -91,6 +91,7 @@ export function StructureReview({signals,name,people,back,extract=false}:{extrac
       <h1>{name} · {people?'人员配置':'组织结构'}</h1>
       <span>核编 <b>{signals.facts.slots}</b>　 在册 <b>{p.count}</b>　 在岗 <b>{p.onDuty}</b></span>
     </div>}
+    {!extract&&model&&<BriefCard model={model} tab={1}/>}
     {people?<PeopleEvidence signals={signals} data={d}/>:<>
       {(!extract||!!d.missing.length)&&<Block id="roles" name="岗位设置" warning={!!d.missing.length} reading={d.roles}>
         <div className="sr-tree"><b>{p.label}</b><div>{jobs.map(j=>
@@ -101,8 +102,10 @@ export function StructureReview({signals,name,people,back,extract=false}:{extrac
           <tbody>{jobs.map(j=><tr key={j.label}><td>{j.name}</td><td>{j.slots}</td>{!!signals.facts.frozen&&<td>{j.frozen}</td>}
             <td>{j.n}</td><td>{j.on}</td><td data-gap={!!(j.short||j.over)}>{j.short?'缺 '+j.short:j.over?'超 '+j.over:'配齐'}</td></tr>)}</tbody>
         </table>
+        {!!p.leave&&<small>{p.leave} 人休产假，仍计入在册。</small>}
       </Block>}
       {(!extract||d.managerIssue)&&<Block id="managers" name="管理人员配比" warning={d.managerIssue} reading={d.managers}>
+        <small>最多 {d.cap} 名管理人员，实配 {p.heads+p.deputies} 名，占在册人数的 {share(p.heads+p.deputies,p.count)}。</small>
         <div className="sr-managergrid">
           <div className="sr-tiers">{[first,first+1,first+2].map(i=><div key={i} data-current={i+2===d.cap}>
             <span>{i?16+i*15:1}～{30+i*15} 人</span>

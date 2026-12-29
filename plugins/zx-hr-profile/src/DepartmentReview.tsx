@@ -34,25 +34,43 @@ function Chart({p,s}:{p:Panel;s:Signals}){
    <div className="dm-key">{labels.map((l,i)=><span key={l}><i data-tone={kind==='bars'?1:i}/>{l}</span>)}</div>
  </div>
 }
+export function BriefCard({model,tab=0}:{model:Report;tab?:number}){
+ const {intro,scope,count,focus}=model.briefs[tab]
+ const label=tab?tabs[tab]+'摘要':'部门摘要'
+ return <section className="dm-brief" aria-label={label} data-warn={count>0}>
+   <div className="dm-brief-main">
+     <div className="dm-intro"><InsightLogo size={28}/><h2>{intro}</h2></div>
+     <p>{scope}{focus&&<span>{focus}</span>}</p>
+   </div>
+   <div className="dm-brief-count">{count>0?<><b>{count}</b><span>项需关注</span></>:<span>本期无提醒</span>}</div>
+ </section>
+}
 function Item({p,s,extra}:{p:Panel;s:Signals;extra?:ReactNode}){
- return <article data-item={p.id} className={'sr-block di-card dm-item sr-'+p.id}>
-  <header><h2>{p.name}</h2>{p.keys.length>0&&<span data-alert="true">需关注</span>}</header>
+ const warn=p.keys.length>0
+ // A descriptive breakdown can explain another alert without being a separate check.
+ const evaluated=['tenure','register','advanced','load','pressure','care','travel','allocation','coord'].includes(p.id)
+ const detail=!!p.detail?.length&&<details><summary>查看依据 · {p.detail.length} 项</summary><div>{p.detail.map(line=><p key={line}>{line}</p>)}</div></details>
+ return <article data-problem={warn} data-item={p.id} className={'sr-block di-card dm-item sr-'+p.id}>
+  <header><h2>{p.name}</h2>{(warn||evaluated)&&<span data-alert={warn}>{warn?'需关注':'正常'}</span>}</header>
   <div className="di-body">
    <figure className="sr-panel" aria-label={p.name+'依据'}><Chart p={p} s={s}/></figure>
-   <div className="di-findings"><strong><InsightLogo size={26}/>智询洞察</strong>
+   {warn&&<div className="di-findings"><strong><InsightLogo size={26}/>智询洞察</strong>
     <div className="di-finding"><h3>{p.title}</h3><p>{p.analysis}</p><div><b>建议</b><span>{p.advice}</span></div></div>
-    {!!p.detail?.length&&<details><summary>查看依据 · {p.detail.length} 项</summary><div>{p.detail.map(line=><p key={line}>{line}</p>)}</div></details>}
+    {detail}
     {extra}
-   </div>
+   </div>}
   </div>
+  {p.fact&&<div className="dm-fact">{p.fact}</div>}
+  {!warn&&detail}
  </article>
 }
 export function DepartmentDetails({model,name,tab,back}:{model:Report;name:string;tab:number;back:()=>void}){
  const items=model.items.filter(p=>p.tab===tab)
  return <div className="sr-review dm-review">
   <div className="sr-top"><button onClick={back}><I k="back" s={17}/>返回智询洞察</button>
-   <h1>{name} · {tabs[tab]}</h1><span>{tab===4?model.s.department?.periods[0]+' · 已核工时':model.s.run.day?.date}　{model.counts[tab]?model.counts[tab]+' 项需关注':'正常'}</span>
+   <h1>{name} · {tabs[tab]}</h1><span>{tab===4?model.s.department?.periods[0]+' · 已核工时':model.s.run.day?.date}</span>
   </div>
+  <BriefCard model={model} tab={tab}/>
   {Array.from(new Set(items.map(p=>p.area))).map((area,i)=><section className="dm-area" key={area}>
     <h2><i>0{i+1}</i>{area}</h2>
     {items.filter(p=>p.area===area).map(p=><Item p={p} key={p.id} s={model.s}/>)}
