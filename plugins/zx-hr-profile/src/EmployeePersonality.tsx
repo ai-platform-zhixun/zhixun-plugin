@@ -60,7 +60,7 @@ function Factors({result}:{result:Personality}){
   </div>
 }
 
-function Ratings({x}:{x:EmployeeReading}){
+export function Ratings({x}:{x:EmployeeReading}){
   const {feedback,gap}=x
   const groups=['上级','同事','下级'].filter(source=>feedback.some(r=>r.来源===source))
   const [selected,select]=useState(gap?.name??feedback[0]?.能力)
@@ -90,9 +90,48 @@ function Ratings({x}:{x:EmployeeReading}){
   </div>
 }
 
+const motivations=[
+  ['学习成长','有持续学习、接触新领域的机会。'],['人际和谐','重视同事之间的信任和支持。'],
+  ['条件待遇','看重工作条件和相对稳定的回报。'],['追求独立','重视自主选择工作方式的空间。'],
+  ['成就欲望','希望解决有挑战的问题并取得成果。'],['尊重认可','看重专业意见受到重视、贡献得到认可。']
+]
+function ReportProfile({x,result}:{x:EmployeeReading;result:Personality}){
+  const report=x.cards.report
+  const avg=result.axes.reduce((n,a)=>n+a.value,0)/result.axes.length
+  const values=report?.values.map((score,i)=>({score,label:motivations[i][0],note:motivations[i][1]})).sort((a,b)=>b.score-a.score)??[]
+  return <>
+    <div className="ec-report-summary">
+      {report&&<div><small>综合测评分</small><strong>{report.overall.toFixed(2)} / 9</strong></div>}
+      <div><small>个性特质均分</small><strong>{avg.toFixed(1)} / 9</strong></div>
+      {report&&<div><small>岗位工作能力</small><strong>{(report.aptitude.reduce((s,n)=>s+n,0)/4).toFixed(2)} / 9</strong></div>}
+      <div><small>测评日期</small><strong>{result.day}</strong></div>
+    </div>
+    <div className="ep-split"><Workplace result={result}/>
+      <section className="ec-trait-list"><h4>典型特征</h4>
+        {([['优势',result.positive],['待发展',result.cautions]] as const).map(([label,items])=>
+          <div key={label}><h4>{label}</h4>
+            {items.length?items.map(t=><p key={t.title}><b>{t.title}</b>　{t.description}</p>):<small>报告未列出此类特征</small>}
+          </div>)}
+      </section>
+    </div>
+    {report&&<div className="ep-split">
+      <div><h4>岗位工作能力<small>测评结果 · 9 分制</small></h4>
+        {['学习能力','分析思维','信息获取','信息理解'].map((label,i)=>
+          <div className="ec-report-bar" key={label}><span>{label}</span><i><i style={{width:report.aptitude[i]*100/9+'%'}}/></i><b>{report.aptitude[i]}</b></div>)}
+        <small>能力素质页单独列出本人登记的专业技能。</small>
+      </div>
+      <div><h4>工作价值观<small>动力偏好 · 100 分制</small></h4>
+        {values.map(t=><div className="ec-report-bar" key={t.label} title={t.note}><span>{t.label}</span><i><i style={{width:t.score+'%'}}/></i><b>{t.score}</b></div>)}
+        <small>主要偏好　{values.slice(0,3).map(t=>t.label).join('、')}</small>
+      </div>
+    </div>}
+    <small>同版十项特质均分用于部门内比较。综合测评分独立列示。工作价值观得分反映偏好强度。</small>
+  </>
+}
+
 export function PersonalityPanel({x,result}:{x:EmployeeReading;result:Personality}){
   return <div className="ep-personality">
-    <div className="ep-split">{result.report?<Workplace result={result}/>:<Factors result={result}/>}<Ratings x={x}/></div>
+    {result.report?<ReportProfile x={x} result={result}/>:<Factors result={result}/>}
     {!result.report&&x.style.length>0&&<div className="ep-observation"><h4>主管工作观察<small>{x.example?.观察日}</small></h4>
       <div>{x.style.map(r=><span key={r.情境}><small>{r.情境}</small><b>{r.观察结果}</b></span>)}</div>
       {x.example?.具体行为&&<p>{x.example.具体行为}</p>}

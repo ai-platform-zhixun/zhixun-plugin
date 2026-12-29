@@ -63,7 +63,7 @@ export async function checkEmployeeDialogue(page,shell,out){
   assert.deepEqual(await proof(),[5,6,1])
   await screenshot('投入与回访')
   await click(decision('sustain'),'返回原画像')
-  assert.equal(await board.locator('.ex-card').count(),3)
+  assert.equal(await board.locator('.ec-tile').count(),6)
   assert.equal(await board.locator('.ep-section').count(),0)
   await click(chat,'新建对话')
   assert.equal(await chat.locator('.ep-replay').count(),0)

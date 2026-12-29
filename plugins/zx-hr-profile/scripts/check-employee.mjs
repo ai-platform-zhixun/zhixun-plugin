@@ -22,20 +22,25 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     if(!await target.count())await click(at('.rb-members'),'下一页')
     await target.click({timeout:8000})
   }else await list.first().click()
-  await board.locator('.ex-insight').waitFor({timeout:20000})
+  await board.locator('.ec-pin').waitFor({timeout:20000})
   const title=await board.locator('h1').innerText()
-  const note=await board.locator('.ex-insight p').textContent()
+  const note=await board.locator('.ex-cards').textContent()
+  assert.deepEqual(await board.locator('.ec-head b').allTextContents(),['关键历练','成就信息','工作投入','能力素质','性格特点','敬业度'])
+  assert.equal(await board.locator('.ec-questions>div button').count(),6)
+  assert.match(await board.locator('.ec-id').innerText(),/最高学历/)
   assert.ok(note.length>=25)
-  assert.equal(await board.locator('.ex-card').count(),3)
+  assert.equal(await board.locator('.ec-tile').count(),6)
   assert.equal(await board.locator('.ep-note').count(),0)
   assert.ok(await board.locator('.ex-career li').count())
   assert.doesNotMatch(await board.innerText(),/主责|复验|模拟自评|待办整理/)
   assert.doesNotMatch(note,/无处分|唯一胜任|制定清单|安排交接|NaN/)
   if(desired){
-    assert.match(note,/智能应用开发/)
-    assert.match(await board.locator('.ex-years').innerText(),/原岗/)
+    assert.match(note,/智能应用开发|大模型API集成/)
+    assert.match(await board.locator('.ec-performance').innerText(),/原岗/)
     assert.match(await board.locator('.ex-load').innerText(),/105.7%/)
-    assert.match(await board.locator('.ex-compare').innerText(),/React/)
+    assert.match(await board.locator('.ec-cloud').textContent(),/React/)
+    assert.equal(await board.locator('.ex-leader table').count(),0)
+    assert.match(await board.locator('.ec-engage').innerText(),/360° 评价[\s\S]*领导评价/)
   }
   for(const [width,dark] of desktop?[[0,false]]:[[1440,false],[1240,true],[1024,false],[768,true],[480,false]]){
     if(!desktop){
@@ -44,8 +49,8 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     }
     await page.waitForTimeout(220)
     if(width===1440||!width)await save('员工画像',at('.v2-main:visible'))
-    if(width===1240)await save('深色三卡',board.locator('.ex-cards'))
-    const overflow=await board.locator('.ex-cards,.ex-card,.ep-section,.ep-panel,.ep-note,.ep-field,.ep-scores,.ep-list,.ep-bar,.ep-years,.ex-insight,.ep-choices,.ep-id,.ep-labels,.ep-rate,.ep-axes,.ep-comments,.ep-observation,.ep-preferences').evaluateAll(
+    if(width===1240)await save('深色简况',board.locator('.ex-cards'))
+    const overflow=await board.locator('.ex-cards,.ex-card,.ep-section,.ep-panel,.ep-note,.ep-field,.ep-scores,.ep-list,.ep-bar,.ep-years,.ec-pin,.ep-choices,.ep-id,.ep-labels,.ep-rate,.ep-axes,.ep-comments,.ep-observation,.ep-preferences').evaluateAll(
       nodes=>nodes.filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+3).map(n=>[n.className,n.clientWidth,n.scrollWidth]).slice(0,8))
     assert.deepEqual(overflow,[],String(width)+' '+JSON.stringify(overflow))
     console.log('PASS employee board',width,dark)
@@ -54,14 +59,17 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   const hasResult=await board.locator('.ex-traits').count()
   if(process.env.HR_VERIFY_FACTORS)assert.equal(hasResult,1)
   if(hasResult){
-    await click(board,'性格测评')
-    await board.locator('.v2-judgment h3').filter({hasText:'性格特点'}).waitFor()
+    await click(board,'性格特点')
+    await board.locator('.ep-panel header h2').filter({hasText:'性格特点'}).waitFor()
     const scale=board.locator('button.ex-scale,.ep-factor-list button')
     assert.ok([5,10].includes(await scale.count()))
     await scale.last().click()
     assert.equal(await scale.last().getAttribute('aria-pressed'),'true')
     if(desired){
-      assert.match(await board.locator('.ep-note p').innerText(),/性格测评.*上级.*5.0.*同事.*3.2/)
+      assert.equal(await board.locator('.ep-ratings').count(),0)
+      await click(at('.pr-dimensions'),'敬业度')
+      assert.match(await board.locator('.ep-ratings').innerText(),/上级[\s\S]*同事/)
+      assert.equal(await board.locator('.ex-bench table[aria-label="同事评价"]').count(),1)
       await board.locator('.ep-rate').filter({hasText:'沟通表达'}).click()
       assert.match(await board.locator('.ep-comments').innerText(),/同事.*4 人/)
     }
@@ -74,8 +82,17 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   const labels=['基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度']
   for(const label of labels){
     await click(tabs,label)
-    await board.locator('.v2-judgment h3').filter({hasText:label}).waitFor({timeout:10000})
-    assert.ok((await board.locator('.ep-note p').innerText()).length>=12)
+    await board.locator('.ep-panel header h2').filter({hasText:label}).waitFor({timeout:10000})
+    assert.equal(await board.locator('.ep-note,.hr-insight-logo').count(),0)
+    if(label==='基本信息'){
+      const file=board.locator('.ex-file')
+      for(const field of ['出生年月','参加工作','入职集团','教育经历','工作履历','近三年绩效']){
+        assert.ok((await file.innerText()).includes(field),field)
+      }
+      assert.equal(await board.locator('details,.ep-preferences').count(),0)
+      await save(label,board.locator('.ep-panel'))
+      continue
+    }
     await save(label,board.locator('.ep-panel'))
     await board.locator('summary').click()
     if(desired)assert.ok(await board.locator('.v2-evidence:visible').count())
@@ -104,9 +121,9 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   await click(at('.pf-chat'),'收起智询')
   await click(shell,'汇报')
   await board.locator('.ex-leader').waitFor()
-  assert.equal(await board.locator('.ex-card').count(),3)
-  assert.equal(await board.locator('.ex-insight p').textContent(),note)
-  assert.equal(await board.locator('.ep-section,.ep-decision,.ex-insight button').count(),0)
+  assert.equal(await board.locator('.ec-tile').count(),6)
+  assert.equal(await board.locator('.ex-cards').textContent(),note)
+  assert.equal(await board.locator('.ep-section,.ep-decision,.ec-questions').count(),0)
   await save('领导汇报',board.locator('.ex-leader'))
   await click(shell,'花名册')
   const another=list.filter({hasNotText:title})
@@ -130,19 +147,21 @@ export async function checkEmployee(page,out,{desktop=false}={}){
       for(let n=0;n<5&&!await person.count()&&await next.count()&&await next.isEnabled();n++)await next.click()
       await person.first().click({timeout:8000})
       await board.locator('h1').filter({hasText:name}).waitFor({timeout:15000})
-      await click(board,'性格测评')
-      await board.locator('.v2-judgment').waitFor()
+      await click(board,'性格特点')
+      await board.locator('.ep-panel .ep-personality').waitFor()
       const detail=board.locator('.ep-panel')
       const values=await detail.locator('.ep-factor-list b,button.ex-scale b').allTextContents()
       assert.ok([5,10].includes(values.length))
       results.add(values.join('-'))
-      const reading=await detail.locator('.ep-note').innerText()
-      assert.match(reading,/性格测评/)
+      assert.match(await detail.innerText(),/性格测评|性格特点/)
+      await click(at('.pr-dimensions'),'敬业度')
+      const reading=await detail.innerText()
       if(kind==='manager'){
         assert.equal(await detail.locator('.ep-ratings').getAttribute('data-count'),'3')
-        assert.match(reading,/人才辅导.*下级/)
+        assert.match(reading,/人才辅导/)
+        assert.match(reading,/下级/)
       }
-      if(kind==='missing')assert.match(reading,/暂无可展示的分组评价/)
+      if(kind==='missing')assert.match(reading,/暂无符合展示条件的分组反馈|暂无可展示的分组评价/)
       if(kind==='neutral'&&values.length===5)assert.equal(await detail.locator('.ep-labels b').count(),0)
       const overflow=await detail.locator('.ep-personality,.ep-field,.ep-axes,.ep-rate,.ep-ratings,.ep-factor-list,.ep-note,.ep-observation').evaluateAll(
         nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+3).map(n=>n.className))

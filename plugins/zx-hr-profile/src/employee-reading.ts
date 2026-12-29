@@ -1,3 +1,5 @@
+import { ageAtMonth, serviceYears, engagementSnapshot } from './employee-file.ts'
+import { matchSkills, workSignal, type CardFacts } from './employee-cards.ts'
 import { performanceReview } from './employee-performance.ts'
 import { executiveOverview } from './employee-brief.ts'
 import type { FocusProfile } from './focus-reading'
@@ -20,8 +22,8 @@ export function employeeEvidence<T extends Table>(p:{sections:{tables:T[]}[]},in
   if(index===4)return original.filter(t=>['年度考核','荣誉与创新'].includes(t.title)).map(t=>t.title!=='年度考核'?t:{
     ...t,rows:t.rows.map(r=>({...r,values:r.values.map((v,i)=>t.columns[i]==='口径'&&v==='年度考核V1'?'年度考核（统一标准）':v)}))
   })
-  if(index===3)return [...original.filter(t=>t.title!=='五因素性格测评'||!original.some(r=>r.title==='性格测评')),
-    ...ability.filter(t=>t.title==='360 评价')]
+  if(index===3)return original.filter(t=>t.title!=='五因素性格测评'||!original.some(r=>r.title==='性格测评'))
+  if(index===6)return [...original,...ability.filter(t=>t.title==='360 评价')]
   return original
 }
 
@@ -96,6 +98,26 @@ function readEffort(section:FocusProfile['sections'][number]&{bars?:[string,numb
   return {hours,latest,month,uses:matched?uses:[],finding,atypical}
 }
 
+// Only job-related evidence enters the leadership paragraph.
+function leadershipNote(b:ReturnType<typeof executiveOverview>,p:ReturnType<typeof performanceReview>,
+  engagement:ReturnType<typeof engagementSnapshot>,changed:boolean){
+  const lead=b.direct?b.direct.name+'登记为“'+b.direct.level+'”，高于部门和公司中位档。':
+    b.high?'同事对其'+b.high.name+'的评价高于部门和公司中位数。':''
+  const strain=b.work?.rate!=null&&b.work.rate>100
+  const falling=engagement.find(e=>e.delta!=null&&e.delta<0)
+  if(p.streak>=2)return p.summary+(changed?'可将原岗优势延伸到'+b.area+'，现岗表现需结合转岗后的首个完整考核年度判断。':
+    '可纳入'+b.area+'方向的专业骨干培养范围，扩大职责前还要看能否带动团队。')
+  if(strain&&falling)return (lead||'目前主要从事'+b.area+'。')+
+    '本年饱和度已超过 100%，'+falling.name+'较上期下降 '+(-falling.delta!)+' 分。建议先了解本人发展意愿，再考虑扩大职责。'
+  if(b.gap&&b.direct)return lead+'同事对其'+b.gap.name+'的评价低于两者，现阶段更适合发挥'+b.area+'方面的专业优势。'
+  if(!p.count&&!b.work)return '新到岗，专业方向为'+b.area+'。当前可按登记技能匹配工作，首个完整考核周期后再评估岗位适应情况。'
+  if(changed&&p.tag==='绩效回落')return (lead||'现从事'+b.area+'。')+'上一次绩效回落发生在转岗前，评议现岗表现时应单独看转岗后的工作。'
+  if(strain)return (lead||'目前主要从事'+b.area+'。')+'本年饱和度已超过 100%，如需跨部门支援，建议同时调整原有职责。'
+  if(falling)return (lead||'目前主要从事'+b.area+'。')+falling.name+'较上期下降 '+(-falling.delta!)+' 分，讨论下一步培养方向时要听取本人意愿。'
+  if(!lead)return '当前专业方向为'+b.area+'。'+p.summary+p.advice
+  return lead+'可优先考虑'+b.area+'方向的专业岗位。'+(changed?'原岗经验可供参考，现岗表现需分开评估。':'')
+}
+
 export function readEmployee(input:Input){
   const {profile:p,member:m,when}=input
   const table=(i:number,title:string)=>p.sections[i]?.tables.find(t=>t.title===title)
@@ -167,6 +189,15 @@ export function readEmployee(input:Input){
     '当前没有可用的年度考核结果，专项验收和奖项不能代替年度绩效。'
   const overview=executiveOverview({context:m.record?undefined:p.employeeContext,job:m.job,family:m.family,
     skills,education:rows(0,'教育经历'),jobs,home,when,specialty,personality,feedback})
+  const file=isExecutive?p.employeeContext?.file:undefined
+  const age=ageAtMonth(file?.birth,when)
+  const archive={file,when,age,started:p.employeeContext?.started,
+    groupYears:serviceYears(file?.joined,when),jobYears:serviceYears(home?.生效日,when),
+    careerYears:serviceYears(p.employeeContext?.started,when),changes:rows(0,'任职变动'),posts:rows(0,'岗位与职责')}
+  const cards:CardFacts=isExecutive?p.employeeContext?.cards??{}:{}
+  const matchedSkills=matchSkills(input.catalog,m.family,m.job,skills.map(s=>s.name))
+  const loadSignal=workSignal(effort.hours)
+  const engagement=engagementSnapshot(pulse)
   const workStats=overview.work
   const workNote=workStats?'本年截至 '+Number(workStats.end.slice(5))+' 月，'+
     (workStats.rate===null?'净应出勤为零，饱和度不计算':'饱和度 '+workStats.rate+'%')+
@@ -196,11 +227,12 @@ export function readEmployee(input:Input){
     const highlight=performance.series.slice(0,performance.streak).every(a=>a?.period==='原岗')?'原岗':''
     overview.conclusion=overview.conclusion.replace(/^([^。]+。)/,'$1'+highlight+'连续'+(performance.streak===3?'三':'两')+'年优秀。')
   }
+  const brief=leadershipNote(overview,performance,engagement,!!previous)
   const summary=isExecutive?overview.conclusion+performance.summary:detailSummary
   const notes=isExecutive?[direction+performance.summary,focus,skillsNote,styleNote,
     performance.summary+performance.advice,workNote,message]:
     [placement,scope,capability,styleNote,achievement,workNote,message]
-  return {member:m,overview,performance,career,direction,isExecutive,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
+  return {member:m,overview,archive,engagement,cards,matchedSkills,loadSignal,brief,performance,career,direction,isExecutive,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
     repeated,times,reuse,rating:collaboration.rating,concern:evaluation.concern,coaching:evaluation.pairs.find(p=>p.name==='人才辅导'),
     specialty,pulse,before,after,signal,style,example,summary,notes,remit,distribution,...effort,
     education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:isExecutive?[]:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}

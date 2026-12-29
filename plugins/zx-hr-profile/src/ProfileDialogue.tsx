@@ -22,7 +22,7 @@ function answer(p:FocusProfile & {peers?:Peer[];refData?:Benchmark},person:boole
   return [match?.heading,match?.detail].filter((s):s is string=>!!s)
 }
 
-export type EmployeeCanvas={complete?:EmployeeReview;pending?:EmployeeReview}
+export type EmployeeCanvas={request?:{question:string;owner:string};complete?:EmployeeReview;pending?:EmployeeReview}
 type Entry=Turn&{view?:EmployeeReview}
 type Pending={turn:Entry;index:number}
 
@@ -71,6 +71,14 @@ export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canva
     run({turn,index:0})
     focus()
   }
+  const consumed=useRef<EmployeeCanvas['request']>(undefined)
+  useEffect(()=>{
+    const request=canvas.request
+    if(!open||!request||request===consumed.current||request.owner!==reading?.member.id||pending)return
+    consumed.current=request
+    display(old=>({...old,request:undefined}))
+    ask(request.question)
+  },[open,canvas.request,reading?.member.id,pending])
   function finish({turn,index}:Pending,stopped=false){
     const lines=stopped?[...(partial?partial.split('\n'):turn.lines.slice(0,index)),'已停止生成']:turn.lines
     const entry={...turn,lines,view:stopped?undefined:turn.view,info:{...turn.info!,ended:Date.now(),interrupted:stopped}}
