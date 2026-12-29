@@ -179,10 +179,12 @@ export function Engagement({x}:Detail){
 const suggestions=['rotate','performance','sustain','proof','style','repeat'].map(key=>questionGroups.flatMap(g=>[...g.items]).find(t=>t.key===key)!)
 export function EmployeeLeadership({x,open,ask,report,layout}:Props&{layout:Layout}){
   const w=x.overview.work
+  const tenure=text(x.overview.tenure,x.archive.groupYears?'司龄 '+x.archive.groupYears:null)
   return <div className="ex-leader" data-layout={layout} aria-label="员工综合洞察">
     <div className="ex-cards">
-      <Tile index={0} open={open} sub={text(x.overview.tenure,x.archive.groupYears?'司龄 '+x.archive.groupYears:null)}>
+      <Tile index={0} open={open}>
         <Experience x={x}/>
+        {tenure&&<div className="ec-foot"><b data-tone="normal">{tenure}</b></div>}
       </Tile>
       <Tile index={1} open={open} sub="近三年绩效"><GradeChart x={x}/></Tile>
       <Tile index={2} open={open} sub={w?w.start.slice(0,4)+' 年 '+Number(w.start.slice(5))+'–'+Number(w.end.slice(5))+' 月':''}><Work x={x}/></Tile>

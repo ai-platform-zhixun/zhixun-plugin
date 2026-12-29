@@ -32,6 +32,15 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   assert.equal(await board.locator('.ec-tile').count(),6)
   assert.equal(await board.locator('.ep-note').count(),0)
   assert.ok(await board.locator('.ex-career li').count())
+  const career=board.locator('.ec-tile-2')
+  const careerHead=career.locator('.ec-head')
+  assert.equal(await careerHead.innerText(),'关键历练')
+  if(desired){
+    const tenure=career.locator('.ec-foot b')
+    assert.match(await tenure.innerText(),/从业.+年 · 司龄 .+年/)
+    const [titleBox,pathBox,tagBox]=await Promise.all([careerHead,career.locator('.ex-career'),tenure].map(el=>el.boundingBox()))
+    assert.ok(Math.abs(titleBox.x-tagBox.x)<1&&tagBox.y>=pathBox.y+pathBox.height)
+  }
   assert.doesNotMatch(await board.innerText(),/主责|复验|模拟自评|待办整理/)
   assert.doesNotMatch(note,/无处分|唯一胜任|制定清单|安排交接|NaN/)
   if(desired){
