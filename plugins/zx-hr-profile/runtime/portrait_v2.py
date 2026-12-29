@@ -207,6 +207,8 @@ def v2_employee_file(db, file, employee, as_of, revision):
 
 V2_CARD_DEMO = "hr-employee-review.duckdb"
 V2_CARD_SHA = "99261a95f849de96053ac3dde952e7d226ac4714460efb3bd3131737a705e6a8"
+V2_DETAIL_FILE = "hr-assessment-detail.duckdb"
+V2_DETAIL_SHA = "9d64de1323a4288e455651077a3922146e985c6c769afad4e80e885ac31685e1"
 
 
 def v2_review_rows(file, name, sha, sql, args):
@@ -256,6 +258,12 @@ def v2_employee_cards(db, file, employee, as_of, revision, context, has_report):
             overall, skills, preferences, start, end, leave = more[0]
             if has_report and len(skills)==4 and len(preferences)==6:
                 result['report']=dict(overall=overall,aptitude=skills,values=preferences)
+                # Optional, synthetic and scoped to this employee. Never substitute a peer's data.
+                full = v2_review_rows(file,V2_DETAIL_FILE,V2_DETAIL_SHA,
+                                      "SELECT 报告 FROM E47 WHERE 员工=? LIMIT 2",[employee])
+                if len(full)==1:
+                    import json
+                    result['report']['detail']=json.loads(full[0][0])
             if work and start==work['start'] and end==work['end'] and 0<=leave<=work['leave']:
                 result['vacation']=leave
     if work:
