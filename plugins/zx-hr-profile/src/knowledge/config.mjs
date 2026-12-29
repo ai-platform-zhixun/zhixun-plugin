@@ -16,9 +16,9 @@ export function preset(d,t=template(d.name),tags=templates[t][1]){
  const expJob=Math.max(0,d.jobs.findIndex(j=>j.name==='算法工程师'))
  return {t,tags,...orgDefaults(d),min:Math.min(m.needs.app,d.jobs[target].quota),
    ratio:m.ratio,scope:false,expert:m.expert,target,expJob,
-   rankLimit:3,rankMonths:3,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1,young:50,fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
+   rankPercent:10,rankMonths:3,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1,young:50,fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
 }
-export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}=c;return {...next,rankLimit:c.rankLimit,rankMonths:c.rankMonths,personal:c.personal,duration:c.duration,durationLong:c.durationLong,tripLimit:c.tripLimit,planGap:c.planGap,coordination:c.coordination,expertMin:c.expertMin,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}}
+export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}=c;return {...next,rankPercent:c.rankPercent,rankMonths:c.rankMonths,personal:c.personal,duration:c.duration,durationLong:c.durationLong,tripLimit:c.tripLimit,planGap:c.planGap,coordination:c.coordination,expertMin:c.expertMin,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}}
 
 export function facts(d,c){
  const smart=d.name==='智能产品部',jobs=d.jobs.map((j,k)=>({...j,quota:c.seats[k]}))

@@ -1,5 +1,11 @@
 # P15 组织画像 · 人员队伍卡
 
+## 负荷重点关注 · 1.0.88
+
+智能产品部在 src/department-report.ts 按月比较有效部门，最高的 10% 进入重点关注范围，向上取整，临界并列全部纳入。单一部门不作相对判断。src/knowledge/Standards.jsx 可试算调整比例和连续月份。连续 3 个自然月处于范围内判为持续高位，缺月中断。独立保留超过 110% 的部门负荷提醒，同月合计一次。取代下文固定前 3 名和跃升表述。
+
+src/DepartmentReview.tsx 的首页与工作投入详情共用判定、月度标记、工时变化和建议。tests/organization-insights.test.mjs 覆盖边界、部门数变化、缺月及合并，scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核查界面与知识库。
+
 ## 重点工作卡 · 1.0.87
 
 组织画像首排仅人员队伍、运行情况展示提醒。src/WorkPriorities.tsx 的 PriorityCard 保留长期方向、近期工作、分类占比及年度明细，移除底部问题。src/OrgDashboard.tsx 的无规划分支和 src/PeerBoard.tsx 的集团、公司卡也仅保留指标与标题跳转。下方重点工作分析、建议、证据和问答保持原有口径。scripts/check-structure.mjs、scripts/check-peers.mjs 与 tests/work-priorities.test.mjs 核对入口与提醒范围。
