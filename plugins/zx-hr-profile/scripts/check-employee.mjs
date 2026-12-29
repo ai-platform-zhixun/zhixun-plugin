@@ -156,6 +156,15 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     if(desired&&await report.count()){
       assert.deepEqual(await report.locator('.ar-heading h3').allInnerTexts(),['综合评价','典型特征','能力分析','动力类型分析'])
       assert.equal(await report.locator('.ar-plot button').count(),17)
+      assert.ok(await report.locator('.ar-plot button span').evaluateAll(labels=>
+        labels.length===17&&labels.every(label=>getComputedStyle(label).writingMode==='horizontal-tb')))
+      const broken=await report.locator('.ar-features article b').evaluateAll(headings=>headings.flatMap(heading=>{
+        const name=document.createRange()
+        name.selectNodeContents(heading.firstChild)
+        const score=heading.querySelector('span').getBoundingClientRect()
+        return name.getClientRects().length===1&&score.top>=name.getBoundingClientRect().bottom-1?[]:[heading.innerText]
+      }))
+      assert.deepEqual(broken,[])
       assert.equal(await report.locator('.ar-scales .ar-indicator p').count(),17)
       assert.equal(await report.locator('.ar-motives .ec-report-bar').count(),6)
       assert.equal(await report.locator('.ar-action article').count(),3)

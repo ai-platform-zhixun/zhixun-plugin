@@ -583,7 +583,7 @@
   & .ar-rule span{position:absolute;right:calc(100% + .6em);top:-.85em;color:var(--oi-muted);font-size:var(--ec-label)}
   & .ar-plot button{position:relative;flex:1;min-width:0;color:var(--ec-deep);font-size:var(--ec-label)}
   & .ar-plot button:nth-of-type(4),& .ar-plot button:nth-of-type(14){box-shadow:1px 0 var(--ec-rule)}
-  & .ar-plot button span{position:absolute;top:calc(100% + 15px);left:50%;transform:translateX(-50%);line-height:1.4;width:100%}
+  & .ar-plot button span{position:absolute;top:calc(100% + 15px);left:50%;transform:translateX(-50%);line-height:1.4;white-space:nowrap}
   & .ar-plot button strong{position:absolute;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;width:1.7em;height:1.7em;background:var(--surface);border:1.6px solid currentColor;color:var(--accent);font:620 1em var(--oi-number)}
   & [data-grade]{--accent:var(--oi-blue)}
   & [data-grade="优势"]{--accent:var(--oi-green)}
@@ -591,19 +591,22 @@
   & .ar-plot button:not([data-grade]){--accent:var(--ec-purple)}
   & .ar-plot button:hover strong,& .ar-plot button:focus-visible strong{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 15%,transparent)}
   & .ar-findings,& .ar-features,& .ar-top{display:grid;gap:var(--ar-gap);grid-template-columns:repeat(2,minmax(0,1fr))}
-  & .ar-findings>div{gap:14px}
+  & .ar-findings>div{gap:14px;align-items:baseline}
+  & .ar-findings ul{display:flex;flex-wrap:wrap;gap:5px 14px;list-style:none;padding:0}
+  & .ar-findings li{display:flex;align-items:center;gap:6px;text-wrap:balance}
+  & .ar-findings li:before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--accent)}
   & .ar-findings>div,& .ar-features>div{padding:12px var(--ar-pad);border-radius:9px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
   & .ar-findings b,& .ar-features h4{color:var(--accent);flex:none}
   & .ar-top{grid-template-columns:repeat(3,minmax(0,1fr))}
   & .ar-top>*{border-left:2px solid var(--ec-rule);padding-inline:14px 4px}
-  & .ar-top b,& .ar-features article b{display:flex;align-items:center;gap:9px;margin-bottom:4px}
+  & .ar-top b{display:flex;align-items:center;gap:9px;margin-bottom:4px}
   & .ar-top b span{display:inline-grid;place-items:center;width:1.6em;height:1.6em;color:var(--oi-blue);background:var(--tint);border-radius:50%;font:600 .9em var(--oi-number)}
   & .ar-features{grid-template-columns:minmax(0,1fr)}
-  & .ar-features article{padding:10px 0;display:grid;grid-template-columns:8.7em minmax(0,1fr);gap:12px;align-items:baseline}
-  & .ar-features article b{justify-content:space-between;padding-right:12px}
-  & .ar-features article b span{white-space:nowrap}
+  & .ar-features article{padding:13px 0;display:grid;grid-template-columns:minmax(11em,22%) minmax(0,1fr);gap:6px var(--ar-pad);align-items:baseline}
+  & .ar-features article b{display:grid;justify-items:start;gap:3px;line-height:1.5;font-size:1.05em;font-weight:630}
+  & .ar-features article b span{white-space:nowrap;font-size:var(--ec-label);color:var(--accent);font-weight:510;font-variant-numeric:tabular-nums}
+  & .ar-features article p{line-height:1.75;overflow-wrap:anywhere}
   & .ar-features article+article{border-top:1px solid var(--ec-rule)}
-  & .ar-features b span{font-size:var(--ec-label);color:var(--accent)}
   & .ar-features article:last-child{padding-bottom:4px}
   & .ar-scales h4{margin:0 0 9px}
   & .ar-scales h4 em{color:var(--oi-blue);font:620 1.2em var(--oi-number);margin-left:14px}
@@ -628,10 +631,14 @@
   & .ar-action li::marker{color:var(--oi-blue)}
   & [tabindex="-1"]:focus{outline:none}
 }
-@container employee (max-width:1120px){
+@container employee (max-width:1170px){
   .zx-hr .hr-container[data-wk].v2-shell .od-board.ep-board .ar-report{
-    & .ar-plot{margin-bottom:calc(4.8em + 18px)}
-    & .ar-plot button span{writing-mode:vertical-rl;text-align:start;width:auto;white-space:nowrap}
+    /* Keep all 17 labels horizontal and on their original tick, even beside the identity rail. */
+    & .ar-chart{overflow-x:auto;scrollbar-width:thin;padding-inline:1.7em 1em}
+    & .ar-plot,& .ar-groups{min-width:620px}
+    & .ar-plot{margin-bottom:66px}
+    & .ar-plot button:nth-of-type(even) span{top:calc(100% + 41px)}
+    & .ar-plot button:nth-of-type(even) span:before{content:"";position:absolute;bottom:calc(100% + 3px);left:50%;width:1px;height:22px;background:var(--ec-rule)}
     & .ar-meta{grid-template-columns:1fr}
     & .ar-table-head{display:none}
   }
@@ -641,16 +648,9 @@
     & .ar-meta{padding:0;border:0}
     & .ar-features,& .ar-findings,& .ar-top,& .ar-indicator{grid-template-columns:minmax(0,1fr)}
     & .ar-features>div:only-child{grid-column:1/-1}
-    & .ar-plot button strong{font-size:clamp(10px,2.2cqw,14px);width:1.4em;height:1.4em}
-    & .ar-groups>button{display:grid;justify-items:center;font-size:13px;align-self:stretch}
-    & .ar-groups{margin-bottom:26px}
-    & .ar-plot button span{font-size:clamp(12px,2.5cqw,14px)}
-    & .ar-chart{padding-left:1.15em}
-    & .ar-plot{margin-bottom:82px}
-    & .ar-features article{display:block}
+    & .ar-features article{grid-template-columns:minmax(0,1fr)}
     & .ar-stars>span{font-size:12px;display:grid}
     & .ar-stars>span span{margin-right:0}
-    & .ar-groups>button{padding-inline:0;font-size:clamp(11px,2.6cqw,13px)}
     & .ar-table-head{display:none}
     & .ar-indicator .ex-scale{padding:4px 0;font-size:14px}
     & .ar-indicator .ec-report-bar{padding:0}
