@@ -65,7 +65,7 @@ test('follow-up keeps the person, reorders evidence and respects source boundari
   const combined=employeeReview(x,'把工作投入和敬业度放在一起看')
   assert.deepEqual(combined.panels.slice(0,2).map(p=>p.index),[5,6])
   assert.match(combined.lines.join(''),/回访/)
-  for(const [q,topics] of [['投入和绩效怎么综合判断',[5,4]],['结合能力和绩效选人',[2,4,1]],['对照协作评价和绩效',[3,4]],['历练和技能一起看',[1,2]]]){
+  for(const [q,topics] of [['投入和绩效怎么综合判断',[5,4]],['结合能力和绩效选人',[2,4,1]],['对照协作评价和绩效',[6,4]],['对照性格测评和领导评价',[3,6]],['历练和技能一起看',[1,2]]]){
     const view=employeeReview(x,q)
     assert.deepEqual(view.panels.slice(0,topics.length).map(p=>p.index),topics)
   }

@@ -1,3 +1,4 @@
+import { gradeSignal } from './employee-cards.ts'
 export const performanceGrades=['优秀','良好','合格','待改进']
 type Cohort={count:number;grades:number[]|null}
 export type PerformanceReference={
@@ -38,14 +39,17 @@ export function performanceReview(rows:Record<string,string>[],asOf:string,start
   const streak=stop<0?run.length:stop
   const measured=series.filter(a=>a&&a.level>=0)
   const excellent=measured.filter(a=>a?.level===0).length
+  const trendTag=gradeSignal(run.map(a=>a.level))
   const tag=!valid?current?.result==='未参评'?'本期未参评':'暂无本期等级':
     streak===3?'持续高绩效':streak===2?'连续两年优秀':
+    trendTag==='绩效起伏'?trendTag:
     run.length===3&&run.every(r=>r.level<=1)?'连续三年良好及以上':
     run.length>=2&&run.every(r=>r.level===valid.level)?'连续'+numbers[run.length]+'年'+valid.result:
     run.length>=2&&run[1].level>valid.level?'绩效回升':
     run.length>=2&&run[1].level<valid.level?'绩效回落':year+' 年'+valid.result
-  const recent=run.slice(0,streak>=2?streak:tag.startsWith('连续')?run.length:2)
+  const recent=run.slice(0,streak>=2?streak:tag.startsWith('连续')||tag==='绩效起伏'?run.length:2)
   const trend=!valid?year+' 年'+(current?.result==='未参评'?'未参评':'暂无正式绩效等级'):
+    tag==='绩效起伏'?recent.at(-1)!.year+' 至 '+year+' 年依次为'+recent.slice().reverse().map(a=>a.result).join('、'):
     streak>=2?recent.map(a=>a.year).reverse().join('、')+' 年连续优秀':
     tag.startsWith('连续')?recent.at(-1)!.year+' 至 '+year+' 年'+tag:
     recent.length>=2?year+' 年由上年的'+recent[1].result+(valid.level<recent[1].level?'升至':'降至')+valid.result:

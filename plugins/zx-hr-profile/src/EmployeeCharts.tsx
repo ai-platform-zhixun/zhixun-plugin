@@ -95,7 +95,9 @@ export function Effort({x,mini=false}:Props&{mini?:boolean}){
   </div><div className="ep-field">
     <h4>{w?(w.start===w.end?w.start:w.start+' 至 '+w.end):x.month} 工作投入</h4>
     <div className="ep-pair"><span>工作饱和度</span><b>{rate==null?'—':rate+'%'}</b></div>
-    <div className="ep-pair"><span>休假</span><b>{w?w.leave+' 天':'—'}</b></div>
+    <div className="ep-pair"><span>平均下班时间</span><b>{x.cards.checkout?x.cards.checkout+' · '+x.cards.days+' 个现场工作日':'—'}</b></div>
+    <div className="ep-pair"><span>已休年假</span><b>{x.cards.vacation==null?'—':x.cards.vacation+' 天'}</b></div>
+    <div className="ep-pair"><span>休假合计</span><b>{w?w.leave+' 天':'—'}</b></div>
     <div className="ep-pair"><span>出差</span><b>{w?w.trips+' 次，共 '+w.days+' 天':'—'}</b></div>
     <small>饱和度为核实工时与净应出勤工时之比。休假按工作日统计，出差按自然日统计。</small>
   </div></div>

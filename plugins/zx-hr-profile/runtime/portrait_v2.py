@@ -156,12 +156,166 @@ def v2_performance_reference(db, file, employee, as_of):
                 review=v2_talent_review(file,employee,year,as_of) if eligible else None)
 
 
-def v2_leader_employee(db, file, profile, employee, as_of):
+V2_FILE_DEMO = "hr-employee-file.duckdb"
+V2_FILE_SHA = "2da1f1c01720f29f82d16f9f770e20b79f33a4b01704abc5d8cb5ac268051b39"
+
+
+def v2_demo_file(file, employee, revision):
+    """Supplement synthetic employee records only. Never join a name or a photograph."""
+    import duckdb
+    if revision != V2_GRADE_SHA[:32]:
+        return {}
+    source = V2Path(file).with_name(V2_FILE_DEMO)
+    try:
+        if source.is_symlink() or not source.is_file() or V2Path(str(source)+'.wal').exists():
+            return {}
+        with source.open('rb') as stream:
+            if v2_hash.file_digest(stream, 'sha256').hexdigest() != V2_FILE_SHA:
+                return {}
+        cfg = dict(enable_external_access=False, autoinstall_known_extensions=False,
+                   autoload_known_extensions=False, threads=1)
+        with duckdb.connect(str(source), read_only=True, config=cfg) as extra:
+            rows = extra.execute("SELECT 籍贯,民族,政治面貌 FROM E15 WHERE 员工=? LIMIT 2",[employee]).fetchall()
+            if len(rows)!=1:
+                return {}
+            jobs = extra.execute("SELECT 开始日,单位,职位 FROM E16 WHERE 员工=?",[employee]).fetchall()
+    except (OSError, duckdb.Error):
+        return {}
+    origin, ethnicity, affiliation = rows[0]
+    return dict(origin=origin,ethnicity=ethnicity,affiliation=affiliation,
+                employers={day.isoformat():(company,role) for day,company,role in jobs})
+
+
+def v2_employee_file(db, file, employee, as_of, revision):
+    # The employee is already scoped and the separate personnel book is excluded.
+    head = db.execute("""SELECT e.出生年月,e.性别,e.首入集团日,e.用工形式,e.在册状态
+        FROM E11 e JOIN v2_reference r ON e.记录号=r.员工 WHERE r.员工=?""",[employee]).fetchone()
+    if not head:
+        return None
+    posts = db.execute("""SELECT a.起日,a.止日,d.名称,j.名称,a.职务,a.职级,a.关系,t.变动
+        FROM E21 a JOIN O21 z ON z.记录号=a.岗位额度 JOIN O11 d ON d.记录号=z.部门
+        JOIN O12 j ON j.记录号=z.岗位
+        LEFT JOIN E22 t ON t.新任职=a.记录号 AND t.员工=a.员工 AND t.生效日<=?
+        WHERE a.员工=? AND a.起日<=? ORDER BY a.起日,a.记录号""",[as_of,employee,as_of]).fetchall()
+    study = db.execute("""SELECT 入学月,结束月,学校,专业,学历,学位,学习方式,结果 FROM E12
+        WHERE 员工=? AND 入学月<=? ORDER BY 入学月""",[employee,as_of[:7]]).fetchall()
+    return dict(birth=head[0],gender=head[1],joined=head[2],employment=head[3],status=head[4],
+                study=study,posts=posts,**v2_demo_file(file,employee,revision))
+
+
+V2_CARD_DEMO = "hr-employee-review.duckdb"
+V2_CARD_SHA = "99261a95f849de96053ac3dde952e7d226ac4714460efb3bd3131737a705e6a8"
+
+
+def v2_review_rows(file, name, sha, sql, args):
+    """Only approved, closed demo files. Never expose peer rows to the client."""
+    import duckdb
+    source = V2Path(file).with_name(name)
+    try:
+        if source.is_symlink() or not source.is_file() or V2Path(str(source)+'.wal').exists():
+            return []
+        with source.open('rb') as stream:
+            if v2_hash.file_digest(stream, 'sha256').hexdigest() != sha:
+                return []
+        config = dict(enable_external_access=False, autoinstall_known_extensions=False,
+                      autoload_known_extensions=False, threads=1)
+        with duckdb.connect(str(source), read_only=True, config=config) as db:
+            return db.execute(sql,args).fetchall()
+    except (OSError, duckdb.Error):
+        return []
+
+
+def v2_employee_cards(db, file, employee, as_of, revision, context, has_report):
+    """Match assessment form, feedback cycle and attendance window separately."""
+    peers = [r[0] for r in db.execute("SELECT 员工 FROM v2_reference WHERE 本部门").fetchall()]
+    if employee not in peers:
+        return {}
+    def rank(values):
+        if employee not in values or len(values)<5:
+            return None
+        own = values[employee]
+        return dict(count=len(values),position=1+sum(v>own for v in values.values()),
+                    tied=sum(v==own for v in values.values())>1)
+
+    result = {}
+    work = context['work']
+    if has_report:
+        values = v2_review_rows(file,V2_TRAIT_FILE,V2_TRAIT_SHA,"""SELECT 员工,avg(得分)
+            FROM E45 WHERE 员工 IN (SELECT unnest(?)) AND 发布状态='演示可见'
+            AND 版本='WORK10-D1' AND 测评日<=? GROUP BY 员工
+            HAVING count(*)=10 AND count(distinct 指标)=10 AND min(得分)>=1 AND max(得分)<=9""",
+            [peers,as_of])
+        result['traits'] = rank(dict(values))
+    if revision==V2_GRADE_SHA[:32]:
+        more = v2_review_rows(file,V2_CARD_DEMO,V2_CARD_SHA,"""SELECT e.综合分,e.岗位工作能力,
+            e.工作价值观,l.开始月,l.结束月,l.已休年假 FROM E46 e LEFT JOIN E67 l USING(员工)
+            WHERE e.员工=? LIMIT 2""",[employee])
+        if len(more)==1:
+            overall, skills, preferences, start, end, leave = more[0]
+            if has_report and len(skills)==4 and len(preferences)==6:
+                result['report']=dict(overall=overall,aptitude=skills,values=preferences)
+            if work and start==work['start'] and end==work['end'] and 0<=leave<=work['leave']:
+                result['vacation']=leave
+    if work:
+        start,end=work['start'],work['end']
+        periods=int(end[5:])-int(start[5:])+1
+        hours=db.execute("""SELECT a.员工,round(sum(a.核实工作小时)*100.0/
+                 nullif(sum(a.应出勤小时-a.休假小时),0),1) rate
+            FROM E61 a JOIN O41 s ON s.记录号=a.标准 AND s.月份=a.月份
+            WHERE a.员工 IN (SELECT unnest(?)) AND a.月份 BETWEEN ? AND ? AND a.状态='已核'
+              AND s.确认='已核' AND s.日标准小时>0 AND a.应出勤小时>=a.休假小时 AND a.核实工作小时>=0
+            GROUP BY a.员工 HAVING count(*)=? AND count(distinct a.月份)=? AND rate IS NOT NULL""",
+            [peers,start,end,periods,periods]).fetchall()
+        scores=dict(hours)
+        if work['rate'] is not None and employee in scores:
+            scores[employee]=work['rate']
+            result['load']=rank(scores)
+        checkouts=db.execute("""SELECT d.日期,max(d.末次离岗) FROM E64 d JOIN E61 a ON d.出勤=a.记录号
+            WHERE a.员工=? AND a.月份 BETWEEN ? AND ? AND d.日期<=? AND a.状态='已核'
+            AND d.类型='现场' AND regexp_full_match(d.末次离岗,'([01][0-9]|2[0-3]):[0-5][0-9]')
+            GROUP BY d.日期""",[employee,start,end,as_of]).fetchall()
+        if checkouts:
+            total=sum(int(t[:2])*60+int(t[3:]) for _,t in checkouts)
+            h,m=divmod(round(total/len(checkouts)),60)
+            result.update(checkout=f"{h:02d}:{m:02d}", days=len(checkouts))
+    if context['cycle']:
+        # Supervisors are counted once, separately from peer and direct-report groups.
+        feedback=db.execute("""SELECT k.员工,n.名称,k.来源组,k.反馈人数,k.组均值
+            FROM E34 k JOIN E31 n ON n.记录号=k.能力
+            WHERE k.员工 IN (SELECT unnest(?)) AND k.轮次=? AND k.评价日<=?
+            AND n.名称 IN ('责任落实','沟通表达','协作推进') AND k.组均值 BETWEEN 1 AND 5
+            AND ((k.来源组='上级' AND k.反馈人数>=1) OR
+                 (k.来源组 IN ('同事','下级') AND k.反馈人数>=3))""",[peers,context['cycle'],as_of]).fetchall()
+        grouped=V2Groups(list)
+        for eid,name,source,n,value in feedback:
+            grouped[eid].append((name,source,n,float(value)))
+        scores={}
+        for eid,rows in grouped.items():
+            others=[r for r in rows if r[1]!='上级']
+            managers=[r for r in rows if r[1]=='上级']
+            if len(set((r[0],r[1]) for r in rows))!=len(rows):
+                continue
+            if len(managers)!=3 or len(set(r[0] for r in others))!=3:
+                continue
+            lead=round(sum(r[3] for r in managers)/3,2)
+            peer=round(sum(r[2]*r[3] for r in others)/sum(r[2] for r in others),2)
+            scores[eid]=round((lead+peer)/2+1e-9,2)
+            if eid==employee:
+                result['engagement']=dict(peer=peer,leader=lead,score=scores[eid])
+        if employee in scores:
+            result['engagement']['rank']=rank(scores)
+    return result
+
+
+def v2_leader_employee(db, file, profile, employee, as_of, revision):
     """Project people, not individual tickets, process narratives or deliverable labels."""
     context = profile['employeeContext']
     perf = v2_performance_reference(db, file, employee, as_of)
     context['performance'] = perf
+    context['file'] = v2_employee_file(db, file, employee, as_of, revision)
     basic, career, skill, style, result, effort, pulse = profile['sections']
+    context['cards'] = v2_employee_cards(db,file,employee,as_of,revision,context,
+                                        any(t['title']=='性格测评' for t in style['tables']))
 
     def visible(section, names):
         return [t for t in section['tables'] if t['title'] in names]
@@ -365,7 +519,7 @@ def v2_read(db, body, *, allow_roster=True):
                 if skills:
                     v2_skill_history(db,out['profile'])
             if out["profile"].get("employeeContext"):
-                v2_leader_employee(db,file,out["profile"],identity,out["date"])
+                v2_leader_employee(db,file,out["profile"],identity,out["date"],revision)
         return out
     grouped = V2Groups(list)
     for uid, unit, did, name, count in db.execute("""

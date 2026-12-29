@@ -4,6 +4,8 @@ type Group<T>={count:number;value:T|null}
 type Compared<T>={name:string;team:Group<T>;company:Group<T>}
 export type WorkStats={start:string;end:string;rate:number|null;leave:number;trips:number;days:number}
 export type EmployeeContext={
+  cards?:import('./employee-cards').CardFacts
+  file?:import('./employee-file').EmployeeFile|null
   education:[string,string|null,string,string|null,string|null,string|null][]
   external:[string,string|null,string,string][]
   started:string|null
@@ -47,15 +49,19 @@ export function professionalArea(specialty:string,job:string,family:string){
 
 export function executiveOverview({context:c,skills,education,jobs,home,when,specialty,job,family,personality,feedback}:Input){
   const area=professionalArea(specialty,job,family)
-  const journey=[
-    ...(c?.education?.length?c.education.map(([start,end,school,major,degree,award])=>({
-      when:span(start,end),name:school,note:[major,degree,award].filter(Boolean).join(' · ')
-    })):education.map(e=>({when:'教育经历',name:e.学校||e.专业,note:[e.学校&&e.专业,e.学历,e.学位].filter(Boolean).join(' · ')}))),
-    ...(c?.external??[]).map(([start,end,industry,role])=>({
-      when:span(start,end),name:industry+'行业',note:role+' · 入职前'
-    })),
-    ...jobs.slice().reverse().map(r=>({when:span(r.生效日,r.止日),name:r.部门,note:r.岗位}))
-  ]
+  const school=c?.education?.length?c.education.map(([start,end,school,major,degree,award])=>({
+    when:span(start,end),name:school,note:[major,degree,award].filter(Boolean).join(' · ')
+  })):education.map(e=>({when:'教育经历',name:e.学校||e.专业,note:[e.学校&&e.专业,e.学历,e.学位].filter(Boolean).join(' · ')}))
+  const external=(c?.external??[]).map(([start,end,industry,role])=>{
+    const prior=c?.file?.employers?.[start]
+    return {when:span(start,end),name:prior?.[0]||industry+'行业',note:prior?.[1]||role,start,end}
+  })
+  const history=[...external,...jobs.slice().reverse().map(r=>{
+    const post=c?.file?.posts?.find(t=>t[0]===r.生效日&&t[2]===r.部门&&t[3]===r.岗位)
+    const note=post?.[4]&&post[4]!=='成员'?post[4]+' · '+r.岗位:r.岗位
+    return {when:span(r.生效日,r.止日),name:r.部门,note,start:r.生效日,end:r.止日}
+  })].sort((a,b)=>a.start.localeCompare(b.start))
+  const journey=[...school,...history]
   const reference=new Map(c?.skills.map(r=>[r.name,r]))
   const registered=skills.filter(s=>rank.includes(s.level)).map(s=>({
     ...s,team:safe(reference.get(s.name)?.team),company:safe(reference.get(s.name)?.company)
@@ -102,5 +108,5 @@ export function executiveOverview({context:c,skills,education,jobs,home,when,spe
     work?.rate!=null&&work.rate>100?'本年饱和度 '+work.rate+'%，增加职责时宜同步调整现有分工。':
     !work&&home&&c?'现岗尚无完整考勤周期。':''
   const conclusion=intro+distinct+style+relative+allocation
-  return {area,journey,skills:registered,top,comparisons,work,ratings,cycle:c?.cycle,tenure,conclusion}
+  return {area,journey,school,history,external,direct,gap,high,skills:registered,top,comparisons,work,ratings,cycle:c?.cycle,tenure,conclusion}
 }

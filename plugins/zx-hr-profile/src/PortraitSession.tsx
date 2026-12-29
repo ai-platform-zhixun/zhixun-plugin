@@ -391,7 +391,10 @@ export function PortraitSession(props:Props) {
             !person&&tab>0?<DimensionPending tab={tab} back={()=>navigate(0)}/>:
             person&&!report&&!tab&&p.bookRecord?
               <BookPerson name={p.title} subtitle={p.subtitle} record={p.bookRecord}/>:
-            reading?<EmployeeDashboard reading={reading} tab={report?0:tab} report={report} to={navigate} ask={()=>setQuery(true)}
+            reading?<EmployeeDashboard reading={reading} tab={report?0:tab} report={report} to={navigate} ask={question=>{
+                if(question)display({request:{owner:reading.member.id,question}})
+                setQuery(true)
+              }}
               canvas={report?undefined:canvas} reset={()=>display({})}
               evidence={i=>employeeEvidence(p,i).map(t=><EvidenceTable table={t} inspect={inspect} key={t.title}/>)}/>:
             !person&&!p.insights?.facts&&p.bookOverview&&p.count!=null?

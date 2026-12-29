@@ -30,9 +30,10 @@ function evidence(x:EmployeeReading){
   const match=panel(2,verified.length?'“'+verified.slice(0,2).join('”“')+'”有现岗验收记录':'未找到登记与现岗验收同名的能力',
     verified.length?'本人登记、现岗使用、验收任务三处均出现“'+verified.join('”“')+'”。是否能独立负责，还要区分本人在各项成果中的角色。':
     '能力名称可能有差异，不能据此否定其经验。仅有本人登记的能力暂不计入可独立履职的储备。')
-  const rating=panel(3,x.concern?'协作推进获上级 '+x.concern.manager+' 分、同事 '+x.concern.peer+' 分':x.gap?'“'+x.gap.name+'”各方评分相差 '+x.gap.spread+' 分':
-    x.rating.replace(/。$/,''),x.notes[3])
-  const mentor=panel(3,coaching?.report==null?'缺少可对照的下级辅导评价':
+  const traits=panel(3,x.personality?.brief||'暂无同版性格测评',x.notes[3])
+  const rating=panel(6,x.concern?'协作推进获上级 '+x.concern.manager+' 分、同事 '+x.concern.peer+' 分':x.gap?'“'+x.gap.name+'”各方评分相差 '+x.gap.spread+' 分':
+    x.rating.replace(/。$/,''),x.rating||x.notes[6])
+  const mentor=panel(6,coaching?.report==null?'缺少可对照的下级辅导评价':
     '人才辅导获上级 '+coaching.manager+' 分、同事 '+coaching.peer+' 分、下级 '+coaching.report+' 分',
     '被辅导者的反馈能补足上级视角。是否形成梯队，还要看被培养者能否接手关键职责。')
   const grade=panel(4,last?last.year+' 年考核为“'+last.result+'” · '+last.period:'缺少已发布年度绩效',x.notes[4])
@@ -40,9 +41,12 @@ function evidence(x:EmployeeReading){
     '集体荣誉只有与本人承担的工作相互印证，才支持个人评议。处分资料未接入，不能判断有无处分。')
   const work=x.overview.work
   const load=work?panel(5,(work.rate==null?'饱和度无可比基数':'饱和度 '+work.rate+'%')+
-    '，休假 '+work.leave+' 天，出差 '+work.trips+' 次共 '+work.days+' 天',x.notes[5]):panel(5,l?.rate==null?'缺少可比的核实工时':x.atypical?x.month+' '+l.total+' 小时中管理协调占 '+x.uses[0][1]+' 小时':
+    (x.cards.checkout?'，现场平均下班时间 '+x.cards.checkout:'')+
+    '，休假 '+work.leave+' 天'+(x.cards.vacation!=null?'（含年假 '+x.cards.vacation+' 天）':'')+'，出差 '+work.trips+' 次共 '+work.days+' 天',x.notes[5]):panel(5,l?.rate==null?'缺少可比的核实工时':x.atypical?x.month+' '+l.total+' 小时中管理协调占 '+x.uses[0][1]+' 小时':
     x.month+'饱和度 '+l.rate+'%'+(x.uses[0]?'，'+x.uses[0][0]+'占 '+x.uses[0][1]+' 小时':''),x.finding)
-  const voice=panel(6,x.signal||(!x.pulse.length?'缺少具名回访':x.pulse.some(p=>p.before!=null)?'可比回访项目持平':'仅有一期回访'),x.notes[6])
+  const engagement=x.cards.engagement
+  const voice=engagement?panel(6,'敬业度 '+engagement.score.toFixed(2)+' 分，360° 评价 '+engagement.peer.toFixed(2)+' 分，领导评价 '+engagement.leader.toFixed(2)+' 分',
+    '同轮两方评价各占一半。'+x.notes[6]):panel(6,x.signal||(!x.pulse.length?'缺少具名回访':x.pulse.some(p=>p.before!=null)?'可比回访项目持平':'仅有一期回访'),x.notes[6])
   const used=x.current.find(r=>Number(r.复用部门)>0)
   const reuse=panel(1,used?'《'+used.成果+'》已被其他部门采用':'未见现岗成果被其他部门采用的记录',
     used?'已有成果可以共享。推广前仍需分清接收部门能独立使用的部分和依赖本人持续支持的部分。':'现岗交付和跨部门采用是两项不同的成绩。缺少后者时，不宜预先估计推广收益。')
@@ -51,13 +55,13 @@ function evidence(x:EmployeeReading){
     const focus=x.overview.top.slice(0,2).map(s=>s.level+s.name).join('、')
     const registered=panel(2,focus||'暂无技能登记',x.notes[2])
     const perf=panel(4,x.performance.summary.replace(/。$/,''),x.notes[4])
-    return {job,output:career,skill:rare?skill:registered,match:registered,rating,mentor,grade:perf,honor,load,voice,reuse:career,verified:[]}
+    return {traits,job,output:career,skill:rare?skill:registered,match:registered,rating,mentor,grade:perf,honor,load,voice,reuse:career,verified:[]}
   }
-  return {job,output,skill,match,rating,mentor,grade,honor,load,voice,reuse,verified}
+  return {traits,job,output,skill,match,rating,mentor,grade,honor,load,voice,reuse,verified}
 }
 
 function decide(x:EmployeeReading,key:Decision['key']){
-  const {job,output,skill,match,rating,mentor,grade,honor,load,voice,reuse,verified}=evidence(x)
+  const {traits,job,output,skill,match,rating,mentor,grade,honor,load,voice,reuse,verified}=evidence(x)
   const {coverage:c,member:m,featured:f,latest:l}=x
   const rare=c?.distinct,lead=!!x.leads.length,high=l?.rate!=null&&l.rate>100
   const annual=x.annual[0],down=x.pulse.filter(r=>r.before!=null&&r.after!<r.before)
@@ -86,7 +90,21 @@ function decide(x:EmployeeReading,key:Decision['key']){
         '优先考虑同时需要两段专业经验的岗位，轮岗前先确认本人发展意愿。',job,output,voice)
       case 'pipeline':return result('当前职级为'+(m.grade||'未登记')+'。'+p.summary,
         '补强'+area+'梯队时，'+(p.streak>=2?'可优先讨论内部培养。':'宜结合人才储备的层次和岗位缺口决定培养路径。')+development,job,grade,match)
-      case 'proof':return result(skills+p.summary,development,match,output,grade)
+      case 'proof':{
+        const fit=x.matchedSkills
+        const covered=!fit.required?'':fit.missing.length?'岗位必需的'+fit.missing.join('、')+'尚未登记。':
+          '岗位所需的 '+fit.required+' 项技能均已登记'+(fit.extra?'，另有 '+fit.extra+' 项优先技能':'')+'。'
+        return result(skills+covered+p.summary,fit.missing.length?'先核实未登记技能的实际使用经历，再判断培养重点。':development,match,output,grade)
+      }
+      case 'sustain':{
+        const pressure=x.loadSignal.high?'最近三个月饱和度均超过 105%，现有负荷已持续偏高。':
+          x.overview.work?.rate==null?'尚无完整的出勤周期。':x.overview.work.rate>100?'本年投入已超过净应出勤。':'本年平均饱和度未超过 100%。'
+        const e=x.cards.engagement
+        const support=e?Math.abs(e.leader-e.peer)>=.8?'两方评价差距较大，建议分别了解具体协作情境。':
+          '领导与其他评价者的评分相差 '+Math.abs(e.leader-e.peer).toFixed(2)+' 分。':'缺少同轮双来源评价，暂不判断敬业度。'
+        return result(pressure+support,x.loadSignal.high?'建议先明确部门必须保留的职责，配置轮替人选，再讨论新增长期任务。':
+          '结合岗位接续和本人发展意愿评估长期安排。不能用下班时间或休假天数推断敬业度。',load,voice,output)
+      }
       case 'succession':return result('关键岗位接任要同时考虑专业跨度和人才接续。'+p.summary,
         '建议将目标岗位需要的业务决策、人员培养经验与现有履历逐项比较。',output,grade,mentor)
       case 'award':return result(x.awards.length?'个人评优宜结合历年表现和获奖范围。':'现有资料没有个人表彰记录。'+p.summary,
@@ -101,14 +119,15 @@ function decide(x:EmployeeReading,key:Decision['key']){
   }
   switch(key){
     case 'scope':return result(scope,feedback,output,rating,match)
-    case 'select':if(x.overview.comparisons.length||x.overview.ratings.length){
+    case 'select':if(x.isExecutive&&!x.overview.comparisons.length&&!x.overview.ratings.length)return result(x.brief,p.advice,match,grade,load)
+    if(x.overview.comparisons.length||x.overview.ratings.length){
       const {comparisons,ratings}=x.overview
       const ref=(v:string|number|null)=>v??'样本少'
       const top=comparisons[0]
       const item=ratings.slice().sort((a,b)=>Math.abs(b.own-(b.company.value??b.own))-Math.abs(a.own-(a.company.value??a.own)))[0]
       const registered=top?panel(2,top.name+'本人登记为'+top.level+'，部门中位档为'+ref(top.team.value)+'，公司为'+ref(top.company.value),
         '比较范围限于登记了相同技能的人。选配专业骨干时，还要结合对应岗位的工作表现。'):skill
-      const peers=item?panel(3,item.name+'的同事评分为 '+item.own+'，部门中位数 '+ref(item.team.value)+'，公司 '+ref(item.company.value),
+      const peers=item?panel(6,item.name+'的同事评分为 '+item.own+'，部门中位数 '+ref(item.team.value)+'，公司 '+ref(item.company.value),
         '同一轮的同事评价反映协作体验。它与性格测评分别记录，不能相互替代。'):rating
       return result(x.overview.conclusion,top?'盘点'+x.overview.area+'方向的人选时，可把'+top.name+
         '作为专业匹配依据。涉及带队时，还需结合实际培养人才的成绩。':'专业水平缺少同项参照，现有同事反馈更适合用于了解协作表现。',registered,peers,load)
@@ -120,8 +139,8 @@ function decide(x:EmployeeReading,key:Decision['key']){
     case 'team':return result(x.coaching?.report!=null?'已有被辅导者的评价，尚不能证明已培养出能够接任的骨干。':
       '目前无法确认带人成效，个人交付成绩只能说明本人承担过的责任。',coaching,mentor,output,job)
     case 'style':if(x.personality?.report)return result(x.personality.brief+x.rating,
-      '测评反映个人倾向。评估团队协作时，优先看同一时期的上级和同事反馈，并结合实际任职经历。',rating,job,grade)
-      return result(x.personality?x.personality.brief+'偏好只用于理解协作方式。':'缺少有效的性格测评，仅看可见协作记录。',feedback,rating,output,job)
+      '测评反映个人倾向。评估团队协作时，优先看同一时期的上级和同事反馈，并结合实际任职经历。',traits,rating,output)
+      return result(x.personality?x.personality.brief+'偏好只用于理解协作方式。':'缺少有效的性格测评，仅看可见协作记录。',feedback,traits,rating,output)
     case 'move':return result(rare?'优先留岗支援。同岗仅本人登记这项能力，不能据此认定无人可替。整岗调配取决于原岗职责能否由其他人承担。':
       x.reuse?share:high?'目前没有可直接外借的人力余量依据。若需长期支援，原岗职责也要同步调整。':
       '暂不承诺整岗调出。还需原部门的接续安排和接收方的具体职责。',handover+(high?'即使短期支援，也要同步减少原岗任务。':''),skill,load,output)
@@ -181,12 +200,12 @@ function decide(x:EmployeeReading,key:Decision['key']){
 }
 
 // Free-form comparisons explicitly requested by the reader can span the usual decision groups.
-const dimensions=[/基本信息|岗位变动|履历|任职时间/,/关键历练|历练|牵头经历|验收|交付|贡献/,/能力|技能|专长/,/性格|测评|雷达|360|协作评价|他人评价/,/成就|绩效|奖惩|年度考核|奖励/,/工作投入|投入|加班|工时|负荷|饱和度|休假|出差/,/敬业|回访|意愿|认同/]
+const dimensions=[/基本信息|岗位变动|履历|任职时间/,/关键历练|历练|牵头经历|验收|交付|贡献/,/能力|技能|专长/,/性格|测评|雷达/,/成就|绩效|奖惩|年度考核|奖励/,/工作投入|投入|加班|工时|负荷|饱和度|休假|出差/,/敬业|回访|意愿|认同|360|协作评价|他人评价|领导评价|同事评价/]
 function requested(x:EmployeeReading,question:string){
   const indices=dimensions.map((re,i)=>({i,start:question.search(re)})).filter(t=>t.start>=0).sort((a,b)=>a.start-b.start)
   if(indices.length<2)return []
   const e=evidence(x)
-  const lookup=[e.job,e.output,e.match,e.rating,/奖|荣誉/.test(question)?e.honor:e.grade,e.load,e.voice]
+  const lookup=[e.job,e.output,e.match,e.traits,/奖|荣誉/.test(question)?e.honor:e.grade,e.load,e.voice]
   return indices.map(t=>lookup[t.i])
 }
 
@@ -210,9 +229,16 @@ export function employeeReview(x:EmployeeReading,question:string,previous?:Emplo
       conclusion=x.annual[0]?.period==='现岗'?'工时说明责任占用，年度评价仍要看同期可归属的成果。':'投入和考核期间还不能直接对应，不能用工时高低解释年度绩效。'
       advice='决定新增职责时，应把原岗负荷和承担周期一并纳入考虑。'
     }else if(has(5)&&has(6)){
-      title='工作负荷与回访变化'
+      title=x.isExecutive?'工作负荷与敬业度':'工作负荷与回访变化'
       ;({conclusion,advice}=decide(x,'sustain'))
-    }else if(has(3)&&has(4)){
+    }else if(has(3)&&has(6)){
+      title='性格测评与协作评价'
+      ;({conclusion,advice}=decide(x,'style'))
+    }else if(has(3)&&has(4)&&!has(6)){
+      title='性格测评与绩效表现'
+      conclusion=x.performance.summary+'测评反映工作偏好，不直接解释绩效变化。'
+      advice='比较岗位适应情况时，优先看同一任期内的考核结果与职责变化。'
+    }else if(has(6)&&has(4)){
       title='协作反馈与任职评价'
       conclusion=x.gap?'协作评价存在分歧，年度考核不能消除这项分歧。':'工作偏好不参与绩效评定，协作表现要与本人同期成果相互印证。'
       advice='专业职责看任期内的个人交付，扩大协同责任另看合作部门对共同成果的评价。'

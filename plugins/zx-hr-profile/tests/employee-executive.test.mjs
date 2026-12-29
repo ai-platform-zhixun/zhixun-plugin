@@ -47,6 +47,33 @@ test('部门与公司只提供匿名同口径参照，区分未到岗和可比�
     const {profile:p}=await read({employee:member.id})
     const x=readEmployee({member,profile:p,directory,catalog,when:date})
     const b=x.overview
+    const file=x.archive.file
+    assert.ok(file.study.length&&file.posts.length&&file.gender&&x.archive.age>=18)
+    assert.equal(file.posts.at(-1)[2],member.department)
+    assert.equal(file.posts.at(-1)[3],member.job)
+    if(process.env.HR_VERIFY_FILE==='1'){
+      assert.equal(x.cards.traits?.count,22)
+      assert.equal(x.cards.report?.aptitude.length,4)
+      assert.equal(x.cards.report?.values.length,6)
+      if(member.specialty==='智能会议应用'){
+        assert.equal(x.cards.load?.count,20)
+        assert.equal(x.cards.checkout,'18:14')
+        assert.equal(x.cards.days,229)
+        assert.equal(x.cards.vacation,8)
+        assert.equal(x.cards.engagement?.score,3.21)
+        assert.equal(x.cards.engagement?.rank.count,20)
+        assert.equal(x.matchedSkills.matched,2)
+      }
+      assert.ok(file.ethnicity&&file.origin&&file.affiliation)
+      assert.ok(b.external.every(r=>file.employers[r.start]))
+    }
+    assert.ok(x.brief.length>10&&x.brief.length<=115)
+    assert.doesNotMatch(x.brief,/男|女|籍贯|民族|政治面貌|群众|党员|出生|岁|主责|复验|待办/)
+    const masked=structuredClone(p)
+    masked.employeeContext.file={...file,birth:'1968-12',gender:'不同',ethnicity:'不同',origin:'不同',affiliation:'不同'}
+    const altered=readEmployee({member,profile:masked,directory,catalog,when:date})
+    assert.equal(altered.brief,x.brief)
+    assert.deepEqual(altered.performance,x.performance)
     assert.equal(x.personality.axes.length,10)
     assert.ok([...x.personality.positive,...x.personality.cautions].every(t=>t.basis&&t.description))
     assert.ok(b.journey.length>=2)
