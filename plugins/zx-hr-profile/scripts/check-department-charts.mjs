@@ -11,10 +11,13 @@ export async function checkDepartmentCharts(page,out,desktop=false){
  assert.equal(await board.locator('[data-evidence=structure] .sr-block').count(),1)
  assert.match(await board.innerText(),/模型评测能力仍不完善[\s\S]*智能应用开发缺少高级能力/)
  assert.doesNotMatch(await board.innerText(),/优先验证|应用集成/)
- assert.deepEqual(await cards.evaluateAll(ns=>ns.map(n=>n.dataset.item)),['register','advanced','pressure','care','allocation'])
+ assert.deepEqual(await cards.evaluateAll(ns=>ns.map(n=>n.dataset.item)),['register','advanced','load','pressure','care','allocation'])
  assert.match(await board.innerText(),/连续 6 个月高负荷/)
  assert.match(await at('.ev-links').innerText(),/1 \/ 35/)
  assert.match(await at('.ev-grid').innerText(),/当日实际到岗\s*20\s*人[\s\S]*109.96[\s\S]*当日休假\s*1\s*人[\s\S]*当日出差\s*1\s*人/)
+ assert.match(await at('.di-rank').innerText(),/集团饱和度排名/)
+ assert.match(await at('.ev-saturation').innerText(),/109.96%\s*↑\s*1.57[\s\S]*年均\s*106.07%\s*↑\s*0.50/)
+ assert.match(await at('.sr-load').innerText(),/本月跃升[\s\S]*168[\s\S]*85/)
  const names=at('.di-care')
  assert.equal(await names.locator('p').count(),0)
  await names.locator('button').click()
@@ -28,6 +31,8 @@ export async function checkDepartmentCharts(page,out,desktop=false){
     await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),width===1240||width===768)
     await page.waitForTimeout(180)
   }
+  if(out)await at('.oi-grid .oi-summary').nth(1).screenshot({path:join(out,'运行卡-'+width+'.png')})
+  assert.deepEqual(await at('.ev-grid span,.ev-grid strong,.ev-grid b').evaluateAll(ns=>ns.filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+2).map(n=>n.className+n.textContent)),[],String(width))
   if(out&&width>=1240)await at('.oi-grid').screenshot({path:join(out,'首卡-'+width+'.png')})
   if(out&&width===1440)for(const key of ['capability','effort','structure'])await board.locator('[data-evidence='+key+']').screenshot({path:join(out,key+'-首页.png')})
   for(const item of await cards.all()){

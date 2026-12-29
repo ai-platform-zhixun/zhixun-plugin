@@ -23,6 +23,22 @@ export type DashboardProps={
   assignment?:string;skillRows?:(string|number|null)[][]
 }
 
+function Saturation({run,mean,month}:{run:Signals['run'];mean?:number|null;month:string}){
+ const line=(label:string,value:number|null|undefined,reference:number|null|undefined)=>{
+   const delta=value==null||reference==null?null:+(value-reference).toFixed(2)
+   const hint=reference==null||delta==null?'无同期集团数据':'集团平均 '+reference.toFixed(2)+'%，'+(delta===0?'持平':(delta>0?'高于':'低于')+'平均 '+Math.abs(delta).toFixed(2)+' 个百分点')
+   return <span className="ev-period" title={hint}>
+    <span>{label}</span><strong>{value==null?'—':value.toFixed(2)+'%'}</strong>
+    <b aria-label={hint}>{delta==null?'—':delta===0?'持平':(delta>0?'↑ ':'↓ ')+Math.abs(delta).toFixed(2)}</b>
+   </span>
+ }
+ return <span className="ev-saturation" title={'年均按年内 '+run.yearMonths+' 个已核月的总工时与可用工时计算'}>
+   <span className="ev-rate-head">饱和度<span>比集团均值 · 百分点</span></span>
+   {line(month,run.trend.at(-1)?.[1],mean)}
+   {line('年均',run.yearAverage,run.groupYear)}
+ </span>
+}
+
 function Usage({slots,count}:{slots:number;count:number}){
   return <div className="oi-independent">
     {slots>0&&slots>=count?<ShareRing value={count} total={slots} label="编制使用率"/>:
@@ -97,15 +113,16 @@ export function OrgDashboard(props:DashboardProps){
       </Summary>
       <Card className="oi-summary">
         <h2><button onClick={()=>model&&!model.counts[4]?to(4):choose(1)}><i><I k="graph" s={22}/></i>运行情况<I k="right" s={20}/></button></h2>
-        <button type="button" className="ev-grid" onClick={runDetail} aria-label={'运行情况详情 · '+date}>
+        <button type="button" className="ev-grid" data-annual={r.yearAverage!=null} onClick={runDetail} aria-label={'运行情况详情 · '+date}>
         {([['当日实际到岗',day?.present,'人','people'],[changeMonth+'饱和度',model?r.trend.at(-1)?.[1]:a.now,'%','clock'],['当日休假',day?.leave,'人','calendar'],['当日出差',day?.travel,'人','work']] as const).map(([label,value,unit,icon],i)=>
+          i===1&&r.yearAverage!=null?<Saturation key={label} run={r} month={changeMonth} mean={f.groupRate}/>:
           <span key={label} title={i===1?month+' 已核工时 ÷ 可用工时':date+(day?.demo?' · 演示考勤':'')+' · '+(value==null?'当日记录不完整':label)}>
             <span><I k={icon} s={16}/>{label}</span>
             {value==null?<b className="ev-missing" aria-label="暂无记录">—</b>:<strong>{i===1?value.toFixed(model?2:1):num(value)}<small>{unit}</small></strong>}
           </span>)}
         </button>
         <div className="ev-links">
-          {r.rank!=null&&r.peers>0&&<button className="di-rank" onClick={()=>choose(1)}>集团同班制<b>第 {r.rank} / {r.peers} 名</b><I k="right" s={16}/></button>}
+          {r.rank!=null&&r.peers>0&&<button className="di-rank" data-alert={model?.hours.ranked} onClick={()=>model&&!model.counts[4]?to(4):choose(1)}>集团饱和度排名<b>第 {r.rank} / {r.peers} 名</b><I k="right" s={16}/></button>}
           <button onClick={runDetail} data-alert={model?!!model.counts[4]:jobs.length?!!pressure:!!(f.high||f.sustained)}>工作负荷<b>{model?model.hours.high+' 人高负荷 · '+model.hours.lasting+' 人持续':(f.sustained)?f.sustained+' 人持续高负荷':jobs.length?alertCount(pressure):f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
           <button onClick={model&&!leave?runDetail:()=>choose(1)} data-alert={!!leave} data-missing={attendanceMissing&&!leave}>出勤休假<b>{leave?alertCount(leave):attendanceMissing?'当日记录不全':model?date+' · 演示':jobs.length?'正常':'查看月度记录'}</b><I k="right" s={16}/></button>
         </div>

@@ -12,7 +12,7 @@ export async function checkStructure(page,out){
   await button('查看智能产品部画像').click()
   await at('.oi-grid').waitFor()
   const intro=at('.oi-title + .dm-brief')
-  assert.match(await intro.innerText(),/技术研发.*创新[\s\S]*人工智能[\s\S]*12\s*项需关注/)
+  assert.match(await intro.innerText(),/技术研发.*创新[\s\S]*人工智能[\s\S]*13\s*项需关注/)
   assert.equal(await page.locator('.dm-brief + .oi-grid').count(),1)
   assert.equal(await page.locator('.dm-brief').count(),1)
   await snapshot('.dm-brief','部门摘要')

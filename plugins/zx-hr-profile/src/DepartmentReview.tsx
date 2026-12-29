@@ -19,6 +19,7 @@ function Chart({p,s}:{p:Panel;s:Signals}){
  if(!rows.length)return <span>本期无对应记录</span>
  const max=Math.max(1,...rows.flatMap(([, ...v])=>v))
  if(kind==='trend')return <div className="di-trend ev-split"><Trend points={s.run.trend} reference={s.facts.groupRate}/>
+   {!!s.run.positions?.length&&<div className="dm-rank-history" aria-label="近六个月集团饱和度排名">{s.run.positions.slice(-6).map(([m,pos,n])=><span key={m} title={n+' 个部门'}>{Number(m.slice(-2))} 月<b>第 {pos} 名</b></span>)}</div>}
    <div className="di-comparison"><span><i/>集团平均 <b>{s.facts.groupRate}%</b></span><span>本月 <b>{s.run.trend.at(-1)?.[1]}%</b></span></div></div>
  if(kind==='ring')return <div className="dm-ring"><ShareRing value={rows[0][1]} total={total(rows.map(r=>r[1]))} label="登记覆盖率"/>
    <div>{rows.map(([l,v])=><div key={l}>{l}　<b>{v} 项</b></div>)}</div></div>

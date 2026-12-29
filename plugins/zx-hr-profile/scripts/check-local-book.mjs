@@ -286,7 +286,7 @@ export async function checkLocalBook({page,app,out}) {
     assert.match(await cards.innerText(),/2026 年新设部门/)
     assert.doesNotMatch(await cards.innerText(),/与去年同期比|同比/)
     assert.match(await cards.innerText(),/当日实际到岗/)
-    assert.match(await cards.innerText(),/11 月饱和度/)
+    assert.match(await cards.innerText(),/饱和度[\s\S]*11 月[\s\S]*年均/)
     assert.match(await cards.innerText(),/2 项需关注/)
     if(out)await cards.screenshot({path:join(out,'智能产品部新设口径.png'),animations:'disabled'})
     await cards.locator('[data-team-row="人员配置"]').click()

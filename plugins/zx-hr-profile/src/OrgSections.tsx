@@ -134,9 +134,9 @@ export function Operations({insights:s,compare,to,a,enter,report,teamContent,car
     const comparable=r.rank!=null&&r.peers>0
     const month=r.trend.at(-1)?.[0]
     const label=month?Number(month.slice(-2))+' 月':'本月'
-    const rankedText=comparable?'集团同班制 '+r.peers+' 个部门中排第 '+r.rank+' 位':'暂无同班制部门排名'
+    const rankedText=comparable?'集团饱和度排名第 '+r.rank+' / '+r.peers+' 名':'暂无集团饱和度排名'
     const care=f.sustained>0&&careNames?.length===f.sustained
-    const position={title:comparable?'工时饱和度在'+rankedText:'工时负荷变化',
+    const position={title:comparable?rankedText:'工时负荷变化',
       analysis:label+'与上月比'+point(r.change)+'，'+(s.team.formed?'新设部门暂无去年同期数据。':'与去年同期比'+point(r.yearChange)+'。')+
         (a.difference!=null?'与集团平均水平相比'+pointText+'。':''),
       advice:f.sustained?'新增工作优先由负荷较低的同专业人员分担，避免压力继续集中。':a.loadDecision.advice}
@@ -168,7 +168,7 @@ export function Operations({insights:s,compare,to,a,enter,report,teamContent,car
     {label:'运行情况详情',run:()=>to(4)}}>
     <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工作投入率</div><Trend points={r.trend}/></>}>
       <h4>{f.high} 人高负荷，{f.sustained} 人连续三个月高负荷</h4>
-      <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
+      <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'集团饱和度排名第 '+r.rank+' / '+r.peers+' 名。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>
       {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，出差属于工作投入，不能直接折算为岗位空缺。</p>}
       <p>{a.loadDecision.analysis}</p>
