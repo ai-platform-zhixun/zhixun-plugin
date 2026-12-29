@@ -17,6 +17,8 @@ export async function checkPeers(page,out,desktop=false){
     assert.equal(await at('.pc-finding').count(),5)
     assert.equal(await at('.pc-finding img').count(),5)
     assert.equal(await at('.oi-summary h2 i svg').count(),3)
+    assert.deepEqual(await at('.oi-summary').evaluateAll(cards=>cards.map(c=>!!c.querySelector('.pc-actions'))),[true,true,false])
+    assert.deepEqual(await at('.oi-summary').last().locator('button').allTextContents(),['重点工作'])
   }
   const tabs=async (n,exclude)=>{
     for(const [i,label] of ['组织结构','人员配置','组织能力','工作投入'].entries()){

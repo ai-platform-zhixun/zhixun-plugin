@@ -30,7 +30,6 @@ function Highlights({a,rows,choose,refData:ref}:{a:Stats;rows:Peer[];refData?:Be
   const info=(i:number,label:string,value:string,warn=false,muted=false)=><button onClick={()=>choose(i)} data-alert={warn} data-muted={muted}>
     <i/>{label}<b>{value}</b><I k="right" s={15}/></button>
   const fullSlots=full&&a.slots>0
-  const watch=a.delayed??a.highlight
   const numbers=change?sum(rows,r=>r.count-r.before_n!):null
   const period=change?when(rows[0]):''
   return <div className="oi-grid">
@@ -58,12 +57,7 @@ function Highlights({a,rows,choose,refData:ref}:{a:Stats;rows:Peer[];refData?:Be
       comparison={<span className="od-quota">可比 {a.delivery.length} / {rows.length} {unit}</span>}
       visual={ring(a.met,a.due,'按期通过率')}
       baseline={<div className="pc-baseline"><span>有条件通过<b>{a.due?a.conditional+' 项':'—'}</b></span><span>12 月待交付<b>{a.delivery.length?sum(a.delivery,r=>r.upcoming!)+' 项':'—'}</b></span></div>}
-      go={()=>choose(4)}>
-      <div className="pc-actions">
-        {info(4,a.other?'未按期验收':a.conditional?'跟进验收条件':'验收情况',a.other?a.other+' 项':watch&&a.conditional?a.delays.length+' 个'+unit:a.due?'正常':'暂无到期记录',!!a.delays.length,!a.due)}
-        <button className="pc-work-focus" onClick={()=>choose(4)}>{watch?<span><strong>{watch.label}</strong>{watch.conditions?.[0]??watch.outstanding?.[0]??watch.next_item??workState(watch)}</span>:<span>{a.read[4].why}</span>}</button>
-      </div>
-    </Summary>
+      go={()=>choose(4)}/>
   </div>
 }
 

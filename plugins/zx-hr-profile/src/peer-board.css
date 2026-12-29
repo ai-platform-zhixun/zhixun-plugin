@@ -5,6 +5,7 @@
   & .pc-ring .oi-donut{width:clamp(76px,6.3cqw,108px);margin:auto}
   & .pc-ring .oi-donut strong{font-size:clamp(16px,1.32cqw,24px)}
   & .pc-baseline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:9px 0 14px;color:var(--oi-muted);font-size:.95em}
+  & .pc-baseline:last-child{margin-block:auto}
   & .pc-baseline b{color:var(--oi-ink);font-weight:600;margin-left:.5em}
   & .oi-note{margin-top:auto;min-height:52px;height:auto;line-height:1.45;padding:9px 0}
   & .oi-note span{white-space:normal;text-align:left;font-size:1em}
@@ -69,8 +70,6 @@
   & .pc-actions [data-alert=true] i{background:#ed9b29}
   & .pc-actions [data-alert=true] b{color:var(--pc-attention,#995000)}
   & .pc-actions svg{color:var(--oi-muted);flex:none}
-  & .pc-actions .pc-work-focus{min-height:4.46em;line-height:1.5;color:var(--oi-muted)}
-  & .pc-work-focus strong{display:block;color:var(--oi-ink);font-weight:600}
   & .pc-table[data-plans=true]{--cols:1.05fr 1.4fr 1.58fr .76fr 1.25fr}
   & .pc-table[data-flow=true]{--cols:1.1fr .9fr .7fr 1.55fr .75fr}
   & .pc-table small{display:block;font-size:.9em;color:var(--oi-muted);margin-top:4px;line-height:1.55}
