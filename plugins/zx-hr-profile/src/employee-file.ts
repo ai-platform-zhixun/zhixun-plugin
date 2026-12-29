@@ -1,5 +1,5 @@
 export type EmployeeFile={
-  birth?:string;gender?:string;joined?:string;employment?:string;status?:string
+  portrait?:number;birth?:string;gender?:string;joined?:string;employment?:string;status?:string
   ethnicity?:string;origin?:string;affiliation?:string
   employers?:Record<string,[string,string]>
   posts?:[string,string|null,string,string,string,string,string,string][]

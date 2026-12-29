@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
+import studio from './employee-studio.png'
 import { I } from './Charts'
 import { Card } from './ui'
 import { DefaultPortrait } from './LocalRoster'
 import { InsightLogo } from './InsightLogo'
 import { questionGroups } from './employee-questions'
+import { Work, SkillCloud } from './EmployeeVisuals'
 import { comparison } from './employee-cards'
 import { highestEducation, shortJourney } from './employee-file'
 import { performanceGrades } from './employee-performance'
@@ -20,19 +22,38 @@ export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab}:Pic
   const {member:m,archive:a}=x
   const role=m.position&&m.position!=='成员'?m.position:''
   const degree=a.file?.study?.length?highestEducation(a.file.study):x.overview.school.at(-1)
-  const personal=text(a.file?.gender,a.file?.birth,a.age!=null?a.age+' 岁':null)
-  return <header className="ec-pin">
+  const portrait=a.file?.portrait
+  const study=a.file?.study?.find(r=>r[2]===degree?.name&&r[7]==='毕业'&&degree?.note.startsWith(r[4]))
+  const qualification=study?.[4]||degree?.note
+  const birth=a.file?.birth?.replace(/^(\d{4})-0?(\d+)$/,'$1年$2月')
+  const groups=tab===1?[
+    ['基本资料',[['出生年月',birth],['民族',a.file?.ethnicity],['籍贯',a.file?.origin],['政治面貌',a.file?.affiliation],
+      ['最高学历',qualification],['学位',study?.[5]],['毕业院校',degree?.name],['所学专业',study?.[3]]]],
+    ['任职信息',[['所属单位',m.unit],['所在部门',m.department],['现任职务',m.position],['职级',m.grade],
+      ['参加工作',a.started],['入职集团',a.file?.joined],['现岗起始',x.home?.生效日],['在册状态',a.file?.status]]]
+  ] as const:[
+    ['基本资料',[['出生年月',birth],['最高学历',qualification],['毕业院校',degree?.name]]],
+    ['任职信息',[['所属单位',m.unit],['入职时间',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]]]
+  ] as const
+  return <header className="ec-pin" data-file={tab===1}>
     <Card className="ec-id">
       <div className="ec-person">
-        {m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={54}/>}
-        <div><div className="ec-name"><h1>{m.name}</h1><span>{m.grade}</span></div>
-          <p>{m.unit}　/　{m.department}</p><strong>{text(role,m.job)}</strong>
+        {portrait!=null&&Number.isInteger(portrait)&&portrait>=0&&portrait<24?
+          <span className="ec-studio" role="img" aria-label="演示职业照" title="合成员工 · 虚构职业照">
+            <img alt="" src={studio} draggable={false} style={{left:-(portrait%6)*100+'%',top:-Math.floor(portrait/6)*100+'%',
+              transformOrigin:((portrait%6+.5)*100/6)+'% '+((Math.floor(portrait/6)+.5)*25)+'%'}}/>
+          </span>:m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={54}/>}
+        <div><div className="ec-name"><h1>{m.name}</h1><small>{text(a.file?.gender,a.age!=null?a.age+' 岁':null)}</small></div>
+          <strong>{text(m.department,role||m.job)}</strong>
+          <p>{text(role?m.job:null,m.grade)}</p>
         </div>
       </div>
       <div className="ec-bio">
-        <div><small>基本信息</small><span>{personal||a.file?.employment||'—'}</span></div>
-        <div><small>最高学历</small><span>{degree?.note||'—'}</span></div>
-        <div><small>毕业院校</small><span>{degree?.name||'—'}</span></div>
+        {groups.map(([title,items])=><section key={title}>
+          <h3>{title}</h3>
+          <dl>{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}
+          </dl>
+        </section>)}
       </div>
       <div className="ec-tools">
         <button type="button" className="ec-file-link" onClick={()=>open(tab===1?0:1)}>
@@ -65,7 +86,7 @@ function Tile({index,open,sub,children}:{index:number;open:Props['open'];sub?:st
     if(!(event.target as Element).closest('button')&&!window.getSelection()?.toString())open(id)
   }}>
     <button className="ec-head" type="button" aria-label={label} onClick={()=>open(id)}>
-      <span className="ec-symbol"><I k={icon} s={19}/></span><b>{label}</b>
+      <span className="ec-symbol"><I k={icon} s={21}/></span><b>{label}</b>
       {sub&&<small>{sub}</small>}<I k="right" s={16}/>
     </button>
     {children}
@@ -110,79 +131,6 @@ export function GradeChart({x}:Detail){
     </div>
     <div className="ec-foot"><b data-tone={tone}>{p.tag}</b>
       <small>{prior?'原岗成绩 · ':''}参评 {p.count} 年，优秀 {p.excellent} 次</small>
-    </div>
-  </div>
-}
-
-function MiniTrend({x}:Detail){
-  const list=x.hours.filter(r=>r.rate!=null).slice(-6)
-  const values=list.map(r=>r.rate!)
-  if(values.length<2)return <span/>
-  const lo=Math.min(100,...values)-1,hi=Math.max(100,...values)+1
-  const coords=values.map((v,i)=>[4+i*128/(values.length-1),40-36*(v-lo)/(hi-lo)])
-  return <svg className="ec-spark" viewBox="0 0 136 48" role="img" aria-label="近六个月饱和度">
-    <path d={'M4 46 L'+coords.map(v=>v.join(' ')).join(' L')+' L132 46 Z'} fill="currentColor" opacity=".09"/>
-    <polyline fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" points={coords.map(v=>v.join(',')).join(' ')}/>
-    {coords.map(([cx,cy],i)=><circle key={i} cx={cx} cy={cy} r={i===coords.length-1?3.6:2.4} fill="currentColor">
-      <title>{list[i].month}　{values[i]}%</title></circle>)}
-  </svg>
-}
-
-function Work({x}:Detail){
-  const {cards:c,loadSignal:s,overview:{work:w}}=x
-  if(!w)return <div className="ec-empty ex-load">暂无完整考勤周期</div>
-  const rank=comparison(c.load)
-  const notes=[s.high?'近三个月饱和度均超 105%':'',w.leave===0?'本年尚未休假':c.vacation===0?'本年尚未休年假':'',
-    w.trips>=6&&w.trips>=(Number(w.end.slice(5))-Number(w.start.slice(5))+1)/2?'出差较频繁':''].filter(Boolean)
-  return <div className="ec-work ex-load">
-    <div className="ec-usage">
-      <div><small>平均饱和度</small><b>{w.rate==null?'—':w.rate+'%'}</b></div>
-      <MiniTrend x={x}/>
-      <div className="ec-usage-compare">
-        <span>{Number(w.end.slice(5))} 月环比 <b>{s.delta==null?'—':(s.delta>0?'+':'')+s.delta+' 个百分点'}</b></span>
-        {rank&&<span>部门 <b>{rank}</b></span>}
-      </div>
-    </div>
-    <div className="ec-work-facts">
-      <div><small>平均下班</small><strong title={'现场 '+(c.days||0)+' 天'}>{c.checkout||'—'}</strong></div>
-      <div><small>已休年假</small><strong>{c.vacation==null?'—':c.vacation+' 天'}</strong></div>
-      <div><small>出差</small><strong>{w.trips} 次 <small> / {w.days} 天</small></strong></div>
-    </div>
-    <div className="ec-foot">{notes.length?<b data-tone="caution">{notes.join(' · ')}</b>:<small>累计休假 {w.leave} 天，含年假</small>}</div>
-  </div>
-}
-
-function SkillCloud({x}:Detail){
-  const skills=x.overview.skills.filter(s=>!/复验|主责|待办/.test(s.name))
-    .sort((a,b)=>Number(b.active)-Number(a.active)||x.overview.top.indexOf(a)-x.overview.top.indexOf(b)).slice(0,12)
-  const fit=x.matchedSkills
-  const rows=skills.length>4?3:skills.length>2?2:1
-  const centers=rows===3?[1,0,2]:[0,1]
-  const words=skills.map((s,i)=>({...s,size:({精通:30,熟练:24,熟悉:19,了解:16} as Record<string,number>)[s.level]||16,i}))
-  return <div className="ec-cloud-section">
-    {words.length?<svg viewBox="0 0 500 130" className="ec-cloud" aria-label="本人登记技能词云" role="img">
-      {centers.map((row,k)=>{
-        const line=words.filter(w=>w.i%rows===k).sort((a,b)=>a.i%2-b.i%2||b.i-a.i)
-        const sizes=line.map(w=>[...w.name].reduce((sum,c)=>sum+(/[A-Z]/.test(c)?.71:/[a-z0-9.+]/.test(c)?.54:1),0)*w.size)
-        const gap=17,total=sizes.reduce((sum,n)=>sum+n,0)+(line.length-1)*gap
-        const zoom=Math.min(1.16,490/total)
-        let left=(500-total*zoom)/2
-        return line.map((w,i)=>{
-          const width=sizes[i]*zoom,cx=left+width/2
-          left+=width+gap*zoom
-          return <text key={w.name} x={cx} y={65+(row-(rows-1)/2)*43} textAnchor="middle" dominantBaseline="central"
-            textLength={width} lengthAdjust="spacingAndGlyphs" fontWeight={w.size>=24?640:510}
-            fill={['var(--oi-blue)','var(--ec-purple)','var(--oi-green)','var(--oi-ink)'][w.i%4]} fontSize={w.size*zoom}>
-            {w.name}<title>{w.name} · {w.level}</title></text>
-        })
-      })}
-    </svg>:<div className="ec-empty">暂无本人登记的技能</div>}
-    <div className="ec-foot">
-      <b data-tone={!fit.required?'normal':fit.missing.length?'caution':'positive'}
-        title={fit.missing.join('、')||fit.more.join('、')}>
-        {!fit.required?'暂无岗位必需项':fit.missing.length?'尚有 '+fit.missing.length+' 项必需技能未登记':'岗位必需技能已覆盖'}
-      </b>
-      {!!fit.required&&<small>必需 {fit.matched}/{fit.required} 项　优先 {fit.extra} 项</small>}
     </div>
   </div>
 }
@@ -238,7 +186,7 @@ export function EmployeeLeadership({x,open,ask,report,layout}:Props&{layout:Layo
       </Tile>
       <Tile index={1} open={open} sub="近三年绩效"><GradeChart x={x}/></Tile>
       <Tile index={2} open={open} sub={w?w.start.slice(0,4)+' 年 '+Number(w.start.slice(5))+'–'+Number(w.end.slice(5))+' 月':''}><Work x={x}/></Tile>
-      <Tile index={3} open={open} sub={(x.skills.length>12?'主要技能 · ':'')+'已登记 '+x.skills.length+' 项'}><SkillCloud x={x}/></Tile>
+      <Tile index={3} open={open} sub={'本人登记 · '+x.overview.skills.length+' 项'}><SkillCloud x={x}/></Tile>
       <Tile index={4} open={open} sub={x.personality?.day}><Personality x={x}/></Tile>
       <Tile index={5} open={open} sub={x.overview.cycle||''}><Engagement x={x}/></Tile>
     </div>

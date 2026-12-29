@@ -43,6 +43,7 @@ test('部门与公司只提供匿名同口径参照，区分未到岗和可比�
   const {directory,catalog,date}=await read({path:[]})
   const team=directory.filter(m=>m.department==='智能产品部'&&m.unit==='飞创公司')
   assert.equal(team.length,22)
+  const portraits=new Set()
   for(const member of team){
     const {profile:p}=await read({employee:member.id})
     const x=readEmployee({member,profile:p,directory,catalog,when:date})
@@ -64,6 +65,9 @@ test('部门与公司只提供匿名同口径参照，区分未到岗和可比�
         assert.equal(x.cards.engagement?.rank.count,20)
         assert.equal(x.matchedSkills.matched,2)
       }
+      assert.ok(Number.isInteger(file.portrait)&&file.portrait>=0&&file.portrait<24)
+      assert.equal(portraits.has(file.portrait),false)
+      portraits.add(file.portrait)
       assert.ok(file.ethnicity&&file.origin&&file.affiliation)
       assert.ok(b.external.every(r=>file.employers[r.start]))
     }
