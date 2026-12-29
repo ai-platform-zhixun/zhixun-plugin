@@ -1,3 +1,4 @@
+import type {Criteria} from './department-report'
 import {createContext,useContext,useState,type ReactNode} from 'react'
 import {Card} from './ui'
 import {I} from './Charts'
@@ -8,7 +9,10 @@ import {skillRows} from './review-evidence'
 
 type Store={plans:Map<string,Plan>;apply:(key:string,plan?:Plan)=>void}
 const WorkContext=createContext<Store|null>(null)
+const PolicyContext=createContext<{rules?:Criteria;setRules:(r:Criteria)=>void}>({setRules:()=>{}})
+export const usePolicy=()=>useContext(PolicyContext)
 export function WorkPlanScope({children}:{children:ReactNode}){
+  const [rules,setRules]=useState<Criteria>()
   const [plans,update]=useState(()=>new Map<string,Plan>())
   function apply(key:string,plan?:Plan){
     update(prev=>{
@@ -18,7 +22,7 @@ export function WorkPlanScope({children}:{children:ReactNode}){
       return next
     })
   }
-  return <WorkContext.Provider value={{plans,apply}}>{children}</WorkContext.Provider>
+  return <PolicyContext.Provider value={{rules,setRules}}><WorkContext.Provider value={{plans,apply}}>{children}</WorkContext.Provider></PolicyContext.Provider>
 }
 // Keep edited commitments separate from verified monthly outcomes.
 export function useDirectPlans(unit:string,rows?:import('./peer-insights').Peer[]){
@@ -59,8 +63,23 @@ export function PriorityCard({summary:r,period,smart,go,annual}:Props&{go:()=>vo
   </Card>
 }
 
-// The goals and the short interpretation are the requested decision evidence. Keep
-// the direction once per group and use the actual skill names rather than status scores.
+// Keep the decision visible when the reader opens the evidence. Unmounting
+// the detail resets its local skill filter without changing the department.
+export function WorkProof({children}:{children:ReactNode}){
+  const [expanded,setExpanded]=useState(false)
+  return <details className="wp-proof" onToggle={event=>setExpanded(event.currentTarget.open)}>
+    <summary><span>{expanded?'收起证据':'查看证据'}</span><I k="right" s={16}/></summary>
+    {expanded&&<div className="wp-proof-body">{children}</div>}
+  </details>
+}
+
+export function WorkJudgment({analysis,advice}:{analysis:string;advice:string}){
+  return <div className="wp-reading">
+    <strong><InsightLogo size={27}/>智询洞察</strong>
+    <div><p>{analysis}</p><p><b>建议</b>{advice}</p></div>
+  </div>
+}
+
 export function WorkTable({summary:r,period,smart,changed}:Props){
   const [filter,select]=useState('')
   const active=r.skills.some(x=>x.name===filter)?filter:''
@@ -78,6 +97,8 @@ export function WorkTable({summary:r,period,smart,changed}:Props){
         {r.skills.map(x=><option key={x.name} value={x.name}>{x.name} · {x.tasks.length} 项</option>)}
       </select></label>
     </div>
+    {selected.basis&&<div className="wp-basis"><b>{active?active+' · 判断依据':'判断依据'}</b>　{selected.basis}</div>}
+    {active&&selected.analysis&&<WorkJudgment analysis={selected.analysis} advice={selected.advice}/>}
     <div className="wp-grid" role="table" aria-label="长期方向与近期工作">
       <div className="wp-head" role="row">{['长期工作','近期事项','阶段目标','所需技能'].map(h=><span key={h} role="columnheader">{h}</span>)}</div>
       {r.groups.length===0&&<div className="wp-empty">本部门尚未配置重点工作</div>}
@@ -97,11 +118,6 @@ export function WorkTable({summary:r,period,smart,changed}:Props){
         </div>
       })}
     </div>
-    {selected.analysis&&<div className="wp-reading">
-      <strong><InsightLogo size={26}/>智询洞察</strong><div><p>{selected.analysis}</p><p><b>建议</b>{selected.advice}</p>
-      <details key={active} className="wp-basis"><summary>判断依据</summary>{selected.basis}</details>
-    </div>
-    </div>}
   </div>
 }
 

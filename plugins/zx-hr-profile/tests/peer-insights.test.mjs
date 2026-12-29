@@ -27,6 +27,7 @@ test('部门职级按各自计划，避免跨层与同名后缀命中',()=>{
   const rows=[{...tech,path:[1,0],label:'办公室'},{...ops,path:[1,1],label:'纪检办公室',junior:5,middle_n:2,senior:1,target_mid:35}]
   assert.equal(comparePeers(rows).read[1].focus,rows[1])
   assert.equal(peerAnswer(rows,'纪检办公室的梯队如何').length,1)
+  assert.match(peerAnswer(rows,'智能应用岗负荷高吗')[0],/只比较直属部门/)
   assert.match(peerAnswer(rows,'算法工程师的负荷如何')[0],/只比较直属部门/)
   assert.match(peerAnswer(units,'智能产品部负荷如何')[0],/只比较直属单位/)
   assert.match(peerAnswer(units,'技术公司的负荷如何')[0],/持续高负荷/)

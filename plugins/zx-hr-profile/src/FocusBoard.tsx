@@ -75,7 +75,7 @@ function Comparison({a,go,role}:{a:Stats;role:string;go:Pick}){
     })}
   </div>
 }
-export const organizationDimensions=['组织结构','人员配置','组织能力','工时投入']
+export const organizationDimensions=['组织结构','人员配置','组织能力','工作投入']
 export function DimensionPending({tab,back}:{tab:number;back:()=>void}){
   const label=organizationDimensions[tab-1]
   return <section className="pf-pending" aria-label={label}>
@@ -158,6 +158,8 @@ export function FocusBoard({p,tab,name,enter,to,more,ask,inspect,report,year,pla
     </div>
   // The four professional pages have their own lifecycle. Keep every insight chapter on this page.
   return <OrgDashboard title={p.title} unit={p.subtitle} heading={name} count={n} insights={s}
+    careNames={!report&&!s.children&&s.run.level==='部门'?p.sections[3]?.tables.find(t=>t.title==='持续高负荷')?.rows
+      .filter(row=>row.values[1]===p.title&&typeof row.values[0]==='string').map(row=>String(row.values[0])):undefined}
     {...{enter,to,more,ask,inspect,report}} onEvidence={key=>{
       if(key)select(key)
       else highlight(a.roles.find(r=>!r.n&&r.slots>(r.frozen??0))?.label??'')

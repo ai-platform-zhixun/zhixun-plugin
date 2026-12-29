@@ -4,13 +4,8 @@ export const labelFocus={
  初创期:'核心岗位到位',快速发展期:'编制完成与梯队建设',成熟稳定期:'关键岗位后备',转型调整期:'专业转型与适岗',
  内部培养为主:'新人发展',外部引进为主:'关键人才补充',轮岗转型:'独立履职验证',专家引领:'专业带头人',梯队建设:'中级力量与接替'
 }
-export const labelGroups=[
- ['组织职能','技术研发型','业务运营型','职能管理型','风险控制型','服务保障型','研究咨询型'],
- ['组织特征','创新型','专业密集型','人才培养型','复合能力型','协同型','执行型'],
- ['发展阶段','初创期','快速发展期','成熟稳定期','转型调整期'],
- ['人才策略','内部培养为主','外部引进为主','轮岗转型','专家引领','梯队建设']
-]
-export const defaultTags=['技术研发型','创新型','复合能力型','快速发展期','内部培养为主','轮岗转型','梯队建设']
+import {labelGroups,defaultTags} from './department-tags.ts'
+export {labelGroups,defaultTags}
 export function proposed(t){
  const has=k=>t.includes(k)
  const f=labelGroups[0].slice(1).findIndex(has)

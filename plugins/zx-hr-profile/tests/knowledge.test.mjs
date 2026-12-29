@@ -5,7 +5,7 @@ import {management,skillChecks} from '../src/knowledge/notices.mjs'
 import {proposed,defaultTags} from '../src/knowledge/rules.mjs'
 import {preset,facts,withOrg} from '../src/knowledge/config.mjs'
 
-const jobs=['应用工程师','算法工程师','产品经理','评测工程师'].map((name,i)=>{
+const jobs=['智能应用岗','算法工程师','产品经理','评测工程师'].map((name,i)=>{
   const grades=[[7,1,2],[3,2,1],[1,1,0],[1,0,1]][i]
   const n=grades.reduce((a,b)=>a+b)+(i===2?2:0)
   return {name,grades,n,quota:n,mg:i===2?2:0,hours:[0,0,null],absence:[0,0],skills:[]}
@@ -24,13 +24,13 @@ test('standards keep a single professional denominator and distinct role and tea
  const f=facts(dept,c)
  assert.deepEqual(f.goal,[10,6,4])
  assert.equal(f.prof,20)
- assert.equal(f.topics[0].alerts.length,0)
- assert.equal(f.topics[1].alerts.length,2)
- assert.equal(facts(dept,{...c,fresh:61}).topics[1].alerts.length,3)
- assert.equal(facts(dept,{...c,fresh:60}).topics[1].alerts.length,2)
- assert.equal(facts(dept,{...c,min:1,tolerance:10}).topics[1].alerts.length,0)
- assert.equal(facts(dept,{...c,required:[...c.required,'新岗位']}).topics[0].alerts.length,1)
- assert.equal(facts(dept,{...c,seats:[9,7,4,2]}).topics[0].alerts.length,2)
+ assert.equal(f.topics[0].alerts.length,2)
+ assert.equal(f.topics[1].alerts.length,0)
+ assert.equal(facts(dept,{...c,fresh:61}).topics[1].alerts.length,1)
+ assert.equal(facts(dept,{...c,fresh:60}).topics[1].alerts.length,0)
+ assert.equal(facts(dept,{...c,min:1,tolerance:10}).topics[0].alerts.length,0)
+ assert.equal(facts(dept,{...c,required:[...c.required,'新岗位']}).topics[0].alerts.length,3)
+ assert.equal(facts(dept,{...c,seats:[9,7,4,2]}).topics[0].alerts.length,4)
  assert.deepEqual(facts(dept,c).topics,f.topics)
 })
 test('manager bands and separate planned roles',()=>{
@@ -50,7 +50,7 @@ test('skill thresholds retain missing registrations separately',()=>{
 })
 test('changing a template keeps verified posts, JD, manager and explicit exceptions',()=>{
   const c=preset(dept)
-  const standard={应用工程师:[1,2,3]}
+  const standard={智能应用岗:[1,2,3]}
   const current={...c,standard,load:118,tolerance:6,chief:2,seats:[11,6,4,2]}
   const expert=withOrg(preset(dept,1),current)
   assert.equal(expert.expert,true)
@@ -90,7 +90,7 @@ test('skill trial counts registrations and never reuses headcount or training to
  assert.equal(facts(dept,c).topics[3].status,'暂无记录')
 })
 test('persistent individual pressure remains visible when the job average is under a trial threshold',()=>{
- const d={...dept,jobs:jobs.map((j,i)=>i?j:{...j,hours:[10,1,101]}),review:{pressure:[['应用工程师',1]]}}
+ const d={...dept,jobs:jobs.map((j,i)=>i?j:{...j,hours:[10,1,101]}),review:{pressure:[['智能应用岗',1]]}}
  const c={...preset(d),load:120}
  const t=facts(d,c).topics[3]
  assert.equal(t.alerts.length,1)
@@ -98,4 +98,13 @@ test('persistent individual pressure remains visible when the job average is und
  assert.doesNotMatch(t.alerts[0].title,/平均.*超/)
  const both=facts(d,{...c,load:100}).topics[3]
  assert.equal(both.alerts.length,1)
+})
+
+test('智能应用开发按高级人员精通覆盖判断，未登记不推定能力缺失',()=>{
+ const check=(total,bins)=>skillChecks({name:'智能应用岗',skills:['智能应用开发'],register:[['智能应用开发',2,total,...bins]]},{})[0]
+ const gap=check(2,[0,0,2,0])
+ assert.equal(gap.warn,true)
+ assert.match(gap.proof,/精通/)
+ assert.equal(check(2,[0,0,1,1]).warn,false)
+ assert.doesNotMatch(check(2,[0,0,1,0]).proof,/无人/)
 })

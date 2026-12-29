@@ -60,7 +60,7 @@ test('dashboard orders people, operations and work before a scoped judgment with
   assert.match(work,/长期方向[\s\S]*近期工作[\s\S]*基础建设[\s\S]*业务应用/)
   assert.match(dept,/当日休假[\s\S]*<strong>0<small>人/)
   assert.doesNotMatch(department(true),/成员名册/)
-  const labels=['组织结构','人员配置','组织能力','工时投入']
+  const labels=['组织结构','人员配置','组织能力','工作投入']
   for(const tab of [1,2,3,4]){
     const page=renderToStaticMarkup(createElement(FocusBoard,{name:'样例集团画像',p,tab,report:false},'旧版维度内容'))
     assert.doesNotMatch(page,/oi-summary|综合洞察/)

@@ -1,5 +1,49 @@
 # P15 组织画像 · 人员队伍卡
 
+## 1.0.85 · P15 K197 K200 K201 · 集团饱和度排名
+
+运行卡按已核月和年内累计分别显示饱和度，箭头标示与集团同期均值相差的百分点。runtime/portrait_v2.py 中 v2_recent_run 取所有部门 O41 已核月份，集团内按当月有效部门排序，不再按班制筛选。按合计核实工时除以合计可用工时计算年均，不用月度百分比做简单平均。
+
+智能产品部沿用四维摘要和按关注提取。src/department-report.ts 以岗位和技能知识库的已应用标准计算，src/knowledge/Standards.jsx 工作投入可调整集团关注名次与月数。默认前 3 名、连续 3 个月。排名与部门超线只计一次。以连续月份和上月位置区分持续高位、本月跃升或证据不足，图中列出六个月名次。岗位和个人关怀信号独立。下文旧版同班制口径不再适用。
+
+tests/organization-insights.test.mjs 验证缺月、前列、持续及去重。scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核对集团差异、主题、跳转及知识库联动。
+
+## P15 · K197 K200 K201 · 部门摘要与维度摘要
+
+适用于飞创公司智能产品部的四维分析模式。标题后先读部门摘要，再看三卡和跨维度建议。src/department-report.ts 的 summaries 根据人力知识库生效的组织职能、发展阶段、组织特征和人才策略描述部门。职责使用当期重点工作方向与前两件事项。人数、月度负荷和持续压力分别判断，负荷未超标不代表无人持续高负荷。各维度已去重的关注数相加，综合建议和工作清单不另计。
+
+src/DepartmentReview.tsx 的 BriefCard 也出现在四个维度标题后。正常项保留状态、图表和依据。只有触发关注的项显示分析与建议，首页直接复用这部分。替代本部门早期正常项均显示智询分析的规则。知识库试算、手动追问和汇报隐名规则继续保留。
+
+tests/organization-insights.test.mjs 验证定位、工作和提醒数随配置变化。scripts/check-department-charts.mjs、scripts/check-structure.mjs 和 scripts/check-knowledge-entry.mjs 验证五张摘要的位置、正常图表、关注建议和会话应用。
+
+## P15 · K197 K200 K201 · 智能产品部四维分析
+
+飞创公司智能产品部在已支持的 2026 年 12 月快照中使用组织结构、人员配置、组织能力和工作投入。第四维显示名统一为工作投入，保留旧协议键和顺序。以下固定四图的说明对本部门已失效。员工、集团和公司画像保留原有分析范围。
+
+- src/department-report.ts 计算当月结论。src/DepartmentReview.tsx 与 src/StructureReview.tsx 共用详情和首页的图、结论、建议。组织结构保留岗位设置、岗位编制、管理人员配比和职级配置。其余三个专业维度各四组八项。首卡下方只展示有问题的分析，通过维度详情回看完整资料。正常维度可从功能栏或首卡进入。重点工作保留独立摘要和查看证据。
+- 同一岗位技能按键去重。高级覆盖只有明确配置最低精通人数才判断。自评不决定任用。岗位、技能和时间记录能按岗位对应时才给出综合建议，不归因到某个人。关怀名单按需显示，汇报隐藏。
+- src/knowledge/Standards.jsx 试算后选择应用到本次会话，由 WorkPlanScope 传递。试算不自动改画像。负荷默认严格超过 110%，持续和长期分别取 3 和 6 个月。演示提醒默认值为月出差至少 3 次、计划偏差超过 30%、专业人员协调占比超过 30%，可调。恢复推荐设置后重新应用即可撤回。
+- tests/organization-insights.test.mjs 核对月末主岗和规则变化。scripts/check-department-charts.mjs、check-knowledge-entry.mjs、check-structure.mjs 检查跨页一致、标准、主题、汇报及返回。源码验证与宿主发布分别登记。
+
+## 历史 · P15 · K197 K200 K201 · 部门洞察单图与关注点
+
+部门首页沿用三卡和底部重点工作，四个维度各有一张核心图。桌面左图右文，窄屏先给结论，蓝色表示对照，琥珀色标出关注值。维度详情保留全量分析。替代此前首页多图和职级归入人员配置的规则。
+
+- 组织结构先看缺岗、岗位编制和管理人员。智能产品部上述项目正常时，突出职级与岗位下限。专业人员初中高目标 10、6、4 人，实际 12、4、4 人。智能应用岗中级实际 1 人、至少 2 人。两项判断可能由同一次合格转级同时改善，不能相加推算招聘数。
+- 人员配置分岗位展示首次入集团近三年及更早人员。12 / 20 高于 25% 下限，只判断新人储备，不能推断年龄或经验。
+- 组织能力先看两项影响最大的技能差距。演示参考为智能应用岗高级及以上至少一人自评智能应用开发达到精通。登记不全不下缺失结论。模型评测按各职级登记参考判断。自评仅支持团队培养建议，个人任职仍看成果与专业评定。
+- 运行情况用六个月曲线和当月集团平均线，排名限定集团同班制部门。个人工时饱和度连续三个月均超过 110% 才提示持续关怀，名单从部门原有数据提取，人数不匹配不展示。汇报、公司和集团不提供名单。
+
+验证入口为 scripts/check-department-charts.mjs、scripts/check-structure.mjs、scripts/check-knowledge-entry.mjs、scripts/check-local-book.mjs 和 scripts/check-peers.mjs。用授权本地库运行 HR_VERIFY_V2=1 的 tests/organization-insights.test.mjs 核对岗位名、技能名和人数。界面使用本地规则生成判断，无新增模型调用。
+
+## P15 · K197 K200 · 重点工作先看判断，按需查看证据
+
+组织画像的智询洞察只调整底部重点工作。保留首排三卡及工作入口、四个专业维度和知识库设置。部门首页突出一项业务影响与建议，先区分未按期和按时有条件通过，再结合长期方向、近期工作共用技能与岗位自评判断可能的人员争用。自评只能提醒风险。无配置时依据验收和持续负荷给出判断。公司及集团只判断直属层级。
+
+src/OrgDashboard.tsx、OrgSections.tsx 与 PeerBoard.tsx 复用 WorkPriorities.tsx 的 WorkProof。展开“查看证据”后显示原清单、交付明细入口及判断依据，按技能筛选仅改证据范围，收起后恢复全部。集团和公司展开显示全部直属组织，可继续下钻。新进入汇报时收起。work-priorities.ts 的 workFinding 选择首页判断。使用原有只读数据及会话计划，无新权限、外部依赖或数据迁移。
+
+Node 24 使用 npm run typecheck、npm run build、node --test tests/work-priorities.test.mjs tests/peer-insights.test.mjs tests/organization-review.test.mjs tests/department-decisions.test.mjs。HR_LAYOUT=structure-review 时分别设置 HR_VERIFY_WORK=1 和 HR_VERIFY_PEERS=1 运行 node scripts/portrait-electron.mjs，检查默认收起、证据筛选及恢复、知识库变更、公司和集团范围、主题和返回路径。此条为开发源码变更，桌面预装以 F305 实际锁定版本为准。
+
 ## P15 · 1.0.78 部门智询洞察首页
 
 保留三卡、综合洞察及末尾重点工作。部门首页四维按图表、智询分析与建议、维度详情阅读。组织结构用部门到岗位的树图，区分核编、在册与在岗。人员配置用分组柱对照部门职级目标和实际，配合岗位构成堆叠条定位梯队缺口。组织能力按岗位技能显示自评达到参考、低于参考与未登记人数，点选技能同步智询判断。工时投入用六个月趋势和同月岗位高负荷分布，持续高负荷单列。缺乏参照不补造目标，缺少工时不填零。汇报保留图和分析，隐藏详情操作。

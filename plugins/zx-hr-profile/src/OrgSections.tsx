@@ -1,5 +1,6 @@
+import { WorkJudgment,WorkProof } from './WorkPriorities'
+import { workFinding,type WorkSummary } from './work-priorities'
 import { DepartmentCard } from './StructureReview'
-import { workloadRows } from './review-evidence'
 import { useState, type ReactNode } from 'react'
 import { Card } from './ui'
 import { I } from './Charts'
@@ -125,45 +126,49 @@ export function PeopleSection(ctx:Context){
     </Panel>}
   </Chapter>
 }
-export function Operations({insights:s,compare,to,a,enter,report,teamContent}:Context){
+export function Operations({insights:s,compare,to,a,enter,report,teamContent,careNames}:Context){
   const {run:r,facts:f,children:rows}=s
   const keys=rows?ranked(rows,x=>x.count?x.facts.sustained/x.count:0).slice(0,3):[]
   const pointText=a.difference==null?'—':Math.abs(a.difference)<.05?'持平':(a.difference>0?'高 ':'低 ')+num(Number(Math.abs(a.difference).toFixed(1)))+' 个百分点'
   if(!rows&&teamContent){
-    const pressure=workloadRows(s)
+    const comparable=r.rank!=null&&r.peers>0
+    const month=r.trend.at(-1)?.[0]
+    const label=month?Number(month.slice(-2))+' 月':'本月'
+    const rankedText=comparable?'集团饱和度排名第 '+r.rank+' / '+r.peers+' 名':'暂无集团饱和度排名'
+    const care=f.sustained>0&&careNames?.length===f.sustained
+    const position={title:comparable?rankedText:'工时负荷变化',
+      analysis:label+'与上月比'+point(r.change)+'，'+(s.team.formed?'新设部门暂无去年同期数据。':'与去年同期比'+point(r.yearChange)+'。')+
+        (a.difference!=null?'与集团平均水平相比'+pointText+'。':''),
+      advice:f.sustained?'新增工作优先由负荷较低的同专业人员分担，避免压力继续集中。':a.loadDecision.advice}
+    const careNote={title:f.sustained+' 人连续三个月高负荷',
+      analysis:label+'有 '+f.high+' 人工时饱和度超过 110%，其中 '+f.sustained+' 人已连续三个月超过该线，应关注休息与恢复。',
+      advice:'与持续高负荷员工单独沟通，协调任务分担和休息安排，次月跟进负荷变化。'}
     return <Chapter index={1} title="运行情况" icon="graph">
       <div className="di-runtime">
-        <DepartmentCard name="工时投入" evidence="effort" open={()=>to(4)} report={report} reading={a.loadDecision}>
-          <div className="di-split ev-split">
-            <div className="sr-panel"><h3>近六个月工时饱和度</h3><Trend points={r.trend}/>
-              <div className="di-note">与上月比{point(r.change)} · {s.team.formed?'新设部门暂无同期数据':'与去年同期比'+point(r.yearChange)}</div>
-            </div>
-            <div className="sr-panel di-pressure"><h3>岗位高负荷分布</h3>
-              <div><span>岗位</span><span>高负荷 / 总人数</span><span>连续三个月</span></div>
-              {pressure.slice(0,5).map(row=><button key={row.job} onClick={()=>to(4,'岗位负荷')} disabled={report}>
-                <strong>{row.job}</strong><span><i><i style={{width:share(row.high,row.n)}}/></i>{row.high} / {row.n}</span>
-                <b data-lower={!!row.lasting}>{row.lasting==null?'—':row.lasting+' 人'}</b>
-              </button>)}
-              {!pressure.length&&<p>暂无同期岗位工时明细</p>}
-              <div className="di-note">个人饱和度超过 110% 计为高负荷</div>
+        <DepartmentCard name="工作投入" evidence="effort" open={()=>to(4)} report={report}
+          reading={f.sustained?[position,careNote]:position}
+          extra={!report&&care?<details className="di-care">
+            <summary>查看关怀名单 · {f.sustained} 人</summary>
+            <p>{careNames.join('、')}</p>
+          </details>:null}>
+          <div className="di-trend ev-split">
+            <div className="sr-caption"><h3>近六个月工时饱和度</h3><b>{label} {rate(a.now)}</b></div>
+            <Trend points={r.trend} reference={f.groupRate}/>
+            <div className="di-comparison">
+              <span>{f.groupRate!=null&&<i aria-hidden="true"/>}当月集团平均 <b>{rate(f.groupRate??null)}</b></span>
+              <span>高负荷 <b>{f.high} 人</b></span>
+              <span data-warn={!!f.sustained}>连续三个月 <b>{f.sustained} 人</b></span>
             </div>
           </div>
-          <div className="di-meta">
-            {f.groupRate!=null&&<span>与集团平均值 {rate(f.groupRate)} 比{pointText}{r.rank!=null&&' · 同班制第 '+r.rank+' / '+r.peers+' 名'}</span>}
-            <span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span>
-            <span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span>
-          </div>
-          {f.frequent>0&&<div className="di-note">{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，出差计入工作投入。</div>}
-          {r.day&&r.day.present==null&&<div className="di-note">{r.day.date} 当日记录不完整，在岗人数不能替代实际到岗。</div>}
         </DepartmentCard>
       </div>
     </Chapter>
   }
   return <Chapter index={1} title="运行情况" icon="graph" action={rows?{label:'对比各组织运行',run:()=>compare(1)}:
     {label:'运行情况详情',run:()=>to(4)}}>
-    <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工时投入率</div><Trend points={r.trend}/></>}>
+    <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工作投入率</div><Trend points={r.trend}/></>}>
       <h4>{f.high} 人高负荷，{f.sustained} 人连续三个月高负荷</h4>
-      <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
+      <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'集团饱和度排名第 '+r.rank+' / '+r.peers+' 名。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>
       {f.frequent>0&&<p>{a.travel?.label} {a.travel?.facts.frequent??f.frequent} 人当月出差至少 3 次，出差属于工作投入，不能直接折算为岗位空缺。</p>}
       <p>{a.loadDecision.analysis}</p>
@@ -177,42 +182,47 @@ export function Operations({insights:s,compare,to,a,enter,report,teamContent}:Co
     </div>
   </Chapter>
 }
-export function Deliveries({insights:s,a,compare,enter,openWork,table,to:ctxOpen}:Context&{openWork:()=>void;table:ReactNode}){
+export function Deliveries({insights:s,a,compare,enter,openWork,table,decision,to:ctxOpen,report}:Context&{openWork:()=>void;table:ReactNode;decision?:WorkSummary}){
   const {work:w,children:rows,facts:f}=s
   const tasks=ranked(rows??[],r=>(r.due-r.met)*1000+r.facts.critical)
     .filter(r=>r.met<r.due||r.facts.critical||r.facts.near)
-  return <Chapter index={2} title="重点工作" icon="work" action={rows?{label:'对比各组织交付',run:()=>compare(2)}:
-    {label:'交付明细',run:openWork}}>
-    {table??<>
-    <Panel title={w.direction?(w.period??'年度')+'重点工作':'交付研判'} graph={
-      <div className="od-calendar">
-        <div><b>本月</b><span>{w.due?<>到期 {w.due} 项 · 按期验收 {w.met} 项</>:"本月没有到期工作"}</span></div>
-        <div><b>下月</b><span>计划交付 {w.upcoming} 项</span></div>
-      </div>}>
-      <h4>{w.direction||a.workNote}</h4>
-      {w.goal&&<p>{w.goal}</p>}
-      {!rows&&w.due>0&&<p>{w.conditions?.length?'「'+w.conditions.join('」「')+'」已按时完成，验收为有条件通过。先落实验收条件，不据此增编。':a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
-      {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
-      {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
-    </Panel>
-    <div className="od-tasks">
-      {tasks.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>
-        <span>{c.facts.late?.[0]??c.facts.next?.[0]}</span>
-        <strong>{[c.facts.critical?c.facts.critical+' 个关键岗名额待补':'',c.due>c.met?(c.due-c.met)+' 项未按期':'',c.facts.near?c.facts.near+' 项临期':''].filter(Boolean).join(' · ')}</strong>
-        <I k="right" s={17}/></button>)}
-      {!rows&&w.items?.map(([label,,due],i)=><button key={i} onClick={openWork}><b>{day(due)}</b><span>{label}</span><I k="right" s={17}/></button>)}
-    </div>
-    </>}
-    {!!w.priorities?.length&&<section className="od-priorities" aria-label="部门重点工作">
-      <header><h3>部门重点工作</h3><Link label="查看交付明细" run={()=>ctxOpen(3,'部门重点工作')}/></header>
-      <div className="od-priority-row" aria-hidden="true">
-        <span>责任部门</span><span>年度重点工作</span><span>下月交付</span><span>下次交付日</span>
+  const finding=workFinding(decision,w,f.sustained)
+  return <Chapter index={2} title="重点工作" icon="work">
+    <WorkJudgment analysis={finding.analysis} advice={finding.advice}/>
+    <WorkProof key={report?'report':'view'}>
+      {!report&&<div className="od-actions">{rows?<Link label="对比各组织交付" run={()=>compare(2)}/>:<Link label="交付明细" run={openWork}/>}</div>}
+      {table&&!!a.missed&&<p>{a.workNote}{w.conditions?.length?' · '+w.conditions.join('、'):''}</p>}
+      {table??<>
+      <Panel title={w.direction?(w.period??'年度')+'重点工作':'交付研判'} graph={
+        <div className="od-calendar">
+          <div><b>本月</b><span>{w.due?<>到期 {w.due} 项 · 按期验收 {w.met} 项</>:"本月没有到期工作"}</span></div>
+          <div><b>下月</b><span>计划交付 {w.upcoming} 项</span></div>
+        </div>}>
+        <h4>{w.direction||a.workNote}</h4>
+        {w.goal&&<p>{w.goal}</p>}
+        {!rows&&w.due>0&&<p>{w.conditions?.length?'「'+w.conditions.join('」「')+'」已按时完成，验收为有条件通过。先落实验收条件，不据此增编。':a.missed?'本月有未按期工作，先区分专业人手不足与外部依赖，再决定是否补员。':f.sustained?'本月如期交付的同时，仍有人持续高负荷。优先评估同岗调配，避免把持续高负荷当作常态人力余量。':'本月如期交付，暂无持续高负荷信号。可沿用现有人员安排。'}</p>}
+        {w.direction&&a.workRisk&&<p>{a.workNote}</p>}
+        {!!w.priorities?.length&&<p>涉及 {w.priorities.length} 个部门，按下一次交付日期排列。</p>}
+      </Panel>
+      <div className="od-tasks">
+        {tasks.map(c=><button key={c.label} onClick={()=>enter(c.path)}><b>{c.label}</b>
+          <span>{c.facts.late?.[0]??c.facts.next?.[0]}</span>
+          <strong>{[c.facts.critical?c.facts.critical+' 个关键岗名额待补':'',c.due>c.met?(c.due-c.met)+' 项未按期':'',c.facts.near?c.facts.near+' 项临期':''].filter(Boolean).join(' · ')}</strong>
+          <I k="right" s={17}/></button>)}
+        {!rows&&w.items?.map(([label,,due],i)=><button key={i} onClick={openWork}><b>{day(due)}</b><span>{label}</span><I k="right" s={17}/></button>)}
       </div>
-      {w.priorities.map(plan=><button type="button" key={plan.path.join('.')+plan.direction}
-        className="od-priority-row" onClick={()=>enter(plan.path)}>
-        <b>{plan.label}</b><span>{plan.direction}</span><span>{plan.count} 项</span>
-        <time dateTime={plan.due}>{day(plan.due)}</time><I k="right" s={17}/>
-      </button>)}
-    </section>}
+      </>}
+      {!!w.priorities?.length&&<section className="od-priorities" aria-label="部门重点工作">
+        <header><h3>部门重点工作</h3><Link label="查看交付明细" run={()=>ctxOpen(3,'部门重点工作')}/></header>
+        <div className="od-priority-row" aria-hidden="true">
+          <span>责任部门</span><span>年度重点工作</span><span>下月交付</span><span>下次交付日</span>
+        </div>
+        {w.priorities.map(plan=><button type="button" key={plan.path.join('.')+plan.direction}
+          className="od-priority-row" onClick={()=>enter(plan.path)}>
+          <b>{plan.label}</b><span>{plan.direction}</span><span>{plan.count} 项</span>
+          <time dateTime={plan.due}>{day(plan.due)}</time><I k="right" s={17}/>
+        </button>)}
+      </section>}
+    </WorkProof>
   </Chapter>
 }

@@ -5,12 +5,13 @@ import { shareText } from './OrgTopics'
 import { num, type Period } from './org-reading'
 
 const ratio=(v:number|null)=>v==null?'—':num(v)+'%'
-export function Trend({points,mini=false}:{points:Period[];mini?:boolean}) {
+export function Trend({points,mini=false,reference}:{points:Period[];mini?:boolean;reference?:number|null}) {
   const id='run'+useId().replace(/:/g,'')
   const [hover,show]=useState<number|null>(null)
   const values=points.flatMap(([,n])=>n==null?[]:[n])
   if(!values.length)return <div className="oi-empty">暂无已核工时</div>
-  const min=Math.min(...values),max=Math.max(...values)
+  const domain=reference==null?values:[...values,reference]
+  const min=Math.min(...domain),max=Math.max(...domain)
   const mid=Math.round((max+min)/2)
   const gap=Math.max(2,Math.ceil(max-mid),Math.ceil(mid-min))
   const x=(i:number)=>points.length===1?169:10+i*318/(points.length-1)
@@ -32,6 +33,7 @@ export function Trend({points,mini=false}:{points:Period[];mini?:boolean}) {
           <stop stopColor="currentColor" stopOpacity=".20"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
         </linearGradient></defs>
         {[12,58,104].map(p=><path key={p} d={'M0 '+p+'H338'} stroke="var(--grid)" strokeDasharray="4 4"/>)}
+        {reference!=null&&<line className="di-average" x1="0" x2="338" y1={y(reference)} y2={y(reference)} stroke="var(--di-avg)" strokeDasharray="6 4" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>}
         {values.length===points.length&&<path fill={'url(#'+id+')'} d={path+' L'+x(points.length-1)+' 110 L10 110Z'}/>}
         <path d={path} stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round" fill="none"/>
       </svg>

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 const {outputFiles}=await build({entryPoints:['src/work-priorities.ts'],platform:'node',format:'esm',bundle:true,write:false})
-const {initialPlan,workSummary,scopeKey,validatePlan,splitSkills}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+const {initialPlan,workSummary,workFinding,scopeKey,validatePlan,splitSkills}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const names=['新增算力','算力扩容','模型部署','专项训练','统一人工智能平台','个人工作助手','语料库与知识库','代码知识工程','代码生成','质量监督','智能会议','智能人力','智能监查']
 const work={period:'2026年',initiatives:names.map((label,i)=>({label,current:label+'年度目标',kind:i<8?'基础':'应用'}))}
 const seed=()=>initialPlan('飞创公司','智能产品部',work)
@@ -69,4 +69,18 @@ test('未登记、未匹配与无近期工作各有不同管理建议，不推�
   const future=workSummary([{...group,items:[]}],[])
   assert.match(future.advice,/本期|后续/)
   assert.equal(workSummary([],[]).analysis,'')
+})
+
+test('首页只给一项判断，按时有条件通过与真正逾期分开处理',()=>{
+  const plan=workSummary(seed(),[{name:'模型评测',job:'算法工程师',total:6,below:3,missing:0,met:3}])
+  const base={due:8,met:8,conditions:[]}
+  const focus=workFinding(plan,base,0)
+  assert.match(focus.analysis,/专项训练.*智能监查.*上线.*半数/)
+  assert.doesNotMatch(focus.analysis,/智能人力|代码生成/)
+  const conditional=workFinding(plan,{...base,met:7,conditions:['接口验收']},0)
+  assert.match(conditional.analysis,/按时.*条件/)
+  assert.doesNotMatch(conditional.analysis,/未按期|延期/)
+  assert.match(workFinding(plan,{...base,met:6,conditions:['接口验收']},0).analysis,/未按期/)
+  assert.match(workFinding(undefined,base,2).analysis,/高负荷/)
+  assert.match(workFinding(undefined,{due:0,met:0},0).analysis,/没有到期/)
 })

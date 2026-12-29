@@ -12,16 +12,29 @@ function template(name){
 }
 export function preset(d,t=template(d.name),tags=templates[t][1]){
  const m=proposed(tags)
- const target=Math.max(0,d.jobs.findIndex(j=>j.name==='应用工程师'))
+ const target=Math.max(0,d.jobs.findIndex(j=>j.name==='智能应用岗'))
  const expJob=Math.max(0,d.jobs.findIndex(j=>j.name==='算法工程师'))
  return {t,tags,...orgDefaults(d),min:Math.min(m.needs.app,d.jobs[target].quota),
    ratio:m.ratio,scope:false,expert:m.expert,target,expJob,
-   young:50,fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
+   rankLimit:3,rankMonths:3,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1,young:50,fresh:m.needs.fresh,standard:{},tolerance:5,load:110,leave:20,staffFirst:false}
 }
-export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}=c;return {...next,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}}
+export function withOrg(next,c){const {required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}=c;return {...next,rankLimit:c.rankLimit,rankMonths:c.rankMonths,personal:c.personal,duration:c.duration,durationLong:c.durationLong,tripLimit:c.tripLimit,planGap:c.planGap,coordination:c.coordination,expertMin:c.expertMin,required,seats,firstBand,band,baseManagers,increment,chief,deputy,standard,load,leave,tolerance,young}}
 
 export function facts(d,c){
  const smart=d.name==='智能产品部',jobs=d.jobs.map((j,k)=>({...j,quota:c.seats[k]}))
+ const evidence=d.signals?.department
+ if(evidence){
+   const pressure=[]
+   for(const j of jobs){
+     const key=j.fullName||j.name
+     const records=evidence.load.filter(([name])=>name===key)
+     const high=n=>n!=null&&n>c.personal
+     const rate=evidence.jobRates.find(([name])=>name===key)
+     if(rate)j.hours=[records.length,records.filter(r=>high(r[2][0])).length,rate[1]]
+     pressure.push([key,records.filter(r=>r[2].slice(0,c.duration).filter(high).length===c.duration).length])
+   }
+   d={...d,review:{...d.review,pressure}}
+ }
  const quota=sum(c.seats),grade=[0,1,2].map(k=>sum(jobs.map(j=>j.grades[k])))
  const prof=sum(grade),goal=calcGoals(prof,c.ratio)
  const main=jobs[c.target],senior=main.grades[1]+(c.scope?main.grades[2]:0),type=c.scope?'中级及以上':'中级'

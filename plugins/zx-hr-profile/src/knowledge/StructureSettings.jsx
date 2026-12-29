@@ -1,7 +1,7 @@
 import {management,bandRange} from './notices.mjs'
 import {useState} from 'react'
 const gradeLabels=['初级及以下','中级','高级及以上']
-const proposal={'产品经理':[1,1,0],'应用工程师':[6,2,2],'算法工程师':[3,2,1],'评测工程师':[0,1,1]}
+const proposal={'产品经理':[1,1,0],'智能应用岗':[6,2,2],'算法工程师':[3,2,1],'评测工程师':[0,1,1]}
 function checkSet(f,c){
  const alerts=f.topics.slice(0,2).flatMap(t=>t.alerts),ok=f.topics.slice(0,2).flatMap(t=>t.ok)
  return [['岗位设置',['role/']],['岗位编制',['seat/']],['职级配置',['mix','level/','expert/']],['管理人员配比',['management']]].map(([name,keys],index)=>{

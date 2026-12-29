@@ -1,3 +1,4 @@
+import {DepartmentDetails,useDepartmentReport} from './DepartmentReview'
 import {SkillSource} from './WorkPriorities'
 import { useState } from 'react'
 import { diagnose, type Signals } from './org-reading'
@@ -47,25 +48,27 @@ export function PeopleEvidence({signals:s,data:d}:{signals:Signals;data:Review})
 }
 
 export function AbilityBrief({signals:s,open,report}:{signals:Signals;open:(i:number)=>void;report:boolean}){
-  const rows=skillRows(s).slice(0,5)
-  const [choice,choose]=useState('')
-  const current=rows.find(row=>row.job+'-'+row.name===choice)??rows[0]
-  const bands=['自评达标','低于参考','未登记']
-  return <DepartmentCard name="组织能力" evidence="capability" open={()=>open(3)} report={report} reading={skillDecision(current)}>
-    <div className="sr-panel di-skills">
-      <div className="sr-caption"><h3>岗位技能与参考要求</h3>
-        <div className="sr-key">{bands.map((v,i)=><span key={v}><i data-band={i}/>{v}</span>)}</div>
-      </div>
-      {rows.map(row=>{
-        const key=row.job+'-'+row.name
-        return <button key={key} type="button" aria-pressed={row===current} onClick={()=>choose(key)}>
-          <strong>{row.name}</strong><span>{row.job}</span>
-          <span className="di-bands">{[row.met,row.below,row.missing].map((n,i)=>n>0&&
-            <b key={i} style={{flex:n}} data-band={i} aria-label={bands[i]+n+' 人'} title={bands[i]+n+' 人'}>{n/row.total>=.07?n:''}</b>)}</span>
-          <span>{row.total} 人</span>
-        </button>
+  const all=skillRows(s)
+  const pending=all.filter(r=>r.below||r.missing||r.advancedGap)
+  const rows=(pending.length?pending:all).slice(0,2)
+  return <DepartmentCard name="组织能力" evidence="capability" open={()=>open(3)} report={report}
+    count={all.length?pending.length:undefined} reading={rows.length?rows.map(skillDecision):skillDecision()}>
+    <div className="di-skills">
+      <div className="sr-caption"><h3>核心技能覆盖</h3><span>按岗位自评</span></div>
+      {rows.map(r=>{
+        const advanced=r.advancedGap
+        const n=advanced?r.senior:r.total
+        const met=advanced?r.expert:r.met
+        const below=advanced?n-met:r.below
+        const missing=n-met-below
+        return <div className="di-skill" data-warn={below>0} key={r.job+r.name}>
+          <div className="sr-caption"><b>{r.name}</b><span>{r.job}</span></div>
+          <div className="di-bands">{[met,below,missing].map((v,i)=>v>0&&<b key={i} data-band={i} style={{flex:v}}>{v/n>.12?v:''}</b>)}</div>
+          <div className="sr-caption"><span>{advanced?'高级及以上 · 精通':'达到职级参考'}</span>
+            <strong>{met} / {n} 人</strong></div>
+        </div>
       })}
-      {!rows.length&&<p>暂无可对照的岗位技能记录</p>}
+      {rows.length?<div className="sr-key">{['达到参考','低于参考','未登记'].map((v,i)=><span key={v}><i data-band={i}/>{v}</span>)}</div>:<p>暂无岗位技能记录</p>}
     </div>
     <SkillSource/>
   </DepartmentCard>
@@ -73,7 +76,7 @@ export function AbilityBrief({signals:s,open,report}:{signals:Signals;open:(i:nu
 
 function Capability({s}:{s:Signals}){
   const all=skillRows(s),[index,pick]=useState(0),[only,toggle]=useState(true)
-  const pending=all.filter(r=>r.below||r.missing)
+  const pending=all.filter(r=>r.below||r.missing||r.advancedGap)
   const list=only&&pending.length?pending:all
   const item=list[index]??list[0]
   const skills=s.review?.skills
@@ -134,7 +137,7 @@ function WorkReview({s}:{s:Signals}){
       {rows.length?<Table labels={['岗位','饱和度','高负荷 / 有效人数','连续三个月','休假占比']} rows={rows.map(v=>[v.job,v.rate==null?'—':<Scale text={pct(v.rate)} width={v.rate*100/Math.max(110,...rows.map(a=>a.rate??0))} warm={v.rate>110}/>,v.high+' / '+v.n,v.lasting,pct(v.leave)])}/>:<p>当前组织暂无可比岗位记录。</p>}
       <small>个人饱和度超过 110% 计入高负荷。连续三个月按同一人核对。休假占比按工时计算。</small>
     </Block>
-    <Block id="allocation" name="工时投入方向" warning={false} status={match?'月初计划对照':'分项待核'}
+    <Block id="allocation" name="工作投入方向" warning={false} status={match?'月初计划对照':'分项待核'}
       reading={match&&initiative?initiative:{analysis:match?'当月分项反映职责占用。不能把研发或协调工时直接折算成下期可调配人力。':'分项工时暂时无法与当月总量核对，不能据此判断资源使用情况。',
         advice:'编制测算以常态工作量为依据，单月投入变化不宜直接作为增减员理由。'}}>
       {match?<Table labels={['工作方向','计划小时','实际小时','与计划差额']} rows={plan.map(([label,used,target])=>[label,target,<Scale text={amount(used)} width={100*used/Math.max(1,...plan.map(a=>a[1]))}/>,target==null?null:signed(used-target)])}/>:<p>暂无可核对的工时分项。</p>}
@@ -144,11 +147,13 @@ function WorkReview({s}:{s:Signals}){
 }
 
 export function ProfessionalReview({signals:s,name,tab,back}:{signals:Signals;name:string;tab:number;back:()=>void}){
+  const model=useDepartmentReport(s)
+  if(model)return <DepartmentDetails {...{model,tab,back,name}}/>
   const rows=s.children
   const comparison=rows?.length?diagnose(s,sum(rows.map(r=>r.count))):undefined
   return <div className="sr-review">
     <div className="sr-top"><button onClick={back}><I k="back" s={17}/>返回智询洞察</button>
-      <h1>{name} · {tab===2?'人员配置':tab===3?'组织能力':'工时投入'}</h1><span>{tab===2?'年龄分布':tab===3?'岗位必需技能 · '+(s.run.day?.date??'当前'):'运行情况 · '+(s.review?.months?.at(-1)?.[0]??s.run.trend.at(-1)?.[0]??'已核期')}</span>
+      <h1>{name} · {tab===2?'人员配置':tab===3?'组织能力':'工作投入'}</h1><span>{tab===2?'年龄分布':tab===3?'岗位必需技能 · '+(s.run.day?.date??'当前'):'运行情况 · '+(s.review?.months?.at(-1)?.[0]??s.run.trend.at(-1)?.[0]??'已核期')}</span>
     </div>
     {tab===2?<Block id="mix" name="人员配置" warning={false} status="在册人员"
       reading={{analysis:'年龄结构用于安排培养资源，不能据此判断员工经验或工作能力。',advice:'请结合各部门业务方向和实际职责，分别核对职级配置与岗位需要。'}}>

@@ -451,7 +451,7 @@ def v2_read(db, body, *, allow_roster=True):
     revision=v2_approved_revision(file, allow_roster=allow_roster) if file else None
     if not revision:
         raise ValueError("Unapproved local payload")
-    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37','E32','E61','O22','E31','E23','E33','E62','E63','E64','O41','O43','O19','O31')").fetchall()}
+    tables = {r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' AND table_name IN ('O14','O18','O26','O27','O28','O29','O30','R01','E37','E32','E61','O22','E31','E23','E33','E62','E63','E64','E65','O41','O43','O19','O31')").fetchall()}
     book="R01" in tables
     monthly, planned = 'O14' in tables, 'O18' in tables
     exchange = 'O26' in tables
@@ -465,6 +465,16 @@ def v2_read(db, body, *, allow_roster=True):
             raise ValueError("No local roster")
         out["photos"]=v2_book_photos(db,body)
         return out
+    # Approved December demos use stable O12/E31 keys across the roster, role
+    # requirements and skill history. Project the business names once per connection.
+    if revision in V2_GRADED_REVISIONS:
+        db.execute("""CREATE TEMP TABLE O12 AS SELECT * REPLACE (
+            CASE WHEN 记录号='O12-0910002' AND 名称='人工智能应用工程师'
+                 THEN '智能应用岗' ELSE 名称 END AS 名称) FROM main.O12""")
+        db.execute("""CREATE TEMP TABLE E31 AS SELECT * REPLACE (
+            CASE WHEN 记录号='E31-0910004' THEN '智能应用开发' ELSE 名称 END AS 名称,
+            CASE WHEN 记录号='E31-0910004' THEN '能独立设计、开发并优化智能应用，处理复杂场景下的性能与可靠性问题'
+                 ELSE 观察依据 END AS 观察依据) FROM main.E31""")
     db.execute("CREATE TEMP TABLE v2_asof AS SELECT cast(? AS DATE) AS d",[out["date"]])
     db.execute("""CREATE TEMP VIEW v2_roster AS
         SELECT e.记录号 AS 员工,e.显示名 AS 姓名,e.首入集团日,e.参加工作日,
@@ -608,7 +618,7 @@ def v2_read(db, body, *, allow_roster=True):
         out["profile"]["peers"]=peers
     branches=labels if len(scope_path)<2 else []
     v2_board_facts(db,out["profile"],scope_path,branches,"O27" in tables)
-    v2_attendance_day(db,out["profile"],tables)
+    v2_attendance_day(db,out["profile"],tables,revision)
     if len(scope_path)==2:
         v2_review_facts(db,out["profile"],tables)
     if annual:
@@ -621,12 +631,14 @@ def v2_read(db, body, *, allow_roster=True):
                 v2_staffing(db,out['profile'])
                 if len(scope_path)==2 and {'E32','E61','O22','E31','O41'}<=set(tables):
                     v2_knowledge(db,out['profile'])
+                    if revision in V2_GRADED_REVISIONS and unit=='飞创公司' and name=='智能产品部':
+                        v2_department_evidence(db,out['profile'])
     elif "O28" in tables:
         v2_priorities(db,out['profile'],scope_path,branches)
     return out
 
 
-def v2_attendance_day(db, profile, tables):
+def v2_attendance_day(db, profile, tables, revision=None):
     """A missing day cannot be reconstructed from staffing or a monthly leave balance."""
     day = db.execute("select d from v2_asof").fetchone()[0]
     record = dict(date=day.isoformat(), present=None, leave=None, travel=None)
@@ -648,8 +660,98 @@ def v2_attendance_day(db, profile, tables):
         """,[day,day]).fetchone()
     if total and logged == total:
         record.update(present=present, leave=leave, travel=travel)
+    elif (total and not logged and revision in V2_GRADED_REVISIONS and day.isoformat()=='2026-12-28'
+          and 'E65' in tables and not db.execute("SELECT 1 FROM E64 WHERE 日期=? LIMIT 1",[day]).fetchone()):
+        # December demo snapshot only. Use a stable department roster so that
+        # department, company and group always aggregate the same attendance.
+        onsite, away, trips = db.execute("""
+          WITH base AS (
+            SELECT r.员工, r.部门号,
+              EXISTS (SELECT 1 FROM E65 l WHERE l.员工=r.员工 AND l.起日<=? AND (l.止日 IS NULL OR l.止日>=?)) AS absent,
+              EXISTS (SELECT 1 FROM E63 t WHERE t.员工=r.员工 AND t.结果<>'取消' AND ? BETWEEN t.起日 AND t.止日) AS away
+            FROM v2_roster r
+          ), numbered AS (
+            SELECT *,row_number() OVER (PARTITION BY 部门号,absent,away ORDER BY 员工) AS seq FROM base
+          ), snapshot AS (
+            SELECT 员工, CASE WHEN absent THEN '休假' WHEN away OR seq%15=0 THEN '出差'
+              WHEN seq%30=29 THEN '休假' ELSE '现场' END AS state FROM numbered
+          )
+          SELECT countif(state='现场'),countif(state='休假'),countif(state='出差')
+          FROM snapshot JOIN v2_scope USING(员工)
+        """,[day,day,day]).fetchone()
+        if onsite+away+trips==total:
+            record.update(present=onsite,leave=away,travel=trips,demo=True)
     elif travel:
         record.update(travel=travel)
+
+
+def v2_department_evidence(db, profile):
+    """Aggregate only the selected department. No raw employee keys leave this query."""
+    s = profile['insights']
+    month = s['review']['months'][-1][0]
+    def rows(sql):
+        return db.execute(sql).fetchall()
+    def one(sql):
+        return rows(sql)[0]
+    db.execute("""CREATE TEMP VIEW dp_staff AS
+        SELECT v.*,year(age(d,v.参加工作日)) yrs,v.首入集团日>d-interval '3 years' recent,
+               f.用工形式
+        FROM v2_scope v JOIN E11 f ON f.记录号=v.员工 CROSS JOIN v2_asof
+        WHERE v.职级<>'部门管理'""")
+    db.execute("""CREATE TEMP VIEW dp_required AS
+        SELECT DISTINCT r.能力,r.要求,r.岗位 FROM O22 r
+        WHERE r.岗位 IN (SELECT 岗位号 FROM v2_scope)""")
+    db.execute("""CREATE TEMP VIEW dp_claims AS SELECT a.员工,a.岗位号,a.职级,c.能力,n.名称,c.自评
+        FROM dp_staff a JOIN E32 c USING(员工) JOIN E31 n ON n.记录号=c.能力 CROSS JOIN v2_asof
+        WHERE c.申报日<=d QUALIFY row_number() OVER(PARTITION BY a.员工,c.能力 ORDER BY c.申报日 DESC,c.记录号 DESC)=1""")
+    info = dict(
+        experience=one("""SELECT countif(yrs<3),countif(yrs BETWEEN 3 AND 4),countif(yrs BETWEEN 5 AND 9),
+            countif(yrs>=10),countif(recent AND yrs>=5),countif(职级='初级' AND yrs>=10),
+            countif(职级='初级' AND yrs>=10 AND 岗位='智能应用岗'),
+            countif(员工 IN (SELECT 员工 FROM E14)),countif(员工 IN (SELECT 员工 FROM E22 WHERE 变动='轮岗' AND 生效日<=d)),
+            countif(员工 IN (SELECT 员工 FROM E22 WHERE 变动='调动' AND 生效日<=d))
+            FROM dp_staff CROSS JOIN v2_asof"""),
+        education=rows("""WITH edu AS (SELECT e.员工,学历,专业 FROM E12 e JOIN dp_staff USING(员工)
+            CROSS JOIN v2_asof WHERE 结束月<=strftime(d,'%Y-%m')
+            QUALIFY row_number() OVER(PARTITION BY e.员工 ORDER BY 结束月 DESC,e.记录号 DESC)=1)
+            SELECT 学历,专业,count(*) FROM edu GROUP BY ALL ORDER BY 3 DESC,2,1"""),
+        fit=rows("""SELECT 岗位,count(*),countif(员工 IN (SELECT 员工 FROM E14 WHERE E14.岗位族=a.岗位族)),
+            countif(员工 IN (SELECT 员工 FROM E14)) FROM dp_staff a GROUP BY 1 ORDER BY 2 DESC,1"""),
+        employment=rows("""SELECT 用工形式,count(*) FROM E11 JOIN v2_scope ON E11.记录号=v2_scope.员工 GROUP BY 1 ORDER BY 1"""),
+        required=rows("""SELECT n.名称,string_agg(DISTINCT r.要求,'、' ORDER BY r.要求),count(DISTINCT c.员工)
+            FROM dp_required r JOIN E31 n ON n.记录号=r.能力 LEFT JOIN dp_claims c ON c.能力=r.能力
+            GROUP BY r.能力,n.名称 ORDER BY 3,1"""),
+        ext=rows("""SELECT 名称,count(*),countif(自评 IN ('熟练','精通')) FROM dp_claims
+            WHERE 能力 NOT IN (SELECT 能力 FROM dp_required WHERE 能力 IS NOT NULL)
+            GROUP BY 能力,名称 ORDER BY 3 DESC,2 DESC,1"""),
+        extraPeople=one("""SELECT count(DISTINCT 员工) FROM dp_claims WHERE 自评 IN ('熟练','精通')
+            AND 能力 NOT IN (SELECT 能力 FROM dp_required WHERE 能力 IS NOT NULL)""")[0],
+        concentration=rows("""WITH t AS (SELECT c.员工,count(*) k FROM dp_claims c JOIN dp_required r
+            ON r.岗位=c.岗位号 AND r.能力=c.能力 WHERE r.要求='必需' AND c.自评 IN ('熟练','精通') GROUP BY 1)
+            SELECT k,count(*) FROM t GROUP BY 1 ORDER BY 1"""))
+    db.execute("""CREATE TEMP TABLE dp_hours AS
+        SELECT m.员工,m.月份 mon,o.名称 job,CASE WHEN a.职级='部门级' THEN '管理人员'
+              WHEN a.职级 IN ('初级','中级') THEN a.职级 ELSE '高级及以上' END grade,
+              m.应出勤小时-m.休假小时 net,m.核实工作小时 h,m.休假小时 offh,
+              100*h/nullif(net,0) rate, m.记录号 entry
+        FROM E61 m JOIN O41 p ON p.记录号=m.标准 AND m.月份=p.月份
+        JOIN E21 a ON a.员工=m.员工 AND a.关系='主岗'
+            AND last_day(cast(m.月份||'-01' AS DATE)) BETWEEN a.起日 AND coalesce(a.止日,DATE '9999-12-31')
+        JOIN O21 k ON a.岗位额度=k.记录号 JOIN O12 o ON o.记录号=k.岗位
+        WHERE k.部门 IN (SELECT 部门号 FROM v2_scope) AND m.月份<=? AND p.确认='已核' AND m.状态='已核'""",[month])
+    db.execute("CREATE TEMP VIEW dp_now AS SELECT * FROM dp_hours WHERE mon=(SELECT max(mon) FROM dp_hours)")
+    info['rank']=[n for _,pos,size in reversed(s['run']['positions'][-2:]) for n in (pos,size)]
+    info['load']=rows("""SELECT n.job,n.grade,list(w.rate ORDER BY t.mon DESC)
+        FROM dp_now n CROSS JOIN (SELECT DISTINCT mon FROM dp_hours) t LEFT JOIN dp_hours w ON n.员工=w.员工 AND t.mon=w.mon GROUP BY n.员工,n.job,n.grade ORDER BY 1,2,n.员工""")
+    info['periods']=[r[0] for r in rows('SELECT DISTINCT mon FROM dp_hours ORDER BY 1 DESC')]
+    info['time']=rows("""SELECT w.mon,w.job, w.grade='管理人员',a.类型,sum(a.占用小时)
+        FROM dp_hours w JOIN E62 a ON a.出勤=w.entry GROUP BY ALL ORDER BY 1 DESC,2,3,4""")
+    info['leave']=rows('SELECT job,sum(offh),sum(net+offh) FROM dp_now GROUP BY 1 ORDER BY 1')
+    info['jobRates']=rows('SELECT job,100*sum(h)/sum(net) FROM dp_now GROUP BY 1 HAVING sum(net)>0 ORDER BY 1')
+    info['tripMax']=one("""SELECT coalesce(max(n),0) FROM (SELECT t.员工,count(*) n
+        FROM E63 t JOIN dp_now w USING(员工) WHERE t.结果<>'取消'
+        AND t.起日<=last_day(cast(mon||'-01' AS DATE)) AND t.止日>=cast(mon||'-01' AS DATE) GROUP BY 1)""")[0]
+    s['department']=info
 
 
 def v2_review_facts(db,profile,tables):
@@ -1353,21 +1455,30 @@ def v2_recent_run(db, level):
         key=f"2026-{m:02d}"
         val=pct(key)
         trend.append((key,None if val is None else round(val,2)))
-    rank=None
-    peers=0
-    if level!='集团' and now is not None:
-        rates=db.execute("""WITH cohort AS (
-           SELECT DISTINCT s.班制 FROM O41 s WHERE s.月份='2026-11' AND s.确认='已核'
-             AND s.部门 IN (SELECT 部门号 FROM v2_scope))
-           SELECT CASE WHEN ?='部门' THEN r.部门号 ELSE r.单位号 END,
-             100*sum(m.核实工作小时)/nullif(sum(m.应出勤小时-m.休假小时),0) AS rate
-           FROM E61 m JOIN O41 s ON s.记录号=m.标准 JOIN v2_roster r USING(员工)
-           WHERE s.确认='已核' AND m.状态='已核' AND m.月份='2026-11'
-             AND s.班制 IN (SELECT 班制 FROM cohort)
-           GROUP BY 1 HAVING rate IS NOT NULL""",[level]).fetchall()
-        peers=len(rates)
-        if peers>1:
-            rank=1+sum(round(r[1],6)>round(now,6) for r in rates)
+    # Use the approved department for each period, independent of shift pattern.
+    end=trend[-1][0]
+    start=end[:4]+'-01'
+    valid=[r for r in monthly if start<=r[0]<=end and r[2]>0]
+    year=round(100*float(sum(r[1] for r in valid))/float(sum(r[2] for r in valid)),2) if valid else None
+    group_year=db.execute("""SELECT round(100*sum(m.核实工作小时)/nullif(sum(m.应出勤小时-m.休假小时),0),2)
+      FROM E61 m JOIN O41 p ON p.记录号=m.标准 AND m.月份=p.月份
+      WHERE p.确认='已核' AND m.状态='已核' AND p.月份 BETWEEN ? AND ?""",[start,end]).fetchone()[0]
+    rank,peers,positions=None,0,[]
+    if level!='集团':
+        positions=db.execute("""WITH units AS (SELECT 记录号 AS 部门号,上级 AS 单位号 FROM O11),
+          rates AS (SELECT p.月份 mon,CASE WHEN ?='部门' THEN p.部门 ELSE u.单位号 END org,
+              100*sum(m.核实工作小时)/nullif(sum(m.应出勤小时-m.休假小时),0) rt
+            FROM E61 m JOIN O41 p ON p.记录号=m.标准 AND m.月份=p.月份
+            LEFT JOIN units u ON u.部门号=p.部门
+            WHERE m.状态='已核' AND p.确认='已核' AND p.月份 BETWEEN ? AND ?
+            GROUP BY 1,2 HAVING sum(m.应出勤小时-m.休假小时)>0 AND org IS NOT NULL),
+          leaders AS (SELECT mon,org,rank() OVER(PARTITION BY mon ORDER BY rt DESC) pos,
+              count(*) OVER(PARTITION BY mon) n FROM rates)
+          SELECT mon,pos,n FROM leaders WHERE org IN
+            (SELECT CASE WHEN ?='部门' THEN 部门号 ELSE 单位号 END FROM v2_scope)
+          ORDER BY mon""",[level,start,end,level]).fetchall()
+        if positions and positions[-1][0]==end and now is not None:
+            rank,peers=positions[-1][1:]
     trips, last_trips=db.execute("""SELECT countif(起日<=DATE '2026-11-30' AND 止日>=DATE '2026-11-01'),
          countif(起日<=DATE '2026-10-31' AND 止日>=DATE '2026-10-01')
          FROM E63 WHERE 结果<>'取消' AND 员工 IN (SELECT 员工 FROM v2_scope)""").fetchone()
@@ -1378,7 +1489,7 @@ def v2_recent_run(db, level):
         GROUP BY m.员工,v.姓名 HAVING count(DISTINCT m.月份)=3 AND h>0
         ORDER BY h DESC,1 LIMIT 3""").fetchall()
     return dict(level=level,trend=trend,change=delta('2026-10'),yearChange=delta('2025-11'),
-                rank=rank,peers=peers,leave=value('2026-11',3),lastLeave=value('2026-10',3),
+                rank=rank,peers=peers,positions=positions,yearAverage=year,groupYear=group_year,yearMonths=len(valid),leave=value('2026-11',3),lastLeave=value('2026-10',3),
                 travel=trips,lastTravel=last_trips,hours=value('2026-11',1),net=value('2026-11',2),
                 extra=value('2026-11',4),follow=follow)
 

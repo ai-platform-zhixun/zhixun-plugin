@@ -9,7 +9,7 @@ export type Peer={
   conditional?:number;conditions?:string[]|null;outstanding?:string[]|null;next_item?:string|null;planItems?:string[]
   due?:number;met?:number;upcoming?:number;projects?:number;priority?:string;outlook?:string
 }
-export const peerTopics=['组织结构','人员配置','组织能力','工时投入','重点工作']
+export const peerTopics=['组织结构','人员配置','组织能力','工作投入','重点工作']
 export const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—'
 export const signed=(n:number)=>n>0?'+'+n:String(n)
 export const loadRate=(r:Peer)=>r.available&&r.hours_n!=null?100*r.hours_n/r.available:null
@@ -144,7 +144,7 @@ export function peerAnswer(rows:Peer[],q:string,tab=0,ref?:Benchmark):string[]{
     question=question.replaceAll(r.label,'')
     return true
   })
-  if((all.group&&/(?:部门|[^本总]部(?!分|门|署|队|内|属|长))/.test(question.replaceAll('内部','').replaceAll('全部','')))||/具体人员|员工姓名|哪些员工|谁|姓名|岗位|个人|名单|工程师|产品经理|业务经理|程序员|总监|主管|下属部门|质控部|审计部|财务部|产品部|平台部|系统部|办公室|研发部|测试.部|人力资源部/.test(question)){
+  if((all.group&&/(?:部门|[^本总]部(?!分|门|署|队|内|属|长))/.test(question.replaceAll('内部','').replaceAll('全部','')))||/具体人员|员工姓名|哪些员工|谁|姓名|岗位|个人|名单|智能应用岗|工程师|产品经理|业务经理|程序员|总监|主管|下属部门|质控部|审计部|财务部|产品部|平台部|系统部|办公室|研发部|测试.部|人力资源部/.test(question)){
     return ['当前画像只比较直属'+t+'。请先进入'+(named[0]?.label??'对应'+t)+'画像，再查看下一层。']
   }
   const index=/职级|中级|年龄|人员配置|梯队|新人/.test(question)?1:/技能|能力|专业评定/.test(question)?2:

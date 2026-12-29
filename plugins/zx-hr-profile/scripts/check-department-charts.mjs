@@ -1,67 +1,77 @@
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
-
 export async function checkDepartmentCharts(page,out,desktop=false){
-  const root=page.locator('.zx-hr:visible').first()
-  const at=q=>root.locator(q)
-  const button=name=>root.getByRole('button',{name,exact:true}).first()
-  const cards=at('.oi-review .di-card')
-  const names=['组织结构','人员配置','组织能力','工时投入']
-  await at('.sr-briefs').first().waitFor()
-  assert.equal(await cards.count(),4,'four department charts must be visible without opening details')
-  const roleCard=cards.nth(0),grades=cards.nth(1),skills=cards.nth(2),hours=cards.nth(3)
-  assert.match(await roleCard.locator('figure').innerText(),/智能产品部[\s\S]*应用工程师[\s\S]*10[\s\S]*10[\s\S]*9/)
-  assert.deepEqual(await grades.locator('.sr-pair b').allTextContents(),['10','12','6','4','4','4'])
-  assert.equal(await grades.locator('.sr-stack').count(),4)
-  assert.match(await skills.locator('.sr-reading').innerText(),/模型评测.*3 人/)
-  const choices=skills.locator('figure button')
-  const before=await skills.locator('.sr-reading').innerText()
-  await choices.nth(1).click()
-  assert.notEqual(await skills.locator('.sr-reading').innerText(),before)
-  assert.equal(await choices.nth(1).getAttribute('aria-pressed'),'true')
-  await choices.first().click()
-  assert.equal(await hours.locator('.oi-plot button').count(),6)
-  assert.match(await hours.locator('figure').innerText(),/应用工程师[\s\S]*3\s*\/\s*10/)
-  for(const width of desktop?[0]:[1440,1240,940,768]){
-    if(width){
-      await page.setViewportSize({width,height:1000})
-      await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),width===1240||width===768)
-      await page.waitForTimeout(210)
+ const root=page.locator('.zx-hr:visible').first()
+ const at=q=>root.locator(q)
+ const click=name=>root.getByRole('button',{name,exact:true}).first().click()
+ const cards=at('.oi-review [data-item]')
+ const board=at('.oi-review')
+ await at('.dm-section').first().waitFor()
+ assert.equal(await board.locator('[data-evidence=staffing]').count(),0)
+ assert.equal(await board.locator('[data-evidence=structure] .sr-block').count(),1)
+ assert.match(await board.innerText(),/模型评测能力仍不完善[\s\S]*智能应用开发缺少高级能力/)
+ assert.doesNotMatch(await board.innerText(),/优先验证|应用集成/)
+ assert.deepEqual(await cards.evaluateAll(ns=>ns.map(n=>n.dataset.item)),['register','advanced','load','pressure','care','allocation'])
+ assert.match(await board.innerText(),/连续 6 个月高负荷/)
+ assert.match(await at('.ev-links').innerText(),/1 \/ 35/)
+ assert.match(await at('.ev-grid').innerText(),/当日实际到岗\s*20\s*人[\s\S]*109.96[\s\S]*当日休假\s*1\s*人[\s\S]*当日出差\s*1\s*人/)
+ assert.match(await at('.di-rank').innerText(),/集团饱和度排名/)
+ assert.match(await at('.ev-saturation').innerText(),/109.96%\s*↑\s*1.57[\s\S]*年均\s*106.07%\s*↑\s*0.50/)
+ assert.match(await at('.sr-load').innerText(),/本月跃升[\s\S]*168[\s\S]*85/)
+ const names=at('.di-care')
+ assert.equal(await names.locator('p').count(),0)
+ await names.locator('button').click()
+ const person=await names.locator('p').innerText()
+ assert(person.length>1)
+ await names.locator('button').click()
+ const proofs=await cards.evaluateAll(ns=>ns.map(n=>[n.dataset.item,n.querySelector('figure').textContent,n.querySelector('.di-finding').textContent]))
+ for(const width of desktop?[0]:[1440,1240,940,768]){
+  if(width){
+    await page.setViewportSize({width,height:1050})
+    await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),width===1240||width===768)
+    await page.waitForTimeout(180)
+  }
+  if(out)await at('.oi-grid .oi-summary').nth(1).screenshot({path:join(out,'运行卡-'+width+'.png')})
+  assert.deepEqual(await at('.ev-grid span,.ev-grid strong,.ev-grid b').evaluateAll(ns=>ns.filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+2).map(n=>n.className+n.textContent)),[],String(width))
+  if(out&&width>=1240)await at('.oi-grid').screenshot({path:join(out,'首卡-'+width+'.png')})
+  if(out&&width===1440)for(const key of ['capability','effort','structure'])await board.locator('[data-evidence='+key+']').screenshot({path:join(out,key+'-首页.png')})
+  for(const item of await cards.all()){
+    const key=await item.getAttribute('data-item')
+    if(out&&width!==940)await item.screenshot({path:join(out,key+'-'+width+'.png'),animations:'disabled'})
+    assert.deepEqual(await item.locator('figure,figure div,table,.di-findings').evaluateAll(ns=>ns.filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+3).map(n=>n.className)),[],key+' '+width)
+    assert.equal(await item.locator('header [data-alert=true]').count(),1)
+  }
+ }
+ if(!desktop){await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>document.body.removeAttribute('data-ds-dark-theme'))}
+ for(const [i,label] of ['组织结构','人员配置','组织能力','工作投入'].entries()){
+   if(i===1)await at('[data-team-row=人员配置]').click()
+   else await click(label+'维度详情')
+   await at('.sr-top').waitFor()
+   if(i>0){
+    assert.equal(await at('.dm-review [data-item]').count(),8)
+    assert.equal(await at('.dm-review .sr-top + .dm-brief').count(),1)
+    assert.equal(await at('.dm-review [data-problem=false] .di-findings').count(),0)
+    assert.equal(await at('.dm-review [data-problem=true] .di-finding').count(),await at('.dm-review [data-problem=true]').count())
+    assert.equal(await at('.dm-review figure').count(),8)
+    if(out)await at('.dm-review .dm-brief').screenshot({path:join(out,label+'-摘要.png')})
+    for(const [id,graph,copy] of proofs){
+      const item=at('.dm-review [data-item="'+id+'"]')
+      if(!await item.count())continue
+      assert.equal(await item.locator('figure').textContent(),graph)
+      assert.equal(await item.locator('.di-finding').textContent(),copy)
     }
-    for(const [i,name] of names.entries()){
-      const card=cards.nth(i)
-      await card.scrollIntoViewIfNeeded()
-      assert.equal(await card.locator('figure').count(),1)
-      assert.equal(await card.locator('.sr-reading .hr-insight-logo').count(),1)
-      assert.deepEqual(await card.locator('.sr-reading b').allTextContents(),['分析','建议'])
-      assert.equal(await card.getByRole('button',{name:name+'维度详情'}).count(),1)
-      assert.ok(await card.evaluate(el=>{
-        const rect=q=>el.querySelector(q).getBoundingClientRect()
-        const reading=rect('.sr-reading'),logo=rect('.sr-reading strong')
-        return rect('figure').bottom<=reading.top+1&&rect('figure').height>60&&
-          Math.abs(logo.top+logo.height/2-reading.top-reading.height/2)<3
-      }),name+' '+width)
-      assert.deepEqual(await card.locator('figure,figure div,.sr-reading').evaluateAll(ns=>ns.filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+3).map(n=>[n.className,n.clientWidth,n.scrollWidth])),[],name+' '+width)
-      if(out&&width!==940)await card.screenshot({path:join(out,name+'-首页-'+(width||'桌面')+'.png'),animations:'disabled'})
-    }
-  }
-  if(!desktop){
-    await page.setViewportSize({width:1440,height:1000})
-    await page.evaluate(()=>document.body.removeAttribute('data-ds-dark-theme'))
-  }
-  for(const [i,name] of names.entries()){
-    await button(name+'维度详情').click()
-    await at('.sr-review .sr-'+['roles','grades','ability','load'][i]).waitFor()
-    await button('返回智询洞察').click()
-    await cards.last().waitFor()
-  }
-  await button('汇报').click()
-  await at('.oi-board[data-report=true] .di-card').last().waitFor()
-  assert.equal(await cards.locator('figure').count(),4)
-  assert.equal(await cards.locator('.sr-reading').count(),4)
-  assert.equal(await cards.locator('button[aria-label$="维度详情"]').count(),0)
-  await button('汇报').click()
-  await at('.oi-board[data-report=false] .di-card').last().waitFor()
-  await at('.v2-main:visible').first().evaluate(el=>el.scrollTop=0)
-  console.log('PASS four department figures, evidence before analysis and advice, skill selection, four detail returns and report')
+    if(out)await at('.dm-area').first().screenshot({path:join(out,label+'-详情.png')})
+   }
+   await click('返回智询洞察')
+   await cards.last().waitFor()
+ }
+ await click('汇报')
+ await at('.oi-board[data-report=true] .di-card').last().waitFor()
+ assert.equal(await names.count(),0)
+ assert.ok(!(await board.innerText()).includes(person))
+ assert.equal(await board.locator('button[aria-label$="维度详情"]').count(),0)
+ await click('汇报')
+ await at('.oi-board[data-report=false] .di-card').last().waitFor()
+ await at('.v2-main:visible').first().evaluate(el=>el.scrollTop=0)
+ console.log('PASS shared graphs, alert-only extraction, all detail routes, 24 analyses and report privacy')
 }

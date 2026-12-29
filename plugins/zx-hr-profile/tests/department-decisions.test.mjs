@@ -5,7 +5,7 @@ import { diagnose } from '../src/org-reading.ts'
 import { organizationReply } from '../src/focus-reading.ts'
 
 function example() {
-  const posts=['人工智能应用工程师','大模型算法工程师','人工智能产品经理','人工智能评测工程师'].map((label,i)=>({
+  const posts=['智能应用岗','大模型算法工程师','人工智能产品经理','人工智能评测工程师'].map((label,i)=>({
     label,levels:[[7,1,2],[3,2,1],[1,1,0],[1,0,1]][i],recent:[6,4,1,1][i],on:[9,6,4,2][i]
   }))
   const roles=posts.map((p,i)=>({label:p.label,n:[10,6,4,2][i],slots:[10,6,4,2][i],short:0,over:0,
@@ -20,14 +20,14 @@ test('a single qualified change satisfies both ranges, distinct from hitting the
   assert.deepEqual(d.scenario.after,[11,5,4])
   assert.equal(d.scenario.moves,1)
   assert.equal(d.scenario.toTarget,2)
-  assert.equal(d.count,0)
-  assert.equal(d.staffCount,2)
+  assert.equal(d.count,2)
+  assert.equal(d.staffCount,0)
   assert.match(d.grades.advice,/若.*1 人.*25%/)
-  assert.match(d.grades.analysis,/应用岗/)
+  assert.match(d.grades.analysis,/智能应用岗/)
   assert.doesNotMatch(d.structureOnly.analysis,/中级/)
   assert.match(d.seats.analysis,/休产假/)
   assert.match(d.staff.analysis,/12 人.*60%/)
-  assert.match(diagnose(s,22).reading,/应用岗/)
+  assert.match(diagnose(s,22).reading,/智能应用岗/)
   assert.match(organizationReply({title:'智能产品部',count:22,insights:s,sections:[]},'中级少 2 人，要招 2 人吗？',0).join(''),/25%/)
   assert.deepEqual(s,example())
   const adjusted=example()
@@ -63,7 +63,7 @@ test('each department uses its own target and only immediate children are named 
   const s=example();s.team.staffing.label='其他部门'
   const d=deriveStructure(s)
   assert.equal(d.scenario,undefined)
-  assert.doesNotMatch(d.grades.advice,/应用岗/)
+  assert.doesNotMatch(d.grades.advice,/智能应用岗/)
   const child={label:'甲部',count:22,facts:{...s.facts,short:1},due:5,met:4}
   s.children=[child];s.work.met=7
   assert.equal(deriveStructure(s),undefined)
@@ -91,4 +91,21 @@ test('full staffing with an application grade gap prioritizes capability before 
   assert.doesNotMatch(diagnose(s,22).action,/25%|达标/)
   s.facts.roles[0].sustained=0
   assert.doesNotMatch(diagnose(s,22).reading,/连续三个月/)
+})
+
+test('能力按登记水平判断，区分高级职级与精通技能，缺失记录不推断能力不足',async()=>{
+  const {skillRows,skillDecision}=await import('../src/review-evidence.ts')
+  const s=example(),job=s.team.staffing.posts[0]
+  for(const [bins,warn] of [[[0,1,1,0],true],[[0,0,1,1],false],[[0,1,0,0],false]]){
+    job.register=[['智能应用开发',2,2,...bins]]
+    const item=skillRows(s)[0]
+    assert.equal(item.advancedGap,warn)
+    const result=skillDecision(item)
+    assert.equal(!!result.title?.includes('缺少高级能力'),warn)
+    if(warn)assert.match(result.advice,/核心骨干/)
+  }
+  job.register=[['模型评测',1,2,0,2,0,0]]
+  const r=skillDecision(skillRows(s)[0])
+  assert.match(r.title,/模型评测能力仍不完善/)
+  assert.doesNotMatch(r.analysis,/优先验证|建议|核对/)
 })
