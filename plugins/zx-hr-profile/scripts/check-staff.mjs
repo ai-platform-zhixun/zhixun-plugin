@@ -57,6 +57,7 @@ export async function checkStaff(page,out,desktop=false){
  await enter()
  const section=at('[data-evidence=staffing]')
  await section.waitFor()
+ assert.match(await at('[data-team-row=人员配置]').innerText(),/2\s*项需关注/)
  const proof=async cards=>cards.evaluateAll(nodes=>nodes.map(n=>[n.dataset.item,n.querySelector('h4').textContent,[n.querySelector('figure').textContent,Array.from(n.querySelectorAll('figure [style]'),e=>e.getAttribute('style'))],n.querySelector('.pf-alert').textContent]))
  const extracted=await proof(section.locator('.pf-card'))
  assert.deepEqual(extracted.map(r=>r[0]),['tenure','fit'])
@@ -74,5 +75,6 @@ export async function checkStaff(page,out,desktop=false){
  await home()
  await enter()
  assert.equal(await at('[data-evidence=staffing]').count(),0)
+ assert.match(await at('[data-team-row=人员配置]').innerText(),/正常/)
  console.log('PASS 8 personnel charts, role selection, two alerts, identical graph data and findings and reset')
 }
