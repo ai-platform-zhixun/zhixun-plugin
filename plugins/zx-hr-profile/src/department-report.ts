@@ -1,3 +1,5 @@
+import {staffPanels} from './staff-panels.ts'
+import type {StaffData,PersonnelRules} from './staff-rules.ts'
 import {defaultTags,labelGroups} from './knowledge/department-tags.ts'
 import {lacksAdvancedSkill} from './skill-coverage.ts'
 import type {Signals} from './org-reading.ts'
@@ -7,49 +9,25 @@ import {skillRows} from './review-evidence.ts'
 
 type Triple=[string,number,number]
 export type DepartmentEvidence={
+ staff:StaffData
  experience:number[]; education:[string,string,number][];fit:[string,number,number,number][];employment:[string,number][]
  required:[string,string,number][];ext:Triple[];extraPeople:number;concentration:[number,number][]
  jobRates:[string,number][];tripMax:number;rank:number[];load:[string,string,(number|null)[]][];periods:string[]
  time:[string,string,boolean,string,number][];leave:Triple[]
 }
-export type Criteria={tags?:string[];rankPercent?:number;rankMonths?:number;fresh?:number;young?:number;standard?:Record<string,number[]>;load?:number;leave?:number
+export type Criteria=PersonnelRules & {tags?:string[];rankPercent?:number;rankMonths?:number;fresh?:number;young?:number;standard?:Record<string,number[]>;load?:number;leave?:number
  personal?:number;duration?:number;durationLong?:number;tripLimit?:number;planGap?:number;coordination?:number;expertMin?:number
  ratio?:number[];min?:number;tolerance?:number;scope?:boolean;role?:string
  requiredJobs?:string[];quotas?:Record<string,number>;chief?:number;deputy?:number;firstBand?:number;band?:number;baseManagers?:number;increment?:number}
 export const defaults={rankPercent:10,rankMonths:3,fresh:25,young:50,load:110,leave:20,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1}
 export type Row=[string,...number[]]
 export type Panel={tab:number;id:string;area:string;name:string;kind:'bars'|'heat'|'compare'|'ring'|'tiles'|'trend'|'stack'|'table'
- labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;rankRule?:{flagged:boolean;percent:number;months:string[];peers:number;limit:number};highlight?:string[];detail?:string[];fact?:string}
+ comparison?:[string,number][];labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;rankRule?:{flagged:boolean;percent:number;months:string[];peers:number;limit:number};highlight?:string[];detail?:string[];fact?:string}
 export const tabs=['','组织结构','人员配置','组织能力','工作投入']
 const pct=(a:number,b:number)=>b>0?+(100*a/b).toFixed(1):0
 const signed=(v:number)=>(v>0?'+':'')+Number(v.toFixed(1))
 const sum=(a:number[])=>a.reduce((v,n)=>v+n,0)
 const uniq=(a:string[])=>Array.from(new Set(a))
-function people(s:Signals,e:DepartmentEvidence,d:Review,c:typeof defaults):Panel[]{
- const f=s.facts,[a,b,h,k,trained,senior,app,external,rotated,moved]=e.experience
- const young=pct(f.ages[0],d.policy.count),fresh=pct(d.fresh,d.prof)
- const majors=uniq(e.education.map(x=>x[1])).map((m):Row=>[m,sum(e.education.filter(x=>x[1]===m).map(x=>x[2]))]).sort((a,b)=>b[1]-a[1])
- const masters=sum(e.education.filter(x=>x[0].includes('硕士')).map(x=>x[2]))
- const all=sum(majors.map(x=>x[1]))
- const flow=s.team.capacity
- const make=(area:string)=> (p:Omit<Panel,'tab'|'area'>):Panel=>({tab:2,area,...p})
- const mix=make('年龄与新老搭配'), talent=make('人才梯队与专业背景'), fit=make('人员来源与人岗适配'), stability=make('人员稳定与构成')
- return [
- mix({id:'ages',name:'年龄结构',kind:'stack',labels:['35 岁以下','35 至 44 岁','45 岁及以上'],rows:d.jobs.map(j=>[j.name,j.young,j.n-j.young-j.senior,j.senior]),keys:[],
- title:f.ages[0]*100>c.young*d.policy.count?'队伍整体年轻，岗位分布各有差异':'各年龄段分布需要结合岗位看',analysis:'在册 '+d.policy.count+' 人中，35 岁以下占 '+young+'%，年轻型参考线为 '+c.young+'%。年龄和工作经验不能互相替代。',advice:'按专业经历安排分工，避免对年轻员工统一安排入门培训。'}),
- mix({id:'tenure',name:'新老人员搭配',kind:'stack',labels:['近三年入集团','更早入集团'],rows:d.jobs.map(j=>[j.name,j.recent,sum(j.levels)-j.recent]),keys:d.staffAlert?['fresh']:[],
- title:d.staffAlert?'新入职人员储备低于部门要求':'集团新人中也有经验丰富的人员',analysis:'专业人员中近三年入集团 '+d.fresh+' 人，占 '+fresh+'%，部门下限 '+c.fresh+'%。其中 '+trained+' 人已工作满五年。',advice:d.staffAlert?'在后续补员及轮岗时给新入职人员保留合适岗位。':'区分业务熟悉和专业入门需求，已有经验人员重点熟悉交易业务。'}),
- talent({id:'pipeline',name:'人才梯队',kind:'bars',labels:['从业人数'],rows:[['不满 3 年',a],['3 至不足 5 年',b],['5 至不足 10 年',h],['10 年及以上',k]],keys:[],
- title:b?'不同从业阶段均有人员储备':'从业 3 至不足 5 年这一档为空',analysis:'初级人员中有 '+senior+' 人工作已满十年，智能应用岗占 '+app+' 人。年限空档不能直接说明人才断层。',advice:'结合原专业经历和现岗表现，识别具备更大职责承接潜力的人员。'}),
- talent({id:'education',name:'学历与专业背景',kind:'bars',labels:['最近完成学业 · 人'],rows:majors,keys:[],title:'专业背景覆盖 '+majors.length+' 个方向',analysis:'有已结束学段记录 '+all+' 人，其中 '+masters+' 人的最近学段为硕士研究生。'+(majors[0]?.[0]??'')+'等专业可提供不同的技术视角。',advice:'金融与技术交叉岗位同时参考业务实践，允许相关工作经历补充专业背景。'}),
- fit({id:'origins',name:'工作经历与人员来源',kind:'bars',labels:['经历人数 · 可重叠'],rows:[['有外部经历',external],['有轮岗经历',rotated],['有调动经历',moved]],keys:[],title:'跨岗位经验是内部用人线索',analysis:d.prof+' 名专业人员中有 '+external+' 人登记过外部经历，'+rotated+' 人有轮岗记录。调动、轮岗与外部经历可能重叠。',advice:'按原专业方向选择跨部门交流人选，区分首次接触集团业务与首次接触专业工作。'}),
- fit({id:'fit',name:'人岗适配',kind:'table',labels:['专业人数','外部经历','同岗位族'],rows:e.fit.map(([j,n,same,ext])=>[shortRole(j),n,ext,same]),keys:[],
- title:'相关经历可补充岗位匹配依据',analysis:'有 '+sum(e.fit.map(r=>r[2]))+' 人具备与现岗同岗位族的外部经历。其他人员可能在集团内积累了相应经验。',advice:'对照岗位说明书检查任职经历、专业和资格的替代条件。没有明确要求的项目不判为不匹配。'}),
- stability({id:'flow',name:'人员流动与稳定性',kind:'compare',labels:['上月','当前'],rows:[['在册人数',s.team.last??0,d.policy.count],...(flow?.roles??[]).map((j):Row=>[shortRole(j.label),j.count-j.hires,j.count])],keys:[],
- title:s.team.formed?'新设部门需区分组建与人员流动':'按人员进出区分净变化',analysis:'本期在册较上月变化 '+signed(d.policy.count-(s.team.last??d.policy.count))+' 人。'+(flow?'其中新入职 '+flow.hires+' 人。':'')+'组织调整会重置当前任职时间。',advice:'结合调入调出记录观察关键岗位是否频繁换人，避免把新设岗位视为人员不稳定。'}),
- stability({id:'mix',name:'队伍基本构成',kind:'table',labels:['人数','占在册 %'],rows:[['男性',f.men,pct(f.men,d.policy.count)],['女性',f.women,pct(f.women,d.policy.count)],...(f.party==null?[]:[['党员',f.party,pct(f.party,d.policy.count)] as Row]),...e.employment.map(([k,n]):Row=>[k,n,pct(n,d.policy.count)])],keys:[],title:'按部门在册范围查看队伍构成',analysis:'性别、用工形式与党员人数分别汇总，各项不可相加。党员统计只到部门。',advice:'用于了解队伍构成和安排员工服务，保留小群体隐私。'})]
-}
-
 function ability(s:Signals,e:DepartmentEvidence,w:WorkSummary,c:typeof defaults & Criteria):Panel[]{
  const rows=skillRows(s).map(r=>{
    const lines=s.team.staffing?.posts?.find(p=>shortRole(p.label)===r.job)?.register?.filter(x=>x[0]===r.name)??[]
@@ -218,9 +196,9 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  const e=s.department
  const c={...defaults,...criteria}
  const d=deriveStructure(s,c)
- if(!d||!e||!d.smart||!s.review?.months?.length||s.review.months.length<2||!e.load.length||!e.periods.length||!d.prof)return
+ if(!d||!e?.staff||!d.smart||!s.review?.months?.length||s.review.months.length<2||!e.load.length||!e.periods.length||!d.prof)return
  const hours=workload(s,e,c)
- const items=[...people(s,e,d,c),...ability(s,e,work,c),...hours.items]
+ const items=[...staffPanels(s,d,c),...ability(s,e,work,c),...hours.items]
  const flagged=(tab:number)=>items.filter(p=>p.tab===tab&&p.keys.length)
  const structure=[
    ...d.missing.map(name=>name+'尚未设岗'),

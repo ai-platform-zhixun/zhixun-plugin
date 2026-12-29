@@ -788,6 +788,44 @@ def v2_department_evidence(db, profile):
         JOIN O21 k ON a.岗位额度=k.记录号 JOIN O12 o ON o.记录号=k.岗位
         WHERE k.部门 IN (SELECT 部门号 FROM v2_scope) AND m.月份<=? AND p.确认='已核' AND m.状态='已核'""",[month])
     db.execute("CREATE TEMP VIEW dp_now AS SELECT * FROM dp_hours WHERE mon=(SELECT max(mon) FROM dp_hours)")
+    # Department-only aggregates. Intersections must be computed before grouping,
+    # never inferred by adding the counts of external and internal histories.
+    info['staff'] = dict(
+        tenure=rows("""SELECT 岗位,countif(recent AND yrs>=5),countif(recent AND yrs<3),
+            countif(recent AND yrs BETWEEN 3 AND 4),countif(NOT recent),countif(recent AND yrs>=10)
+            FROM dp_staff GROUP BY 1 ORDER BY 1"""),
+        matrix=rows("""SELECT 岗位,CASE WHEN yrs<3 THEN 0 WHEN yrs<5 THEN 1 WHEN yrs<10 THEN 2 ELSE 3 END,
+            countif(职级='初级'),countif(职级='中级'),countif(职级 NOT IN ('初级','中级'))
+            FROM dp_staff WHERE yrs>=0 GROUP BY 1,2 ORDER BY 1,2"""),
+        schools=rows("""WITH edu AS (SELECT 岗位,学历,专业 FROM E12 e JOIN dp_staff USING(员工)
+            CROSS JOIN v2_asof WHERE 结束月<=strftime(d,'%Y-%m')
+            QUALIFY row_number() OVER(PARTITION BY e.员工 ORDER BY 结束月 DESC,e.记录号 DESC)=1)
+            SELECT 岗位,学历,CASE WHEN 专业 IN ('计算机科学','计算机科学与技术') THEN '计算机类'
+                 ELSE coalesce(专业,'专业未登记') END,count(*) FROM edu GROUP BY ALL ORDER BY 4 DESC,3,1"""),
+        paths=one("""WITH x AS (SELECT 员工,
+            员工 IN (SELECT 员工 FROM E14 WHERE 开始日<=d) ext,
+            员工 IN (SELECT 员工 FROM E14 WHERE 开始日<=d AND 核验='已核') verified,
+            员工 IN (SELECT 员工 FROM E22 WHERE 变动='轮岗' AND 生效日<=d) rotated
+            FROM dp_staff CROSS JOIN v2_asof)
+            SELECT countif(ext AND NOT rotated),countif(ext AND rotated),
+                countif(NOT ext AND rotated),countif(NOT ext AND NOT rotated),countif(verified) FROM x"""),
+        access=rows("""WITH eligible AS (
+            SELECT a.岗位,n.名称,r.要求,a.员工,max(coalesce(u.到期日,DATE '9999-12-31')) FILTER(WHERE u.记录号 IS NOT NULL) expiry
+            FROM dp_staff a JOIN O22 r ON a.岗位号=r.岗位 JOIN E31 n ON n.记录号=r.能力
+            CROSS JOIN v2_asof t LEFT JOIN E36 u ON u.员工=a.员工 AND u.能力=r.能力 AND u.范围=a.部门号
+              AND u.权限='经办' AND u.状态='生效' AND u.生效日<=t.d AND (u.到期日 IS NULL OR u.到期日>=t.d)
+            WHERE r.准入='须授权' GROUP BY ALL)
+            SELECT 岗位,名称,要求,count(expiry),list(date_diff('day',d,expiry)) FILTER(WHERE expiry IS NOT NULL)
+            FROM eligible CROSS JOIN v2_asof GROUP BY 1,2,3 ORDER BY 1,2"""),
+        arrivals=rows("""SELECT 岗位,cast(首入集团日 AS VARCHAR),count(*) FROM v2_scope CROSS JOIN v2_asof
+            WHERE 首入集团日 BETWEEN date_trunc('month',d) AND d GROUP BY 1,2 ORDER BY 2,1"""),
+        exits=rows("""SELECT j.名称,count(DISTINCT e.记录号) FROM E11 e JOIN E21 a ON e.记录号=a.员工
+            JOIN O21 z ON a.岗位额度=z.记录号 JOIN O12 j ON j.记录号=z.岗位 CROSS JOIN v2_asof
+            WHERE z.部门 IN (SELECT 部门号 FROM v2_scope) AND a.关系='主岗'
+            AND e.离开日 BETWEEN d-INTERVAL 89 DAY AND d
+            AND e.离开日 BETWEEN a.起日 AND coalesce(a.止日,e.离开日) GROUP BY 1 ORDER BY 1"""),
+        forms=rows("""SELECT s.岗位,e.用工形式,count(*) FROM v2_scope s JOIN E11 e ON e.记录号=s.员工
+            GROUP BY 1,2 ORDER BY 1,2"""))
     info['rank']=[n for _,pos,size in reversed(s['run']['positions'][-2:]) for n in (pos,size)]
     info['load']=rows("""SELECT n.job,n.grade,list(w.rate ORDER BY t.mon DESC)
         FROM dp_now n CROSS JOIN (SELECT DISTINCT mon FROM dp_hours) t LEFT JOIN dp_hours w ON n.员工=w.员工 AND t.mon=w.mon GROUP BY n.员工,n.job,n.grade ORDER BY 1,2,n.员工""")

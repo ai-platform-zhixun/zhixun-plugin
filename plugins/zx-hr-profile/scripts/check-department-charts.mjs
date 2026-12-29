@@ -52,18 +52,18 @@ export async function checkDepartmentCharts(page,out,desktop=false){
    await at('.sr-top').waitFor()
    if(i>0){
     assert.equal(await at('.dm-review [data-item]').count(),8)
-    assert.equal(await at('.dm-review .sr-top + .dm-brief').count(),1)
+    assert.equal(await at(i===1?'.pf-summary':'.dm-review .sr-top + .dm-brief').count(),1)
     assert.equal(await at('.dm-review [data-problem=false] .di-findings').count(),0)
     assert.equal(await at('.dm-review [data-problem=true] .di-finding').count(),await at('.dm-review [data-problem=true]').count())
     assert.equal(await at('.dm-review figure').count(),8)
-    if(out)await at('.dm-review .dm-brief').screenshot({path:join(out,label+'-摘要.png')})
+    if(out)await at(i===1?'.pf-summary':'.dm-review .dm-brief').screenshot({path:join(out,label+'-摘要.png')})
     for(const [id,graph,copy] of proofs){
       const item=at('.dm-review [data-item="'+id+'"]')
       if(!await item.count())continue
       assert.equal(await item.locator('figure').textContent(),graph)
       assert.equal(await item.locator('.di-finding').textContent(),copy)
     }
-    if(out)await at('.dm-area').first().screenshot({path:join(out,label+'-详情.png')})
+    if(out)await at(i===1?'.pf-section':'.dm-area').first().screenshot({path:join(out,label+'-详情.png')})
    }
    await click('返回智询洞察')
    await cards.last().waitFor()

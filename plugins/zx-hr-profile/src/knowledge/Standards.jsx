@@ -1,3 +1,4 @@
+import {StaffSettings,staffLabels} from './StaffSettings.jsx'
 import {useDepartmentWork,usePolicy} from '../WorkPriorities'
 import {departmentReport,tabs} from '../department-report'
 function criteria(f,c){
@@ -116,7 +117,7 @@ function Settings({model,c,f,open,pickTemplate,step,editJob}){
  const {jobs,d,a,b,orgWarn,issue,quota}=f
  const rows=[
  ['组织结构','tree',[['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员目标',f.goal.join(' / ')+' 人'],['必设岗位',c.required.length+' 类'],['岗位编制',jobs.length+' 类 · '+quota+' 人'],['管理职数计划',c.chief+' 正 '+c.deputy+' 副'],['管理人员上限',c.firstBand+' 人内最多 '+c.baseManagers+' 人']],a,orgWarn,'org'],
- ['人员配置','people',[['年龄结构',f.profile.age],['近三年入集团',d.new+' / '+f.prof+' 人'],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff'],
+ ['人员配置','people',[['年龄结构',f.profile.age],['近三年入集团',d.new+' / '+f.prof+' 人'],['新入职占比下限',c.fresh?c.fresh+'%':'未设置'],...(model?[['经办授权下限',c.authMin?c.authMin+' 人':'未设置'],['分析范围','四组 · 八项']]:[])],b,!!issue,'staff'],
  ['组织能力','medal',[['自评低于参考',value(f.profile.below,'条')],['未登记',value(f.profile.missing,'条')],['差异涉及人数',value(f.profile.skills?.[1])],['有对应专业评定',value(f.profile.skills?.[5],'条')]],f.topics[2].status,!!f.topics[2].alerts.length,'ability'],
  ['工作投入','clock',[['岗位饱和度关注线',c.load+'%'],['休假工时占比关注线',c.leave+'%'],['当日实际到岗',value(d.day?.present)],['当日休假 / 出差',value(d.day?.leave)+' / '+value(d.day?.travel)]],
  '负荷 '+f.topics[3].status+' · '+(f.profile.incomplete?'当日记录不全':'休假 '+f.topics[4].status),!!(f.topics[3].alerts.length||f.topics[4].alerts.length),'hours']]
@@ -158,9 +159,10 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  {modal==='staff'&&<>
  <AgeRule f={test} c={draft}/>
  <NumberField {...props} text="年轻型组织占比界线" k="young" unit="%" min={0} max={100}/>
- <h3>新老员工搭配</h3><p>统计近三年首次入职集团的专业人员，不含部门级管理人员。</p>
+ <h3>新老人员搭配</h3><p>统计近三年首次入职集团的专业人员，不含部门级管理人员。</p>
  <NumberField {...props} text="近三年新入职占比下限" k="fresh" unit="%" min={0} max={100}/>
  <p>{[...test.topics[1].alerts,...test.topics[1].ok].find(a=>a.key==='fresh')?.proof||(draft.fresh?'暂无专业人员记录。':'已关闭占比判断。')}</p>
+ {d.signals?.department?.staff&&<StaffSettings {...{props,NumberField,Switch}}/>}
  </>}
  {modal==='grade'&&<>
  <h3>职级比例 · 初级 / 中级 / 高级及以上</h3><GradeSource c={draft}/><StandardMatrix f={test} c={draft}/>
@@ -253,6 +255,7 @@ function Preview({model,f,c,previous,back}){
   ['专家配置',previous.expert?before.jobs[previous.expJob].name:'未限定',c.expert?f.jobs[c.expJob].name:'未限定'],
   ['年轻型组织', '超过 '+previous.young+'%','超过 '+c.young+'%'],
   ['首次入职下限',previous.fresh+'%',c.fresh+'%'],
+  ...Object.entries(staffLabels).map(([k,label])=>[label,...[previous,c].map(o=>o[k]===undefined?'未确认':typeof o[k]==='boolean'?o[k]?'是':'否':o[k])]),
   ['管理计划',previous.chief+' 正 '+previous.deputy+' 副',c.chief+' 正 '+c.deputy+' 副'],
   ['管理分档',[previous.firstBand,previous.baseManagers,previous.band,previous.increment].join(' / '),[c.firstBand,c.baseManagers,c.band,c.increment].join(' / ')],
   ['必设岗位',previous.required.join('、'),c.required.join('、')],

@@ -1,3 +1,4 @@
+import {StaffCard,StaffReview} from './StaffReview'
 import {useState,type ReactNode} from 'react'
 import {departmentReport,tabs,type Report,type Panel} from './department-report'
 import {useDepartmentWork,usePolicy} from './WorkPriorities'
@@ -71,11 +72,13 @@ export function DepartmentDetails({model,name,tab,back}:{model:Report;name:strin
   <div className="sr-top"><button onClick={back}><I k="back" s={17}/>返回智询洞察</button>
    <h1>{name} · {tabs[tab]}</h1><span>{tab===4?model.s.department?.periods[0]+' · 已核工时':model.s.run.day?.date}</span>
   </div>
+  {tab===2?<StaffReview model={model}/>:<>
   <BriefCard model={model} tab={tab}/>
   {Array.from(new Set(items.map(p=>p.area))).map((area,i)=><section className="dm-area" key={area}>
     <h2><i>0{i+1}</i>{area}</h2>
     {items.filter(p=>p.area===area).map(p=><Item p={p} key={p.id} s={model.s}/>)}
   </section>)}
+  </>}
  </div>
 }
 function Care({names}:{names:string[]}){
@@ -90,7 +93,7 @@ export function Extracts({model,open,report,names,tab}:{model:Report;open:OpenDe
   <div className="dm-label"><h3>{tabs[tab]}</h3><span>{model.counts[tab]} 项需关注</span>
     {!report&&<button aria-label={tabs[tab]+'维度详情'} onClick={()=>open(tab)}>维度详情<I k="right" s={16}/></button>}</div>
   <ol className="dm-issues" aria-label={tabs[tab]+'关注问题'}>{model.issues[tab].map((text,i)=><li key={text}><b>{i+1}</b>{text}</li>)}</ol>
-  {tab===1?<StructureReview signals={s} people={false} name="" extract back={()=>open(1)}/>:model.items.filter(p=>p.tab===tab&&p.keys.length>0).map(p=>
+  {tab===2?<div className="pf-grid">{model.items.filter(p=>p.tab===2&&p.keys.length).map(p=><StaffCard p={p} key={p.id}/>)}</div>:tab===1?<StructureReview signals={s} people={false} name="" extract back={()=>open(1)}/>:model.items.filter(p=>p.tab===tab&&p.keys.length>0).map(p=>
     <Item p={p.id==='register'?{...p,detail:undefined}:p} key={p.id} s={s} extra={p.id==='care'&&members?.length?<Care names={members}/>:null}/>)}
  </section>
 }

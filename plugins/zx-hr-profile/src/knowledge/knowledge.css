@@ -250,3 +250,5 @@
  & .kb-trial .evidenceList{border-top:1px solid var(--grid);margin-top:18px;padding-top:14px}
  & .kb-trial .evidenceItem p{line-height:1.7}
 }
+
+.zx-hr .pf-kb .fieldrow input{border:1px solid var(--grid);background:var(--surface);color:inherit;border-radius:6px;width:52%;padding:6px 9px}
