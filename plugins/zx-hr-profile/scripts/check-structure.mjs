@@ -19,7 +19,11 @@ export async function checkStructure(page,out){
   await (await import('./check-department-charts.mjs')).checkDepartmentCharts(page,out)
   const cards=page.locator('.oi-grid .oi-summary')
   assert.deepEqual(await cards.locator('h2').allTextContents(),['人员队伍','运行情况','重点工作'])
-  assert.doesNotMatch(await cards.nth(2).innerText(),/后备|人才保障/)
+  assert.doesNotMatch(await cards.nth(2).innerText(),/后备|人才保障|[？?]/)
+  assert.deepEqual(await cards.nth(2).locator('button').allTextContents(),['重点工作','年度明细'])
+  assert.equal(await cards.nth(2).locator('.wp-share i').count(),2)
+  assert.equal(await cards.first().locator('.oi-team-notes button').count(),3)
+  assert.equal(await cards.nth(1).locator('.ev-links button').count(),3)
   assert.match(await cards.nth(2).innerText(),/基础建设[\s\S]*业务应用/)
   assert.equal(await page.locator('.oi-nav,.oi-rail,nav[aria-label="洞察主题"]').count(),0)
   for(const width of [1440,1240,940,768,1720]){
@@ -29,6 +33,7 @@ export async function checkStructure(page,out){
     assert.deepEqual(await page.locator('.oi-grid,.oi-summary,.oi-key,.ev-grid,.oi-review,.od-stack,.oi-team-notes button,.od-work-groups').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.className)),[],String(width))
     assert.ok(await at('.oi-review').evaluate(el=>el.querySelector('.od-stack').clientWidth>=el.clientWidth-2))
     if(width===1240)await snapshot('.oi-grid','深色组织三卡')
+    if(width===1440)await snapshot('.wp-card','重点工作卡')
     if(width===1440)await snapshot('.v2-main','组织全宽')
   }
   await snapshot('.oi-grid','洞察三卡')

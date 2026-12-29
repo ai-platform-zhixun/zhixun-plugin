@@ -17,6 +17,8 @@ export async function checkPeers(page,out,desktop=false){
     assert.equal(await at('.pc-finding').count(),5)
     assert.equal(await at('.pc-finding img').count(),5)
     assert.equal(await at('.oi-summary h2 i svg').count(),3)
+    assert.deepEqual(await at('.oi-summary').evaluateAll(cards=>cards.map(c=>!!c.querySelector('.pc-actions'))),[true,true,false])
+    assert.deepEqual(await at('.oi-summary').last().locator('button').allTextContents(),['重点工作'])
   }
   const tabs=async (n,exclude)=>{
     for(const [i,label] of ['组织结构','人员配置','组织能力','工作投入'].entries()){
@@ -72,7 +74,7 @@ export async function checkPeers(page,out,desktop=false){
   assert.match(await chapter(0).innerText(),/业务产品部-1 人、测试二部-1 人/)
   assert.match(cards,/集团可比单位第 1 \/ 4/)
   assert.match(cards,/与去年同期比\s*\+4\.7 个百分点/)
-  assert.match(cards,/评审统一行情服务范围与发布频次/)
+  assert.doesNotMatch(cards,/评审统一行情服务范围与发布频次/)
   await chapter(0).locator('.pc-more').click()
   assert.match(await chapter(0).innerText(),/净增 2 人/)
   await chapter(0).locator('.pc-more').click()
@@ -108,6 +110,7 @@ export async function checkPeers(page,out,desktop=false){
   await chapter(4).locator('.pc-table').waitFor()
   assert.equal(await chapter(4).locator('.pc-table button').count(),17)
   assert.match(await chapter(4).innerText(),/新一代核心交易系统建设/)
+  assert.match(await chapter(4).innerText(),/评审统一行情服务范围与发布频次/)
   await shot('飞创重点工作')
   await click('查看智能产品部画像')
   await at('.oi-grid').waitFor()

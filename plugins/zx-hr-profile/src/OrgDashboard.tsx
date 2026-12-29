@@ -136,7 +136,7 @@ export function OrgDashboard(props:DashboardProps){
           <span>下次交付 <b>{f.next?Number(f.next[1].slice(5,7))+' 月 '+Number(f.next[1].slice(-2))+' 日':'—'}</b></span>
         </div>}
         visual={<div className="oi-independent">{w.due>0&&<><ShareRing value={w.met} total={w.due} label="按期率"/>按期率</>}</div>}
-        note={a.workNote} alert={a.workRisk} go={()=>choose(2)} open={()=>choose(2)}/>}
+        go={()=>choose(2)}/>}
     </div>
     {(!model||model.insight)&&<Card className="od-summary">
       <header><InsightLogo size={30}/><h2>综合洞察</h2></header>
