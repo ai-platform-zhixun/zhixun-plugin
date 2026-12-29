@@ -106,11 +106,10 @@ function Experience({x}:Detail){
 export function GradeChart({x}:Detail){
   const p=x.performance
   const points=p.series.slice().reverse()
-  const prior=points.some(a=>a&&a.level>=0)&&points.every(a=>!a||a.level<0||a.period==='原岗')
   const tone=/回落|起伏|待改进/.test(p.tag)?'caution':/高绩效|优秀|提升|回升|良好/.test(p.tag)?'positive':'normal'
   if(!p.count)return <div className="ec-empty">{p.tag}<small>暂无可比较的年度结果</small></div>
   return <div className="ec-performance">
-    <div className="ec-grade-chart" role="img" aria-label={points.map((a,i)=>(p.year-2+i)+' 年 '+(a?.result||'无记录')).join('，')}>
+    <div className="ec-grade-chart" role="img" aria-label={points.map((a,i)=>(p.year-2+i)+' 年 '+text(a?.result||'无记录',a?.period)).join('，')}>
       <div className="ec-axis">{performanceGrades.map(g=><span key={g}>{g}</span>)}</div>
       <div className="ec-plot">
         <svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
@@ -129,9 +128,7 @@ export function GradeChart({x}:Detail){
         </div>)}
       </div>
     </div>
-    <div className="ec-foot"><b data-tone={tone}>{p.tag}</b>
-      <small>{prior?'原岗成绩 · ':''}参评 {p.count} 年，优秀 {p.excellent} 次</small>
-    </div>
+    <div className="ec-foot"><b data-tone={tone}>{p.tag}</b></div>
   </div>
 }
 
@@ -155,10 +152,7 @@ function Personality({x}:Detail){
           {traits.length>4&&<small>+{traits.length-4}</small>}</div>
         </div>)}
     </div>
-    <div className="ec-foot">
-      {rank&&<b data-tone="normal">部门{rank}</b>}
-      <small>{text('同版测评',p.day)}</small>
-    </div>
+    {rank&&<div className="ec-foot"><b data-tone="normal" title={text('同版测评',p.day)}>部门{rank}</b></div>}
   </div>
 }
 
@@ -168,21 +162,21 @@ export function Engagement({x,cycle}:Detail&{cycle?:string|null}){
   const rank=comparison(e.rank)
   const diff=Number((e.leader-e.peer).toFixed(2))
   return <div className="ec-engage">
-    <div className="ec-score"><strong>{e.score.toFixed(2)}<small> / 5</small></strong>{rank&&<b>部门{rank}</b>}</div>
+    <div className="ec-score" title={cycle||undefined}><strong>{e.score.toFixed(2)}<small> / 5</small></strong>{rank&&<b>部门{rank}</b>}</div>
     <div className="ec-bars">
       {([['360° 评价',e.peer],['领导评价',e.leader]] as const).map(([label,score])=>
         <div key={label}><span>{label}</span><i><i style={{width:score*20+'%'}}/></i><b>{score.toFixed(2)}</b></div>)}
     </div>
     <div className="ec-foot"><b data-tone={Math.abs(diff)>=.8?'caution':'normal'}>
       {diff===0?'两方评价一致':(diff>0?'领导评价高出 ':'领导评价低于 360° 评价 ')+Math.abs(diff).toFixed(2)+' 分'}
-    </b><small>{text(cycle,'两方各占 50%')}</small></div>
+    </b></div>
   </div>
 }
 
 const suggestions=['rotate','performance','sustain','proof','style','repeat'].map(key=>questionGroups.flatMap(g=>[...g.items]).find(t=>t.key===key)!)
 export function EmployeeLeadership({x,open,ask,report,layout}:Props&{layout:Layout}){
   const tenure=text(x.overview.tenure,x.archive.groupYears?'司龄 '+x.archive.groupYears:null)
-  return <div className="ex-leader" data-layout={layout} aria-label="员工综合洞察">
+  return <div className="ex-leader" data-layout={report?'two':layout} aria-label="员工综合洞察">
     <div className="ex-cards">
       <Tile index={0} open={open}>
         <Experience x={x}/>

@@ -44,7 +44,7 @@ export function Work({x}:Detail){
   const notes=[s.high?'连续三个月饱和度超过 105%':'',w.leave===0?'本年尚未休假':c.vacation===0?'本年尚未休年假':'',
     w.trips>=6&&w.trips>=(endMonth-startMonth+1)/2?'出差较频繁':''].filter(Boolean)
   return <div className="ec-work ex-load">
-    <div className="ec-usage">
+    <div className="ec-usage" title={period}>
       <div><small>平均饱和度</small><strong>{w.rate==null?'—':w.rate+'%'}</strong></div>
       <div><small>{endMonth} 月环比</small><strong>{s.delta==null?'—':<>{s.delta>0?'+':''}{s.delta}<span> 个百分点</span></>}</strong></div>
       <div><small>部门排名</small><strong title={rank??undefined}>{rank&&c.load?<>{c.load.tied&&<span>并列 </span>}{c.load.position}<span> / {c.load.count}</span></>:'—'}</strong></div>
@@ -57,7 +57,6 @@ export function Work({x}:Detail){
     </div>
     <div className="ec-foot">
       <b data-tone={notes.length?'caution':'normal'}>{notes.length?notes.join(' · '):'累计休假 '+w.leave+' 天，含年假'}</b>
-      <small>{period}</small>
     </div>
   </div>
 }
@@ -115,7 +114,6 @@ export function SkillCloud({x}:Detail){
         title={fit.missing.join('、')||fit.more.join('、')}>
         {!fit.required?'暂无岗位必需项':fit.missing.length?'尚有 '+fit.missing.length+' 项必需技能未登记':'岗位必需技能已覆盖'}
       </b>
-      {!!fit.required&&<small>必需 {fit.matched}/{fit.required} 项　优先 {fit.extra} 项</small>}
     </div>
   </div>
 }
