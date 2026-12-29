@@ -3,11 +3,20 @@ import { join } from 'node:path'
 
 // Persist only the fictional Feichuang department. Exercise the same controls in the packaged host.
 export async function checkTalent(page,out,app){
+  const key='zx-hr-profile.view.zoom'
+  const previous=await page.evaluate(k=>localStorage.getItem(k),key)
+  try {await runTalent(page,out,app,key)}
+  finally {
+    await page.evaluate(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v),[key,previous])
+  }
+}
+
+async function runTalent(page,out,app,key){
   const btn=(name,root=page)=>root.getByRole('button',{name,exact:true})
   const click=(name,root)=>btn(name,root).click({timeout:12000})
   const desk=page.locator('.v2-shell:visible')
   const work=desk.locator('.ta-work:visible')
-  const nav=desk.locator('nav[aria-label="智能应用"]')
+  const nav=desk.locator('nav[aria-label="员工智能应用"]')
   const count=async n=>assert.equal(await work.locator('.ta-results h2 b').innerText(),String(n))
   const shot=async name=>{
     if(!out)return
@@ -35,20 +44,93 @@ export async function checkTalent(page,out,app){
     })
     assert.ok(aligned,'profile columns and charts must line up')
   }
-  await btn('智能应用',page.locator('.hp-start:visible')).waitFor({timeout:60000})
+  await btn('员工智能应用',page.locator('.hp-start:visible')).waitFor({timeout:60000})
+  const root=page.locator('.zx-hr:visible')
+  const control=root.locator('.hr-zoom:visible')
+  const select=control.getByLabel('人力工作台缩放比例')
+  const current=async n=>{
+    assert.equal(await select.inputValue(),String(n))
+    assert.ok(Math.abs(await root.evaluate(e=>e.currentCSSZoom)-n/100)<.001)
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),String(n))
+  }
+  const zoom=async n=>{
+    await select.selectOption(String(n))
+    await page.waitForTimeout(120)
+    await current(n)
+  }
+  const bounds=await root.boundingBox()
+  const hostZoom=await page.evaluate(()=>document.body.currentCSSZoom)
+  for(const n of [75,125]){
+    await zoom(n)
+    const box=await root.boundingBox()
+    assert.ok(Math.abs(bounds.width-box.width)<2&&Math.abs(bounds.height-box.height)<2,JSON.stringify({bounds,box}))
+    assert.equal(await page.evaluate(()=>document.body.currentCSSZoom),hostZoom)
+    assert.ok(await btn(n===75?'缩小人力工作台':'放大人力工作台',control).isDisabled())
+  }
+  await zoom(100)
+  await click('缩小人力工作台',control)
+  await current(95)
+  await click('放大人力工作台',control)
+  await current(100)
+  await zoom(90)
+  await click('上报文件生成',page.locator('.hp-start:visible'))
+  await page.locator('.qr-task:visible').waitFor()
+  await current(90)
+  await click('工作台首页',page.locator('.qr-task'))
+  await click('人力知识库',page.locator('.hp-start:visible'))
+  await page.locator('.mgr-back:visible').waitFor()
+  await current(90)
+  await click('工作台首页',page.locator('.manager:visible'))
+  await click('确认工作台首页',page.locator('dialog[open]'))
+  await btn('员工智能应用',page.locator('.hp-start:visible')).waitFor()
   if(await page.locator('.hp-tree button[aria-label="飞创公司"]').count()){
     await page.locator('.hp-tree button[aria-label="飞创公司"]').click()
   }
   await click('查看智能产品部画像')
-  const smart=desk.getByRole('tab',{name:'智能应用'})
+  const smart=desk.getByRole('tab',{name:'员工智能应用'})
   await smart.waitFor({timeout:45000})
+  await current(90)
+  const tabs=desk.getByRole('tablist',{name:'信息栏'})
+  const org=desk.getByRole('tab',{name:'组织智能应用'})
+  const orgNav=desk.locator('nav[aria-label="组织智能应用"]')
+  const ribbon=desk.locator('.qr-ribbon')
+  const ribbonShot=async name=>{
+    if(out)await ribbon.screenshot({path:join(out,name+'.png'),animations:'disabled'})
+  }
+  assert.deepEqual(await tabs.getByRole('tab').allTextContents(),['画像','通用工具','员工智能应用','组织智能应用'])
   await smart.click()
-  assert.equal(await nav.locator('button:disabled').count(),8)
+  await smart.press('ArrowRight')
+  assert.equal(await org.getAttribute('aria-selected'),'true')
+  assert.deepEqual(await orgNav.locator('button:disabled').allTextContents(),['工作负荷诊断','人力资源规划','人员结构优化'])
+  await org.evaluate(e=>e.blur())
+  await ribbonShot('组织智能应用-90')
+  await org.press('Home')
+  await desk.locator('nav[aria-label="画像维度"]').waitFor()
+  const running=desk.locator('.oi-grid h2 button').filter({hasText:'运行情况'})
+  for(const n of [90,125]){
+    if(n!==90)await zoom(n)
+    await running.click({timeout:8000})
+    const placement=await desk.locator('.oi-review [data-topic="1"]').evaluate(el=>{
+      const main=el.closest('.v2-main')
+      const dy=el.getBoundingClientRect().top-main.getBoundingClientRect().top
+      return {dy,focused:el===document.activeElement,atEnd:main.scrollHeight-main.clientHeight-main.scrollTop<2}
+    })
+    assert.ok(placement.focused&&placement.dy>=0&&(placement.atEnd||Math.abs(placement.dy-12*n/100)<2),JSON.stringify(placement))
+    await desk.locator('.v2-main:visible').first().evaluate(e=>e.scrollTop=0)
+  }
+  await zoom(90)
+  console.log('PASS zoom: isolated scope, scale limits, storage, four information tabs, organization detail position at 90% and 125%')
+  await smart.click()
+  await ribbonShot('员工智能应用-90')
+  assert.ok(Math.abs((await nav.locator('button[title]').first().boundingBox()).width-99)<1)
+  assert.equal(await nav.locator('button:disabled').count(),5)
   const boxes=await nav.locator('button[title]').evaluateAll(nodes=>nodes.map(e=>[e.offsetWidth,e.offsetHeight]))
-  assert.equal(boxes.length,10)
+  assert.equal(boxes.length,7)
   assert.ok(boxes.every(([w,h])=>w===110&&h===64),JSON.stringify(boxes))
   await click('标签找人',nav)
   await count(22)
+  await current(90)
+  await zoom(100)
   assert.equal(await work.locator('select').count(),0)
   await click('岗位',work)
   await click('智能应用岗',work)
@@ -80,6 +162,17 @@ export async function checkTalent(page,out,app){
   await compare.click()
   await compared()
   await shot('人才对比')
+  const pair=await work.locator('.tc-person strong').allTextContents()
+  assert.equal(pair.length,2)
+  await zoom(90)
+  await compared()
+  await shot('人才对比-90')
+  await org.click()
+  await zoom(125)
+  await smart.click()
+  await compared()
+  assert.deepEqual(await work.locator('.tc-person strong').allTextContents(),pair)
+  await zoom(100)
   const area=work.locator('.tc-paired')
   await btn('上级',area).last().click()
   assert.equal(await area.locator('.tc-ability [aria-pressed=true]').filter({hasText:'上级'}).count(),2)
@@ -110,6 +203,11 @@ export async function checkTalent(page,out,app){
     await size(800,720)
     await compared()
     await shot('人才对比-窄窗深色')
+    await zoom(125)
+    await compared()
+    assert.ok(await ribbon.locator('.pr-controls').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+    await shot('人才对比-窄窗深色125')
+    await zoom(100)
     await page.evaluate(()=>document.body.toggleAttribute('data-ds-dark-theme',false))
     await size(1440,900)
   }
@@ -139,7 +237,7 @@ export async function checkTalent(page,out,app){
   await click('返回画像',work)
   await desk.locator('.pf-stage:visible').waitFor()
   await click('工作台首页',desk)
-  await click('智能应用',page.locator('.hp-start:visible'))
+  await click('员工智能应用',page.locator('.hp-start:visible'))
   const unit=work.getByLabel('选择单位')
   await unit.selectOption({label:'飞创公司'})
   await work.getByLabel('选择部门').selectOption({label:'智能产品部'})
@@ -159,11 +257,14 @@ export async function checkTalent(page,out,app){
   assert.match(await work.locator('.ta-pair').innerText(),/已选 0 \/ 4/)
   await click('工作台首页',desk)
   await click('员工画像',page.locator('.hp-start:visible'))
+  await zoom(95)
   const tree=desk.locator('.rb-nav')
   await click('飞创公司',tree)
   await click('智能产品部',tree)
-  await click('智能应用',desk)
+  await click('员工智能应用',desk)
   await count(22)
+  await current(95)
+  await zoom(100)
   await click('返回花名册',work)
   await desk.locator('.rb-members tbody td:first-child button:visible').first().click()
   await smart.waitFor({timeout:45000})

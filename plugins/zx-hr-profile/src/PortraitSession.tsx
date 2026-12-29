@@ -1,3 +1,4 @@
+import {WorkbenchZoom} from './WorkbenchZoom'
 import { OrganizationCanvas } from './OrganizationCanvas'
 import { OrganizationQuestions,useOrganizationReviews } from './ProfileQuestions'
 import { TalentPages } from './TalentPages'
@@ -128,7 +129,7 @@ function RegisterV2({members, inspect, back, title, revision, date}: {date:strin
     date={date} back={()=>open('')} backLabel="返回花名册"/>
   return <section className="v2-directory rb-directory">
     <div className="v2-tablehead"><button onClick={back}><I k="back"/>返回</button>
-      <h2>{title}员工花名册</h2><span aria-live="polite">{rows.length.toLocaleString('zh-CN')} 人</span><button className="ta-access" onClick={()=>open('标签找人')}><I k="spark" s={18}/>智能应用</button></div>
+      <h2>{title}员工花名册</h2><span aria-live="polite">{rows.length.toLocaleString('zh-CN')} 人</span><button className="ta-access" onClick={()=>open('标签找人')}><I k="spark" s={18}/>员工智能应用</button><WorkbenchZoom/></div>
     <div className="rb-layout">
       <nav className="rb-nav" aria-label="组织目录">
         <h3><I k="tree" s={18}/>组织目录</h3>
@@ -313,10 +314,10 @@ export function PortraitSession(props:Props) {
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
   const [tool,selectTool]=useState<Command>(props.startSmart?'标签找人':'')
-  const [section,setSection]=useState<Section>(props.startSmart?'智能应用':'画像')
+  const [section,setSection]=useState<Section>(props.startSmart?'员工智能应用':'画像')
   const choose=(next:Command)=>{
     selectTool(next)
-    setSection(!next?'画像':next==='标签找人'||next==='人才对比'?'智能应用':'通用工具')
+    setSection(!next?'画像':next==='标签找人'||next==='人才对比'?'员工智能应用':'通用工具')
     setQuery(false);setReport(false)
   }
   const toggle=(tab:Section)=>{setSection(tab);if(tab==='画像')selectTool('')}

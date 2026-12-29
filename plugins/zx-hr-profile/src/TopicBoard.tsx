@@ -1,3 +1,4 @@
+import {scrollPixels} from './workbench-zoom'
 import { InsightLogo } from './InsightLogo'
 import { analysisGroups } from './analysis-groups'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -175,10 +176,11 @@ function JumpBar({links}:{links:Jump[]}){
       frame=0
       const offset=top?.offsetHeight??0
       nav.style.top=offset+'px'
-      const edge=scroller.getBoundingClientRect().top+offset+nav.offsetHeight+10
+      const start=scroller.getBoundingClientRect().top
+      const edge=offset+nav.offsetHeight+10
       let at=0
       for(const [index,node] of nodes.entries()){
-        if(node.getBoundingClientRect().top>edge)break
+        if(scrollPixels(scroller,node.getBoundingClientRect().top-start)>edge)break
         at=index
       }
       // Short final panels cannot scroll all the way to the ribbon. Keep the
@@ -211,7 +213,7 @@ function JumpBar({links}:{links:Jump[]}){
     if(!target)return
     lastJump.current=target.dataset.jump
     target.focus({preventScroll:true})
-    const offset=target.getBoundingClientRect().top-scroller.getBoundingClientRect().top
+    const offset=scrollPixels(scroller,target.getBoundingClientRect().top-scroller.getBoundingClientRect().top)
     scroller.scrollTo({top:scroller.scrollTop+offset-(top?.offsetHeight??0)-nav.offsetHeight-6})
     mark(index)
   }

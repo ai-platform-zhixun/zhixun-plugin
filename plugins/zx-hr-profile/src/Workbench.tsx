@@ -1,3 +1,4 @@
+import {WorkbenchViewport} from './WorkbenchZoom'
 import {WorkPlanScope} from './WorkPriorities'
 import { SnapshotProvider, type Entry } from './Scope'
 import brand from './brand.png'
@@ -596,13 +597,13 @@ export function Workbench({ exit, entry }: { exit: () => void; entry: Entry }) {
   }, [])
   return (
     <SnapshotProvider entry={entry}><WorkPlanScope>
-      <div className="zx-hr" data-dark={dark}>
+      <WorkbenchViewport dark={dark}>
         {engine ? <>
           <AnalysisEngine back={()=>setEngine(undefined)} openCatalog={engine.group ? ()=>showCatalog(true) : undefined}
             organization={engine.group && <OrganizationKnowledge group={engine.group} session={engine.session}/>}/>
           {catalogOpen && engine.group && <RoleCatalog catalog={engine.group.catalog} back={()=>showCatalog(false)}/>}
         </> : <Home exit={exit} engine={group=>setEngine({group,session:{standards:new Map()}})}/>}
-      </div>
+      </WorkbenchViewport>
     </WorkPlanScope></SnapshotProvider>
   )
 }

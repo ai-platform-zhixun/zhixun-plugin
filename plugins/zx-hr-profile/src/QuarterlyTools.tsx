@@ -1,3 +1,4 @@
+import {WorkbenchZoom} from './WorkbenchZoom'
 import {useEffect,useState} from 'react'
 import {I} from './Charts'
 import {Button} from './ui'
@@ -220,6 +221,7 @@ export function QuarterlyTools({tool,change,home}:{tool:CommonTool;change:Switch
   {home&&<nav className="qr-direct-tools" aria-label="通用工具">{(['人力数据查询','生成图表','上报文件生成'] as const).map((name,i)=><button key={name} onClick={()=>change(name)} aria-pressed={tool===name}><I k={['search','chart','report'][i]} s={26}/>{name}</button>)}</nav>}
   <header className="qr-task"><button className="direct" onClick={()=>change('')}><I k="back" s={18}/>{home?'工作台首页':'返回画像'}</button><h1>{tool}</h1>
    {info&&<><span><I k="org" s={17}/>{info.company}</span><span><I k="calendar" s={17}/>{info.period}</span></>}
+   {home&&<WorkbenchZoom/>}
   </header>
   {error?<div className="qr-data-panel" role="alert">{error}<Button onClick={()=>retry(n=>n+1)}>重新读取</Button></div>:!info?<p role="status">正在读取季度报告</p>:tool==='上报文件生成'?<Quarterly info={info}/>:<DataView tool={tool} change={change}/>}
  </main>

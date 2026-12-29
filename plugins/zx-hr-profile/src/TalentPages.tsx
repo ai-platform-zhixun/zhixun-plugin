@@ -1,3 +1,4 @@
+import {WorkbenchZoom} from './WorkbenchZoom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from './ui'
@@ -130,6 +131,7 @@ export function TalentPages({app,change,directory,path,employee,revision,date,ba
         </>}
         <span className="ta-date"><I k="calendar" s={16}/>{date}</span>
       </div>
+      {backLabel&&<WorkbenchZoom/>}
     </header>
     {compare?<TalentComparison items={items} people={people} pick={pick} date={date} revision={revision} tags={tags}
         view={view} personal={personal} side={side} show={show}/>:

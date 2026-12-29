@@ -1,3 +1,4 @@
+import {WorkbenchZoom} from './WorkbenchZoom'
 import {TagGallery} from './TagGallery'
 import {derive,supportsCondition,sourceStage} from './tag-condition'
 import {ResultLibrary,initialLibrary} from './ResultLibrary'
@@ -193,7 +194,7 @@ export function AnalysisDemo({back,openCatalog,organization}:{back?:()=>void;ope
   return <div className="ae tg manager dm" data-folded={fold}>
     <header>{back&&<button className="mgr-back" aria-label="工作台首页" onClick={()=>ask(true)}><Mark name="back"/></button>}
       <Brand size={30}/><strong className="da-brand">智询<span>智能人力</span></strong>
-      <i className="da-divider"/><strong className="da-app">人力知识库</strong>
+      <i className="da-divider"/><strong className="da-app">人力知识库</strong><WorkbenchZoom/>
     </header>
     <div className="mgr-shell">
       <nav aria-label="知识库模块">

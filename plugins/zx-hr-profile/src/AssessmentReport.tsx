@@ -1,3 +1,4 @@
+import {scrollPixels} from './workbench-zoom'
 import {useRef,useState} from 'react'
 import {recommendations,topMotives,type Assessment,type Indicator} from './assessment-report'
 import {behaviorLabel,healthTopic,workFindings} from './assessment-language'
@@ -141,8 +142,8 @@ export function AssessmentReport({report,subject}:{report:Assessment;subject:Sub
     const heading=target.closest<HTMLElement>('.ar-scales')
     // Keep the group in view only when it fits below the fixed employee card.
     const available=(scroll?.clientHeight??window.innerHeight)-pinned-30
-    const dest=heading&&heading.getBoundingClientRect().height<=available?heading:target
-    const offset=dest.getBoundingClientRect().top-top-pinned-15
+    const dest=heading&&scrollPixels(heading,heading.getBoundingClientRect().height)<=available?heading:target
+    const offset=scrollPixels(dest,dest.getBoundingClientRect().top-top)-pinned-15
     target.focus({preventScroll:true})
     if(scroll)scroll.scrollTop+=offset
     else window.scrollBy(0,offset)

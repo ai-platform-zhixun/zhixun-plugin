@@ -323,3 +323,21 @@ test('assistant suggestions follow the canvas and open the same evidence as the 
   assert.equal(org[2].focus.visual, 'comparison')
   assert.equal(resolveQuestion('组织', '天气'), undefined)
 })
+
+test('信息栏按员工七项、组织三项分开，两个已开放命令只在员工页',()=>{
+  const { ProfileRibbon } = renderModule('src/ProfileRibbon.tsx').exports
+  for(const kind of ['org','person']){
+    for(const [section,expected] of [
+      ['员工智能应用',['标签找人','以岗找人','以人找人','以事找人','人才对比','绩效分析','人才盘点']],
+      ['组织智能应用',['工作负荷诊断','人力资源规划','人员结构优化']],
+      ['通用工具',['人力数据查询','生成图表','上报文件生成']],
+    ]){
+      const html=renderToStaticMarkup(createElement(ProfileRibbon,{kind,insights:true,navigate(){},active:0,
+        common:{section,tool:'',toggle(){},run(){}}}))
+      assert.deepEqual(Array.from(html.matchAll(/role="tab"[^>]*>([^<]+)</g),m=>m[1]),['画像','通用工具','员工智能应用','组织智能应用'])
+      const nav=html.split('<nav ')[1].split('</nav>')[0]
+      assert.deepEqual(Array.from(nav.matchAll(/<span>([^<]+)<\/span>/g),m=>m[1]),expected)
+      assert.equal((nav.match(/disabled=""/g)??[]).length,section==='员工智能应用'?5:section==='组织智能应用'?3:0)
+    }
+  }
+})

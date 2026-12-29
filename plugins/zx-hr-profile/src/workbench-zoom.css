@@ -1,0 +1,44 @@
+/* Keep the control reachable even at the smallest content scale. */
+.zx-hr .hr-zoom[role=group] {
+  zoom:calc(1 / var(--hr-zoom,1));
+  display:inline-flex;align-items:center;flex:none;box-sizing:border-box;
+  margin-inline-start:auto;height:34px;padding:2px;gap:0;border:1px solid var(--grid);
+  border-radius:9px;color:var(--ink);background:var(--surface);font-variant-numeric:tabular-nums;
+  & button[type=button],& label,& label select {
+    display:inline-flex;align-items:center;justify-content:center;position:relative;
+    border:0;margin:0;padding:0;box-shadow:none;background:transparent;color:inherit;
+    font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:normal;min-height:0;height:28px;border-radius:6px;
+    min-width:0;cursor:pointer;
+  }
+  & button[type=button] {width:29px;flex:none;color:var(--secondary)}
+  & button[type=button]:disabled {opacity:.36;cursor:default}
+  & label select {
+    appearance:none;box-sizing:border-box;width:70px;padding:0 20px 0 4px;
+    text-align:center;font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
+  }
+  & option {color:var(--ink);background:var(--surface)}
+  & label svg {position:absolute;right:6px;pointer-events:none;width:12px;height:12px;color:var(--secondary)}
+  & button[type=button] svg {width:16px;height:16px;color:inherit}
+  & button[type=button]:enabled:hover,& label select:hover {background:var(--tint);color:var(--blueText)}
+  & :is(button,select):focus-visible {outline:2px solid var(--blueText);outline-offset:-2px}
+}
+.zx-hr .hp-start header h1 {flex:none}
+.zx-hr .hr-container[data-wk].v2-shell {
+  & .qr-ribbon .pr-leading {display:flex;align-items:center;gap:9px;flex:none}
+  & .qr-ribbon .qr-tabs {min-width:0;overflow-x:auto;scrollbar-width:thin}
+  & .qr-ribbon .qr-tabs button {flex:none}
+  & .ta-dialog {max-width:calc(94dvw / var(--hr-zoom,1));max-height:calc(94dvh / var(--hr-zoom,1))}
+  @container hr (max-width:920px) {
+    & .qr-ribbon .pr-controls {gap:6px;padding-inline:10px}
+    & .qr-ribbon .pr-leading {gap:5px}
+    & .qr-ribbon .pr-leading .hr-board {max-width:17cqw;overflow:hidden;text-overflow:ellipsis}
+    & .qr-ribbon .qr-tabs {padding-left:6px;gap:1px}
+    & .qr-ribbon .qr-tabs button {padding-inline:8px}
+  }
+  @container hr (max-width:740px) {
+    & .qr-ribbon .pr-controls {flex-wrap:wrap;gap:0 5px;padding-top:5px}
+    & .qr-ribbon .pr-leading {min-width:0;flex:1}
+    & .qr-ribbon .pr-leading .hr-board {max-width:32cqw}
+    & .qr-ribbon .qr-tabs {order:3;flex:1 0 100%;border-left:0;padding-left:0}
+  }
+}

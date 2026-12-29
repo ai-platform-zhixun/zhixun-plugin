@@ -67,12 +67,12 @@ function Cloud({x}:Detail){
   useLayoutEffect(()=>{
     const el=zone.current
     if(!el)return
-    const measure=(contentRect:DOMRectReadOnly)=>{
+    const measure=(contentRect:Pick<DOMRectReadOnly,'width'|'height'>)=>{
       const width=Math.floor(contentRect.width),height=Math.floor(contentRect.height)
       const font=getComputedStyle(el).fontFamily
       resize(r=>r.width===width&&r.height===height&&r.font===font?r:{width,height,font})
     }
-    measure(el.getBoundingClientRect())
+    measure({width:el.clientWidth,height:el.clientHeight})
     const observer=new ResizeObserver(([{contentRect}])=>measure(contentRect))
     observer.observe(el)
     return ()=>observer.disconnect()

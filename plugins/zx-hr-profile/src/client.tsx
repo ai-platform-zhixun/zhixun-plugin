@@ -1,3 +1,4 @@
+import zoomStyles from './workbench-zoom.css'
 import talentStyles from './talent.css'
 import quarterlyStyles from './quarterly.css'
 import peerStyles from './peer-board.css'
@@ -102,7 +103,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
     node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles + '\n' + staffStyles + '\n' + knowledgeStyles + '\n' + priorityStyles + '\n' + peerStyles + '\n' + capabilityStyles + '\n' + questionStyles
-    node.textContent += '\n' + employeeStyles + '\n' + quarterlyStyles + '\n' + talentStyles
+    node.textContent += '\n' + employeeStyles + '\n' + quarterlyStyles + '\n' + talentStyles + '\n' + zoomStyles
     node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)
     return () => node.remove()
