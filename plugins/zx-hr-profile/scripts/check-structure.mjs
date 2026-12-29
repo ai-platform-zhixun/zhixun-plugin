@@ -1,3 +1,4 @@
+import {checkOrgDialogue} from './check-org-dialogue.mjs'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 
@@ -87,14 +88,17 @@ export async function checkStructure(page,out){
   await snapshot('.dm-questions','页尾问题')
   await snapshot('[data-evidence=capability] .dm-issues','能力问题')
   await snapshot('.sr-grades','职级问题')
+  await checkOrgDialogue(page,out,'部门')
   await at('.dm-questions button').click()
-  await at('.pf-chat [role=log]').getByText(/判断补员需求/).waitFor()
+  await at('.pf-chat [role=log]').getByText(/判断补员需求/).last().waitFor()
   assert.match(await at('.pf-chat [role=log]').innerText(),/168.*91.*16 人.*11 人/s)
   await snapshot('.pf-chat','智询回答')
-  await button('收起智询').click()
+  await at('.oq-canvas').waitFor()
+  await at('.oq-canvas button').click()
   await button('智能应用岗应优先补强哪些力量？').click()
   await at('.pf-chat [role=log]').getByText(/再按工作量决定是否补员/).waitFor()
-  await button('收起智询').click()
+  await at('.oq-canvas').waitFor()
+  await at('.oq-canvas button').click()
   assert.match(await at('.sr-briefs').innerText(),/中级少 2 人/)
   console.log('PASS ordered issues, grouped skill gaps, post-advice details, two scoped questions and answers')
   await snapshot('.sr-briefs','两维研判')

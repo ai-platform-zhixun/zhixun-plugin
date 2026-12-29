@@ -153,6 +153,6 @@ export function OrgDashboard(props:DashboardProps){
         {model&&hasPlan&&<WorkEvidence.Provider value={summary}><details className="dm-skillsource"><summary>查看重点工作技能依据</summary><SkillSource/></details></WorkEvidence.Provider>}
       </div>
     </section>
-    {!props.report&&<Questions ask={ask} model={model} work={hasPlan?summary:undefined}/>}
+    {!props.report&&<Questions ask={ask}/>}
   </section>
 }

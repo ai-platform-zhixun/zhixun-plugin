@@ -142,6 +142,6 @@ export function PeerBoard(props:Props){
     <section className="oi-review" ref={review}><div className="od-stack">
       {peerTopics.map((name,index)=>!tab||index===tab-1?<Comparison key={name} {...props} a={a} index={index}/>:null)}
     </div></section>
-    {!tab&&!report&&<Questions ask={ask} peers/>}
+    {!tab&&!report&&<Questions ask={ask}/>}
   </section>
 }

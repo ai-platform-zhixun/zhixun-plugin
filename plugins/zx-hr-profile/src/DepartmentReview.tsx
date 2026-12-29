@@ -48,7 +48,7 @@ export function BriefCard({model,tab=0}:{model:Report;tab?:number}){
    <div className="dm-brief-count">{count>0?<><b>{count}</b><span>项需关注</span></>:<span>本期无提醒</span>}</div>
  </section>
 }
-function Item({p,s,extra}:{p:Panel;s:Signals;extra?:ReactNode}){
+export function Item({p,s,extra}:{p:Panel;s:Signals;extra?:ReactNode}){
  const warn=p.keys.length>0
  // A descriptive breakdown can explain another alert without being a separate check.
  const evaluated=['tenure','register','advanced','load','pressure','care','travel','allocation','coord'].includes(p.id)

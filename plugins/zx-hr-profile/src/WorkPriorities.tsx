@@ -8,7 +8,7 @@ import type {Signals} from './org-reading'
 import {skillRows} from './review-evidence'
 
 type Store={plans:Map<string,Plan>;apply:(key:string,plan?:Plan)=>void}
-const WorkContext=createContext<Store|null>(null)
+export const WorkContext=createContext<Store|null>(null)
 const PolicyContext=createContext<{rules?:Criteria;setRules:(r:Criteria)=>void}>({setRules:()=>{}})
 export const usePolicy=()=>useContext(PolicyContext)
 export function WorkPlanScope({children}:{children:ReactNode}){

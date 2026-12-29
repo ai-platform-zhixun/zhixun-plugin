@@ -1,3 +1,4 @@
+import {checkOrgDialogue} from './check-org-dialogue.mjs'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 export async function checkPeers(page,out,desktop=false){
@@ -47,6 +48,7 @@ export async function checkPeers(page,out,desktop=false){
   const scope=/交易产品部|智能产品部|数据产品部|智能应用岗/
   const roles=/智能应用岗|评测工程师|算法工程师/
   await check(5,scope)
+  await checkOrgDialogue(page,out,'集团')
   assert.equal(await board.locator('.od-summary').count(),0)
   assert.equal(await board.locator('.dm-questions button').count(),4)
   assert.match(await board.innerText(),/1,114/)
@@ -59,14 +61,17 @@ export async function checkPeers(page,out,desktop=false){
   await shot('集团首屏')
   await ask('智能产品部负荷高吗','当前画像只比较直属单位')
   await tabs(5,scope)
-  await click('汇报')
-  await board.locator('.pc-directory').waitFor()
-  await at('.peer-board[data-report=true]').waitFor()
-  assert.doesNotMatch(await board.innerText(),scope)
-  await click('汇报')
-  await at('.peer-board[data-report=false]').waitFor()
+  if(await root.getByRole('button',{name:'汇报',exact:true}).count()){
+    await click('汇报')
+    await board.locator('.pc-directory').waitFor()
+    await at('.peer-board[data-report=true]').waitFor()
+    assert.doesNotMatch(await board.innerText(),scope)
+    await click('汇报')
+    await at('.peer-board[data-report=false]').waitFor()
+  }else assert.equal(await at('.peer-board[data-report=true]').count(),0)
   await click('查看飞创公司画像')
   await check(17,roles)
+  await checkOrgDialogue(page,out,'公司')
   const cards=await at('.oi-grid').innerText()
   assert.match(cards,/435\s*人/)
   assert.match(cards,/实际在岗\s*434\s*人/)

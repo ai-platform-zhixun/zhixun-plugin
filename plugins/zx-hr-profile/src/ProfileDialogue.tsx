@@ -1,6 +1,8 @@
+import { OrganizationQuestions } from './ProfileQuestions'
+import { resolveOrg, evidenceQuestion, adviceQuestion, type OrgReview } from './organization-review'
 import { peerAnswer, type Peer, type Benchmark } from './peer-insights'
 import { deriveStructure } from './structure-review'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { I } from './Charts'
 import { PortraitConversation, PortraitTurn } from './PortraitConversation'
 import { appendTurn, chatReply, type Turn } from './portrait-chat'
@@ -22,8 +24,8 @@ function answer(p:FocusProfile & {peers?:Peer[];refData?:Benchmark},person:boole
   return [match?.heading,match?.detail].filter((s):s is string=>!!s)
 }
 
-export type EmployeeCanvas={request?:{question:string;owner:string;lines?:string[]};complete?:EmployeeReview;pending?:EmployeeReview}
-type Entry=Turn&{view?:EmployeeReview}
+export type EmployeeCanvas={request?:{question:string;owner:string;lines?:string[]};complete?:EmployeeReview;pending?:EmployeeReview;scope?:string;org?:OrgReview;preparing?:OrgReview}
+type Entry=Turn&{view?:EmployeeReview;org?:OrgReview}
 type Pending={turn:Entry;index:number}
 
 function Recommendations({ask,previous}:{ask:(q:string)=>void;previous?:EmployeeReview}){
@@ -53,6 +55,8 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
   const id=useRef(0)
   const follow=useRef(true)
   const previous=canvas.complete??turns.slice().reverse().find(t=>t.view)?.view
+  const topics=useContext(OrganizationQuestions)??[]
+  const prior=canvas.org??turns.slice().reverse().find(t=>t.org)?.org
   function focus(){
     panel.current?.querySelector<HTMLElement>('textarea,[contenteditable=true]')?.focus()
   }
@@ -62,9 +66,14 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
     if(!question||pending)return
     const simple=chatReply(question,undefined,true)
     const view=reading&&!simple?employeeReview(reading,question,previous,tab):undefined
-    const reply=context??simple??view?.lines??(reading?
+    const org=!person&&!simple?resolveOrg(question,topics,prior):undefined
+    const explanation=org&&(org.table?[org.title,org.analysis,'右侧列出了本次判断的对照数据。']:
+      question===adviceQuestion?[org.advice,org.analysis]:[...new Set([org.title,org.analysis,org.advice])])
+    const reply=context??simple??view?.lines??explanation??(reading?
       ['当前仅分析这位员工的履职和人员配置。请从下方推荐问题继续。']:answer(p,person,question,tab,year))
-    const turn={question,view,lines:reply.length?reply:['当前画像没有足够的记录。'],info:{id:++id.current,started:Date.now()}}
+    const turn={question,view,org,lines:reply.length?reply:['当前画像没有足够的记录。'],info:{id:++id.current,started:Date.now()}}
+    if(org)display(old=>({...old,scope,preparing:org}))
+    else if(!person)display({})
     if(view)display(old=>({...old,pending:view}))
     edit('')
     follow.current=true
@@ -81,8 +90,9 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
   },[open,canvas.request,reading?.member.id,pending,person,scope])
   function finish({turn,index}:Pending,stopped=false){
     const lines=stopped?[...(partial?partial.split('\n'):turn.lines.slice(0,index)),'已停止生成']:turn.lines
-    const entry={...turn,lines,view:stopped?undefined:turn.view,info:{...turn.info!,ended:Date.now(),interrupted:stopped}}
+    const entry={...turn,lines,view:stopped?undefined:turn.view,org:stopped?undefined:turn.org,info:{...turn.info!,ended:Date.now(),interrupted:stopped}}
     save(old=>appendTurn(old,entry,false))
+    if(turn.org)display(old=>old.preparing===turn.org?{scope,org:stopped?old.org:turn.org}:old)
     if(turn.view)display(old=>old.pending===turn.view?{complete:stopped?old.complete:turn.view}:old)
     stream('')
     run(undefined)
@@ -90,7 +100,7 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
   useLayoutEffect(()=>{
     if(!pending)return
     const {turn,index}=pending
-    if(reading){
+    if(reading||turn.org){
       if(!open){finish(pending,true);return}
       return playDemo(turn.lines.join('\n'),1650,stream,()=>finish(pending))
     }
@@ -110,6 +120,10 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
     ...(p.insights?.team.staffing?['各职级比例如何？','管理岗比例和副职配置如何？','在册和实际在岗各多少人？']:[]),
     '年龄梯队有什么特点？',
   ]
+  const prompts=topics.length?[
+    ...(prior?[prior.table?adviceQuestion:evidenceQuestion]:[]),
+    ...topics.filter(q=>q.key!==prior?.key).map(q=>q.question)
+  ]:choices
   const transcript=pending?[...turns,{...pending.turn,lines:partial?partial.split('\n'):pending.turn.lines.slice(0,pending.index)}]:turns
   if(!open)return null
   return <aside className="hr-rail ai-panel ix-chat pf-chat" ref={panel} aria-label="画像对话"
@@ -118,7 +132,7 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
       <div className="ai-panel-title"><img src={brand} width={23} alt=""/>智询</div>
       <div className="ai-panel-header-actions">
         <button className="ai-header-btn" type="button" aria-label="新建对话" disabled={!!pending}
-          onClick={()=>{save([]);edit('');if(reading)display({});follow.current=true;focus()}}><I k="newChat"/></button>
+          onClick={()=>{save([]);edit('');display({});follow.current=true;focus()}}><I k="newChat"/></button>
         <button className="ai-header-btn" type="button" aria-label="收起智询" onClick={close}><I k="closePane"/></button>
       </div>
     </div>
@@ -130,7 +144,7 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
         data-conversation-scroll="" data-conversation={!!transcript.length}
         onScroll={e=>{const box=e.currentTarget;follow.current=box.scrollHeight-box.scrollTop-box.clientHeight<40}}>
         <div className="hr-messages">
-          {transcript.map(({question,lines,info,view},i)=>{
+          {transcript.map(({question,lines,info,view,org},i)=>{
             const live=!!pending&&i===turns.length
             return <Fragment key={info?.id}>
             <PortraitTurn info={info} question={question} lines={lines} running={live} historical={i<transcript.length-1}>
@@ -138,15 +152,15 @@ export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading
                 {lines.map((line,index)=><p key={index}>{line}</p>)}
               </div>
             </PortraitTurn>
-            {view&&!pending&&<button type="button" className="ep-replay" onClick={()=>{
-              display({complete:view})
+            {(view||org)&&!pending&&<button type="button" className="ep-replay" onClick={()=>{
+              display(org?{org,scope}:{complete:view})
               if(panel.current&&getComputedStyle(panel.current).position==='absolute')close()
             }}>查看本轮画布<I k="right" s={14}/></button>}
             </Fragment>
           })}
           {pending?.index===0&&!partial&&<Loading inline/>}
           {!pending&&<ChatQuestions turn={turns.at(-1)?.info?.id}>
-            {reading?<Recommendations ask={ask} previous={previous}/>:<div className="hw-suggestions ix-prompts">{choices.map(q=>
+            {reading?<Recommendations ask={ask} previous={previous}/>:<div className="hw-suggestions ix-prompts">{prompts.map(q=>
               <button key={q} onClick={()=>ask(q)}>{q}<I k="right" s={14}/></button>)}</div>}
           </ChatQuestions>}
         </div>
