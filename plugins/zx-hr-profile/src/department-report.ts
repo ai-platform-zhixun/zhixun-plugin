@@ -224,6 +224,6 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  analysis:'该岗 '+d.app!.n+' 人中，'+d.targetLabel+'仅 '+d.targetCount+' 人，低于 '+d.minimum+' 人的要求。'+(hours.appPressure?'同一岗位还存在持续高负荷。':''),
  advice:(hours.appPressure?'先分担高负荷工作，':'')+(e.experience[6]?'结合实际开发成果，评估 '+e.experience[6]+' 名从业满十年的初级人员是否符合中级要求，':'评估内部调配的可行性，')+'再按工作量决定是否补员。'
  }:hours.appPressure&&advanced?{title:'智能应用岗的专业储备与持续压力需要一起看',analysis:'高级能力覆盖低于要求，上一已核月同岗位存在持续高负荷。两项证据只在岗位层面关联。',advice:'安排同专业支持，分别评估技能储备和可用工时。'}:undefined
- return {s,items,issues,counts,hours,d,insight,c,briefs:summaries(s,d,work,c,items,counts,hours.lasting)}
+ return {s,items,issues,counts,hours,d:{...d,staffCount:counts[2]},insight,c,briefs:summaries(s,d,work,c,items,counts,hours.lasting)}
 }
 export type Report=NonNullable<ReturnType<typeof departmentReport>>
