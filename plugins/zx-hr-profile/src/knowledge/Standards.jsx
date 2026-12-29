@@ -1,3 +1,14 @@
+import {useDepartmentWork,usePolicy} from '../WorkPriorities'
+import {departmentReport,tabs} from '../department-report'
+function criteria(f,c){
+ return {...c,role:f.main.name,requiredJobs:c.required,quotas:Object.fromEntries(f.jobs.map(j=>[j.name,j.quota]))}
+}
+function ReviewIndex({model,tab}){
+ const panels=model.items.filter(p=>p.tab===tab)
+ return <details className="dm-rules" style={{marginBlock:10,padding:12,borderRadius:12,background:"var(--tint)"}}><summary style={{cursor:"pointer",fontWeight:600}}>{tabs[tab]} · {panels.length} 项分析 · {model.counts[tab]} 项关注</summary>
+ {panels.map(p=><div className="plainline" key={p.id}><span>{p.name}</span><b>{p.keys.length?'关注 · ':''}{p.title}</b></div>)}
+ </details>
+}
 import {WorkPlanEditor,WorkSkillLinks} from './WorkPlanEditor'
 import {OrgSettings,GradeSource,StandardMatrix,SettingsSummary,BandChart} from './StructureSettings.jsx'
 import {AgeRule,AbilityRule,OperationsRule,TrialResults,value} from './TrialResults.jsx'
@@ -101,21 +112,22 @@ function Jobs({f,c,open,editJob}){
  </section>
 }
 
-function Settings({c,f,open,pickTemplate,step,editJob}){
+function Settings({model,c,f,open,pickTemplate,step,editJob}){
  const {jobs,d,a,b,orgWarn,issue,quota}=f
  const rows=[
  ['组织结构','tree',[['职级配置 · 初 / 中 / 高',c.ratio.join('% · ')+'%'],['专业人员目标',f.goal.join(' / ')+' 人'],['必设岗位',c.required.length+' 类'],['岗位编制',jobs.length+' 类 · '+quota+' 人'],['管理职数计划',c.chief+' 正 '+c.deputy+' 副'],['管理人员上限',c.firstBand+' 人内最多 '+c.baseManagers+' 人']],a,orgWarn,'org'],
  ['人员配置','people',[['年龄结构',f.profile.age],['近三年入集团',d.new+' / '+f.prof+' 人'],['新入职占比下限',c.fresh?c.fresh+'%':'未设置']],b,!!issue,'staff'],
  ['组织能力','medal',[['自评低于参考',value(f.profile.below,'条')],['未登记',value(f.profile.missing,'条')],['差异涉及人数',value(f.profile.skills?.[1])],['有对应专业评定',value(f.profile.skills?.[5],'条')]],f.topics[2].status,!!f.topics[2].alerts.length,'ability'],
- ['运行情况','clock',[['岗位饱和度关注线',c.load+'%'],['休假工时占比关注线',c.leave+'%'],['当日实际到岗',value(d.day?.present)],['当日休假 / 出差',value(d.day?.leave)+' / '+value(d.day?.travel)]],
+ ['工作投入','clock',[['岗位饱和度关注线',c.load+'%'],['休假工时占比关注线',c.leave+'%'],['当日实际到岗',value(d.day?.present)],['当日休假 / 出差',value(d.day?.leave)+' / '+value(d.day?.travel)]],
  '负荷 '+f.topics[3].status+' · '+(f.profile.incomplete?'当日记录不全':'休假 '+f.topics[4].status),!!(f.topics[3].alerts.length||f.topics[4].alerts.length),'hours']]
  return step===0?<Positioning {...{c,f,open,pickTemplate}}/>:<>
  <div className="rulespair">{rows.map(([title,icon,values,msg,warning,key])=><section key={key} className="quickrule" data-section={key}><div className="rowhead"><h2><I name={icon}/>{title}</h2><button onClick={()=>open(key)} aria-label={'调整'+title}>调整标准 <I name="arrow" size={14}/></button></div>
  {values.map(([label,v])=><div className="plainline" key={label}>{label}<b>{v}</b></div>)}
  <div className={'signal '+(warning?'attn':'')}><i/>{msg}</div></section>)}</div>
+ {model&&<section><h3>当前标准对应的专业分析</h3>{[2,3,4].map(i=><ReviewIndex key={i} model={model} tab={i}/>)}</section>}
  <Jobs {...{c,f,open,editJob}}/>
  <SettingsSummary f={f} c={c} open={open}/>
- <div className="links">{[['职级配置','chart','grade'],['组织能力','medal','ability'],['工时投入','clock','hours'],['重点工作','case','tasks']].map(([label,icon,k])=><button key={k} onClick={()=>open(k)}><I name={icon} size={20}/>{label}<I name="arrow" size={14}/></button>)}</div>
+ <div className="links">{[['职级配置','chart','grade'],['组织能力','medal','ability'],['工作投入','clock','hours'],['重点工作','case','tasks']].map(([label,icon,k])=><button key={k} onClick={()=>open(k)}><I name={icon} size={20}/>{label}<I name="arrow" size={14}/></button>)}</div>
  </>
 }
 function Breakdown({topic:t}){
@@ -159,7 +171,9 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
    set={({percent})=>{const ratio=draft.ratio.slice();ratio[1]+=ratio[i]-percent;ratio[i]=percent;props.set({ratio})}}/>)}
  <p>中级占比按剩余比例计算，三档合计 100%。</p><NumberField {...props} text="允许上下浮动" k="tolerance" unit="个百分点" max={30}/><p>只计算 {f.prof} 名专业人员。岗位和部门差距不重复相加。</p>
  </>}
- {modal==='ability'&&<><h3>岗位必需技能 · 自评参考标准</h3>{d.name==='智能产品部'&&<p>智能应用开发的高级能力参考为高级及以上人员中至少 1 人登记为精通。此项用于画像研判，单独区别于个人职级达标。</p>}<p>按职级设置登记水平。未登记的技能单独标注。</p>
+ {modal==='ability'&&<>
+ {d.signals.department&&<><NumberField {...props} text="智能应用岗高级及以上开发精通人数下限" k="expertMin" min={0} max={10}/>
+ <p>核心能力从各岗位职级标准汇总。复合能力扣除全部岗位的必需、优先和发展技能后统计。</p></>}<h3>岗位必需技能 · 自评参考标准</h3>{d.name==='智能产品部'&&<p>智能应用开发的高级能力参考为高级及以上人员中至少 {draft.expertMin} 人登记为精通。此项用于画像研判，单独区别于个人职级达标。</p>}<p>按职级设置登记水平。未登记的技能单独标注。</p>
  <label className="fieldrow">选择岗位<select value={job} onChange={e=>choose(+e.target.value)}>{jobs.map((j,i)=><option key={j.name} value={i}>{j.name}</option>)}</select></label>
  <p>{jobs[job].skills.join('、')||'尚未配置必需技能'}</p>
  <WorkSkillLinks department={d.name} signals={d.signals} roleSkills={jobs[job].skills} allSkills={jobs.flatMap(j=>j.skills)}/>
@@ -172,7 +186,16 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  {groups.map((g,i)=><label className="fieldrow" key={g}>{g}<select value={targetFor(draft,jobs[job])[i]} onChange={e=>{const values=targetFor(draft,jobs[job]).slice();values[i]=+e.target.value;update({...draft,standard:{...draft.standard,[jobs[job].name]:values}})}}>{levels.map((v,l)=><option key={v} value={l}>{v}</option>)}</select></label>)}
  <AbilityRule f={test}/>
  <div className="signal">部门组织能力　{test.topics[2].status}</div></>}
- {modal==='hours'&&<><NumberField {...props} text="岗位平均工时饱和度关注线" k="load" unit="%" min={80} max={150}/><NumberField {...props} text="岗位休假工时占比关注线" k="leave" unit="%" min={0} max={100}/><OperationsRule f={test} c={draft}/>
+ {modal==='hours'&&<><NumberField {...props} text="岗位平均工时饱和度关注线" k="load" unit="%" min={80} max={150}/><NumberField {...props} text="岗位休假工时占比关注线" k="leave" unit="%" min={0} max={100}/>{d.signals.department&&<>
+ <h3>员工关怀</h3>
+ <NumberField {...props} text="个人饱和度关注线" k="personal" unit="%" min={80} max={160}/>
+ <NumberField {...props} text="持续高负荷" k="duration" unit="个月" min={2} max={draft.durationLong}/>
+ <NumberField {...props} text="长期高负荷" k="durationLong" unit="个月" min={draft.duration} max={12}/>
+ <NumberField {...props} text="单人月出差提醒" k="tripLimit" unit="次" min={1} max={20}/>
+ <h3>投入方向</h3>
+ <NumberField {...props} text="偏离计划关注线" k="planGap" unit="%" min={1} max={100}/>
+ <NumberField {...props} text="专业人员协调占比关注线" k="coordination" unit="%" min={1} max={100}/>
+ </>}<OperationsRule f={test} c={draft}/>
  <p>统计月份 {d.month||'暂无记录'} · 各岗位超过个人高负荷线的人数</p>
  {test.labor.map(j=><div className="plainline" key={j.name}>{j.name}<b>{j.hours[1]} 人</b></div>)}
  {test.topics.slice(3).map(t=><div key={t.name} className={'signal '+(t.alerts.length?'attn':'')}>{t.name}　{t.status}</div>)}</>}
@@ -181,7 +204,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  </>}</>
 }
 
-const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'组织结构 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'运行情况 · 工时投入',tasks:'重点工作'}
+const titles={dept:'选择部门 · 飞创公司',tags:'调整部门标签',org:'组织结构',grade:'组织结构 · 职级配置',staff:'人员配置',skills:'岗位标准',ability:'组织能力',hours:'运行情况 · 工作投入',tasks:'重点工作'}
 
 function Choose({departments,name,pick}){
  const [query,search]=useState('')
@@ -216,7 +239,7 @@ function department(profile,catalog){
    tasks:work.initiatives?.length?work.initiatives:work.annual?.length?work.annual:work.priorities??[]}
 }
 
-function Preview({f,c,previous,back}){
+function Preview({model,f,c,previous,back}){
  const before=facts(f.d,previous)
  const changes=[
   ['定位标签',previous.tags.join('、'),c.tags.join('、')],
@@ -231,6 +254,7 @@ function Preview({f,c,previous,back}){
   ['必设岗位',previous.required.join('、'),c.required.join('、')],
   ['职级容差',previous.tolerance+' 个百分点',c.tolerance+' 个百分点'],
   ['工时饱和度',previous.load+'%',c.load+'%'],['休假占比',previous.leave+'%',c.leave+'%'],
+  ...(model?Object.entries({expertMin:'高级精通人数下限',personal:'个人饱和度 %',duration:'持续月数',durationLong:'长期月数',tripLimit:'每月出差次数',planGap:'计划偏差 %',coordination:'专业协调占比 %'}).map(([k,label])=>[label,previous[k],c[k]]):[]),
   ...f.jobs.flatMap((j,i)=>[[j.name+'编制',previous.seats[i],c.seats[i]],[j.name+'能力',... [previous,c].map(a=>targetFor(a,j).map(v=>levels[v]).join(' / '))]])
  ].filter(([,a,b])=>a!==b)
  return <div className="quick">
@@ -238,7 +262,8 @@ function Preview({f,c,previous,back}){
    <div className="kb-comparison">{f.topics.map((t,i)=><span key={t.name}>{t.name}<b>{t.status==='暂无记录'||(i===4&&f.profile.incomplete&&!t.alerts.length)?t.status:before.topics[i].alerts.length+' → '+t.alerts.length+' 项需关注'}</b></span>)}</div>
    {changes.length>0?<details open><summary>调整明细 · {changes.length} 项</summary>{changes.map(([label,a,b])=><div className="plainline" key={label}><span>{label}</span><span>{a} → <b>{b}</b></span></div>)}</details>:<p>与当前方案一致。</p>}
   </section>
-  <TrialResults f={f}>{index=><>
+  <TrialResults f={f} model={model}>{index=><>
+   {model&&index>0&&<ReviewIndex model={model} tab={index+1}/>}
    {index<2&&<div className="hr-container v2-shell" data-wk="v2"><div className="sr-review">
     {index===0?<><GradeChart data={{goal:f.goal,actual:f.grade}}/><Stacks data={f}/></>:<Stacks data={f} tenure/>}
    </div></div>}
@@ -252,14 +277,25 @@ function Preview({f,c,previous,back}){
 }
 
 export function Standards({profile,departments,catalog,session,pick}){
+ const {rules,setRules}=usePolicy()
+ const {summary}=useDepartmentWork('飞创公司',profile.title,profile.insights)
  const [d]=useState(()=>{try{return department(profile,catalog)}catch{return null}})
- const [state,update]=useState(()=>d&&(session.get(d.name)??{draft:preset(d),step:0}))
+ const [state,update]=useState(()=>{
+   if(!d)return null
+   if(session.has(d.name))return session.get(d.name)
+   if(d.signals.department&&rules){
+     const {role,requiredJobs,quotas,...applied}=rules
+     return {draft:applied,applied,step:0}
+   }
+   return {draft:preset(d),step:0}
+ })
  const [modal,select]=useState('')
  const [job,choose]=useState(0)
  const top=useRef(null)
  if(!d)return <p role="alert">部门岗位与人员汇总不一致，请重新进入人力知识库。</p>
  const {draft:c,applied,step}=state
  const f=facts(d,c)
+ const model=profile.insights.department?departmentReport(profile.insights,summary,criteria(f,c)):null
  const change=values=>{
    const next={...state,...values}
    session.set(d.name,next)
@@ -280,7 +316,7 @@ export function Standards({profile,departments,catalog,session,pick}){
     <button className="chooseBtn" onClick={()=>open('dept')}>{d.name}<span>切换部门 <I name="arrow" size={14}/></span></button></div>
    <div className="factsLite">{[[f.trial?'试算编制':'核定编制',f.quota],['在册人数',d.n],['岗位在岗',d.on]].map(([label,v])=><div key={label}><span>{label}</span><b>{v} <small>人</small></b></div>)}</div>
    {step<2?<button className="viewBtn" onClick={()=>next(step+1)}>{step?'查看组织画像':'核对岗位与人员'} <I name="arrow" size={17}/></button>:
-     <button className="viewBtn" disabled={!!applied&&!changed} onClick={()=>change({applied:c})}>{applied&&!changed?'本次已应用':'应用到本次会话'}</button>}
+     <button className="viewBtn" disabled={!!applied&&!changed} onClick={()=>{if(model)setRules(criteria(f,c));change({applied:c})}}>{applied&&!changed?'本次已应用':'应用到本次会话'}</button>}
   </section>
   <div className="kb-progress">
    <div>{steps.map((label,i)=><button key={label} aria-label={label} aria-current={step===i?'step':undefined} onClick={()=>next(i)}>
@@ -289,9 +325,9 @@ export function Standards({profile,departments,catalog,session,pick}){
    {applied&&changed&&<button onClick={()=>change({draft:applied})}>撤销调整</button>}
    <button onClick={()=>change({draft:preset(d)})}>恢复推荐设置</button>
   </div>
-  {step===2?<Preview f={f} c={c} previous={applied??preset(d)} back={()=>next(1)}/>:
-   <Settings {...{c,f,step,open,pickTemplate}} editJob={(i,key)=>{choose(i);select(key)}}/>}
-  <div className="hint">人员与岗位试算仅在本次知识库会话内按部门保留。重点工作可单独应用到本次工作台，不修改数据库。</div>
+  {step===2?<Preview model={model} f={f} c={c} previous={applied??preset(d)} back={()=>next(1)}/>:
+   <Settings {...{model,c,f,step,open,pickTemplate}} editJob={(i,key)=>{choose(i);select(key)}}/>}
+  <div className="hint">{model?'应用后，本次工作台中的智能产品部画像同步更新。':'人员与岗位试算仅在本次知识库会话内按部门保留。'}重点工作可单独应用到本次工作台，不修改数据库。</div>
   {modal&&<Modal title={titles[modal]} close={close}>
     <DialogContent modal={modal} initialJob={job} c={c} f={f} set={set} close={close} departments={departments} pick={name=>{close();pick(name)}}/>
   </Modal>}

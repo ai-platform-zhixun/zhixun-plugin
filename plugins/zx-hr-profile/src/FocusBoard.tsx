@@ -75,7 +75,7 @@ function Comparison({a,go,role}:{a:Stats;role:string;go:Pick}){
     })}
   </div>
 }
-export const organizationDimensions=['组织结构','人员配置','组织能力','工时投入']
+export const organizationDimensions=['组织结构','人员配置','组织能力','工作投入']
 export function DimensionPending({tab,back}:{tab:number;back:()=>void}){
   const label=organizationDimensions[tab-1]
   return <section className="pf-pending" aria-label={label}>

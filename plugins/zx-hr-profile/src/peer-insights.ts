@@ -9,7 +9,7 @@ export type Peer={
   conditional?:number;conditions?:string[]|null;outstanding?:string[]|null;next_item?:string|null;planItems?:string[]
   due?:number;met?:number;upcoming?:number;projects?:number;priority?:string;outlook?:string
 }
-export const peerTopics=['组织结构','人员配置','组织能力','工时投入','重点工作']
+export const peerTopics=['组织结构','人员配置','组织能力','工作投入','重点工作']
 export const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—'
 export const signed=(n:number)=>n>0?'+'+n:String(n)
 export const loadRate=(r:Peer)=>r.available&&r.hours_n!=null?100*r.hours_n/r.available:null

@@ -27,14 +27,14 @@ export function skillChecks(j,c){
   const below=sum('below'),missing=sum('missing'),met=sum('met'),total=sum('total')
   const senior=data.filter(r=>r.band===2)
   const n=senior.reduce((v,r)=>v+r.total,0)
-  const advanced=lacksAdvancedSkill(j.name,skill,n,n-senior.reduce((v,r)=>v+r.missing,0),senior.reduce((v,r)=>v+r.bins[3],0))
+  const advanced=lacksAdvancedSkill(j.name,skill,n,n-senior.reduce((v,r)=>v+r.missing,0),senior.reduce((v,r)=>v+r.bins[3],0),c.expertMin??1)
   const title=j.name+' · '+skill
   let proof=data.filter(r=>r.below||r.missing).map(r=>gradeNames[r.band]+(r.below?' '+r.below+' 人低于“'+levels[r.target]+'”':'')+(r.missing?' '+r.missing+' 人未登记':'')).join('，')
   if(!missing&&below&&data.some(r=>r.band===1&&r.below)&&data.some(r=>r.band===2&&r.below)&&!data.some(r=>r.band===0&&r.below)&&rules[1]===rules[2]){
    const upper=data.filter(r=>r.band>0).reduce((n,r)=>n+r.total,0)
    proof='中级及以上 '+upper+' 人中'+(below===upper?'，全部':'有 '+below+' 人')+'登记水平低于“'+levels[rules[1]]+'”'
   }
-  if(advanced)proof=[proof,'高级及以上人员中无人登记为精通，至少需要 1 人'].filter(Boolean).join('，')
+  if(advanced)proof=[proof,'高级及以上人员中登记为精通的人数低于 '+(c.expertMin??1)+' 人的要求'].filter(Boolean).join('，')
   const focus='将'+skill+'列为'+j.name+'的专业评定重点。确认存在共性差距后再安排专项培养，个别差距纳入个人发展计划。'
   const advice=(missing?'先补齐技能登记。':'')+(advanced?'补充或培养能独立负责复杂智能应用开发的核心骨干。':below?focus:'')
   checks.push({...check('skill/'+j.name+'/'+skill,advanced||below+missing>0,title,proof?proof+'。':'各职级登记水平均达到要求。',advice),data,met,total,skill,job:j.name,below,missing})
@@ -115,9 +115,9 @@ export function evaluate(f,c){
   const count=d.review?.pressure?.find(([name])=>name===(j.fullName||j.name))?.[1]
   const lasting=Number.isInteger(count)&&count>=0&&count<=j.hours[0]?count:undefined
   const decision=pressureDecision(j.hours[2],lasting,c.load)
-  const detail=lasting==null?'持续负荷资料不全。':lasting+' 人连续三个月高负荷。'
+  const detail=lasting==null?'持续负荷资料不全。':lasting+' 人连续'+((c.duration??3)===3?'三':c.duration)+'个月高负荷。'
   return check('load/'+j.name,decision.warn,j.name+'工时饱和度 '+pct(j.hours[2]),
-   '岗位关注线为 '+c.load+'%，'+j.hours[0]+' 人中有 '+j.hours[1]+' 人超过个人高负荷线 110%。'+detail,decision.advice,decision.sustained)
+   '岗位关注线为 '+c.load+'%，'+j.hours[0]+' 人中有 '+j.hours[1]+' 人超过个人高负荷线 '+(c.personal??110)+'%。'+detail,decision.advice,decision.sustained)
  })
  const leave=jobs.filter(j=>Number.isFinite(leaveRate(j))).map(j=>check('leave/'+j.name,leaveRate(j)>c.leave,j.name+'休假工时占比 '+pct(leaveRate(j)),
   '应出勤 '+j.absence[1]+' 小时，休假 '+j.absence[0]+' 小时，关注线为 '+c.leave+'%。','优先保障正常休假。若岗位覆盖不足，先评估临时替补成本，不能把休假直接折算成常设编制。'))

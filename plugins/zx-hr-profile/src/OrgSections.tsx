@@ -145,7 +145,7 @@ export function Operations({insights:s,compare,to,a,enter,report,teamContent,car
       advice:'与持续高负荷员工单独沟通，协调任务分担和休息安排，次月跟进负荷变化。'}
     return <Chapter index={1} title="运行情况" icon="graph">
       <div className="di-runtime">
-        <DepartmentCard name="工时投入" evidence="effort" open={()=>to(4)} report={report}
+        <DepartmentCard name="工作投入" evidence="effort" open={()=>to(4)} report={report}
           reading={f.sustained?[position,careNote]:position}
           extra={!report&&care?<details className="di-care">
             <summary>查看关怀名单 · {f.sustained} 人</summary>
@@ -166,7 +166,7 @@ export function Operations({insights:s,compare,to,a,enter,report,teamContent,car
   }
   return <Chapter index={1} title="运行情况" icon="graph" action={rows?{label:'对比各组织运行',run:()=>compare(1)}:
     {label:'运行情况详情',run:()=>to(4)}}>
-    <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工时投入率</div><Trend points={r.trend}/></>}>
+    <Panel title="负荷与出勤" graph={<><div className="od-chartlabel">近六个月工作投入率</div><Trend points={r.trend}/></>}>
       <h4>{f.high} 人高负荷，{f.sustained} 人连续三个月高负荷</h4>
       <p>与上月比{point(r.change)}。{s.team.formed?'新设部门，暂无同期数据。':<>与去年同期比{point(r.yearChange)}。</>}{r.level!=='集团'&&f.groupRate!=null&&<>与集团平均值 {rate(f.groupRate??null)} 比{pointText}。{r.rank!=null&&'在集团同班制 '+r.peers+' 个'+r.level+'中排第 '+r.rank+'。'}</>}</p>
       <div className="od-pairs"><span>出差 <b>{f.travel} 次</b>，上月 {f.previous} 次</span><span>休假 <b>{num(r.leave)} 小时</b>，上月 {num(r.lastLeave)} 小时</span></div>

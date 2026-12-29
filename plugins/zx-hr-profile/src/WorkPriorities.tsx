@@ -1,3 +1,4 @@
+import type {Criteria} from './department-report'
 import {createContext,useContext,useState,type ReactNode} from 'react'
 import {Card} from './ui'
 import {I} from './Charts'
@@ -8,7 +9,10 @@ import {skillRows} from './review-evidence'
 
 type Store={plans:Map<string,Plan>;apply:(key:string,plan?:Plan)=>void}
 const WorkContext=createContext<Store|null>(null)
+const PolicyContext=createContext<{rules?:Criteria;setRules:(r:Criteria)=>void}>({setRules:()=>{}})
+export const usePolicy=()=>useContext(PolicyContext)
 export function WorkPlanScope({children}:{children:ReactNode}){
+  const [rules,setRules]=useState<Criteria>()
   const [plans,update]=useState(()=>new Map<string,Plan>())
   function apply(key:string,plan?:Plan){
     update(prev=>{
@@ -18,7 +22,7 @@ export function WorkPlanScope({children}:{children:ReactNode}){
       return next
     })
   }
-  return <WorkContext.Provider value={{plans,apply}}>{children}</WorkContext.Provider>
+  return <PolicyContext.Provider value={{rules,setRules}}><WorkContext.Provider value={{plans,apply}}>{children}</WorkContext.Provider></PolicyContext.Provider>
 }
 // Keep edited commitments separate from verified monthly outcomes.
 export function useDirectPlans(unit:string,rows?:import('./peer-insights').Peer[]){

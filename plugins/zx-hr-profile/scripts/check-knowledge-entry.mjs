@@ -34,6 +34,15 @@ export async function checkKnowledgeEntry({page,save}) {
   await click('工作台首页')
   await click('确认工作台首页')
   await root.locator('.hp-unit').first().waitFor()
+  if(process.env.HR_VERIFY_KB==='1'){
+    await click('查看智能产品部画像')
+    await root.locator('.dm-section').first().waitFor()
+    assert.equal(await root.locator('.dm-section .sr-pressure').count(),0)
+    assert.equal(await root.locator('.dm-section .sr-care').count(),1)
+    await click('工作投入')
+    assert.match(await root.locator('.sr-pressure').innerText(),/均值在关注线内[\s\S]*111%/)
+    console.log('PASS session rule changes both home and detail, care remains visible')
+  }
   console.log('PASS 人力知识库 → 标签总览 → 语料管理 → 岗位与能力要求 → 保留搜索 → 首页')
 }
 
@@ -58,7 +67,7 @@ async function checkOrganizationStandards({root,click,save,page}){
   assert.match(await config.locator('.quickrule').nth(1).innerText(),/人员配置[\s\S]*正常/)
   assert.equal(await settings.locator('.quickrule').count(),4)
   assert.match(await settings.locator('[data-section=staff]').innerText(),/年轻型组织/)
-  assert.match(await settings.locator('[data-section=hours]').innerText(),/当日记录不全/)
+  assert.match(await settings.locator('[data-section=hours]').innerText(),/当日实际到岗\s*20 人/)
   if(process.env.HR_VERIFY_KNOWLEDGE==='1'){
     const initial=page.viewportSize()??await page.evaluate(()=>({width:innerWidth,height:innerHeight}))
     const dark=await page.evaluate(()=>document.body.hasAttribute('data-ds-dark-theme'))
@@ -104,8 +113,8 @@ async function checkOrganizationStandards({root,click,save,page}){
   await settings.locator('.results-tabs button').filter({hasText:'组织能力'}).click()
   assert.match(await trial.innerText(),/自评低于参考[\s\S]*9 条[\s\S]*7 人/)
   await save('技能试算')
-  await settings.locator('.results-tabs button').filter({hasText:'运行情况'}).click()
-  assert.match(await trial.innerText(),/当日实际到岗[\s\S]*—[\s\S]*110.0%[\s\S]*当日记录不全[\s\S]*工时投入方向/)
+  await settings.locator('.results-tabs button').filter({hasText:'工作投入'}).click()
+  assert.match(await trial.innerText(),/演示考勤[\s\S]*当日实际到岗[\s\S]*20 人[\s\S]*109.96%[\s\S]*当日休假[\s\S]*1 人[\s\S]*当日出差[\s\S]*1 人[\s\S]*工作投入方向/)
   await save('运行试算')
   await click('返回设置')
   await click('恢复推荐设置')
@@ -145,14 +154,14 @@ async function checkOrganizationStandards({root,click,save,page}){
   await click('组织能力')
   assert.equal(await dialogUI.locator('select').last().inputValue(),'3')
   await click('关闭')
-  await click('工时投入')
+  await click('工作投入')
   assert.match(await dialogUI.innerText(),/工作负荷\s*2 项需关注/)
   await click('增加岗位平均工时饱和度关注线')
   // A higher post threshold removes the average-only warning. One person still has three high months.
   assert.match(await dialogUI.innerText(),/工作负荷\s*1 项需关注/)
   assert.match(await dialogUI.innerText(),/连续三个月个人饱和度超过 110% 的人数为 1 人。岗位平均值超过 111%/)
   console.log('PASS one sustained workload warning survives the 111% job threshold')
-  assert.match(await dialogUI.innerText(),/出勤休假\s*当日记录不全/)
+  assert.match(await dialogUI.innerText(),/出勤休假\s*正常/)
   assert.match(await dialogUI.innerText(),/统计月份 20\d\d-\d\d/)
   await click('关闭')
   await click('重点工作')
@@ -192,5 +201,13 @@ async function checkOrganizationStandards({root,click,save,page}){
   await root.locator('tr.dm-line').first().waitFor()
   await click('组织洞察标准')
   await config.locator('.chooseBtn').waitFor()
+  if(process.env.HR_VERIFY_KB==='1'){
+    await click('岗位与人员')
+    await click('工作投入')
+    await click('增加岗位平均工时饱和度关注线')
+    await click('应用到本次试算')
+    await click('查看组织画像')
+    await click('应用到本次会话')
+  }
   console.log('PASS 知识管理、组织洞察标准、部门隔离、JD、职级、试算、恢复及标签规则')
 }

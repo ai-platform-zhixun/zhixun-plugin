@@ -7,11 +7,11 @@ const decision=(analysis:string,advice:string):Decision=>({analysis,advice})
 // Evaluate one possible internal route. Do not infer eligibility from a person's grade.
 function appScenario(d:StructureFacts){
   const {app,appGap,ratio,prof,goal,actual}=d
-  if(!app||!appGap||!goal.length||!ratio||app.short||app.over||d.missing.length)return
+  if(d.targetLabel!=='中级'||app?.name!=='智能应用岗'||!appGap||!goal.length||!ratio||app.short||app.over||d.missing.length)return
   const [low,mid,high]=actual
   for(let moves=appGap;moves<=app.levels[0];moves++){
     const after=[low-moves,mid+moves,high]
-    if(after.some((v,i)=>Math.abs(v*100-ratio[i]*prof)>5*prof))continue
+    if(after.some((v,i)=>Math.abs(v*100-ratio[i]*prof)>d.tolerance*prof))continue
     const toTarget=goal[1]-mid
     const exact=toTarget>=moves&&toTarget<=app.levels[0]&&low-toTarget===goal[0]&&high===goal[2]
     return {moves,after,toTarget:exact?toTarget:undefined}
@@ -20,7 +20,7 @@ function appScenario(d:StructureFacts){
 
 function gradeDecision(d:StructureFacts,scenario:ReturnType<typeof appScenario>){
   const {appGap,app,actual,goal,changes}=d
-  const local=app&&appGap?'智能应用岗只有 '+app.levels[1]+' 名中级人员，低于岗位最低要求。':''
+  const local=app&&appGap?app.name+'只有 '+d.targetCount+' 名'+d.targetLabel+'人员，低于岗位最低要求。':''
   if(!goal.length)return decision(local||'当前数据不足以判断职级梯队是否适合部门职责。','先明确各岗位独立承担工作的要求，再制定职级比例。')
   if(scenario&&app){
     const {moves,after}=scenario

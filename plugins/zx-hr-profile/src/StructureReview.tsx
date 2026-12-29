@@ -1,3 +1,4 @@
+import {DepartmentDetails,useDepartmentReport} from './DepartmentReview'
 import { AbilityBrief, PeopleEvidence } from './ProfessionalReview'
 import { InsightLogo } from './InsightLogo'
 import { type ReactNode } from 'react'
@@ -11,7 +12,7 @@ export function Reading({children}:{children:Review['grades']&{title?:string}}){
   return <div className="sr-reading"><strong><InsightLogo size={28}/>智询洞察</strong><div><b>{title||'分析'}</b>{analysis}<p><b>建议</b>{advice}</p></div></div>
 }
 export function Block({id,name,warning,action,children,reading,status}:{status?:string;id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:Review['grades']}){
-  return <section className={'sr-block sr-'+id} tabIndex={-1}>
+  return <section data-problem={warning} className={'sr-block sr-'+id} tabIndex={-1}>
     <header><h2>{name}</h2><span data-alert={warning}>{status??(warning?'需关注':'正常')}</span>{action}</header>
     <div className="sr-body">{children}</div>
     <Reading>{reading}</Reading>
@@ -50,10 +51,10 @@ function GradeBlock({data:d}:{data:Review}){
   return <Block id="grades" name="职级配置" warning={!!(d.changes.length||d.appGap)}
     reading={d.grades}>
     <div className="sr-gradegrid">
-      {d.goal.length>0&&<div className="sr-panel"><GradeChart data={d}/>
+      {d.goal.length>0&&<div className="sr-panel"><GradeChart data={d} warn={labels.map(v=>d.changes.some(k=>k.startsWith(v)))}/>
         <h3 className="sr-rule">岗位职级分布</h3><Stacks data={d}/></div>}
       <div className="sr-panel">
-        <div className="sr-caption"><h3>部门目标与实际人数</h3><span>允许浮动 ±5 个百分点</span></div>
+        <div className="sr-caption"><h3>部门目标与实际人数</h3><span>允许浮动 ±{d.tolerance} 个百分点</span></div>
         <table><thead><tr>{['职级','目标占比','目标','实际','差额'].map(h=><th key={h}>{h}</th>)}</tr></thead>
           <tbody>{labels.map((v,i)=>{
             const delta=d.actual[i]-d.goal[i]
@@ -63,7 +64,7 @@ function GradeBlock({data:d}:{data:Review}){
         </table>
         <h3 className="sr-rule">专业人员构成</h3>
         <div className="sr-ratios">{d.actual.map((n,i)=><div key={labels[i]}><span>{labels[i]}</span><b>{share(n,d.prof)}</b></div>)}</div>
-        {d.app&&<div className="sr-app"><b>智能应用岗 · 中级</b><span>至少 2 人</span><strong data-gap={!!d.appGap}>实际 {d.app.levels[1]} 人</strong></div>}
+        {d.app&&<div className="sr-app"><b>{d.app.name} · {d.targetLabel}</b><span>至少 {d.minimum} 人</span><strong data-gap={!!d.appGap}>实际 {d.targetCount} 人</strong></div>}
       </div>
     </div>
     {scenario&&<details className="sr-scenario">
@@ -78,28 +79,30 @@ function GradeBlock({data:d}:{data:Review}){
   </Block>
 }
 
-export function StructureReview({signals,name,people,back}:{signals:Signals;name:string;people:boolean;back:()=>void}){
-  const d=deriveStructure(signals)
+export function StructureReview({signals,name,people,back,extract=false}:{extract?:boolean;signals:Signals;name:string;people:boolean;back:()=>void}){
+  const model=useDepartmentReport(signals)
+  const d=model?.d??deriveStructure(signals)
+  if(people&&model)return <DepartmentDetails {...{name,back,model,tab:2}}/>
   if(!d)return null
   const {policy:p,jobs}=d
   const first=Math.max(0,d.cap-3)
-  return <div className="sr-review">
-    <div className="sr-top"><button onClick={back}><I k="back" s={17}/>返回智询洞察</button>
+  return <div className="sr-review" data-extract={extract}>
+    {!extract&&<div className="sr-top"><button onClick={back}><I k="back" s={17}/>返回智询洞察</button>
       <h1>{name} · {people?'人员配置':'组织结构'}</h1>
       <span>核编 <b>{signals.facts.slots}</b>　 在册 <b>{p.count}</b>　 在岗 <b>{p.onDuty}</b></span>
-    </div>
+    </div>}
     {people?<PeopleEvidence signals={signals} data={d}/>:<>
-      <Block id="roles" name="岗位设置" warning={!!d.missing.length} reading={d.roles}>
+      {(!extract||!!d.missing.length)&&<Block id="roles" name="岗位设置" warning={!!d.missing.length} reading={d.roles}>
         <div className="sr-tree"><b>{p.label}</b><div>{jobs.map(j=>
           <div key={j.label} title={j.task}><strong>{j.name}</strong><span>编制 {j.slots} 人</span></div>)}</div></div>
-      </Block>
-      <Block id="seats" name="岗位编制" warning={!!d.gaps.length} reading={d.seats}>
+      </Block>}
+      {(!extract||!!d.gaps.length)&&<Block id="seats" name="岗位编制" warning={!!d.gaps.length} reading={d.seats}>
         <table><thead><tr>{['岗位','核编',...(signals.facts.frozen?['冻结']:[]),'在册','在岗','余缺'].map(h=><th key={h}>{h}</th>)}</tr></thead>
           <tbody>{jobs.map(j=><tr key={j.label}><td>{j.name}</td><td>{j.slots}</td>{!!signals.facts.frozen&&<td>{j.frozen}</td>}
             <td>{j.n}</td><td>{j.on}</td><td data-gap={!!(j.short||j.over)}>{j.short?'缺 '+j.short:j.over?'超 '+j.over:'配齐'}</td></tr>)}</tbody>
         </table>
-      </Block>
-      <Block id="managers" name="管理人员配比" warning={d.managerIssue} reading={d.managers}>
+      </Block>}
+      {(!extract||d.managerIssue)&&<Block id="managers" name="管理人员配比" warning={d.managerIssue} reading={d.managers}>
         <div className="sr-managergrid">
           <div className="sr-tiers">{[first,first+1,first+2].map(i=><div key={i} data-current={i+2===d.cap}>
             <span>{i?16+i*15:1}～{30+i*15} 人</span>
@@ -110,8 +113,8 @@ export function StructureReview({signals,name,people,back}:{signals:Signals;name
             <tbody><tr><td>正职</td><td>{p.expected}</td><td>{p.heads}</td></tr><tr><td>副职</td><td>{p.planned}</td><td>{p.deputies}</td></tr></tbody>
           </table>
         </div>
-      </Block>
-      <GradeBlock data={d}/>
+      </Block>}
+      {(!extract||d.changes.length>0||d.appGap>0)&&<GradeBlock data={d}/>}
     </>}
   </div>
 }

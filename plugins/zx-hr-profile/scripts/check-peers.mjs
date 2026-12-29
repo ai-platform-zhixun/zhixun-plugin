@@ -19,7 +19,7 @@ export async function checkPeers(page,out,desktop=false){
     assert.equal(await at('.oi-summary h2 i svg').count(),3)
   }
   const tabs=async (n,exclude)=>{
-    for(const [i,label] of ['组织结构','人员配置','组织能力','工时投入'].entries()){
+    for(const [i,label] of ['组织结构','人员配置','组织能力','工作投入'].entries()){
       await at('.pr-dimensions button').filter({hasText:label}).click()
       await at('.pc-back').waitFor()
       await chapter(i).locator('.pc-table button').nth(n-1).waitFor()
