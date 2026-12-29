@@ -1,20 +1,12 @@
 import {useRef,useState} from 'react'
 import {recommendations,topMotives,type Assessment,type Indicator} from './assessment-report'
+import {behaviorLabel,healthTopic,workFindings} from './assessment-language'
 
 type Subject={name:string;unit:string;gender?:string|null}
 const chapters=['综合评价','典型特征','能力分析','动力类型分析']
 const sections=[['岗位工作能力',0,4],['个性特质',4,14],['心理健康',14,17]] as const
 const duration=(n:number)=>Math.floor(n/60)+' 分 '+n%60+' 秒'
 const average=(items:Indicator[])=>Number((items.reduce((n,p)=>n+p.score,0)/items.length).toFixed(2))
-
-// In this scale a higher health score describes fewer difficulties, not more symptoms.
-function finding(p:Indicator){
-  const high=p.grade==='优势'
-  if(p.name==='偏执')return high?'偏执（较少猜疑）':'偏执（较易猜疑）'
-  if(p.name==='抑郁')return high?'抑郁（较少持续低落）':'抑郁（低落感易持续）'
-  if(p.name==='焦虑')return high?'焦虑（较少紧张）':'焦虑（容易紧张）'
-  return p.name
-}
 
 function ScoreProfile({items,jump}:{items:Indicator[];jump:(key:string)=>void}){
   const curve=items.map((item,i)=>[i*100+50,20*(9-item.score)].join(',')).join(' ')
@@ -26,10 +18,14 @@ function ScoreProfile({items,jump}:{items:Indicator[];jump:(key:string)=>void}){
       <svg viewBox="0 0 1700 160" preserveAspectRatio="none" aria-hidden="true">
         <polyline points={curve} vectorEffect="non-scaling-stroke" fill="none" stroke="currentColor" strokeWidth="2"/>
       </svg>
-      {items.map(p=><button type="button" key={p.name} data-grade={p.grade} onClick={()=>jump(p.name)}
-        aria-label={p.name+' '+p.score+' 分，'+p.grade+'，查看释义'}>
-        <strong style={{top:(9-p.score)*12.5+'%'}}>{p.score}</strong><span>{p.name}</span>
-      </button>)}
+      {items.map(p=>{
+        const topic=healthTopic(p.name)
+        const meaning=topic?p.description:behaviorLabel(p.name,p.grade)??p.grade
+        return <button type="button" key={p.name} data-grade={topic?undefined:p.grade} onClick={()=>jump(p.name)}
+          title={p.description} aria-label={(topic??p.name)+' '+p.score+' 分，'+meaning+'，查看释义'}>
+          <strong style={{top:(9-p.score)*12.5+'%'}}>{p.score}</strong><span>{topic??p.name}</span>
+        </button>
+      })}
     </div>
   </div>
 }
@@ -56,9 +52,9 @@ function Evaluation({report,subject,jump}:{report:Assessment;subject:Subject;jum
     <h4>素质画像<small>测评者得分 · 9 分制</small></h4>
     <ScoreProfile items={report.points} jump={jump}/>
     <div className="ar-findings">{['优势','待发展'].map((grade,i)=>{
-      const selected=report.points.filter(p=>p.grade===grade)
+      const selected=workFindings(report.points,grade)
       return <div key={grade} data-grade={grade}><b>{i?'不足':'优势'}</b>
-        <span>{selected.length?selected.map(finding).join('、'):'本次测评未列出'}</span></div>
+        <span>{selected.length?selected.map(p=>behaviorLabel(p.name,p.grade)).join('、'):'本次测评未列出'}</span></div>
     })}</div>
     <h4>动力偏好<small>工作价值观前三项</small></h4>
     <div className="ar-top">{best.map((m,i)=><div key={m.name}>
@@ -70,10 +66,10 @@ function Features({report}:{report:Assessment}){
   return <>
     {report.featureIntro&&<p>{report.featureIntro}</p>}
     <div className="ar-features">{['优势','待发展'].map((grade,i)=>{
-      const items=report.points.filter(p=>p.grade===grade&&p.application)
+      const items=workFindings(report.points,grade).filter(p=>p.application)
       return <div key={grade} data-grade={grade}>
         <h4>{i?'避免劣势':'发挥优势'}<small>{items.length} 项</small></h4>
-        {items.map(p=><article key={p.name}><b>{p.name}<span>{p.score} 分</span></b><p>{p.application}</p></article>)}
+        {items.map(p=><article key={p.name}><b>{behaviorLabel(p.name,p.grade)}<span>{p.name} · {p.score} 分</span></b><p>{p.application}</p></article>)}
         {!items.length&&<p>本次报告未列出此类建议。</p>}
       </div>
     })}</div>
@@ -81,6 +77,14 @@ function Features({report}:{report:Assessment}){
 }
 
 function Scale({p,selected,onSelect}:{p:Indicator;selected:boolean;onSelect?:()=>void}){
+  const topic=healthTopic(p.name)
+  if(topic)return <div className="ar-indicator ar-health" data-anchor={p.name} data-selected={selected} tabIndex={-1}>
+    <div className="ar-health-score">
+      <div><b>{topic}</b><small>原量表 · {p.name}</small></div>
+      <div><b>{p.score}</b> / 9</div>
+    </div>
+    <div><p>{p.description}</p>{p.application&&<p>{p.application}</p>}</div>
+  </div>
   const content=<><span>{p.name}</span><span><i><i style={{width:p.score*100/9+'%'}}/></i><b>{p.score}</b></span><span>{p.grade}</span></>
   return <div className="ar-indicator" data-anchor={p.name} data-selected={selected} tabIndex={-1}>
     {onSelect?<button type="button" className="ex-scale" data-grade={p.grade}
@@ -95,7 +99,9 @@ function Analysis({report,selected,select}:{report:Assessment;selected:string;se
     const points=report.points.slice(start,end)
     return <section className="ar-scales" key={label} aria-label={label} data-anchor={label} tabIndex={-1}>
       <h4>{label}<em>{average(points)}</em><small> / 9</small></h4>
-      <div className="ar-table-head"><span>指标</span><span>得分及等级</span><span>释义</span></div>
+      {label==='心理健康'
+        ?<div className="ar-table-head"><span>关注方面</span><span>原始得分</span><span>测评表现</span></div>
+        :<div className="ar-table-head"><span>指标</span><span>得分及等级</span><span>释义</span></div>}
       {points.map(p=><Scale p={p} key={p.name} selected={selected===p.name}
         onSelect={start===4?()=>select(p.name):undefined}/>)}
     </section>

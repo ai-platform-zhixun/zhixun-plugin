@@ -18,6 +18,10 @@ test('性格标签照录报告等级，五因素高低、指标分值不参与�
   assert.deepEqual(p.positive.map(t=>t.title),['责任感'])
   assert.equal(p.positive[0].description,'勇于担当')
   assert.deepEqual(p.cautions.map(t=>t.title),['自觉自律'])
+  assert.equal(p.positive[0].label,'勇于担当')
+  assert.equal(p.cautions[0].label,'自我约束不足')
+  assert.match(p.brief,/勇于担当.*自我约束不足/)
+  assert.doesNotMatch(p.brief,/责任感|自觉自律/)
   assert.equal(p.axes.length,10)
   assert.doesNotMatch(p.brief,/创新精神/)
   for(const changed of [{等级:'好'},{得分:'10'},{测评日:'2027-01-01'},{指标:'学习能力'},{指标:'自信'},{释义:''}]){

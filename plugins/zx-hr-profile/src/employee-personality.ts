@@ -1,3 +1,5 @@
+import {behaviorLabel} from './assessment-language.ts'
+
 type Row=Record<string,string>
 const definitions=[
   ['外向性','先思后说','主动交流','更习惯先独立梳理，再带着结论参加讨论。','更习惯边交流边形成想法，愿意主动发起讨论。'],
@@ -7,7 +9,7 @@ const definitions=[
   ['开放性','偏好熟悉方法','探索新法','面对新问题时，倾向于先采用熟悉的做法。','愿意接触不同观点，尝试新的解决办法。']
 ] as const
 
-type Trait = {title:string;basis:string;description:string}
+type Trait = {title:string;label:string;basis:string;description:string}
 
 const workplaceItems=['责任感','自信','自觉自律','积极主动','坚韧不拔','合作精神','沟通意识','严谨细致','创新精神','内归因']
 const validDay=(day:string,when:string)=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=when&&
@@ -24,11 +26,11 @@ function workplaceReport(rows:Row[],when:string){
   const axes=rows.map(r=>({name:r.指标,value:Number(r.得分),tag:r.等级,description:r.释义}))
   const byGroup=(level:string):Trait[]=>axes.filter(a=>a.tag===level)
     .sort((a,b)=>level==='优势'?b.value-a.value:a.value-b.value)
-    .map(a=>({title:a.name,description:a.description,basis:a.tag+' · '+a.value+' 分'}))
+    .map(a=>({title:a.name,label:behaviorLabel(a.name,a.tag)??a.description,description:a.description,basis:a.tag+' · '+a.value+' 分'}))
   const positive=byGroup('优势'),cautions=byGroup('待发展')
   const tags=positive.map(t=>t.title)
-  const brief='性格测评'+(tags.length?'显示，优势为'+tags.join('、'):'未列出突出优势')+
-    (cautions.length?'，待发展项为'+cautions.map(t=>t.title).join('、'):'')+'。'
+  const brief='性格测评'+(positive.length?'显示，'+positive.map(t=>t.label).join('、'):'未列出突出优势')+'。'+
+    (cautions.length?'需要留意的表现有'+cautions.map(t=>t.label).join('、')+'。':'')
   const pick=tags[0]??cautions[0]?.title
   return {axes,tags,positive,cautions,day,brief,primary:Math.max(0,axes.findIndex(a=>a.name===pick)),report:true}
 }
