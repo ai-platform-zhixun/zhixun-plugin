@@ -2,6 +2,36 @@ import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {checkEmployeeDialogue} from './check-employee-dialogue.mjs'
 
+export async function checkEmployeeGrid(board){
+  const summary=board.locator('.ex-leader')
+  const cards=summary.locator('.ex-cards')
+  const shape=()=>cards.evaluate(el=>{
+    const boxes=Array.from(el.children,card=>card.getBoundingClientRect())
+    return [new Set(boxes.map(b=>b.left)).size,new Set(boxes.map(b=>b.top)).size]
+  })
+  // Match the CSS container query even when the workbench is zoomed.
+  const width=await board.evaluate(el=>new Promise(resolve=>{
+    const observer=new ResizeObserver(([entry])=>{
+      observer.disconnect()
+      resolve(entry.contentRect.width)
+    })
+    observer.observe(el)
+  }))
+  const expected=width>=1160?[3,2]:width<=850?[1,6]:[2,3]
+  assert.deepEqual(await shape(),expected)
+  assert.equal(await summary.getAttribute('data-layout'),'three')
+  const choice=board.locator('.ec-layout')
+  if(await choice.isVisible()){
+    assert.equal(await choice.locator('[data-columns=three]').getAttribute('aria-pressed'),'true')
+    for(const [mode,grid] of [['two',[2,3]],['three',[3,2]]]){
+      const button=choice.locator('[data-columns='+mode+']')
+      await button.click()
+      assert.equal(await button.getAttribute('aria-pressed'),'true')
+      assert.deepEqual(await shape(),grid)
+    }
+  }
+}
+
 // Limit this check and any local screenshots to the synthetic department.
 export async function checkEmployee(page,out,{desktop=false}={}){
   const shell=page.locator('.zx-hr:visible').first()
@@ -37,7 +67,7 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   assert.ok(note.length>=25)
   assert.equal(await board.locator('.ec-tile').count(),6)
   assert.equal(await board.locator('.ec-foot>:not(b)').count(),0)
-  assert.equal(await board.locator('.ex-leader').getAttribute('data-layout'),'two')
+  await checkEmployeeGrid(board)
   assert.doesNotMatch(note,/原岗成绩|参评 \d+ 年|两方各占|同版测评/)
   assert.equal(await board.locator('.ep-note').count(),0)
   assert.ok(await board.locator('.ex-career li').count())
