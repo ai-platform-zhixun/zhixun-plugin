@@ -132,7 +132,9 @@ export function AssessmentReport({report,subject}:{report:Assessment;subject:Sub
     const top=scroll?.getBoundingClientRect().top??0
     const pinned=scroll?.querySelector<HTMLElement>('.ec-pin')?.getBoundingClientRect().height??0
     const heading=target.closest<HTMLElement>('.ar-scales')
-    const dest=heading&&heading.querySelectorAll('.ar-indicator').length<=4?heading:target
+    // Keep the group in view only when it fits below the fixed employee card.
+    const available=(scroll?.clientHeight??window.innerHeight)-pinned-30
+    const dest=heading&&heading.getBoundingClientRect().height<=available?heading:target
     const offset=dest.getBoundingClientRect().top-top-pinned-15
     target.focus({preventScroll:true})
     if(scroll)scroll.scrollTop+=offset
