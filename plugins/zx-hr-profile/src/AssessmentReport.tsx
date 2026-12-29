@@ -56,7 +56,7 @@ function Evaluation({report,subject,jump}:{report:Assessment;subject:Subject;jum
     <div className="ar-findings">{['优势','待发展'].map((grade,i)=>{
       const selected=workFindings(report.points,grade)
       return <div key={grade} data-grade={grade}><b>{i?'不足':'优势'}</b>
-        <span>{selected.length?selected.map(p=>behaviorLabel(p.name,p.grade)).join('、'):'本次测评未列出'}</span></div>
+        {selected.length?<ul>{selected.map(p=><li key={p.name}>{behaviorLabel(p.name,p.grade)}</li>)}</ul>:<span>本次测评未列出</span>}</div>
     })}</div>
     <h4>动力偏好<small>工作价值观前三项</small></h4>
     <div className="ar-top">{best.map((m,i)=><div key={m.name}>
