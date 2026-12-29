@@ -226,7 +226,7 @@ def workload(staff):
     return {"平均周工时":float((Decimal(str(sum(s["total_hours"] or 0 for s in staff)))/weeks).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)) if weeks else None,
             "有效人周":weeks,"平均下班时间":f"{minutes//60:02d}:{minutes%60:02d}" if minutes is not None else None,
             "有效打卡条数":punches,"年内已完成出差次数":sum(trips) if trips else None,
-            "人均休假天数":mean(leaves),"休假有效人数":len(leaves),"演示标记人数":sum(s["is_demo"] is True for s in staff),
+            "人均休假天数":mean(leaves),"休假有效人数":len(leaves),
             "说明":"按同日工作摘要，年内至统计日。仅有效人周和打卡，工作量不能推断效率或个人表现。"}
 
 
@@ -251,10 +251,9 @@ def history_grades(cur,ids,person):
 
 def work(cur,staff,ids,detail):
     base=workload(staff)
-    result={k:v for k,v in base.items() if k not in ("说明","人均休假天数","演示标记人数") and v is not None}
+    result={k:v for k,v in base.items() if k not in ("说明","人均休假天数") and v is not None}
     result["人均休假天数" if len(ids)>1 else "休假天数"]=base["人均休假天数"]
     result["完整周"]="2026-12-07至12-13"
-    result["工作摘要演示标记人数"]=base["演示标记人数"]
     if base["有效人周"]:
         result["完整周合计小时"]=round(sum(s["total_hours"] or 0 for s in staff if s["weeks"]),2)
     if detail:
