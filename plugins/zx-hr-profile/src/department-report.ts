@@ -1,11 +1,10 @@
 import {staffPanels} from './staff-panels.ts'
 import type {StaffData,PersonnelRules} from './staff-rules.ts'
 import {defaultTags,labelGroups} from './knowledge/department-tags.ts'
-import {lacksAdvancedSkill} from './skill-coverage.ts'
+import {capabilityPanels,type Skill} from './capability-panels.ts'
 import type {Signals} from './org-reading.ts'
 import type {WorkSummary} from './work-priorities.ts'
 import {deriveStructure,shortRole,type Review} from './structure-review.ts'
-import {skillRows} from './review-evidence.ts'
 
 type Triple=[string,number,number]
 export type DepartmentEvidence={
@@ -15,58 +14,19 @@ export type DepartmentEvidence={
  jobRates:[string,number][];tripMax:number;rank:number[];load:[string,string,(number|null)[]][];periods:string[]
  time:[string,string,boolean,string,number][];leave:Triple[]
 }
-export type Criteria=PersonnelRules & {tags?:string[];rankPercent?:number;rankMonths?:number;fresh?:number;young?:number;standard?:Record<string,number[]>;load?:number;leave?:number
+export type Criteria=PersonnelRules & {skillMin?:Record<string,number>;strategyMin?:Record<string,number>;tags?:string[];rankPercent?:number;rankMonths?:number;fresh?:number;young?:number;standard?:Record<string,number[]>;load?:number;leave?:number
  personal?:number;duration?:number;durationLong?:number;tripLimit?:number;planGap?:number;coordination?:number;expertMin?:number
  ratio?:number[];min?:number;tolerance?:number;scope?:boolean;role?:string
  requiredJobs?:string[];quotas?:Record<string,number>;chief?:number;deputy?:number;firstBand?:number;band?:number;baseManagers?:number;increment?:number}
 export const defaults={rankPercent:10,rankMonths:3,fresh:25,young:50,load:110,leave:20,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1}
 export type Row=[string,...number[]]
-export type Panel={tab:number;id:string;area:string;name:string;kind:'bars'|'heat'|'compare'|'ring'|'tiles'|'trend'|'stack'|'table'
+export type Panel={skills?:Skill[];tab:number;id:string;area:string;name:string;kind:'bars'|'heat'|'compare'|'ring'|'tiles'|'trend'|'stack'|'table'
  comparison?:[string,number][];labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;rankRule?:{flagged:boolean;percent:number;months:string[];peers:number;limit:number};highlight?:string[];detail?:string[];fact?:string}
 export const tabs=['','组织结构','人员配置','组织能力','工作投入']
 const pct=(a:number,b:number)=>b>0?+(100*a/b).toFixed(1):0
 const signed=(v:number)=>(v>0?'+':'')+Number(v.toFixed(1))
 const sum=(a:number[])=>a.reduce((v,n)=>v+n,0)
 const uniq=(a:string[])=>Array.from(new Set(a))
-function ability(s:Signals,e:DepartmentEvidence,w:WorkSummary,c:typeof defaults & Criteria):Panel[]{
- const rows=skillRows(s).map(r=>{
-   const lines=s.team.staffing?.posts?.find(p=>shortRole(p.label)===r.job)?.register?.filter(x=>x[0]===r.name)??[]
-   const gaps=[0,0,0],levels=c.standard?.[r.job]??[1,2,2]
-   for(const [,band,,...bins] of lines)gaps[band]+=sum(bins.slice(0,levels[band]))
-   const below=sum(gaps)
-   const advanced=lacksAdvancedSkill(r.job,r.name,r.senior,r.seniorKnown,r.expert,c.expertMin)
-   return {...r,lines,gaps,below,advanced,key:r.job+' · '+r.name}
- })
- const pending=rows.filter(r=>r.below||r.advanced).sort((a,b)=>Number(b.advanced)-Number(a.advanced)||b.below-a.below)
- const under=pending.filter(r=>r.below), keys=under.map(r=>r.key)
- const app=rows.find(r=>r.advanced), model=under.find(r=>r.name==='模型评测')
- const development=rows.find(r=>r.job==='智能应用岗'&&r.name==='智能应用开发')
- const tiers:Row[]=(development?.lines??[]).map(([,band,,...bins])=>[['初级及以下','中级','高级及以上'][band],...bins])
- const total=sum(rows.map(x=>x.total)),bad=sum(rows.map(x=>x.below)),unknown=sum(rows.map(x=>x.missing))
- const empty=e.required.filter(x=>!x[2]),top=e.ext.filter(a=>a[2]>0)
- const shared=w.skills.filter(x=>pending.some(r=>r.name===x.name)).sort((a,b)=>b.tasks.length-a.tasks.length)
- const common=shared[0]
- const titles=['组织能力全貌','专业能力匹配','专业人才储备','组织发展潜力']
- function panel(i:number,p:Omit<Panel,'tab'|'area'>):Panel{return {tab:3,area:titles[i],...p}}
- return [
- panel(0,{id:'ability',name:'核心能力画像',kind:'heat',labels:['了解','熟悉','熟练','精通'],rows:rows.map(r=>[r.name,...r.bins]),keys:[],title:'从 '+rows.length+' 项岗位必需技能看专业力量',analysis:'按对应岗位登记，'+rows.slice().sort((a,b)=>b.bins[3]-a.bins[3]).slice(0,2).map(r=>r.name+'有 '+(r.bins[2]+r.bins[3])+' 人达到熟练及以上').join('，')+'。',advice:'从已有优势领域选择专业交流人选，分配职责时再看具体职级要求。'}),
- panel(0,{id:'coverage',name:'能力需求覆盖',kind:'ring',rows:[['已有登记',e.required.length-empty.length],['未见登记',empty.length]],labels:['所需技能'],keys:[],title:'岗位要求的 '+e.required.length+' 项技能中已有 '+(e.required.length-empty.length)+' 项登记',analysis:empty.length?'未见登记的有 '+empty.map(x=>x[0]+'（'+x[1]+'）').join('、')+'。登记覆盖与达到岗位标准分别判断。':'各项要求均有相应登记。',advice:'先对照技能别名和业务方向，优先项未登记不直接判断缺人。',detail:e.required.map(([n,k,v])=>n+' · '+k+' · '+v+' 人')}),
- panel(1,{id:'register',name:'岗位能力匹配',kind:'stack',labels:['达到参考','低于参考','未登记'],rows:rows.map(r=>[r.name,r.total-r.below-r.missing,r.below,r.missing]),keys,
- title:model?'模型评测能力仍不完善':bad?'部分岗位技能低于职级参考':'已登记的技能达到岗位参考',
- analysis:(model?model.job+'中有 '+model.below+' 人的模型评测登记低于参考。':'')+'共 '+total+' 项人岗技能对照，低于参考 '+bad+' 项，未登记 '+unknown+' 项。'+(bad?'同一人可能涉及多个技能。':''),
- advice:model?'加强模型评价指标设计与质量分析力量，统筹算法和评测岗位的专业分工。':bad?'按下方差距明细安排同专业支持，结合实际成果评定。':'按岗位分级要求持续观察。',detail:under.map(r=>r.key+' · 低于参考 '+r.below+' 人')}),
- panel(1,{id:'skill-grade',name:'职级能力匹配',kind:'heat',labels:['初级','中级','高级及以上'],rows:rows.map(r=>[r.name,...r.gaps]),keys:[],highlight:under.map(r=>r.name),
- title:'按职级查看低于参考的人数',analysis:model?'模型评测差距中，中级及以上有 '+(model.gaps[1]+model.gaps[2])+' 人。技能差异不能用职级高低解释。':'对照每个岗位各职级适用的最低技能水平，缺登记不计入差距。',advice:'把技能差异与专业方向、实际成果对照，避免依据自评直接调整职级。'}),
- panel(2,{id:'advanced',name:'专业能力梯队',kind:'heat',labels:['了解','熟悉','熟练','精通'],rows:tiers,highlight:app?['高级及以上']:[],keys:app?[app.key]:[],
- title:app?'智能应用开发缺少高级能力':'智能应用开发高级能力覆盖',analysis:app?'智能应用岗 '+app.senior+' 名高级及以上人员中，'+app.expert+' 人自评精通开发，参考下限 '+c.expertMin+' 人。基础开发有人承担，复杂场景的专业储备偏薄。':'只对设置了精通人数下限、且高级人员已完整登记的技能判断缺口。',advice:app?'补充或培养能负责复杂智能应用架构设计与性能优化的核心骨干。':'结合项目成果维持不同层次的专业分工。'}),
- panel(2,{id:'concentration',name:'关键能力集中度',kind:'bars',labels:['熟练及以上人数'],rows:rows.map(r=>[r.name,r.bins[2]+r.bins[3]]),keys:[],
- fact:e.concentration.map(([k,n])=>n+' 人有 '+k+' 项技能达到熟练及以上').join('，'),title:'按人去重观察多项技能集中情况',analysis:e.concentration.map(([k,n])=>n+' 人有 '+k+' 项本岗必需技能达到熟练及以上').join('，')+'。单项人数不能相加为团队人数。',advice:'对高水平登记集中在一人的技能安排经验共享，未设覆盖下限时不判短缺。'}),
- panel(3,{id:'additional',name:'复合能力储备',kind:'tiles',labels:['熟练及以上人数'],rows:top.slice(0,6).map(r=>[r[0],r[2]]),keys:[],
- fact:'额外登记 '+e.ext.length+' 项，其中 '+top.length+' 项有人达到熟练及以上。',title:e.extraPeople+' 人具备额外的熟练技能',analysis:'扣除全部岗位已列技能后，按编号还有 '+e.ext.length+' 项额外登记，其中 '+top.length+' 项有人自评熟练及以上。',advice:'开展知识工程或模型训练前，先从已有相关技能的人员中寻找内部人选。',detail:e.ext.map(([n,a,b])=>n+' · '+a+' 人登记，'+b+' 人熟练及以上')}),
- panel(3,{id:'support',name:'业务发展能力支撑',kind:'bars',labels:['关联重点工作数'],rows:w.skills.map((x):Row=>[x.name,x.tasks.length]).sort((a,b)=>b[1]-a[1]).slice(0,6),keys:[],title:common?common.name+'影响 '+common.tasks.length+' 项重点工作':'按工作方向对照人才储备',
- analysis:common?'涉及'+common.tasks.join('、')+'。多项工作共同依赖该能力，补强后能支持多个方向。':'工作需求与岗位技能按名称关联，未匹配时先核对名称。',advice:'先利用内部专业储备，再结合工作规模考虑调整岗位标准。',detail:w.skills.map(x=>x.name+' · '+x.tasks.join('、')+' · '+(e.required.some(r=>r[0]===x.name)?'岗位已列':e.ext.some(r=>r[0]===x.name)?'有额外登记':'未匹配同名技能'))})]
-}
-
 function workload(s:Signals,e:DepartmentEvidence,c:typeof defaults){
  const high=(n:number|null)=>n!=null&&n>c.personal
  const streaks=e.load.map(([job,grade,series])=>{
@@ -198,7 +158,7 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  const d=deriveStructure(s,c)
  if(!d||!e?.staff||!d.smart||!s.review?.months?.length||s.review.months.length<2||!e.load.length||!e.periods.length||!d.prof)return
  const hours=workload(s,e,c)
- const items=[...staffPanels(s,d,c),...ability(s,e,work,c),...hours.items]
+ const items=[...staffPanels(s,d,c),...capabilityPanels(s,c),...hours.items]
  const flagged=(tab:number)=>items.filter(p=>p.tab===tab&&p.keys.length)
  const structure=[
    ...d.missing.map(name=>name+'尚未设岗'),
@@ -212,7 +172,7 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  for(const panel of flagged(3)){
    panel.keys.forEach((key,i)=>{
      const item=panel.id==='register'?panel.detail?.[i]??key:panel.title
-     skills.set(key,skills.has(key)?skills.get(key)+'，高级能力不足':item)
+     skills.set(key,skills.has(key)?skills.get(key)+'，高级能力不足':panel.id==='concentration'||panel.id==='support'?panel.name+' · '+key.slice(3):item)
    })
  }
  const issues=[[],structure,flagged(2).map(p=>p.title),Array.from(skills.values()),flagged(4).map(p=>p.title)]

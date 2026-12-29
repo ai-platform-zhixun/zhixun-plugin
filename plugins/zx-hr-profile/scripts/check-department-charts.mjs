@@ -50,6 +50,7 @@ export async function checkDepartmentCharts(page,out,desktop=false){
    if(i===1)await at('[data-team-row=人员配置]').click()
    else await click(label+'维度详情')
    await at('.sr-top').waitFor()
+   await page.mouse.move(1,1)
    if(i>0){
     assert.equal(await at('.dm-review [data-item]').count(),8)
     assert.equal(await at(i===1?'.pf-summary':'.dm-review .sr-top + .dm-brief').count(),1)
@@ -65,9 +66,26 @@ export async function checkDepartmentCharts(page,out,desktop=false){
     }
     if(out)await at(i===1?'.pf-section':'.dm-area').first().screenshot({path:join(out,label+'-详情.png')})
    }
+   if(i===2){
+     await at('.ca-heat tbody button').filter({hasText:'智能应用开发'}).click()
+     assert.match(await at('.ca-note').innerText(),/开发/)
+     assert.match(await at('.ca-score').first().innerText(),/低于要求\s*2 人/)
+     await at('.ca-heat tbody button').filter({hasText:'模型评测'}).click()
+     assert.match(await at('.ca-note').innerText(),/中高级/)
+     assert.equal(await at('.ca-card').count(),8)
+     if(out)await at('.dm-area').first().screenshot({path:join(out,'技能联动.png')})
+   }
    await click('返回智询洞察')
    await cards.last().waitFor()
  }
+ const tools=root.getByRole('tab',{name:'通用工具',exact:true})
+ if(await tools.count()){
+   await tools.click()
+   assert.equal(await root.getByRole('button',{name:'上报文件生成',exact:true}).count(),1)
+   await root.getByRole('tab',{name:'画像',exact:true}).click()
+   assert.equal(await names.locator('p').count(),0)
+   assert.ok(!(await board.innerText()).includes(person))
+ }else{
  await click('汇报')
  await at('.oi-board[data-report=true] .di-card').last().waitFor()
  assert.equal(await names.count(),0)
@@ -76,6 +94,7 @@ export async function checkDepartmentCharts(page,out,desktop=false){
  assert.equal(await board.locator('button[aria-label$="维度详情"]').count(),0)
  await click('汇报')
  await at('.oi-board[data-report=false] .di-card').last().waitFor()
+ }
  await at('.v2-main:visible').first().evaluate(el=>el.scrollTop=0)
- console.log('PASS shared graphs, alert-only extraction, all detail routes, 24 analyses and report privacy')
+ console.log('PASS shared graphs, alert-only extraction, all detail routes, 24 analyses and privacy after return')
 }
