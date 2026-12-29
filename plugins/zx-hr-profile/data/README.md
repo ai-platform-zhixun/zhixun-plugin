@@ -21,3 +21,7 @@
 - `python/` 存放 Windows 离线运行环境。
 
 禁止从外层单库、CSV 或网络回退。数据库、用户副本和 Python 运行环境不随源码提交。见[部署和复验](../docs/local-data.md)。
+
+## 历史资料
+
+GitHub 主分支另存 [1,532 人单库快照](hr-profile.duckdb)、[CSV 索引](csv/README.md) 和 [V1.3 模型](../docs/standard-hr-model/README.md)。这些归档只供历史复核，不参与工作台打包、启动和缺失数据回退。
