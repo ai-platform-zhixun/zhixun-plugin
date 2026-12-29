@@ -1,8 +1,9 @@
 import type { LocalMember } from './LocalRoster'
 import type { FocusProfile } from './focus-reading'
-import { serviceYears } from './employee-file.ts'
+import {compareFeedback} from './employee-personality.ts'
+import { highestEducation, serviceYears } from './employee-file.ts'
 import { performanceReview } from './employee-performance.ts'
-import { employeeTopics } from './employee-reading.ts'
+import { employeeTopics, employeeLevels } from './employee-reading.ts'
 
 export type TalentMember = LocalMember & {path:number[]}
 export const tagFields = ['登记技能','岗位','专业方向','职级','重点工作'] as const
@@ -47,13 +48,10 @@ export function findPeople(items:Talent[],text:string,tags:Tag[],any:boolean){
   })
 }
 
-export function choosePair(ids:string[],items:Talent[]){
-  return [...new Set(ids)].filter(id=>items.some(t=>t.member.id===id&&!t.member.record?.review)).slice(0,2)
-}
-
-export function splitSkills(a:Talent,b:Talent){
-  const left=new Set(a.skills),right=new Set(b.skills)
-  return {both:a.skills.filter(s=>right.has(s)),left:a.skills.filter(s=>!right.has(s)),right:b.skills.filter(s=>!left.has(s))}
+export const comparisonLimit=4
+export function choosePeople(ids:string[],items:Talent[]){
+  const allowed=new Set(items.filter(t=>!t.member.record?.review).map(t=>t.member.id))
+  return [...new Set(ids)].filter(id=>allowed.has(id)).slice(0,comparisonLimit)
 }
 
 type Snapshot={revision:string;date:string}
@@ -73,24 +71,94 @@ export function factsFor(data:ResponseData,m:TalentMember,scope:Snapshot){
   const year=Number(when.slice(0,4))-1
   const jobs=rows(0,'岗位与职责').filter(r=>r.关系==='主岗'&&r.生效日&&r.生效日<=when&&(!r.止日||r.止日>=when))
   const start=jobs.length===1&&jobs[0].岗位===m.job&&jobs[0].部门===m.department?jobs[0].生效日:undefined
-  const performance=performanceReview(rows(4,'年度考核'),when,start).annual.find(r=>Number(r.year)===year)
-  const book=rows(4,'绩效记录').filter(r=>Number(r.年度)===year)
+  const context=m.record?undefined:p.employeeContext
+  const reviews=performanceReview(rows(4,'年度考核'),when,start).annual
+  const annual=new Map<number,{result:string;period?:string;standard?:string}>()
+  for(const y of [year,year-1,year-2]){
+    if(m.record){
+      const book=rows(4,'绩效记录').filter(r=>Number(r.年度)===y)
+      const result=book.length===1?clean(book[0].登记结果):undefined
+      if(result)annual.set(y,{result,standard:'花名册登记'})
+    }else{
+      const review=reviews.find(r=>Number(r.year)===y)
+      if(review)annual.set(y,review)
+    }
+  }
+  const levels=new Map<string,string>()
+  const declarations=rows(2,'本人申报').filter(r=>!r.申报日||r.申报日<=when)
+  for(const r of declarations){
+    const name=r.技能||r.能力
+    if(name&&employeeLevels.includes(r.自评)&&declarations.filter(t=>(t.技能||t.能力)===name).length===1)levels.set(name,r.自评)
+  }
+  const feedback=m.record?[]:compareFeedback(rows(2,'360 评价')).pairs
+  const posts=rows(0,'岗位与职责').filter(r=>r.关系==='主岗'&&r.生效日&&r.生效日<=when)
+    .sort((a,b)=>b.生效日.localeCompare(a.生效日))
+  const prior=posts.find(r=>r.止日&&r.止日<(start??when))
   const hours=new Map<string,number>()
+  const work=new Map<string,{total:number;base:number;extra?:number}>()
   const seen=new Set<string>()
   for(const r of rows(5,'每月投入')){
     const month=r.月份
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>when.slice(0,7))continue
-    if(seen.has(month)){hours.delete(month);continue}
+    if(seen.has(month)){hours.delete(month);work.delete(month);continue}
     seen.add(month)
     if(!r.核实小时||!r.净应出勤)continue
     const total=Number(r.核实小时.replaceAll(',','')),base=Number(r.净应出勤.replaceAll(',',''))
-    if(Number.isFinite(total)&&total>=0&&Number.isFinite(base)&&base>0)hours.set(month,Number((100*total/base).toFixed(1)))
+    if(Number.isFinite(total)&&total>=0&&Number.isFinite(base)&&base>0){
+      const extra=r.已含加班?Number(r.已含加班.replaceAll(',','')):NaN
+      work.set(month,{total,base,extra:extra>=0&&extra<=total?extra:undefined})
+      hours.set(month,Number((100*total/base).toFixed(1)))
+    }
   }
-  return {hours,year,performance:m.record?undefined:performance,
-    registered:m.record&&book.length===1?clean(book[0].登记结果):undefined,
-    experience:serviceYears(p.employeeContext?.started,when),tenure:serviceYears(start,when)}
+  return {hours,work,year,annual,feedback,levels,start,
+    performance:m.record?undefined:annual.get(year),registered:m.record?annual.get(year)?.result:undefined,
+    portrait:context?.file?.portrait,education:highestEducation(context?.file?.study)?.note,
+    experience:serviceYears(context?.started,when),companyYears:serviceYears(context?.file?.joined,when),
+    tenure:serviceYears(start,when),joined:context?.file?.joined,
+    positions:posts.length||undefined,departments:new Set(posts.map(r=>r.部门).filter(Boolean)).size||undefined,
+    previous:prior?[prior.部门,prior.岗位].filter(Boolean).join(' · '):undefined}
 }
 
-export function commonPeriod(a:Map<string,number>,b:Map<string,number>){
-  return [...a.keys()].filter(month=>b.has(month)).sort().at(-1)
+type Series=Map<string,number>
+export function commonPeriod(...series:Series[]){
+  return [...(series[0]?.keys()??[])].filter(key=>series.every(s=>s.has(key))).sort().at(-1)
+}
+
+/** Keep calendar intervals, including months where a person has no record. */
+export function comparisonMonths(series:Series[],span:6|12){
+  const last=series.flatMap(s=>[...s.keys()]).sort().at(-1)
+  if(!last)return []
+  const [y,m]=last.split('-').map(Number)
+  return Array.from({length:span},(_,i)=>{
+    const month=new Date(Date.UTC(y,m-span+i,1)).toISOString().slice(0,7)
+    return {month,values:series.map(s=>s.get(month))}
+  })
+}
+
+export function commonFeedback(facts:TalentFacts[]){
+  return (facts[0]?.feedback??[]).flatMap(({name,round})=>{
+    const values=facts.map(f=>f.feedback.find(v=>v.name===name&&v.round===round))
+    if(!values.every(v=>v!==undefined))return []
+    return [{name,round,peer:values.map(v=>v.peer),manager:values.map(v=>v.manager)}]
+  })
+}
+
+export function skillMatrix(people:Talent[],facts:TalentFacts[]=[]){
+  const names=[...new Set(people.flatMap(t=>t.skills))]
+  return names.map(name=>{
+    const cells=people.map((t,i)=>t.skills.includes(name)?facts[i]?.levels.get(name)??'已登记':undefined)
+    const count=cells.filter(Boolean).length
+    return {name,cells,count,everyone:count===people.length}
+  }).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'zh-CN'))
+}
+
+export function workPlot(series:Series[],span:6|12){
+  const months=comparisonMonths(series,span)
+  const all=months.flatMap(t=>t.values.filter((n):n is number=>n!==undefined))
+  const top=Math.max(120,Math.ceil(Math.max(...all)/20)*20)
+  const floor=Math.min(...all)>=80&&top<=180?60:0
+  const step=Math.ceil((top-floor)/4/10)*10
+  const ticks=Array.from({length:5},(_,j)=>floor+j*step)
+  const max=ticks[4]
+  return {months,ticks,y:(n:number)=>(max-n)*100/(max-floor)}
 }

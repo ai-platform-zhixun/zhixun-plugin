@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from './ui'
 import { I } from './Charts'
-import { TalentComparison } from './TalentComparison'
-import { choosePair, findPeople, inside, sameTag, tagFields, talentIndex,
+import { TalentComparison, comparisonViews } from './TalentComparison'
+import { choosePeople, comparisonLimit, findPeople, inside, sameTag, tagFields, talentIndex,
   type Field, type Tag, type Talent, type TalentApp, type TalentMember } from './talent'
 
 type Props={
@@ -76,6 +76,8 @@ export function TalentPages({app,change,directory,path,employee,revision,date,ba
   const [tags,select]=useState<Tag[]>([])
   const [text,search]=useState('')
   const [any,setAny]=useState(false)
+  const [view,setView]=useState(0)
+  const [side,show]=useState<number>()
   const [ids,pick]=useState<string[]>(()=>employee&&!employee.record?.review?[employee.id]:[])
   const [page,go]=useState(0)
   const reduce=useReducedMotion()
@@ -84,29 +86,35 @@ export function TalentPages({app,change,directory,path,employee,revision,date,ba
   const units=new Map(allowed.map(m=>[m.path[0],m.unit]))
   const departments=new Map(allowed.filter(m=>m.path[0]===scope[0]).map(m=>[m.path[1],m.department]))
   const items=useMemo(()=>talentIndex(allowed,scope),[allowed,scope])
-  const selected=choosePair(ids,items)
-  const pair=selected.map(id=>items.find(t=>t.member.id===id)!)
+  const selected=choosePeople(ids,items)
+  const people=selected.map(id=>items.find(t=>t.member.id===id)!)
   const results=useMemo(()=>findPeople(items,text,tags,any)
     .sort((a,b)=>Number(!a.skills.length)-Number(!b.skills.length)),[items,text,tags,any])
   const pages=Math.max(1,Math.ceil(results.length/pageSize))
   const index=Math.min(page,pages-1)
   const rows=results.slice(index*pageSize,index*pageSize+pageSize)
   const reset=()=>{search('');select([]);go(0);setAny(false)}
-  const move=(path:number[])=>{setScope(path);pick([]);reset()}
+  const move=(path:number[])=>{setScope(path);pick([]);reset();setView(0)}
   const toggle=(tag:Tag)=>{
     select(tags.some(t=>sameTag(t,tag))?tags.filter(t=>!sameTag(t,tag)):[...tags,tag])
     go(0)
   }
-  const mark=(id:string)=>pick(selected.includes(id)?selected.filter(key=>key!==id):choosePair([...selected,id],items))
+  const mark=(id:string)=>pick(selected.includes(id)?selected.filter(key=>key!==id):choosePeople([...selected,id],items))
   useEffect(()=>{table.current?.scrollTo(0,0)},[index,tags,scope,text,any])
   const context=personal?employee.name:scope.length===2?departments.get(scope[1]):units.get(scope[0])??'集团全员'
   const compare=app==='人才对比'
-  return <motion.main aria-label={app} className="ta-work" initial={reduce?false:{opacity:0}} animate={{opacity:1}} transition={{duration:.14}}>
+  return <motion.main aria-label={app} className="ta-work" lang="zh-CN" data-compare={compare} initial={reduce?false:{opacity:0}} animate={{opacity:1}} transition={{duration:.14}}>
     <header className="ta-top">
       <button className="ta-back" onClick={compare?()=>change('标签找人'):back}>
         <I k="back" s={17}/>{compare?'返回标签找人':backLabel??'返回画像'}
       </button>
       <h1>{app}</h1>
+      {compare&&people.length>=2&&<div className="ta-rule tc-tabs" aria-label="对比视图">
+        {comparisonViews.map((label,i)=><button key={label} aria-pressed={i===view} onClick={()=>setView(i)}>{label}</button>)}
+      </div>}
+      {compare&&people.length>=2&&people.length<comparisonLimit&&<button className="tc-add" onClick={()=>show(people.length)}>
+        <I k="add" s={17}/>添加人员
+      </button>}
       <div className="ta-scope">
         <I k="org" s={17}/>
         {personal?<><strong>{context} · 本人</strong>
@@ -123,8 +131,8 @@ export function TalentPages({app,change,directory,path,employee,revision,date,ba
         <span className="ta-date"><I k="calendar" s={16}/>{date}</span>
       </div>
     </header>
-    {compare?<TalentComparison items={items} pair={pair} pick={pick} date={date} revision={revision} tags={tags}
-        back={()=>change('标签找人')} personal={personal}/>:
+    {compare?<TalentComparison items={items} people={people} pick={pick} date={date} revision={revision} tags={tags}
+        view={view} personal={personal} side={side} show={show}/>:
     <div className="ta-split">
       <Filters key={JSON.stringify([scope,personal])} items={items} selected={tags} toggle={toggle}/>
       <section className="ta-panel ta-results">
@@ -147,7 +155,7 @@ export function TalentPages({app,change,directory,path,employee,revision,date,ba
               const m=item.member
               const checked=selected.includes(m.id)
               return <tr key={m.id} data-selected={checked}>
-                <td><label><input type="checkbox" checked={checked} disabled={m.record?.review||(!checked&&selected.length===2)}
+                <td><label><input type="checkbox" checked={checked} disabled={m.record?.review||(!checked&&selected.length===comparisonLimit)}
                   onChange={()=>mark(m.id)} aria-label={'选择'+m.name+' · '+m.department}/>
                   <strong>{m.name}</strong></label>{m.record?.review&&<small>同名待核</small>}</td>
                 <td>{m.department}<small>{m.unit}</small></td>
@@ -161,10 +169,10 @@ export function TalentPages({app,change,directory,path,employee,revision,date,ba
             <p>可移除部分标签，或改用“满足任一”。</p><Button variant="outline" onClick={reset}>重置筛选</Button></div>}
         </div>
         <footer className="ta-footer">
-          <div className="ta-pair"><span>已选 {pair.length} / 2</span>
-            {pair.map(({member:m})=><button key={m.id} aria-label={'取消选择'+m.name} title={m.unit+' · '+m.department}
+          <div className="ta-pair"><span>已选 {people.length} / {comparisonLimit}</span>
+            {people.map(({member:m})=><button key={m.id} aria-label={'取消选择'+m.name} title={m.unit+' · '+m.department}
               onClick={()=>mark(m.id)}>{m.name}<I k="x" s={14}/></button>)}
-            <Button disabled={pair.length!==2} onClick={()=>change('人才对比')}><I k="compare" s={18}/>人才对比</Button>
+            <Button disabled={people.length<2} onClick={()=>{setView(0);change('人才对比')}}><I k="compare" s={18}/>人才对比</Button>
           </div>
           {pages>1&&<div className="ta-pages">
             <button disabled={!index} onClick={()=>go(index-1)} aria-label="上一页"><I k="back" s={17}/></button>
