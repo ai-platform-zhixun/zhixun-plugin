@@ -22,6 +22,11 @@ export async function checkOrgDialogue(page,out,level){
  assert.ok(await root.locator('.oq-track,.dm-track,.dm-table,.ca-card,.di-card').count())
  assert.ok(await root.locator('.oq-next p').innerText())
  assert.ok(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+2))
+ assert.equal(await root.locator('.dm-questions>div').evaluate(el=>getComputedStyle(el).display),'grid')
+ if(level==='部门'){
+   const ticks=await root.locator('.oi-scale span').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().top))
+   assert.ok(ticks.length===3&&ticks[1]-ticks[0]>18&&ticks[2]-ticks[1]>18,'separated trend axis')
+ }
  if(out)await find('.pf-stage').screenshot({path:join(out,level+'问答.png'),animations:'disabled'})
  await click('判断依据是什么？')
  await root.locator('.oq-table table').first().waitFor()

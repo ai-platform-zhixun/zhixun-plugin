@@ -20,7 +20,7 @@ function Plot({data,table,s}:{data:Evidence;table:boolean;s?:Signals}){
  if(!table&&name==='近月饱和度'&&s&&rows.length>1){
    const last=rows.at(-1)!
    const limit=s.facts.groupRate
-   return <section className="oq-plot" aria-label={name}>
+   return <section className="oq-plot oq-trend" aria-label={name}>
      <h3>{name}<small>{Number(last[0].slice(-2))} 月 · {last[1]}%</small></h3>
      <div className="oq-legend"><span><i data-index="0"/>本部门</span>{limit!=null&&<span><i data-index="1"/>集团平均 {limit}%</span>}</div>
      <Trend points={s.run.trend} reference={limit}/>
@@ -47,7 +47,7 @@ export function OrganizationCanvas({name,view,pending,signals,reset,ask,others}:
  const [table,setTable]=useState(!!view.table)
  if(pending)return <div className="oq-wait" aria-busy="true"><Loading inline/><h2>{view.question}</h2></div>
  const follow=others.filter(v=>v.key!==view.key).slice(0,2)
- return <section className="oi-board pf-board sr-review oq-canvas" data-topic={view.key} aria-label="组织专题分析">
+ return <section className="oi-board od-board pf-board sr-review oq-canvas" data-topic={view.key} aria-label="组织专题分析">
    <header className="oq-tools"><button type="button" onClick={reset}><I k="back" s={17}/>返回智询洞察</button>
     <strong>{name}</strong><span>{view.tier==='岗位'?'部门画像':'直属'+view.tier+'对比'}</span></header>
    <div className="oq-intro">
@@ -55,7 +55,7 @@ export function OrganizationCanvas({name,view,pending,signals,reset,ask,others}:
     <h2>{view.title}</h2><p>{view.analysis===view.title?view.question:view.analysis}</p>
    </div>
    <div className="oq-switch"><h3>分析依据</h3><button type="button" aria-pressed={table} onClick={()=>setTable(!table)}>{table?'查看图表':'查看数据表'}</button></div>
-   <div className="oq-plots">{view.charts.map(c=><Plot key={c.name} data={c} table={table} s={signals}/>)}</div>
+   <div className="oq-plots pf-grid">{view.charts.map(c=><Plot key={c.name} data={c} table={table} s={signals}/>)}</div>
    <section className="oq-next"><h3><InsightLogo size={24}/>智询建议</h3><p>{view.advice}</p></section>
    <section className="dm-questions"><h2>继续追问</h2><div>
      {[table?adviceQuestion:evidenceQuestion,...follow.map(v=>v.question)].map(q=><button type="button" key={q} onClick={()=>ask(q)}>{q}<I k="right" s={16}/></button>)}

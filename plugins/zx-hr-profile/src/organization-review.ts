@@ -43,6 +43,15 @@ export function peerReviews(rows:Peer[],ref?:Benchmark):OrgReview[]{
    short&&deficit(short)>0?short.label+'的编制空缺如何处理？':a.excess.length?'哪些'+tier+'超编，如何调配？':a.manager.length?'哪些'+tier+'的管理人员配置需要调整？':'各'+tier+'的在册人数与编制相符吗？',[
    chart('人员与编制',['在册人数','可用编制'],a.planned.map(r=>[r.label,r.count,r.slots!])),
    chart('管理人员配置',['实配','计划'],rows.flatMap((r):Row[]=>r.managers!=null&&r.manager_plan!=null?[[r.label,r.managers,r.manager_plan]]:[]))])
+ if(a.manager.length&&!a.missing.length&&!a.excess.length){
+   const first=a.manager[0]
+   const seats=list.find(v=>v.key==='seats')
+   if(seats){
+     seats.title=first.label+'管理人数与计划不一致'
+     seats.analysis='可比范围有 '+a.manager.length+' 个'+tier+'管理人数偏离计划。总人数配齐仍可能存在管理与专业岗位结构偏差。'
+     seats.advice='先核对管理职数与实际分工，再决定调整岗位或补充人员。'
+   }
+ }
  const grades=rows.flatMap((r):Row[]=>r.target_mid!=null&&midRate(r)!=null?[[r.label,round(midRate(r)!),r.target_mid]]:[])
  add(1,'staff',a.ladder.length?78:7,a.ladder.length&&title(1)?title(1)+'的中级力量怎么补？':'各'+tier+'的人员梯队有何差异？',[
    chart('年龄结构',['35 岁以下','45 岁及以上'],rows.map(r=>[r.label,r.young,r.older])),
