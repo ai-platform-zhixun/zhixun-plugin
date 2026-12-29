@@ -16,8 +16,8 @@ type Props=Detail&{open:(tab:number)=>void;ask:(text?:string)=>void;report:boole
 type Layout='two'|'three'
 const text=(...parts:(string|undefined|null)[])=>parts.filter(Boolean).join(' · ')
 
-export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab,side=false}:Pick<Props,'x'|'open'>&{
-  layout:Layout;switchLayout:(next:Layout)=>void;showLayout:boolean;tab:number;side?:boolean
+export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab}:Pick<Props,'x'|'open'>&{
+  layout:Layout;switchLayout:(next:Layout)=>void;showLayout:boolean;tab:number
 }){
   const {member:m,archive:a}=x
   const role=m.position&&m.position!=='成员'?m.position:''
@@ -31,48 +31,21 @@ export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab,side
             <img alt="" src={studio} draggable={false} style={{left:-(portrait%6)*100+'%',top:-Math.floor(portrait/6)*100+'%',
               transformOrigin:((portrait%6+.5)*100/6)+'% '+((Math.floor(portrait/6)+.5)*25)+'%'}}/>
           </span>:m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={54}/>
-  if(side){
-    const info=text(m.department,role||m.job)
-    const fields=[
-      ['所属单位',m.unit],['职级',m.grade],['最高学历',qualification],['毕业院校',degree?.name],
-      ['入职集团',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]
-    ].filter(([,value])=>!!value)
-    return <header className="ec-pin ed-side" aria-label="员工信息">
-      <Card className="ed-profile">
-        <div className="ed-profile-body">
-          {photo}
-          <div className="ed-identity"><h1>{m.name}</h1><strong title={info}>{info}</strong>
-            <small>{text(a.file?.gender,a.age!=null?a.age+' 岁':null,role?m.job:null)}</small>
-          </div>
-          <dl>{fields.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        </div>
-        <button type="button" className="ec-file-link" onClick={()=>open(tab===1?0:1)}>
-          {tab===1?'返回综合洞察':'完整档案'}<I k="right" s={15}/>
-        </button>
-      </Card>
-    </header>
-  }
-  const groups=[
-    ['基本资料',[['出生年月',birth],['最高学历',qualification],['毕业院校',degree?.name]]],
-    ['任职信息',[['所属单位',m.unit],['入职时间',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]]]
-  ] as const
-  return <header className="ec-pin" data-file="false">
-    <Card className="ec-id">
-      <div className="ec-person">
+  const info=text(m.department,role||m.job)
+  const fields=[
+    ['出生年月',birth],['所属单位',m.unit],['职级',m.grade],['最高学历',qualification],['毕业院校',degree?.name],
+    ['入职集团',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]
+  ].filter(([,value])=>!!value)
+  return <header className="ec-pin ed-side" aria-label="员工信息">
+    <Card className="ed-profile">
+      <div className="ed-profile-body">
         {photo}
-        <div><div className="ec-name"><h1>{m.name}</h1><small>{text(a.file?.gender,a.age!=null?a.age+' 岁':null)}</small></div>
-          <strong>{text(m.department,role||m.job)}</strong>
-          <p>{text(role?m.job:null,m.grade)}</p>
+        <div className="ed-identity"><h1>{m.name}</h1><strong title={info}>{[m.department,role||m.job].filter(Boolean).map((line,i)=><span key={i}>{line}</span>)}</strong>
+          <small>{text(a.file?.gender,a.age!=null?a.age+' 岁':null)}{role&&m.job&&<><br/>{m.job}</>}</small>
         </div>
+        <dl aria-label="基本资料">{fields.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </div>
-      <div className="ec-bio">
-        {groups.map(([title,items])=><section key={title}>
-          <h3>{title}</h3>
-          <dl>{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'—'}</dd></div>)}
-          </dl>
-        </section>)}
-      </div>
-      <div className="ec-tools">
+      <div className="ed-actions">
         <button type="button" className="ec-file-link" onClick={()=>open(tab===1?0:1)}>
           {tab===1?'返回综合洞察':'完整档案'}<I k="right" s={15}/>
         </button>

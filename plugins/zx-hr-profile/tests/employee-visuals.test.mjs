@@ -31,3 +31,11 @@ test('云图核心居中，按熟练度定字号，垂直和水平词在各种�
   }
   assert.deepEqual(layoutSkills([],640,240,measure),[])
 })
+test('窄卡片内保留核心技能的字号与全部次要技能的可读下限',()=>{
+  const skills='业务需求分析|用户旅程|模型评估|用户体验设计|产品运营|数据分析|需求管理|流程设计|用户研究|数据治理|交互设计|场景建模|知识库建设|业务分析'.split('|')
+    .map((name,i)=>({name,level:i<4?'熟练':'熟悉',active:true}))
+  const words=layoutSkills(skills,294,166,(name,size)=>name.length*size)
+  assert.equal(words[0].name,skills[0].name)
+  assert.ok(words[0].size>=22&&words.every(w=>w.size>=14))
+  assert.ok(words.length>=10)
+})

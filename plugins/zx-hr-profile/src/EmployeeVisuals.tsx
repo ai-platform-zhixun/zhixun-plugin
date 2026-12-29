@@ -29,7 +29,7 @@ function History({x,end}:Detail&{end:string}){
       {months.map(({i,month,value})=><div key={month} className="ec-observation" style={{left:i*20+'%'}}
         data-alert={value!=null&&value>105&&x.loadSignal.high&&i>=3}>
         <time>{Number(month.slice(5))}月</time>
-        {value!=null?<div style={{top:position(value)+'%'}}><i/><b>{value}%</b></div>:<span>—</span>}
+        {value!=null?<div style={{top:position(value)+'%'}}><i/><b>{value}<span>%</span></b></div>:<span>—</span>}
       </div>)}
     </div>
   </div>
@@ -46,7 +46,7 @@ export function Work({x}:Detail){
   return <div className="ec-work ex-load">
     <div className="ec-usage" title={period}>
       <div><small>平均饱和度</small><strong>{w.rate==null?'—':w.rate+'%'}</strong></div>
-      <div><small>{endMonth} 月环比</small><strong>{s.delta==null?'—':<>{s.delta>0?'+':''}{s.delta}<span> 个百分点</span></>}</strong></div>
+      <div title={endMonth+' 月较上月变化（百分点）'}><small>环比（百分点）</small><strong>{s.delta==null?'—':<>{s.delta>0?'+':''}{s.delta}</>}</strong></div>
       <div><small>部门排名</small><strong title={rank??undefined}>{rank&&c.load?<>{c.load.tied&&<span>并列 </span>}{c.load.position}<span> / {c.load.count}</span></>:'—'}</strong></div>
     </div>
     <History x={x} end={w.end}/>
