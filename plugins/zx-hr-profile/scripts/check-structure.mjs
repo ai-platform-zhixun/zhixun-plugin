@@ -158,7 +158,7 @@ export async function checkStructure(page,out){
     await at('.pr-dimensions button:has-text("'+name+'")').click()
     await at('.sr-'+first).waitFor()
     assert.equal(await page.locator('.dm-review [data-item]').count(),8)
-    if(first==='ability')assert.match(await text(),/40 项人岗技能对照.*低于参考 9 项/s)
+    if(first==='ability')assert.match(await text(),/40 条技能对照.*9 条低于要求/s)
     else assert.match(await text(),/连续 11 个月超线/)
     for(const width of [1440,1240,940,768]){
       await page.setViewportSize({width,height:960})

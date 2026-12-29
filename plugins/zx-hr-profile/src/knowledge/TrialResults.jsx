@@ -20,10 +20,10 @@ export function AgeRule({f,c}){
 export function AbilityRule({f}){
  const {below,missing,skills,changed}=f.profile
  return <div className="kb-findings">
-   <h3>技能登记与培养验证</h3>
+   <h3>技能登记与能力标准</h3>
    <Measures items={[['自评低于参考',value(below,'条')],['未登记',value(missing,'条')],['差异涉及人数',value(skills?.[1])],
-     ['对应培养安排',value(skills?.[4],'条')],['对应专业评定',value(skills?.[5],'条')]]}/>
-   <p>{changed?'试算按新标准重算技能记录。涉及人数、培养安排与评定需按人重新核对，暂不显示。':'按岗位和必需技能计关注项。同一人的多项差异只计 1 人，培养和评定按同人同技能核对。'} 自评差异需经业务验证。</p>
+     ['对应专业评定',value(skills?.[5],'条')]]}/>
+   <p>{changed?'试算按新标准重算技能记录。涉及人数与评定需按人重新核对，暂不显示。':'同一人的多项差异只计 1 人。智能产品部的多项技能差距在首页合并为一组。'} 自评差异需经业务验证。</p>
  </div>
 }
 

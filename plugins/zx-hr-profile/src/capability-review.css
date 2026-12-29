@@ -1,0 +1,93 @@
+.zx-hr .hr-container[data-wk].v2-shell {
+  & :is(.sr-review,.dm-section) {
+    --ca-warm:var(--sr-warn,#ad5608);
+    --ca-accent:#216ee2;
+    --ca-gap:#b65c0e;
+    --ca-line:1px solid var(--grid);
+  }
+  & :is(.sr-review,.dm-section) :is(.pf-card,.sr-block,.pf-summary,.dm-brief) {
+    border:var(--ca-line);border-radius:15px;box-shadow:0 4px 13px #1c457209,0 1px 4px #29436d05;
+  }
+  & .sr-review :is(.dm-brief,.pf-summary) {
+    background:linear-gradient(112deg,#287cff20,transparent 58%,#04b5a71a),var(--surface);
+    padding:clamp(17px,1.7cqw,27px);gap:18px;
+  }
+  & .sr-review .sr-block>header,& .dm-section .dm-item>header {
+    border-bottom:var(--ca-line);padding-bottom:13px;line-height:1.45;
+  }
+  & .sr-review .sr-block>header>svg,& .dm-item header>svg{color:var(--oi-blue)}
+  & .sr-review .sr-block:nth-child(even)>header>svg{color:var(--oi-green)}
+  & .sr-review .sr-panel {background:linear-gradient(130deg,#297cff07,transparent),var(--surface);border:var(--ca-line);border-radius:12px}
+  & :is(.sr-review,.dm-section) :is(.pf-alert,.ca-note,.sr-reading,.dm-item .di-findings) {
+    background:linear-gradient(110deg,var(--tint),#13bda00e);border-radius:12px;padding:14px 17px;
+  }
+  & .sr-review .wk-area>h2{border-left:5px solid var(--oi-blue);padding-left:12px}
+  & .sr-review .wk-area>h2 i{display:none}
+  & .sr-review .wk-area .dm-item .di-body {display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  & .sr-review .wk-area .dm-item .di-findings{order:0;width:100%}
+  & .sr-review .wk-area .dm-item .di-finding>div{background:var(--surface)}
+  & .dm-section .dm-item.sr-block {background:var(--surface);padding:18px}
+  & .dm-section .sr-review .sr-block {padding:16px}
+  & .dm-area.ca-section{display:block}
+  & .ca-section small{color:var(--oi-muted);font-size:15px}
+  & .ca-section .pf-grid,& .ca-extract{align-items:stretch}
+  & .ca-extract>.ca-card:only-child{grid-column:1/-1}
+  & .ca-summary>div:first-child{flex:1 1 420px}
+  & .ca-summary>div:last-child{flex-wrap:wrap}
+  & .ca-summary>div:last-child span b{color:var(--oi-ink)}
+  & .ca-summary>div:last-child [data-low=true] b,& .ca-score [data-low=true],& .ca-table [data-low=true]>* {color:var(--ca-warm);font-weight:700}
+  & .ca-card>header{min-height:58px;gap:10px}
+  & .ca-card header select{margin-left:auto;max-width:100%;color:var(--oi-blue);font-weight:600;font-size:15px;border:var(--ca-line);border-radius:8px;background:var(--tint);padding:5px 12px}
+  & .ca-card header [data-alert=true]{font-weight:700;color:var(--ca-warm);background:#e9941518;padding:4px 10px;border-radius:7px}
+  & .pf-card.ca-card figure{flex:1;gap:15px;min-height:205px}
+  & .ca-card h4 small{display:inline-block;margin-left:12px;font-size:14px;color:var(--oi-muted);font-weight:500}
+  & .ca-card .ca-heat {width:100%;table-layout:fixed;border-spacing:2px;line-height:1.45}
+  & .ca-card .ca-heat thead th {text-align:center}
+  & .ca-card .ca-heat th{font-size:clamp(14px,2.55cqw,17px);font-weight:500;background:none;padding-block:4px}
+  & .ca-card .ca-heat th:first-child{width:30%;text-align:right}
+  & .ca-card .ca-heat td{padding:5px 2px;background:var(--tint);border-radius:6px;text-align:center}
+  & .ca-heat tbody tr,& .ca-heat button{cursor:pointer}
+  & .ca-heat tbody button{color:var(--oi-muted);border:0;background:none;font:inherit;text-align:right;padding:0 3px}
+  & .ca-heat tbody :is(tr:hover,[data-selected=true]) td{box-shadow:inset 0 0 0 1.5px var(--oi-blue)}
+  & .ca-heat tbody button[aria-pressed=true]{color:var(--oi-blue);font-weight:700}
+  & .ca-bars{display:grid;gap:12px;align-content:center}
+  & .ca-bars .pf-legend{margin-bottom:4px;justify-content:flex-start}
+  & .ca-bar{display:grid;grid-template-columns:minmax(6em,27%) minmax(0,1fr);gap:9px;align-items:center}
+  & .ca-bar>span{text-align:right;color:var(--oi-muted)}
+  & .ca-bar>div{display:flex;background:repeating-linear-gradient(to right,var(--grid),var(--grid) 1px,transparent 1px,transparent 25%);align-items:center}
+  & .ca-bar b{color:white;border-radius:4px;font-size:14px;text-align:center;line-height:1.6;box-shadow:inset -1px 0 0 #ffffff40}
+  & .ca-bar b[data-narrow=true]{font-size:0;height:20px}
+  & .ca-bar small{grid-column:2}
+  & .ca-bars [data-series="0"]{background:var(--ca-accent)}
+  & .sr-additional .ca-bar:nth-child(odd) b,& .sr-concentration .ca-bar b{background:#088c80}
+  & .ca-card .ca-bars :is([data-series="1"],[data-low=true] b){background:var(--ca-gap)}
+  & .ca-bars [data-series="2"]{background:#61718b}
+  & .ca-score{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;background:var(--tint);border-radius:10px;padding:13px 16px;color:var(--oi-blue)}
+  & .ca-score b{font-size:1.14em}
+  & .ca-card .ca-table{width:100%;border-collapse:collapse;line-height:1.6}
+  & .ca-table :is(th,td){padding:9px 4px;text-align:center;border-bottom:var(--ca-line);font-weight:500}
+  & .ca-table thead th{color:var(--oi-muted);background:var(--tint)}
+  & .ca-table th:first-child{text-align:left;padding-left:8px}
+  & .ca-note,& .ca-note strong{display:flex;align-items:center;gap:14px}
+  & .ca-note{margin-top:14px;font-size:16px;line-height:1.65}
+  & .ca-note strong{color:var(--oi-blue);gap:7px;white-space:nowrap;border-right:var(--ca-line);padding-right:15px}
+  & .ca-note b{margin-right:6px}
+  & .ca-card .di-findings{align-self:stretch;width:100%;font-size:16px;line-height:1.6}
+  & .ca-card .di-finding>div{background:var(--surface)}
+  & .ca-card footer{font-size:14px;gap:8px}
+  & .ca-card details{max-width:100%}
+  & .ca-card details[open]{width:100%;max-height:240px;overflow:auto}
+  & .ca-card details p{margin:6px 0}
+  & .ca-card summary,& .kb-limits summary{color:var(--oi-blue);font-weight:600;cursor:pointer}
+  & .kb-limits{padding:14px 0;border-bottom:1px solid var(--grid)}
+  @container(min-width:1080px){
+    & .sr-review .dm-area.wk-area{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  }
+  @container(max-width:530px){
+    & .ca-note{flex-direction:column;align-items:flex-start}
+    & .ca-card .ca-heat th:first-child{width:36%}
+    & .ca-card .ca-heat :is(th,td){padding:4px 1px;font-size:13px}
+    & .ca-bar{grid-template-columns:minmax(5em,32%) minmax(0,1fr)}
+    & .ca-card header select{max-width:145px}
+  }
+}

@@ -1,3 +1,4 @@
+import {strategySkills} from '../capability-panels'
 import {StaffSettings,staffLabels} from './StaffSettings.jsx'
 import {useDepartmentWork,usePolicy} from '../WorkPriorities'
 import {departmentReport,tabs} from '../department-report'
@@ -137,6 +138,22 @@ function Breakdown({topic:t}){
  {t.alerts.map(x=><div key={x.key} className="evidenceItem"><b>{x.title}</b><p>{x.proof}</p><p>建议　{x.advice}</p></div>)}
  {t.ok.length>0&&<><h3>符合标准</h3>{t.ok.map(x=><div key={x.key} className="evidenceItem"><b>{x.title}</b><p>{x.proof}</p></div>)}</>}</div>
 }
+function ReserveSettings({c,set,f}){
+ const fields=(key,names)=>names.map(([label,name])=><NumberField key={name} k={name}
+   c={{[name]:c[key]?.[name]??0}} set={patch=>set({[key]:{...c[key],...patch}})}
+   text={label} max={f.prof}/>)
+ const skills=[...new Set(f.jobs.flatMap(j=>j.skills))]
+ return <>
+  <details className="kb-limits"><summary>关键能力集中度 · 熟练及以上人数下限</summary>
+   <p>按本岗统计。0 表示不设下限，登记不完整时不判短缺。</p>
+   {fields('skillMin',skills.map(name=>[name,name]))}
+  </details>
+  <details className="kb-limits"><summary>战略能力储备 · 熟练及以上人数目标</summary>
+   <p>0 表示仅展示。岗位技能按本岗核对，额外技能看全部门。</p>
+   {fields('strategyMin',Object.entries(strategySkills).map(([dir,name])=>[dir+' · '+name,name]))}
+  </details>
+ </>
+}
 function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  const {jobs,d,smart,main}=f
  const [tags,setTags]=useState(c.tags),[job,choose]=useState(initialJob)
@@ -175,7 +192,7 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  </>}
  {modal==='ability'&&<>
  {d.signals.department&&<><NumberField {...props} text="智能应用岗高级及以上开发精通人数下限" k="expertMin" min={0} max={10}/>
- <p>核心能力从各岗位职级标准汇总。复合能力扣除全部岗位的必需、优先和发展技能后统计。</p></>}<h3>岗位必需技能 · 自评参考标准</h3>{d.name==='智能产品部'&&<p>智能应用开发的高级能力参考为高级及以上人员中至少 {draft.expertMin} 人登记为精通。此项用于画像研判，单独区别于个人职级达标。</p>}<p>按职级设置登记水平。未登记的技能单独标注。</p>
+ <ReserveSettings {...props}/><p>核心能力从各岗位职级标准汇总。复合能力扣除全部岗位的必需、优先和发展技能后统计。</p></>}<h3>岗位必需技能 · 自评参考标准</h3>{d.name==='智能产品部'&&<p>智能应用开发的高级能力参考为高级及以上人员中至少 {draft.expertMin} 人登记为精通。此项用于画像研判，单独区别于个人职级达标。</p>}<p>按职级设置登记水平。未登记的技能单独标注。</p>
  <label className="fieldrow">选择岗位<select value={job} onChange={e=>choose(+e.target.value)}>{jobs.map((j,i)=><option key={j.name} value={i}>{j.name}</option>)}</select></label>
  <p>{jobs[job].skills.join('、')||'尚未配置必需技能'}</p>
  <WorkSkillLinks department={d.name} signals={d.signals} roleSkills={jobs[job].skills} allSkills={jobs.flatMap(j=>j.skills)}/>
@@ -261,6 +278,8 @@ function Preview({model,f,c,previous,back}){
   ['必设岗位',previous.required.join('、'),c.required.join('、')],
   ['职级容差',previous.tolerance+' 个百分点',c.tolerance+' 个百分点'],
   ['工时饱和度',previous.load+'%',c.load+'%'],['休假占比',previous.leave+'%',c.leave+'%'],
+  ...['skillMin','strategyMin'].flatMap(k=>[...new Set([...Object.keys(previous[k]??{}),...Object.keys(c[k]??{})])].map(name=>[(k==='skillMin'?'集中度 · ':'战略储备 · ')+name,previous[k]?.[name]??0,c[k]?.[name]??0])),
+  ...f.jobs.flatMap(j=>[0,1,2].map(i=>[j.name+' · '+groups[i],levels[targetFor(previous,j)[i]],levels[targetFor(c,j)[i]]])),
   ...(model?Object.entries({rankPercent:'集团负荷重点关注比例 %',rankMonths:'持续高位月数',expertMin:'高级精通人数下限',personal:'个人饱和度 %',duration:'持续月数',durationLong:'长期月数',tripLimit:'每月出差次数',planGap:'计划偏差 %',coordination:'专业协调占比 %'}).map(([k,label])=>[label,previous[k],c[k]]):[]),
   ...f.jobs.flatMap((j,i)=>[[j.name+'编制',previous.seats[i],c.seats[i]],[j.name+'能力',... [previous,c].map(a=>targetFor(a,j).map(v=>levels[v]).join(' / '))]])
  ].filter(([,a,b])=>a!==b)

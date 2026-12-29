@@ -6,7 +6,7 @@ import {staffPanels} from './staff-panels'
 import {add,percent} from './staff-rules'
 
 const palette=['#2979ee','#00ae9d','#8dbdff','#6794c8']
-function Ring({rows}:{rows:Row[]}){
+export function Ring({rows,unit='人'}:{rows:Row[];unit?:string}){
  const total=add(rows.map(r=>r[1]))
  let start=0
  if(!total)return <p>按部门汇总，小样本分组已隐藏</p>
@@ -21,9 +21,9 @@ function Ring({rows}:{rows:Row[]}){
         strokeDasharray={Math.max(.5,unit*v/total-(v===total?0:3))+' '+unit} transform={'rotate('+(angle-90)+' 80 80)'}/>
     })}
     <text x="80" y="81" fontSize="23" fill="currentColor" textAnchor="middle" fontWeight="650">{total}</text>
-    <text x="80" y="101" fontSize="12" fill="currentColor" textAnchor="middle">合计人数</text>
+    <text x="80" y="101" fontSize="12" fill="currentColor" textAnchor="middle">{unit==='人'?'合计人数':'所需技能'}</text>
    </svg>
-   <div>{rows.map(([l,v],i)=><div key={l}><i style={{background:palette[i]}}/>{l}<b>{v} 人</b><span>{percent(v,total)}</span></div>)}</div>
+   <div>{rows.map(([l,v],i)=><div key={l}><i style={{background:palette[i]}}/>{l}<b>{v} {unit}</b><span>{percent(v,total)}</span></div>)}</div>
  </div>
 }
 function Waterfall({rows}:{rows:Row[]}){
