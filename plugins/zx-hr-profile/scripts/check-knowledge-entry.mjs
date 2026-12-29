@@ -207,6 +207,9 @@ async function checkOrganizationStandards({root,click,save,page}){
   if(process.env.HR_VERIFY_KB==='1'){
     await click('岗位与人员')
     await click('工作投入')
+    assert.match(await dialogUI.innerText(),/本月共 35 个部门，重点关注前 4 名/)
+    await click('增加饱和度最高的部门重点关注')
+    await click('减少饱和度最高的部门重点关注')
     await click('增加岗位平均工时饱和度关注线')
     await click('应用到本次试算')
     await click('查看组织画像')

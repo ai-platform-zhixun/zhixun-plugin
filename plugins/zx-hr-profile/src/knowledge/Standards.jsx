@@ -188,9 +188,9 @@ function DialogContent({modal,initialJob,c,set,close,f,departments,pick}){
  <div className="signal">部门组织能力　{test.topics[2].status}</div></>}
  {modal==='hours'&&<><NumberField {...props} text="岗位平均工时饱和度关注线" k="load" unit="%" min={80} max={150}/><NumberField {...props} text="岗位休假工时占比关注线" k="leave" unit="%" min={0} max={100}/>{d.signals.department&&<>
  <h3>集团饱和度排名</h3>
- <NumberField {...props} text="排名前几名需要关注" k="rankLimit" unit="名" min={1} max={d.signals.run.peers||35}/>
+ <NumberField {...props} text="饱和度最高的部门重点关注" k="rankPercent" unit="%" min={1} max={100}/>
  <NumberField {...props} text="持续高位" k="rankMonths" unit="个月" min={2} max={12}/>
- <p>以集团所有有已核工时的部门为准。名次靠前和负荷超过标准分别判断，同一期合并为一项提醒。</p>
+ <p>各月按有效部门数计算，向上取整，临界并列一并纳入。{d.signals.run.peers>1&&<>本月共 {d.signals.run.peers} 个部门，重点关注前 {Math.ceil(d.signals.run.peers*draft.rankPercent/100)} 名。</>}超过部门饱和度关注线也会提醒，同月只计一次。</p>
  <h3>员工关怀</h3>
  <NumberField {...props} text="个人饱和度关注线" k="personal" unit="%" min={80} max={160}/>
  <NumberField {...props} text="持续高负荷" k="duration" unit="个月" min={2} max={draft.durationLong}/>
@@ -258,7 +258,7 @@ function Preview({model,f,c,previous,back}){
   ['必设岗位',previous.required.join('、'),c.required.join('、')],
   ['职级容差',previous.tolerance+' 个百分点',c.tolerance+' 个百分点'],
   ['工时饱和度',previous.load+'%',c.load+'%'],['休假占比',previous.leave+'%',c.leave+'%'],
-  ...(model?Object.entries({rankLimit:'集团前几名',rankMonths:'持续高位月数',expertMin:'高级精通人数下限',personal:'个人饱和度 %',duration:'持续月数',durationLong:'长期月数',tripLimit:'每月出差次数',planGap:'计划偏差 %',coordination:'专业协调占比 %'}).map(([k,label])=>[label,previous[k],c[k]]):[]),
+  ...(model?Object.entries({rankPercent:'集团负荷重点关注比例 %',rankMonths:'持续高位月数',expertMin:'高级精通人数下限',personal:'个人饱和度 %',duration:'持续月数',durationLong:'长期月数',tripLimit:'每月出差次数',planGap:'计划偏差 %',coordination:'专业协调占比 %'}).map(([k,label])=>[label,previous[k],c[k]]):[]),
   ...f.jobs.flatMap((j,i)=>[[j.name+'编制',previous.seats[i],c.seats[i]],[j.name+'能力',... [previous,c].map(a=>targetFor(a,j).map(v=>levels[v]).join(' / '))]])
  ].filter(([,a,b])=>a!==b)
  return <div className="quick">
