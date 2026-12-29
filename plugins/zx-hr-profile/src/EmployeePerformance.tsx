@@ -50,7 +50,7 @@ function NineBox({review:r}:{review:Review}){
   </div>
 }
 
-export function EmployeePerformance({x}:{x:EmployeeReading}){
+export function EmployeePerformance({x,detailed=false}:{x:EmployeeReading;detailed?:boolean}){
   const r=x.performance
   return <div className="ep-results">
     <div className="ep-review">
@@ -62,7 +62,12 @@ export function EmployeePerformance({x}:{x:EmployeeReading}){
         <div key={i}><small>{r.year-2+i} 年</small><b data-best={a?.level===0}>{a?.result||'—'}</b>
           <small>{a&&a.level>=0?a.period:a?'未定级':'暂无记录'}</small></div>
       )}</div>
-      <PerformanceDistribution review={r}/>
+      {detailed?<div className="ed-years">{r.series.slice().reverse().map((a,i)=>{
+        const year=String(r.year-2+i)
+        const jobs=x.jobs.filter(j=>j.生效日<=year+'-12-31'&&(!j.止日||j.止日>=year+'-01-01')).reverse()
+        return <div key={year}><small>{year} 年</small><span>{jobs.map(j=>j.部门+' · '+j.岗位).join(' → ')||'未匹配任职记录'}</span>
+          {a?.date&&<small>公布于 {a.date}</small>}</div>
+      })}</div>:<PerformanceDistribution review={r}/>}
     </div>
     <NineBox review={r}/>
     <div className="ep-award-line"><b>奖惩情况</b>

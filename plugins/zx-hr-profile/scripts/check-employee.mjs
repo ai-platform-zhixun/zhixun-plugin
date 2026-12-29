@@ -145,6 +145,20 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     await click(tabs,label)
     await board.locator('.ep-panel header h2').filter({hasText:label}).waitFor({timeout:10000})
     assert.equal(await board.locator('.ep-note,.hr-insight-logo').count(),0)
+    const rail=await board.locator('.ed-side').evaluate(el=>{
+      const main=el.closest('.v2-main'),panel=el.closest('.ed-layout').querySelector('.ep-panel')
+      const a=el.getBoundingClientRect(),b=panel.getBoundingClientRect()
+      return {side:a.right<=b.left,height:a.height,viewport:main.clientHeight,top:a.top-main.getBoundingClientRect().top}
+    })
+    assert.ok(rail.side?Math.abs(rail.height-rail.viewport)<=1&&Math.abs(rail.top)<2:rail.height<=64,JSON.stringify(rail))
+    if(desired&&label==='工作投入'){
+      await board.locator('.ed-switch button').nth(1).click()
+      assert.match(await board.locator('.ed-legend').innerText(),/核实工时[\s\S]*净应出勤/)
+      await board.locator('.ed-switch button').first().click()
+      await board.locator('.ed-points button').last().click()
+      assert.match(await board.locator('.ed-detail').innerText(),/2026-11/)
+      console.log('PASS employee rail and month selection',JSON.stringify(rail))
+    }
     if(label==='基本信息'){
       const file=board.locator('.ex-file')
       for(const field of ['出生年月','参加工作','入职集团','教育经历','工作履历','近三年绩效']){
@@ -181,12 +195,15 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   if(desired)await at('.pf-chat .hr-transcript').getByText(/会议语音处理/).last().waitFor()
   await board.locator('[data-decision="move"]').waitFor({timeout:9000})
   await click(at('.pf-chat'),'收起智询')
-  await click(shell,'汇报')
+  const presentation=await shell.getByRole('button',{name:'汇报',exact:true}).isVisible()
+  if(presentation)await click(shell,'汇报')
+  else await click(board.locator('[data-decision="move"]'),'返回原画像')
   await board.locator('.ex-leader').waitFor()
   assert.equal(await board.locator('.ec-tile').count(),6)
   assert.equal(await board.locator('.ex-cards').textContent(),note)
-  assert.equal(await board.locator('.ep-section,.ep-decision,.ec-questions').count(),0)
-  await save('领导汇报',board.locator('.ex-leader'))
+  assert.equal(await board.locator('.ep-section,.ep-decision').count(),0)
+  assert.equal(await board.locator('.ec-questions').count(),presentation?0:1)
+  await save(presentation?'领导汇报':'对话后返回原画像',board.locator('.ex-leader'))
   await click(shell,'花名册')
   const another=list.filter({hasNotText:title})
   await another.first().click()

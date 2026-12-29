@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Trend } from './OrgInsights'
+import { skillTitle } from './employee-cards'
 import { employeeLevels, type EmployeeReading } from './employee-reading'
 type Props={x:EmployeeReading}
 
@@ -30,7 +31,7 @@ export function EmployeeSkills({x}:Props){
         })}
       </div>
       <div className="ep-list">
-        {list.slice(0,expanded?list.length:5).map((s,i)=><div key={i}><span><b>{s.name}</b>
+        {list.slice(0,expanded?list.length:5).map((s,i)=><div key={i}><span><b>{skillTitle(s.name)}</b>
           <small>{[s.kind,s.active?'现岗使用':'',s.last&&'最近使用 '+s.last].filter(Boolean).join(' · ')}</small></span>
           <span>{s.level}{s.months!=null&&<small>{s.months} 个月</small>}</span></div>)}
       </div>
@@ -38,7 +39,7 @@ export function EmployeeSkills({x}:Props){
     </div>
     <div className="ep-field">
       {x.coverage?<><h4>本部门同岗使用登记</h4><small>同岗 {x.coverage.total} 人，含本人 · 岗位必需及优先能力</small>
-        {x.coverage.entries.map(e=><div className="ep-bar" key={e.name}><span>{e.name}</span>
+        {x.coverage.entries.map(e=><div className="ep-bar" key={e.name}><span>{skillTitle(e.name)}</span>
           <i><i style={{width:100*e.number/x.coverage!.total+'%'}}/></i><b>{e.number} 人</b></div>)}</>:
         <><h4>本人登记分布</h4>{x.counts.map((v,i)=><div key={i} className="ep-bar"><span>{employeeLevels[i]}</span><i><i style={{width:100*v/x.skills.length+'%'}}/></i><b>{v} 项</b></div>)}</>}
     </div>

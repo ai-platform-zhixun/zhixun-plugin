@@ -3,7 +3,9 @@ type Entry=Record<string,string>
 type Group<T>={count:number;value:T|null}
 type Compared<T>={name:string;team:Group<T>;company:Group<T>}
 export type WorkStats={start:string;end:string;rate:number|null;leave:number;trips:number;days:number}
+export type WorkMonth={month:string;leave:number;days:number;team:Group<number>;company:Group<number>}
 export type EmployeeContext={
+  history?:WorkMonth[]
   cards?:import('./employee-cards').CardFacts
   file?:import('./employee-file').EmployeeFile|null
   education:[string,string|null,string,string|null,string|null,string|null][]

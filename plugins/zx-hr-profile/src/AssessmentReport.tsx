@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react'
 import {recommendations,topMotives,type Assessment,type Indicator} from './assessment-report'
 import {behaviorLabel,healthTopic,workFindings} from './assessment-language'
+import {coveredTop} from './OrgTopics'
 
 type Subject={name:string;unit:string;gender?:string|null}
 const chapters=['综合评价','典型特征','能力分析','动力类型分析']
@@ -136,7 +137,7 @@ export function AssessmentReport({report,subject}:{report:Assessment;subject:Sub
     if(!el||!target)return
     const scroll=el.closest<HTMLElement>('.v2-main')
     const top=scroll?.getBoundingClientRect().top??0
-    const pinned=scroll?.querySelector<HTMLElement>('.ec-pin')?.getBoundingClientRect().height??0
+    const pinned=coveredTop(target)
     const heading=target.closest<HTMLElement>('.ar-scales')
     // Keep the group in view only when it fits below the fixed employee card.
     const available=(scroll?.clientHeight??window.innerHeight)-pinned-30

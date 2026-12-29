@@ -195,6 +195,7 @@ export function readEmployee(input:Input){
     groupYears:serviceYears(file?.joined,when),jobYears:serviceYears(home?.生效日,when),
     careerYears:serviceYears(p.employeeContext?.started,when),changes:rows(0,'任职变动'),posts:rows(0,'岗位与职责')}
   const cards:CardFacts=isExecutive?p.employeeContext?.cards??{}:{}
+  const workHistory=isExecutive?p.employeeContext?.history??[]:[]
   const matchedSkills=matchSkills(input.catalog,m.family,m.job,skills.map(s=>s.name))
   const loadSignal=workSignal(effort.hours)
   const engagement=engagementSnapshot(pulse)
@@ -232,7 +233,7 @@ export function readEmployee(input:Input){
   const notes=isExecutive?[direction+performance.summary,focus,skillsNote,styleNote,
     performance.summary+performance.advice,workNote,message]:
     [placement,scope,capability,styleNote,achievement,workNote,message]
-  return {member:m,overview,archive,engagement,cards,matchedSkills,loadSignal,brief,performance,career,direction,isExecutive,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
+  return {member:m,overview,archive,engagement,cards,history:workHistory,matchedSkills,loadSignal,brief,performance,career,direction,isExecutive,home,previous,jobs,skills,counts,coverage,annual,awards,outputs,current,leads,leadDates,featured,feedback,radar,personality,gap:evaluation.gap,
     repeated,times,reuse,rating:collaboration.rating,concern:evaluation.concern,coaching:evaluation.pairs.find(p=>p.name==='人才辅导'),
     specialty,pulse,before,after,signal,style,example,summary,notes,remit,distribution,...effort,
     education:rows(0,'教育经历'),certs:rows(0,'资格与证照'),tasks:isExecutive?[]:rows(1,'分工与角色'),visit:rows(6,'回访纪要与后续安排')[0]}

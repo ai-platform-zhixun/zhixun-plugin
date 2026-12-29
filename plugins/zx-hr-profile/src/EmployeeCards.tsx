@@ -16,8 +16,8 @@ type Props=Detail&{open:(tab:number)=>void;ask:(text?:string)=>void;report:boole
 type Layout='two'|'three'
 const text=(...parts:(string|undefined|null)[])=>parts.filter(Boolean).join(' · ')
 
-export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab}:Pick<Props,'x'|'open'>&{
-  layout:Layout;switchLayout:(next:Layout)=>void;showLayout:boolean;tab:number
+export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab,side=false}:Pick<Props,'x'|'open'>&{
+  layout:Layout;switchLayout:(next:Layout)=>void;showLayout:boolean;tab:number;side?:boolean
 }){
   const {member:m,archive:a}=x
   const role=m.position&&m.position!=='成员'?m.position:''
@@ -26,23 +26,40 @@ export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab}:Pic
   const study=a.file?.study?.find(r=>r[2]===degree?.name&&r[7]==='毕业'&&degree?.note.startsWith(r[4]))
   const qualification=study?.[4]||degree?.note
   const birth=a.file?.birth?.replace(/^(\d{4})-0?(\d+)$/,'$1年$2月')
-  const groups=tab===1?[
-    ['基本资料',[['出生年月',birth],['民族',a.file?.ethnicity],['籍贯',a.file?.origin],['政治面貌',a.file?.affiliation],
-      ['最高学历',qualification],['学位',study?.[5]],['毕业院校',degree?.name],['所学专业',study?.[3]]]],
-    ['任职信息',[['所属单位',m.unit],['所在部门',m.department],['现任职务',m.position],['职级',m.grade],
-      ['参加工作',a.started],['入职集团',a.file?.joined],['现岗起始',x.home?.生效日],['在册状态',a.file?.status]]]
-  ] as const:[
-    ['基本资料',[['出生年月',birth],['最高学历',qualification],['毕业院校',degree?.name]]],
-    ['任职信息',[['所属单位',m.unit],['入职时间',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]]]
-  ] as const
-  return <header className="ec-pin" data-file={tab===1}>
-    <Card className="ec-id">
-      <div className="ec-person">
-        {portrait!=null&&Number.isInteger(portrait)&&portrait>=0&&portrait<24?
+  const photo=portrait!=null&&Number.isInteger(portrait)&&portrait>=0&&portrait<24?
           <span className="ec-studio" role="img" aria-label="职业照">
             <img alt="" src={studio} draggable={false} style={{left:-(portrait%6)*100+'%',top:-Math.floor(portrait/6)*100+'%',
               transformOrigin:((portrait%6+.5)*100/6)+'% '+((Math.floor(portrait/6)+.5)*25)+'%'}}/>
-          </span>:m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={54}/>}
+          </span>:m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={54}/>
+  if(side){
+    const info=text(m.department,role||m.job)
+    const fields=[
+      ['所属单位',m.unit],['职级',m.grade],['最高学历',qualification],['毕业院校',degree?.name],
+      ['入职集团',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]
+    ].filter(([,value])=>!!value)
+    return <header className="ec-pin ed-side" aria-label="员工信息">
+      <Card className="ed-profile">
+        <div className="ed-profile-body">
+          {photo}
+          <div className="ed-identity"><h1>{m.name}</h1><strong title={info}>{info}</strong>
+            <small>{text(a.file?.gender,a.age!=null?a.age+' 岁':null,role?m.job:null)}</small>
+          </div>
+          <dl>{fields.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </div>
+        <button type="button" className="ec-file-link" onClick={()=>open(tab===1?0:1)}>
+          {tab===1?'返回综合洞察':'完整档案'}<I k="right" s={15}/>
+        </button>
+      </Card>
+    </header>
+  }
+  const groups=[
+    ['基本资料',[['出生年月',birth],['最高学历',qualification],['毕业院校',degree?.name]]],
+    ['任职信息',[['所属单位',m.unit],['入职时间',a.file?.joined?.slice(0,7)],['现岗起始',x.home?.生效日?.slice(0,7)]]]
+  ] as const
+  return <header className="ec-pin" data-file="false">
+    <Card className="ec-id">
+      <div className="ec-person">
+        {photo}
         <div><div className="ec-name"><h1>{m.name}</h1><small>{text(a.file?.gender,a.age!=null?a.age+' 岁':null)}</small></div>
           <strong>{text(m.department,role||m.job)}</strong>
           <p>{text(role?m.job:null,m.grade)}</p>
