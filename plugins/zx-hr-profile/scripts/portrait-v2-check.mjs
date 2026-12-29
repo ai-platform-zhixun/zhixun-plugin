@@ -116,7 +116,8 @@ export async function checkV2({page,app,out}) {
     if(layered){
       assert.equal(await title.innerText(),'飞创公司 - 智能产品部')
       await checkDirect()
-      assert.match(await shell.locator('.od-summary').innerText(),/高负荷/)
+      assert.equal(await shell.locator('.od-summary').count(),0)
+      assert.ok(await shell.locator('.dm-questions button').count())
       assert.deepEqual(await review.locator('[data-topic="0"] .od-text h3').allTextContents(),['组织结构','人员配置','组织能力'])
       assert.match(brief,/与上月比/)
       assert.match(brief,/与去年同期比/)

@@ -1,3 +1,4 @@
+import {Questions,type AskProfile} from './ProfileQuestions'
 import {WorkProof} from './WorkPriorities'
 import {useState,type ReactNode} from 'react'
 import {InsightLogo} from './InsightLogo'
@@ -9,7 +10,7 @@ import {ShareRing,useInsightTopic} from './OrgTopics'
 import {comparePeers,deficit,late,loadRate,midRate,pct,peerTopics,signed,weakMiddle,changeText,workState,movement,type Benchmark,type Peer} from './peer-insights'
 
 type Stats=ReturnType<typeof comparePeers>
-type Props={rows:Peer[];refData?:Benchmark;title:string;tab:number;report:boolean;ask:()=>void;enter:(path:number[])=>void;navigate:(tab:number)=>void;members:()=>void}
+type Props={rows:Peer[];refData?:Benchmark;title:string;tab:number;report:boolean;ask:AskProfile;enter:(path:number[])=>void;navigate:(tab:number)=>void;members:()=>void}
 const number=(n?:number|null)=>n==null?'—':n.toLocaleString('zh-CN')
 const rate=(n?:number|null)=>n==null?'—':n.toFixed(1)+'%'
 const delta=changeText
@@ -130,9 +131,6 @@ export function PeerBoard(props:Props){
     <div className="v2-title oi-title"><GroupTitle title={title+'画像'}/></div>
     {tab?<button className="pc-back" onClick={()=>navigate(0)}>返回智询洞察</button>:<>
       <Highlights {...{a,rows,choose}} refData={a.running.ref}/>
-      <Card className="od-summary"><header><InsightLogo size={30}/><h2>综合洞察</h2></header>
-        <p>{a.overall.why}<strong>建议　{a.overall.action}</strong></p>
-        {!report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}</Card>
     </>}
     {(!tab||tab===1)&&<Card className="pc-panel pc-directory">
       <header><h2>直属{a.tier}<span>{rows.length}</span></h2><span>在册人数</span>
@@ -144,5 +142,6 @@ export function PeerBoard(props:Props){
     <section className="oi-review" ref={review}><div className="od-stack">
       {peerTopics.map((name,index)=>!tab||index===tab-1?<Comparison key={name} {...props} a={a} index={index}/>:null)}
     </div></section>
+    {!tab&&!report&&<Questions ask={ask} peers/>}
   </section>
 }

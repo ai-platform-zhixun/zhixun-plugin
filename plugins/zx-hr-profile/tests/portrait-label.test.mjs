@@ -5,5 +5,5 @@ import test from 'node:test'
 test('the packaged portrait UI has no local demo badge or reasoning prefix', () => {
   const client = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8')
   const text = client.replace(/\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-  assert.equal(text.includes('本地演示'), false)
+  assert.equal(text.includes('演示'), false)
 })

@@ -37,8 +37,9 @@ test('dashboard orders people, operations and work before a scoped judgment with
     assert.equal(page.match(/data-team-status="正常"/g)?.length,2)
     assert.match(page,/data-team-row="组织结构"[\s\S]+data-team-row="人员配置"/)
     assert.equal(page.match(/class="[^"]*oi-summary"/g)?.length??0,3,'组织画像实际入口应先显示三张卡')
-    assert.match(page,/<img class="hr-insight-logo" src="data:image\/png;[^>]+><h2>综合洞察<\/h2>/)
-    assert.match(page,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+综合洞察[\s\S]+组织结构[\s\S]+人员配置/)
+    assert.doesNotMatch(page,/od-summary/)
+    assert.equal(page.includes('dm-questions'),!report)
+    assert.match(page,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+组织结构[\s\S]+人员配置/)
     assert.match(page,/组织结构[\s\S]+人员配置[\s\S]+组织能力[\s\S]+负荷与出勤[\s\S]+直属单位对比/)
     const workSection=page.slice(page.lastIndexOf('直属单位对比'))
     // The standalone and main hosts also support the earlier, always-expanded work panel.
@@ -55,7 +56,7 @@ test('dashboard orders people, operations and work before a scoped judgment with
   const dept=department()
   assert.match(dept,/人员队伍分析[\s\S]*成员名册/)
   assert.doesNotMatch(dept,/洞察主题|待核实|当日待核/)
-  const work=dept.split('class="oi-grid"')[1].split('重点工作')[1].split('od-summary')[0]
+  const work=dept.split('class="oi-grid"')[1].split('重点工作')[1].split('oi-review')[0]
   assert.doesNotMatch(work,/后备|人才保障/)
   assert.match(work,/长期方向[\s\S]*近期工作[\s\S]*基础建设[\s\S]*业务应用/)
   assert.match(dept,/当日休假[\s\S]*<strong>0<small>人/)
@@ -72,7 +73,9 @@ test('dashboard orders people, operations and work before a scoped judgment with
   assert.equal(html.match(/class="[^"]*oi-summary"/g)?.length,3)
   assert.doesNotMatch(html,/洞察主题|oi-rail|oi-nav/)
   assert.match(html,/直属单位对比/)
-  assert.match(html,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+综合洞察[\s\S]+组织结构[\s\S]+人员配置[\s\S]+组织能力/)
+  assert.doesNotMatch(html,/od-summary/)
+  assert.match(html,/dm-questions/)
+  assert.match(html,/人员队伍[\s\S]+运行情况[\s\S]+重点工作[\s\S]+组织结构[\s\S]+人员配置[\s\S]+组织能力/)
   assert.match(html,/编制使用率 100%/)
   assert.match(html,/与上月比/)
   assert.match(html,/与去年同期比/)

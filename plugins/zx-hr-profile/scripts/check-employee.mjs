@@ -60,7 +60,7 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     await save('工作投入与技能',at('.v2-main:visible'))
     assert.match(note,/智能应用开发|大模型API集成/)
     assert.match(await board.locator('.ec-performance').innerText(),/原岗/)
-    assert.match(await board.locator('.ex-load').innerText(),/105.7%/)
+    assert.match(await board.locator('.ex-load').innerText(),/123\.1%/)
     assert.match(await board.locator('.ec-cloud').textContent(),/React/)
     assert.equal(await board.locator('.ex-leader table').count(),0)
     assert.match(await board.locator('.ec-engage').innerText(),/360° 评价[\s\S]*领导评价/)

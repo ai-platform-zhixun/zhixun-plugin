@@ -31,20 +31,20 @@ const { outputFiles } = await build({
         b.onLoad({ filter: /Scope\.tsx$/ }, async ({ path }) => ({
           loader: 'tsx',
           contents: (await readFile(path, 'utf8'))
-            .replace('无法读取本地人力数据文件', '本页未收录该样本，请从上方选择演示对象')
+            .replace('无法读取本地人力数据文件', '未找到画像，请重新选择')
             .replace('重新读取', '重新打开'),
         }))
         b.onLoad({ filter: /Layered\.tsx$/ }, async ({ path }) => ({
           loader: 'tsx',
           contents: (await readFile(path, 'utf8'))
-            .replace('固定快照 ·', '演示快照 ·'),
+            .replace('固定快照 ·', '数据快照 ·'),
         }))
       },
     },
   ],
 })
 const head =
-  '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'"><title>智询 · 人力画像页面演示</title><style>'
+  '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'"><title>智询 · 人力画像</title><style>'
 const extra =
   'body{margin:0;font-family:Microsoft YaHei,system-ui,sans-serif}#demo-bar{display:flex;gap:6px;padding:0 18px;height:42px;align-items:center;background:#102d4e;color:white;font-size:13px}#demo-bar button{background:transparent;color:#d8e7fc;border:0;cursor:pointer;border-radius:5px;font:inherit;padding:5px 10px;white-space:nowrap}#demo-bar button[aria-pressed=true],#demo-bar button:hover{background:#2464b0;color:white}#demo-bar strong{margin-right:15px}#demo-bar span{margin-left:auto;color:#c0d2e7;font-size:12px}#surface{height:calc(100vh - 42px)}@media(max-width:850px){#demo-bar span,#demo-bar strong{display:none}#demo-bar{overflow:auto}}'
 const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')

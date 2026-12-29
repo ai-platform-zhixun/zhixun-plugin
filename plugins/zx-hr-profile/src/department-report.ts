@@ -19,7 +19,7 @@ export type Criteria={tags?:string[];rankPercent?:number;rankMonths?:number;fres
 export const defaults={rankPercent:10,rankMonths:3,fresh:25,young:50,load:110,leave:20,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1}
 export type Row=[string,...number[]]
 export type Panel={tab:number;id:string;area:string;name:string;kind:'bars'|'heat'|'compare'|'ring'|'tiles'|'trend'|'stack'|'table'
- labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;rankRule?:{flagged:boolean;percent:number;months:string[];peers:number};highlight?:string[];detail?:string[];fact?:string}
+ labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;rankRule?:{flagged:boolean;percent:number;months:string[];peers:number;limit:number};highlight?:string[];detail?:string[];fact?:string}
 export const tabs=['','组织结构','人员配置','组织能力','工作投入']
 const pct=(a:number,b:number)=>b>0?+(100*a/b).toFixed(1):0
 const signed=(v:number)=>(v>0?'+':'')+Number(v.toFixed(1))
@@ -123,7 +123,7 @@ function workload(s:Signals,e:DepartmentEvidence,c:typeof defaults){
    increased?'本月负荷压力加大，进入重点关注范围':
    consecutive>1?'连续 '+consecutive+' 个月处于负荷重点关注范围':
    ranked?'部门负荷处于集团重点关注范围':'部门饱和度超过关注线'
- const rankRule={flagged:ranked,percent:c.rankPercent,months:flaggedMonths,peers:current?.[2]??0}
+ const rankRule={limit:c.load,flagged:ranked,percent:c.rankPercent,months:flaggedMonths,peers:current?.[2]??0}
  const now=s.run.trend.at(-1)?.[1]
  const [prev,cur]=s.review!.months!.slice(-2)
  const compare=(label:string,i:number):Row=>[label,prev[i] as number,cur[i] as number]
@@ -142,7 +142,7 @@ function workload(s:Signals,e:DepartmentEvidence,c:typeof defaults){
  const adjacent=prev[0]===previous&&cur[0]===mon
  const drop=adjacent&&cur[2]<prev[2]&&cur[3]<prev[3]&&(s.run.change??0)>0
  const explanation=!adjacent?'缺少相邻月份工时，暂无法判断压力变化。':
-   drop?'可用工时减少 '+(prev[2]-cur[2])+' 小时，实际投入仅减少 '+(prev[3]-cur[3])+' 小时。可用工时降幅更大，导致饱和度上升。':
+   drop?'可用工时减少 '+(prev[2]-cur[2])+' 小时，实际投入减少 '+(prev[3]-cur[3])+' 小时。可用工时降幅更大，导致饱和度上升。':
    '实际投入变化 '+signed(cur[3]-prev[3])+' 小时，可用工时变化 '+signed(cur[2]-prev[2])+' 小时。'
  const exposure=above.length?'本月 '+above.length+' 人高负荷'+(long.length?'，其中 '+long.length+' 人已持续 '+(long.length===1?longest+' 个月':c.duration+' 个月以上')+'。':'，尚未发现连续 '+c.duration+' 个月高负荷的人员。'):'本月无人超过个人负荷关注线。'
  const relief=long.length?'先为'+(long.length===1?long[0].job+'的':'')+'持续高负荷人员分担工作。':above.length?'先在同岗位内调配工作量，':''
@@ -153,15 +153,15 @@ function workload(s:Signals,e:DepartmentEvidence,c:typeof defaults){
  add('总体工作负荷',{id:'cause',name:'工作负荷变化',kind:'compare',labels:['上月','本月'],rows:[compare('核实工时',3),compare('净应出勤',2),compare('其中加班',4)],keys:[],
  title:drop?'正常可用工时减少，放大了负荷压力':'对照正常可用时间与实际投入',analysis:'净应出勤变化 '+signed(cur[2]-prev[2])+' 小时，核实工时变化 '+signed(cur[3]-prev[3])+' 小时，已含批准加班。',advice:'按工作日和休假安排预估下月可用人力，避免仅凭饱和度推算补员数。'})
  add('人力投入分布',{id:'pressure',name:'岗位负荷分布',kind:'table',labels:['人数','超线','占比 %','饱和度 %'],rows:jobs.map(row=>[...row,+(e.jobRates.find(j=>shortRole(j[0])===row[0])?.[1]??0).toFixed(2)] as Row),keys:hotJobs.map(j=>j[0]),highlight:hotJobs.map(j=>j[0]),
- title:hotJobs.length?hotJobs[0][0]+'高负荷涉及面较广':'岗位均值在关注线内',analysis:'共 '+hotJobs.length+' 个岗位平均饱和度超过 '+c.load+'%。'+(hotJobs.length?hotJobs:jobs).slice(0,2).map(j=>j[0]+' '+j[2]+' / '+j[1]+' 人超过个人关注线').join('，')+'。',advice:'涉及面广的岗位先评估短期支援，个别人员持续超线时优先分担工作。'})
+ title:hotJobs.length?hotJobs.length+' 个岗位平均负荷超线':'岗位均值在关注线内',analysis:'共 '+hotJobs.length+' 个岗位平均饱和度超过 '+c.load+'%。'+(hotJobs.length?hotJobs:jobs).slice(0,2).map(j=>j[0]+' '+j[2]+' / '+j[1]+' 人超过个人关注线').join('，')+'。',advice:'涉及面广的岗位先评估短期支援，个别人员持续超线时优先分担工作。'})
  add('人力投入分布',{id:'gradeLoad',name:'职级与骨干负荷',kind:'table',labels:['人数','超线','占比 %'],rows:grades,keys:[],title:'小样本的高比例需结合人数看',analysis:grades.map(g=>g[0]+' '+g[2]+'/'+g[1]+' 人超线').join('，')+'。职级不能代替关键技能或骨干身份。',advice:'按当月实际职责比对同专业人员的压力，避免按职级平均分摊。'})
  add('员工关怀',{id:'care',name:'持续高负荷人员',kind:'heat',labels:e.periods.slice(0,6).reverse().map(t=>+t.slice(-2)+'月'),rows:e.periods.length?[
  ['超线人数',...e.periods.slice(0,6).map((_,i)=>streaks.filter(v=>high(v.series[i])).length).reverse()],
  ['持续超线',...e.periods.slice(0,6).map((_,i)=>streaks.filter(v=>v.series.slice(i,i+c.duration).filter(high).length===c.duration).length).reverse()]]:[],
- keys:long.length?['care']:[],title:long.length?long[0].job+'有人连续 '+longest+' 个月高负荷':'持续负荷未触发关怀线',
+ keys:long.length?['care']:[],title:long.length?long.length+' 人持续高负荷，'+long[0].job+'有人连续 '+longest+' 个月超线':'持续负荷未触发关怀线',
  analysis:month+'个人饱和度超过 '+c.personal+'% 的有 '+above.length+' 人，其中本月新增 '+above.filter(v=>v.n===1&&v.series[1]!=null).length+' 人。连续 '+c.duration+' 个月及以上 '+long.length+' 人，达到 '+c.durationLong+' 个月 '+long.filter(v=>v.n>=c.durationLong).length+' 人。',advice:long.length?'由部门负责人沟通休息安排，协调同专业人员分担工作，下月跟进压力是否缓解。':'观察短期高峰后的恢复情况，缺月不连续计入。'})
  const day=s.run.day
- const attendance=day&&day.present!=null&&day.leave!=null&&day.travel!=null?day.date.slice(5).replace('-',' 月 ')+' 日'+(day.demo?'演示考勤':'')+'，现场 '+day.present+' 人、休假 '+day.leave+' 人、出差 '+day.travel+' 人。':''
+ const attendance=day&&day.present!=null&&day.leave!=null&&day.travel!=null?day.date.slice(5).replace('-',' 月 ')+' 日'+'，现场 '+day.present+' 人、休假 '+day.leave+' 人、出差 '+day.travel+' 人。':''
  add('员工关怀',{id:'travel',name:'出差与休假情况',kind:'table',labels:['上月','本月'],rows:[['出差次数',s.facts.previous,trips],['休假小时',s.run.lastLeave??0,s.run.leave??0]],keys:[...rest.map(r=>'leave'+r[0]),...(e.tripMax>=c.tripLimit?['trips']:[])],title:rest.length||e.tripMax>=c.tripLimit?'关注可用人力和休息安排':'出差与休假整体平稳',fact:attendance,analysis:month+'单人最多出差 '+e.tripMax+' 次。'+(rest.length?rest.map(r=>shortRole(r[0])).join('、')+'休假占比超过 '+c.leave+'%。':'暂无集中休假信号。'),advice:'出差期间的工作时间不重复扣除，休假仅用于安排岗位衔接。'})
  add('工作投入结构',{id:'allocation',name:'工作投入方向',kind:'compare',labels:['计划','实际'],rows:plans.filter(r=>r[2]!=null).map(([k,v,t])=>[k==='带教'?'指导同事':k,t!,v]),keys:diff.map(r=>r[0]),highlight:diff.map(r=>r[0]),
  title:diff.length?diff[0][0]+'投入'+(diff[0][1]<diff[0][2]!?'低于计划':'高于计划'):'各项投入在计划偏差范围内',
@@ -221,8 +221,24 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  if(!d||!e||!d.smart||!s.review?.months?.length||s.review.months.length<2||!e.load.length||!e.periods.length||!d.prof)return
  const hours=workload(s,e,c)
  const items=[...people(s,e,d,c),...ability(s,e,work,c),...hours.items]
- const keys=(i:number)=>uniq(items.filter(p=>p.tab===i).flatMap(p=>p.keys))
- const counts=[0,d.count,keys(2).length,keys(3).length,keys(4).length]
+ const flagged=(tab:number)=>items.filter(p=>p.tab===tab&&p.keys.length)
+ const structure=[
+   ...d.missing.map(name=>name+'尚未设岗'),
+   ...d.gaps.map(j=>j.name+(j.short?'缺编 '+j.short:'超编 '+j.over)+' 人'),
+   ...(d.managerIssue?['管理人员实配与标准不符']:[]),
+   ...(d.changes.length?[d.changes.join('，')]:[]),
+   ...(d.appGap&&d.app?[d.app.name+'缺少 '+d.appGap+' 名'+d.targetLabel+'人员']:[])
+ ]
+ // One capability concern can involve several skills and multiple charts.
+ const skills=new Map<string,string>()
+ for(const panel of flagged(3)){
+   panel.keys.forEach((key,i)=>{
+     const item=panel.id==='register'?panel.detail?.[i]??key:panel.title
+     skills.set(key,skills.has(key)?skills.get(key)+'，高级能力不足':item)
+   })
+ }
+ const issues=[[],structure,flagged(2).map(p=>p.title),Array.from(skills.values()),flagged(4).map(p=>p.title)]
+ const counts=issues.map((rows,i)=>i===3?Number(rows.length>0):rows.length)
  const advanced=items.find(i=>i.id==='advanced')!.keys.length
  const linked=d.appGap&&d.app?.name==='智能应用岗'&&advanced
  const insight=linked?{
@@ -230,6 +246,6 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  analysis:'该岗 '+d.app!.n+' 人中，'+d.targetLabel+'仅 '+d.targetCount+' 人，低于 '+d.minimum+' 人的要求。'+(hours.appPressure?'同一岗位还存在持续高负荷。':''),
  advice:(hours.appPressure?'先分担高负荷工作，':'')+(e.experience[6]?'结合实际开发成果，评估 '+e.experience[6]+' 名从业满十年的初级人员是否符合中级要求，':'评估内部调配的可行性，')+'再按工作量决定是否补员。'
  }:hours.appPressure&&advanced?{title:'智能应用岗的专业储备与持续压力需要一起看',analysis:'高级能力覆盖低于要求，上一已核月同岗位存在持续高负荷。两项证据只在岗位层面关联。',advice:'安排同专业支持，分别评估技能储备和可用工时。'}:undefined
- return {s,items,counts,hours,d,insight,c,briefs:summaries(s,d,work,c,items,counts,hours.lasting)}
+ return {s,items,issues,counts,hours,d,insight,c,briefs:summaries(s,d,work,c,items,counts,hours.lasting)}
 }
 export type Report=NonNullable<ReturnType<typeof departmentReport>>

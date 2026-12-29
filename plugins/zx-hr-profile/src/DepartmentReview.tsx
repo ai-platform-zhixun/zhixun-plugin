@@ -20,7 +20,7 @@ function Chart({p,s}:{p:Panel;s:Signals}){
  const max=Math.max(1,...rows.flatMap(([, ...v])=>v))
  if(kind==='trend')return <div className="di-trend ev-split"><Trend points={s.run.trend} reference={s.facts.groupRate}/>
    {!!s.run.positions?.length&&<div className="dm-rank-history" aria-label="近六个月集团饱和度排名">{s.run.positions.slice(-6).map(([m,pos,n])=><span key={m} data-risk={p.rankRule?.months.includes(m)} title={n+' 个部门'}>{Number(m.slice(-2))} 月<b>第 {pos} 名</b></span>)}</div>}
-   <div className="di-comparison"><span><i/>集团平均 <b>{s.facts.groupRate}%</b></span><span>本月 <b>{s.run.trend.at(-1)?.[1]}%</b></span></div></div>
+   <div className="di-comparison"><span><i/>集团平均 <b>{s.facts.groupRate}%</b></span><span>本月 <b data-abnormal={(s.run.trend.at(-1)?.[1]??0)>(p.rankRule?.limit??110)}>{s.run.trend.at(-1)?.[1]}%</b></span></div></div>
  if(kind==='ring')return <div className="dm-ring"><ShareRing value={rows[0][1]} total={total(rows.map(r=>r[1]))} label="登记覆盖率"/>
    <div>{rows.map(([l,v])=><div key={l}>{l}　<b>{v} 项</b></div>)}</div></div>
  if(kind==='tiles')return <div className="dm-tiles">{rows.map(([l,v])=><div key={l}><b>{v} 人</b>{l}</div>)}</div>
@@ -89,7 +89,8 @@ export function Extracts({model,open,report,names,tab}:{model:Report;open:OpenDe
  return <section className="dm-section" data-evidence={['','structure','staffing','capability','effort'][tab]} tabIndex={-1}>
   <div className="dm-label"><h3>{tabs[tab]}</h3><span>{model.counts[tab]} 项需关注</span>
     {!report&&<button aria-label={tabs[tab]+'维度详情'} onClick={()=>open(tab)}>维度详情<I k="right" s={16}/></button>}</div>
+  <ol className="dm-issues" aria-label={tabs[tab]+'关注问题'}>{model.issues[tab].map((text,i)=><li key={text}><b>{i+1}</b>{text}</li>)}</ol>
   {tab===1?<StructureReview signals={s} people={false} name="" extract back={()=>open(1)}/>:model.items.filter(p=>p.tab===tab&&p.keys.length>0).map(p=>
-    <Item p={p} key={p.id} s={s} extra={p.id==='care'&&members?.length?<Care names={members}/>:null}/>)}
+    <Item p={p.id==='register'?{...p,detail:undefined}:p} key={p.id} s={s} extra={p.id==='care'&&members?.length?<Care names={members}/>:null}/>)}
  </section>
 }

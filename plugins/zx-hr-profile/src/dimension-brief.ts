@@ -179,7 +179,7 @@ function employee(x: Data, tab: number, hr: boolean) {
       return brief(
         name + '在' + (skill.类别 || skill.技能) + '方面有专业积累。',
         skill.技能 + '的登记等级为“' + skill.等级 + '”。',
-        hr ? '可以请他用最近的业务案例演示一次' + skill.技能 + '，把关键步骤讲给同事听。' : '',
+        hr ? '可以请他结合最近的业务案例讲解' + skill.技能 + '，把关键步骤讲给同事听。' : '',
       )
     if (courses.length)
       return brief(

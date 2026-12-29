@@ -28,7 +28,7 @@ function PerformanceDistribution({review:r}:{review:Review}){
 function NineBox({review:r}:{review:Review}){
   const g=r.grid
   return <div className="ep-nine ep-field">
-    <h4>绩效九宫格<small>{r.year} 年度{g?' · 人才盘点演示':''}</small></h4>
+    <h4>绩效九宫格<small>{r.year} 年度{g?' · 人才盘点':''}</small></h4>
     {g?<p><b>绩效{g.performance} · 潜力{g.potential}</b>　{g.note}</p>:<p>{r.missing}</p>}
     <div className="ep-matrix" role="group" aria-label="横轴年度绩效，纵轴发展潜力">
       <small>发展潜力</small>
@@ -46,7 +46,7 @@ function NineBox({review:r}:{review:Review}){
       </div>
     </div>
     <small className="ep-axis-name">年度绩效</small>
-    <small>{g?'潜力取自 '+g.date+' 独立人才盘点（演示）。':'潜力仅采用同年度独立盘点。'}格内文字为培养建议。</small>
+    <small>{g?'潜力取自 '+g.date+' 独立人才盘点。':'潜力仅采用同年度独立盘点。'}格内文字为培养建议。</small>
   </div>
 }
 
