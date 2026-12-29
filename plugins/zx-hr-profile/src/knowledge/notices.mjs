@@ -1,3 +1,4 @@
+import {staffFindings} from '../staff-rules.ts'
 import {lacksAdvancedSkill} from '../skill-coverage.ts'
 import {pressureDecision} from '../workload-policy.ts'
 // A row represents one decision. All summaries and drill-downs consume the same rows.
@@ -110,6 +111,7 @@ export function evaluate(f,c){
   const low=100*d.new/prof<c.fresh
   staff.push(check('fresh',low,low?'近三年新入职人员占比偏低':'新入职占比达标',prof+' 名专业人员中，'+d.new+' 人近三年首次入职集团，占 '+pct(100*d.new/prof)+'，'+(low?'低于':100*d.new/prof===c.fresh?'达到':'高于')+'部门设定的 '+c.fresh+'% 下限。','先核对未来工作需要和已有经验，再决定是否调整培养安排。'))
  }
+ if(d.signals?.department?.staff)staff.push(...staffFindings(d.signals,c))
  const skills=jobs.flatMap(j=>skillChecks(j,c))
  const workload=labor.map(j=>{
   const count=d.review?.pressure?.find(([name])=>name===(j.fullName||j.name))?.[1]

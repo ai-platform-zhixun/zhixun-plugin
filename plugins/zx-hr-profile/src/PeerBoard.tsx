@@ -1,3 +1,4 @@
+import {Questions,type AskProfile} from './ProfileQuestions'
 import {WorkProof} from './WorkPriorities'
 import {useState,type ReactNode} from 'react'
 import {InsightLogo} from './InsightLogo'
@@ -9,7 +10,7 @@ import {ShareRing,useInsightTopic} from './OrgTopics'
 import {comparePeers,deficit,late,loadRate,midRate,pct,peerTopics,signed,weakMiddle,changeText,workState,movement,type Benchmark,type Peer} from './peer-insights'
 
 type Stats=ReturnType<typeof comparePeers>
-type Props={rows:Peer[];refData?:Benchmark;title:string;tab:number;report:boolean;ask:()=>void;enter:(path:number[])=>void;navigate:(tab:number)=>void;members:()=>void}
+type Props={rows:Peer[];refData?:Benchmark;title:string;tab:number;report:boolean;ask:AskProfile;enter:(path:number[])=>void;navigate:(tab:number)=>void;members:()=>void}
 const number=(n?:number|null)=>n==null?'—':n.toLocaleString('zh-CN')
 const rate=(n?:number|null)=>n==null?'—':n.toFixed(1)+'%'
 const delta=changeText
@@ -30,7 +31,6 @@ function Highlights({a,rows,choose,refData:ref}:{a:Stats;rows:Peer[];refData?:Be
   const info=(i:number,label:string,value:string,warn=false,muted=false)=><button onClick={()=>choose(i)} data-alert={warn} data-muted={muted}>
     <i/>{label}<b>{value}</b><I k="right" s={15}/></button>
   const fullSlots=full&&a.slots>0
-  const watch=a.delayed??a.highlight
   const numbers=change?sum(rows,r=>r.count-r.before_n!):null
   const period=change?when(rows[0]):''
   return <div className="oi-grid">
@@ -58,12 +58,7 @@ function Highlights({a,rows,choose,refData:ref}:{a:Stats;rows:Peer[];refData?:Be
       comparison={<span className="od-quota">可比 {a.delivery.length} / {rows.length} {unit}</span>}
       visual={ring(a.met,a.due,'按期通过率')}
       baseline={<div className="pc-baseline"><span>有条件通过<b>{a.due?a.conditional+' 项':'—'}</b></span><span>12 月待交付<b>{a.delivery.length?sum(a.delivery,r=>r.upcoming!)+' 项':'—'}</b></span></div>}
-      go={()=>choose(4)}>
-      <div className="pc-actions">
-        {info(4,a.other?'未按期验收':a.conditional?'跟进验收条件':'验收情况',a.other?a.other+' 项':watch&&a.conditional?a.delays.length+' 个'+unit:a.due?'正常':'暂无到期记录',!!a.delays.length,!a.due)}
-        <button className="pc-work-focus" onClick={()=>choose(4)}>{watch?<span><strong>{watch.label}</strong>{watch.conditions?.[0]??watch.outstanding?.[0]??watch.next_item??workState(watch)}</span>:<span>{a.read[4].why}</span>}</button>
-      </div>
-    </Summary>
+      go={()=>choose(4)}/>
   </div>
 }
 
@@ -136,9 +131,6 @@ export function PeerBoard(props:Props){
     <div className="v2-title oi-title"><GroupTitle title={title+'画像'}/></div>
     {tab?<button className="pc-back" onClick={()=>navigate(0)}>返回智询洞察</button>:<>
       <Highlights {...{a,rows,choose}} refData={a.running.ref}/>
-      <Card className="od-summary"><header><InsightLogo size={30}/><h2>综合洞察</h2></header>
-        <p>{a.overall.why}<strong>建议　{a.overall.action}</strong></p>
-        {!report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}</Card>
     </>}
     {(!tab||tab===1)&&<Card className="pc-panel pc-directory">
       <header><h2>直属{a.tier}<span>{rows.length}</span></h2><span>在册人数</span>
@@ -150,5 +142,6 @@ export function PeerBoard(props:Props){
     <section className="oi-review" ref={review}><div className="od-stack">
       {peerTopics.map((name,index)=>!tab||index===tab-1?<Comparison key={name} {...props} a={a} index={index}/>:null)}
     </div></section>
+    {!tab&&!report&&<Questions ask={ask} peers/>}
   </section>
 }

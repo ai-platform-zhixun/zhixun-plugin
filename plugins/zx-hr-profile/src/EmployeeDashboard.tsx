@@ -47,7 +47,7 @@ function EngagementDetails({x}:Detail){
   return <>
     <div className="ep-split"><div className="ep-field"><h4>敬业度综合评价<small>{x.overview.cycle}</small></h4>
       <Engagement x={x}/>
-      <small>演示口径取责任落实、沟通表达、协作推进三项。360° 评价按同事及下级反馈人数加权，领导单列，两方各占一半。仅与部门同轮双来源完整者比较。</small>
+      <small>评价选取责任落实、沟通表达、协作推进三项。360° 评价按同事及下级反馈人数加权，领导单列，两方各占一半。仅与部门同轮双来源完整者比较。</small>
     </div><Ratings x={x}/></div>
     <h4>敬业度回访</h4><Pulse x={x}/>
   </>

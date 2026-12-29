@@ -314,6 +314,10 @@ export function PortraitSession(props:Props) {
   const tab=person?personTab:orgTab
   const roster=list&&!person
   const cacheKey=JSON.stringify([path,employee,attempt])
+  const askOrganization=(question:string,lines?:string[])=>{
+    display({request:{owner:cacheKey,question,lines}})
+    setQuery(true)
+  }
   const [result,update]=useState<{id:string;p?:Profile}>()
   const loaded=result?.id===cacheKey ? result.p : undefined
   const peers=useDirectPlans(loaded?.title??'',loaded?.peers)
@@ -379,11 +383,11 @@ export function PortraitSession(props:Props) {
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
           <div className="pf-stage" data-chat={query&&!report}>
-          <ProfileDialogue key={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person||p.peers?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
+          <ProfileDialogue key={cacheKey} scope={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person||p.peers?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
           <Generation key={cacheKey+'-'+tab+'-'+report} delay={320}>
-            {!person&&p.peers?<PeerBoard rows={p.peers} refData={p.refData} title={p.title} tab={report?0:tab} report={report} ask={()=>setQuery(true)} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
+            {!person&&p.peers?<PeerBoard rows={p.peers} refData={p.refData} title={p.title} tab={report?0:tab} report={report} ask={askOrganization} enter={props.enter} navigate={navigate} members={()=>{setQuery(false);setList(true)}}/>:
             !person&&(tab===1||tab===2)&&p.insights&&deriveStructure(p.insights)?
               <StructureReview signals={p.insights} name={p.subtitle+' - '+p.title} people={tab===2} back={()=>navigate(0)}/>:
             !person&&tab>=2&&p.insights?.facts?
@@ -402,7 +406,7 @@ export function PortraitSession(props:Props) {
                 more={()=>{setQuery(false);setList(true)}}/>:
             !person&&p.insights?.facts&&p.count!=null?
               <FocusBoard name={path?.length===2?p.subtitle+' - '+p.title:path?.length?p.title:p.title+'画像'}
-                p={p} tab={report?0:tab} ask={()=>setQuery(true)} {...{year,plan,topic,select,role,highlight,inspect}} report={report} enter={props.enter} to={drill} more={()=>setList(true)}/>:
+                p={p} tab={report?0:tab} ask={askOrganization} {...{year,plan,topic,select,role,highlight,inspect}} report={report} enter={props.enter} to={drill} more={()=>setList(true)}/>:
             <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} portrait={member?.record?undefined:member?.defaultPortrait} to={navigate}
               more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
           </Generation>

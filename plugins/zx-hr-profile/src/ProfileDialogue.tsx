@@ -22,7 +22,7 @@ function answer(p:FocusProfile & {peers?:Peer[];refData?:Benchmark},person:boole
   return [match?.heading,match?.detail].filter((s):s is string=>!!s)
 }
 
-export type EmployeeCanvas={request?:{question:string;owner:string};complete?:EmployeeReview;pending?:EmployeeReview}
+export type EmployeeCanvas={request?:{question:string;owner:string;lines?:string[]};complete?:EmployeeReview;pending?:EmployeeReview}
 type Entry=Turn&{view?:EmployeeReview}
 type Pending={turn:Entry;index:number}
 
@@ -40,8 +40,8 @@ function Recommendations({ask,previous}:{ask:(q:string)=>void;previous?:Employee
   </section>
 }
 
-export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canvas,display}:{
-  reading?:EmployeeReading
+export function ProfileDialogue({p,scope,tab,person,open,close,when,year,reading,canvas,display}:{
+  scope:string;reading?:EmployeeReading
   canvas:EmployeeCanvas;display:Dispatch<SetStateAction<EmployeeCanvas>>
   p:FocusProfile & {peers?:Peer[];refData?:Benchmark};tab:number;person:boolean;open:boolean;close:()=>void;when:string;year?:number
 }){
@@ -57,13 +57,13 @@ export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canva
     panel.current?.querySelector<HTMLElement>('textarea,[contenteditable=true]')?.focus()
   }
   useEffect(()=>{if(open)focus()},[open])
-  function ask(text:string){
+  function ask(text:string,context?:string[]){
     const question=text.trim()
     if(!question||pending)return
     const simple=chatReply(question,undefined,true)
     const view=reading&&!simple?employeeReview(reading,question,previous,tab):undefined
-    const reply=simple??view?.lines??(reading?
-      ['当前演示只分析这位员工的履职和人员配置。请从下方推荐问题继续。']:answer(p,person,question,tab,year))
+    const reply=context??simple??view?.lines??(reading?
+      ['当前仅分析这位员工的履职和人员配置。请从下方推荐问题继续。']:answer(p,person,question,tab,year))
     const turn={question,view,lines:reply.length?reply:['当前画像没有足够的记录。'],info:{id:++id.current,started:Date.now()}}
     if(view)display(old=>({...old,pending:view}))
     edit('')
@@ -74,11 +74,11 @@ export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canva
   const consumed=useRef<EmployeeCanvas['request']>(undefined)
   useEffect(()=>{
     const request=canvas.request
-    if(!open||!request||request===consumed.current||request.owner!==reading?.member.id||pending)return
+    if(!open||!request||request===consumed.current||request.owner!==(person?reading?.member.id:scope)||pending)return
     consumed.current=request
     display(old=>({...old,request:undefined}))
-    ask(request.question)
-  },[open,canvas.request,reading?.member.id,pending])
+    ask(request.question,request.lines)
+  },[open,canvas.request,reading?.member.id,pending,person,scope])
   function finish({turn,index}:Pending,stopped=false){
     const lines=stopped?[...(partial?partial.split('\n'):turn.lines.slice(0,index)),'已停止生成']:turn.lines
     const entry={...turn,lines,view:stopped?undefined:turn.view,info:{...turn.info!,ended:Date.now(),interrupted:stopped}}
@@ -122,7 +122,7 @@ export function ProfileDialogue({p,tab,person,open,close,when,year,reading,canva
         <button className="ai-header-btn" type="button" aria-label="收起智询" onClick={close}><I k="closePane"/></button>
       </div>
     </div>
-    <small>{p.title}{when&&' · '+when}{reading&&' · 拟真演示'}</small>
+    <small>{p.title}{when&&' · '+when}</small>
     <PortraitConversation native draft={draft} edit={edit} placeholder="输入当前画像的问题" busy={!!pending}
       submit={()=>ask(draft)} cancel={()=>{if(pending)finish(pending,true)}}
       tools={<div className="hr-chat-tools"><span title={p.title}>{p.title}</span></div>}>

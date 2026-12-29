@@ -1,3 +1,5 @@
+import {staffPanels} from './staff-panels.ts'
+import type {StaffData,PersonnelRules} from './staff-rules.ts'
 import {defaultTags,labelGroups} from './knowledge/department-tags.ts'
 import {lacksAdvancedSkill} from './skill-coverage.ts'
 import type {Signals} from './org-reading.ts'
@@ -7,49 +9,25 @@ import {skillRows} from './review-evidence.ts'
 
 type Triple=[string,number,number]
 export type DepartmentEvidence={
+ staff:StaffData
  experience:number[]; education:[string,string,number][];fit:[string,number,number,number][];employment:[string,number][]
  required:[string,string,number][];ext:Triple[];extraPeople:number;concentration:[number,number][]
  jobRates:[string,number][];tripMax:number;rank:number[];load:[string,string,(number|null)[]][];periods:string[]
  time:[string,string,boolean,string,number][];leave:Triple[]
 }
-export type Criteria={tags?:string[];rankLimit?:number;rankMonths?:number;fresh?:number;young?:number;standard?:Record<string,number[]>;load?:number;leave?:number
+export type Criteria=PersonnelRules & {tags?:string[];rankPercent?:number;rankMonths?:number;fresh?:number;young?:number;standard?:Record<string,number[]>;load?:number;leave?:number
  personal?:number;duration?:number;durationLong?:number;tripLimit?:number;planGap?:number;coordination?:number;expertMin?:number
  ratio?:number[];min?:number;tolerance?:number;scope?:boolean;role?:string
  requiredJobs?:string[];quotas?:Record<string,number>;chief?:number;deputy?:number;firstBand?:number;band?:number;baseManagers?:number;increment?:number}
-export const defaults={rankLimit:3,rankMonths:3,fresh:25,young:50,load:110,leave:20,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1}
+export const defaults={rankPercent:10,rankMonths:3,fresh:25,young:50,load:110,leave:20,personal:110,duration:3,durationLong:6,tripLimit:3,planGap:30,coordination:30,expertMin:1}
 export type Row=[string,...number[]]
 export type Panel={tab:number;id:string;area:string;name:string;kind:'bars'|'heat'|'compare'|'ring'|'tiles'|'trend'|'stack'|'table'
- labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;highlight?:string[];detail?:string[];fact?:string}
+ comparison?:[string,number][];labels:string[];rows:Row[];keys:string[];title:string;analysis:string;advice:string;rankRule?:{flagged:boolean;percent:number;months:string[];peers:number;limit:number};highlight?:string[];detail?:string[];fact?:string}
 export const tabs=['','组织结构','人员配置','组织能力','工作投入']
 const pct=(a:number,b:number)=>b>0?+(100*a/b).toFixed(1):0
 const signed=(v:number)=>(v>0?'+':'')+Number(v.toFixed(1))
 const sum=(a:number[])=>a.reduce((v,n)=>v+n,0)
 const uniq=(a:string[])=>Array.from(new Set(a))
-function people(s:Signals,e:DepartmentEvidence,d:Review,c:typeof defaults):Panel[]{
- const f=s.facts,[a,b,h,k,trained,senior,app,external,rotated,moved]=e.experience
- const young=pct(f.ages[0],d.policy.count),fresh=pct(d.fresh,d.prof)
- const majors=uniq(e.education.map(x=>x[1])).map((m):Row=>[m,sum(e.education.filter(x=>x[1]===m).map(x=>x[2]))]).sort((a,b)=>b[1]-a[1])
- const masters=sum(e.education.filter(x=>x[0].includes('硕士')).map(x=>x[2]))
- const all=sum(majors.map(x=>x[1]))
- const flow=s.team.capacity
- const make=(area:string)=> (p:Omit<Panel,'tab'|'area'>):Panel=>({tab:2,area,...p})
- const mix=make('年龄与新老搭配'), talent=make('人才梯队与专业背景'), fit=make('人员来源与人岗适配'), stability=make('人员稳定与构成')
- return [
- mix({id:'ages',name:'年龄结构',kind:'stack',labels:['35 岁以下','35 至 44 岁','45 岁及以上'],rows:d.jobs.map(j=>[j.name,j.young,j.n-j.young-j.senior,j.senior]),keys:[],
- title:f.ages[0]*100>c.young*d.policy.count?'队伍整体年轻，岗位分布各有差异':'各年龄段分布需要结合岗位看',analysis:'在册 '+d.policy.count+' 人中，35 岁以下占 '+young+'%，年轻型参考线为 '+c.young+'%。年龄和工作经验不能互相替代。',advice:'按专业经历安排分工，避免对年轻员工统一安排入门培训。'}),
- mix({id:'tenure',name:'新老人员搭配',kind:'stack',labels:['近三年入集团','更早入集团'],rows:d.jobs.map(j=>[j.name,j.recent,sum(j.levels)-j.recent]),keys:d.staffAlert?['fresh']:[],
- title:d.staffAlert?'新入职人员储备低于部门要求':'集团新人中也有经验丰富的人员',analysis:'专业人员中近三年入集团 '+d.fresh+' 人，占 '+fresh+'%，部门下限 '+c.fresh+'%。其中 '+trained+' 人已工作满五年。',advice:d.staffAlert?'在后续补员及轮岗时给新入职人员保留合适岗位。':'区分业务熟悉和专业入门需求，已有经验人员重点熟悉交易业务。'}),
- talent({id:'pipeline',name:'人才梯队',kind:'bars',labels:['从业人数'],rows:[['不满 3 年',a],['3 至不足 5 年',b],['5 至不足 10 年',h],['10 年及以上',k]],keys:[],
- title:b?'不同从业阶段均有人员储备':'从业 3 至不足 5 年这一档为空',analysis:'初级人员中有 '+senior+' 人工作已满十年，智能应用岗占 '+app+' 人。年限空档不能直接说明人才断层。',advice:'结合原专业经历和现岗表现，识别具备更大职责承接潜力的人员。'}),
- talent({id:'education',name:'学历与专业背景',kind:'bars',labels:['最近完成学业 · 人'],rows:majors,keys:[],title:'专业背景覆盖 '+majors.length+' 个方向',analysis:'有已结束学段记录 '+all+' 人，其中 '+masters+' 人的最近学段为硕士研究生。'+(majors[0]?.[0]??'')+'等专业可提供不同的技术视角。',advice:'金融与技术交叉岗位同时参考业务实践，允许相关工作经历补充专业背景。'}),
- fit({id:'origins',name:'工作经历与人员来源',kind:'bars',labels:['经历人数 · 可重叠'],rows:[['有外部经历',external],['有轮岗经历',rotated],['有调动经历',moved]],keys:[],title:'跨岗位经验是内部用人线索',analysis:d.prof+' 名专业人员中有 '+external+' 人登记过外部经历，'+rotated+' 人有轮岗记录。调动、轮岗与外部经历可能重叠。',advice:'按原专业方向选择跨部门交流人选，区分首次接触集团业务与首次接触专业工作。'}),
- fit({id:'fit',name:'人岗适配',kind:'table',labels:['专业人数','外部经历','同岗位族'],rows:e.fit.map(([j,n,same,ext])=>[shortRole(j),n,ext,same]),keys:[],
- title:'相关经历可补充岗位匹配依据',analysis:'有 '+sum(e.fit.map(r=>r[2]))+' 人具备与现岗同岗位族的外部经历。其他人员可能在集团内积累了相应经验。',advice:'对照岗位说明书检查任职经历、专业和资格的替代条件。没有明确要求的项目不判为不匹配。'}),
- stability({id:'flow',name:'人员流动与稳定性',kind:'compare',labels:['上月','当前'],rows:[['在册人数',s.team.last??0,d.policy.count],...(flow?.roles??[]).map((j):Row=>[shortRole(j.label),j.count-j.hires,j.count])],keys:[],
- title:s.team.formed?'新设部门需区分组建与人员流动':'按人员进出区分净变化',analysis:'本期在册较上月变化 '+signed(d.policy.count-(s.team.last??d.policy.count))+' 人。'+(flow?'其中新入职 '+flow.hires+' 人。':'')+'组织调整会重置当前任职时间。',advice:'结合调入调出记录观察关键岗位是否频繁换人，避免把新设岗位视为人员不稳定。'}),
- stability({id:'mix',name:'队伍基本构成',kind:'table',labels:['人数','占在册 %'],rows:[['男性',f.men,pct(f.men,d.policy.count)],['女性',f.women,pct(f.women,d.policy.count)],...(f.party==null?[]:[['党员',f.party,pct(f.party,d.policy.count)] as Row]),...e.employment.map(([k,n]):Row=>[k,n,pct(n,d.policy.count)])],keys:[],title:'按部门在册范围查看队伍构成',analysis:'性别、用工形式与党员人数分别汇总，各项不可相加。党员统计只到部门。',advice:'用于了解队伍构成和安排员工服务，保留小群体隐私。'})]
-}
-
 function ability(s:Signals,e:DepartmentEvidence,w:WorkSummary,c:typeof defaults & Criteria):Panel[]{
  const rows=skillRows(s).map(r=>{
    const lines=s.team.staffing?.posts?.find(p=>shortRole(p.label)===r.job)?.register?.filter(x=>x[0]===r.name)??[]
@@ -104,16 +82,26 @@ function workload(s:Signals,e:DepartmentEvidence,c:typeof defaults){
  }).sort((a,b)=>b[3]-a[3])
  const jobs=groups('job'),grades=groups('grade')
  const [mon,last]=e.periods
- const {rank,peers}=s.run
  const leaders=s.run.positions??[]
+ const included=([,position,size]:[string,number,number])=>size>1&&position>0&&position<=Math.ceil(size*c.rankPercent/100)
  const current=leaders.find(([m])=>m===mon)
- const prior=leaders.find(([m])=>m===last)
- const recent=leaders.slice(-c.rankMonths)
- const consecutive=recent.length===c.rankMonths&&recent.at(-1)?.[0]===mon&&recent.every(([m],i)=>!i||Date.parse(m+'-01')-Date.parse(recent[i-1][0]+'-01')<=31*86400000)
- const ranked=!!current&&peers>1&&current[1]<=c.rankLimit
- const sustained=ranked&&consecutive&&recent.every(([,pos])=>pos<=c.rankLimit)
- const jumped=ranked&&(s.run.change??0)>0&&prior&&prior[1]>c.rankLimit&&Date.parse(mon+'-01')-Date.parse(last+'-01')<=31*86400000
- const position=ranked?(sustained?'连续 '+c.rankMonths+' 个月位居集团前 '+c.rankLimit+' 名':jumped?'本月跃升至集团第 '+rank+' 名':'集团饱和度排名第 '+rank+' 名'):'部门饱和度超过关注线'
+ const ranked=!!current&&included(current)
+ const flaggedMonths=leaders.filter(included).map(([m])=>m)
+ // Compare each month against its own cohort. A missing month breaks the run.
+ const months=new Map(leaders.map(row=>[row[0],row]))
+ const before=(m:string)=>new Date(Date.UTC(Number(m.slice(0,4)),Number(m.slice(5))-2,1)).toISOString().slice(0,7)
+ const previous=before(mon)
+ const prior=months.get(previous)
+ let consecutive=0
+ for(let m=mon;flaggedMonths.includes(m);m=before(m))consecutive++
+ const sustained=consecutive>=c.rankMonths
+ const entered=ranked&&last===previous&&prior&&prior[2]>1&&!included(prior)
+ const increased=entered&&(s.run.change??0)>0
+ const position=sustained?'负荷压力持续偏高，已连续 '+consecutive+' 个月处于重点关注范围':
+   increased?'本月负荷压力加大，进入重点关注范围':
+   consecutive>1?'连续 '+consecutive+' 个月处于负荷重点关注范围':
+   ranked?'部门负荷处于集团重点关注范围':'部门饱和度超过关注线'
+ const rankRule={limit:c.load,flagged:ranked,percent:c.rankPercent,months:flaggedMonths,peers:current?.[2]??0}
  const now=s.run.trend.at(-1)?.[1]
  const [prev,cur]=s.review!.months!.slice(-2)
  const compare=(label:string,i:number):Row=>[label,prev[i] as number,cur[i] as number]
@@ -129,23 +117,29 @@ function workload(s:Signals,e:DepartmentEvidence,c:typeof defaults){
  const admin=team(mon)>0&&agg(mon)*100>team(mon)*c.coordination
  const items:Panel[]=[]
  const add=(area:string,p:Omit<Panel,'tab'|'area'>)=>items.push({...p,tab:4,area})
- const drop=cur[2]<prev[2]&&cur[3]<prev[3]&&(s.run.change??0)>0
- const explanation=drop?'可用工时减少 '+(prev[2]-cur[2])+' 小时，实际投入减少 '+(prev[3]-cur[3])+' 小时。可用工时降幅更大，推高了饱和度。':'实际投入变化 '+signed(cur[3]-prev[3])+' 小时，可用工时变化 '+signed(cur[2]-prev[2])+' 小时。'
- add('总体工作负荷',{id:'load',name:'集团饱和度排名',kind:'trend',labels:['集团平均'],rows:s.run.trend.flatMap(([m,v]):Row[]=>v==null?[]:[[m,v]]),keys:load||ranked?['load']:[],
- title:position,analysis:(jumped?'上月排第 '+prior[1]+' 名，本月升至第 '+rank+' 名。':sustained?'排名持续靠前，需结合个人负荷判断压力是否集中。':ranked?'当前名次靠前，尚不能认定为持续高位。':'')+explanation+(load?'部门饱和度已超过 '+c.load+'%。':''),
- advice:sustained?'按岗位复盘连续高负荷人员和可用工时，先协调同专业支援，再评估长期缺口。':jumped?(long.length?'先为持续高负荷人员分担工作，':'')+'下月对照可用工时和排名变化，判断是否需要长期支援。':'核对岗位负荷和休假变化，避免仅凭相对名次判断缺编。'})
+ const adjacent=prev[0]===previous&&cur[0]===mon
+ const drop=adjacent&&cur[2]<prev[2]&&cur[3]<prev[3]&&(s.run.change??0)>0
+ const explanation=!adjacent?'缺少相邻月份工时，暂无法判断压力变化。':
+   drop?'可用工时减少 '+(prev[2]-cur[2])+' 小时，实际投入减少 '+(prev[3]-cur[3])+' 小时。可用工时降幅更大，导致饱和度上升。':
+   '实际投入变化 '+signed(cur[3]-prev[3])+' 小时，可用工时变化 '+signed(cur[2]-prev[2])+' 小时。'
+ const exposure=above.length?'本月 '+above.length+' 人高负荷'+(long.length?'，其中 '+long.length+' 人已持续 '+(long.length===1?longest+' 个月':c.duration+' 个月以上')+'。':'，尚未发现连续 '+c.duration+' 个月高负荷的人员。'):'本月无人超过个人负荷关注线。'
+ const relief=long.length?'先为'+(long.length===1?long[0].job+'的':'')+'持续高负荷人员分担工作。':above.length?'先在同岗位内调配工作量，':''
+ const advice=relief+(sustained?'按岗位核对长期可用工时，优先协调同专业支援，再评估人员缺口。':
+   increased||load?'下月结合出勤和工作量复查负荷，若压力持续，再协调同专业支援。':'结合休假和实际工作量复查人员安排，避免仅凭排名判断缺编。')
+ add('总体工作负荷',{id:'load',name:'集团饱和度排名',kind:'trend',rankRule,labels:['集团平均'],rows:s.run.trend.flatMap(([m,v]):Row[]=>v==null?[]:[[m,v]]),keys:load||ranked?['load']:[],
+ title:position,analysis:explanation+exposure+(load?'部门饱和度已超过 '+c.load+'% 的关注线。':''),advice})
  add('总体工作负荷',{id:'cause',name:'工作负荷变化',kind:'compare',labels:['上月','本月'],rows:[compare('核实工时',3),compare('净应出勤',2),compare('其中加班',4)],keys:[],
  title:drop?'正常可用工时减少，放大了负荷压力':'对照正常可用时间与实际投入',analysis:'净应出勤变化 '+signed(cur[2]-prev[2])+' 小时，核实工时变化 '+signed(cur[3]-prev[3])+' 小时，已含批准加班。',advice:'按工作日和休假安排预估下月可用人力，避免仅凭饱和度推算补员数。'})
  add('人力投入分布',{id:'pressure',name:'岗位负荷分布',kind:'table',labels:['人数','超线','占比 %','饱和度 %'],rows:jobs.map(row=>[...row,+(e.jobRates.find(j=>shortRole(j[0])===row[0])?.[1]??0).toFixed(2)] as Row),keys:hotJobs.map(j=>j[0]),highlight:hotJobs.map(j=>j[0]),
- title:hotJobs.length?hotJobs[0][0]+'高负荷涉及面较广':'岗位均值在关注线内',analysis:'共 '+hotJobs.length+' 个岗位平均饱和度超过 '+c.load+'%。'+(hotJobs.length?hotJobs:jobs).slice(0,2).map(j=>j[0]+' '+j[2]+' / '+j[1]+' 人超过个人关注线').join('，')+'。',advice:'涉及面广的岗位先评估短期支援，个别人员持续超线时优先分担工作。'})
+ title:hotJobs.length?hotJobs.length+' 个岗位平均负荷超线':'岗位均值在关注线内',analysis:'共 '+hotJobs.length+' 个岗位平均饱和度超过 '+c.load+'%。'+(hotJobs.length?hotJobs:jobs).slice(0,2).map(j=>j[0]+' '+j[2]+' / '+j[1]+' 人超过个人关注线').join('，')+'。',advice:'涉及面广的岗位先评估短期支援，个别人员持续超线时优先分担工作。'})
  add('人力投入分布',{id:'gradeLoad',name:'职级与骨干负荷',kind:'table',labels:['人数','超线','占比 %'],rows:grades,keys:[],title:'小样本的高比例需结合人数看',analysis:grades.map(g=>g[0]+' '+g[2]+'/'+g[1]+' 人超线').join('，')+'。职级不能代替关键技能或骨干身份。',advice:'按当月实际职责比对同专业人员的压力，避免按职级平均分摊。'})
  add('员工关怀',{id:'care',name:'持续高负荷人员',kind:'heat',labels:e.periods.slice(0,6).reverse().map(t=>+t.slice(-2)+'月'),rows:e.periods.length?[
  ['超线人数',...e.periods.slice(0,6).map((_,i)=>streaks.filter(v=>high(v.series[i])).length).reverse()],
  ['持续超线',...e.periods.slice(0,6).map((_,i)=>streaks.filter(v=>v.series.slice(i,i+c.duration).filter(high).length===c.duration).length).reverse()]]:[],
- keys:long.length?['care']:[],title:long.length?long[0].job+'有人连续 '+longest+' 个月高负荷':'持续负荷未触发关怀线',
+ keys:long.length?['care']:[],title:long.length?long.length+' 人持续高负荷，'+long[0].job+'有人连续 '+longest+' 个月超线':'持续负荷未触发关怀线',
  analysis:month+'个人饱和度超过 '+c.personal+'% 的有 '+above.length+' 人，其中本月新增 '+above.filter(v=>v.n===1&&v.series[1]!=null).length+' 人。连续 '+c.duration+' 个月及以上 '+long.length+' 人，达到 '+c.durationLong+' 个月 '+long.filter(v=>v.n>=c.durationLong).length+' 人。',advice:long.length?'由部门负责人沟通休息安排，协调同专业人员分担工作，下月跟进压力是否缓解。':'观察短期高峰后的恢复情况，缺月不连续计入。'})
  const day=s.run.day
- const attendance=day&&day.present!=null&&day.leave!=null&&day.travel!=null?day.date.slice(5).replace('-',' 月 ')+' 日'+(day.demo?'演示考勤':'')+'，现场 '+day.present+' 人、休假 '+day.leave+' 人、出差 '+day.travel+' 人。':''
+ const attendance=day&&day.present!=null&&day.leave!=null&&day.travel!=null?day.date.slice(5).replace('-',' 月 ')+' 日'+'，现场 '+day.present+' 人、休假 '+day.leave+' 人、出差 '+day.travel+' 人。':''
  add('员工关怀',{id:'travel',name:'出差与休假情况',kind:'table',labels:['上月','本月'],rows:[['出差次数',s.facts.previous,trips],['休假小时',s.run.lastLeave??0,s.run.leave??0]],keys:[...rest.map(r=>'leave'+r[0]),...(e.tripMax>=c.tripLimit?['trips']:[])],title:rest.length||e.tripMax>=c.tripLimit?'关注可用人力和休息安排':'出差与休假整体平稳',fact:attendance,analysis:month+'单人最多出差 '+e.tripMax+' 次。'+(rest.length?rest.map(r=>shortRole(r[0])).join('、')+'休假占比超过 '+c.leave+'%。':'暂无集中休假信号。'),advice:'出差期间的工作时间不重复扣除，休假仅用于安排岗位衔接。'})
  add('工作投入结构',{id:'allocation',name:'工作投入方向',kind:'compare',labels:['计划','实际'],rows:plans.filter(r=>r[2]!=null).map(([k,v,t])=>[k==='带教'?'指导同事':k,t!,v]),keys:diff.map(r=>r[0]),highlight:diff.map(r=>r[0]),
  title:diff.length?diff[0][0]+'投入'+(diff[0][1]<diff[0][2]!?'低于计划':'高于计划'):'各项投入在计划偏差范围内',
@@ -175,9 +169,10 @@ function summaries(s:Signals,d:Review,work:WorkSummary,c:Criteria & typeof defau
  const status=(group:string)=>group?'主要关注'+group+'。':''
  const total=sum(counts)
  const p=d.policy,rate=s.run.trend.at(-1)?.[1]
+ const priority=items.find(i=>i.id==='load')?.rankRule?.flagged
  const situation=[
    d.missing.length?'有必设岗位尚未设置':d.gaps.length?'部分岗位人数与编制不符':p.count===s.facts.slots?'核定编制已配齐':'',
-   rate==null?'':rate>c.load?'部门负荷超过关注线':'整体负荷在标准以内'+(lasting?'，仍有 '+lasting+' 人持续高负荷':'')
+   rate==null?'':(priority?'部门负荷需重点关注':rate>c.load?'部门负荷超过关注线':'整体负荷在标准以内')+(lasting?'，有 '+lasting+' 人持续高负荷':'')
  ].filter(Boolean).join('，')
  const grades=[...d.changes,...(d.appGap&&d.app?[d.app.name+d.targetLabel+'少 '+d.appGap+' 人']:[])]
  const structure=[d.missing.length?'岗位设置':'',d.gaps.length?'岗位编制':'',d.managerIssue?'管理人员配比':'',grades.length?'职级配置':''].filter(Boolean)
@@ -193,7 +188,7 @@ function summaries(s:Signals,d:Review,work:WorkSummary,c:Criteria & typeof defau
    {count:counts[1],intro:d.jobs.length+' 类专业岗位，核编 '+s.facts.slots+' 人，在册 '+p.count+' 人',scope:'管理人员实配 '+(p.heads+p.deputies)+' 人，上限 '+d.cap+' 人。',focus:status(structure.join('、'))+ (grades.length?grades.join('，')+'。':'')},
    {count:counts[2],intro:'在册人员中，35 岁以下占 '+pct(s.facts.ages[0],p.count)+'%',scope:d.prof+' 名专业人员中，近三年入集团 '+d.fresh+' 人，占 '+pct(d.fresh,d.prof)+'%。部门下限为 '+c.fresh+'%。',focus:status(focus(2))},
    {count:counts[3],intro:'按 '+ability.rows.length+' 项岗位必需技能对照各职级要求',scope:'岗位要求以外，另有 '+s.department!.extraPeople+' 人登记了熟练及以上技能。',focus:gaps.length?gaps.join('，')+'。':''},
-   {count:counts[4],intro:rate!=null?+date.slice(-2)+' 月饱和度 '+rate+'%'+(peers&&rank?'，集团饱和度排名第 '+rank+' / '+peers+' 名':''):'当月工时记录不完整',scope:comparison?comparison+'。':'',focus:status(focus(4))}
+   {count:counts[4],intro:rate!=null?+date.slice(-2)+' 月饱和度 '+rate+'%'+(priority?'，负荷需重点关注':peers&&rank?'，集团饱和度排名第 '+rank+' / '+peers+' 名':''):'当月工时记录不完整',scope:comparison?comparison+'。':'',focus:status(focus(4))}
  ]
 }
 
@@ -201,11 +196,27 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  const e=s.department
  const c={...defaults,...criteria}
  const d=deriveStructure(s,c)
- if(!d||!e||!d.smart||!s.review?.months?.length||s.review.months.length<2||!e.load.length||!e.periods.length||!d.prof)return
+ if(!d||!e?.staff||!d.smart||!s.review?.months?.length||s.review.months.length<2||!e.load.length||!e.periods.length||!d.prof)return
  const hours=workload(s,e,c)
- const items=[...people(s,e,d,c),...ability(s,e,work,c),...hours.items]
- const keys=(i:number)=>uniq(items.filter(p=>p.tab===i).flatMap(p=>p.keys))
- const counts=[0,d.count,keys(2).length,keys(3).length,keys(4).length]
+ const items=[...staffPanels(s,d,c),...ability(s,e,work,c),...hours.items]
+ const flagged=(tab:number)=>items.filter(p=>p.tab===tab&&p.keys.length)
+ const structure=[
+   ...d.missing.map(name=>name+'尚未设岗'),
+   ...d.gaps.map(j=>j.name+(j.short?'缺编 '+j.short:'超编 '+j.over)+' 人'),
+   ...(d.managerIssue?['管理人员实配与标准不符']:[]),
+   ...(d.changes.length?[d.changes.join('，')]:[]),
+   ...(d.appGap&&d.app?[d.app.name+'缺少 '+d.appGap+' 名'+d.targetLabel+'人员']:[])
+ ]
+ // One capability concern can involve several skills and multiple charts.
+ const skills=new Map<string,string>()
+ for(const panel of flagged(3)){
+   panel.keys.forEach((key,i)=>{
+     const item=panel.id==='register'?panel.detail?.[i]??key:panel.title
+     skills.set(key,skills.has(key)?skills.get(key)+'，高级能力不足':item)
+   })
+ }
+ const issues=[[],structure,flagged(2).map(p=>p.title),Array.from(skills.values()),flagged(4).map(p=>p.title)]
+ const counts=issues.map((rows,i)=>i===3?Number(rows.length>0):rows.length)
  const advanced=items.find(i=>i.id==='advanced')!.keys.length
  const linked=d.appGap&&d.app?.name==='智能应用岗'&&advanced
  const insight=linked?{
@@ -213,6 +224,6 @@ export function departmentReport(s:Signals,work:WorkSummary,criteria:Criteria={}
  analysis:'该岗 '+d.app!.n+' 人中，'+d.targetLabel+'仅 '+d.targetCount+' 人，低于 '+d.minimum+' 人的要求。'+(hours.appPressure?'同一岗位还存在持续高负荷。':''),
  advice:(hours.appPressure?'先分担高负荷工作，':'')+(e.experience[6]?'结合实际开发成果，评估 '+e.experience[6]+' 名从业满十年的初级人员是否符合中级要求，':'评估内部调配的可行性，')+'再按工作量决定是否补员。'
  }:hours.appPressure&&advanced?{title:'智能应用岗的专业储备与持续压力需要一起看',analysis:'高级能力覆盖低于要求，上一已核月同岗位存在持续高负荷。两项证据只在岗位层面关联。',advice:'安排同专业支持，分别评估技能储备和可用工时。'}:undefined
- return {s,items,counts,hours,d,insight,c,briefs:summaries(s,d,work,c,items,counts,hours.lasting)}
+ return {s,items,issues,counts,hours,d,insight,c,briefs:summaries(s,d,work,c,items,counts,hours.lasting)}
 }
 export type Report=NonNullable<ReturnType<typeof departmentReport>>

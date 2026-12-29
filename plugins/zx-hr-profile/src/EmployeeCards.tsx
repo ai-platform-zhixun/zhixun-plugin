@@ -39,7 +39,7 @@ export function EmployeeIdentity({x,open,layout,switchLayout,showLayout,tab}:Pic
     <Card className="ec-id">
       <div className="ec-person">
         {portrait!=null&&Number.isInteger(portrait)&&portrait>=0&&portrait<24?
-          <span className="ec-studio" role="img" aria-label="演示职业照" title="合成员工 · 虚构职业照">
+          <span className="ec-studio" role="img" aria-label="职业照">
             <img alt="" src={studio} draggable={false} style={{left:-(portrait%6)*100+'%',top:-Math.floor(portrait/6)*100+'%',
               transformOrigin:((portrait%6+.5)*100/6)+'% '+((Math.floor(portrait/6)+.5)*25)+'%'}}/>
           </span>:m.defaultPortrait?<DefaultPortrait kind={m.defaultPortrait}/>:<I k="user" s={54}/>}

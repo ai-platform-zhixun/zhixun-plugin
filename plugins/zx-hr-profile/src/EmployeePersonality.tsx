@@ -14,7 +14,7 @@ function Workplace({result}:{result:Personality}){
   const [current,select]=useState(result.primary)
   const axis=result.axes[current]
   return <div className="ep-field ex-measure">
-    <h4>性格测评<small>{result.day} · 演示数据</small></h4>
+    <h4>性格测评<small>{result.day}</small></h4>
     <div className="ex-scale"><span>个性特质</span><span>1 — 9 分</span><span>报告等级</span></div>
     {result.axes.map((a,i)=><button type="button" key={a.name} className="ex-scale" data-grade={a.tag}
       aria-pressed={i===current} onFocus={()=>select(i)} onClick={()=>select(i)} title={a.description}>

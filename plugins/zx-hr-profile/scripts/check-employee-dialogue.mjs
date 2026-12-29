@@ -18,7 +18,7 @@ export async function checkEmployeeDialogue(page,shell,out){
     if(rect)await page.screenshot({path:join(out,name+'.png'),clip:{...rect,height:Math.min(910,rect.height)},timeout:6000})
   }
   await prompt.waitFor({timeout:6000})
-  assert.match(await chat.locator('small').first().innerText(),/拟真演示/)
+  assert.doesNotMatch(await chat.innerText(),/拟真|演示/)
   assert.equal(await prompt.locator('[role=group] button').count(),4)
   const questions=[]
   for(const tab of ['选人授权','任职评价','梯队建设','调配取舍']){

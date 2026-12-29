@@ -1,5 +1,22 @@
 # P15 组织画像 · 人员队伍卡
 
+## 关注问题与追问 · 1.0.89
+
+- 智能产品部保留三卡，移除综合洞察横条。组织能力有岗位技能差距时首卡计 1 项，下方列全六条差距，按岗位和技能合并同一问题的多条证据。先列问题，再显示图、分析和建议，职级试算与明细置于建议之后。
+- 集团饱和度前 10% 用红色粗体，其他关注提示加粗。批准的样本库用连接级临时表同步 E61、E62，智能产品部 2026 年 11 月 126.53%，1 至 11 月按实际投入总工时除以可用总工时为 119.95%。原始数据和其他版本库不变。
+- 末卡根据当前画像列出问题。点击后在智询对话框按当前组织的分析与建议生成本地答复，汇报时隐藏入口。不调用外部模型。组织、员工、知识库和智询界面不附加样本标记，保留日期、缺失提示、数据源过滤和访问限制。旧版个人和组织工作摘要也移除标记人数字段，原有工时指标不变。
+- 复验用 tests/portrait-label.test.mjs 检查构建后的界面文案，scripts/check-structure.mjs 覆盖考勤日期、问题排序及连续追问，scripts/check-peers.mjs 检查直属组织范围，scripts/check-knowledge-entry.mjs 检查调整规则后的结果。独立包升级，宿主、预装及数据库结构不变。
+
+## 负荷重点关注 · 1.0.88
+
+智能产品部在 src/department-report.ts 按月比较有效部门，最高的 10% 进入重点关注范围，向上取整，临界并列全部纳入。单一部门不作相对判断。src/knowledge/Standards.jsx 可试算调整比例和连续月份。连续 3 个自然月处于范围内判为持续高位，缺月中断。独立保留超过 110% 的部门负荷提醒，同月合计一次。取代下文固定前 3 名和跃升表述。
+
+src/DepartmentReview.tsx 的首页与工作投入详情共用判定、月度标记、工时变化和建议。tests/organization-insights.test.mjs 覆盖边界、部门数变化、缺月及合并，scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核查界面与知识库。
+
+## 重点工作卡 · 1.0.87
+
+组织画像首排仅人员队伍、运行情况展示提醒。src/WorkPriorities.tsx 的 PriorityCard 保留长期方向、近期工作、分类占比及年度明细，移除底部问题。src/OrgDashboard.tsx 的无规划分支和 src/PeerBoard.tsx 的集团、公司卡也仅保留指标与标题跳转。下方重点工作分析、建议、证据和问答保持原有口径。scripts/check-structure.mjs、scripts/check-peers.mjs 与 tests/work-priorities.test.mjs 核对入口与提醒范围。
+
 ## 1.0.85 · P15 K197 K200 K201 · 集团饱和度排名
 
 运行卡按已核月和年内累计分别显示饱和度，箭头标示与集团同期均值相差的百分点。runtime/portrait_v2.py 中 v2_recent_run 取所有部门 O41 已核月份，集团内按当月有效部门排序，不再按班制筛选。按合计核实工时除以合计可用工时计算年均，不用月度百分比做简单平均。

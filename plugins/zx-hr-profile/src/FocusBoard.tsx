@@ -1,3 +1,4 @@
+import type {AskProfile} from './ProfileQuestions'
 import { AbilityBrief } from './ProfessionalReview'
 import { Reading, ReviewBriefs } from './StructureReview'
 import { deriveStructure } from './structure-review'
@@ -14,7 +15,7 @@ import { assess, type Assessment, type FocusProfile } from './focus-reading'
 type Props={
   p:FocusProfile&{subtitle?:string};name:string;tab:number;report:boolean;year?:number;plan:(y:number)=>void;topic:string;select:Pick;role:string;highlight:Pick
   enter:(path:number[])=>void;to:(tab:number,table?:string)=>void;more:()=>void
-  ask:()=>void;inspect:(id:string)=>void
+  ask:AskProfile;inspect:(id:string)=>void
 }
 type Stats=ReturnType<typeof assess>
 type Pick=(label:string)=>void

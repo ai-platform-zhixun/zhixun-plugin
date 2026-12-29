@@ -389,7 +389,11 @@
  & .dm-rank-history{display:flex;gap:6px;justify-content:space-between;color:var(--oi-muted);margin-top:12px;font-size:.88em}
  & .dm-rank-history span{flex:1;text-align:center;background:var(--tint);padding:6px 0;border-radius:8px}
  & .dm-rank-history b{display:block;color:var(--oi-ink)}
- & .dm-rank-history span:last-child{background:#ffac251c}
+ & .dm-rank-history span[data-risk=true]{background:#ffac2524}
+ & .dm-rank-history span[data-risk=true] b{color:var(--sr-warn,#ad5e0b)}
+ & .dm-risk-rule{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--oi-muted);font-size:.93em}
+ & .dm-risk-rule span{color:var(--oi-ink);font-weight:600}
+ & .dm-section .sr-block header>[data-priority=true]{display:inline-flex}
  @container (max-width:185px){
    & .ev-rate-head>span{font-size:10px}
    & .ev-saturation .ev-period strong,& .ev-saturation .ev-period:last-child strong{font-size:clamp(13px,10cqw,17px)}
@@ -397,3 +401,41 @@
    & .ev-grid .ev-saturation .ev-period{font-size:12px;grid-template-columns:22% 48% 30%}
  }
 }
+
+/* Keep risk colours scoped to organization views and visible in both themes. */
+.zx-hr .hr-container[data-wk].v2-shell .od-board {
+  --dm-danger:#be2d39;
+  & .ev-links button[data-priority=true]:before{background:var(--dm-danger)}
+  & .ev-links button[data-priority=true],& .ev-links button[data-priority=true] b,
+  & .ev-saturation .ev-period[data-abnormal=true] :is(strong,b),
+  & .dm-rank-history span[data-risk=true] b,& .di-comparison b[data-abnormal=true],
+  & .dm-table tr[data-hot=true] td:last-child,& .sr-block header>[data-priority=true] {
+    color:var(--dm-danger);font-weight:750
+  }
+  & .sr-block header>[data-priority=true],& .dm-rank-history span[data-risk=true]{background:color-mix(in srgb,var(--dm-danger) 9%,var(--surface))}
+  & .oi-team-notes button[data-team-status="提醒"] :is(b,span),& .ev-links button[data-alert=true],
+  & .ev-links button[data-alert=true] b,& .dm-label span,& .sr-block header>[data-alert=true],
+  & .pc-actions button[data-alert=true] :is(b,span){font-weight:700}
+  & .dm-issues{padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;list-style:none}
+  & .dm-issues li{display:flex;gap:10px;align-items:baseline;padding:10px 14px;color:var(--oi-ink);background:color-mix(in srgb,#ed9a2b 8%,var(--surface));font-size:var(--od-sm);font-weight:650;line-height:1.55;border-radius:10px}
+  & .dm-issues li:only-child{grid-column:1/-1}
+  & .dm-issues li b{color:var(--sr-warn);font-variant-numeric:tabular-nums}
+  & .dm-section .dm-item .di-body{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  & .dm-section .dm-item .di-findings{order:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 20px;width:100%;padding:16px 18px;background:linear-gradient(110deg,var(--tint),color-mix(in srgb,var(--oi-green) 6%,var(--surface)));border-radius:14px}
+  & .dm-section .dm-item .di-findings>strong{margin:0;white-space:nowrap}
+  & .dm-section .dm-item .di-findings>:nth-child(n+3){grid-column:2}
+  & .dm-section .dm-item .di-finding h3{font-size:1em}
+  & .dm-section .dm-item .di-finding p{margin:4px 0 8px}
+  & .dm-section .dm-item .di-finding>div{background:var(--surface)}
+  & .dm-questions{padding:clamp(18px,1.6cqw,30px);border-radius:20px;box-shadow:var(--oi-lift);background:var(--surface)}
+  & .dm-questions h2{display:flex;align-items:center;gap:10px;font-size:1.12em;color:var(--oi-ink);margin:0 0 15px}
+  & .dm-questions>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  & .dm-questions button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-size:var(--oi-body);font-weight:600;line-height:1.5;padding:14px 16px;color:var(--oi-blue);background:var(--tint);border-radius:12px}
+  & .dm-questions button svg{flex:none}
+  & .dm-questions button:hover,& .dm-questions button:focus-visible{background:var(--tintBorder);outline:2px solid var(--oi-blue);outline-offset:-2px}
+  @container(max-width:980px){
+    & .dm-issues,& .dm-questions>div{grid-template-columns:1fr}
+    & .dm-section .dm-item .di-findings{display:flex;align-items:stretch;flex-direction:column}
+  }
+}
+.zx-hr[data-dark=true] .hr-container[data-wk].v2-shell .od-board{--dm-danger:#ff8e96}

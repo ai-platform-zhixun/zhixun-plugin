@@ -59,7 +59,6 @@ export function PriorityCard({summary:r,period,smart,go,annual}:Props&{go:()=>vo
       {annual&&<button className="od-work-detail" onClick={annual}>年度明细<I k="right" s={15}/></button>}</div>
       {r.rows.length>0&&<div className="wp-share" aria-hidden="true"><i style={{width:100*infrastructure/r.rows.length+'%'}}/><i style={{width:100*r.applications/r.rows.length+'%'}}/></div>}
     </div>
-    <button type="button" className="wp-link" onClick={go}><I k="layers" s={18}/><span>{r.signal}</span><I k="right" s={17}/></button>
   </Card>
 }
 

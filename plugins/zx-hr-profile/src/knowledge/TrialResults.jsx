@@ -34,7 +34,7 @@ export function OperationsRule({f,c,attendance=false}){
  const latest=review?.months?.at(-1)
  const matches=amounts?.length>0&&latest?.[0]===month&&Math.abs(amounts.reduce((n,r)=>n+r[1],0)-latest[3])<0.01
  return <div className="kb-findings">
-  <h3>运行情况 <span>{day?.date??'当日日期待核'}{day?.demo?' · 演示考勤':''}</span></h3>
+  <h3>运行情况 <span>{day?.date??'当日日期待核'}</span></h3>
   <Measures items={[['当日实际到岗',value(day?.present)],[(month?Number(month.slice(-2))+' 月':'已核月份')+'饱和度',Number.isFinite(rate)?rate.toFixed(f.d.signals?.department?2:1)+'%':'—'],['当日休假',value(day?.leave)],['当日出差',value(day?.travel)]]}/>
   <p>{f.profile.incomplete?'当日记录不全，缺失处显示横线。':''}岗位在岗状态不能代替实际到岗。月度休假工时占比超过 {c.leave}% 时提醒。</p>
   {!attendance&&<>

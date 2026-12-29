@@ -11,11 +11,12 @@ export function Reading({children}:{children:Review['grades']&{title?:string}}){
   const {title,analysis,advice}=children
   return <div className="sr-reading"><strong><InsightLogo size={28}/>智询洞察</strong><div><b>{title||'分析'}</b>{analysis}<p><b>建议</b>{advice}</p></div></div>
 }
-export function Block({id,name,warning,action,children,reading,status}:{status?:string;id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:Review['grades']}){
+export function Block({id,name,warning,action,children,reading,status,after}:{after?:ReactNode;status?:string;id:string;name:string;warning:boolean;action?:ReactNode;children:ReactNode;reading:Review['grades']}){
   return <section data-problem={warning} className={'sr-block sr-'+id} tabIndex={-1}>
     <header><h2>{name}</h2><span data-alert={warning}>{status??(warning?'需关注':'正常')}</span>{action}</header>
     <div className="sr-body">{children}</div>
     {warning&&<Reading>{reading}</Reading>}
+    {after}
   </section>
 }
 export function Stacks({data,tenure=false}:{data:Pick<Review,"jobs">;tenure?:boolean}){
@@ -49,7 +50,17 @@ export function GradeChart({data:d,names=labels,warn=[]}:{names?:string[];warn?:
 function GradeBlock({data:d}:{data:Review}){
   const scenario=d.scenario
   return <Block id="grades" name="职级配置" warning={!!(d.changes.length||d.appGap)}
-    reading={d.grades}>
+    reading={d.grades} after={<>
+    {scenario&&<details className="sr-scenario">
+      <summary>不增编，如何达到职级要求？</summary>
+      <p>假设智能应用岗有 {scenario.moves} 人经任职评估从初级及以下转为中级，专业人员总数保持 {d.prof} 人。</p>
+      <p>{labels.map((name,i)=>name+' '+scenario.after[i]+' 人（'+share(scenario.after[i],d.prof)+'）').join('　')}</p>
+      <p>三档比例均在允许范围内，智能应用岗中级达到最低要求。{scenario.toTarget!=null&&scenario.toTarget>scenario.moves?'若要精确达到目标人数，合计需调整 '+scenario.toTarget+' 人。':''}</p>
+    </details>}
+    <details className="sr-exact"><summary>各职级明细 · 在册 {d.prof} 人 / 在岗 {sum(d.policy.activeBands)} 人</summary>
+      <p>在册　{details(d.policy.grades)}</p><p>在岗　{details(d.policy.activeGrades)}</p>
+    </details>
+    </>}>
     <div className="sr-gradegrid">
       {d.goal.length>0&&<div className="sr-panel"><GradeChart data={d} warn={labels.map(v=>d.changes.some(k=>k.startsWith(v)))}/>
         <h3 className="sr-rule">岗位职级分布</h3><Stacks data={d}/></div>}
@@ -67,15 +78,6 @@ function GradeBlock({data:d}:{data:Review}){
         {d.app&&<div className="sr-app"><b>{d.app.name} · {d.targetLabel}</b><span>至少 {d.minimum} 人</span><strong data-gap={!!d.appGap}>实际 {d.targetCount} 人</strong></div>}
       </div>
     </div>
-    {scenario&&<details className="sr-scenario">
-      <summary>不增编，如何达到职级要求？</summary>
-      <p>假设智能应用岗有 {scenario.moves} 人经任职评估从初级及以下转为中级，专业人员总数保持 {d.prof} 人。</p>
-      <p>{labels.map((name,i)=>name+' '+scenario.after[i]+' 人（'+share(scenario.after[i],d.prof)+'）').join('　')}</p>
-      <p>三档比例均在允许范围内，智能应用岗中级达到最低要求。{scenario.toTarget!=null&&scenario.toTarget>scenario.moves?'若要精确达到目标人数，合计需调整 '+scenario.toTarget+' 人。':''}</p>
-    </details>}
-    <details className="sr-exact"><summary>各职级明细 · 在册 {d.prof} 人 / 在岗 {sum(d.policy.activeBands)} 人</summary>
-      <p>在册　{details(d.policy.grades)}</p><p>在岗　{details(d.policy.activeGrades)}</p>
-    </details>
   </Block>
 }
 
