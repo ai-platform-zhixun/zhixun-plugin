@@ -1,5 +1,12 @@
 import { useRef } from 'react'
 
+export function coveredTop(target:HTMLElement){
+  const pin=target.closest('.ep-board')?.querySelector<HTMLElement>('.ec-pin')
+  if(!pin||getComputedStyle(pin).position!=='sticky')return 0
+  const rect=pin.getBoundingClientRect()
+  return rect.right>target.getBoundingClientRect().left?rect.height:0
+}
+
 export function useInsightTopic(){
   const review=useRef<HTMLElement>(null)
   function choose(id:number,evidence?:'structure'|'staffing'|'capability'){
@@ -7,7 +14,7 @@ export function useInsightTopic(){
     const target=evidence?chapter?.querySelector<HTMLElement>('[data-evidence="'+evidence+'"]')??chapter:chapter
     const host=target?.closest('.v2-main')
     if(!target||!host)return
-    host.scrollTop+=target.getBoundingClientRect().top-host.getBoundingClientRect().top-12
+    host.scrollTop+=target.getBoundingClientRect().top-host.getBoundingClientRect().top-coveredTop(target)-12
     target.focus({preventScroll:true})
   }
   return {review,choose}

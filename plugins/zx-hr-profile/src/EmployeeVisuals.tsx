@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { comparison } from './employee-cards'
+import { comparison,skillTitle } from './employee-cards'
 import { layoutSkills, levels, loadHistory, weight } from './employee-visuals'
 import type { EmployeeReading } from './employee-reading'
 type Detail={x:EmployeeReading}
@@ -77,7 +77,7 @@ function Cloud({x}:Detail){
     observer.observe(el)
     return ()=>observer.disconnect()
   },[])
-  const skills=useMemo(()=>x.overview.skills.map(s=>s.name==='缺陷复验'?{...s,name:'缺陷回归测试'}:s),[x.overview.skills])
+  const skills=useMemo(()=>x.overview.skills.map(s=>({...s,name:skillTitle(s.name)})),[x.overview.skills])
   const words=useMemo(()=>{
     const canvas=document.createElement('canvas').getContext('2d')
     if(!canvas)return []

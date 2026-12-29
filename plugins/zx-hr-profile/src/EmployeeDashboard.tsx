@@ -1,4 +1,4 @@
-import { useState,type ReactNode } from 'react'
+import { useLayoutEffect,useRef,useState,type ReactNode } from 'react'
 import { I } from './Charts'
 import { InsightLogo } from './InsightLogo'
 import { EmployeeLeadership, EmployeeIdentity, Engagement } from './EmployeeCards'
@@ -8,6 +8,8 @@ import { useInsightTopic } from './OrgTopics'
 import { Card } from './ui'
 import { Effort, EmployeeSkills, Pulse, Radar } from './EmployeeCharts'
 import { EmployeePerformance } from './EmployeePerformance'
+import { CareerReview, SkillAnalysis, AchievementAnalysis, EngagementAnalysis } from './EmployeeDepth'
+import { WorkReview } from './EmployeeWorkReview'
 import { employeeTopics, type EmployeeReading } from './employee-reading'
 import { PersonalityPanel, PreferenceLabels, Ratings } from './EmployeePersonality'
 import { Loading } from './Loading'
@@ -18,6 +20,21 @@ const topics=employeeTopics.map((name,i)=>[name,['user','work','medal','compare'
 type Props={reading:EmployeeReading;tab:number;report:boolean;to:(i:number)=>void;ask:(question?:string)=>void;evidence:(i:number)=>ReactNode
   canvas?:EmployeeCanvas;reset?:()=>void}
 type Detail={x:EmployeeReading}
+
+function DetailLayout({children}:{children:ReactNode}){
+  const ref=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const layout=ref.current
+    const scroll=layout?.closest<HTMLElement>('.v2-main')
+    if(!layout||!scroll)return
+    const setHeight=()=>layout.style.setProperty('--ed-visible',scroll.clientHeight+'px')
+    setHeight()
+    const observer=new ResizeObserver(setHeight)
+    observer.observe(scroll)
+    return ()=>observer.disconnect()
+  },[])
+  return <div className="ed-layout" ref={ref}>{children}</div>
+}
 
 function ProfessionalJourney({x}:Detail){
   return <div className="ep-path">
@@ -66,6 +83,7 @@ function SkillsDetail({x}:Detail){
 }
 
 const charts=[EmployeeFile,ProfessionalJourney,SkillsDetail,Style,EmployeePerformance,Effort,EngagementDetails]
+const details=[null,CareerReview,SkillAnalysis,null,AchievementAnalysis,WorkReview,EngagementAnalysis] as const
 
 function ReviewHeader({view,reset,choose,ask}:{
   view:EmployeeReview;reset?:()=>void;choose:(i:number)=>void;ask:()=>void
@@ -99,6 +117,7 @@ export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,c
   const {review,choose}=useInsightTopic()
   function chapter(i:number){
     const Chart=charts[i]
+    const Analysis=tab&&x.isExecutive?details[i]:null
     const [title,icon]=topics[i]
     return <section key={title} className="ep-section" data-topic={i} tabIndex={-1} aria-label={title}>
       <Card className="ep-panel">
@@ -106,7 +125,13 @@ export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,c
           {i===3&&x.personality&&!x.personality.report&&<PreferenceLabels result={x.personality}/>}
           {tab!==1&&<button className="ep-link" onClick={()=>to(tab?0:i+1)}>{tab?'返回综合洞察':'单独查看'}<I k="right" s={16}/></button>}
         </header>
-        {view&&i===0?<p>{x.direction}</p>:<Chart x={x}/>}
+        {Analysis&&<Analysis key={x.member.id} x={x} open={to}/>}
+        {view&&i===0?<p>{x.direction}</p>:!Analysis?<Chart x={x}/>:i===2?<EmployeeSkills x={x}/>:
+          i===4?<EmployeePerformance x={x} detailed/>:i===6?<EngagementDetails x={x}/>:null}
+        {tab&&i===3&&x.personality?.report&&x.style.length>0?<div className="ed-observed">
+          <h4>主管工作观察<small>独立于测评结果</small></h4>
+          <dl className="ed-metrics">{x.style.map(r=><div key={r.情境}><dt>{r.情境}</dt><dd>{r.观察结果}</dd></div>)}</dl>
+        </div>:null}
         {tab>0&&(i===2||i===6)&&<Benchmarks x={x} open={to} show={i===2?'skills':'ratings'}/>}
         {view&&<div className="ep-note">
           <h3><InsightLogo size={22}/>智询洞察</h3><p>{view.panels.find(p=>p.index===i)?.reason}</p>
@@ -115,9 +140,9 @@ export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,c
       </Card>
     </section>
   }
-  return <section className="oi-board od-board ep-board" data-report={report} aria-label="员工画像">
-    <EmployeeIdentity x={x} open={to} tab={tab} layout={layout} switchLayout={setLayout} showLayout={!tab&&!view&&!waiting&&!report}/>
-    {waiting?<Card className="ep-wait" aria-busy="true">
+  const side=!!(tab||view||waiting)
+  const identity=<EmployeeIdentity x={x} open={to} tab={tab} layout={layout} switchLayout={setLayout} side={side} showLayout={!side&&!report}/>
+  const content=waiting?<Card className="ep-wait" aria-busy="true">
       <Loading inline/>
       <h2>{waiting.title}</h2>
       <p>{waiting.panels.map(p=>employeeTopics[p.index]).join('　·　')}</p>
@@ -126,6 +151,8 @@ export function EmployeeDashboard({reading:x,tab:target,to,ask,report,evidence,c
       <ReviewHeader view={view} choose={choose} reset={reset} ask={()=>ask()}/>
       {view.key==='select'&&<Card className="ex-cross"><Benchmarks x={x} open={to}/></Card>}
       <div className="od-stack">{view.panels.map(p=>chapter(p.index))}</div>
-    </section>:tab?chapter(tab-1):<EmployeeLeadership x={x} layout={layout} open={to} ask={ask} report={report}/> }
+    </section>:tab?chapter(tab-1):<EmployeeLeadership x={x} layout={layout} open={to} ask={ask} report={report}/>
+  return <section className="oi-board od-board ep-board" data-reading={side} data-report={report} aria-label="员工画像">
+    {side?<DetailLayout>{identity}<div className="ed-body">{content}</div></DetailLayout>:<>{identity}{content}</>}
   </section>
 }

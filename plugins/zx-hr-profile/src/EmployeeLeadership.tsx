@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { EmployeeReading } from './employee-reading'
 import { I } from './Charts'
+import { skillTitle } from './employee-cards'
 type Detail={x:EmployeeReading}
 type Props=Detail&{open:(tab:number)=>void}
 type Reference={count:number;value:string|number|null}
@@ -29,7 +30,7 @@ export function Benchmarks({x,open,show}:Detail&{open:Props['open'];show?:'skill
   if(!rows.length&&(show==='skills'||!ratings.length))return <p className="ex-muted">暂缺可比的登记或同轮评价。</p>
   return <div className="ex-benchmarks">
     {!!rows.length&&<Bench title="技能水平" sub="本人登记 · 同一技能登记者" more={show?undefined:()=>open(3)}>
-      {rows.map(r=><tr key={r.name}><th scope="row">{r.name}</th><td>{r.level}</td>
+      {rows.map(r=><tr key={r.name}><th scope="row">{skillTitle(r.name)}</th><td>{r.level}</td>
         <GroupValue group={r.team}/><GroupValue group={r.company}/></tr>)}
     </Bench>}
     {show!=='skills'&&ratings.length>0&&<Bench title="同事评价" sub={cycle+' · 5 分制'} more={show?undefined:()=>open(4)}>

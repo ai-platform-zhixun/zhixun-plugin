@@ -435,7 +435,7 @@ def v2_employee_context(db, who, as_of):
         if len(months)==len(covered)==last.month-first.month+1:
             days = set()
             trips = db.execute("""SELECT 起日,止日 FROM E63 WHERE 员工=? AND 起日<=? AND 止日>=?
-                AND 止日>=起日""",[employee,last,first]).fetchall()
+                AND 止日>=起日 AND 结果<>'取消'""",[employee,last,first]).fetchall()
             for start,stop in trips:
                 start,stop=max(first,start),min(last,stop)
                 days.update(start+timedelta(days=i) for i in range((stop-start).days+1))
@@ -444,8 +444,28 @@ def v2_employee_context(db, who, as_of):
             work = dict(start=months[0][0], end=months[-1][0], trips=len(trips), days=len(days),
                         leave=float(round(sum(m[2]/m[4] for m in months),2)),
                         rate=float(round(100*total/base,1)) if base>0 else None)
+    # Compare each month's individual ratios. A change in the visible cohort
+    # must never disclose a peer's attendance or convert a missing month to zero.
+    history = []
+    if work:
+        rates = V2Groups(list)
+        for month,local,rate in db.execute("""
+            SELECT a.月份,r.本部门,100*sum(a.核实工作小时)/nullif(sum(a.应出勤小时-a.休假小时),0)
+            FROM E61 a JOIN O41 s ON a.标准=s.记录号 AND a.月份=s.月份
+            JOIN v2_reference r USING (员工)
+            WHERE a.月份 BETWEEN ? AND ? AND a.状态='已核' AND s.确认='已核'
+              AND s.日标准小时>0 AND a.应出勤小时>a.休假小时 AND a.休假小时>=0 AND a.核实工作小时>=0
+            GROUP BY a.月份,r.本部门,a.员工 HAVING count(*)=1""",[work['start'],work['end']]).fetchall():
+            rates[month].append((local,float(rate)))
+        for month,_,leave,_,standard in months:
+            sample = rates[month]
+            history.append(dict(month=month, leave=float(round(leave/standard,2)),
+                                days=sum(day.strftime('%Y-%m')==month for day in days),
+                                team=summarize([v for local,v in sample if local]),
+                                company=summarize([v for _,v in sample])))
     return dict(education=education, external=external, started=who['参加工作日'],
-                skills=references(skills,True), ratings=references(ratings), cycle=cycle, work=work)
+                skills=references(skills,True), ratings=references(ratings), cycle=cycle, work=work,
+                history=history)
 
 
 def v2_product_workload_demo(db):

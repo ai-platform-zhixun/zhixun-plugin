@@ -1,4 +1,5 @@
 export const topicOrder=[0,1,2,5,6,3,4,7] as const
+export const skillTitle=(name:string)=>name==='缺陷复验'?'缺陷回归测试':name
 type Rank={count:number;position:number;tied?:boolean}
 export type CardFacts={
   load?:Rank|null;traits?:Rank|null;checkout?:string;days?:number;vacation?:number
