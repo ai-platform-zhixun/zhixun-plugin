@@ -1,3 +1,4 @@
+import quarterlyStyles from './quarterly.css'
 import peerStyles from './peer-board.css'
 import priorityStyles from './work-priorities.css'
 import leader from './leader.css'
@@ -98,7 +99,7 @@ export function apply(ctx: Client) {
     node.textContent += '\n' + demoStyles + '\n' + queueStyles + '\n' + resultsStyles + '\n' + galleryStyles
     node.textContent += '\n' + home + '\n' + __HR_UTILITIES__ + '\n' + leadership
     node.textContent += '\n' + portraitV2 + '\n' + orgStyles + '\n' + focusStyles + '\n' + structureStyles + '\n' + staffStyles + '\n' + knowledgeStyles + '\n' + priorityStyles + '\n' + peerStyles
-    node.textContent += '\n' + employeeStyles
+    node.textContent += '\n' + employeeStyles + '\n' + quarterlyStyles
     node.textContent += '\n.zx-hr .hp-home .hp-entry::before{background-image:url("' + entryPhoto + '")}'
     document.head.append(node)
     return () => node.remove()

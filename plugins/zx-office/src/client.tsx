@@ -300,6 +300,43 @@ export function apply(ctx: Context) {
       window.removeEventListener('zx-office:current',publish)
     }
   },'文档工作台快捷入口')
+  if(!browser&&location.origin==='dsh-app://app')ctx.effect(()=>{
+    const deliver=async (id:unknown)=>{
+      if(running)throw Error('文档工作台正在处理另一份文件。')
+      const editor=views.docs
+      if(!id){
+        navigate('docs')
+        ctx.layout.selectPanel(name,{collapseSidebar:true})
+        return
+      }
+      if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))throw Error('请重新选择报告。')
+      if(editor.state.dirty||editor.state.writing)throw Error('请先保存文档工作台中的修改，再打开报告。')
+      running=true
+      navigation.dispatchEvent(new Event('change'))
+      try{
+        await editor.ensure()
+        const file=await officeRequest<Recent>({op:'quarterlyOpen',id})
+        const opened=await editor.request<boolean|'cancelled'|'prompt'>('catalog-open',{key:file.key})
+        if(!opened||opened==='cancelled')throw Error('打开已取消，报告仍保留在本机。')
+        editor.hasSession=true
+        selected='docs'
+        page='docs'
+        publish()
+        ctx.layout.selectPanel(name,{collapseSidebar:true})
+      }finally{
+        running=false
+        navigation.dispatchEvent(new Event('change'))
+      }
+    }
+    const receive=(event:Event)=>{
+      const {id,finish}=(event as CustomEvent).detail??{}
+      if(typeof finish!=='function'||event.defaultPrevented)return
+      event.preventDefault()
+      void deliver(id).then(()=>finish(),err=>finish(err.message))
+    }
+    window.addEventListener('zx-office:quarterly',receive)
+    return ()=>window.removeEventListener('zx-office:quarterly',receive)
+  },'本机季度报告')
   if(browser)ctx.effect(()=>{
     const host=(window as Window & {__ZHIXUN_WORKBENCH__?:Partial<HistoryService & DeliveryService>}).__ZHIXUN_WORKBENCH__
     const lifetime=new AbortController()
@@ -497,6 +534,12 @@ export function apply(ctx: Context) {
           const picked=browser.kind(upload)
           if(prompt&&picked!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
           target=picked
+        }
+        if(!browser&&action==='new'&&template?.id==='hr-quarterly'){
+          if(docs.state.writing||docs.state.dirty)throw Error('请先保存当前修改，再使用新模板。')
+          file=await officeRequest<Recent>({op:'quarterlyBlank'})
+          template=undefined
+          action='recent'
         }
         if(!browser&&action==='open'){
           const picked=await docs.request<Recent|null>('pick')

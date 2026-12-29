@@ -1,3 +1,4 @@
+import {QuarterlyTools,type CommonTool} from './QuarterlyTools'
 import {useDirectPlans} from './WorkPriorities'
 import { PeerBoard } from './PeerBoard'
 import { benchmark, validatePeers, type Peer, type Benchmark } from './peer-insights'
@@ -304,6 +305,10 @@ export function PortraitSession(props:Props) {
   const [role,highlight]=useState('')
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
+  const [tool,selectTool]=useState<CommonTool|''>('')
+  const [common,toggleCommon]=useState(false)
+  const choose=(next:CommonTool|'')=>{selectTool(next);toggleCommon(!!next);setQuery(false);setReport(false)}
+
   const [query,setQuery]=useState(false)
   const [canvas,display]=useState<EmployeeCanvas>({})
   const [evidence,showEvidence]=useState<{name:string;table?:Evidence}>()
@@ -375,14 +380,13 @@ export function PortraitSession(props:Props) {
         <>
           <ProfileRibbon kind={person?'person':'org'} active={report||canvas.pending||canvas.complete?-1:tab} insights
             navigate={navigate} dimensionLabels={person?p.sections.map(s=>s.title):organizationDimensions}
-            chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
-            tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
-              <button aria-pressed={report} onClick={()=>{if(!person)setOrgTab(0);setReport(!report)}}><I k="report"/>汇报</button></>}>
+            chat={report?undefined:{open:query,toggle:()=>{if(tool)choose('');setQuery(!query)}}}
+            common={{open:common,tool,run:choose,toggle:value=>value?toggleCommon(true):choose('')}}>
             <button className="hr-back" aria-label={prev} title={prev} onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
             {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
-          <div className="pf-stage" data-chat={query&&!report}>
+          {tool?<QuarterlyTools tool={tool} change={choose}/>:<div className="pf-stage" data-chat={query&&!report}>
           <ProfileDialogue key={cacheKey} scope={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person||p.peers?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>
@@ -410,7 +414,7 @@ export function PortraitSession(props:Props) {
             <View key={cacheKey+'-'+tab+'-'+report} {...{p,tab,report,person,inspect}} portrait={member?.record?undefined:member?.defaultPortrait} to={navigate}
               more={()=>{setQuery(false);setReport(false);setList(true)}}/>}
           </Generation>
-          </div></div>
+          </div></div>}
         </>:<div className="v2-state" role="status">
           {result?.id===cacheKey?<><span>未能读取当前画像，请重试</span><Button onClick={refresh}>重新读取</Button></>:
             <Loading announce={false}/>}

@@ -1,3 +1,4 @@
+import {quarterlyRequest} from './quarterly-report.ts'
 import type {OfficeConfig,SkillRegistry} from './office-skills.ts'
 import {skillRequest} from './office-route.ts'
 import { WordSessions, type WordHost } from './word-sessions.ts'
@@ -162,6 +163,10 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
             if(!desktop&&!local)return reply({error:'来源不可用。'},403)
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
+              if(op==='quarterlyTemplate'||op==='quarterlyBlank'||op==='quarterlyOpen'){
+                if(!desktop)return reply({error:'请从桌面工作台打开。'},403)
+                return reply({value:await quarterlyRequest(profile,input)})
+              }
               if(op==='catalog')return reply({value:catalog(profile)})
               if(['historyIds','historyOpen','historySearch'].includes(op)){
                 return reply({value:await conversationHistory(profile,ctx,words,input,signal)})

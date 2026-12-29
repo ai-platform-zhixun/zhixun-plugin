@@ -120,3 +120,7 @@
   .ph-home .wh-quick button{white-space:normal}
   .ph-home .wh-quick .zx-doc-icon{display:none}
 }
+
+.wh-quick:has(>button:nth-child(4)):not(.wh-active){grid-template-columns:repeat(4,minmax(0,1fr))}
+.wh-quick.wh-active:has(>button:nth-child(5)){grid-template-columns:1fr 1.5fr 1fr 1fr 1fr}
+@container (max-width:940px){.wh-quick:has(>button:nth-child(4)):not(.wh-active),.wh-quick.wh-active:has(>button:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}}
