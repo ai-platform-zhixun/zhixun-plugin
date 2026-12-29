@@ -34,15 +34,9 @@ export function EmployeeFile({x}:Detail){
     [range(start,end),school,major,joined(degree,award),joined(form,result)]):
     x.education.map(e=>[range(e.入学月,e.结束月),e.学校,e.专业,joined(e.学历,e.学位),e.学习方式])
   return <div className="ex-file">
-    <Facts title="个人资料" items={[
-      ['姓名',m.name],['性别',f?.gender],['出生年月',f?.birth],['年龄',a.age!=null?a.age+' 岁':null],
-      ['民族',f?.ethnicity],['籍贯',f?.origin],['政治面貌',f?.affiliation],['参加工作',a.started],
-    ]}/>
-    <Facts title="任职信息" items={[
-      ['所属单位',m.unit],['所在部门',m.department],['岗位',m.job],['职级',m.grade],
-      ['职务',m.position],['岗位序列',m.family],['专业方向',b.area],['用工形式',f?.employment],
-      ['入职集团',f?.joined],['现岗起始',x.home?.生效日],['集团工龄',a.groupYears],['现岗年限',a.jobYears],
-      ['在册状态',f?.status],['从业年限',a.careerYears],['岗位关系',x.home?.关系],
+    <Facts title="岗位与用工" items={[
+      ['岗位',m.job],['岗位序列',m.family],['专业方向',b.area],['用工形式',f?.employment],
+      ['从业年限',a.careerYears],['集团工龄',a.groupYears],['现岗年限',a.jobYears],['岗位关系',x.home?.关系],
       ['任职份额',x.home?.['份额（%）']?Number(x.home['份额（%）'])+'%':null],
     ]}/>
     <Rows title="教育经历" labels={['起止时间','学校','专业','学历与学位','学习情况']} rows={education}/>

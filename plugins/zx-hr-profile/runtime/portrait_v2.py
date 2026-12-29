@@ -175,14 +175,16 @@ def v2_demo_file(file, employee, revision):
         cfg = dict(enable_external_access=False, autoinstall_known_extensions=False,
                    autoload_known_extensions=False, threads=1)
         with duckdb.connect(str(source), read_only=True, config=cfg) as extra:
-            rows = extra.execute("SELECT 籍贯,民族,政治面貌 FROM E15 WHERE 员工=? LIMIT 2",[employee]).fetchall()
+            rows = extra.execute("SELECT 籍贯,民族,政治面貌,n FROM (SELECT *, row_number() OVER(ORDER BY 员工) AS n FROM E15) WHERE 员工=? LIMIT 2",[employee]).fetchall()
             if len(rows)!=1:
                 return {}
             jobs = extra.execute("SELECT 开始日,单位,职位 FROM E16 WHERE 员工=?",[employee]).fetchall()
     except (OSError, duckdb.Error):
         return {}
-    origin, ethnicity, affiliation = rows[0]
-    return dict(origin=origin,ethnicity=ethnicity,affiliation=affiliation,
+    origin, ethnicity, affiliation, number = rows[0]
+    # One synthetic studio portrait per record in this exact signed-off demo file.
+    portraits = (12, 13, 1, 0, 3, 2, 5, 7, 15, 8, 16, 18, 4, 22, 20, 11, 9, 23, 21, 17, 6, 14, 19, 10)
+    return dict(origin=origin,ethnicity=ethnicity,affiliation=affiliation,portrait=portraits[number-1],
                 employers={day.isoformat():(company,role) for day,company,role in jobs})
 
 

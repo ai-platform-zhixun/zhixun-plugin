@@ -35,6 +35,18 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   assert.doesNotMatch(await board.innerText(),/主责|复验|模拟自评|待办整理/)
   assert.doesNotMatch(note,/无处分|唯一胜任|制定清单|安排交接|NaN/)
   if(desired){
+    const history=board.locator('.ec-history')
+    assert.equal(await history.locator('time').count(),6)
+    assert.equal(await history.locator('.ec-observation b').count(),6)
+    assert.ok(await history.evaluate(el=>el.clientWidth>=el.parentElement.clientWidth*.9))
+    const cloud=board.locator('.ec-cloud')
+    assert.ok(await cloud.evaluate(el=>el.clientHeight>=230&&el.querySelectorAll('text').length>5))
+    const legend=board.locator('.ec-cloud-key button').first()
+    await legend.click()
+    assert.ok(await cloud.locator('text[opacity="0.2"]').count())
+    await legend.click()
+    await board.locator('.ec-pin .ec-studio img').evaluate(img=>img.decode())
+    await save('工作投入与技能',at('.v2-main:visible'))
     assert.match(note,/智能应用开发|大模型API集成/)
     assert.match(await board.locator('.ec-performance').innerText(),/原岗/)
     assert.match(await board.locator('.ex-load').innerText(),/105.7%/)
@@ -87,10 +99,11 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     if(label==='基本信息'){
       const file=board.locator('.ex-file')
       for(const field of ['出生年月','参加工作','入职集团','教育经历','工作履历','近三年绩效']){
-        assert.ok((await file.innerText()).includes(field),field)
+        assert.ok((await board.innerText()).includes(field),field)
       }
       assert.equal(await board.locator('details,.ep-preferences').count(),0)
-      await save(label,board.locator('.ep-panel'))
+      assert.equal(await file.locator('h4').filter({hasText:'个人资料'}).count(),0)
+      await save(label,at('.v2-main:visible'))
       continue
     }
     await save(label,board.locator('.ep-panel'))
