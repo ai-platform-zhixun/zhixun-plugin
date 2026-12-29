@@ -1,3 +1,4 @@
+import type {TalentApp} from './talent'
 import type {CommonTool} from './QuarterlyTools'
 import type { ReactNode } from 'react'
 import { topicOrder } from './employee-cards'
@@ -10,6 +11,14 @@ const icons = {
   person: ['user', 'work', 'medal', 'degree', 'clock'],
 }
 
+const sections = ['画像','通用工具','智能应用'] as const
+export type Section = typeof sections[number]
+export type Command = CommonTool | TalentApp | ''
+const apps = [
+  ['标签找人','tag'],['以岗找人','work'],['以人找人','people'],['以事找人','grid'],['人才对比','compare'],
+  ['绩效分析','trend'],['人才盘点','table'],['工作负荷诊断','clock'],['人力资源规划','columns'],['人员结构优化','layers'],
+] as const
+
 interface Props {
   kind: Kind
   active: number
@@ -18,7 +27,7 @@ interface Props {
   children?: ReactNode
   chat?: { open: boolean; toggle: () => void }
   tools?: ReactNode
-  common?: {open:boolean;tool:CommonTool|'';toggle:(open:boolean)=>void;run:(tool:CommonTool)=>void}
+  common?: {section:Section;tool:Command;toggle:(tab:Section)=>void;run:(tool:Command)=>void}
   dimensionLabels?: string[]
 }
 
@@ -32,16 +41,30 @@ export function ProfileRibbon({ kind, active, insights, navigate, children, chat
     <header className={common?"profile-ribbon qr-ribbon":"profile-ribbon"}>
       <div className="pr-controls">{children}
         {common&&<div role="tablist" aria-label="信息栏" className="qr-tabs">
-          <button role="tab" aria-selected={!common.open} onClick={()=>common.toggle(false)}>画像</button>
-          <button role="tab" aria-selected={common.open} onClick={()=>common.toggle(true)}>通用工具</button>
+          {sections.map((section,i)=><button key={section} role="tab" aria-selected={common.section===section}
+            tabIndex={common.section===section?0:-1} onClick={()=>common.toggle(section)}
+            onKeyDown={e=>{
+              const target=e.key==='ArrowRight'?(i+1)%3:e.key==='ArrowLeft'?(i+2)%3:e.key==='Home'?0:e.key==='End'?2:-1
+              if(target<0)return
+              e.preventDefault()
+              common.toggle(sections[target])
+              e.currentTarget.parentElement?.querySelectorAll('button')[target].focus()
+            }}>{section}</button>)}
         </div>}
       </div>
-      <nav aria-label={common?.open?"通用工具":"画像维度"} className="pr-dimensions">
+      <nav aria-label={common&&common.section!=="画像"?common.section:"画像维度"} className="pr-dimensions">
         {chat && <button type="button" aria-label={chat.open ? '收起智询面板' : '展开智询'}
           aria-expanded={chat.open} onClick={chat.toggle}>
           <img src={brand} alt="" width={25} height={25}/>智询
         </button>}
-        {common?.open?(['人力数据查询','生成图表','上报文件生成'] as const).map((tool,i)=>
+        {common?.section==='智能应用'?apps.map(([name,icon],i)=>{
+          const enabled=name==='标签找人'||name==='人才对比'
+          return <button key={name} type="button" data-group={[5,7,8].includes(i)||undefined} disabled={!enabled}
+            title={enabled?name:name+'（暂未开放）'} aria-pressed={enabled?common.tool===name:undefined}
+            onClick={()=>{if(enabled)common.run(name)}}>
+            <I k={icon} s={26}/><span>{name}</span>
+          </button>
+        }):common?.section==='通用工具'?(['人力数据查询','生成图表','上报文件生成'] as const).map((tool,i)=>
           <button type="button" key={tool} aria-pressed={common.tool===tool} onClick={()=>common.run(tool)}>
             <I k={['search','chart','report'][i]} s={26}/><span>{tool}</span>
           </button>):order.map(i => (insights || i > 0) && (
