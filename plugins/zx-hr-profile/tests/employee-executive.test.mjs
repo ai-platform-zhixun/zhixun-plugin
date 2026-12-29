@@ -96,7 +96,7 @@ test('部门与公司只提供匿名同口径参照，区分未到岗和可比�
       assert.equal(b.work.leave,8)
       assert.equal(b.work.trips,1)
       assert.equal(b.work.days,3)
-      assert.equal(b.work.rate,105.7)
+      assert.equal(b.work.rate,123.1)
       assert.equal(b.ratings.find(r=>r.name==='协作推进').own,2.7)
     }
     if(member.specialty==='智能会议产品设计'){

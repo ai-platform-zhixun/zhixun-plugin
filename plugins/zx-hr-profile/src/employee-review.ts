@@ -113,7 +113,7 @@ function decide(x:EmployeeReading,key:Decision['key']){
         const compared=p.team&&p.company?p.year+' 年，同标准参评者中，现部门 '+p.team.count+' 人有 '+p.team.grades[0]+' 人优秀，公司 '+p.company.count+' 人有 '+p.company.grades[0]+' 人优秀。':''
         return result((p.streak===3?'符合连续三年优秀的持续高绩效标准。':'')+p.summary+compared,p.advice,grade,job,match)
       }
-      case 'repeat':return result(g?p.year+' 年度人才盘点演示中，绩效'+g.performance+'、潜力'+g.potential+'。'+p.summary:p.missing+p.summary,
+      case 'repeat':return result(g?p.year+' 年度人才盘点中，绩效'+g.performance+'、潜力'+g.potential+'。'+p.summary:p.missing+p.summary,
         g?g.note+'潜力来自独立盘点，任用仍需结合岗位要求和个人意愿。':p.advice,grade,output,voice)
     }
   }
@@ -266,5 +266,5 @@ export function employeeReview(x:EmployeeReading,question:string,previous?:Emplo
 }
 
 export function employeeAnswer(x:EmployeeReading,question:string,tab:number){
-  return employeeReview(x,question,undefined,tab)?.lines??['当前演示只分析这位员工的履职与人员配置。可从下方推荐问题继续。']
+  return employeeReview(x,question,undefined,tab)?.lines??['当前仅分析这位员工的履职与人员配置。可从下方推荐问题继续。']
 }

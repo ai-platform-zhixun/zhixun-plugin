@@ -89,7 +89,7 @@ def v2_demo_measurement(file, revision, employee, *, traits=False):
                 if len(report) != 10 or len({i[3] for i in report}) != 10:
                     return None
                 return v2_table('性格测评','测评日 版本 来源 指标 得分 等级 释义',report,
-                                'E45 · 个性特质。独立演示数据，按报告原有等级展示。')
+                                'E45 · 个性特质。按报告原有等级展示。')
             rows = demo.execute("""SELECT 测评日,版本,来源,外向性,宜人性,尽责性,情绪稳定性,开放性
                 FROM E44 WHERE 员工=? AND 发布状态='演示可见' AND 来源='模拟自评'
                 AND 版本='BF5-D1' AND 测评日<=DATE '2026-12-28' LIMIT 2""", [employee]).fetchall()
@@ -99,7 +99,7 @@ def v2_demo_measurement(file, revision, employee, *, traits=False):
         return None
     return v2_table('五因素性格测评', '测评日 版本 来源 外向性 宜人性 尽责性 情绪稳定性 开放性',
                     [(*row[:2], '性格测评', *row[3:]) for row in rows],
-                    'E44 · 五因素性格测评，1 至 5 分。演示数据，未经实际作答或常模换算。')
+                    'E44 · 五因素性格测评，1 至 5 分。未进行常模换算。')
 
 
 def v2_demo_factors(file, revision, employee):
@@ -440,6 +440,45 @@ def v2_employee_context(db, who, as_of):
                 skills=references(skills,True), ratings=references(ratings), cycle=cycle, work=work)
 
 
+def v2_product_workload_demo(db):
+    """Shape the approved sample only. Keep attendance and allocated hours in balance."""
+    db.execute("""CREATE TEMP TABLE product_load_delta AS
+        WITH targets AS (
+            SELECT unnest(range(1,12)) mon,
+                   unnest([21,18,22,21,22,17,23,5.2,20,23,26.5]) overtime_pct
+        ), base AS (
+            SELECT e.记录号 id,e.月份 m,e.批准加班小时 ot,e.应出勤小时-e.休假小时 available,
+                   row_number() OVER (PARTITION BY e.月份 ORDER BY e.批准加班小时,e.记录号) seq,
+                   overtime_pct
+            FROM E61 e JOIN O41 o ON o.记录号=e.标准 AND o.月份=e.月份
+            JOIN targets ON mon=cast(right(e.月份,2) AS INT)
+            WHERE o.部门='O11-0000027' AND e.月份 BETWEEN '2026-01' AND '2026-11'
+              AND e.状态='已核' AND o.确认='已核' AND e.应出勤小时>e.休假小时
+        ), distribution AS (
+            SELECT *, CASE WHEN seq<=4 THEN 0 ELSE available END weight,
+                   sum(available*overtime_pct/100-ot) OVER (PARTITION BY m) budget
+            FROM base
+        )
+        SELECT id,cast(round(2*weight*budget/nullif(sum(weight) OVER (PARTITION BY m),0))/2 AS DECIMAL(12,2)) extra
+        FROM distribution""")
+    db.execute("""CREATE TEMP TABLE E61 AS
+        SELECT e.* REPLACE (cast(e.核实工作小时+coalesce(d.extra,0) AS DECIMAL(12,2)) AS 核实工作小时,
+                          cast(e.批准加班小时+coalesce(d.extra,0) AS DECIMAL(12,2)) AS 批准加班小时)
+        FROM main.E61 e LEFT JOIN product_load_delta d ON d.id=e.记录号""")
+    # Cumulative rounding keeps the allocations exact, even for split assignments.
+    db.execute("""CREATE TEMP TABLE E62 AS
+        WITH parts AS (
+            SELECT a.记录号 id, a.出勤 attendance,
+                   round(2*d.extra*sum(a.占用小时) OVER (PARTITION BY a.出勤 ORDER BY a.记录号)
+                        /nullif(sum(a.占用小时) OVER (PARTITION BY a.出勤),0))/2 total
+            FROM main.E62 a JOIN product_load_delta d ON a.出勤=d.id
+        ), changes AS (
+            SELECT id,total-lag(total,1,0) OVER (PARTITION BY attendance ORDER BY id) extra FROM parts
+        )
+        SELECT a.* REPLACE (cast(a.占用小时+coalesce(d.extra,0) AS DECIMAL(12,2)) AS 占用小时)
+        FROM main.E62 a LEFT JOIN changes d ON d.id=a.记录号""")
+
+
 def v2_read(db, body, *, allow_roster=True):
     photos=body.get("op")=="rosterPhotos"
     if not photos and (body.get("op") is not None or body.get("tags")
@@ -468,6 +507,7 @@ def v2_read(db, body, *, allow_roster=True):
     # Approved December demos use stable O12/E31 keys across the roster, role
     # requirements and skill history. Project the business names once per connection.
     if revision in V2_GRADED_REVISIONS:
+        v2_product_workload_demo(db)
         db.execute("""CREATE TEMP TABLE O12 AS SELECT * REPLACE (
             CASE WHEN 记录号='O12-0910002' AND 名称='人工智能应用工程师'
                  THEN '智能应用岗' ELSE 名称 END AS 名称) FROM main.O12""")

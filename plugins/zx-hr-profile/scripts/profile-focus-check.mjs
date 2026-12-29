@@ -52,7 +52,7 @@ export async function checkFocus({page,out,resize}){
   assert.match(await notes.nth(2).innerText(),/代码生成双系统试点/)
   assert.equal(await board.locator('.od-responsibilities').count(),0)
   assert.doesNotMatch(await board.innerText(),/排期冲突|排期重叠|经办人|同期经办|复核岗位|应用复核|承担复核|承担.{1,14}项应用的复核/)
-  assert.equal(await board.locator('.oi-grid + .od-summary + .oi-review').count(),1)
+  assert.equal(await board.locator('.oi-grid + .oi-review').count(),1)
   assert.equal(await board.locator('.od-group[data-topic="0"]').getByText('组织能力',{exact:true}).count(),1)
   assert.doesNotMatch(await board.innerText(),/初步洞察|深度洞察|四维洞察/)
   for(const index of [1,2,0]){

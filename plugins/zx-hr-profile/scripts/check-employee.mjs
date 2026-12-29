@@ -25,7 +25,7 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   await board.locator('.ec-pin').waitFor({timeout:20000})
   const title=await board.locator('h1').innerText()
   const note=await board.locator('.ex-cards').textContent()
-  assert.deepEqual(await board.locator('.ec-head b').allTextContents(),['关键历练','成就信息','工作投入','能力素质','性格特点','敬业度'])
+  assert.deepEqual(await board.locator('.ec-head').allInnerTexts(),['关键历练','成就信息','工作投入','能力素质','性格特点','敬业度'])
   assert.equal(await board.locator('.ec-questions>div button').count(),6)
   assert.match(await board.locator('.ec-id').innerText(),/最高学历/)
   assert.ok(note.length>=25)
@@ -36,6 +36,8 @@ export async function checkEmployee(page,out,{desktop=false}={}){
   const careerHead=career.locator('.ec-head')
   assert.equal(await careerHead.innerText(),'关键历练')
   if(desired){
+    assert.equal(await board.locator('.ec-grade-chart time').count(),3)
+    assert.equal(await board.locator('.ec-tile .ec-foot>b[data-tone]').count(),6)
     const tenure=career.locator('.ec-foot b')
     assert.match(await tenure.innerText(),/从业.+年 · 司龄 .+年/)
     const [titleBox,pathBox,tagBox]=await Promise.all([careerHead,career.locator('.ex-career'),tenure].map(el=>el.boundingBox()))
@@ -58,7 +60,7 @@ export async function checkEmployee(page,out,{desktop=false}={}){
     await save('工作投入与技能',at('.v2-main:visible'))
     assert.match(note,/智能应用开发|大模型API集成/)
     assert.match(await board.locator('.ec-performance').innerText(),/原岗/)
-    assert.match(await board.locator('.ex-load').innerText(),/105.7%/)
+    assert.match(await board.locator('.ex-load').innerText(),/123\.1%/)
     assert.match(await board.locator('.ec-cloud').textContent(),/React/)
     assert.equal(await board.locator('.ex-leader table').count(),0)
     assert.match(await board.locator('.ec-engage').innerText(),/360° 评价[\s\S]*领导评价/)
@@ -69,6 +71,14 @@ export async function checkEmployee(page,out,{desktop=false}={}){
       await page.evaluate(on=>document.body.toggleAttribute('data-ds-dark-theme',on),dark)
     }
     await page.waitForTimeout(220)
+    const misplaced=await board.locator('.ec-tile .ec-foot>b[data-tone]').evaluateAll(tags=>tags.flatMap(tag=>{
+      const tile=tag.closest('.ec-tile'),header=tile.querySelector('.ec-head')
+      const box=tag.getBoundingClientRect(),style=getComputedStyle(tag)
+      const inset=tile.getBoundingClientRect().bottom-box.bottom
+      return Math.abs(box.left-header.getBoundingClientRect().left)<1&&inset>=0&&inset<30&&
+        parseFloat(style.fontSize)>=16&&Number(style.fontWeight)>=600?[]:[header.innerText]
+    }))
+    assert.deepEqual(misplaced,[])
     if(width===1440||!width)await save('员工画像',at('.v2-main:visible'))
     if(width===1240)await save('深色简况',board.locator('.ex-cards'))
     const overflow=await board.locator('.ex-cards,.ex-card,.ep-section,.ep-panel,.ep-note,.ep-field,.ep-scores,.ep-list,.ep-bar,.ep-years,.ec-pin,.ep-choices,.ep-id,.ep-labels,.ep-rate,.ep-axes,.ep-comments,.ep-observation,.ep-preferences').evaluateAll(

@@ -1,9 +1,7 @@
 import {BriefCard,Extracts,useDepartmentReport} from './DepartmentReview'
 import {PriorityCard,SkillSource,WorkEvidence,WorkTable,useDepartmentWork} from './WorkPriorities'
-import { InsightLogo } from './InsightLogo'
+import {Questions,type AskProfile} from './ProfileQuestions'
 import { deriveStructure } from './structure-review'
-// Keep the three executive measures visible together. The short synthesis and evidence on the right
-// are explicit requirements. Each statement is constructed from the currently loaded scope.
 import { useState, type ReactNode } from 'react'
 import { I } from './Charts'
 import { Card } from './ui'
@@ -17,17 +15,17 @@ import { diagnose, num, shift, share, type OpenDetail, type Signals } from './or
 
 export type DashboardProps={
   title:string;unit?:string;count:number;insights:Signals
-  enter:(path:number[])=>void;to:OpenDetail;more:()=>void;inspect:(id:string)=>void;ask:()=>void
+  enter:(path:number[])=>void;to:OpenDetail;more:()=>void;inspect:(id:string)=>void;ask:AskProfile
   onEvidence?:(topic?:'职级'|'年龄')=>void
   careNames?:string[];teamContent?: ReactNode; heading?:string; report?:boolean
   assignment?:string;skillRows?:(string|number|null)[][]
 }
 
-function Saturation({run,mean,month}:{run:Signals['run'];mean?:number|null;month:string}){
+function Saturation({run,mean,month,limit}:{limit:number;run:Signals['run'];mean?:number|null;month:string}){
  const line=(label:string,value:number|null|undefined,reference:number|null|undefined)=>{
    const delta=value==null||reference==null?null:+(value-reference).toFixed(2)
    const hint=reference==null||delta==null?'无同期集团数据':'集团平均 '+reference.toFixed(2)+'%，'+(delta===0?'持平':(delta>0?'高于':'低于')+'平均 '+Math.abs(delta).toFixed(2)+' 个百分点')
-   return <span className="ev-period" title={hint}>
+   return <span className="ev-period" data-abnormal={value!=null&&value>limit} title={hint}>
     <span>{label}</span><strong>{value==null?'—':value.toFixed(2)+'%'}</strong>
     <b aria-label={hint}>{delta==null?'—':delta===0?'持平':(delta>0?'↑ ':'↓ ')+Math.abs(delta).toFixed(2)}</b>
    </span>
@@ -66,7 +64,7 @@ export function OrgDashboard(props:DashboardProps){
   const a=diagnose(s,count)
   const model=useDepartmentReport(s)
   const data=model?.d??(focused?deriveStructure(s):undefined)
-  const skills=skillRows(s), tasks=model?.counts[3]??skills.filter(v=>v.below||v.missing||v.advancedGap).length
+  const skills=skillRows(s), tasks=model?.counts[3]??Number(skills.some(v=>v.below||v.missing||v.advancedGap))
   const jobs=workloadRows(s)
   const pressure=model?.hours.lasting??jobs.filter(v=>v.decision.warn).length
   const leave=model?.hours.rest??jobs.filter(v=>(v.leave??0)>20).length
@@ -115,16 +113,16 @@ export function OrgDashboard(props:DashboardProps){
         <h2><button onClick={()=>model&&!model.counts[4]?to(4):choose(1)}><i><I k="graph" s={22}/></i>运行情况<I k="right" s={20}/></button></h2>
         <button type="button" className="ev-grid" data-annual={r.yearAverage!=null} onClick={runDetail} aria-label={'运行情况详情 · '+date}>
         {([['当日实际到岗',day?.present,'人','people'],[changeMonth+'饱和度',model?r.trend.at(-1)?.[1]:a.now,'%','clock'],['当日休假',day?.leave,'人','calendar'],['当日出差',day?.travel,'人','work']] as const).map(([label,value,unit,icon],i)=>
-          i===1&&r.yearAverage!=null?<Saturation key={label} run={r} month={changeMonth} mean={f.groupRate}/>:
-          <span key={label} title={i===1?month+' 已核工时 ÷ 可用工时':date+(day?.demo?' · 演示考勤':'')+' · '+(value==null?'当日记录不完整':label)}>
+          i===1&&r.yearAverage!=null?<Saturation key={label} run={r} limit={model?.c.load??110} month={changeMonth} mean={f.groupRate}/>:
+          <span key={label} title={i===1?month+' 已核工时 ÷ 可用工时':date+' · '+(value==null?'当日记录不完整':label)}>
             <span><I k={icon} s={16}/>{label}</span>
             {value==null?<b className="ev-missing" aria-label="暂无记录">—</b>:<strong>{i===1?value.toFixed(model?2:1):num(value)}<small>{unit}</small></strong>}
           </span>)}
         </button>
         <div className="ev-links">
-          {r.rank!=null&&r.peers>0&&<button className="di-rank" data-alert={model?.hours.ranked} onClick={()=>model&&!model.counts[4]?to(4):choose(1)}>集团饱和度排名<b>第 {r.rank} / {r.peers} 名</b><I k="right" s={16}/></button>}
+          {r.rank!=null&&r.peers>0&&<button className="di-rank" data-alert={model?.hours.ranked} data-priority={model?.hours.ranked} onClick={()=>model&&!model.counts[4]?to(4):choose(1)}>集团饱和度排名<b>第 {r.rank} / {r.peers} 名</b><I k="right" s={16}/></button>}
           <button onClick={runDetail} data-alert={model?!!model.counts[4]:jobs.length?!!pressure:!!(f.high||f.sustained)}>工作负荷<b>{model?model.hours.high+' 人高负荷 · '+model.hours.lasting+' 人持续':(f.sustained)?f.sustained+' 人持续高负荷':jobs.length?alertCount(pressure):f.high+' 人高负荷'}</b><I k="right" s={16}/></button>
-          <button onClick={model&&!leave?runDetail:()=>choose(1)} data-alert={!!leave} data-missing={attendanceMissing&&!leave}>出勤休假<b>{leave?alertCount(leave):attendanceMissing?'当日记录不全':model?date+' · 演示':jobs.length?'正常':'查看月度记录'}</b><I k="right" s={16}/></button>
+          <button onClick={model&&!leave?runDetail:()=>choose(1)} data-alert={!!leave} data-missing={attendanceMissing&&!leave}>出勤休假<b>{leave?alertCount(leave):attendanceMissing?'当日记录不全':model?date:jobs.length?'正常':'查看月度记录'}</b><I k="right" s={16}/></button>
         </div>
       </Card>
       {hasPlan?<PriorityCard {...workProps} go={()=>choose(2)} annual={annual}/>:
@@ -138,11 +136,6 @@ export function OrgDashboard(props:DashboardProps){
         visual={<div className="oi-independent">{w.due>0&&<><ShareRing value={w.met} total={w.due} label="按期率"/>按期率</>}</div>}
         go={()=>choose(2)}/>}
     </div>
-    {(!model||model.insight)&&<Card className="od-summary">
-      <header><InsightLogo size={30}/><h2>综合洞察</h2></header>
-      {model?.insight?<p><b>{model.insight.title}</b>　{model.insight.analysis}<strong>建议　{model.insight.advice}</strong></p>:<p>{a.reading}{a.action&&<strong>建议　{a.action}</strong>}</p>}
-      {!props.report&&<button onClick={ask}>追问智询<I k="right" s={17}/></button>}
-    </Card>}
     <section ref={review} className="oi-review" aria-label="组织分析">
       <div className="od-stack">
         {model?<>{[0,1].map(topic=>{
@@ -160,5 +153,6 @@ export function OrgDashboard(props:DashboardProps){
         {model&&hasPlan&&<WorkEvidence.Provider value={summary}><details className="dm-skillsource"><summary>查看重点工作技能依据</summary><SkillSource/></details></WorkEvidence.Provider>}
       </div>
     </section>
+    {!props.report&&<Questions ask={ask} model={model} work={hasPlan?summary:undefined}/>}
   </section>
 }

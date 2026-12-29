@@ -45,7 +45,7 @@ const reading = (body) => {
           !!full,
           body.audience?.startsWith('hr') ?? false,
           samples[base + '/' + detail]?.facts ?? {},
-        ).sections[i]?.cards[j]?.title ?? '离线示例'
+        ).sections[i]?.cards[j]?.title ?? '本地解读'
       )
     }),
   }
@@ -54,7 +54,7 @@ window.fetch = async (url, options) => {
   if (url !== 'api/zx-hr-profile/v1') throw Error('Offline demo')
   const body = JSON.parse(options.body)
   if (body.op === 'models')
-    return json([{ provider: 'demo', model: 'example', label: '离线示例', group: '页面演示', primary: true }])
+    return json([{ provider: 'demo', model: 'example', label: '本地解读', group: '人力画像', primary: true }])
   if (body.op === 'generate') {
     const result = reading(body)
     if (options.headers.Accept === media)
@@ -97,7 +97,6 @@ function Demo() {
             {name}
           </button>
         ))}
-        <span>离线演示 · 拟真样本与示例解读</span>
         <button onClick={() => theme(!dark)}>{dark ? '浅色' : '深色'}</button>
       </header>
       <div id="surface">

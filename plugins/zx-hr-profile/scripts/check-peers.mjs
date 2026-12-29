@@ -33,7 +33,7 @@ export async function checkPeers(page,out,desktop=false){
     await units.nth(n-1).waitFor()
   }
   const ask=async(q,fragment)=>{
-    await click('追问智询')
+    await at('.pr-dimensions button[aria-expanded]').first().click()
     const input=at('.pf-chat').locator('textarea:visible,[contenteditable=true]:visible').first()
     await input.fill(q)
     await input.press('Enter')
@@ -47,6 +47,8 @@ export async function checkPeers(page,out,desktop=false){
   const scope=/交易产品部|智能产品部|数据产品部|智能应用岗/
   const roles=/智能应用岗|评测工程师|算法工程师/
   await check(5,scope)
+  assert.equal(await board.locator('.od-summary').count(),0)
+  assert.equal(await board.locator('.dm-questions button').count(),4)
   assert.match(await board.innerText(),/1,114/)
   assert.deepEqual(await units.locator('strong').allTextContents(),['集团本部','飞创公司','飞泰公司','研究中心','行政服务公司'])
   assert.match(await at('.oi-grid').innerText(),/4\s*\/\s*5/)
@@ -73,7 +75,7 @@ export async function checkPeers(page,out,desktop=false){
   assert.match(await board.innerText(),/智能产品部/)
   assert.match(await chapter(0).innerText(),/业务产品部-1 人、测试二部-1 人/)
   assert.match(cards,/集团可比单位第 1 \/ 4/)
-  assert.match(cards,/与去年同期比\s*\+4\.7 个百分点/)
+  assert.match(cards,/与去年同期比\s*\+5\.47 个百分点/)
   assert.doesNotMatch(cards,/评审统一行情服务范围与发布频次/)
   await chapter(0).locator('.pc-more').click()
   assert.match(await chapter(0).innerText(),/净增 2 人/)
