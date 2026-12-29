@@ -1,3 +1,4 @@
+import {quarterly,windows} from './quarterly-files.mjs'
 import { validPage } from './directory.ts'
 import { isRosterTask } from './register.ts'
 import { generate, models, validGeneration } from './generation.ts'
@@ -50,6 +51,15 @@ export function registerProfile(ctx: Context, scopedChat: boolean, read: typeof 
           .then(() => JSON.parse(raw))
           .catch(() => null)
         if (!body || typeof body !== 'object' || Array.isArray(body)) return json(null, 400)
+        if(body.op==='quarterly'){
+          if(!windows||!request.headers.has('cookie')||body.origin!=='dsh-app://app')return json({error:'请从 Windows 桌面打开。'},403)
+          const {origin,...input}=body
+          if(pending>=4)return json({error:'当前任务较多，请稍后重试。'},429)
+          pending++
+          try{return json(await quarterly(input))}
+          catch(e){return json({error:e instanceof Error&&/^[\u4e00-\u9fa5]/.test(e.message)?e.message:'请检查本机文件及保存权限。'},409)}
+          finally{pending--}
+        }
         if (body.op === 'models') {
           if (Object.keys(body).length === 1) return json([])
           if (Object.keys(body).length !== 2 || body.scope !== 'portrait') return json(null, 400)

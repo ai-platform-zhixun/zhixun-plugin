@@ -1,5 +1,9 @@
+import {WorkbenchZoom} from './WorkbenchZoom'
 import { OrganizationCanvas } from './OrganizationCanvas'
 import { OrganizationQuestions,useOrganizationReviews } from './ProfileQuestions'
+import { TalentPages } from './TalentPages'
+import type { TalentApp } from './talent'
+import {QuarterlyTools} from './QuarterlyTools'
 import {useDirectPlans} from './WorkPriorities'
 import { PeerBoard } from './PeerBoard'
 import { benchmark, validatePeers, type Peer, type Benchmark } from './peer-insights'
@@ -16,7 +20,7 @@ import { FocusBoard, DimensionPending, organizationDimensions } from './FocusBoa
 import { ProfileDialogue, type EmployeeCanvas } from './ProfileDialogue'
 import { Loading, Generation } from './Loading'
 import type { Signals } from './org-reading'
-import { ProfileRibbon } from './ProfileRibbon'
+import { ProfileRibbon, type Command, type Section } from './ProfileRibbon'
 import { BookBoard, BookPerson, DefaultPortrait, LocalRows, type BookOverview, type BookRecord, type LocalMember } from './LocalRoster'
 import { I } from './Charts'
 import { Button, Card } from './ui'
@@ -35,7 +39,7 @@ type Profile = { peers?:Peer[];refData?:Benchmark; title: string; subtitle: stri
   bookRecord?:BookRecord; bookOverview?:BookOverview;
   count?: number; newcomers?: number; insights?: Signals; metrics: Metric[]; sections: Dimension[]; focus: number }
 export type GroupV2 = Data & { directory: Member[]; profile: Profile; catalog: string[][] }
-type Props = {group: GroupV2; enter: (path:number[])=>void; path?: number[]; back: () => void}
+type Props = {group: GroupV2; startSmart?:boolean; enter: (path:number[])=>void; path?: number[]; back: () => void}
 type Inspect = (id: string) => void
 
 const matchPath = (a: number[], b: number[]) => b.every((v, i) => a[i] === v)
@@ -83,9 +87,10 @@ function Bars({section}: {section:Dimension}) {
   </section>
 }
 
-function RegisterV2({members, inspect, back, title, revision}: {members:Member[]; inspect:Inspect; back:()=>void; title:string;revision:string}) {
+function RegisterV2({members, inspect, back, title, revision, date}: {date:string; members:Member[]; inspect:Inspect; back:()=>void; title:string;revision:string}) {
   const [path,select]=useState<number[]>([])
   const [expanded,expand]=useState<number>()
+  const [app,open]=useState<TalentApp|''>('')
   const units=new Map<number,{label:string;count:number;departments:Map<number,{label:string;count:number}>}>()
   for(const member of members){
     const [u,d]=member.path
@@ -120,9 +125,11 @@ function RegisterV2({members, inspect, back, title, revision}: {members:Member[]
   const scoped=ordered.length===1
   const root=scoped?ordered[0][1].label:'集团全员'
   const active=(selected:boolean)=>selected?'true' as const:undefined
+  if(app)return <TalentPages app={app} change={open} directory={members} path={path} revision={revision}
+    date={date} back={()=>open('')} backLabel="返回花名册"/>
   return <section className="v2-directory rb-directory">
     <div className="v2-tablehead"><button onClick={back}><I k="back"/>返回</button>
-      <h2>{title}员工花名册</h2><span aria-live="polite">{rows.length.toLocaleString('zh-CN')} 人</span></div>
+      <h2>{title}员工花名册</h2><span aria-live="polite">{rows.length.toLocaleString('zh-CN')} 人</span><button className="ta-access" onClick={()=>open('标签找人')}><I k="spark" s={18}/>员工智能应用</button><WorkbenchZoom/></div>
     <div className="rb-layout">
       <nav className="rb-nav" aria-label="组织目录">
         <h3><I k="tree" s={18}/>组织目录</h3>
@@ -306,6 +313,15 @@ export function PortraitSession(props:Props) {
   const [role,highlight]=useState('')
   const [personTab,setPersonTab]=useState(0)
   const [report,setReport]=useState(false)
+  const [tool,selectTool]=useState<Command>(props.startSmart?'标签找人':'')
+  const [section,setSection]=useState<Section>(props.startSmart?'员工智能应用':'画像')
+  const choose=(next:Command)=>{
+    selectTool(next)
+    setSection(!next?'画像':next==='标签找人'||next==='人才对比'?'员工智能应用':'通用工具')
+    setQuery(false);setReport(false)
+  }
+  const toggle=(tab:Section)=>{setSection(tab);if(tab==='画像')selectTool('')}
+
   const [query,setQuery]=useState(false)
   const [canvas,display]=useState<EmployeeCanvas>({})
   const [evidence,showEvidence]=useState<{name:string;table?:Evidence}>()
@@ -361,7 +377,7 @@ export function PortraitSession(props:Props) {
   const clearResult=()=>{retry(0);update(undefined);display({})}
   const inspect=(id:string)=>{setEmployee(id);setPersonTab(0);setReport(false);setQuery(false);clearResult()}
   const leave=()=>{
-    setQuery(false);setReport(false);clearResult()
+    choose('');clearResult()
     if(person)setEmployee('')
     else if(roster && path)setList(false)
     else back()
@@ -373,21 +389,24 @@ export function PortraitSession(props:Props) {
   return <div className="hr-container v2-shell" data-wk="v2" data-organization={!person}>
     {evidence&&<InsightEvidence item={evidence} inspect={inspect} close={()=>showEvidence(undefined)}/>}
       {list && <div className="v2-main" hidden={person}>
-        <RegisterV2 members={members} title={title} inspect={inspect} back={leave} revision={group.revision??''}/>
+        <RegisterV2 members={members} title={title} inspect={inspect} back={leave} date={group.date??''} revision={group.revision??''}/>
       </div>}
       {!roster && (p?
         <>
           <ProfileRibbon kind={person?'person':'org'} active={report||topicView||canvas.pending||canvas.complete?-1:tab} insights
             navigate={navigate} dimensionLabels={person?p.sections.map(s=>s.title):organizationDimensions}
-            chat={report?undefined:{open:query,toggle:()=>setQuery(!query)}}
-            tools={<><button onClick={refresh}><I k="restore"/>重新生成</button>
-              <button aria-pressed={report} onClick={()=>{if(!person)setOrgTab(0);setReport(!report)}}><I k="report"/>汇报</button></>}>
+            chat={report?undefined:{open:query,toggle:()=>{if(tool)choose('');setQuery(!query)}}}
+            common={{section,tool,run:choose,toggle}}>
             <button className="hr-back" aria-label={prev} title={prev} onClick={leave}><I k="back" s={18}/><span>{prev}</span></button>
             {!person&&path?.length?<button className="hr-board oi-parent" onClick={()=>props.enter(path.slice(0,-1))}>
               <I k="back" s={16}/>{path.length===2?group.units[path[0]].label:'集团画像'}</button>:null}
           </ProfileRibbon>
+          {tool==='标签找人'||tool==='人才对比'?
+            <TalentPages key={cacheKey} app={tool} change={choose} directory={group.directory} path={path??[]}
+              employee={member} revision={group.revision??''} date={group.date??''} back={()=>choose('')}/>:
+            tool?<QuarterlyTools tool={tool} change={choose}/>:null}
           <OrganizationQuestions.Provider value={reviews}>
-          <div className="pf-stage" data-chat={query&&!report}>
+          <div className="pf-stage" hidden={!!tool} data-chat={query&&!report}>
           <ProfileDialogue key={cacheKey} scope={cacheKey} p={p} reading={reading} canvas={canvas} display={display} tab={person||p.peers?tab:0} person={person} open={query&&!report} year={year} when={group.date??""}
             close={()=>{setQuery(false);scroll.current?.closest('.v2-shell')?.querySelector<HTMLButtonElement>('.pr-dimensions button[aria-expanded]')?.focus()}}/>
           <div className="v2-main" ref={scroll}>

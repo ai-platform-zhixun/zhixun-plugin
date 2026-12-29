@@ -1,3 +1,5 @@
+import {WorkbenchZoom} from './WorkbenchZoom'
+import {QuarterlyTools,type CommonTool} from './QuarterlyTools'
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Loading } from './Loading'
@@ -20,6 +22,8 @@ const destinations = [
 interface Props { exit: () => void; engine: (group?: GroupV2) => void }
 
 export function Home({ exit, engine }: Props) {
+  const [tool,choose]=useState<CommonTool|''>('')
+  const [smart,startSmart] = useState(false)
   const [people, setPeople] = useState(false)
   const [path, select] = useState<number[]>()
   const pool = useSnapshots()
@@ -42,7 +46,8 @@ export function Home({ exit, engine }: Props) {
   const header = <div className="hp-start">
     <header>
       <h1>人力画像</h1>
-      <Button variant="ghost" onClick={exit}><I k="back" s={18}/>返回主会话</Button>
+      <div className="qr-home">{group?.model==='2.0'&&!people&&<Button variant="ghost" onClick={()=>{startSmart(true);select([])}}><I k="spark" s={19}/>员工智能应用</Button>}<Button variant="ghost" onClick={()=>choose('上报文件生成')}><I k="report" s={19}/>上报文件生成</Button>
+      <Button variant="ghost" onClick={exit}><I k="back" s={18}/>返回主会话</Button><WorkbenchZoom/></div>
     </header>
     <nav aria-label="工作台入口">
       {destinations.map(([title,action,icon],index)=>
@@ -62,6 +67,7 @@ export function Home({ exit, engine }: Props) {
         </motion.button>)}
     </nav>
   </div>
+  if(tool)return <div className="hr-container v2-shell" data-wk="v2"><QuarterlyTools tool={tool} change={choose} home/></div>
   const current = group?.model === '2.0'
   if (people && group && !current) return <ModelProvider><ScopePage person back={()=>setPeople(false)} landing={header}/></ModelProvider>
   return <>
@@ -75,8 +81,8 @@ export function Home({ exit, engine }: Props) {
           </div>
         </Card>}
     </div>
-    {current && (path || people) && <PortraitSession key={path?.join('-')??'people'} enter={select} group={group as GroupV2} path={path}
-      back={()=>{setPeople(false);select(undefined)}}/>}
+    {current && (path || people) && <PortraitSession startSmart={smart} key={path?.join('-')??'people'} enter={next=>{startSmart(false);select(next)}} group={group as GroupV2} path={path}
+      back={()=>{startSmart(false);setPeople(false);select(undefined)}}/>}
     {path && group && !current && <ModelProvider><ScopePage person={false} initial={{path,tags:[]}} back={()=>select(undefined)} /></ModelProvider>}
   </>
 }

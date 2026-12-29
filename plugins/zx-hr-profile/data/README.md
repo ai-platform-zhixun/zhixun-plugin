@@ -24,4 +24,4 @@
 
 ## 历史资料
 
-主分支保留 [1,532 人单库快照](hr-profile.duckdb) 和 [CSV 索引](csv/README.md) 供复核。1.0.27 运行时使用上面的双库。历史快照不参与预览启动和缺失数据回退。标准业务库构建见 [V1.3 模型](../docs/standard-hr-model/README.md)。
+GitHub 主分支另存 [1,532 人单库快照](hr-profile.duckdb)、[CSV 索引](csv/README.md) 和 [V1.3 模型](../docs/standard-hr-model/README.md)。这些归档只供历史复核，不参与工作台打包、启动和缺失数据回退。

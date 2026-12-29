@@ -1,3 +1,4 @@
+import {scrollPixels} from './workbench-zoom'
 import { Generation } from './Loading'
 import { RotationPanel } from './RotationPanel'
 import { TravelMap } from './TravelMap'
@@ -148,7 +149,7 @@ export function LeaderBrief({x,name,report,cross,enter,evidence,navigate,discuss
     if(!main)return
     const target=page.current?.querySelectorAll<HTMLElement>('.rd-dim,.rd-findings,.rd-foot')[index]
     const toolbar=main.querySelector<HTMLElement>('.hw-top')?.offsetHeight??0
-    const top=target?main.scrollTop+target.getBoundingClientRect().top-main.getBoundingClientRect().top-toolbar-5:0
+    const top=target?main.scrollTop+scrollPixels(main,target.getBoundingClientRect().top-main.getBoundingClientRect().top)-toolbar-5:0
     main.scrollTo({top:Math.max(0,top)})
     ;(target??page.current)?.focus({preventScroll:true})
   }

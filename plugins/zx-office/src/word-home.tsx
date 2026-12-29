@@ -1,3 +1,4 @@
+import {officeRequest} from './word-client'
 import {useEffect,useRef,useState} from 'react'
 import {Icon} from './home-icons'
 import {FileHome,useFileSearch,type FileHomeProps} from './file-home'
@@ -40,7 +41,9 @@ function ReviewPreview({pages,labels,label}:{pages:string[];labels:string[];labe
   </section>
 }
 
-function WordPaper({item}:{item:WordTemplate}){
+type LocalMaster=WordTemplate&{pages?:string[]}
+function WordPaper({item}:{item:LocalMaster}){
+  if(item.id==='hr-quarterly'&&item.pages)return <img className="wh-paper wh-minutes" src={item.pages[0]} alt=""/>
   const master=masterPreview(item.id)
   if(master)return <img className="wh-paper wh-minutes" src={master.pages[0]} alt=""/>
   return <span className="wh-paper wh-plain" aria-hidden="true">
@@ -50,6 +53,18 @@ function WordPaper({item}:{item:WordTemplate}){
 }
 
 export function WordHome(p:FileHomeProps){
+  const [quarterly,install]=useState<LocalMaster>()
+  useEffect(()=>{
+    if(location.origin!=='dsh-app://app')return
+    const controller=new AbortController()
+    void officeRequest<string[]|null>({op:'quarterlyTemplate'},controller.signal).then(pages=>{
+      if(Array.isArray(pages)&&pages.length===4&&pages.every(p=>typeof p==='string'&&p.startsWith('data:image/png;base64,')))
+        install({id:'hr-quarterly',title:'证券公司人力资源季度报告',category:'人力资源',tone:'plain',text:'',pages})
+    }).catch(()=>{ /* Other templates remain available independently. */ })
+    return ()=>controller.abort()
+  },[])
+  const templates=quarterly?[quarterly,...wordTemplates]:wordTemplates
+  const groups=quarterly?['全部','人力资源',...categories.slice(1)]:categories
   const state=useFileSearch()
   const {tab,query,search}=state
   const [category,filter]=useState('全部')
@@ -76,9 +91,11 @@ export function WordHome(p:FileHomeProps){
     }catch{warn('无法保存，请检查本地存储空间。');return false}
   }
   const {stars=[],mine=[]}=library||{}
-  const results=(tab===3?mine:tab===2?[...wordTemplates,...mine].filter(t=>stars.includes(t.id)):
-    wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matchesWordTemplate(t,query))
-  const master=selected&&masterPreview(selected.id)
+  const results=(tab===3?mine:tab===2?[...templates,...mine].filter(t=>stars.includes(t.id)):
+    templates.filter(t=>category==='全部'||category===t.category)).filter(t=>matchesWordTemplate(t,query))
+  const master=selected?.id==='hr-quarterly'&&quarterly?.pages?
+    {pages:quarterly.pages,label:'人力资源季报预览',labels:['报告正文','人员变动及结构','登记、招聘与培训','人工成本、跟进与签字'],description:''}:selected&&masterPreview(selected.id)
+  const paged=selected?.id==='hr-quarterly'||selected?.id==='open-source-review'
   const use=(item:WordTemplate)=>{
     close()
     p.enter('new','docs',undefined,undefined,item)
@@ -86,11 +103,11 @@ export function WordHome(p:FileHomeProps){
   const issue=error||p.error||(!library?'无法读取个人模板，请检查本地存储。':'')
   return <FileHome p={p} state={state} issue={issue} hasResults={!!results.length}
       reload={()=>{warn('');p.reload();try{store(readLibrary())}catch{store(null)}}}
-      quick={wordTemplates.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
-          <WordPaper item={item}/>{item.id==='committee-minutes'?'技委会纪要':item.id==='open-source-review'?'开源引入':item.title}
+      quick={templates.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
+          <WordPaper item={item}/>{item.id==='hr-quarterly'?'人力资源季报':item.id==='committee-minutes'?'技委会纪要':item.id==='open-source-review'?'开源引入':item.title}
         </button>)}
     >
-      {tab===0&&categories.length>2&&<div className="wh-categories">{categories.map(name=><button key={name} aria-pressed={category===name} onClick={()=>filter(name)}>{name}</button>)}</div>}
+      {tab===0&&groups.length>2&&<div className="wh-categories">{groups.map(name=><button key={name} aria-pressed={category===name} onClick={()=>filter(name)}>{name}</button>)}</div>}
       {tab===3&&<button className="wh-add" disabled={!library} onClick={()=>edit(true)}><Icon id="plus"/>新建个人模板</button>}
       {tab!==1&&!!results.length&&<div className="wh-gallery">{results.map(item=>{
         const starred=stars.includes(item.id)
@@ -102,7 +119,7 @@ export function WordHome(p:FileHomeProps){
             onClick={()=>save({mine,stars:starred?stars.filter(id=>id!==item.id):[item.id,...stars]})}><Icon id="star"/></button>
         </div>
       })}</div>}
-    <dialog className={selected?.id==='open-source-review'?'wh-dialog wh-report-dialog':'wh-dialog'} ref={dialog} onCancel={close} aria-label={editing?'新建个人模板':'模板预览'}>
+    <dialog className={paged?'wh-dialog wh-report-dialog':'wh-dialog'} ref={dialog} onCancel={close} aria-label={editing?'新建个人模板':'模板预览'}>
       {editing?<form onSubmit={event=>{
         event.preventDefault()
         const data=new FormData(event.currentTarget)
@@ -119,7 +136,7 @@ export function WordHome(p:FileHomeProps){
         <footer><button type="button" onClick={close}>取消</button><button type="submit">保存模板</button></footer>
       </form>:selected&&<>
         <h2>{selected.title}</h2>
-        {master&&selected.id==='open-source-review'?<ReviewPreview {...master}/>:master?<>
+        {master&&paged?<ReviewPreview {...master}/>:master?<>
           <p>共 {master.pages.length} 页，{master.description}</p>
           <div className="wh-minutes-preview" tabIndex={0} aria-label={master.label}>
             {master.pages.map((src,i)=><img className="wh-paper wh-minutes" key={i} src={src}
