@@ -255,14 +255,13 @@
   & .ec-head>svg:last-child,& .ex-bench button svg:last-child{color:var(--oi-muted);margin-left:auto;flex:none}
   & :is(.ec-file-link,.ec-head,.ec-questions button,.ex-bench button):hover{color:var(--oi-blue)}
   & .ec-empty{flex:1;display:grid;place-content:center;justify-items:center;gap:6px;color:var(--oi-muted);min-height:76px}
-  & .ec-foot{margin-top:auto;justify-content:space-between;flex-wrap:wrap-reverse;gap:5px 12px;min-height:28px}
+  & .ec-foot{margin-top:auto;justify-content:flex-start;min-width:0}
   & .ec-foot b,& .ec-score b,& .ec-require span{font-size:var(--ec-label);font-weight:560}
   & :is(.ec-foot b,.ec-require span)[data-tone]{padding:4px 11px;border-radius:5px;color:var(--signal);background:color-mix(in srgb,var(--signal) 9%,var(--surface))}
   & [data-tone=positive]{--signal:var(--oi-green)}
   & [data-tone=normal]{--signal:var(--oi-blue)}
   & [data-tone=caution]{--signal:var(--od-warn)}
   & .ec-tile .ec-foot>b[data-tone]{font-size:calc(var(--ec-label) + 2px);font-weight:650;line-height:1.45;text-wrap:pretty}
-  & .ec-tile .ec-foot>small{margin-left:auto;text-align:right}
   & .ec-path{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;margin:0;padding:0;list-style:none}
   & .ec-path li{display:grid;grid-template-columns:minmax(8em,27%) 1fr;align-items:center;position:relative;flex:1;gap:36px;min-height:70px}
   & .ec-path li>div{position:relative;display:grid;gap:4px;overflow-wrap:anywhere;align-content:center;height:100%;padding-block:4px}
