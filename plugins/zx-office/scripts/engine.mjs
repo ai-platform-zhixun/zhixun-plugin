@@ -30,6 +30,7 @@ import { withSheets } from './sheets.mjs'
 import { withSheetReview } from './sheet-review.mjs'
 import { withTurnReview } from './turn-review.mjs'
 import { withWordPagination } from './word-pagination.mjs'
+import { withWordTableCursors } from './word-table-cursors.mjs'
 import {upstreamModules} from './upstream.mjs'
 import {canvasDraft} from './canvas-draft.mjs'
 import {parseBuildTarget, resolveBuildLayout} from './build-target.mjs'
@@ -141,6 +142,7 @@ const adapter = {
     }
     source = withTurnReview(file, source, replace)
     source = withWordPagination(file, source, replace)
+    source = withWordTableCursors(file, source, replace)
     if(file.endsWith('/apps/docs/src/renderer/ai/ops.ts')){
       // Match Ribbon.setFont for mixed CJK and Latin text. Ordinary model ops
       // still patch only their own script slot.
