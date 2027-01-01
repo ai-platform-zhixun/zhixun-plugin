@@ -1,5 +1,7 @@
 # zx-office 0.30.17 共用工程与单用户验收
 
+0.30.31 · K212 H095 · [Word 文件区选材与写作](../verification/WORD-WEB-OUTPUT.md)。共享菜单装配把关闭回调传给可选附件操作。仅网页文件区选择器调用它，使用后菜单不再覆盖输入框。检查 scripts/office-skills.mjs 的 AiSkillsMenu、src/word-assist.tsx 和 src/web/word-source.tsx 的 dismiss。原有文件请求接口及桌面本机选材不变。
+
 0.30.30 · K212 H095 · [Word 输出、选材与写作](../verification/WORD-WEB-OUTPUT.md)。Web 端仅允许当前 Word 编辑器申请 PDF 和读取授权材料，打印由本地浏览器发起。文件区材料要求已配置 FileRequest、宿主助手及 ZX_WORD_EVIDENCE=1。未设置 ZX_WORD_QUARTERLY_HOME 时不提供本机季报母版。宿主按员工隔离服务。桌面继续使用原生文件框，导图与修订逻辑共用。
 
 0.30.29 · K211 H094 · [Word 文件操作](../verification/WORD-WEB-FILES.md)。仅 Web 宿主可以在服务启动时提供员工级文件请求函数，默认单机工作副本保持不变。身份、存储路径与上传凭据留在宿主。运行期间不得把同一实例改绑到另一员工。

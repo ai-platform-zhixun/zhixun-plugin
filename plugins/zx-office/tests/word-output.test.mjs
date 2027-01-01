@@ -3,7 +3,19 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {outputName,pageRule,materialChoices,outputRoute} from '../src/web/word-output.ts'
 import {withWordOutput} from '../scripts/word-output.mjs'
+import {withOfficeSkills} from '../scripts/office-skills.mjs'
 import {readFileSync} from 'node:fs'
+
+test('the material picker can dismiss the owning skills menu before typing',()=>{
+  const file='/packages/ui/src/AiSkillsMenu.tsx'
+  const source=readFileSync(new URL('../engine'+file,import.meta.url),'utf8').replaceAll('\r\n','\n')
+  const menu=withOfficeSkills(file,source,(code,a,b)=>{
+    assert.equal(code.split(a).length,2,a)
+    return code.replace(a,()=>b)
+  })
+  assert.ok(menu.includes('fileActions?.(close)'))
+  assert.ok(menu.includes('const close = useCallback(() => setOpen(false)'))
+})
 
 test('export names strip paths, paper dimensions are bounded',()=>{
   assert.equal(outputName('C:\\草稿\\工作.docx','pdf'),'工作.pdf')
