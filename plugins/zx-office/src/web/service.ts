@@ -83,7 +83,7 @@ async function storeLocal(bytes:Buffer,name:string,authorized:()=>boolean,delive
       return prior
     }
   }
-  const row={key:id,name,kind,delivery,folder:'工作副本',recovery:false,visitedAt:Date.now()}
+  const row={key:id,name,kind,delivery,folder:recovery?'私有恢复稿':'工作副本',recovery:!!recovery,visitedAt:Date.now()}
   await mkdir(dir,{mode:0o700})
   try{
     await writeFile(join(dir,'original'),bytes,{mode:0o400})
@@ -117,8 +117,9 @@ async function recent(){
 
 type OfficeHost=AssistantHost & {get(name:'skills'):SkillRegistry|undefined}
 export async function startOffice(context?:OfficeHost,config:OfficeConfig={},requestFile?:FileRequest){
+  if(process.env.ZX_OFFICE_MODE==='enterprise'&&!requestFile)throw Error('企业文件区未接入')
   const area=requestFile?javaArea(requestFile):undefined
-  const catalog=area?.catalog??recent
+  const catalog=area?async()=>[...await area.catalog(),...(await recent()).filter(item=>item.recovery)]:recent
   const store=(bytes:Buffer,name:string,allowed:()=>boolean,delivery?:string)=>
     storeLocal(bytes,name,allowed,delivery,undefined,area)
   const delivered=deliveryIndex(recent,async(row,bytes)=>!(await documentBytes(join(files,row.key,row.key))).equals(bytes))
@@ -142,7 +143,8 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
   const cookie='genoffice_web_token_'+engine.port+'='+internal.searchParams.get('token')
   let session='',expires=0,accessId=''
   let expiry:ReturnType<typeof setTimeout>|undefined
-  const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes('__Host-zxoffice='+session)===true
+  const sessionName=process.env.ZX_OFFICE_MODE==='enterprise'?'__Host-zxoffice-'+new URL(editor).port:'__Host-zxoffice'
+  const valid=(req:IncomingMessage)=>Date.now()<expires&&req.headers.cookie?.split(/;\s*/).includes(sessionName+'='+session)===true
   const active=new Map<Kind,{socket:WebSocket;id:string;signal:AbortSignal;edit:ReturnType<typeof workingFile>}>()
   const cleanup=new Set<Promise<void>>()
   const wss=new WebSocketServer({noServer:true,maxPayload:64*1024*1024})
@@ -189,12 +191,13 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
         session=randomBytes(32).toString('hex')
       }
       binding=session
+      lastActivity=Date.now()
       accessId=grant.accessId
       expires=Math.min(grant.expiresAt,Date.now()+8*3600000)
       clearTimeout(expiry)
       const remaining=expires-Date.now()
       expiry=setTimeout(invalidate,remaining)
-      res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+Math.ceil(remaining/1000))
+      res.setHeader('Set-Cookie',sessionName+'='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+Math.ceil(remaining/1000))
       res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant, X-ZX-Word-Evidence, X-ZX-File-Area')
       if(area)res.setHeader('X-ZX-File-Area','enabled')
       res.setHeader('X-ZX-Word-Evidence',evidence?'enabled':'disabled')
@@ -237,6 +240,20 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     if(req.method==='GET'&&pathname==='/quarterly'){
       const home=process.env.ZX_WORD_QUARTERLY_HOME
       return json(home&&isAbsolute(home)?(await quarterlyMaster(home))?.pages??null:null)
+    }
+    if(area&&req.method==='POST'&&pathname==='/area/recover'){
+      const id=target('/'+q.get('kind')+'/',q.get('id'))
+      if(!id)return fail(400)
+      const dir=join(files,id)
+      const row=JSON.parse(await readFile(join(dir,'meta.json'),'utf8'))
+      if(row.key!==id||!row.recovery||!authorized())return fail(403)
+      const bytes=await documentBytes(join(dir,id))
+      const item=await area.create(bytes,row.name,authorized,false,id.slice(0,-5))
+      const saved=await storeLocal(bytes,item.name,authorized,undefined,undefined,area,item)
+      // Retain the private bytes until a verified Java copy has been opened.
+      await writeFile(join(dir,'restored.tmp'),JSON.stringify({...row,recovery:false}),{mode:0o600})
+      await rename(join(dir,'restored.tmp'),join(dir,'meta.json'))
+      return json(saved)
     }
     if(area&&req.method==='POST'&&pathname==='/area/open'){
       try{
@@ -356,7 +373,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     if(pathname==='/preview'){
       const kind=q.get('kind') as Kind
       const id=target('/'+kind+'/',q.get('id'))
-      if(origin!==parent||!id)return fail(403)
+      if(origin!==parent||!id||area&&!area.bound(id))return fail(403)
       // Preview only the published copy. The editor socket may already be gone.
       try{
         const bytes=await documentBytes(join(files,id,id),64*1024*1024)
@@ -379,7 +396,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     }
     if(pathname==='/download'){
       const id=target('/'+q.get('kind')+'/',q.get('id'))
-      if(!id)return fail(400)
+      if(!id||area&&!area.bound(id))return fail(400)
       const bytes=await documentBytes(join(files,id,q.has('original')?'original':id))
       if(!valid(req))return fail(401)
       return res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment'}).end(bytes)
@@ -427,12 +444,20 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     if(!valid(req))return fail(401)
     res.end(bytes)
   }
-  const server=createServer(tls,(req,res)=>void handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400);res.end()}))
+  let lastActivity=Date.now()
+  const server=createServer(tls,(req,res)=>{
+    if(valid(req))lastActivity=Date.now()
+    void handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400);res.end()})
+  })
+  const idle=process.env.ZX_OFFICE_MODE==='enterprise'&&process.send?setInterval(()=>{
+    if(wss.clients.size||cleanup.size)lastActivity=Date.now()
+    else if(Date.now()-lastActivity>=15*60*1000&&process.connected)process.send?.('idle')
+  },30000):undefined
   server.on('upgrade',(req,socket,head)=>{
     const url=new URL(req.url!,editor)
     const id=target(url.pathname,url.searchParams.get('id'))
     const kind=url.pathname.split('/')[1] as Kind
-    if(!id||req.headers.host!==host||req.headers.origin!==editor||!valid(req)||active.has(kind))return socket.destroy()
+    if(!id||req.headers.host!==host||req.headers.origin!==editor||!valid(req)||active.has(kind)||area&&!area.bound(id))return socket.destroy()
     const path=join(files,id,id)
     if(!existsSync(path))return socket.destroy()
     wss.handleUpgrade(req,socket,head,browser=>{
@@ -460,6 +485,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
   })
   async function stop(){
     if(controller.signal.aborted)return
+    clearInterval(idle)
     controller.abort()
     invalidate()
     const closed=new Promise<void>(resolve=>server.close(()=>resolve()))

@@ -1,7 +1,7 @@
 import {quarterlyRequest} from './quarterly-report.ts'
 import type {OfficeConfig,SkillRegistry} from './office-skills.ts'
 import {skillRequest} from './office-route.ts'
-import { WordSessions, type WordHost } from './word-sessions.ts'
+import { WordSessions, type WordHost, type OfficeModelCatalog } from './word-sessions.ts'
 import { conversationHistory } from './conversation-history.ts'
 import { delivery, type DeliveryHost } from './word-delivery.ts'
 import { startModelBridge, type ModelHost } from './model.ts'
@@ -24,6 +24,7 @@ declare const OFFICE_VERSION: string
 export const name = 'zx-office'
 export const inject = ['connection']
 type Host = ModelHost & WordHost & DeliveryHost & {
+  get(service:'modelController'):{catalog():Promise<OfficeModelCatalog>}|undefined
   get(service:'officeKit'):PreviewEngine|undefined
   get(service:'skills'):SkillRegistry|undefined
   get(service: 'connection'): { fetch: { register(route: {
@@ -129,7 +130,8 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
   }
   const profile=join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview')
   mkdirSync(profile,{recursive:true})
-  const words=new WordSessions(ctx,join(profile,'word-links.sqlite'))
+  const models=ctx.get('modelController')
+  const words=new WordSessions(ctx,join(profile,'word-links.sqlite'),models?.catalog?()=>models.catalog():undefined)
   const documents=join(profile,'..','workspace')
   const service=new OfficeService(profile,ctx,words,process.env.DSH_OFFICE_ELECTRON)
   const lifetime=new AbortController()
@@ -183,7 +185,10 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
               }
               if(op==='documentSessions')return reply({value:await words.forDocument(input.doc,signal)})
               if(op==='start'&&!input.session){
-                const owner=await ctx.get('workspaceRegistry').resolveByPath(documents)
+                const owner=await ctx.get('workspaceRegistry').resolveByPath(documents).catch(error=>{
+                  if(error.code==='ENOENT')return undefined
+                  throw error
+                })
                 if(!owner||owner.id!==input.workspace)throw Error('文档会话归属已变化，请重新加载。')
               }
               if(['inspect','delivery','original'].includes(op)){

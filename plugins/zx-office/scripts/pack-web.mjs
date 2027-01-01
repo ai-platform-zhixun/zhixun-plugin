@@ -23,7 +23,7 @@ try{
   await mkdir(join(pkg,'lib'),{recursive:true})
   await copyFile(join(root,'cordis.patch.yml'),join(pkg,'cordis.patch.yml'))
   await writeFile(join(pkg,'package.json'),JSON.stringify({
-    name:manifest.name,version,description:manifest.description,type:'module',
+    name:manifest.name,version,zhixunHost:'web',description:manifest.description,type:'module',
     files:['lib','cordis.patch.yml'],exports:{'.':'./lib/index.js','./client':'./lib/client.js','./package.json':'./package.json'},
     engines:{dsh:'0.3.0-rc.2'},peerDependencies:{react:'18.3.1'},
     dsh:{bundle:manifest.dsh.bundle,client:{platform:'web',immediately:true,inject:['@deepseek-ai/dsh-client-ui-layout']}}

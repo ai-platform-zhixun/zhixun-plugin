@@ -41,7 +41,7 @@ export function javaArea(call:FileRequest){
     if(image)imageMime(item.name,bytes)
     return {item,bytes}
   }
-  async function create(bytes:Buffer,name:string,allowed:()=>boolean,image=false){
+  async function create(bytes:Buffer,name:string,allowed:()=>boolean,image=false,recoveryId?:string){
     if(!allowed())throw Error('文件区授权已失效')
     const form=new FormData()
     const type=image?imageMime(name,bytes):'application/vnd.openxmlformats-officedocument.'+
@@ -49,7 +49,7 @@ export function javaArea(call:FileRequest){
     form.set('file',new Blob([new Uint8Array(bytes)],{type}),name)
     const uploaded=await call(image?'upload-image':'upload-document',{method:'POST',body:form}) as {objectPath:string}
     if(!allowed())throw Error('文件区授权已失效')
-    const item=await call('area/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:uploaded.objectPath})}) as AreaEntry
+    const item=await call('area/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:uploaded.objectPath,recoveryId})}) as AreaEntry
     if(!allowed()||!validId(item.id)||item.name!==name||item.digest!==sha(bytes))throw Error('文件入库核验失败')
     return item
   }
@@ -58,11 +58,24 @@ export function javaArea(call:FileRequest){
     if(!base||!allowed())throw Error('工作副本尚未绑定文件区')
     const digest=sha(bytes)
     if(digest===base.digest)return
-    const result=await call('area/commit?id='+base.id+'&version='+base.version,{
-      method:'POST',body:new Uint8Array(bytes),headers:{'Content-Type':'application/octet-stream'}
-    }) as {item:AreaEntry;accepted:boolean}
-    if(!result.accepted||result.item.digest!==digest||result.item.id!==base.id)throw Error('保存冲突，请保留当前修改')
+    const requestId=sha(Buffer.from(base.id+':'+base.version+':'+digest))
+    const query='?id='+base.id+'&version='+base.version+'&requestId='+requestId
+    type Receipt={item:AreaEntry;accepted:boolean}
+    let result:Receipt
+    try{
+      result=await call('area/commit'+query,{
+        method:'POST',body:new Uint8Array(bytes),headers:{'Content-Type':'application/octet-stream'}
+      }) as Receipt
+    }catch{
+      if(!allowed())throw Error('授权失效，请重新打开文件区核对版本')
+      const receipt=await call('area/status'+query).catch(()=>null) as Receipt|null
+      if(!receipt?.accepted)throw Error('未能确认保存结果，请保留修改并重试。')
+      result=receipt
+    }
+    if(!allowed())throw Error('授权失效，请重新打开文件区核对版本')
+    if(!result.accepted||result.item.digest!==digest||result.item.id!==base.id||
+       result.item.version!==base.version+1)throw Error('保存冲突，请保留当前修改')
     bind(key,result.item)
   }
-  return {bind,catalog,images,fetchSource,create,commit}
+  return {bound:(key:string)=>bindings.has(key),bind,catalog,images,fetchSource,create,commit}
 }

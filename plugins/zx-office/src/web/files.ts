@@ -22,6 +22,10 @@ export class BrowserFiles {
     return rows.filter(row=>row.kind==='docs'&&!row.recovery)
   }
   async fromArea(file:Recent & {areaId?:string;version?:number}){
+    if(this.area&&file.recovery){
+      const query=new URLSearchParams({kind:file.kind,id:file.key})
+      return (await this.call('/area/recover?'+query,'')).json() as Promise<Recent>
+    }
     if(!file.areaId)return file
     const query=new URLSearchParams({id:file.areaId,version:String(file.version)})
     const response=await fetch(this.origin+'/area/open?'+query,{method:'POST',credentials:'include',cache:'no-store',redirect:'error'})
@@ -63,7 +67,8 @@ export class BrowserFiles {
       !/^\/plugin-static\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/plugins\/zx-office\/launch$/.test(route.pathname))
       throw Error('需要当前文档工作台的静态授权。')
     const auth=await fetch(route.pathname,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error'})
-    if(!auth.ok)throw Error('当前工作台没有文档服务授权。')
+    if(auth.status===409)throw Error('当前账号已有办公窗口，请先关闭再重试。')
+    if(!auth.ok)throw Error('当前文档服务未接入或工作台授权已失效，请刷新重试。')
     const {editor,token}=await auth.json()
     const url=new URL(editor)
     if(url.protocol!=='https:'||url.origin!==editor||url.hostname===location.hostname)throw Error('文档服务地址无效。')

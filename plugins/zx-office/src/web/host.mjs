@@ -23,16 +23,29 @@ export function validateBundle(manifest,pkg,platform,arch){
   return target
 }
 
-export const inject=process.env.ZX_OFFICE_BUNDLE||process.env.ZX_OFFICE_LINUX_BUNDLE
+export function fileCapability(ctx,required){
+  const files=ctx.workspaceFiles
+  if(typeof files?.request==='function')return files.request.bind(files)
+  if(required)throw Error('企业文件区未接入，无法启动文档工作台。')
+}
+
+// Enterprise workers receive only a host-owned file capability. The native
+// DSH service path keeps the existing optional model integration.
+const enterprise=process.env.ZX_OFFICE_MODE==='enterprise'
+export const inject=enterprise?['workspaceFiles']:process.env.ZX_OFFICE_BUNDLE||process.env.ZX_OFFICE_LINUX_BUNDLE
   ?['llm','agentDefaultModel','sessions','modelController','sessionController','workspaceRegistry']:[]
 export async function apply(ctx,config={}){
   const bundle=bundleDirectory(process.env,process.platform)
-  if(!bundle)return
+  if(!bundle){
+    if(enterprise)throw Error('企业文档引擎未配置')
+    return
+  }
+  const requestFile=fileCapability(ctx,enterprise)
   const manifest=JSON.parse(readFileSync(join(bundle,'build-manifest.json'),'utf8'))
   const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'))
   validateBundle(manifest,pkg,process.platform,process.arch)
   const {startOffice}=createRequire(import.meta.url)(join(bundle,'server.cjs'))
-  const stop=await startOffice(ctx,config)
+  const stop=await startOffice(enterprise&&!ctx.llm?undefined:ctx,config,requestFile)
   try{ctx.effect(()=>stop,'文档工作台 Web 服务')}
   catch(error){await stop();throw error}
 }
