@@ -12,6 +12,11 @@ export function browserStyles(css:string){
 
 export class BrowserFiles {
   area=false
+  quarterly=async(signal:AbortSignal):Promise<string[]|null>=>{
+    if(!this.origin)await this.list()
+    const response=await fetch(this.origin+'/quarterly',{credentials:'include',redirect:'error',cache:'no-store',signal})
+    return response.ok?response.json():null
+  }
   async documents():Promise<Recent[]>{
     const rows=await (await this.call('/files')).json() as Recent[]
     return rows.filter(row=>row.kind==='docs'&&!row.recovery)

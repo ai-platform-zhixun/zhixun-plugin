@@ -21,7 +21,7 @@ export function javaArea(call:FileRequest){
     return (await list()).flatMap(item=>{
       const ext=item.name.split('.').pop()!.toLowerCase()
       if(!validId(item.id)||!Object.hasOwn(types,ext))return []
-      return [{key:keys.get(item.id)??item.id+'.'+ext,areaId:item.id,version:item.version,
+      return [{key:keys.get(item.id)??item.id+'.'+ext,areaId:item.id,version:item.version,bytes:item.bytes,
         kind:types[ext as keyof typeof types],name:item.name,folder:'智询文件区',recovery:false,visitedAt:item.modified}]
     })
   }

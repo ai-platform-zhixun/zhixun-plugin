@@ -266,7 +266,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
       })}
       {job?.result?.replacement&&<>
         <p><b>建议　</b><span style={job.preview}>{job.result.replacement}</span></p>
-        {!job.uniform?<p>选区包含多种格式，仅供对照。</p>:tracking&&<p>采用后将保留修订，供审阅。</p>}
+        {!job.uniform?<p>选区包含多种格式，仅供对照。</p>:<p>采用后将保留修订，供审阅。</p>}
       </>}
       <footer>
         {job?.retry&&<button onClick={()=>void start(job.action,active.current)}>重试</button>}

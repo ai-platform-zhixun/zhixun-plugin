@@ -13,6 +13,18 @@ async function regular(home:string,file:string,max:number){
  return readFile(file)
 }
 
+export async function quarterlyMaster(home:string){
+ const library=join(home,'.zhixun','templates','hr-quarterly')
+ const source=await regular(home,join(library,'template.docx'),1024*1024).catch(()=>null)
+ if(!source||createHash('sha256').update(source).digest('hex')!==blankHash)return null
+ const pages=await Promise.all([1,2,3,4].map(async page=>{
+   const png=await regular(home,join(library,'page-'+page+'.png'),1024*1024)
+   if(png.length<8||png.readUInt32BE(0)!==0x89504e47)throw Error(problem)
+   return 'data:image/png;base64,'+png.toString('base64')
+ }))
+ return {pages,source}
+}
+
 /** Only a preinstalled local master or a host-issued report ID can be opened.
  * Never pass an incoming path, bytes or editor commands to the native picker. */
 export async function quarterlyRequest(profile:string,input:{op:string;id?:unknown},home=homedir()){

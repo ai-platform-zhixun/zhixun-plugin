@@ -16,8 +16,14 @@ function zxRebaseTurns(before: ZxNode, after: ZxNode) {
         if (!next.isText) return
         const mark = old.type.isInSet(next.marks)
         if (!mark || mark.attrs.author !== old.attrs.author || mark.attrs.date !== old.attrs.date) return
+        // A fresh AI edit has no OOXML id until the writer assigns one.
+        // Keep the in-memory mark identity for history only when all other
+        // metadata matches. Existing ids and the serialized file remain intact.
+        const restored=mark.type.create({ ...mark.attrs, zxTurn: old.attrs.zxTurn })
+        const same=old.attrs.id==null&&mark.attrs.id!=null&&
+          old.eq(mark.type.create({...restored.attrs,id:old.attrs.id}))
         edits.addMark(Math.max(pos, offset), Math.min(end, offset + next.nodeSize),
-          mark.type.create({ ...mark.attrs, zxTurn: old.attrs.zxTurn }))
+          same?old:restored)
       })
     }
   })

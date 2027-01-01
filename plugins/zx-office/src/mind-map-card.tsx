@@ -1,3 +1,4 @@
+import {zxOutput,mapDownload} from './web/word-export.ts'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {Editor} from '@tiptap/core'
 import {checkedTree,layout,topicAt,type Diagram,type Direction,type Topic} from './mind-map'
@@ -105,7 +106,7 @@ export function MindMapCard({tree,onChange,disabled,getEditor,onAsk,onJumpBlock}
   const changed=draft!==current.label
   const select=(key:string)=>{setId(key);setDraft(topicAt(tree,key).label);report('')}
   function update(action:'rename'|'add'|'delete'){
-    const next=structuredClone(tree)
+    const next:Topic=typeof structuredClone==='function'?structuredClone(tree):JSON.parse(JSON.stringify(tree))
     const node=topicAt(next,id)
     let key=id
     if(action==='rename')node.label=draft
@@ -139,6 +140,11 @@ export function MindMapCard({tree,onChange,disabled,getEditor,onAsk,onJumpBlock}
         report(count===1?'已插入文档。':'已分成 '+count+' 张高清图插入，可一次撤销。')
       }else{
         const png=format==='png'?new Uint8Array(await (await raster(complete)).arrayBuffer()):undefined
+        if(zxOutput){
+          await mapDownload(tree,direction,format,png)
+          report('已请求下载 .'+format+' 文件。')
+          return
+        }
         const saved=await window.desktop.zxSaveMap({tree,format,direction,png})
         if(saved)report('已保存 .'+format+' 文件。')
       }

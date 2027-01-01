@@ -55,9 +55,9 @@ function WordPaper({item}:{item:LocalMaster}){
 export function WordHome(p:FileHomeProps){
   const [quarterly,install]=useState<LocalMaster>()
   useEffect(()=>{
-    if(location.origin!=='dsh-app://app')return
+    if(!p.quarterly&&location.origin!=='dsh-app://app')return
     const controller=new AbortController()
-    void officeRequest<string[]|null>({op:'quarterlyTemplate'},controller.signal).then(pages=>{
+    void (p.quarterly?p.quarterly(controller.signal):officeRequest<string[]|null>({op:'quarterlyTemplate'},controller.signal)).then(pages=>{
       if(Array.isArray(pages)&&pages.length===4&&pages.every(p=>typeof p==='string'&&p.startsWith('data:image/png;base64,')))
         install({id:'hr-quarterly',title:'证券公司人力资源季度报告',category:'人力资源',tone:'plain',text:'',pages})
     }).catch(()=>{ /* Other templates remain available independently. */ })

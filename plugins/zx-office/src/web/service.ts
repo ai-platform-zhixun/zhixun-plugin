@@ -1,4 +1,6 @@
 import {deliveryIndex} from './delivery.ts'
+import {materialChoices,outputRoute} from './word-output.ts'
+import {quarterlyMaster} from '../quarterly-report.ts'
 import {ProjectStore} from '@genoffice/project-store'
 import {FileChats} from './chats.ts'
 import {createServer} from 'node:https'
@@ -175,7 +177,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
       if(released===accessId)invalidate()
       return res.writeHead(204).end()
     }
-    if(req.method==='POST'&&origin!==parent)return fail(403)
+    if(req.method==='POST'&&origin!==(outputRoute(pathname)?editor:parent))return fail(403)
     let binding=session
     const authorized=()=>binding!==''&&session===binding&&Date.now()<expires
     const json=(data:unknown)=>!authorized()?fail(401):res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
@@ -201,6 +203,41 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
       return json(await catalog())
     }
     if(!valid(req))return fail(401)
+    if(req.method==='POST'&&outputRoute(pathname)){
+      const current=active.get('docs')
+      const allowed=()=>authorized()&&!!current&&current.id===q.get('doc')&&active.get('docs')===current&&
+        !current.signal.aborted&&current.socket.readyState===WebSocket.OPEN&&!res.destroyed
+      if(!current||!allowed())return fail(403)
+      if(pathname==='/word/material'){
+        if(!area||!evidence)return fail(403)
+        const rows=materialChoices(await area.catalog(),current.id)
+        if(!allowed())return fail(403)
+        if(!q.has('id'))return json(rows)
+        const choice=rows.find(v=>v.id===q.get('id')&&v.version===Number(q.get('version')))
+        if(!choice)return fail(409)
+        const {item,bytes}=await area.fetchSource(choice.id,choice.version,allowed)
+        if(!allowed()||choice.name!==item.name)return fail(403)
+        res.setHeader('Content-Type','application/octet-stream')
+        return res.end(bytes)
+      }
+      const snapshot=await body(req,32*1024*1024)
+      if(!snapshot.length||!allowed())return fail(400)
+      const response=await fetch(internal.origin+'/zx-output',{method:'POST',redirect:'error',
+        headers:{'x-zx-print':internal.searchParams.get('token')!},body:new Uint8Array(snapshot),
+        signal:AbortSignal.any([current.signal,AbortSignal.timeout(65000)])})
+      if(!response.ok||response.headers.get('content-type')!=='application/pdf'){
+        await response.body?.cancel()
+        return fail(422)
+      }
+      const data=Buffer.from(await response.arrayBuffer())
+      if(!allowed())return fail(403)
+      res.setHeader('Content-Type','application/pdf')
+      return res.end(data)
+    }
+    if(req.method==='GET'&&pathname==='/quarterly'){
+      const home=process.env.ZX_WORD_QUARTERLY_HOME
+      return json(home&&isAbsolute(home)?(await quarterlyMaster(home))?.pages??null:null)
+    }
     if(area&&req.method==='POST'&&pathname==='/area/open'){
       try{
         const {item,bytes}=await area.fetchSource(q.get('id')??'',Number(q.get('version')),authorized)
@@ -301,6 +338,12 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     }
     if(req.method==='POST'&&pathname==='/files'){
       const blank=q.get('blank')
+      if(blank==='hr-quarterly'){
+        const home=process.env.ZX_WORD_QUARTERLY_HOME
+        const master=home&&isAbsolute(home)?await quarterlyMaster(home):null
+        if(!master)return fail(403)
+        return json(await store(master.source,'证券公司人力资源季度报告（空白副本）.docx',authorized))
+      }
       if(blank==='committee-minutes'||blank==='open-source-review')return json(await store(await readFile(join(__dirname,'engine/docs',blank+'.docx')),blank+'.docx',authorized))
       if(blank && Object.hasOwn(formats,blank)){
         const ext=formats[blank as Kind]
@@ -352,6 +395,11 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
       const id=target(pathname,q.get('id'))
       if(!id||q.get('zxHost')!==parent)return fail(400)
       let tags='<meta name="zx-parent" content="'+parent+'">'
+      if(pathname==='/docs/'){
+        const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
+        if(meta.key!==id||meta.kind!=='docs'||typeof meta.name!=='string')return fail(403)
+        tags+='<meta name="zx-output-name" content="'+encodeURIComponent(meta.name)+'">'
+      }
       if(pathname==='/sheets/'){
         const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
         if(meta.key!==id||meta.kind!=='sheets'||typeof meta.name!=='string'||!/^.+\.xlsx$/i.test(meta.name))return fail(403)
@@ -368,6 +416,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
         const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
         if(meta.key!==id||meta.kind!=='docs')return fail(403)
         const name=materialIdentity(meta.kind,evidence,q.get('zxEvidence'),meta.name)
+        if(area)tags+='<meta name="zx-word-area" content="1">'
         tags+='<meta name="zx-word-target" content="'+name+'">'
       }
       const html=await response.text()

@@ -20,6 +20,7 @@ import { askRecovery, askBeforeSwitch } from './recovery-dialog'
 import {BrowserFiles,browserStyles} from './web/files'
 import {wordAction,type Picture} from './web/word-files'
 import {wordPicker,wordPicture} from './web/word-picker'
+import {outputName} from './web/word-output'
 
 declare const ZX_OFFICE_WEB:boolean
 const web=typeof ZX_OFFICE_WEB!=='undefined'&&ZX_OFFICE_WEB
@@ -492,12 +493,28 @@ export function apply(ctx: Context) {
       if(!browser||kind!=='docs')return
       const lifetime=new AbortController()
       const receive=(event:MessageEvent)=>{
-        if(event.data?.type!=='zx-word:file'||!docs.url||event.source!==docs.frame.contentWindow||
+        if(!['zx-word:file','zx-word:download'].includes(event.data?.type)||!docs.url||event.source!==docs.frame.contentWindow||
           event.origin!==new URL(docs.url).origin||event.ports.length!==1)return
         const port=event.ports[0]!
         const file=docs.file
         const active=()=>!!file&&docs.file===file&&selected==='docs'&&!!docs.active&&!docs.frame.hidden&&
           !lifetime.signal.aborted&&docs.state.ready&&!docs.problem&&!docs.state.writing&&!docs.loading
+        if(event.data.type==='zx-word:download'){
+          const {id,blob,ext,map}=event.data
+          const types:Record<string,string>=map===true?
+            {png:'image/png',svg:'image/svg+xml',mm:'application/x-freemind',xmind:'application/vnd.xmind.workbook'}:
+            {pdf:'application/pdf',zip:'application/zip',png:'image/png',md:'text/markdown;charset=utf-8',html:'text/html;charset=utf-8'}
+          try{
+            if(!active()||running||!file||id!==file.key||typeof ext!=='string'||!Object.prototype.hasOwnProperty.call(types,ext)||
+              !(blob instanceof Blob)||blob.type!==types[ext]||!blob.size||blob.size>72*1024*1024)return port.postMessage(false)
+            const link=document.createElement('a')
+            link.download=outputName(file.name,map===true?'导图.'+ext:ext)
+            link.href=URL.createObjectURL(blob)
+            try{document.body.append(link);link.click();port.postMessage(true)}
+            finally{link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000)}
+          }finally{port.close()}
+          return
+        }
         const op=wordAction(event.data,file?.key,active()&&!running)
         if(!op||!file){port.postMessage(null);port.close();return}
         running=true
@@ -733,7 +750,7 @@ export function apply(ctx: Context) {
         setPreview(view.file)
       }}:undefined}/>:
       <section className="zx-office" aria-label="文档工作台">
-        <Home page={page} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
+        <Home page={page} quarterly={browser?.quarterly} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>browser?page==='home'?history.back():navigate('home'):ctx.layout.selectPanel(null)}
           recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&(browser?views[row.kind].file?.key===row.key:pathId(row)===pathId(views[row.kind].state.path))}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}

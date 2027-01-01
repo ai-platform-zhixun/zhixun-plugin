@@ -18,6 +18,7 @@ export function pathId(file:Recent|string|undefined){
 }
 type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string;progress?:string}
 export type HomeProps={
+  quarterly?:(signal:AbortSignal)=>Promise<string[]|null>
   recent:Recent[]; openingKey?:string; ready:boolean; starting:boolean; busy:boolean; error:string; sessions:Session[]
   enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent,prompt?:string,template?:WordTemplate)=>void
   page:Page;nav:(page:Page)=>void

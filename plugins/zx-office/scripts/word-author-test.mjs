@@ -87,6 +87,17 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await page.keyboard.insertText(paragraph)
   await editor.getByText(paragraph,{exact:false}).first().waitFor()
   const original=await editor.innerText()
+  // Word shows the deleted and inserted runs together. Compare the final
+  // reading without mutating the live review, then exercise its real undo.
+  const assertAccepted=async expected=>{
+    await editor.locator('[data-del-author="智询"]').first().waitFor({state:'attached'})
+    const text=await editor.evaluate(el=>{
+      const copy=el.cloneNode(true)
+      copy.querySelectorAll('[data-del-author="智询"]').forEach(mark=>mark.remove())
+      return copy.textContent
+    })
+    assert.equal(text.replace(/\s/g,''),expected.replace(/\s/g,''))
+  }
   assert.equal((await audit()).length,0)
   await request('润色',true,true)
   await adopt.waitFor()
@@ -144,7 +155,7 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
     await editor.evaluate(()=>{window.late();window.late=undefined})
     await adopt.click()
     const outside=original.replace('【单位】','【人工单位】')
-    assert.equal(await editor.innerText(),outside.replace(paragraph,sentence+'人工保留句。'+polish+'请按时反馈。'))
+    await assertAccepted(outside.replace(paragraph,sentence+'人工保留句。'+polish+'请按时反馈。'))
     await page.keyboard.press('Control+z')
     assert.equal(await editor.innerText(),outside)
     await page.keyboard.press('Control+z')
@@ -156,7 +167,8 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await frame.locator('.ai-dock.collapsed').waitFor({state:'attached'})
   await request('压缩')
   await adopt.waitFor()
-  const result=(await card.locator('p').last().innerText()).replace(/^建议\s*/,'')
+  await card.getByText(/保留修订/).waitFor()
+  const result=await card.locator('p').filter({hasText:/^建议/}).locator('span').innerText()
   assert.ok(result.length<sentence.length&&result.includes('5'))
   assert.deepEqual((await audit()).at(-1),{one:true,history:false,tools:0,rules:true,outside:false})
   const count=(await audit()).length
@@ -173,8 +185,7 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   const submitTwice=()=>adopt.evaluate(button=>{button.click();button.click()})
   await submitTwice()
   const expected=original.replace(paragraph,sentence+'人工保留句。'+result+'请按时反馈。')
-  await editor.getByText(result,{exact:false}).first().waitFor()
-  assert.equal(await editor.innerText(),expected)
+  await assertAccepted(expected)
   assert.equal((await audit()).length,count)
   await page.keyboard.press('Control+z')
   await editor.getByText(paragraph,{exact:false}).first().waitFor()

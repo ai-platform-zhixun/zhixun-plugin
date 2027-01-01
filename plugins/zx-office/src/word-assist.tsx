@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {useBrowserMaterials} from './browser-materials.tsx'
 import {browserTarget} from './web/word-materials.ts'
+import {WordSource} from './web/word-source.tsx'
 import {useAttachmentPreview} from './attachment-button.tsx'
 import {previewContent} from './attachment-preview.ts'
 import type {Editor} from '@tiptap/core'
@@ -209,7 +210,9 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   const label=(m:Source)=>items.some(n=>n!==m&&n.name===m.name)?m.digest.slice(0,6)+' · '+m.name:m.name
   const cards=items.filter(m=>!m.sent).map(m=>({name:label(m),path:keyOf(m),ext:m.name.split('.').pop()!.toLowerCase(),sizeBytes:m.sizeBytes!}))
   const sent=items.filter(m=>m.sent)
-  const fileActions=sent.length>0&&<div style={{overflowY:'auto',maxHeight:'24vh'}}>
+  const area=browser&&enabled&&!!document.querySelector('meta[name="zx-word-area"]')
+  const fileActions=(area||sent.length>0)&&<div style={{overflowY:'auto',maxHeight:'24vh'}}>
+    {area&&<WordSource disabled={busy||only} add={add} error={tell}/>}
     {sent.map(m=><button key={keyOf(m)} type="button" className="ai-plus-item" role="menuitem"
       disabled={busy||only} title={'后续不再使用 '+label(m)} onClick={()=>remove(keyOf(m))}>
       <span className="ai-plus-item-text" style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>停止使用 {label(m)}</span>
