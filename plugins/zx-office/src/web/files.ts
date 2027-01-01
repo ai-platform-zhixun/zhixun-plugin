@@ -1,4 +1,5 @@
 import type {Kind,Recent} from '../home'
+import type {AreaImage} from './word-picker'
 
 export function browserStyles(css:string){
     const theme=(dark:boolean)=>css.replace(/light-dark\(([^(),]+),([^(),]+)\)/g,(_,light,night)=>dark?night:light)
@@ -10,6 +11,33 @@ export function browserStyles(css:string){
 }
 
 export class BrowserFiles {
+  area=false
+  async documents():Promise<Recent[]>{
+    const rows=await (await this.call('/files')).json() as Recent[]
+    return rows.filter(row=>row.kind==='docs'&&!row.recovery)
+  }
+  async fromArea(file:Recent & {areaId?:string;version?:number}){
+    if(!file.areaId)return file
+    const query=new URLSearchParams({id:file.areaId,version:String(file.version)})
+    const response=await fetch(this.origin+'/area/open?'+query,{method:'POST',credentials:'include',cache:'no-store',redirect:'error'})
+    if(!response.ok)throw Error('文件版本或授权有变化，请刷新文件区后重试。')
+    return await response.json() as Recent
+  }
+  private async pictureRequest(doc:string,source?:File|AreaImage){
+    const query=new URLSearchParams({doc,op:!source?'list':source instanceof File?'import':'read'})
+    if(source instanceof File)query.set('name',source.name)
+    else if(source){query.set('id',source.id);query.set('version',String(source.version))}
+    const response=await fetch(this.origin+'/area/image?'+query,{method:'POST',credentials:'include',cache:'no-store',
+      redirect:'error',body:source instanceof File?source:''})
+    if(!response.ok)throw Error('文件区图片不可用，请核对格式、版本和授权后重试。')
+    return response
+  }
+  async images(doc:string):Promise<AreaImage[]>{
+    return this.area?(await this.pictureRequest(doc)).json():[]
+  }
+  async picture(doc:string,source:File|AreaImage){
+    return (await this.pictureRequest(doc,source)).blob()
+  }
   private origin=''
   enabled=false
   private evidence=false
@@ -36,6 +64,7 @@ export class BrowserFiles {
     if(url.protocol!=='https:'||url.origin!==editor||url.hostname===location.hostname)throw Error('文档服务地址无效。')
     this.origin=editor
     const response=await this.call('/exchange',token)
+    this.area=response.headers.get('X-ZX-File-Area')==='enabled'
     this.enabled=response.headers.get('X-ZX-Assistant')==='enabled'
     this.evidence=this.enabled&&response.headers.get('X-ZX-Word-Evidence')==='enabled'
     return response.json()

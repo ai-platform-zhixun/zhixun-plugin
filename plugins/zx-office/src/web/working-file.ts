@@ -83,7 +83,8 @@ export async function recoverEdits(dir:string,id:string,restore:Restore){
   }
 }
 
-export async function workingFile(files:string,id:string,authorized:()=>boolean,store:Store,restore:Restore){
+export async function workingFile(files:string,id:string,authorized:()=>boolean,store:Store,restore:Restore,
+  commit?:(key:string,bytes:Buffer,allowed:()=>boolean)=>Promise<void>){
   const directory=join(files,id)
   const row:Row=JSON.parse(await readFile(join(directory,'meta.json'),'utf8'))
   if(row.key!==id||!target('/'+row.kind+'/',id)||!authorized())throw Error('文档不可用。')
@@ -137,6 +138,7 @@ export async function workingFile(files:string,id:string,authorized:()=>boolean,
         const parked=await documentBytes(prior).catch(()=>null)
         if(!parked||digest(parked)!==baseline)return false
         check()
+        if(commit){await commit(copy?.key??id,bytes,allowed);check()}
         try{await link(next,file)}
         catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST')return false;throw error}
         installed=true

@@ -18,6 +18,8 @@ import type {WordTemplate} from './word-templates'
 import { askRecovery, askBeforeSwitch } from './recovery-dialog'
 
 import {BrowserFiles,browserStyles} from './web/files'
+import {wordAction,type Picture} from './web/word-files'
+import {wordPicker,wordPicture} from './web/word-picker'
 
 declare const ZX_OFFICE_WEB:boolean
 const web=typeof ZX_OFFICE_WEB!=='undefined'&&ZX_OFFICE_WEB
@@ -486,6 +488,42 @@ export function apply(ctx: Context) {
     const [,render]=useState(0)
     const view=kind?views[kind]:null
     const docs=views.docs
+    useEffect(()=>{
+      if(!browser||kind!=='docs')return
+      const lifetime=new AbortController()
+      const receive=(event:MessageEvent)=>{
+        if(event.data?.type!=='zx-word:file'||!docs.url||event.source!==docs.frame.contentWindow||
+          event.origin!==new URL(docs.url).origin||event.ports.length!==1)return
+        const port=event.ports[0]!
+        const file=docs.file
+        const active=()=>!!file&&docs.file===file&&selected==='docs'&&!!docs.active&&!docs.frame.hidden&&
+          !lifetime.signal.aborted&&docs.state.ready&&!docs.problem&&!docs.state.writing&&!docs.loading
+        const op=wordAction(event.data,file?.key,active()&&!running)
+        if(!op||!file){port.postMessage(null);port.close();return}
+        running=true
+        setIssue('')
+        void (async():Promise<Picture|null>=>{
+          if(op==='save-as'){await saveAs(docs);return null}
+          const choice=await wordPicker(browser,file.key,op==='image',lifetime.signal)
+          if(!choice||!active())return null
+          if(op==='image'){
+            if('key' in choice)return null
+            const picture=await wordPicture(browser,file.key,choice,active)
+            return active()?picture:null
+          }
+          if(choice instanceof File&&browser.kind(choice)!=='docs')throw Error('请选择 Word 文档。')
+          running=false
+          if(choice instanceof File)await enter('open','docs',undefined,undefined,undefined,choice)
+          else if('key' in choice&&choice.kind==='docs')await enter('recent','docs',choice)
+          return null
+        })().then(result=>port.postMessage(result),error=>{
+          port.postMessage(null)
+          if(!lifetime.signal.aborted)setIssue(error instanceof Error?error.message:'文件操作失败，请重试。')
+        }).finally(()=>{running=false;port.close()})
+      }
+      window.addEventListener('message',receive)
+      return ()=>{lifetime.abort();window.removeEventListener('message',receive)}
+    },[kind])
     const starting=browser?!ready&&!issue:!docs.state.ready&&!docs.problem
     function show(next:Kind|null){
       setPreview(undefined)
@@ -561,7 +599,7 @@ export function apply(ctx: Context) {
             if(choice==='copy'&&!await saveAs(editor))return
             if(choice==='save')await saveRemote(editor,false)
             const personal=template?.id.startsWith('personal-')
-            const row=file??await browser.create(editor.kind,upload,personal?undefined:template?.id)
+            const row=file?await browser.fromArea(file):await browser.create(editor.kind,upload,personal?undefined:template?.id)
             if(editor.state.writing||editor.state.dirty&&choice!=='discard')throw Error('当前文件有新的修改，请保存后重试。')
             if(choice==='discard'&&editor.file&&!editor.problem)await browser.discard(editor.file)
             editor.file=row

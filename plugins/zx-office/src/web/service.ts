@@ -17,6 +17,8 @@ import type {OfficeConfig,SkillRegistry} from '../office-skills.ts'
 import {startAssistant,type AssistantHost} from './assistant.ts'
 import {skillRequest} from '../office-route.ts'
 import {connect} from './wire.ts'
+import {javaArea,type AreaEntry,type FileRequest} from './java-area.ts'
+import {imageMime,maxImageBytes} from './word-files.ts'
 import {materialAllowed,materialIdentity} from './word-materials.ts'
 import {workingFile,documentBytes,recoverPublication,recoverEdits} from './working-file.ts'
 
@@ -45,7 +47,8 @@ async function body(req:IncomingMessage,max:number) {
   }
   return Buffer.concat(chunks)
 }
-async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:string,recovery?:{key:string;temp:string}){
+async function storeLocal(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:string,recovery?:{key:string;temp:string},
+  area?:ReturnType<typeof javaArea>,existing?:AreaEntry){
   if(!authorized())throw Error('工作台授权已失效')
   const kind=(Object.keys(formats) as Kind[]).find(k=>name.toLowerCase().endsWith('.'+formats[k]))
   if(!kind||!name||name.length>160||/[\\/\x00-\x1f]/.test(name)||bytes.length>(recovery?128*1024*1024:limit))throw Error('文件无效')
@@ -57,7 +60,16 @@ async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:s
     return entry.name===part||entry.name==='[Content_Types].xml'
   }})
   if(!entries[part]?.length||!entries['[Content_Types].xml']?.length)throw Error('格式不匹配')
-  const id=recovery?.key??randomUUID()+'.'+formats[kind]
+  const item=area?existing??await area.create(bytes,name,authorized):undefined
+  const stable=(item?.id??randomUUID())+'.'+formats[kind]
+  if(existing&&area&&existsSync(join(files,stable,'meta.json'))){
+    const current=await documentBytes(join(files,stable,stable)).catch(()=>null)
+    if(current?.equals(bytes)&&authorized()){
+      const meta=JSON.parse(await readFile(join(files,stable,'meta.json'),'utf8'))
+      if(meta.key===stable&&meta.kind===kind){area.bind(stable,existing);return meta}
+    }
+  }
+  const id=recovery?.key??(existsSync(join(files,stable))?randomUUID()+'.'+formats[kind]:stable)
   const destination=join(files,id)
   const dir=recovery?join(recovery.temp,'.ready-'+randomUUID()):destination
   if(recovery){
@@ -78,12 +90,13 @@ async function store(bytes:Buffer,name:string,authorized:()=>boolean,delivery?:s
     if(!authorized())throw Error('工作台授权已失效')
     await rename(join(dir,'meta.tmp'),join(dir,'meta.json'))
     if(recovery)await rename(dir,destination)
+    if(item)area!.bind(id,item)
     return row
   }catch(err){await rm(dir,{recursive:true,force:true});throw err}
 }
 // Private housekeeping only. Closing a connection never grants a browser
 // access to the recovered bytes. Reading them requires fresh authorization.
-const restore=(bytes:Buffer,name:string,key:string,temp:string)=>store(bytes,name,()=>true,undefined,{key,temp})
+const restore=(bytes:Buffer,name:string,key:string,temp:string)=>storeLocal(bytes,name,()=>true,undefined,{key,temp})
 const recoveryWarning=()=>console.warn('文档恢复未完成，已保留私有编辑目录，请检查存储与文件格式。')
 async function recent(){
   const list=[]
@@ -101,7 +114,11 @@ async function recent(){
 }
 
 type OfficeHost=AssistantHost & {get(name:'skills'):SkillRegistry|undefined}
-export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
+export async function startOffice(context?:OfficeHost,config:OfficeConfig={},requestFile?:FileRequest){
+  const area=requestFile?javaArea(requestFile):undefined
+  const catalog=area?.catalog??recent
+  const store=(bytes:Buffer,name:string,allowed:()=>boolean,delivery?:string)=>
+    storeLocal(bytes,name,allowed,delivery,undefined,area)
   const delivered=deliveryIndex(recent,async(row,bytes)=>!(await documentBytes(join(files,row.key,row.key))).equals(bytes))
   await mkdir(root,{recursive:true,mode:0o700})
   await mkdir(files,{recursive:true,mode:0o700})
@@ -176,13 +193,34 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       const remaining=expires-Date.now()
       expiry=setTimeout(invalidate,remaining)
       res.setHeader('Set-Cookie','__Host-zxoffice='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+Math.ceil(remaining/1000))
-      res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant, X-ZX-Word-Evidence')
+      res.setHeader('Access-Control-Expose-Headers','X-ZX-Assistant, X-ZX-Word-Evidence, X-ZX-File-Area')
+      if(area)res.setHeader('X-ZX-File-Area','enabled')
       res.setHeader('X-ZX-Word-Evidence',evidence?'enabled':'disabled')
       res.setHeader('X-ZX-Assistant',assistant?'enabled':'disabled')
       await Promise.all(cleanup)
-      return json(await recent())
+      return json(await catalog())
     }
     if(!valid(req))return fail(401)
+    if(area&&req.method==='POST'&&pathname==='/area/open'){
+      try{
+        const {item,bytes}=await area.fetchSource(q.get('id')??'',Number(q.get('version')),authorized)
+        return json(await storeLocal(bytes,item.name,authorized,undefined,undefined,area,item))
+      }catch{return fail(409)}
+    }
+    if(area&&req.method==='POST'&&pathname==='/area/image'){
+      const current=active.get('docs')
+      const allowed=()=>authorized()&&!!current&&current.id===q.get('doc')&&active.get('docs')===current&&
+        !current.signal.aborted&&current.socket.readyState===WebSocket.OPEN&&!res.destroyed
+      if(!allowed())return fail(403)
+      if(q.get('op')==='list')return json(await area.images())
+      const source=q.get('op')==='import'?await area.create(await body(req,maxImageBytes),q.get('name')??'',allowed,true):
+        q.get('op')==='read'?{id:q.get('id')??'',version:Number(q.get('version'))}:null
+      if(!source)return fail(400)
+      const {item,bytes}=await area.fetchSource(source.id,source.version,allowed,true)
+      if(!allowed())return fail(403)
+      res.setHeader('Content-Type',imageMime(item.name,bytes))
+      return res.end(bytes)
+    }
     if(req.method==='POST'&&pathname==='/history'){
       if(!assistant||!chats)return fail(403)
       const cancel=new AbortController()
@@ -247,7 +285,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       const edit=await current.edit
       if(input?.op==='begin'){
         if(typeof input.name!=='string')return fail(400)
-        if((await recent()).some(row=>row.name.toLowerCase()===input.name.toLowerCase()))return fail(409)
+        if((await catalog()).some(row=>row.name.toLowerCase()===input.name.toLowerCase()))return fail(409)
       }
       if(!authorized()||active.get(kind)!==current||current.signal.aborted)return fail(403)
       const value=await edit.saveAs(input)
@@ -271,7 +309,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       return json(await store(await body(req,limit),q.get('name')||'',authorized))
     }
     if(req.method!=='GET')return fail(405)
-    if(pathname==='/files')return json(await recent())
+    if(pathname==='/files')return json(await catalog())
     if(pathname==='/preview'){
       const kind=q.get('kind') as Kind
       const id=target('/'+kind+'/',q.get('id'))
@@ -353,7 +391,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={}){
       browser.on('error',()=>browser.terminate())
       const lifetime=new AbortController()
       const authorized=()=>!lifetime.signal.aborted&&valid(req)&&browser.readyState===WebSocket.OPEN
-      const edit=workingFile(files,id,authorized,store,restore)
+      const edit=workingFile(files,id,authorized,store,restore,area?.commit)
       active.set(kind,{socket:browser,id,signal:lifetime.signal,edit})
       browser.once('close',()=>{
         lifetime.abort()
