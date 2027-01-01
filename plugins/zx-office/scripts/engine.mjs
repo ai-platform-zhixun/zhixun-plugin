@@ -33,6 +33,7 @@ import { withWordPagination } from './word-pagination.mjs'
 import { withWordTableCursors } from './word-table-cursors.mjs'
 import { withWordTableGrid } from './word-table-grid.mjs'
 import { withWordTableLayout } from './word-table-layout.mjs'
+import { withWordPageIsolation } from './word-page-isolation.mjs'
 import {upstreamModules} from './upstream.mjs'
 import {canvasDraft} from './canvas-draft.mjs'
 import {parseBuildTarget, resolveBuildLayout} from './build-target.mjs'
@@ -147,6 +148,7 @@ const adapter = {
     source = withWordTableCursors(file, source, replace)
     source = withWordTableGrid(file, source, replace)
     source = withWordTableLayout(file, source, replace)
+    source = withWordPageIsolation(file, source, replace)
     if(file.endsWith('/apps/docs/src/renderer/ai/ops.ts')){
       // Match Ribbon.setFont for mixed CJK and Latin text. Ordinary model ops
       // still patch only their own script slot.
