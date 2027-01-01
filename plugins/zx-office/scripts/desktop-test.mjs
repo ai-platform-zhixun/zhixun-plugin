@@ -1122,7 +1122,11 @@ try {
     await home.locator('.zx-file').filter({hasText:'contract.docx'}).click()
     await editor.getByText(/HUMAN/).first().waitFor()
     await goHome(page)
-    assert.deepEqual(await home.locator('.wh-preview>span:last-child').allTextContents(),['技术架构委员会会议纪要','技术管理委员-开源引入模板'])
+    // The optional local master must appear in both the quick actions and gallery.
+    const expectedTemplates=['技术架构委员会会议纪要','技术管理委员-开源引入模板']
+    if(await home.locator('.wh-quick').getByRole('button',{name:'证券公司人力资源季度报告',exact:true}).count())
+      expectedTemplates.unshift('证券公司人力资源季度报告')
+    assert.deepEqual(await home.locator('.wh-preview>span:last-child').allTextContents(),expectedTemplates)
     if(await home.locator('.wh-quick .wh-paper').first().isVisible()){
       assert.ok(await home.locator('.wh-quick .wh-paper').first().evaluate(p=>p.offsetHeight<=p.offsetWidth*1.45))
     }
