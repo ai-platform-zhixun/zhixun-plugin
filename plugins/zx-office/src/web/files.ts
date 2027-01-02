@@ -59,14 +59,19 @@ export class BrowserFiles {
 
   private async authorize():Promise<Recent[]>{
     const transport=(globalThis as typeof globalThis & {
-      __DSH_TRANSPORT__?:{resolveAsset(path:string):string}
+      __DSH_TRANSPORT__?:{
+        resolveAsset(path:string):string
+        takeOfficeLaunch?(path:string):Promise<Response|undefined>|undefined
+      }
     }).__DSH_TRANSPORT__
     const address=transport?.resolveAsset('/plugins/zx-office/launch')
     const route=address&&new URL(address,location.origin)
     if(!route||route.origin!==location.origin||route.search||route.hash||
       !/^\/plugin-static\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/plugins\/zx-office\/launch$/.test(route.pathname))
       throw Error('需要当前文档工作台的静态授权。')
-    const auth=await fetch(route.pathname,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error'})
+    // The host may already have started this exact, authorized visit while loading the iframe.
+    const shared=await transport?.takeOfficeLaunch?.(route.pathname)
+    const auth=shared??await fetch(route.pathname,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error'})
     if(auth.status===409)throw Error('当前账号已有办公窗口，请先关闭再重试。')
     if(!auth.ok)throw Error('当前文档服务未接入或工作台授权已失效，请刷新重试。')
     const {editor,token}=await auth.json()

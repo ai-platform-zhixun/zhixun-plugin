@@ -55,6 +55,7 @@ export class OfficeView {
   onPreview?: (name:string,port:MessagePort)=>void
   onHome: (() => void) | undefined
   readonly changes=new EventTarget()
+  besideKey?:string
   hasSession=false
   async prepareNew(){
     const {dirty,path,name,writing}=this.state
@@ -229,6 +230,7 @@ export class OfficeView {
       if(this.browser){
         if(!this.file)throw Error('请先选择文档。')
         url=this.browser.url(this.file)
+        if(this.kind==='docs'&&this.besideKey===this.file.key)url.searchParams.set('zxBeside','1')
       }else{
         url=new URL(await officeAddress(location.origin))
         if(url.protocol!=='http:'||url.hostname!=='127.0.0.1'||url.pathname!=='/docs/')throw Error('编辑器地址无效')
@@ -434,6 +436,7 @@ export function apply(ctx: Context) {
         }
         if(!ready())return
         if(!editor.hasSession||editor.file?.key!==row.key||editor.problem){
+          editor.besideKey=kind==='docs'&&'reply' in payload&&payload.beside===true?row.key:undefined
           editor.file=row
           editor.state={name:row.name,ready:false,dirty:false}
           editor.hasSession=true

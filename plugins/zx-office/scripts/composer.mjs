@@ -96,6 +96,12 @@ export function withComposer(file, code, replace) {
   }
   // This is a reviewed draft, never an instruction to auto-run an AI turn.
   if (file.endsWith('/docs/src/renderer/App.tsx')) {
+    // A side-by-side chat owns this preference for one frame only.
+    const initial="  const [showAi, setShowAi] = useState(() => aiPanelInitiallyOpen('aidocs.showAi'))"
+    code=replace(code,initial,`  const zxBeside = window.parent !== window && new URL(location.href).searchParams.get('zxBeside') === '1'
+  const [showAi, setShowAi] = useState(() => !zxBeside && aiPanelInitiallyOpen('aidocs.showAi'))`)
+    const remember="rememberAiPanelOpen('aidocs.showAi', showAi)"
+    code=replace(code,remember,'if (!zxBeside) '+remember)
     const anchor='  const setAiPreset = hostAi.setPreset'
     return replace(code,anchor,anchor+`
   useEffect(()=>{

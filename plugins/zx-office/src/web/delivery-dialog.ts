@@ -1,7 +1,7 @@
 import type {OfficeReply} from '../reply-transfer'
 
 export type DeliveryService={
-  registerOfficeDelivery(open:(payload:{file:File;source:string}|{reply:OfficeReply},navigation:AbortSignal,current:()=>boolean)=>Promise<void>,
+  registerOfficeDelivery(open:(payload:{file:File;source:string}|{reply:OfficeReply;beside?:true},navigation:AbortSignal,current:()=>boolean)=>Promise<void>,
     word?:(request:{key?:string;text?:string})=>Promise<unknown>):()=>void
 }
 

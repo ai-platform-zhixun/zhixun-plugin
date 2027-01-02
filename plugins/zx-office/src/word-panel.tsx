@@ -5,6 +5,9 @@
   type ZxRun=ZxBinding&{run:string;generation:number;stop:()=>void}
   const zxHost=new URL(location.href).searchParams.get('zxHost')
   const zxUnified=!!zxHost&&new URL(location.href).searchParams.get('zxSessions')==='1'
+  // Defer only the first history lookup. Collapsing again must not tear down a live run.
+  const [zxDeferred,zxDefer]=useState(()=>window.parent!==window&&new URL(location.href).searchParams.get('zxBeside')==='1')
+  useEffect(()=>{if(open&&zxDeferred)zxDefer(false)},[open,zxDeferred])
   const [zxDraft]=useState(()=>crypto.randomUUID())
   const zxBound=useRef<ZxBinding|null>(null)
   const zxJob=useRef<ZxRun|null>(null)
@@ -212,7 +215,7 @@
     finally{if(seq===zxSeq.current)zxLoadingChange(false)}
   }
   useEffect(()=>{
-    if(!zxUnified)return
+    if(!zxUnified||zxDeferred)return
     const refresh=(e:MessageEvent)=>{
       if(e.origin!==zxHost||e.source!==parent||e.data?.type!=='zx-word:refresh')return
       zxEnd('',true)
@@ -239,7 +242,7 @@
       window.removeEventListener('message',refresh)
       window.removeEventListener('zx-word:saved',saved)
     }
-  },[filePath])
+  },[filePath,zxDeferred])
   useEffect(()=>{
     if(!zxUnified)return
     const resume=(event:CustomEvent)=>{
