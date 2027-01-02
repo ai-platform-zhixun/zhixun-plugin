@@ -64,3 +64,40 @@ test('hosted editors install dirty guards and use acknowledged checkpoints',()=>
   assert.match(transform('docs/src/renderer/file-actions.ts',suiteWeb),/writeRecoveryCopy.*ok===true/)
   assert.match(transform('sheets/src/renderer/save-actions.ts',sheetBrowserHooks),/zxSaveCaches\(state,zxLiveValues\)/)
 })
+test('reuse only the interior of an installed Web viewport, including clipped sheet edges',async()=>{
+  const {canReuseWindow}=await import('../src/web/viewport.ts')
+  const loaded={startRow:0,endRow:110,startColumn:0,endColumn:7}
+  const view={...loaded,endRow:30}
+  assert.equal(canReuseWindow(loaded,view,10000,8),true)
+  assert.equal(canReuseWindow(loaded,{...view,endRow:108},10000,8),false)
+  assert.equal(canReuseWindow(loaded,{...view,endRow:110},111,8),true)
+  assert.equal(canReuseWindow(loaded,view,10000,24),false)
+  assert.equal(canReuseWindow({...loaded,startRow:1},view,10000,8),false)
+  assert.equal(canReuseWindow(loaded,{...view,startRow:600,endRow:630},10000,8),false)
+  const sync=transform('sheets/src/renderer/univer-sync.ts',sheetBrowserHooks)
+  assert.match(sync,/zxHostedGrid && viewportStart && loadedWindow/)
+  for(const k of ['loadingKeys','retryTimers','decorationsPendingSheets'])assert.ok(sync.includes('!state.'+k+'.has(sheetId)'))
+})
+
+test('Web finishes a quiet import only once, and keeps the calculation barrier',async()=>{
+  const {finishImport}=await import('../src/web/viewport.ts')
+  let releases=0
+  const hold={lastChunkAt:1,inProgress:false,timer:42,schedule:ms=>{assert.equal(ms,0);releases++}}
+  await finishImport(hold)
+  await finishImport(hold)
+  assert.equal(releases,1)
+  hold.lastChunkAt=Date.now()
+  const pending=finishImport(hold)
+  hold.lastChunkAt+=1
+  await pending
+  assert.equal(releases,1)
+  hold.inProgress=true
+  await finishImport(hold)
+  assert.equal(releases,1)
+  const file='sheets/src/renderer/formula-stream-hold.ts'
+  const src=transform(file,(f,s,r)=>sheetBrowserHooks(f,withSheets(f,s,r,''),r))
+  assert.ok(src.indexOf('await zxFinishImport(hold)')>=0)
+  assert.ok(src.indexOf('await zxFinishImport(hold)')<src.indexOf('onCalculationResultApplied(remaining)'))
+  const app=transform('sheets/src/renderer/App.tsx',(f,s,r)=>sheetBrowserHooks(f,withSheets(f,s,r,''),r))
+  assert.equal(app.match(/await zxWaitForSaveCalculation\(runtime, true\)/g)?.length,1)
+})

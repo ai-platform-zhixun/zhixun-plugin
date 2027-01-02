@@ -19,10 +19,25 @@ export function sheetBrowserHooks(file,code,replace){
         sheetFiles?.read(att.path,offset,READ_CHUNK_CHARS)??{ok:false,error:'请重新添加附件。'}:
         await window.desktopApi.readAttachment(att.path, offset, READ_CHUNK_CHARS)`)
   }
+  if(file.endsWith('/formula-stream-hold.ts')){
+    code='import {finishImport as zxFinishImport} from '+entry('viewport.ts')+'\n'+code
+    change('schedule: (() => void) | null','schedule: ((delay?: number) => void) | null')
+    change('const schedule = () => {','const schedule = (delay = FORMULA_STREAM_HOLD_MS + 20) => {')
+    change('setTimeout(flush, FORMULA_STREAM_HOLD_MS + 20)','setTimeout(flush, delay)')
+    change('zxWaitForSaveCalculation(runtime: UniverRuntime)','zxWaitForSaveCalculation(runtime: UniverRuntime, initial = false)')
+    change('  const hold = states.get(runtime)','  const hold = states.get(runtime)\n  if(initial)await zxFinishImport(hold)')
+  }
   if(file.endsWith('/univer-sync.ts')){
     // Keep the original dense payload in Electron. The Web bridge must not
     // clear formulas owned by the dependency closure while moving the window.
-    code='import {viewportValues as zxViewportValues} from '+entry('viewport.ts')+'\n'+code
+    change('  const range = createBufferedRange(\n    normalizeVisibleRange(visible, screenRowCount, screenColumnCount),',`  const view = normalizeVisibleRange(visible, screenRowCount, screenColumnCount)
+  const loadedWindow = state.loadedRanges.get(sheetId)
+  const reuseWindow = zxHostedGrid && viewportStart && loadedWindow && !state.flags.preloadRunning &&
+    !state.loadingKeys.has(sheetId) && !state.retryTimers.has(sheetId) && !state.decorationsPendingSheets.has(sheetId) &&
+    zxCanReuseWindow(loadedWindow, view, screenRowCount, screenColumnCount)
+  const range = reuseWindow ? loadedWindow : createBufferedRange(
+    view,`)
+    code='import {canReuseWindow as zxCanReuseWindow,viewportValues as zxViewportValues} from '+entry('viewport.ts')+'\n'+code
     code+=`\nconst zxHostedGrid=location.protocol==='https:'&&!!document.querySelector('meta[name="zx-parent"]')\n`
     for(const indent of ['        ','      ']){
       const call=indent+'worksheet.getRange(clearStartRow, clearStartColumn, clearRows, clearColumns).setValues('
@@ -59,7 +74,7 @@ export function sheetBrowserHooks(file,code,replace){
                 await zxEnsureClosure(state,()=>${activate})
                 if(lazyWorkbookRef.current!==state)return
                 if(state.closure.status==='active'&&state.cachedFormulaValues.size&&!isManualCalculation(runtime))
-                  await zxWaitForSaveCalculation(runtime)
+                  await zxWaitForSaveCalculation(runtime, true)
               }catch{
                 if(lazyWorkbookRef.current===state)setMessage('公式未就绪，保存时将再次检查。')
               }

@@ -32,3 +32,30 @@ export function ensureClosure(state:object,start:()=>Promise<void>){
   activating.set(state,task)
   return task
 }
+type WindowBounds={startRow:number,endRow:number,startColumn:number,endColumn:number}
+
+// The loader adds 80 rows and 8 columns. Keep a smaller safety margin so
+// moving by one row does not evict and re-install the whole buffered range.
+export function canReuseWindow(loaded:WindowBounds,view:WindowBounds,rows:number,cols:number){
+  return loaded.startRow<=Math.max(0,view.startRow-16) && loaded.endRow>=Math.min(rows-1,view.endRow+16)
+    && loaded.startColumn<=Math.max(0,view.startColumn-2) && loaded.endColumn>=Math.min(cols-1,view.endColumn+2)
+}
+
+type ImportHold={
+  lastChunkAt:number
+  inProgress:boolean
+  timer:unknown
+  schedule:((delay?:number)=>void)|null
+}
+
+// Only the initial closure has a known end. Allow the controller's 100 ms
+// debounce to register dirty cells. A new chunk restores normal streaming.
+export async function finishImport(hold?:ImportHold){
+  if(!hold?.lastChunkAt||hold.inProgress||!hold.schedule)return
+  const last=hold.lastChunkAt
+  const wait=150-(Date.now()-last)
+  if(wait>0)await new Promise(resolve=>setTimeout(resolve,Math.min(wait,150)))
+  if(hold.inProgress||hold.lastChunkAt!==last)return
+  hold.lastChunkAt=0
+  if(hold.timer!==null)hold.schedule(0)
+}
