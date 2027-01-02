@@ -759,17 +759,17 @@ export function apply(ctx: Context) {
       e.target.value=''
       if(upload)void enter('open',picker.current.target,undefined,picker.current.prompt,undefined,upload)
     }}/>}
-    {view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>{if(!running)show(null)}} issue={issue} files={browser?{run,preview(){
+    {view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>{if(!running)show(null)}} issue={issue} files={browser?{run,opening:busy,area:browser.area,preview(){
         if(running||!view.file||!view.problem||view.state.dirty||view.state.writing)return
         show(null)
         setPreview(view.file)
       }}:undefined}/>:
       <section className="zx-office" aria-label="文档工作台">
-        <Home page={page} quarterly={browser?.quarterly} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
+        <Home page={page} area={browser?.area} quarterly={browser?.quarterly} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>browser?page==='home'?history.back():navigate('home'):ctx.layout.selectPanel(null)}
           recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&(browser?views[row.kind].file?.key===row.key:pathId(row)===pathId(views[row.kind].state.path))}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}
-          enter={enter} reload={()=>{setIssue('');if(!browser&&views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
+          enter={enter} reload={()=>{setIssue('');if(browser?.area)setReady(false);if(!browser&&views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
       </section>}</>
   }
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')

@@ -1,4 +1,5 @@
 import {Icon,Doc} from './home-icons'
+import {fileIdentity,duplicateNames,rowDetail} from './web/area-list'
 import brandIcon from './assets/brand.png'
 export {Icon} from './home-icons'
 import { useEffect, useRef, useState } from 'react'
@@ -11,13 +12,14 @@ import {kinds,pages,titles,type Page} from './home-tasks.ts'
 
 export const labels={docs:'Word 文档',sheets:'Excel 工作簿',slides:'PPT 演示文稿'} as const
 export type Kind=keyof typeof labels
-export type Recent={key:string;kind:Kind;name:string;folder:string;recovery:boolean;current?:boolean;visitedAt?:number}
+export type Recent={key:string;kind:Kind;name:string;folder:string;recovery:boolean;current?:boolean;visitedAt?:number;areaId?:string;version?:number}
 export function pathId(file:Recent|string|undefined){
   const path=typeof file==='string'?file:file?file.folder.replace(/[\\/]+$/,'')+'\\'+file.name:''
   return path.replaceAll('/','\\').toLowerCase()
 }
 type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string;progress?:string}
 export type HomeProps={
+  area?:boolean
   quarterly?:(signal:AbortSignal)=>Promise<string[]|null>
   recent:Recent[]; openingKey?:string; ready:boolean; starting:boolean; busy:boolean; error:string; sessions:Session[]
   enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent,prompt?:string,template?:WordTemplate)=>void
@@ -43,15 +45,19 @@ export function Home(p:HomeProps){
   const rows=p.recent.filter(row=>matches(row.kind))
   const [filter,setFilter]=useState('')
   const [section,setSection]=useState('recent')
+  useEffect(()=>{
+    if(p.area&&section!=='recent'&&section!=='stars'&&!p.recent.some(f=>f.folder===section))setSection('recent')
+  },[section,p.area,p.recent])
   const [stars,setStars]=useState(loadStars)
   const [fail,setFail]=useState('')
   const picker=useRef<HTMLDivElement>(null)
-  const flagged=(f:Recent)=>stars.includes(identity(f))
+  const flagged=(f:Recent)=>stars.includes(fileIdentity(f))
   const query=filter.trim().toLowerCase()
   const files=rows.filter(f=>(section==='recent'||(section==='stars'?flagged(f):f.folder===section))&&identity(f).includes(query))
+  const duplicates=duplicateNames(rows)
   const folders=Array.from(new Set(rows.map(f=>f.folder)))
   function toggle(f:Recent){
-    const key=identity(f)
+    const key=fileIdentity(f)
     const next=flagged(f)?stars.filter(x=>x!==key):[key,...stars]
     try{localStorage.setItem(starKey,JSON.stringify(next));setStars(next);setFail('')}
     catch{setFail('无法保存收藏，请检查本地存储。')}
@@ -99,7 +105,7 @@ export function Home(p:HomeProps){
             <Doc kind={kind}/>{labels[kind]}
           </button>)}
         </div>
-        <button className="zx-open" disabled={blocked} aria-label="打开本地文件" title="打开本地 Word、Excel 或 PPT 文件" onClick={()=>p.enter('open')}><Icon id="folder" size={17}/>打开</button>
+        <button className="zx-open" disabled={blocked} aria-label={p.area?'上传到智询文件区':'打开本地文件'} title={p.area?'上传本机 DOCX、XLSX 或 PPTX 到智询文件区，保留本机原件':'打开本地 Word、Excel 或 PPT 文件'} onClick={()=>p.enter('open')}><Icon id="folder" size={17}/>{p.area?'上传文件':'打开'}</button>
       </div>
     <div className="zx-scroll"><main>
       {(fail||p.error)&&<div className="zx-warning" role="alert">{fail||p.error}
@@ -113,24 +119,25 @@ export function Home(p:HomeProps){
       </section>}
       <div className="zx-list-head">
         <aside aria-label="文档导航">
-          <button aria-pressed={section==='recent'} onClick={()=>setSection('recent')}>最近打开</button>
+          <button aria-pressed={section==='recent'} onClick={()=>setSection('recent')}>{p.area?'智询文件区':'最近打开'}</button>
           <button aria-pressed={section==='stars'} onClick={()=>setSection('stars')}>收藏</button>
-          {!!folders.length&&<select value={folders.includes(section)?section:''} onChange={e=>setSection(e.target.value||'recent')} aria-label="按文件夹筛选">
+          {p.area&&<button disabled={blocked} onClick={()=>{setFail('');p.reload()}}>刷新文件区</button>}
+          {(!p.area?!!folders.length:folders.length>1)&&<select value={folders.includes(section)?section:''} onChange={e=>setSection(e.target.value||'recent')} aria-label="按文件夹筛选">
             <option value="">文件夹</option>{folders.map(path=><option key={path} value={path}>{path}</option>)}</select>}
         </aside>
-        <label><Icon id="search" size={16}/><input type="search" placeholder="搜索文件名和路径" aria-label="搜索文档" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+        <label><Icon id="search" size={16}/><input type="search" placeholder={p.area?'搜索文件名':'搜索文件名和路径'} aria-label="搜索文档" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
       </div>
       <div className="zx-docs" aria-busy={blocked}>
         {files.map(f=><div key={f.key}>
           <button className={'zx-file'+(f.current?' zx-resume':'')} data-kind={f.kind} disabled={blocked}
             onClick={()=>p.enter('recent',f.kind,f)} title={f.folder+'\\'+f.name}>
-            <Doc kind={f.kind}/><span><b>{f.name}</b><small>{f.folder}</small></span>
+            <Doc kind={f.kind}/><span><b>{f.name}</b><small>{rowDetail(f,duplicates)}</small></span>
             {p.openingKey===f.key?<small>正在打开</small>:f.recovery?<small>可恢复</small>:f.current&&<small>{p.sessions.find(item=>item.kind===f.kind)?.dirty?'未保存':'正在编辑'}</small>}
           </button>
           {!f.recovery&&<button className="zx-star" aria-label={(flagged(f)?'取消收藏 ':'收藏 ')+f.name} aria-pressed={flagged(f)} onClick={()=>toggle(f)}><Icon id="star"/></button>}
         </div>)}
         {!files.length&&<div className="zx-empty"><Icon id="page" size={38}/>
-          {query?'没有匹配的文档':!p.ready?'正在读取最近文件':section==='stars'?'点击文件旁的星标即可收藏':'暂无最近文件'}</div>}
+          {query?'没有匹配的文档':!p.ready?'正在读取最近文件':section==='stars'?'点击文件旁的星标即可收藏':p.area?'文件区暂无文档，请新建或上传 DOCX、XLSX、PPTX 文件。':'暂无最近文件'}</div>}
       </div>
     </main></div>
   </div>

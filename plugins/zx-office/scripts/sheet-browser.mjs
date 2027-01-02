@@ -37,8 +37,16 @@ export function sheetBrowserHooks(file,code,replace){
     change('    ...journaledValues,\n  ])','    ...journaledValues,\n  ])\n  const formulaValues = ctx.zxCheckCaches ? zxSaveCaches(state,zxLiveValues) : zxLiveValues')
   }
   if(file.endsWith('/App.tsx')){
-    change('const result=await handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)',
-      'const result=await handleSaveImpl({...saveContext(),zxCheckCaches:sheetBrowser&&runtime&&!isManualCalculation(runtime)}, mode, quiet, explicitTarget, defaultName)')
+    code='import {saveWithReopen as zxSaveWithReopen} from '+entry('reopen.ts')+'\n'+code
+    change('const result=await handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)',`const result=sheetBrowser
+        ? await zxSaveWithReopen({...saveContext(),zxCheckCaches:runtime&&!isManualCalculation(runtime)},
+            ctx=>handleSaveImpl(ctx,mode,quiet,explicitTarget,defaultName),
+            busy=>{
+              workbookOpeningRef.current=busy
+              setOpeningWorkbook(busy)
+              if(!busy)focusSheetGrid()
+            })
+        : await handleSaveImpl(saveContext(),mode,quiet,explicitTarget,defaultName)`)
 
     code='import {ensureClosure as zxEnsureClosure} from '+entry('viewport.ts')+'\n'+code
     const activate='activateFormulaClosure(runtime, lazyWorkbookRef, setMessage)'
@@ -56,7 +64,7 @@ export function sheetBrowserHooks(file,code,replace){
                 if(lazyWorkbookRef.current===state)setMessage('公式未就绪，保存时将再次检查。')
               }
             }
-            if(!sheetBrowser||lazyWorkbookRef.current===state)opts?.onInitialRangeLoaded?.()
+            if(!sheetBrowser||opts?.continueChat||lazyWorkbookRef.current===state)opts?.onInitialRangeLoaded?.()
           },`)
     change('            void '+activate,`            if(!sheetBrowser)void ${activate}`)
     // Reuse the existing calculation timeout and edit-revision check. Do not

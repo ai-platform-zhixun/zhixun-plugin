@@ -28,7 +28,7 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
 }
 
 type External={copy?:{name:string};changed?:boolean;stamp:string;key?:string;missing?:boolean;path:string}
-export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string):Promise<boolean>;preview():void};view:OfficeView;monitor:OfficeView;home():void;issue?:string}){
+export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string):Promise<boolean>;preview():void;opening:boolean;area:boolean};view:OfficeView;monitor:OfficeView;home():void;issue?:string}){
   const slides=view.kind==='slides'
   const docs=view.kind==='docs'
   const product=docs?'Word':slides?'PPT':'Excel'
@@ -166,7 +166,8 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
       <button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:
       notice&&notice!=='已保存'&&<div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
     <footer className="zx-status">
-      {(files||view.problem)&&<button disabled={busy} onClick={home}>返回首页</button>}
+      {(files||view.problem)&&<button disabled={busy||files?.opening} onClick={home}>返回首页</button>}
+      {files?.opening&&!ready&&!view.problem&&<span role="status">正在打开</span>}
       <div className="zx-current zx-book-title">
         <button aria-label="文件操作" className="zx-filename" title={name} disabled={disabled}
           onClick={e=>{
@@ -180,7 +181,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
           <i className={'zx-type '+view.kind} aria-hidden="true">{docs?'W':slides?'P':'X'}</i>
           <strong>{name||label}</strong><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 8 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
         </button>
-        {!dirty&&notice==='已保存'&&<span role="status">已保存</span>}
+        {!dirty&&notice==='已保存'&&<span role="status" title={files?.area?'已保存到智询文件区':undefined}>已保存</span>}
         {dirty&&<span>未保存</span>}{writing&&<span data-zx-writing>{view.state.progress||(docs?'写作中':'智询处理中')}</span>}
         {scope&&<span className="zx-range" title={slides?'当前页 / 总页数':(writing?'本次发送的选区':'当前选区')+' · '+sheet+'!'+scope}>
           <bdi>{sheet}</bdi><span>{scope}</span>
@@ -194,9 +195,9 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
       {recoverable&&<button className="zx-draft" onClick={()=>run('list')}>可恢复</button>}
       <div className="zx-gap"/>
       <fieldset disabled={disabled||(!docs&&!hasFile)}>
-        <button onClick={()=>run('save')}>保存</button>
+        <button title={files?.area?'保存到智询文件区，不修改本机原件':undefined} onClick={()=>run('save')}>保存</button>
         {files&&<button onClick={()=>run('save-copy')}>另存为</button>}
-        <button onClick={()=>run('save-as')}>{files?'下载副本':'另存为'}</button>
+        <button title={files?.area?'有修改时先保存到智询文件区，再下载副本':undefined} onClick={()=>run('save-as')}>{files?'下载副本':'另存为'}</button>
       </fieldset>
     </footer>
   </section>
