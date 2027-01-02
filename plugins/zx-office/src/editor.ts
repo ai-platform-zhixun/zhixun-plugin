@@ -127,6 +127,12 @@ export function installZxOffice(deps: McpBridgeDeps & { open(path:string|undefin
         const transaction=state.tr.replaceWith(0,state.doc.content.size,content)
         editor.view.dispatch(transaction)
         if(!editor.state.doc.textContent.trim())throw Error('写入草稿失败。')
+        if(remote&&data.materials?.length){
+          const accepted=!window.dispatchEvent(new CustomEvent('zx-word-quotes',{
+            cancelable:true,detail:{editor,path:blank,materials:data.materials}
+          }))
+          if(!accepted)throw Error('正文已转入，材料未载入，请在 Word 中重新添加。')
+        }
         return true
       }
       case 'show-chat':

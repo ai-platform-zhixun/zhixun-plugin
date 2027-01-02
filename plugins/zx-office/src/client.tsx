@@ -406,7 +406,10 @@ export function apply(ctx: Context) {
         const attachment='file' in payload?payload:undefined
         const markdown=attachment&&/\.(md|markdown)$/i.test(attachment.file.name)
         const kind='reply' in payload?payload.reply.kind:markdown?'docs':browser.kind(payload.file)
-        if(reply)replyCommand(kind,reply.text)
+        if(reply){
+          if('reply' in payload&&payload.beside&&reply.materials)throw Error('请在独立 Word 中带入材料。')
+          replyCommand(kind,reply.text,'/office/new',reply.materials)
+        }
         const editor=views[kind]
         function ready(){
           if(editor.state.writing||editor.loading)throw Error('请等待当前操作完成。')
@@ -447,7 +450,7 @@ export function apply(ctx: Context) {
         show(kind)
         await editor.ensure()
         if(text&&valid()&&editor.file?.key===row.key){
-          const command=replyCommand(kind,text,'/office/'+row.key)
+          const command=replyCommand(kind,text,'/office/'+row.key,reply?.materials)
           const accepted=await editor.request(command.op,command.data)
           if(command.op==='compose'&&!accepted)throw Error('助手尚未就绪。')
         }

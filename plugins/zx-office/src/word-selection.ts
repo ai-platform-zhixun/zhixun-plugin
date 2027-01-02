@@ -81,3 +81,12 @@ export function selectionContext(doc:Node,range:SelectedRange,read:ReadScope,red
   const after=Math.min(doc.content.size,right+(doc.childAfter(right).node?.nodeSize??0))
   return {...base,before:slice(Math.max(before,from-1000),from),after:slice(to,Math.min(after,to+1000))}
 }
+
+export function selectionTools<T extends {name:string;description:string}>(tools:T[],scope:{inline:boolean;whole:boolean}){
+  const name=scope.inline?'replace_selection':'replace_blocks'
+  if(!scope.inline&&!scope.whole)return []
+  const description=scope.inline
+    ?'替换 selected 的全部文字。参数对象只有 html 字符串，只填替换后的纯文本，不写 HTML 标签、尖括号或换行。before、after 和 document 仅供参考。'
+    :'替换 selected 对应的完整段落。参数对象包含整数 startBlockIndex、endBlockIndex 和字符串 html，段落范围取自 startIndex、endIndex。'
+  return tools.filter(t=>t.name===name).map(t=>({...t,description}))
+}

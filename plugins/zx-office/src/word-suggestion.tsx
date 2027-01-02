@@ -9,7 +9,7 @@ import {actions,shortcuts,languageRequest,resolveLanguage,type Action} from './w
 import './word-assist.css'
 
 type Options={
-  editor:Editor;enabled:boolean;only:boolean;busy:boolean;tracking:boolean
+  editor:Editor;enabled:boolean;ready:boolean;only:boolean;busy:boolean;tracking:boolean
   policy:string;names:string[];load:()=>Promise<Material[]>
   commit:(from:number,to:number,value:string,turn:string)=>boolean
 }
@@ -109,7 +109,7 @@ function mark(editor:Editor,j:Job){
   CSS.highlights.set('zx-evidence',new Highlight(range))
 }
 
-export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,names,load,commit}:Options){
+export function useWordSuggestion({editor,enabled,ready,only,busy,tracking,policy,names,load,commit}:Options){
   const [job,show]=useState<Job>()
   const [notice,tell]=useState('')
   const active=useRef<Job>()
@@ -169,6 +169,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
   }
   async function start(action:Action,again?:Job){
     if(busy||applying.current||editor.view.composing)return
+    if(!ready)return tell('正在连接本文会话或载入材料，可先编辑正文，就绪后再试。')
     if(action==='核对依据'&&only)return clear('核对需要读取材料，请先切换到「参考上下文」。')
     if(again&&!current(again))return clear('原句已变化，请重新选中核对。')
     const {from,to}=editor.state.selection

@@ -346,7 +346,7 @@ async function zxExecute(editor,call,setup,execute){
             const mixed=mixedFonts(runs)
             const protectedRun=mixed&&runs.some(node=>!node.isText||node.marks.some(m=>!FORMAT_MARKS.has(m.type.name)))
             const expand=expandsSelection(request)
-            const polish=expand||/润色|压缩|精简|缩短|保持原意|保留原意/.test(request)
+            const polish=expand||/润色|压缩|精简|缩短|保持原意|保留原意|改(?:为|成|得)(?:更|更加)?(?:简洁|精炼)/.test(request)
             const unsafeBlock=expand&&!selection.$from.sameParent(selection.$to)
             editor.storage.aiScopeGuard.only={doc,selection,from,to,read,edit:intent==='edit',expand,polish,
               answer:intent==='answer'||protectedRun||unsafeBlock,mixed,reason:protectedRun?'选区含修订或特殊对象，请选取普通文字。':
@@ -399,7 +399,7 @@ async function zxExecute(editor,call,setup,execute){
                     {scopePreviewOpen && (`)
     change('          onQueue={enqueueDraft}',"          onQueue={()=>zxScopeMessage('请等当前任务完成后再发送，输入内容已保留。')}")
     change('queuePlaceholder={AI_QUEUE_LABELS[lang].queuePlaceholder}', 'queuePlaceholder="正在处理，可以先写下一条要求"')
-    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy:busy||zxProof.checking,manual:attachedSkills,minutes,
+    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,ready:!!zxBound.current&&!zxLoadingList,only:zxOnly,busy:busy||zxProof.checking,manual:attachedSkills,minutes,
     workspace:zxSpace?.workspace??'',session:zxId,tracking:trackChanges,
     commit:(from,to,value,zxTurn)=>zxAdoptText(editor,from,to,value,
       {author:'智询',zxTurn},closeHistory),

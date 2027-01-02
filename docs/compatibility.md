@@ -64,7 +64,7 @@ P15 · 1.0.62 · 知识管理支持飞创公司 17 个部门的快捷配置、�
 | zx-hr-profile | 0.1.2 | Electron 双主题分卡与单行功能区 | 不涉及 | 0.3.0-rc.2 | 独立窗口已验证，未更新综合包 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.1 | 单击直达、智询侧栏与功能区 | 不涉及 | 0.3.0-rc.2 | Windows x64，未发布 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
 | zx-hr-profile | 0.1.0 | 独立候选，配套抽屉 0.1.14 | 不涉及 | 0.3.0-rc.2 | Windows x64，未发布 | [P15](../plugins/zx-hr-profile/docs/plan.md) |
-| zx-office | 0.30.44 | 桌面预装不变 | 主聊天和 Word 等待反馈 | DSH 0.3.0-rc.2 | Windows Web 本机验收，双端待验，未发布 | [P07 K212 K215 H096 H098](../plugins/zx-office/docs/verification/OFFICE-WAIT-044.md) |
+| zx-office | 0.30.45 | 桌面预装不变 | 主聊引用与独立 Word 精修 | DSH 0.3.0-rc.2 | Windows Web 开发验收，双端待验，未发布 | [P07 K212 K215 H096 H098](../plugins/zx-office/docs/verification/WORD-COWRITE-045.md) | 桌面预装不变 | 主聊天和 Word 等待反馈 | DSH 0.3.0-rc.2 | Windows Web 本机验收，双端待验，未发布 | [P07 K212 K215 H096 H098](../plugins/zx-office/docs/verification/OFFICE-WAIT-044.md) |
 | zx-office | 0.30.38 | 保留桌面入口和预装版本 | Windows Web 文件区、同名文件识别、Excel 保存后恢复输入 | DSH 0.3.0-rc.2 | 本机首装及 0.30.37 升降级、员工文件读写通过，未发布 | [P07 K213 K215 H096](../plugins/zx-office/docs/verification/OFFICE-WEB-USER.md) |
 | zx-office | 0.30.35 ↔ 0.30.37 单包 | 沿用原桌面包，未改预装 | Windows x64 Web 静态发布物、配套服务与引擎一并登记，集团管理员切换 | DSH 0.3.0-rc.2 | Windows 本机单员工三类文件保存、升级、回退、重启通过，未发布 | [P07 K213 H096](../plugins/zx-office/docs/verification/OFFICE-WINDOWS-INSTALL.md) |
 | zx-office | 0.30.35 开发候选 | 沿用原生载入和保存 | 正式主站，流式表格、公式写回与 Word 环绕检查 | DSH 0.3.0-rc.2 | Windows 单核复核，未发布 | [P07 K215 H098](../plugins/zx-office/docs/architecture/HOST-SUITE.md) |

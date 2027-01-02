@@ -1,3 +1,4 @@
+import type {Quote} from './reply-transfer.ts'
 import {useEffect,useRef,useState} from 'react'
 import {useBrowserMaterials} from './browser-materials.tsx'
 import {browserTarget} from './web/word-materials.ts'
@@ -14,12 +15,12 @@ import {locate,createReport} from './skills/open-source-review/report.ts'
 import {paragraphRequest,briefEvidence,slotTarget,referenceMaterials,asksMissingFields,attachmentsOnly,proposalOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
-  enabled:boolean;draft:string;expandPanel?:()=>void
+  ready:boolean;enabled:boolean;draft:string;expandPanel?:()=>void
   workspace:string;session:string;tracking:boolean;commit:(from:number,to:number,value:string,turn:string)=>boolean}
 type Source={sent?:boolean;name:string;digest:string;file?:File;zxTicket?:string;sizeBytes?:number;chars?:number}
 const lengthOf=(m:Material)=>m.pieces.reduce((n,p)=>n+p.text.length+1,-1)
 
-export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,only,manual,minutes,workspace,session,tracking,commit}:Props){
+export function useWordAssist({ready,enabled,draft,expandPanel,editor,filePath,busy,only,manual,minutes,workspace,session,tracking,commit}:Props){
   const browser=location.protocol==='https:'&&!!document.querySelector('meta[name="zx-parent"]')
   const identity=browser?document.querySelector<HTMLMetaElement>('meta[name="zx-word-target"]')?.content:undefined
   enabled=enabled&&(!browser||!!identity)
@@ -27,12 +28,24 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   const [items,setItems]=useState<Source[]>([])
   const used=useRef(false)
   const reading=useRef(false)
+  const [incoming,setIncoming]=useState<{path:string;materials:Quote[]}>()
+  useEffect(()=>{
+    if(!browser||!enabled)return
+    const receive=(event:Event)=>{
+      const detail=(event as CustomEvent).detail
+      if(detail?.editor!==editor||!filePath||detail.path!==filePath)return
+      setIncoming({path:filePath,materials:detail.materials})
+      event.preventDefault()
+    }
+    window.addEventListener('zx-word-quotes',receive)
+    return ()=>window.removeEventListener('zx-word-quotes',receive)
+  },[browser,enabled,filePath,editor])
   const revision=useRef(0)
   const previous=useRef<{workspace:string;path:string}>()
   const names=minutes.skills('核对依据',manual)
   const policy=JSON.stringify([filePath,workspace,session,names,minutes.enabled])
   const {view,clear,tell}=useWordSuggestion({
-    editor,enabled,only,busy,tracking,policy,names,commit,
+    editor,enabled,only,busy,tracking,policy,names,commit,ready:!browser||ready&&!incoming,
     load:async()=>{
       if(reading.current)throw Error('正在处理附件。')
       return loadAll()
@@ -70,7 +83,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     const firstSave=previous.current?.workspace===workspace&&!previous.current.path&&filePath
     previous.current={workspace,path:filePath||''}
     let alive=true
-    reading.current=true
+    reading.current=!browser
     if(!firstSave){setItems([]);used.current=false}
     const restore=async()=>{
       if(browser||!filePath||!workspace)return
@@ -78,6 +91,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       const saved:Source[]=await request('sources-list')
       if(alive){setItems(saved.map(m=>({...m,sent:true})));if(saved.length)used.current=true}
     }
+    if(browser)return ()=>{revision.current++}
     void restore().catch(()=>{if(alive)tell('无法恢复写作附件，请重新添加。')})
       .finally(()=>{if(alive)reading.current=false})
     return ()=>{alive=false;revision.current++}
@@ -158,6 +172,14 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     }).catch(()=>tell('移除失败，请重试。')).finally(()=>{reading.current=false})
     return true
   }
+  useEffect(()=>{
+    if(!incoming)return
+    if(incoming.path!==filePath||!enabled){setIncoming(undefined);return}
+    if(!ready||busy||!workspace)return
+    setIncoming(undefined)
+    void add(incoming.materials.map(({name,text})=>new File([text],name+'（引用正文）.txt',{type:'text/plain'})))
+  },[incoming,filePath,enabled,ready,busy,workspace])
+
   async function add(files:(File|Source)[]){
     if(!enabled||!files.length)return
     if(only||busy||reading.current){tell(only?'仅读选区时不使用附件。':'请等当前任务完成后再添加。');return}

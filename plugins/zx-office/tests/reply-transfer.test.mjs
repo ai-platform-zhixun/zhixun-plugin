@@ -14,3 +14,12 @@ test('same draft and compose commands on desktop and Web; only the web draft has
   for(const input of [null,'','  ','x\0','x'.repeat(100001)])assert.throws(()=>replyCommand('docs',input))
   assert.throws(()=>replyCommand('other','hello'))
 })
+
+test('Word quotations are bounded read-only text, never paths or original files',()=>{
+  const list=[{name:'材料.docx',text:'正文'}]
+  const data=replyCommand('docs','稿件','/office/a',list).data
+  assert.deepEqual(data.materials,list)
+  for(const bad of [[{name:'../x',text:'甲'}],[{name:'x',text:' '}],[{name:'x',text:'字'.repeat(32001)}],Array(13).fill(list[0])])
+    assert.throws(()=>replyCommand('docs','稿件','/office/a',bad))
+  assert.throws(()=>replyCommand('slides','稿件','/office/a',list))
+})
