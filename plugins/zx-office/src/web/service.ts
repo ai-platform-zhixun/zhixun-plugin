@@ -20,7 +20,7 @@ import {startAssistant,type AssistantHost} from './assistant.ts'
 import {skillRequest} from '../office-route.ts'
 import {connect} from './wire.ts'
 import {javaArea,type AreaEntry,type FileRequest} from './java-area.ts'
-import {imageMime,maxImageBytes} from './word-files.ts'
+import {imageMime,maxImageBytes,slideMediaQuery} from './word-files.ts'
 import {materialAllowed,materialIdentity} from './word-materials.ts'
 import {workingFile,documentBytes,recoverPublication,recoverEdits} from './working-file.ts'
 
@@ -207,13 +207,15 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     }
     if(!valid(req))return fail(401)
     if(req.method==='POST'&&outputRoute(pathname)){
-      const current=active.get('docs')
-      const allowed=()=>authorized()&&!!current&&current.id===q.get('doc')&&active.get('docs')===current&&
+      const doc=q.get('doc')
+      const kind=target('/slides/',doc)?'slides':target('/sheets/',doc)?'sheets':'docs'
+      const current=active.get(kind)
+      const allowed=()=>authorized()&&!!current&&current.id===doc&&active.get(kind)===current&&
         !current.signal.aborted&&current.socket.readyState===WebSocket.OPEN&&!res.destroyed
       if(!current||!allowed())return fail(403)
       if(pathname==='/word/material'){
         if(!area||!evidence)return fail(403)
-        const rows=materialChoices(await area.catalog(),current.id)
+        const rows=materialChoices(await area.catalog(),current.id,kind)
         if(!allowed())return fail(403)
         if(!q.has('id'))return json(rows)
         const choice=rows.find(v=>v.id===q.get('id')&&v.version===Number(q.get('version')))
@@ -262,8 +264,10 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
       }catch{return fail(409)}
     }
     if(area&&req.method==='POST'&&pathname==='/area/image'){
-      const current=active.get('docs')
-      const allowed=()=>authorized()&&!!current&&current.id===q.get('doc')&&active.get('docs')===current&&
+      const doc=q.get('doc')
+      const kind=target('/slides/',doc)?'slides':target('/sheets/',doc)?'sheets':'docs'
+      const current=active.get(kind)
+      const allowed=()=>authorized()&&!!current&&current.id===doc&&active.get(kind)===current&&
         !current.signal.aborted&&current.socket.readyState===WebSocket.OPEN&&!res.destroyed
       if(!allowed())return fail(403)
       if(q.get('op')==='list')return json(await area.images())
@@ -403,7 +407,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     }
     const media=/^\/__(?:media|slidemedia):\/\/[a-zA-Z0-9_/.@+-]+$/.test(pathname)
     if(!media&&!/^\/(docs|slides|sheets|__web)\/[a-zA-Z0-9_/.@+-]*$/.test(pathname)||pathname.includes('..'))return fail(404)
-    const response=await fetch(internal.origin+pathname,{headers:{cookie},redirect:'manual'})
+    const response=await fetch(internal.origin+pathname+slideMediaQuery(pathname,q),{headers:{cookie},redirect:'manual'})
     if(!response.ok)return fail(404)
     const mime=response.headers.get('content-type')||'application/octet-stream'
     res.setHeader('Content-Type',mime)
@@ -423,6 +427,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
         const mode=assistant&&q.get('zxSessions')==='1'?'enabled':'disabled'
         tags+='<meta name="zx-sheet-target" data-assistant="'+mode+'" content="'+encodeURIComponent(meta.name)+'">'
       }
+      if(area&&evidence&&q.get('zxSessions')==='1')tags+='<meta name="zx-area-materials" content="1">'
       if(assistant&&pathname==='/slides/'&&q.get('zxSessions')==='1'){
         const meta=JSON.parse(await readFile(join(files,id,'meta.json'),'utf8'))
         if(meta.key!==id||meta.kind!=='slides'||typeof meta.name!=='string'||!/^.+\.pptx$/i.test(meta.name))return fail(403)

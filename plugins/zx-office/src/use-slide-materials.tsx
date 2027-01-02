@@ -1,3 +1,4 @@
+import {areaMaterials} from './web/suite.ts'
 import {useEffect,useRef,useState} from 'react'
 import {SlideMaterials} from './slide-materials.ts'
 
@@ -40,7 +41,7 @@ export function useSlideMaterials(
     active,
     session,
     add,
-    pick:()=>active?picker.current?.click():disabled(),
+    pick:()=>active?void areaMaterials(()=>picker.current?.click(),add,notice):disabled(),
     read:async(path:string,offset:number,size:number)=>session.read(path,offset,size,sent.current.map(card=>card.path)),
     input:active?<input ref={picker} hidden type="file" aria-label="选择演示材料" accept=".txt,.docx,.pptx,.md,.markdown,.tsv,.csv,.json" multiple
       onChange={event=>{

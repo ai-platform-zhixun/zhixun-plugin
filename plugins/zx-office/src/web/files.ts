@@ -17,9 +17,9 @@ export class BrowserFiles {
     const response=await fetch(this.origin+'/quarterly',{credentials:'include',redirect:'error',cache:'no-store',signal})
     return response.ok?response.json():null
   }
-  async documents():Promise<Recent[]>{
+  async documents(kind:Kind='docs'):Promise<Recent[]>{
     const rows=await (await this.call('/files')).json() as Recent[]
-    return rows.filter(row=>row.kind==='docs'&&!row.recovery)
+    return rows.filter(row=>row.kind===kind&&!row.recovery)
   }
   async fromArea(file:Recent & {areaId?:string;version?:number}){
     if(this.area&&file.recovery){

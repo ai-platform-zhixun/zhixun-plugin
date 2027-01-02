@@ -490,22 +490,23 @@ export function apply(ctx: Context) {
     const view=kind?views[kind]:null
     const docs=views.docs
     useEffect(()=>{
-      if(!browser||kind!=='docs')return
+      if(!browser||!kind)return
+      const editor=views[kind]
       const lifetime=new AbortController()
       const receive=(event:MessageEvent)=>{
-        if(!['zx-word:file','zx-word:download'].includes(event.data?.type)||!docs.url||event.source!==docs.frame.contentWindow||
-          event.origin!==new URL(docs.url).origin||event.ports.length!==1)return
+        if(!['zx-word:file','zx-word:download'].includes(event.data?.type)||!editor.url||event.source!==editor.frame.contentWindow||
+          event.origin!==new URL(editor.url).origin||event.ports.length!==1)return
         const port=event.ports[0]!
-        const file=docs.file
-        const active=()=>!!file&&docs.file===file&&selected==='docs'&&!!docs.active&&!docs.frame.hidden&&
-          !lifetime.signal.aborted&&docs.state.ready&&!docs.problem&&!docs.state.writing&&!docs.loading
+        const file=editor.file
+        const active=()=>!!file&&editor.file===file&&selected===kind&&!!editor.active&&!editor.frame.hidden&&
+          !lifetime.signal.aborted&&editor.state.ready&&!editor.problem&&!editor.state.writing&&!editor.loading
         if(event.data.type==='zx-word:download'){
           const {id,blob,ext,map}=event.data
           const types:Record<string,string>=map===true?
             {png:'image/png',svg:'image/svg+xml',mm:'application/x-freemind',xmind:'application/vnd.xmind.workbook'}:
             {pdf:'application/pdf',zip:'application/zip',png:'image/png',md:'text/markdown;charset=utf-8',html:'text/html;charset=utf-8'}
           try{
-            if(!active()||running||!file||id!==file.key||typeof ext!=='string'||!Object.prototype.hasOwnProperty.call(types,ext)||
+            if(kind!=='docs'&&(map||ext!=='pdf')||!active()||running||!file||id!==file.key||typeof ext!=='string'||!Object.prototype.hasOwnProperty.call(types,ext)||
               !(blob instanceof Blob)||blob.type!==types[ext]||!blob.size||blob.size>72*1024*1024)return port.postMessage(false)
             const link=document.createElement('a')
             link.download=outputName(file.name,map===true?'导图.'+ext:ext)
@@ -520,7 +521,7 @@ export function apply(ctx: Context) {
         running=true
         setIssue('')
         void (async():Promise<Picture|null>=>{
-          if(op==='save-as'){await saveAs(docs);return null}
+          if(op==='save-as'){await saveAs(editor);return null}
           const choice=await wordPicker(browser,file.key,op==='image',lifetime.signal)
           if(!choice||!active())return null
           if(op==='image'){
@@ -528,10 +529,10 @@ export function apply(ctx: Context) {
             const picture=await wordPicture(browser,file.key,choice,active)
             return active()?picture:null
           }
-          if(choice instanceof File&&browser.kind(choice)!=='docs')throw Error('请选择 Word 文档。')
+          if(choice instanceof File&&browser.kind(choice)!==kind)throw Error('请选择当前编辑器支持的文件。')
           running=false
-          if(choice instanceof File)await enter('open','docs',undefined,undefined,undefined,choice)
-          else if('key' in choice&&choice.kind==='docs')await enter('recent','docs',choice)
+          if(choice instanceof File)await enter('open',kind,undefined,undefined,undefined,choice)
+          else if('key' in choice&&choice.kind===kind)await enter('recent',kind,choice)
           return null
         })().then(result=>port.postMessage(result),error=>{
           port.postMessage(null)

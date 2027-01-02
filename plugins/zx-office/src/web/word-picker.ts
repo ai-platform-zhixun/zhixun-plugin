@@ -11,10 +11,12 @@ export function wordPicker(browser:BrowserFiles,key:string,image:boolean,signal:
     const modal=document.createElement('dialog')
     modal.className='zx-reply-dialog zx-word-picker'
     const title=document.createElement('strong')
-    title.textContent=image?'插入图片':'打开 Word 文档'
+    const kind=key.endsWith('.pptx')?'slides':key.endsWith('.xlsx')?'sheets':'docs'
+    const ext=kind==='docs'?'docx':kind==='slides'?'pptx':'xlsx'
+    title.textContent=image?'插入图片':kind==='docs'?'打开 Word 文档':kind==='slides'?'打开演示文稿':'打开工作簿'
     modal.setAttribute('aria-label',title.textContent)
     const hint=document.createElement('p')
-    hint.textContent=(browser.area?'智询文件区':'工作台')+' · '+(image?'PNG、JPEG、GIF，最大 8 MB':'DOCX，最大 16 MB')
+    hint.textContent=(browser.area?'智询文件区':'工作台')+' · '+(image?'PNG、JPEG、GIF，最大 8 MB':ext.toUpperCase()+'，最大 16 MB')
     const search=document.createElement('input')
     search.type='search'
     search.placeholder=image?'搜索图片':'搜索文档'
@@ -23,7 +25,7 @@ export function wordPicker(browser:BrowserFiles,key:string,image:boolean,signal:
     const input=document.createElement('input')
     input.type='file'
     input.hidden=true
-    input.accept=image?'.png,.jpg,.jpeg,.gif':'.docx'
+    input.accept=image?'.png,.jpg,.jpeg,.gif':'.'+ext
     const footer=document.createElement('div')
     const cancel=document.createElement('button'),local=document.createElement('button')
     cancel.textContent='取消'
@@ -45,7 +47,7 @@ export function wordPicker(browser:BrowserFiles,key:string,image:boolean,signal:
     }
     search.focus()
     list.textContent='正在读取…'
-    const rows=image?browser.images(key):browser.documents()
+    const rows=image?browser.images(key):browser.documents(kind)
     void rows.then(items=>{
       if(!modal.open)return
       function draw(){

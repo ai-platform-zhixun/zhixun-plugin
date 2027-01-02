@@ -1,3 +1,4 @@
+import {slidePicture} from './word-files.ts'
 import type {FileChats} from './chats.ts'
 import {slideActionAllowed,streamAllowed,type Assistant} from './assistant.ts'
 import {WebSocket} from 'ws'
@@ -63,6 +64,10 @@ export function connect(browser:WebSocket,engine:WebSocket,kind:Kind,path:string
       if(kind==='slides'&&Array.isArray(args)&&(
         t==='invoke'&&channel==='slides:get-render-slides'&&!args.length||
         t==='send'&&channel==='slides:autosave-pref'&&args.length===1&&typeof args[0]==='boolean')){
+        engine.send(encodeFrame({t,channel,id:frame.id,args}))
+        return
+      }
+      if(kind==='slides'&&channel==='slides:add-image-bytes'&&t==='invoke'&&Array.isArray(args)&&slidePicture(args)){
         engine.send(encodeFrame({t,channel,id:frame.id,args}))
         return
       }

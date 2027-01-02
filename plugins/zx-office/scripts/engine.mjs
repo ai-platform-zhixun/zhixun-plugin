@@ -1,5 +1,6 @@
 import {rawPrelude,rawLicense} from './raw-stream.mjs'
 import {brandPage,brandWordTitle} from './office-brand.mjs'
+import {suiteWeb} from './suite-web.mjs'
 import {sheetBrowserHooks} from './sheet-browser.mjs'
 import {kw, upstream} from './dev-paths.mjs'
 import { execFileSync } from 'node:child_process'
@@ -110,6 +111,7 @@ const adapter = {
     source = withSlideReview(file,source,replace)
     source = canvasDraft(file,source,replace)
     source = withSheets(file,source,replace,brand)
+    source = suiteWeb(file,source,replace)
     source = sheetBrowserHooks(file,source,replace)
     if(/\/apps\/(sheets|slides)\/src\/renderer\/App\.tsx$/.test(file))source+='\n'+switchChoice
     source = withSheetReview(file,source,replace)

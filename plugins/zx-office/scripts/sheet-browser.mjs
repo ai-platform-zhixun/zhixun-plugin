@@ -33,7 +33,7 @@ export function sheetBrowserHooks(file,code,replace){
   async function handlePickAttachments(): Promise<void> {
     if(sheetBrowser){
       if(!sheetFiles){setAttachNotice('请先连接智询模型再添加表格。');return}
-      document.getElementById('zx-sheet-picker')?.click()
+      await zxSuite.areaMaterials(()=>document.getElementById('zx-sheet-picker')?.click(),localAttach,setAttachNotice)
       return
     }`)
     change('        onPickAttachments={() => void handlePickAttachments()}',`        onLocalFiles={localAttach}

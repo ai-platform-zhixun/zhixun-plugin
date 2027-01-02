@@ -34,3 +34,25 @@ export function imageMime(name:string,bytes:Uint8Array):Picture['mime']{
   if(/\.gif$/i.test(name)&&(starts(71,73,70,56,55,97)||starts(71,73,70,56,57,97)))return 'image/gif'
   throw Error('图片内容与扩展名不符。')
 }
+
+export function slidePicture(args:unknown[]){
+  if(args.length!==1||!args[0]||typeof args[0]!=='object')return false
+  const op=args[0] as Record<string,unknown>
+  const {slideIndex,naturalPx,fitWidthPx,ext,base64}=op
+  if(Object.keys(op).length!==5||typeof slideIndex!=='number'||!Number.isInteger(slideIndex)||slideIndex<0||
+    typeof fitWidthPx!=='number'||!Number.isFinite(fitWidthPx)||fitWidthPx<1||fitWidthPx>16000||
+    !naturalPx||typeof naturalPx!=='object'||typeof ext!=='string'||!['png','jpg','gif'].includes(ext)||
+    typeof base64!=='string'||base64.length>Math.ceil(maxImageBytes/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))return false
+  const {width,height}=naturalPx as Record<string,number>
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>24000000)return false
+  try{imageMime('picture.'+ext,Buffer.from(base64,'base64'));return true}catch{return false}
+}
+
+// The native slide registry indexes the entire URL, including the encoded MIME.
+// Never send unrelated editor query parameters to the internal engine.
+export function slideMediaQuery(path:string,query:URLSearchParams){
+  if(!path.startsWith('/__slidemedia://archive/'))return ''
+  const types=query.getAll('mime')
+  if(types.length!==1||!/^image\/[a-z0-9.+-]{1,64}$/i.test(types[0]))return ''
+  return '?mime='+encodeURIComponent(types[0])
+}
