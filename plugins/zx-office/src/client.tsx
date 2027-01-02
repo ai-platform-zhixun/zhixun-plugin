@@ -453,6 +453,16 @@ export function apply(ctx: Context) {
         running=false
         navigation.dispatchEvent(new Event('change'))
       }
+    },async request=>{
+      const editor=views.docs
+      const file=editor.file
+      const active=()=>!lifetime.signal.aborted&&!running&&page==='docs'&&selected==='docs'&&
+        editor.file===file&&!editor.problem&&editor.state.ready&&!editor.state.writing&&!editor.loading
+      if(!file||!active())throw Error('请先打开 Word 并等待编辑器就绪。')
+      const path='/office/'+file.key
+      const result=await editor.request(request.key?'chat-apply':'chat-capture',{path,key:request.key,text:request.text})
+      if(!active())throw Error('当前文件已发生变化，请核对后重试。')
+      return result
     })
     return ()=>{lifetime.abort();release?.();remove?.()}
   },'文档工作台历史')

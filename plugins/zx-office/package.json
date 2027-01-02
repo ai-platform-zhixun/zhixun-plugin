@@ -1,6 +1,6 @@
 {
   "name": "zx-office",
-  "version": "0.30.41",
+  "version": "0.30.42",
   "zhixunHost": "desktop",
   "description": "智询文档工作台（Word、Excel、PPT）",
   "type": "module",

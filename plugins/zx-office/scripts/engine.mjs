@@ -64,7 +64,8 @@ const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite
 const brand = 'data:image/png;base64,' + (await readFile(resolve(plugin,'src/assets/brand.png'))).toString('base64')
 import {localOnly,localPreload} from './local-only.mjs'
 const switchChoice = await readFile(join(plugin,'src/switch-choice.ts'),'utf8')
-const bridge = switchChoice + await readFile(join(plugin,'src/editor.ts'), 'utf8')
+const chatSelection = await readFile(join(plugin,'src/chat-selection.ts'),'utf8')
+const bridge = switchChoice + chatSelection + await readFile(join(plugin,'src/editor.ts'), 'utf8')
 function replace(text, original, substitution) {
   assert.equal(text.split(original).length, 2, 'GenOffice hook changed: ' + original)
   return text.replace(original, () => substitution)

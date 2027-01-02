@@ -27,6 +27,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open(path:string|undefin
   let paths = new Map<string, string>()
   let previous = ''
   let chain = Promise.resolve()
+  let chatShot: ChatSelection | undefined
   let disposed = false
   let snapshot: { editor: Editor; doc: unknown; key: string; index: number } | undefined
   function publish(message: object) {
@@ -199,6 +200,36 @@ export function installZxOffice(deps: McpBridgeDeps & { open(path:string|undefin
           if (cancelled||data.op==='open') return 'cancelled'
           throw Error('未能打开文档，请检查文件位置或重新选择。')
         } finally { window.removeEventListener('zx-recovery-cancel',cancel) }
+      }
+      case 'chat-capture':
+      case 'chat-apply': {
+        if(zxLoading()||ctx.saveInFlightRef.current||editor.view.composing||!editor.isEditable||
+          document.documentElement.hasAttribute('data-zx-writing')||ctx.doc.filePath!==data.path)
+          throw Error('当前文件不可修改，请等待操作结束并核对文件。')
+        const {doc,selection}=editor.state
+        if(data.op==='chat-capture'){
+          chatShot=undefined
+          const {from,to,$from,$to}=selection
+          const slice=doc.slice(from,to).content
+          const text=doc.textBetween(from,to)
+          if(!$from.sameParent($to)||!$from.parent.isTextblock||!text.trim()||text.length>4000||
+              slice.childCount!==1||!slice.firstChild?.isText)
+            throw Error('请在同一段落内选取格式一致的正文，最多 4000 个字符。')
+          const key=crypto.randomUUID()
+          chatShot={key,doc,from,to,text}
+          return {key,text}
+        }
+        const shot=chatShot
+        const replacement=chatReplacement(shot,doc,data.key,data.text)
+        if(!shot)throw Error('请重新选择正文。')
+        chatShot=undefined
+        // The selected text node owns the formatting, even at a run boundary.
+        const {from,to}=shot
+        const marks=doc.slice(from,to).content.firstChild!.marks
+        const tr=editor.state.tr.replaceWith(from,to,editor.schema.text(replacement,marks))
+        editor.view.dispatch(tr.scrollIntoView())
+        if(editor.state.doc!==tr.doc)throw Error('请检查文档是否允许编辑。')
+        return true
       }
       case 'read': {
         const selection = selectionForHost(editor)
