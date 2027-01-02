@@ -17,7 +17,46 @@ export function suiteWeb(file,code,replace){
 `+start)
     return 'import {plainFlow as zxPlainFlow} from '+modulePath+'\n'+code
   }
-  if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
+  const continuity=JSON.stringify(fileURLToPath(new URL('../src/web/continuity.ts',import.meta.url)).replaceAll('\\','/'))
+  if(file.endsWith('/apps/docs/src/renderer/file-actions.ts')){
+    change('async function writeRecoveryCopy(ctx: FileActionContext): Promise<void>', 'async function writeRecoveryCopy(ctx: FileActionContext): Promise<boolean|void>')
+    change('    await window.desktop.writeRecoveryCopy(doc.filePath, buffer)', '    return (await window.desktop.writeRecoveryCopy(doc.filePath, buffer))?.ok===true')
+    return code
+  }else if(file.endsWith('/apps/docs/src/renderer/App.tsx')){
+    code='import {checkpointOnce as zxCheckpointOnce} from '+continuity+'\n'+code
+    change('      void writeRecoveryCopyImpl(fileCtxRef.current)\n    }, 30_000)',`      const ctx=fileCtxRef.current
+      if(!zxSuite.hosted){
+        void writeRecoveryCopyImpl(fileCtxRef.current)
+        return
+      }
+      if(!ctx?.doc?.filePath)return
+      if(ctx?.editor&&!ctx.editor.view.composing)
+        void saveDraft(ctx.editor.state.doc,async()=>await writeRecoveryCopyImpl(ctx)===true)
+    }, zxSuite.hosted?2000:30_000)
+    const saveDraft=zxCheckpointOnce()
+    const guard=(event:BeforeUnloadEvent)=>{
+      if(isDocDirty(fileCtxRef.current)){event.preventDefault();event.returnValue=''}
+    }
+    if(zxSuite.hosted)window.addEventListener('beforeunload',guard)`)
+    change('    return () => window.clearInterval(timer)\n  }, [tornDown])',
+      "    return () => {window.removeEventListener('beforeunload',guard);window.clearInterval(timer)}\n  }, [tornDown])")
+  }else if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
+    code='import {checkpointOnce as zxCheckpointOnce} from '+continuity+'\n'+code
+    change("      void handleSaveRef.current('recovery')\n    }\n    const id = window.setInterval(tick, 30_000)", `      if(!zxSuite.hosted){void handleSaveRef.current('recovery');return}
+      void saveDraft(zxEditVersion.current,async()=>(await handleSaveRef.current('recovery')).ok)
+    }
+    const saveDraft=zxCheckpointOnce()
+    const guard=(event:BeforeUnloadEvent)=>{
+      const state=lazyWorkbookRef.current
+      if(state&&(journalSize(state.editJournal)||editingCellRef.current||redactionsPendingSave())){
+        event.preventDefault();event.returnValue=''
+      }
+    }
+    if(zxSuite.hosted)window.addEventListener('beforeunload',guard)
+    const id = window.setInterval(tick,zxSuite.hosted?2000:30_000)`)
+    change('zxSuite.hosted?2000:30_000)\n    return () => window.clearInterval(id)',
+      "zxSuite.hosted?2000:30_000)\n    return () => {window.removeEventListener('beforeunload',guard);window.clearInterval(id)}")
+
     after("async function handleInspectWorkbook(choice?:string,id?:string): Promise<void|'cancelled'> {",
       "    if(zxSuite.hosted&&!choice&&!id&&lazyWorkbookRef.current){await zxSuite.zxWordFile('open');return}")
     after("  ): Promise<SaveOutcome> {\n    // Manual and AI saves take the same gate as the timers: a recovery copy",

@@ -31,16 +31,37 @@ export function sheetBrowserHooks(file,code,replace){
     const fill='worksheet.getRange(range.startRow, range.startColumn, rows, columns).setValues('
     change(fill+'matrix)',fill+'zxViewportValues(matrix,range.startRow,range.startColumn,zxHostedGrid?pinnedKeys:undefined))')
   }
+  if(file.endsWith('/save-actions.ts')){
+    code='import {saveCaches as zxSaveCaches} from '+entry('continuity.ts')+'\n'+code
+    change('  const formulaValues = dedupeFormulaValues([','  const zxLiveValues = dedupeFormulaValues([')
+    change('    ...journaledValues,\n  ])','    ...journaledValues,\n  ])\n  const formulaValues = ctx.zxCheckCaches ? zxSaveCaches(state,zxLiveValues) : zxLiveValues')
+  }
   if(file.endsWith('/App.tsx')){
+    change('const result=await handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)',
+      'const result=await handleSaveImpl({...saveContext(),zxCheckCaches:sheetBrowser&&runtime&&!isManualCalculation(runtime)}, mode, quiet, explicitTarget, defaultName)')
+
     code='import {ensureClosure as zxEnsureClosure} from '+entry('viewport.ts')+'\n'+code
     const activate='activateFormulaClosure(runtime, lazyWorkbookRef, setMessage)'
-    change('            void '+activate,`            if(!sheetBrowser)void ${activate}
-            else if(lazyWorkbookRef.current===state){
-              void zxEnsureClosure(state,()=>${activate}).catch(()=>setMessage('公式初始化失败，请重新打开工作簿。'))
-            }`)
+    // Reuse the native opening mask and focus restoration. Installing a
+    // deferred closure after accepting keys can replace the active cell
+    // during the first edit. Keep the delayed native path in Electron.
+    change('          () => opts?.onInitialRangeLoaded?.(),',`          async () => {
+            if(sheetBrowser&&!state.formulaMode&&lazyWorkbookRef.current===state){
+              try{
+                await zxEnsureClosure(state,()=>${activate})
+                if(lazyWorkbookRef.current!==state)return
+                if(state.closure.status==='active'&&state.cachedFormulaValues.size&&!isManualCalculation(runtime))
+                  await zxWaitForSaveCalculation(runtime)
+              }catch{
+                if(lazyWorkbookRef.current===state)setMessage('公式未就绪，保存时将再次检查。')
+              }
+            }
+            if(!sheetBrowser||lazyWorkbookRef.current===state)opts?.onInitialRangeLoaded?.()
+          },`)
+    change('            void '+activate,`            if(!sheetBrowser)void ${activate}`)
     // Reuse the existing calculation timeout and edit-revision check. Do not
     // turn a save into a recalculation in manual mode or force a full load.
-    change('        if(automatic||charts){',`        const zxStreamSave=sheetBrowser&&!state.formulaMode&&!isManualCalculation(runtime)&&mode!=='recovery'
+    change('        if(automatic||charts){',`        const zxStreamSave=sheetBrowser&&!state.formulaMode&&!isManualCalculation(runtime)
         if(automatic||charts||zxStreamSave){`)
     change('            if(automatic)await zxWaitForSaveCalculation(runtime)',`            if(zxStreamSave)await zxEnsureClosure(state,()=>${activate})
             if(state!==lazyWorkbookRef.current)return {ok:false}

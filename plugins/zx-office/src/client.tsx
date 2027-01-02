@@ -43,6 +43,7 @@ type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer
 // Keep one live browsing context across workbench switches. Moving or removing
 // the iframe on unmount would silently lose edits in the renderer.
 export class OfficeView {
+  private waitingForReady = false
   readonly frame = document.createElement('iframe')
   readonly pending = new Map<string, Answer>()
   state: State = { name:'文档工作台', dirty:false, ready:false }
@@ -73,7 +74,10 @@ export class OfficeView {
         if(error)reject(Error(error))
         else resolve()
       }
-      const timer=window.setTimeout(()=>finish('编辑器启动超时，请重试。'),35000)
+      const timer=window.setTimeout(()=>{
+        this.waitingForReady=!!this.browser&&!this.problem
+        finish(this.waitingForReady?'编辑器仍在启动，就绪后可继续。':'编辑器启动超时，请重试。')
+      },35000)
       const check=()=>{
         if(this.problem)finish(this.problem)
         else if(this.state.ready)finish()
@@ -175,6 +179,7 @@ export class OfficeView {
       return
     }
     if (data?.type === 'genoffice:disconnected') {
+      this.waitingForReady=false
       this.cancelRecovery?.()
       // The iframe survives a lost socket so the user can copy unsaved text.
       // It cannot inspect the working copy or refresh models until reconnected.
@@ -194,6 +199,12 @@ export class OfficeView {
     if (data.state) {
       if(this.browser&&this.file){
         if(data.state.path!=='/office/'+this.file.key)return
+        // Only an outstanding startup timeout is reversible. An actual socket
+        // loss requires a new authenticated connection, even for the same file.
+        if(this.waitingForReady&&data.state.ready===true){
+          this.waitingForReady=false
+          this.problem=''
+        }
         this.state={...data.state,name:this.file.name,ready:!this.problem&&data.state.ready}
       }else this.state=data.state
       this.onChange?.()
@@ -210,6 +221,7 @@ export class OfficeView {
     if (this.loading) return
     if(this.browser&&this.state.dirty&&!confirm('重新连接会放弃未保存内容，是否继续？'))return
     this.loading = true
+    this.waitingForReady=false
     this.problem = ''
     this.onChange?.()
     try {
@@ -629,7 +641,9 @@ export function apply(ctx: Context) {
             catch(err){
               editor.problem=err instanceof Error?err.message:'打开文件失败'
               editor.onChange?.()
-              throw err
+              // The active view already displays this error. A second sticky
+              // notice would survive the matching late ready notification.
+              return
             }
             if(prompt&&!await editor.request<boolean>('compose',{key:prompt}))throw Error('助手未就绪，请从继续编辑进入。')
             if(personal&&template)await editor.request('draft',{blankPath:'/office/'+row.key,text:template.text,tone:template.tone})

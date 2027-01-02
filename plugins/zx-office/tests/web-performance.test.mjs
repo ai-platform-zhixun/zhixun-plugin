@@ -17,8 +17,11 @@ test('only Web skips the implicit full workbook load',()=>{
   const app=transform('sheets/src/renderer/App.tsx',(f,s,r)=>sheetBrowserHooks(f,suiteWeb(f,withSheets(f,s,r,''),r),r))
   assert.ok(app.includes('!sheetBrowser && autoFullLoadsAtOpen(cellCounts)'))
   assert.ok(app.includes('if(zxStreamSave)await'))
+  assert.ok(app.includes('if(!sheetBrowser)void activateFormulaClosure'))
+  const start=app.indexOf('await zxEnsureClosure(state,()=>activateFormulaClosure')
+  assert.ok(start>=0&&app.indexOf('opts?.onInitialRangeLoaded?.()',start)>start)
   assert.ok(app.includes('zxStreamSave && state.closure.status'))
-  assert.ok(app.indexOf('if(zxStreamSave)await') < app.indexOf('const result=await handleSaveImpl(saveContext(), mode'))
+  assert.ok(app.indexOf('if(zxStreamSave)await') < app.indexOf('const result=await handleSaveImpl({...saveContext(),zxCheckCaches:sheetBrowser'))
   assert.ok(app.includes('!isManualCalculation(runtime)'))
 })
 test('protect pinned cells on both eviction paths and range refresh',async()=>{
@@ -52,4 +55,10 @@ test('save joins initialization for this workbook, releasing failed work',async(
   await assert.rejects(ensureClosure(book,async()=>{throw Error('offline')}),/offline/)
   await ensureClosure(book,run)
   assert.equal(calls,3)
+})
+
+test('hosted editors install dirty guards and use acknowledged checkpoints',()=>{
+  assert.match(transform('docs/src/renderer/App.tsx',suiteWeb),/beforeunload/)
+  assert.match(transform('docs/src/renderer/file-actions.ts',suiteWeb),/writeRecoveryCopy.*ok===true/)
+  assert.match(transform('sheets/src/renderer/save-actions.ts',sheetBrowserHooks),/zxSaveCaches\(state,zxLiveValues\)/)
 })

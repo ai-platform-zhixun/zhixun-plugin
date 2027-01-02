@@ -458,7 +458,17 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
     if(wss.clients.size||cleanup.size)lastActivity=Date.now()
     else if(Date.now()-lastActivity>=15*60*1000&&process.connected)process.send?.('idle')
   },30000):undefined
+  // A renderer crash cannot release its visit. Only a freshly authorized
+  // replacement may ask us to retire, and never while an editor is attached.
+  let retiring=false
+  function retire(message:unknown){
+    if(message!=='retire-if-detached'||active.size||wss.clients.size||!process.connected)return
+    retiring=true
+    process.send?.('idle')
+  }
+  if(idle)process.on('message',retire)
   server.on('upgrade',(req,socket,head)=>{
+    if(retiring)return socket.destroy()
     const url=new URL(req.url!,editor)
     const id=target(url.pathname,url.searchParams.get('id'))
     const kind=url.pathname.split('/')[1] as Kind
@@ -491,6 +501,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
   async function stop(){
     if(controller.signal.aborted)return
     clearInterval(idle)
+    if(idle)process.off('message',retire)
     controller.abort()
     invalidate()
     const closed=new Promise<void>(resolve=>server.close(()=>resolve()))
