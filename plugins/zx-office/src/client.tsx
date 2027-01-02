@@ -8,6 +8,7 @@ import { officeAddress, recentFiles } from './office-start'
 import { useEffect, useState, useRef } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
+import waitStyles from './generation-wait.css'
 import {openAttachment,type PanelPreview} from './attachment-bridge'
 import { FilePanel } from './sheets'
 import {ReadOnly} from './preview'
@@ -284,7 +285,7 @@ export function apply(ctx: Context) {
   const all=Object.values(views)
   ctx.effect(()=>{
     const style=document.createElement('style')
-    const css=styles+homeStyles+wordHomeStyles
+    const css=styles+homeStyles+wordHomeStyles+waitStyles
     style.textContent=browser?browserStyles(css):css
     const warn=(e:BeforeUnloadEvent)=>{
       if(all.some(view=>view.state.dirty||view.state.writing)){e.preventDefault();e.returnValue=''}

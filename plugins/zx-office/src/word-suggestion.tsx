@@ -1,3 +1,4 @@
+import {GenerationWait} from './generation-wait.tsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {Editor} from '@tiptap/core'
@@ -255,7 +256,8 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
   const view=enabled&&(job||notice)&&createPortal(
     <aside className="zx-evidence" aria-label={job?.action??'写作提示'} tabIndex={-1} ref={card}
       onMouseDown={e=>e.preventDefault()}>
-      <strong role="status">{notice||job?.result?.reason||'正在'+job?.action}</strong>
+      {notice==='正在读取材料'?<GenerationWait detail={notice}/>:job&&!job.result&&!notice?<GenerationWait detail={'正在'+job.action}/>:
+        <strong role="status">{notice||job?.result?.reason}</strong>}
       {job&&<p>原句　<span style={job.preview}>{job.original}</span></p>}
       {job?.result?.quotes.map(q=>{
         const m=job.materials.find(i=>i.pieces.includes(q))!

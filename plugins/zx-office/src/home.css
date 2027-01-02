@@ -24,10 +24,6 @@
 .zx-start .zx-actions{margin:0;padding:10px clamp(12px,3cqw,38px);gap:8px;border-bottom:1px solid var(--border)}
 .zx-start .zx-brand-row{margin:0 12px 0 0}
 .zx-actions .zx-gap{display:flex;justify-content:flex-end}
-.zx-start .zx-actions .zx-loading{gap:7px;min-height:0;padding:0 6px;background:none;border:0;color:var(--muted);white-space:nowrap}
-.zx-loading::before{content:"";width:13px;height:13px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:zx-office-spin .85s linear infinite}
-@keyframes zx-office-spin{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.zx-loading::before{animation:none}}
 .zx-start .zx-docs[aria-busy=true] .zx-file:disabled{opacity:.72;cursor:wait;background:transparent}
 .zx-start .zx-brand-row strong{font-weight:500}
 .zx-actions nav,.zx-start .zx-list-head aside{display:flex;align-items:center;flex-wrap:wrap;gap:7px}

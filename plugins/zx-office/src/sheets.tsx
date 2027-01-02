@@ -1,3 +1,4 @@
+import {GenerationWait} from './generation-wait.tsx'
 import {useEffect,useRef,useState} from 'react'
 import type {OfficeView} from './client'
 
@@ -36,7 +37,8 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
   const label=docs?'文档':slides?'演示文稿':'工作簿'
   const host=useRef<HTMLDivElement>(null)
   const [,render]=useState(0)
-  const [busy,setBusy]=useState(false)
+  const [operation,setOperation]=useState('')
+  const busy=!!operation
   const [notice,setNotice]=useState('')
   useEffect(()=>{if(issue)setNotice(issue)},[issue])
   const [books,setBooks]=useState<Book[]>()
@@ -69,7 +71,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
   },[path,ready,monitor,view,savingRemote])
   async function loadDisk(change:External){
     if(disabled||!change.key||view.state.path!==change.path)return
-    setBusy(true)
+    setOperation('正在载入文件')
     setNotice('')
     try{
       if(files){
@@ -84,13 +86,13 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
       if(ok===true){changed(undefined);keep('');setNotice('已载入磁盘版本。')}
       else if(!ok)setNotice('无法读取磁盘版本，请检查文件。')
     }catch(e){setNotice(e instanceof Error?e.message:'载入失败，请重试。')}
-    finally{setBusy(false)}
+    finally{setOperation('')}
   }
   async function run(op:string,key?:string){
     commands.current?.hidePopover?.()
     commands.current?.removeAttribute('data-open')
     setNotice('')
-    setBusy(true)
+    setOperation(op.startsWith('save')?'正在保存文件':'正在处理文件')
     try{
       if(files){
         const ok=await files.run(op)
@@ -117,7 +119,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
         setRecoverable(items.some(item=>item.recovery))
       }
     }catch(error){setNotice(error instanceof Error?error.message:label+'操作失败。')}
-    finally{setBusy(false)}
+    finally{setOperation('')}
   }
   useEffect(()=>{
     view.onHome=()=>{if(!busy)home()}
@@ -152,7 +154,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
   useEffect(()=>{if(dirty)setNotice(value=>value==='已保存'?'':value)},[dirty])
   return <section className={'zx-office zx-'+(docs?'docs-editor':view.kind)} aria-label="文档工作台">
     {books&&<BookList slides={slides} items={books} close={()=>setBooks(undefined)} pick={key=>run('recent',key)}/>}
-    <div className="zx-host" ref={host}>{!ready&&!view.problem&&'正在打开 '+product+'…'}</div>
+    <div className="zx-host" ref={host}>{!ready&&!view.problem&&<GenerationWait inline={false} detail={'正在打开 '+product}/>}</div>
     {external&&external.path===path&&<div role="alert" className="zx-disk-change">
       {external.copy&&<span>当前编辑已另存为「{external.copy.name}」。</span>}
       {external.copy&&!external.changed?null:retained===external.stamp?'当前编辑已保留，请另存副本。':external.missing?'原文件已移动或暂时不可读。':'文件已在其他应用中修改。'}
@@ -167,7 +169,7 @@ export function FilePanel({view,monitor,home,issue,files}:{files?:{run(op:string
       notice&&notice!=='已保存'&&<div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
     <footer className="zx-status">
       {(files||view.problem)&&<button disabled={busy||files?.opening} onClick={home}>返回首页</button>}
-      {files?.opening&&!ready&&!view.problem&&<span role="status">正在打开</span>}
+      {ready&&!view.problem&&(busy||files?.opening)&&<GenerationWait detail={operation||'正在打开文件'}/>}
       <div className="zx-current zx-book-title">
         <button aria-label="文件操作" className="zx-filename" title={name} disabled={disabled}
           onClick={e=>{

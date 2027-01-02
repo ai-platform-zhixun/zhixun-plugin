@@ -58,6 +58,7 @@ const ribbonStyles = (await readFile(join(ui,'ribbon-edge-scroll.css'),'utf8'))+
   await readFile(join(plugin,'src/ribbon-menu.css'),'utf8')
 const menuEntry = JSON.stringify(join(plugin,'src/ribbon-menu.tsx').replaceAll('\\','/'))
 const bandStyles = await readFile(join(plugin,'src/ribbon.css'),'utf8')
+const waitStyles = await readFile(join(plugin,'src/generation-wait.css'),'utf8')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
 // The editor is on a separate loopback origin. Embed the same local desktop
 // resource there so the browser never needs access to the parent scheme.
@@ -212,7 +213,7 @@ const adapter = {
       return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+ribbon.replaceAll('Genspark AI','智询')
     }
     if (file.endsWith('/apps/docs/src/renderer/styles.css')) {
-      return [source,ribbonStyles,bandStyles].join('\n')
+      return [source,ribbonStyles,bandStyles,waitStyles].join('\n')
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       source=withOfficeSkills(file,withWordSessions(withMindMap(source,replace),replace),replace)

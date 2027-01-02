@@ -1,3 +1,4 @@
+import {GenerationWait} from './generation-wait.tsx'
 import {Icon,Doc} from './home-icons'
 import {fileIdentity,duplicateNames,rowDetail} from './web/area-list'
 import brandIcon from './assets/brand.png'
@@ -69,7 +70,7 @@ export function Home(p:HomeProps){
     <button title="返回智询" aria-label="返回智询" onClick={p.back} disabled={p.busy}><Icon id="back" size={18}/></button>
     <strong>{professional?<><Doc kind={page}/>{{docs:'Word',sheets:'Excel',slides:'PPT'}[page]} 工作台</>:<><img className="zx-brand" src={brandIcon} alt="" draggable={false}/>智询</>}</strong></div>
     <nav aria-label="文档工作台">{pages.map(v=><button key={v} disabled={p.busy} aria-current={v===page?'page':undefined} onClick={()=>p.nav(v)}>{titles[v]}</button>)}</nav>
-    <span className="zx-gap">{p.starting&&<span className="zx-loading" role="status">正在加载编辑器</span>}</span>
+    <span className="zx-gap">{(p.starting||p.busy)&&<GenerationWait detail={p.starting?'正在加载编辑器':'正在打开文件'}/>}</span>
   </>
   if(professional){
     const EditorHome=page==='docs'?WordHome:page==='sheets'?WorkbookHome:PresentationHome

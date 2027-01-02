@@ -1,3 +1,4 @@
+import {GenerationWait} from './generation-wait.tsx'
 import React,{useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {checkGrammar} from 'zx:grammar'
@@ -152,7 +153,7 @@ export function showSynonyms(editor,word,from,to,x,y){
       editor.view.dispatch(editor.state.tr.insertText(text,from,to).scrollIntoView())
     close()
   }
-  root.render(<>正在查找近义词</>)
+  root.render(<GenerationWait detail="正在查找近义词"/>)
   void fetchSynonyms(word).then(words=>{
     if(host.isConnected)root.render(editor.state.doc!==doc?'正文已变化，请重新选择。':words.length?
       words.map(w=><button key={w} onClick={()=>adopt(w)}>{w}</button>):'暂无建议')
@@ -220,7 +221,7 @@ export function useWordProof(editor,busy,notice,dismiss,adopt){
     editor.commands.focus()
   }
   const view=!items.length&&!notice&&!layout&&!status&&!checking?null:<section className="zx-proof">
-    {checking&&<p role="status">正在校对{selected?'选中文字':'全文'}</p>}
+    {checking&&<GenerationWait detail={'正在校对'+(selected?'选中文字':'全文')}/>}
     {!!items.length&&<button onClick={()=>expand(!open)}>{selected?'选区':'全文'}校对发现 {items.length} 处{open?' 收起':' 查看'}</button>}
     {notice&&<p role="status">{notice}<button onClick={dismiss}>关闭</button></p>}
     {layout&&<p role="status">排版提示　{layout}<button onClick={()=>warn('')}>关闭</button></p>}

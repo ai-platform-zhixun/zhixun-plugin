@@ -1,0 +1,64 @@
+.zx-generation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: inherit;
+  white-space: nowrap;
+  animation: zx-generation-show 120ms ease-out 160ms backwards;
+}
+.zx-generation img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  animation: zx-generation-breathe 1.8s ease-in-out infinite;
+}
+.zx-generation[data-inline='true'] {
+  flex-direction: row;
+  padding: 0;
+  font-size: 15px;
+  gap: 7px;
+}
+.zx-generation[data-inline='true'] img {
+  width: 22px;
+  height: 22px;
+}
+@keyframes zx-generation-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes zx-generation-breathe {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zx-generation,
+  .zx-generation img {
+    animation: none;
+  }
+}
+.zx-generation-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  gap: 3px;
+  vertical-align: middle;
+}
+.zx-generation-wrap small {
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: normal;
+  white-space: normal;
+  text-align: center;
+}

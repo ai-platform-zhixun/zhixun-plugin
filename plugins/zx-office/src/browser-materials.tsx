@@ -1,3 +1,4 @@
+import {GenerationWait} from './generation-wait.tsx'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {Card} from './attachment-preview.ts'
@@ -29,7 +30,7 @@ function Body({preview,close}:{preview:Preview;close:()=>void}){
       {failure?<p role="alert">材料已不可用或内容已变化，请重新添加。</p>:
         material?material.pieces.map(piece=><div key={piece.id}>
           <small>{piece.location}</small><p>{piece.text}</p>
-        </div>):<p role="status">正在读取正文</p>}
+        </div>):<GenerationWait detail="正在读取正文"/>}
     </article>
   </dialog>
 }

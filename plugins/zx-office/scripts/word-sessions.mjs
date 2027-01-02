@@ -1,4 +1,6 @@
 import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+const waitEntry=JSON.stringify(resolve(import.meta.dirname,'../src/generation-wait.tsx').replaceAll('\\','/'))
 const panel=readFileSync(new URL('../src/word-panel.tsx',import.meta.url),'utf8')
 
 /** Keep the native runner, selection, revision handling and undo. Bind its lifetime to one host turn. */
@@ -62,5 +64,8 @@ export function withWordSessions(source,replace){
   change('              onClick={newChat}',`              disabled={zxUnified&&(busy||zxLoadingList)}
               onClick={zxUnified?()=>void zxLoad(''):newChat}`)
   change('      <div ref={logRef} className="ai-chat"', '      {zxUnified&&zxControls()}\n      <div ref={logRef} className="ai-chat"')
-  return source
+  change(`<AiTypingIndicator
+                    label={entry.tools?.length ? t('aiWorking') : t('aiThinking')}
+                  />`, '<GenerationWait/>')
+  return 'import {GenerationWait} from '+waitEntry+'\n'+source
 }
