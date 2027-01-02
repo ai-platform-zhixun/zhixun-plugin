@@ -19,7 +19,37 @@ export function sheetBrowserHooks(file,code,replace){
         sheetFiles?.read(att.path,offset,READ_CHUNK_CHARS)??{ok:false,error:'请重新添加附件。'}:
         await window.desktopApi.readAttachment(att.path, offset, READ_CHUNK_CHARS)`)
   }
+  if(file.endsWith('/univer-sync.ts')){
+    // Keep the original dense payload in Electron. The Web bridge must not
+    // clear formulas owned by the dependency closure while moving the window.
+    code='import {viewportValues as zxViewportValues} from '+entry('viewport.ts')+'\n'+code
+    code+=`\nconst zxHostedGrid=location.protocol==='https:'&&!!document.querySelector('meta[name="zx-parent"]')\n`
+    for(const indent of ['        ','      ']){
+      const call=indent+'worksheet.getRange(clearStartRow, clearStartColumn, clearRows, clearColumns).setValues('
+      change('\n'+call+'wipe)','\n'+call+'zxViewportValues(wipe,clearStartRow,clearStartColumn,zxHostedGrid?pinnedKeys:undefined))')
+    }
+    const fill='worksheet.getRange(range.startRow, range.startColumn, rows, columns).setValues('
+    change(fill+'matrix)',fill+'zxViewportValues(matrix,range.startRow,range.startColumn,zxHostedGrid?pinnedKeys:undefined))')
+  }
   if(file.endsWith('/App.tsx')){
+    code='import {ensureClosure as zxEnsureClosure} from '+entry('viewport.ts')+'\n'+code
+    const activate='activateFormulaClosure(runtime, lazyWorkbookRef, setMessage)'
+    change('            void '+activate,`            if(!sheetBrowser)void ${activate}
+            else if(lazyWorkbookRef.current===state){
+              void zxEnsureClosure(state,()=>${activate}).catch(()=>setMessage('公式初始化失败，请重新打开工作簿。'))
+            }`)
+    // Reuse the existing calculation timeout and edit-revision check. Do not
+    // turn a save into a recalculation in manual mode or force a full load.
+    change('        if(automatic||charts){',`        const zxStreamSave=sheetBrowser&&!state.formulaMode&&!isManualCalculation(runtime)&&mode!=='recovery'
+        if(automatic||charts||zxStreamSave){`)
+    change('            if(automatic)await zxWaitForSaveCalculation(runtime)',`            if(zxStreamSave)await zxEnsureClosure(state,()=>${activate})
+            if(state!==lazyWorkbookRef.current)return {ok:false}
+            if(zxStreamSave&&state.closure.status==='pending')throw Error('Formula initialization incomplete')
+            if(automatic||(zxStreamSave && state.closure.status==='active'&&state.cachedFormulaValues.size)){
+              await zxWaitForSaveCalculation(runtime)
+            }`)
+    // Keep streaming value-mode workbooks until a command requests all rows.
+    change('if (autoFullLoadsAtOpen(cellCounts)) {','if (!sheetBrowser && autoFullLoadsAtOpen(cellCounts)) {')
     code='import {sheetBrowser,sheetFiles} from '+session+'\n'+code
     change('  async function handlePickAttachments(): Promise<void> {',`  async function localAttach(files:File[]){
     if(!sheetFiles){setAttachNotice('请先连接智询模型再添加表格。');return}

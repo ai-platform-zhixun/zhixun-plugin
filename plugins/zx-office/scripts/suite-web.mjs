@@ -6,6 +6,17 @@ const entry=JSON.stringify(fileURLToPath(new URL('../src/web/suite.ts',import.me
 export function suiteWeb(file,code,replace){
   const change=(a,b)=>{code=replace(code,a,b)}
   const after=(a,b)=>change(a,a+'\n'+b)
+  if(file.endsWith('/apps/docs/src/renderer/editor/wrap-obstacles.ts')){
+    const modulePath=JSON.stringify(fileURLToPath(new URL('../src/web/viewport.ts',import.meta.url)).replaceAll('\\','/'))
+    // Decoration cleanup must still run when the last float is removed.
+    const start='  const pmRect = pm.getBoundingClientRect()'
+    change(start,`  if(location.protocol==='https:' && document.querySelector('meta[name="zx-parent"]') &&
+      !pageReaderShadow.enabled && !key.getState(view.state)?.find().length &&
+      !pm.querySelector('.doc-protected-floating,[data-obs-mode="1"],'+SIDE_IMG_SEL) &&
+      zxPlainFlow(pageLeads,headerObstaclesOf))return false
+`+start)
+    return 'import {plainFlow as zxPlainFlow} from '+modulePath+'\n'+code
+  }
   if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
     after("async function handleInspectWorkbook(choice?:string,id?:string): Promise<void|'cancelled'> {",
       "    if(zxSuite.hosted&&!choice&&!id&&lazyWorkbookRef.current){await zxSuite.zxWordFile('open');return}")
