@@ -13,7 +13,7 @@ test('Web uses DSH model selection, keeps editor scopes apart and refuses foreig
   const services={
     sessions:{flush:async()=>true},
     workspaceRegistry:{create:async()=>({id:'own'}),get:id=>id==='own'?{sessionIds:[]}:undefined,archivedSessionIds:[]},
-    sessionController:{},modelController:{catalog:async()=>({default:model,groups:[{id:'mock',models:[{id:'alpha'},{id:'beta'}]}],failures:[]})},
+    sessionController:{list:async()=>({items:[]})},modelController:{catalog:async()=>({default:model,groups:[{id:'mock',models:[{id:'alpha'},{id:'beta'}]}],failures:[]})},
     agentDefaultModel:{currentSelection:()=>model},
     llm:{resolveCallConfig:async()=>({}),async *stream(request){
       yield {type:'text-delta',index:0,text:request.model}
@@ -23,6 +23,10 @@ test('Web uses DSH model selection, keeps editor scopes apart and refuses foreig
   let app
   try{
     app=await startAssistant({get:name=>services[name],on(){}},root)
+    const controller=new AbortController()
+    assert.deepEqual(await app.owned(controller.signal),[])
+    controller.abort()
+    await assert.rejects(app.owned(controller.signal),{name:'AbortError'})
     const doc=randomUUID()
     const send=(input,kind='docs')=>app.request(kind,doc+'.'+(kind==='docs'?'docx':'xlsx'),input,new AbortController().signal)
     assert.deepEqual(await send({op:'workspace'}),{workspace:'own'})

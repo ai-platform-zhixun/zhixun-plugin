@@ -2,7 +2,7 @@ import {deliveryIndex} from './delivery.ts'
 import {materialChoices,outputRoute} from './word-output.ts'
 import {quarterlyMaster} from '../quarterly-report.ts'
 import {ProjectStore} from '@genoffice/project-store'
-import {FileChats} from './chats.ts'
+import {FileChats,lookup} from './chats.ts'
 import {createServer} from 'node:https'
 import type {IncomingMessage,ServerResponse} from 'node:http'
 import {randomBytes,randomUUID} from 'node:crypto'
@@ -115,7 +115,12 @@ async function recent(){
   return list.sort((a,b)=>b.visitedAt-a.visitedAt)
 }
 
-type OfficeHost=AssistantHost & {get(name:'skills'):SkillRegistry|undefined}
+// Only a trusted host can inject a per-visit assistant. No browser option.
+export {startAssistant}
+type OfficeHost=AssistantHost & {
+  get(name:'skills'):SkillRegistry|undefined
+  officeAssistant?:Awaited<ReturnType<typeof startAssistant>>
+}
 export async function startOffice(context?:OfficeHost,config:OfficeConfig={},requestFile?:FileRequest){
   if(process.env.ZX_OFFICE_MODE==='enterprise'&&!requestFile)throw Error('企业文件区未接入')
   const area=requestFile?javaArea(requestFile):undefined
@@ -135,7 +140,7 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
   const tls={key:await readFile(setting('TLS_KEY')),cert:await readFile(setting('TLS_CERT'))}
   const controller=new AbortController()
   const chats=context?new FileChats(root,new ProjectStore(root)):undefined
-  const assistant=context?await startAssistant(context,root):undefined
+  const assistant=context?.officeAssistant??(context?await startAssistant(context,root):undefined)
   const evidence=materialAllowed(!!assistant,process.env.ZX_WORD_EVIDENCE)
   const engine=await startWebOffice(join(root,'profile'),parent,assistant?.bridge??{port:0},controller.signal,
     {engineRoot:join(__dirname,'engine')}).catch(error=>{assistant?.close();throw error})
@@ -287,7 +292,11 @@ export async function startOffice(context?:OfficeHost,config:OfficeConfig={},req
         const input=JSON.parse((await body(req,2048)).toString())
         if(!authorized())return fail(401)
         const signal=AbortSignal.any([cancel.signal,controller.signal,AbortSignal.timeout(10000)])
-        return json(await assistant.history(chats,await recent(),input,signal))
+        const [rows,owned]=await Promise.all([recent(),assistant.owned(signal)])
+        if(!authorized())return fail(403)
+        const matches=await lookup(chats,rows,owned,input,signal)
+        if(!authorized()||signal.aborted)return fail(403)
+        return json(matches)
       }catch{return fail(403)}
     }
     if(req.method==='POST'&&pathname==='/assistant'){

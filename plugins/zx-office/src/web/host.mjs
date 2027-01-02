@@ -3,6 +3,8 @@ import {join,posix,win32} from 'node:path'
 import {readFileSync} from 'node:fs'
 
 export const name='zx-office'
+// The runtime may host the assistant separately. Older hosts ignore this flag.
+export const officeAssistantProtocol=1
 export function bundleDirectory(env,platform){
   const legacy=env.ZX_OFFICE_LINUX_BUNDLE
   const bundle=env.ZX_OFFICE_BUNDLE||legacy

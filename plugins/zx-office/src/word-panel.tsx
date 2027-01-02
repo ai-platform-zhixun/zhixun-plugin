@@ -284,6 +284,7 @@
       </div>
     </div>}
     <div className="zx-word-sessions" aria-label="本文会话">
+    {zxLoadingList&&location.protocol==='https:'&&<small role="status">正在连接本文会话，可先编辑文档。连接后再发送。</small>}
     {zxEarlier>0&&<button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxOlder()}>查看更早消息</button>}
     {zxIssue&&<small role="alert">{zxIssue} <button disabled={busy} onClick={()=>void zxLoad()}>重新加载</button></small>}
     </div>

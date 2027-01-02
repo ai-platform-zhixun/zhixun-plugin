@@ -12,7 +12,9 @@ export function withWordSessions(source,replace){
   change('    if (!ids || !api) return','    if (zxUnified || !ids || !api) return')
   change("    if (!instruction || !loop || loop.busy || pendingSendRef.current) return",`    if (!instruction || !loop || loop.busy || pendingSendRef.current) return
     if(zxUnified&&(zxLoadingList||!zxBound.current)){
-      zxReport('请先选择本文会话或新对话。')
+      zxReport(zxLoadingList&&location.protocol==='https:'
+        ?'会话还在连接，本次没有发送。连接后请再次发送。'
+        :'请先选择本文会话或新对话。')
       return
     }`)
   after('    const pending = { aborted: false }','    const zxOriginal=editorRef.current.state')
@@ -45,7 +47,7 @@ export function withWordSessions(source,replace){
             zxEnd([finalText,failed,receipt].filter(Boolean).join('\\n\\n'),cancelled&&!notice.current&&!receipt)
           }`)
   change('        onText: (text) => patchLastAssistant({ text }),',
-    '        onText: (text) => { if(editorRef.current.storage.aiScopeGuard.only?.edit||editorRef.current.storage.aiScopeGuard.writing?.references)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
+    '        onText: (text) => { if(safeReply(text)!==text||editorRef.current.storage.aiScopeGuard.only?.edit||editorRef.current.storage.aiScopeGuard.writing?.references)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
   after('        onError: (error) => {',`          const outcome=editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')||
             interruptedWrite(lastMutation.current,editorRef.current.state.doc,runSnapshotRef.current)
           if(zxUnified)zxEnd(outcome||writingFailure(error))
